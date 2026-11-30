@@ -3822,7 +3822,6 @@ et angre-steg som peker på slettede filer ville vært en slide med et hull;
 dialogen sier det før noe skjer, sammen med advarselen om at bortbeskårne
 piksler er borte for godt.
 
-
 ## 26.1\. Eksterne medier: video og bilder fra Google Drive
 
 > **Status:** Vedtatt produktretning; YouTube og Vimeo kan implementeres først.
@@ -3967,8 +3966,8 @@ YouTube/Vimeo på dette arbeidet.
 ### Etappe 3: Google Drive i produksjon
 
 Hvis avklaringen gir en tilstrekkelig robust løsning, utvid videodialogen
-med Drive-lenker. Bruk «Alle med linken» som forutsetning for garantert
-uautentisert tilgang, ikke som en garanti for at Googles spiller faktisk
+med Drive-lenker. Bruk «Alle med linken» som forutsetning for
+uautentisert tilgang i første versjon, ikke som en garanti for at Googles spiller faktisk
 virker; informer om begrensninger og vis bare støttede avspillingsvalg.
 
 For bilder skal «Fra Google Drive» være et alternativ til opplasting.
@@ -3992,7 +3991,6 @@ for de funksjonene som introduseres, og rapportere om den installerte
 Slaids Dev MCP-pluginen må oppdateres. Personlig Google Drive-integrasjon
 med Google Picker og begrenset filtilgang kan vurderes senere som en
 egen oppgave.
-
 
 ---
 
