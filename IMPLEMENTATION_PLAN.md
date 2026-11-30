@@ -3822,6 +3822,178 @@ et angre-steg som peker på slettede filer ville vært en slide med et hull;
 dialogen sier det før noe skjer, sammen med advarselen om at bortbeskårne
 piksler er borte for godt.
 
+
+## 26.1\. Eksterne medier: video og bilder fra Google Drive
+
+> **Status:** Vedtatt produktretning; YouTube og Vimeo kan implementeres først.
+> Google Drive er en avklaringsoppgave før det velges teknisk løsning. Denne
+> delen beskriver mål, grenser og akseptansekriterier, ikke en ferdig Drive-kontrakt.
+
+### Mål og avgrensning
+
+Brukeren skal kunne sette inn video i en bladsone på tilsvarende måte som et
+bilde, eller opprette en egen slide av typen `video` som viser én video over
+hele presentasjonsflaten. Første versjon støtter YouTube og Vimeo og, forutsatt
+at avklaringen nedenfor lykkes, videofiler i Google Drive via delbar lenke.
+
+Det skal også være mulig å sette inn et bilde fra en delbar Google Drive-lenke
+som alternativ til dagens bildeopplasting. Det eksterne bildet skal bruke
+eksisterende bildeinnholdstyper, ikke være en ny sonetype. Målet er å kunne
+gjenbruke filer som allerede ligger i Drive, også i store presentasjoner.
+
+Slaids skal bare persistere nødvendige mediereferanser og metadata. Ingen
+videofil eller originalbilde fra Drive skal kopieres til Slaids' database,
+assetlager eller sikkerhetskopier som del av denne funksjonen. Midlertidig
+henting til nettleseren for visning eller eksport er tillatt. Dagens
+bildeopplasting, bildeoptimalisering og bildeplan/deponering skal fortsette å
+fungere som før. Brukeren velger selv om et bilde skal lagres i Slaids eller
+refereres eksternt.
+
+Ingen Google-kontokobling, OAuth-flyt, Picker, tilgang til private Drive-filer
+på vegne av andre, lokal videoopplasting eller generell innebygging av
+vilkårlige nettsteder i første omgang. Slaids skal ikke endre
+delingstillatelser hos medieleverandøren.
+
+### Felles regler
+
+- Innsetting skjer med en vanlig delbar lenke. Slaids gjenkjenner
+  leverandøren, normaliserer lenken og viser en forhåndsvisning eller en
+  forståelig feilmelding. Behold nødvendige delingsparametre (f.eks.
+  Vimeos unlisted-hash eller Drives resource key); ikke lagre
+  autentiseringstokens, kortlivede nedlastingslenker eller vilkårlig HTML.
+- Valider mediereferanser i domenet, også ved import, lagring, offentlig
+  snapshot og REST/MCP-operasjoner. Bygg avspillings-/bildeadresser fra
+  validerte referanser med et eksplisitt sett av tillatte leverandører.
+  Ingen vilkårlige iframes, åpne proxyer eller usikre URL-omdirigeringer.
+  Eventuell serverhenting må begrenses til de konkrete leverandørene,
+  også etter omdirigering, med ressursgrenser og avvisning av interne
+  nettadresser. CSP og iframe-tillatelser skal være så snevre som mulig.
+- Deling av en presentasjon gir ikke nye rettigheter til mediet. Delte
+  snapshots skal kunne inneholde de nødvendige referansene, men ingen
+  private nøkler eller autentiseringsopplysninger. Brukeren skal forstå at
+  en delbar medielenke kan bli synlig for mottakeren, og at leverandøren kan
+  motta nettverksforespørsler fra mottakerens nettleser.
+- Hvis mediet er utilgjengelig, viser Slaids en tydelig plassholder med
+  mulighet til å åpne kilden eller, for eieren, endre referansen. En
+  manglende fil skal ikke ødelegge resten av dekket. Ingen påstand om at
+  en lenke er tilgjengelig for alle basert på eierens innloggede visning.
+- Eksterne referanser beholdes ved kopiering, angre/gjenta, deling,
+  lagring, gjenåpning og .slaids-eksport/import. Import og validering av
+  eksisterende dekk skal fungere som før. Uten nett kan ikke ekstern
+  avspilling/visning garanteres; dette må fremgå ved bruk og eksport.
+- Statisk rendering skal ikke starte en videospiller. Vis et tilgjengelig
+  stillbilde eller en lesbar plassholder med tittel/kilde. Ved PDF-eksport
+  skal utilgjengelige eksterne medier merkes synlig, ikke forsvinne i
+  stillhet. Et bilde som kan hentes sikkert, gjengis med samme utsnitt som
+  i presentasjonen.
+
+### Etappe 1: YouTube og Vimeo
+
+- Innfør en video-innholdstype i vanlige bladsoner og en egen slide-type
+  `video` uten sonetre, tittelsone, marger eller logo. Begge bruker samme
+  validerte videoreferanse og avspillingskomponent. Videosonen følger
+  eksisterende geometri og minstegrenser; videosliden fyller den logiske
+  16:9-flaten. Videoens aspektforhold bevares, med svart overskytende areal
+  ved behov.
+- Innsetting og utskifting skjer i en felles dialog for videolenke med
+  forhåndsvisning. Den skal være tilgjengelig fra de vanlige
+  innholdshandlingene og menyen for ny slide.
+- Bruk leverandørenes offisielle innebygde spillere og støtt manuell
+  avspilling/pause og spoling. Tilby valgfri start/slutt, automatisk
+  avspilling (av som standard) og avspilling uten lyd når leverandøren
+  støtter det. Nettleserens og leverandørens begrensninger må respekteres;
+  ved blokkert autoplay skal manuell avspilling være mulig. Ikke vis
+  innstillinger som ikke kan håndheves.
+- Ikke last aktive spillere i miniatyrbilder, PDF, slideoversikt eller
+  andre inaktive slides. Spilleren skal fjernes eller stanses når sliden
+  forlates, slik at lyd ikke fortsetter. Avspillerens interaksjoner skal
+  ikke samtidig utløse sidenavigasjon; Slaids' egne navigasjons- og
+  avslutningskontroller må fortsatt kunne brukes, også på mobil.
+- Integrer hele den vertikale funksjonen: domenetyper, skjema og eventuell
+  migrering, domeneoperasjoner, editor, presentasjonsmodus, statisk
+  rendering, deling, kopiering, import/eksport og agent-API. Gjenbruk
+  eksisterende side- og sonerendering fremfor å etablere et parallelt
+  layoutsystem. REST og MCP deler domeneregler og tilgangskontroll;
+  agenten skal kunne opprette, lese og erstatte videoreferanser.
+- Kontroller normaliserte lenker, ugyldige lenker, begrenset tilgang,
+  avspillingslivssyklus, layout, statiske visninger og roundtrip gjennom
+  lagring/deling/import. Bruk både automatiserte tester og reell
+  avspilling i nettleser på desktop og mobil. Test også innbygde videoer
+  med innebygging sperret hos leverandøren.
+
+Offisiell dokumentasjon: [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference),
+[Vimeo Player SDK](https://github.com/vimeo/player.js).
+
+### Etappe 2: avklar Google Drive-video og -bilder
+
+Lag først en liten, avgrenset teknisk prototype, uten å gjøre en uverifisert
+URL-variant eller et bestemt Drive-API til permanent produktkontrakt.
+Undersøk både videoens innebygde forhåndsvisning og faktisk bildehenting via
+dokumenterte muligheter der de finnes. Offisiell dokumentasjon for
+[filhenting](https://developers.google.com/workspace/drive/api/guides/manage-downloads),
+[filmetadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)
+og [resource keys](https://developers.google.com/workspace/drive/api/guides/resource-keys)
+er utgangspunkt, men er ikke bevis for at en bestemt integrasjon fungerer
+uten OAuth eller at den gir en stabil innebyggingsadresse.
+
+Avklar separat for video og bilder:
+
+- Fungerer visning fra en vanlig «Alle med linken»-lenke uten at
+  mottakeren er logget inn i Google, også for lenker som krever resource key?
+  Test med en faktisk annen bruker eller i en ren nettleserøkt.
+- Fungerer det i delte presentasjoner, på desktop og mobil og når
+  tredjeparts informasjonskapsler er blokkert? Hva skjer ved fjernet
+  tilgang, sletting, filoppdatering, nedlastingsbegrensning, store filer
+  eller kvote-/trafikkbegrensning?
+- Video: hvilke formater, avspillingskontroller og livssyklusregler
+  fungerer pålitelig? Kreves Googles egen spiller, eller finnes en
+  dokumentert, egnet måte å hente video for avspilling?
+- Bilde: får nettleseren selve bildet (ikke HTML eller en kortlivet
+  thumbnail-lenke), tilstrekkelig oppløsning og pålitelige dimensjoner?
+  Fungerer det med eksisterende utsnitt, tekstflyt, miniatyrer og
+  nettleserbasert PDF-rasterisering, også med CORS-begrensninger?
+- Er løsningen stabil, sikker og innenfor leverandørens vilkår uten
+  individuell Google-innlogging? Hvis en API-nøkkel eller serverhenting
+  er nødvendig, avklar nøkkelhåndtering, trafikk, kostnad, kvoter,
+  tilgangskontroll og sikkerhet før dette velges. Ikke bygg automatisk en
+  strømmeproxy for video som fallback.
+
+Dokumenter observasjoner, avgrensninger og anbefaling her før
+produksjonsimplementeringen. Dersom Drive-video og Drive-bilder krever
+forskjellige løsninger, velges de uavhengig. En fungerende prototype for
+én medietype skal ikke tolkes som bevis for den andre. Ikke blokker
+YouTube/Vimeo på dette arbeidet.
+
+### Etappe 3: Google Drive i produksjon
+
+Hvis avklaringen gir en tilstrekkelig robust løsning, utvid videodialogen
+med Drive-lenker. Bruk «Alle med linken» som forutsetning for garantert
+uautentisert tilgang, ikke som en garanti for at Googles spiller faktisk
+virker; informer om begrensninger og vis bare støttede avspillingsvalg.
+
+For bilder skal «Fra Google Drive» være et alternativ til opplasting.
+Bruk samme bildesoner, kort med tittel og bilde og, når det er teknisk
+forsvarlig, innlinjebilder i tekstfelt. Bevar eksisterende beskjæring,
+utsnitt, bildetekster, størrelse og geometriregler. Et eksternt bilde er
+en referanse, ikke en lokalt lagret fil som asset-opprydding, deduplisering
+eller bildeoptimalisering skal forsøke å slette eller omskrive. Håndter
+alle eksisterende bildereferanseveier konsekvent. Bruk eksisterende
+rendering og persisteringsmodell der det er mulig, men velg endelig
+referanseformat først etter avklaringen. Oppdater § 26, § 33.1 og relevante
+agentkontrakter ved implementering.
+
+Vurder en enkel «Kontroller eksterne medier»-handling for hele dekket
+før et foredrag. Den skal skille bekreftet tilgjengelighet, bekreftet
+feil og ukjent/ikke kontrollerbar status; ikke love en sikker
+tilgjengelighetskontroll for leverandører som ikke tilbyr det.
+
+Hver produksjonsetappe skal inkludere nødvendige endringer i REST/MCP
+for de funksjonene som introduseres, og rapportere om den installerte
+Slaids Dev MCP-pluginen må oppdateres. Personlig Google Drive-integrasjon
+med Google Picker og begrenset filtilgang kan vurderes senere som en
+egen oppgave.
+
+
 ---
 
 ## 27\. Intern clipboard
