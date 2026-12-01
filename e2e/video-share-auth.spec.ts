@@ -48,6 +48,7 @@ test('et delt dekk spiller av uten at delingslenken følger med', { tag: '@pr' }
   await expect(page.getByTestId('present-controls')).toBeVisible()
   await expect(page.getByTestId('present-exit')).toHaveCount(0)
   expect(traffic.youtube).toEqual([])
+  expect(traffic.vimeo).toEqual([])
 
   await surface.getByTestId('video-play').click()
   await expect(view.getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')

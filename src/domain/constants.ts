@@ -50,7 +50,8 @@ export const MIN_IMAGE_SIZE = 120
 /**
  * Det minste kvadratet en videosone kan være, i logiske enheter.
  *
- * YouTube krever minst 200 × 200 CSS-piksler for en innebygd spiller. Dette er
+ * YouTube krever minst 200 × 200 CSS-piksler for en innebygd spiller, og samme
+ * grense brukes for Vimeo. Dette er
  * Slaids' egen layoutregel med samme tall som utgangspunkt; den garanterer ikke
  * størrelsen på skjermen etter skalering. Det gjør avspillingsflaten, som måler
  * den faktiske rammen før den laster en spiller (§ 26.1, 1A.3).

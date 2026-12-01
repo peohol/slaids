@@ -1088,6 +1088,33 @@ describe('video er de samme operasjonene begge veier', () => {
     expect(zone).toMatchObject({ contentKind: 'video', video: { videoId: ID, endSeconds: 120 } })
   })
 
+  it('tar en Vimeo-lenke med delingsnøkkel gjennom de samme operasjonene, likt begge veier', async () => {
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed, 'Vimeo begge veier')
+    const added = await callTool(harnessed, tool('add_video_slide'), {
+      presentationId: deck.presentationId,
+      link: 'https://vimeo.com/76979871/8272103f6e#t=30',
+    })
+    expect(added.isError).toBeFalsy()
+    const slideId = (added.structuredContent as { slideId: string }).slideId
+
+    const changed = await rest(harnessed, 'set_video_slide', { presentationId: deck.presentationId, slideId, endSeconds: 60 })
+    expect(changed.status).toBe(200)
+
+    const read = await bothWays(harnessed, 'inspect_slide', { presentationId: deck.presentationId, slideId })
+    expect(read.restData).toEqual(read.mcpData)
+    expect(read.restData).toMatchObject({
+      kind: 'video',
+      video: {
+        provider: 'vimeo',
+        videoId: '76979871',
+        link: 'https://vimeo.com/76979871/8272103f6e#t=30s',
+        startSeconds: 30,
+        endSeconds: 60,
+      },
+    })
+  })
+
   it('avviser en ugyldig lenke, feil slide og en opptatt sone med de samme kodene', async () => {
     const harnessed = harness()
     const deck = await newPresentation(harnessed)

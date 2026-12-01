@@ -55,6 +55,7 @@ import { contentIsEmpty, createContentOfKind, imagePanelOf } from '../../domain/
 import { CONTENT_KIND_ICONS, CONTENT_KIND_TONES, contentKindOptions } from './contentKinds'
 import { citationLabelsFor } from '../../domain/references'
 import { isDocEmpty } from '../../domain/richdoc'
+import { VIDEO_PROVIDERS, providerList } from '../../domain/video'
 import { TITLE_NODE_ID, computeSlideGeometry } from '../../domain/geometry'
 import {
   deckPages,
@@ -1942,7 +1943,7 @@ export function EditorView({
       ? {
           open: true,
           title: 'Ny videoslide',
-          description: withPlacement(newPagePlacement, 'En videoslide viser én YouTube-video over hele siden.'),
+          description: withPlacement(newPagePlacement, `En videoslide viser én video fra ${providerList(VIDEO_PROVIDERS, 'eller')} over hele siden.`),
           initial: null,
           submitLabel: 'Sett inn',
           onOpenChange: closeVideoDialog,

@@ -6,7 +6,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installPlayerHost, type YouTubeNamespace } from './host'
+import {
+  installPlayerHost,
+  vimeoErrorReason,
+  type VimeoEmbedOptions,
+  type VimeoNamespace,
+  type YouTubeNamespace,
+} from './host'
 import { VIDEO_APP_ORIGINS_VAR, VIDEO_PLAYER_ORIGIN_VAR } from './playerOrigin'
 import { playerInitMessage, type PlayerCommand } from './protocol'
 
@@ -19,6 +25,19 @@ interface FakePlayer {
   playVideo: ReturnType<typeof vi.fn>
   pauseVideo: ReturnType<typeof vi.fn>
   mute: ReturnType<typeof vi.fn>
+}
+
+/** En falsk `Vimeo.Player` der testen selv bestemmer når den er klar og hva `play` gir. */
+interface FakeVimeoPlayer {
+  options: VimeoEmbedOptions
+  ready: () => void
+  fail: (error: Error) => void
+  playResult: () => Promise<void>
+  play: ReturnType<typeof vi.fn>
+  pause: ReturnType<typeof vi.fn>
+  setCurrentTime: ReturnType<typeof vi.fn>
+  destroy: ReturnType<typeof vi.fn>
+  emit: (event: string, data?: { seconds?: number }) => void
 }
 
 let visibility: DocumentVisibilityState = 'visible'
@@ -56,12 +75,44 @@ function host(origin = HOST) {
       return { ...player, destroy: () => {} }
     } as unknown as YouTubeNamespace['Player'],
   }
+  const vimeoPlayers: FakeVimeoPlayer[] = []
+  const Vimeo: VimeoNamespace = {
+    Player: function (_element: HTMLElement, options: VimeoEmbedOptions) {
+      const handlers = new Map<string, Array<(data?: { seconds?: number }) => void>>()
+      let settle: { resolve: () => void; reject: (error: Error) => void } = { resolve: () => {}, reject: () => {} }
+      const readyPromise = new Promise<void>((resolve, reject) => {
+        settle = { resolve, reject }
+      })
+      const player: FakeVimeoPlayer = {
+        options,
+        ready: () => settle.resolve(),
+        fail: (error) => settle.reject(error),
+        playResult: () => Promise.resolve(),
+        play: vi.fn(() => player.playResult()),
+        pause: vi.fn(() => Promise.resolve()),
+        setCurrentTime: vi.fn((seconds: number) => Promise.resolve(seconds)),
+        destroy: vi.fn(() => Promise.resolve()),
+        emit: (event, data) => handlers.get(event)?.forEach((handler) => handler(data)),
+      }
+      vimeoPlayers.push(player)
+      return {
+        ready: () => readyPromise,
+        play: player.play,
+        pause: player.pause,
+        setCurrentTime: player.setCurrentTime,
+        destroy: player.destroy,
+        on: (event: string, handler: (data?: { seconds?: number }) => void) =>
+          handlers.set(event, [...(handlers.get(event) ?? []), handler]),
+      }
+    } as unknown as VimeoNamespace['Player'],
+  }
   const listeners: Array<(event: unknown) => void> = []
   const parent = {}
   const fakeWindow = {
     parent,
     location: { origin },
     YT,
+    Vimeo,
     setTimeout: window.setTimeout.bind(window),
     clearTimeout: window.clearTimeout.bind(window),
     addEventListener: (type: string, listener: (event: unknown) => void) => {
@@ -87,12 +138,12 @@ function host(origin = HOST) {
     await Promise.resolve()
     await Promise.resolve()
   }
-  return { players, sent, port, init, command, uninstall }
+  return { players, vimeoPlayers, sent, port, init, command, uninstall }
 }
 
 const LOAD: PlayerCommand = {
   type: 'load',
-  videoId: 'M7lc1UVf-VE',
+  source: { provider: 'youtube', videoId: 'M7lc1UVf-VE' },
   startSeconds: 0,
   endSeconds: null,
   muted: false,
@@ -153,7 +204,7 @@ describe('seerens siste ønske gjelder til spilleren faktisk starter', () => {
   it('spiller når den blir klar, og demper først når det er bedt om', async () => {
     const h = host()
     h.init()
-    await h.command({ ...LOAD, muted: true })
+    await h.command({ ...(LOAD as Extract<PlayerCommand, { type: 'load' }>), muted: true })
     const [player] = h.players
     expect(player.playVideo).not.toHaveBeenCalled()
     player.ready()
@@ -209,5 +260,129 @@ describe('seerens siste ønske gjelder til spilleren faktisk starter', () => {
     expect(player.playVideo).toHaveBeenCalledTimes(1)
     await h.command({ type: 'play' })
     expect(player.playVideo).toHaveBeenCalledTimes(2)
+  })
+})
+
+const VIMEO_LOAD: PlayerCommand = {
+  type: 'load',
+  source: { provider: 'vimeo', videoId: '76979871', hash: '8272103f6e' },
+  startSeconds: 30,
+  endSeconds: 90,
+  muted: true,
+  play: true,
+}
+
+/** Vimeos løfter er ekte, så tilbakemeldingene kommer etter noen mikrooppgaver. */
+const settle = async (): Promise<void> => {
+  for (let tick = 0; tick < 5; tick += 1) await Promise.resolve()
+}
+
+describe('Vimeo i avspillingsverten', () => {
+  it('lager spilleren med adressen og nøkkelen, uten sporing, og med start og lyd av', async () => {
+    const h = host()
+    h.init()
+    await h.command(VIMEO_LOAD)
+    expect(h.players).toHaveLength(0)
+    const [player] = h.vimeoPlayers
+    expect(player.options).toEqual({
+      url: 'https://player.vimeo.com/video/76979871?h=8272103f6e',
+      dnt: true,
+      playsinline: true,
+      autoplay: false,
+      muted: true,
+      start_time: 30,
+    })
+    expect(player.play).not.toHaveBeenCalled()
+    player.ready()
+    await settle()
+    expect(h.sent).toContainEqual({ type: 'ready' })
+    expect(player.play).toHaveBeenCalledTimes(1)
+  })
+
+  it('en pause før spilleren er klar, gjelder også etterpå', async () => {
+    const h = host()
+    h.init()
+    await h.command(VIMEO_LOAD)
+    await h.command({ type: 'pause' })
+    const [player] = h.vimeoPlayers
+    player.ready()
+    await settle()
+    expect(player.play).not.toHaveBeenCalled()
+  })
+
+  it('melder blokkert autoplay, passord og nektet innebygging', async () => {
+    const h = host()
+    h.init()
+    await h.command(VIMEO_LOAD)
+    const [player] = h.vimeoPlayers
+    const named = (name: string) => Object.assign(new Error(name), { name })
+    player.playResult = () => Promise.reject(named('NotAllowedError'))
+    player.ready()
+    await settle()
+    expect(h.sent).toContainEqual({ type: 'autoplay-blocked' })
+
+    player.playResult = () => Promise.reject(named('PasswordError'))
+    await h.command({ type: 'play' })
+    await settle()
+    expect(h.sent).toContainEqual({ type: 'error', reason: 'password' })
+  })
+
+  it('en video som ikke kan lastes, gir en felles årsak', async () => {
+    const h = host()
+    h.init()
+    await h.command(VIMEO_LOAD)
+    h.vimeoPlayers[0].fail(new Error('“https://player.vimeo.com/video/76979871?h=8272103f6e” is not embeddable.'))
+    await settle()
+    expect(h.sent).toContainEqual({ type: 'error', reason: 'embed-blocked' })
+    expect(h.sent).not.toContainEqual({ type: 'ready' })
+  })
+
+  it('stopper ved sluttiden, og en ny avspilling derfra begynner på starttiden', async () => {
+    const h = host()
+    h.init()
+    await h.command(VIMEO_LOAD)
+    const [player] = h.vimeoPlayers
+    player.ready()
+    await settle()
+    player.emit('timeupdate', { seconds: 60 })
+    expect(player.pause).not.toHaveBeenCalled()
+    player.emit('timeupdate', { seconds: 90.2 })
+    player.emit('pause')
+    expect(player.pause).toHaveBeenCalledTimes(1)
+    expect(h.sent.filter((event) => (event as { state?: string }).state === 'ended')).toHaveLength(1)
+    expect(h.sent).not.toContainEqual({ type: 'state', state: 'paused' })
+
+    player.emit('play')
+    expect(player.setCurrentTime).toHaveBeenCalledWith(30)
+
+    // Spoler seeren selv tilbake før sluttiden, gjelder det.
+    player.emit('timeupdate', { seconds: 95 })
+    player.emit('seeked', { seconds: 45 })
+    player.emit('play')
+    expect(player.setCurrentTime).toHaveBeenCalledTimes(1)
+  })
+
+  it('river ned den gamle spilleren når en ny video lastes, og ignorerer dens sene svar', async () => {
+    const h = host()
+    h.init()
+    await h.command(VIMEO_LOAD)
+    const [first] = h.vimeoPlayers
+    await h.command(LOAD)
+    expect(first.destroy).toHaveBeenCalledTimes(1)
+    first.ready()
+    await settle()
+    expect(h.sent).not.toContainEqual({ type: 'ready' })
+    expect(first.play).not.toHaveBeenCalled()
+  })
+})
+
+describe('vimeoErrorReason', () => {
+  it('oversetter SDK-ens feil til en felles årsak', () => {
+    const named = (name: string, message = '') => Object.assign(new Error(message), { name })
+    expect(vimeoErrorReason(named('PasswordError'))).toBe('password')
+    expect(vimeoErrorReason(named('PrivacyError'))).toBe('embed-blocked')
+    expect(vimeoErrorReason(new Error('“x” was not found.'))).toBe('not-found')
+    expect(vimeoErrorReason(new Error('noe annet'))).toBe('unknown')
+    expect(vimeoErrorReason('ikke en feil')).toBe('unknown')
   })
 })

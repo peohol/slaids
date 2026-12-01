@@ -6,7 +6,7 @@
  * oppå den – så seeren alltid kommer tilbake, også når spillerens ramme har
  * tatt tastaturfokuset. Mens den er åpen er alle andre spillere på siden
  * stanset (`largeOpen`). Er også denne flaten for liten, tilbyr plassholderen
- * bare «Åpne i YouTube».
+ * bare «Åpne i YouTube» (eller Vimeo).
  *
  * Beskjeder fra spilleren her (f.eks. at nettleseren stoppet avspillingen)
  * står i flatens egen linje, ikke i presentasjonens kontroller bak den.

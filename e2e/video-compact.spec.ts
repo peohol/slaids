@@ -13,7 +13,9 @@ import { expect, test, type Page } from './fixtures'
 import { createPresentation, stage, waitForSaved } from './helpers'
 import { openPanel } from './compactHelpers'
 import { VIDEO_IDS, serveVideoHost } from './videoHost'
-import { EXTERNAL_PLAYER_NOTE } from '../src/ui/video/VideoSurface'
+import { externalPlayerNoteText } from '../src/ui/video/VideoSurface'
+
+const EXTERNAL_PLAYER_NOTE = externalPlayerNoteText(['youtube'], false)
 
 async function fillVideoDialog(page: Page, label: string): Promise<void> {
   const dialog = page.getByTestId('video-dialog')

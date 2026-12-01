@@ -1,11 +1,12 @@
 /**
- * YouTube-video i editoren og presentasjonen (§ 26.1, 1A.2–1A.5). PDF-en
+ * YouTube- og Vimeo-video i editoren og presentasjonen (§ 26.1, 1A.2–1A.5 og
+ * 1B). PDF-en
  * prøves i `pdf-export.spec.ts`, mobil i `video-compact.spec.ts` og delte dekk
  * i `video-share-auth.spec.ts`.
  *
  * Spilleren er falsk og vertene er stubbet (`videoHost.ts`), så disse testene
  * prøver Slaids' del av kjeden – dialog, plassholder, ramme, kanal, livssyklus,
- * feil og navigasjon – ikke ekte YouTube-avspilling.
+ * feil og navigasjon – ikke ekte avspilling hos YouTube eller Vimeo.
  */
 
 import { expect, test, type Page } from '@playwright/test'
@@ -19,9 +20,11 @@ import {
   waitForSaved,
   watchForErrors,
 } from './helpers'
-import { VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, serveVideoHost, type VideoTraffic } from './videoHost'
+import { VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, VIMEO_IDS, serveVideoHost, type VideoTraffic } from './videoHost'
 import { playerErrorMessage } from '../src/ui/video/playerMessages'
-import { EXTERNAL_PLAYER_NOTE } from '../src/ui/video/VideoSurface'
+import { externalPlayerNoteText } from '../src/ui/video/VideoSurface'
+
+const EXTERNAL_PLAYER_NOTE = externalPlayerNoteText(['youtube'], false)
 
 const link = (id: string, extra = '') => `https://youtu.be/${id}${extra}`
 
@@ -43,6 +46,7 @@ async function addVideoSlide(page: Page, url: string, options: { label?: string;
 
 function noYouTubeContact(traffic: VideoTraffic): void {
   expect(traffic.youtube.map((request) => request.url())).toEqual([])
+  expect(traffic.vimeo.map((request) => request.url())).toEqual([])
   expect(traffic.hostPages).toEqual([])
 }
 
@@ -187,9 +191,9 @@ test.describe('video i presentasjonen', () => {
     // En video som ikke kan bygges inn, viser en forklaring og en vei videre.
     await page.getByTestId('present-next').click()
     await view.getByTestId('video-play').click()
-    await expect(view.getByTestId('video-message')).toHaveText(playerErrorMessage(150))
+    await expect(view.getByTestId('video-message')).toHaveText(playerErrorMessage('embed-blocked', 'youtube'))
     await expect(view.locator('iframe')).toHaveCount(0)
-    await expect(view.getByTestId('video-open-youtube')).toHaveAttribute('rel', 'noopener noreferrer')
+    await expect(view.getByTestId('video-open-source')).toHaveAttribute('rel', 'noopener noreferrer')
 
     // Tilbake til første video: et nytt besøk starter ikke av seg selv.
     await page.getByTestId('present-prev').click()
@@ -256,7 +260,7 @@ test.describe('flere videoer på en side', () => {
     const note = narrow.locator('.video-placeholder__note')
     await expect(note).toBeVisible()
     await expect(note).toContainText(EXTERNAL_PLAYER_NOTE)
-    for (const action of [narrow.getByTestId('video-play'), narrow.getByTestId('video-open-youtube'), note]) {
+    for (const action of [narrow.getByTestId('video-play'), narrow.getByTestId('video-open-source'), note]) {
       await expect(action).toBeVisible()
       const box = (await action.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(30)
@@ -383,6 +387,94 @@ test.describe('flere videoer på en side', () => {
     }
     // Tillatelsen er gitt: teksten har gjort jobben sin.
     await expect(note).toHaveCount(0)
+
+    await page.getByTestId('present-exit').click()
+    await expect(view).toBeHidden()
+    expect(guard.errors).toEqual([])
+  })
+})
+
+test.describe('Vimeo', () => {
+  const vimeo = (id: string, extra = '') => `https://vimeo.com/${id}${extra}`
+
+  test('samme dialog og avspilling: leverandøren finnes fra lenken, og delingsnøkkelen følger med', { tag: '@pr' }, async ({ page, context }) => {
+    const guard = watchForErrors(page)
+    const traffic = await serveVideoHost(context)
+    await createPresentation(page, 'Vimeo')
+
+    // Dialogen er den samme: tiden fra lenken fylles inn, og Vimeo nevnes.
+    await addPage(page, 'video')
+    const dialog = page.getByTestId('video-dialog')
+    await dialog.getByTestId('video-link-input').fill(vimeo(`${VIMEO_IDS.playable}/${VIMEO_IDS.hash}`, '#t=30'))
+    await expect(dialog.getByTestId('video-link-error')).toHaveCount(0)
+    await expect(dialog.getByTestId('video-start-input')).toHaveValue('0:30')
+    await expect(dialog.getByTestId('video-label-input')).toHaveAttribute('placeholder', 'Vimeo-video')
+    await dialog.getByTestId('video-end-input').fill('1:30')
+    await expect(dialog).toContainText('også om seeren spoler forbi den')
+    await dialog.getByTestId('video-muted-input').check()
+    await dialog.getByTestId('video-submit').click()
+    await expect(dialog).toBeHidden()
+    await expect(stage(page).getByTestId('video-placeholder')).toContainText('Vimeo-video')
+    await expect(stage(page).getByTestId('video-placeholder')).toContainText('Vimeo')
+    await expect(page.getByTestId('video-details')).toContainText('Unotert video')
+    await expect(page.getByTestId('video-inspector-open')).toHaveAttribute(
+      'href',
+      `https://vimeo.com/${VIMEO_IDS.playable}/${VIMEO_IDS.hash}#t=30s`,
+    )
+
+    // Ved endring vises den rene lenken, med nøkkelen.
+    await page.getByTestId('video-inspector-edit').click()
+    await expect(dialog.getByTestId('video-link-input')).toHaveValue(`https://vimeo.com/${VIMEO_IDS.playable}/${VIMEO_IDS.hash}`)
+    await dialog.getByRole('button', { name: 'Avbryt' }).click()
+
+    await addVideoSlide(page, link(VIDEO_IDS.playable), { label: 'YouTube etterpå' })
+    await addVideoSlide(page, vimeo(VIMEO_IDS.embedDenied), { label: 'Sperret' })
+    await waitForSaved(page)
+    noYouTubeContact(traffic)
+
+    await page.getByTestId('filmstrip-thumb').nth(2).click()
+    await page.getByTestId('present').click()
+    const view = page.getByTestId('present-view')
+    await expect(view).toBeVisible()
+    await expect(view.getByTestId('video-placeholder')).toContainText('Avspilling laster Vimeo-spilleren fra Vimeo.')
+    await expect(view.locator('iframe')).toHaveCount(0)
+    noYouTubeContact(traffic)
+
+    await view.getByTestId('video-play').click()
+    const frame = view.getByTestId('video-player-frame')
+    await expect(frame).toHaveAttribute('data-state', 'playing')
+    const player = page.frameLocator('[data-testid="video-player-frame"]').locator('[data-fake-vimeo]')
+    const options = JSON.parse((await player.getAttribute('data-options')) ?? '{}')
+    expect(options).toEqual({
+      url: `https://player.vimeo.com/video/${VIMEO_IDS.playable}?h=${VIMEO_IDS.hash}`,
+      dnt: true,
+      playsinline: true,
+      autoplay: false,
+      muted: true,
+      start_time: 30,
+    })
+    // Bare Vimeos SDK er hentet, fra vertens origin og uten noe mer enn den som avsender.
+    expect(traffic.youtube).toEqual([])
+    expect(traffic.vimeo.map((request) => request.url())).toEqual(['https://player.vimeo.com/api/player.js'])
+    expect(traffic.vimeo[0].headers()['referer']).toBe(`${VIDEO_PLAYER_E2E_ORIGIN}/`)
+    expect(traffic.hostPages.map((request) => request.headers()['referer'] ?? null)).toEqual([null])
+
+    // Neste side er YouTube: tillatelsen for Vimeo gjelder ikke der.
+    await page.getByTestId('present-next').click()
+    await expect(view.locator('iframe')).toHaveCount(0)
+    await expect(view.getByTestId('video-placeholder')).toContainText(EXTERNAL_PLAYER_NOTE)
+    await expect(view.getByTestId('video-open-source')).toContainText('Åpne i YouTube')
+    expect(traffic.youtube).toEqual([])
+
+    // En Vimeo-video som ikke kan bygges inn her, forklares med Vimeos navn.
+    await page.getByTestId('present-next').click()
+    await view.getByTestId('video-play').click()
+    await expect(view.getByTestId('video-message')).toHaveText(playerErrorMessage('embed-blocked', 'vimeo'))
+    await expect(view.locator('iframe')).toHaveCount(0)
+    const open = view.getByTestId('video-open-source')
+    await expect(open).toContainText('Åpne i Vimeo')
+    await expect(open).toHaveAttribute('href', `https://vimeo.com/${VIMEO_IDS.embedDenied}`)
+    await expect(open).toHaveAttribute('rel', 'noopener noreferrer')
 
     await page.getByTestId('present-exit').click()
     await expect(view).toBeHidden()

@@ -82,7 +82,7 @@ describe('VideoDialog', () => {
   it('viser feil ved feltet og lagrer ingenting', () => {
     const { onSubmit } = open(null)
     submit()
-    expect(byTestId('video-link-error')?.textContent).toBe('Lim inn en lenke til en YouTube-video.')
+    expect(byTestId('video-link-error')?.textContent).toBe('Lim inn en lenke til en video fra YouTube eller Vimeo.')
     type('video-link-input', 'https://www.youtube.com/playlist?list=PL123')
     expect(byTestId('video-link-error')).not.toBeNull()
     type('video-link-input', `https://www.youtube.com/watch?v=${ID}`)

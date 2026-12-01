@@ -3824,7 +3824,9 @@ piksler er borte for godt.
 
 ## 26.1\. Eksterne medier: video og bilder fra Google Drive
 
-> **Status:** Vedtatt produktretning; YouTube og Vimeo kan implementeres først.
+> **Status:** YouTube (etappe 1A) er levert og praktisk bekreftet av Peder
+> etter sammenslåing (1.12.2026). Vimeo (etappe 1B) er implementert, se
+> «Etappe 1B» nedenfor.
 > Google Drive er en avklaringsoppgave før det velges teknisk løsning. Denne
 > delen beskriver mål, grenser og akseptansekriterier, ikke en ferdig Drive-kontrakt.
 
@@ -4398,7 +4400,11 @@ Slik er grensene håndhevet:
 
 **Eksplisitte avvik og begrensninger:**
 
-- **Ekte YouTube-avspilling er ikke verifisert før sammenslåing.** Fra
+- **Oppdatert 1.12.2026: YouTube-avspilling er praktisk bekreftet.** Etter at
+  PR #177 var slått sammen og ute i produksjon, testet Peder avspilling på
+  slaids.no i sin egen nettleser og bekreftet at YouTube-integrasjonen
+  virker. Punktet under beskriver situasjonen før sammenslåingen.
+- **Ekte YouTube-avspilling var ikke verifisert før sammenslåing.** Fra
   skymiljøet der dette ble bygget, svarer YouTube med «This content isn't
   available» (feil 150) på alle videoer, også i en vanlig innbygging uten
   Slaids. Det er YouTubes robotvern for datasenter-adresser. Det ble ikke
@@ -4458,6 +4464,125 @@ Slik er grensene håndhevet:
   rekkefølge er målt (størrelse og synlighet). «Ikke målt ennå» skilles
   fra «kvalifiserer ikke», så en senere video aldri tar plassen fordi en
   tidligere svarte sent.
+
+#### Etappe 1B: Vimeo – valgt løsning (1.12.2026)
+
+Vimeo er bygget inn i den samme videofunksjonen som YouTube: samme domene-
+modell, videodialog, plassholder, avspillingsflater, isolerte avspillingsvert,
+kanal og agentoperasjoner. Det finnes ingen egne Vimeo-operasjoner eller
+Vimeo-komponenter i UI-et; det leverandørspesifikke er samlet i tre små
+moduler.
+
+**Teknisk forarbeid – Vimeos offisielle dokumentasjon** (kontrollert
+1.12.2026: [Player SDK](https://github.com/vimeo/player.js), med
+innebyggingsvalgene i SDK-ens typedefinisjoner og
+[developer.vimeo.com/player/sdk/embed](https://developer.vimeo.com/player/sdk/embed),
+og Vimeos hjelpesider om unoterte videoer og starttid i lenker):
+
+- **Spiller:** `Vimeo.Player` fra `https://player.vimeo.com/api/player.js`.
+  Den kan lage spilleren fra videoens adresse (`url`) eller koble seg på en
+  eksisterende ramme. `start_time` virker bare når SDK-en lager spilleren selv,
+  så Slaids gjør det. SDK-en slår da opp videoen via Vimeos oEmbed
+  (`vimeo.com/api/oembed.json`) og svarer «not found» (404) eller «not
+  embeddable» (403) når videoen ikke kan bygges inn.
+- **Kontroller:** Vimeos egne kontroller beholdes. `play()`, `pause()`,
+  `setCurrentTime()`, `destroy()` og `ready()` gir løfter; `play()` avvises med
+  `NotAllowedError` når nettleseren stopper avspilling, `PasswordError` for
+  passordbeskyttede og `PrivacyError` for private videoer. Hendelser:
+  `play`, `playing`, `pause`, `ended`, `bufferstart`, `seeked`, `timeupdate`.
+- **Start/slutt:** `start_time` er dokumentert. `end_time` finnes bare som
+  «Segmented Playback», uten dokumentert oppførsel for alle kontoer, så Slaids
+  bruker den ikke.
+- **Automatisk start og lyd:** `autoplay` og `muted` er innebyggingsvalg.
+  Slaids setter `autoplay: false` og starter selv med `play()` etter de samme
+  reglene som for YouTube; `muted: true` gir start uten lyd, og seeren kan
+  skru lyden på i spilleren.
+- **Personvern:** `dnt: true` hindrer at spilleren sporer økten og setter
+  informasjonskapsler – Vimeos motstykke til YouTubes personvernforbedrede modus.
+- **Tilgang:** en offentlig video kan spilles. En **unotert** video har en
+  delingsnøkkel (Vimeos «h») som må følge med; den står i delelenken
+  (`vimeo.com/ID/NØKKEL`) eller som `?h=` i innebyggingsadressen. En
+  **privat** eller **passordbeskyttet** video kan ikke spilles utenfor Vimeo
+  for andre enn eieren. En video med innebygging **begrenset til bestemte
+  nettsteder** kan bare spilles der eieren har tillatt det – og hos Slaids er
+  det avspillingsvertens adresse (`video.slaids.no`), ikke `slaids.no`, fordi
+  det er der spilleren faktisk lastes.
+
+**Valgt løsning:**
+
+- **Lenker og domene:** `src/domain/video.ts` velger leverandør ut fra
+  vertsnavnet; reglene for hver leverandør står i `youtube.ts` og `vimeo.ts`
+  med ett felles grensesnitt (`VideoProviderRules` i `videoLink.ts`):
+  hvilke verter de eier, hvordan en lenke leses, hva en gyldig referanse er og
+  hvilke adresser som bygges fra den. `VideoReference` er en diskriminert union
+  med `{ provider: 'vimeo', videoId, hash? }` som nytt medlem. Godtatt fra
+  Vimeo: `vimeo.com/ID`, `vimeo.com/ID/NØKKEL`, `channels/…/ID`,
+  `groups/…/videos/ID`, `showcase/…/video/ID` (og `album/…`),
+  `manage/videos/ID[/NØKKEL]` og `player.vimeo.com/video/ID?h=NØKKEL`, med
+  starttid fra `#t=`. Avvist: profiler, kanaler og samlinger uten én video,
+  direktesendinger (`event/…`), gjennomgangslenker (`…/review/…`), ugyldige
+  eller motstridende nøkler, ekstra stisegmenter og etterlignede verter. Id er
+  et positivt heltall, nøkkelen heksadesimal.
+- **Skjema:** `videoMediaSchema` har en diskriminert union per leverandør.
+  Ingen ny dokumentversjon eller migrering: eksisterende dokumenter endrer ikke
+  form (samme regel som for nye innholdstyper i sonetreet). Ingen
+  databaseendring.
+- **Avspillingsvert:** `src/video/host.ts` har én felles livssyklus (seerens
+  siste ønske, skjult fane, generasjoner mot sene svar) og en liten adapter per
+  leverandør. Vimeo-adapteren lager `Vimeo.Player` med adressen bygget fra
+  referansen (`vimeoPlayerUrl`, med `h`), `dnt`, `playsinline`, `muted` og
+  `start_time`. Vertens CSP er utvidet nøyaktig med `player.vimeo.com` (skript
+  og ramme) og `vimeo.com` (bare oEmbed-oppslaget). Protokollen er versjon 2:
+  lastekommandoen bærer hele referansen, og feil meldes som en felles årsak
+  (`invalid`, `unsupported`, `not-found`, `embed-blocked`, `no-referrer`,
+  `password`, `unknown`) som appen forklarer med leverandørens navn.
+- **Sluttid:** håndheves av avspillingsverten med Vimeos dokumenterte
+  `timeupdate`: når avspillingen når sluttiden, pauses videoen og meldes
+  ferdig, også om seeren har spolt forbi. Spilles den igjen derfra, begynner
+  den på starttiden. Dialogen sier dette.
+- **Samtykke per leverandør:** seerens «Spill av» gjelder leverandøren videoen
+  er fra. En tillatelse for YouTube lar ingen Vimeo-video starte av seg selv,
+  og omvendt. Teksten ved «Spill av» nevner leverandøren.
+- **Overalt ellers likt:** dialog (lenkefeltet tar begge, etikettens
+  standardtekst og merknadene følger leverandøren), plassholder, «Åpne i
+  Vimeo», 200 × 200-grensen, «Spill av større», kontrollene under sliden,
+  deling, PDF, filmstripe, sandkasse og `.slaids`-roundtrip.
+- **Agent-API:** `add_video_slide`, `set_video_slide` og `set_zone_video`
+  tar Vimeo-lenker; leverandøren finnes ut fra lenken, og svaret har
+  `provider`. Ingen nye operasjoner, scopes eller verktøynavn.
+
+**Begrensninger:**
+
+- Private og passordbeskyttede Vimeo-videoer kan ikke spilles i Slaids;
+  seeren får en forklaring og «Åpne i Vimeo».
+- En video med innebygging begrenset til bestemte nettsteder må tillate
+  avspillingsvertens domene (`video.slaids.no`). Dialogen sier det.
+- Vimeos SDK skiller ikke feilårsaker med faste koder ved lasting; Slaids
+  leser «not found»/«not embeddable» fra SDK-ens melding og faller ellers
+  tilbake til en generell forklaring.
+- Startpunkt kan avvike litt fra det oppgitte (nøkkelbilder), som for YouTube.
+- Direktesendinger (Vimeo Events) støttes ikke.
+
+**Kontroll:**
+
+- Automatisk (simulert, uten nett): lenketolking og skjema
+  (`src/domain/vimeo.test.ts`), protokoll og vert med falsk `Vimeo.Player`
+  (`src/video/*.test.ts`), komponenter (`src/ui/video/*.test.tsx`),
+  agentoperasjoner og REST/MCP-paritet, og Playwright med falsk `player.js`
+  (`e2e/video.spec.ts`, «Vimeo»): dialog, plassholder, innebyggingsvalgene
+  verten sender, trafikk og avsender, samtykke per leverandør og nektet
+  innebygging. Alle eksisterende YouTube-tester er kjørt på nytt uendret i
+  innhold.
+- **Reell Vimeo-avspilling er ikke verifisert** fra skymiljøet, av samme grunn
+  som for YouTube. Første ekte kontroll gjøres av Peder på slaids.no etter
+  sammenslåing: en offentlig og en unotert video, start/slutt, lyd av,
+  fullskjerm, sidebytte og telefon.
+
+**Etter utrulling – Slaids Dev-appen i ChatGPT:** ingen nye verktøy, navn,
+scopes eller ny tilkobling. Beskrivelsene av videoverktøyene og `link` er
+endret, og en lest video kan ha `provider: "vimeo"`. Oppfrisk appens
+verktøyliste i ChatGPT etter utrulling, så modellen ser de nye beskrivelsene
+(README, «Vimeo og Slaids Dev-tilkoblingen»).
 
 ### Etappe 2: avklar Google Drive-video og -bilder
 

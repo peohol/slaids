@@ -114,7 +114,13 @@ export const imagePanelSchema = z.object({
  */
 export const videoMediaSchema = z
   .object({
-    source: z.object({ provider: z.literal('youtube'), videoId: z.string() }),
+    source: z.discriminatedUnion('provider', [
+      z.object({ provider: z.literal('youtube'), videoId: z.string() }),
+      // Delingsnøkkelen til en unotert Vimeo-video (§ 26.1, 1B). Et nytt
+      // medlem i unionen trenger ingen migrering: ingen eksisterende video
+      // endrer form.
+      z.object({ provider: z.literal('vimeo'), videoId: z.string(), hash: z.string().optional() }),
+    ]),
     playback: z.object({
       startSeconds: z.number(),
       endSeconds: z.number().nullable(),

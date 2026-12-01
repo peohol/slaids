@@ -1,14 +1,17 @@
 /**
- * Én dialog for video, både ny videoslide og video i en sone (§ 26.1, 1A.2).
+ * Én dialog for video, både ny videoslide og video i en sone (§ 26.1, 1A.2 og
+ * 1B).
  *
- * Forfatteren limer inn en YouTube-lenke og kan gi en etikett, start- og
- * sluttid, og velge automatisk start og start uten lyd. Lenken tolkes lokalt
- * – ingenting sendes til YouTube for å lagre, gjenåpne eller kopiere en video.
- * Feil vises ved feltet de gjelder.
+ * Forfatteren limer inn en lenke fra YouTube eller Vimeo – leverandøren finnes
+ * ut fra lenken – og kan gi en etikett, start- og sluttid, og velge automatisk
+ * start og start uten lyd. Valgene er de samme for alle leverandører. Lenken
+ * tolkes lokalt – ingenting sendes til leverandøren for å lagre, gjenåpne eller
+ * kopiere en video. Feil vises ved feltet de gjelder.
  *
  * Forhåndsvisningen er lokal til seeren trykker «Spill av» i den. Da lastes
- * YouTube-spilleren i den isolerte verten, uten automatisk start. Når lenken
- * eller valgene endres, eller dialogen lukkes, rives den gamle spilleren ned.
+ * leverandørens spiller i den isolerte verten, uten automatisk start. Når
+ * lenken eller valgene endres, eller dialogen lukkes, rives den gamle spilleren
+ * ned.
  *
  * «Sett inn» eller «Lagre» er én endring i dekket; «Avbryt» endrer ingenting.
  * Avviser kommandoen endringen, står dialogen åpen og grunnen vises som
@@ -17,16 +20,23 @@
 
 import { useId, useState, type ReactElement } from 'react'
 import { describeError } from '../../domain/result'
-import type { VideoMedia } from '../../domain/types'
+import type { VideoMedia, VideoProvider } from '../../domain/types'
 import {
+  VIDEO_PROVIDERS,
+  VIDEO_PROVIDER_LABELS,
+  defaultVideoLabel,
   formatTimecode,
   parseTimecode,
   parseVideoLink,
+  providerList,
+  sameVideoSource,
   videoLabelRefusal,
   videoMedia,
+  videoSourceKey,
   videoSourceUrl,
   VIDEO_LABEL_MAX_LENGTH,
 } from '../../domain/video'
+import { videoPlayerOrigin } from '../../video/playerOrigin'
 import { Modal } from '../components/Modal'
 import { usePlaybackCapability } from '../video/usePlaybackCapability'
 import { VideoPlaybackProvider } from '../video/VideoPlayback'
@@ -36,11 +46,30 @@ import { useTypedSubstitution } from './useTypedSubstitution'
 export const VIDEO_AUTOPLAY_NOTE =
   'Videoen starter av seg selv i presentasjonen bare når seeren allerede har trykket «Spill av» på en video tidligere i samme visning, og bare for den første slike videoen på hver side.'
 
-export const VIDEO_END_NOTE =
-  'Avspillingen stopper ved sluttiden, men seeren kan spole forbi den med YouTubes egne kontroller.'
+/**
+ * Hva sluttiden betyr hos denne leverandøren. YouTube stopper selv ved
+ * sluttiden, men lar seeren spole forbi den; hos Vimeo stopper Slaids'
+ * avspillingsvert videoen hver gang avspillingen når sluttiden.
+ */
+export function videoEndNote(provider: VideoProvider): string {
+  return provider === 'youtube'
+    ? 'Avspillingen stopper ved sluttiden, men seeren kan spole forbi den med YouTubes egne kontroller.'
+    : `Avspillingen stopper ved sluttiden, også om seeren spoler forbi den med ${VIDEO_PROVIDER_LABELS[provider]}s egne kontroller.`
+}
 
-export const VIDEO_AVAILABILITY_NOTE =
-  'Lenken er gyldig. Om videoen kan spilles av utenfor YouTube, bestemmer den som la den ut – det ser du først når den spilles.'
+/**
+ * At lenken er gyldig, og hvem som avgjør om den kan spilles. For Vimeo også
+ * hvilket nettsted en video med begrenset innebygging må tillate: vertens, der
+ * spilleren faktisk lastes.
+ */
+export function videoAvailabilityNote(provider: VideoProvider, playerOrigin: string | null = videoPlayerOrigin()): string {
+  const name = VIDEO_PROVIDER_LABELS[provider]
+  const base = `Lenken er gyldig. Om videoen kan spilles av utenfor ${name}, bestemmer den som la den ut – det ser du først når den spilles.`
+  if (provider !== 'vimeo' || !playerOrigin) return base
+  return `${base} Er innebygging hos Vimeo begrenset til bestemte nettsteder, må ${new URL(playerOrigin).host} stå på listen.`
+}
+
+const LINK_HINT = `Lim inn lenken til én video – fra adressefeltet eller «Del» hos ${providerList(VIDEO_PROVIDERS, 'eller')}.`
 
 const TIME_FORMAT_MESSAGE = 'Skriv tiden som 75, 1:15 eller 1:02:03.'
 
@@ -184,7 +213,7 @@ function VideoForm({
       const parsed = parseVideoLink(text)
       if (!parsed.ok) return next
       const previous = parseVideoLink(current.link)
-      const otherVideo = !previous.ok || previous.value.source.videoId !== parsed.value.source.videoId
+      const otherVideo = !previous.ok || !sameVideoSource(previous.value.source, parsed.value.source)
       const { startSeconds, endSeconds } = parsed.value.times
       if (startSeconds !== undefined) next.start = formatTimecode(startSeconds)
       else if (otherVideo) next.start = ''
@@ -195,6 +224,7 @@ function VideoForm({
   }
 
   const checked = checkDraft(draft)
+  const provider = checked.video?.source.provider ?? null
   const shown = (field: keyof Checked['errors']): string | null => {
     const error = checked.errors[field]
     if (!error) return null
@@ -241,7 +271,7 @@ function VideoForm({
   }
 
   const previewKey = checked.video
-    ? `${checked.video.source.videoId}:${checked.video.playback.startSeconds}:${checked.video.playback.endSeconds}:${checked.video.playback.muted}`
+    ? `${videoSourceKey(checked.video.source)}:${checked.video.playback.startSeconds}:${checked.video.playback.endSeconds}:${checked.video.playback.muted}`
     : null
   // En beskjed gjelder spilleren den kom fra; en annen video starter blankt.
   const [noticeFor, setNoticeFor] = useState(previewKey)
@@ -261,7 +291,7 @@ function VideoForm({
     >
       {field(
         'link',
-        'Lenke til YouTube-video',
+        `Lenke til video fra ${providerList(VIDEO_PROVIDERS, 'eller')}`,
         (props) => (
           <input
             {...props}
@@ -270,12 +300,12 @@ function VideoForm({
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            placeholder="https://www.youtube.com/watch?v=…"
+            placeholder="https://www.youtube.com/watch?v=… eller https://vimeo.com/…"
             data-testid="video-link-input"
             onChange={(event) => changeLink(event.currentTarget.value)}
           />
         ),
-        checked.video ? VIDEO_AVAILABILITY_NOTE : 'Lim inn lenken til én video – fra adressefeltet eller «Del» hos YouTube.',
+        provider ? videoAvailabilityNote(provider) : LINK_HINT,
       )}
       {field(
         'label',
@@ -285,7 +315,7 @@ function VideoForm({
             {...props}
             value={draft.label}
             maxLength={VIDEO_LABEL_MAX_LENGTH * 2}
-            placeholder="YouTube-video"
+            placeholder={defaultVideoLabel(provider ?? 'youtube')}
             data-testid="video-label-input"
             onChange={typedLabel.onChange}
           />
@@ -314,7 +344,7 @@ function VideoForm({
           />
         ))}
       </div>
-      {draft.end.trim() !== '' && <p className="hint">{VIDEO_END_NOTE}</p>}
+      {draft.end.trim() !== '' && <p className="hint">{videoEndNote(provider ?? 'youtube')}</p>}
       <label className="user-settings-option">
         <input
           type="checkbox"

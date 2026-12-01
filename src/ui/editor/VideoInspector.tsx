@@ -1,12 +1,20 @@
 /**
- * Hva en video er satt til, og døren til å endre den (§ 26.1, 1A.2).
+ * Hva en video er satt til, og døren til å endre den (§ 26.1, 1A.2 og 1B).
  *
  * Brukes både for en videoslide og for en videosone. Endringen gjøres i
  * videodialogen, så den blir én kommando som angres med Ctrl+Z.
  */
 
 import type { VideoMedia, VideoSlide } from '../../domain/types'
-import { VIDEO_PROVIDER_LABELS, formatTimecode, videoDisplayLabel, videoWatchUrl } from '../../domain/video'
+import {
+  VIDEO_PROVIDERS,
+  VIDEO_PROVIDER_LABELS,
+  formatTimecode,
+  openAtProviderLabel,
+  providerList,
+  videoDisplayLabel,
+  videoWatchUrl,
+} from '../../domain/video'
 import { Icon } from '../components/Icon'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 
@@ -14,6 +22,9 @@ import { InspectorHeader, InspectorPanel } from './InspectorParts'
 export function videoSummaryLines(video: VideoMedia): string[] {
   const { startSeconds, endSeconds, autoplay, muted } = video.playback
   const lines = [`${VIDEO_PROVIDER_LABELS[video.source.provider]}: ${videoDisplayLabel(video)}`]
+  if (video.source.provider === 'vimeo' && video.source.hash) {
+    lines.push('Unotert video: delingsnøkkelen fra lenken følger med')
+  }
   if (startSeconds > 0 || endSeconds !== null) {
     lines.push(`Spilles fra ${formatTimecode(startSeconds)} til ${endSeconds !== null ? formatTimecode(endSeconds) : 'slutten'}`)
   }
@@ -47,7 +58,7 @@ export function VideoDetails({ video, onEdit }: { video: VideoMedia | null; onEd
             rel="noopener noreferrer"
             data-testid="video-inspector-open"
           >
-            <Icon name="external" size={14} /> Åpne i YouTube
+            <Icon name="external" size={14} /> {openAtProviderLabel(video)}
           </a>
         )}
       </div>
@@ -61,7 +72,7 @@ export function VideoInspector({ slide, onEdit }: { slide: VideoSlide; onEdit: (
       <InspectorHeader
         icon="video"
         title="Videoslide"
-        detail="Én YouTube-video over hele siden. Siden har ingen soner, tittel eller logo; videoen spilles av i presentasjonsmodus."
+        detail={`Én video fra ${providerList(VIDEO_PROVIDERS, 'eller')} over hele siden. Siden har ingen soner, tittel eller logo; videoen spilles av i presentasjonsmodus.`}
       />
       <section className="inspector__section">
         <h2 className="inspector__heading">Video</h2>

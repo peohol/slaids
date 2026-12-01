@@ -196,7 +196,7 @@ export interface InteractiveSlideSummary {
  * Feltene har de samme navnene som `add_video_slide`, `set_video_slide` og
  * `set_zone_video` tar imot, så en agent som har lest en video kan endre ett
  * valg uten å oversette noe. Alt er lest av det lagrede dokumentet; ingenting
- * er hentet fra YouTube, så svaret sier ingenting om at videoen faktisk kan
+ * er hentet fra leverandøren, så svaret sier ingenting om at videoen faktisk kan
  * spilles av.
  */
 export interface InspectedVideo {

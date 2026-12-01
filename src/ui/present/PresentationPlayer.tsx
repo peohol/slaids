@@ -42,7 +42,7 @@ import { autoplayVideoKeys, deckPages, deckProgress, deckSectionColors, pageVide
 import { citationLabelsFor, type CitationStyle } from '../../domain/references'
 import type { DeckSource, VideoMedia } from '../../domain/types'
 import { deckLogoLayout } from '../../domain/logo'
-import { videoDisplayLabel, videoWatchUrl } from '../../domain/video'
+import { VIDEO_PROVIDER_LABELS, videoDisplayLabel, videoWatchUrl } from '../../domain/video'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { InteractiveSlideSurface } from '../interactive/InteractiveSlideSurface'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
@@ -263,11 +263,22 @@ export function PresentationPlayer({
     [activation],
   )
   const autoplayKeys = useMemo(() => (page ? autoplayVideoKeys(page) : []), [page])
-  const autoplayInView = useMemo(() => pages.some((each) => autoplayVideoKeys(each).length > 0), [pages])
+  const autoplayProviders = useMemo(
+    () => [
+      ...new Set(
+        pages.flatMap((each) =>
+          pageVideos(each)
+            .filter((entry) => entry.video.playback.autoplay)
+            .map((entry) => entry.video.source.provider),
+        ),
+      ),
+    ],
+    [pages],
+  )
   const playback = usePlaybackCapability({
     activation,
     autoplayKeys,
-    autoplayInView,
+    autoplayProviders,
     openLarge,
     largeOpen,
     notify: notifyVideo,
@@ -282,8 +293,11 @@ export function PresentationPlayer({
   const playerNoteId = useId()
   // Hva «Spill av» i linja laster, synlig før seeren har valgt det – ikke bare som verktøytips.
   const playerNote =
-    crampedHere.length > 0 && playback.playerOrigin !== null && !playback.externalAllowed
-      ? externalPlayerNote(playback)
+    crampedHere.length > 0 && playback.playerOrigin !== null
+      ? externalPlayerNote(
+          playback,
+          crampedHere.map((entry) => entry.video.source.provider),
+        )
       : null
 
   useEffect(() => {
@@ -455,7 +469,7 @@ export function PresentationPlayer({
                     data-testid="present-video-play"
                     aria-describedby={playerNote ? playerNoteId : undefined}
                     onClick={() => {
-                      playback.allowExternal()
+                      playback.allowExternal(entry.video.source.provider)
                       openLarge(entry.video, entry.key)
                     }}
                   >
@@ -472,7 +486,9 @@ export function PresentationPlayer({
                     rel="noopener noreferrer"
                   >
                     <Icon name="external" size={16} />
-                    <span className="present-controls__video-label">Åpne «{videoDisplayLabel(entry.video)}» i YouTube</span>
+                    <span className="present-controls__video-label">
+                      Åpne «{videoDisplayLabel(entry.video)}» i {VIDEO_PROVIDER_LABELS[entry.video.source.provider]}
+                    </span>
                   </a>
                 ),
               )}

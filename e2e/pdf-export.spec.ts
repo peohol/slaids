@@ -168,6 +168,7 @@ test.describe('PDF-eksport fra biblioteket', () => {
     const pdf = await downloadPdf(page, 'med-video.pdf')
     expectPages(pdf, 3)
     expect(traffic.youtube).toEqual([])
+    expect(traffic.vimeo).toEqual([])
     expect(traffic.hostPages).toEqual([])
     expect(guard.errors).toEqual([])
   })

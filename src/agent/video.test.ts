@@ -1,5 +1,5 @@
 /**
- * Video gjennom Agent Core (IMPLEMENTATION_PLAN.md § 26.1, 1A.4).
+ * Video gjennom Agent Core (IMPLEMENTATION_PLAN.md § 26.1, 1A.4 og 1B).
  *
  * Alt går gjennom `runOperation`, som i `interactive.test.ts`: det er der en
  * agent kommer inn, med skjema og konvolutt. Påstandene er reglene, ikke ett
@@ -117,7 +117,7 @@ describe('add_video_slide', () => {
     })
   })
 
-  it('avviser en lenke som ikke er én YouTube-video, og skriver ingenting', async () => {
+  it('avviser en lenke som ikke er én video hos YouTube eller Vimeo, og skriver ingenting', async () => {
     const context = testAgentContext()
     const deck = await newAgentDeck(context)
     const before = await storedPresentation(context, deck.presentationId)
@@ -125,6 +125,7 @@ describe('add_video_slide', () => {
     for (const link of [
       'https://www.youtube.com/playlist?list=PL123',
       `https://vimeo.com/${ID}`,
+      'https://vimeo.com/channels/staffpicks',
       `https://evil-youtube.com/watch?v=${ID}`,
       `<iframe src="https://www.youtube.com/embed/${ID}"></iframe>`,
       `http://youtu.be/${ID}`,
@@ -597,5 +598,88 @@ describe('set_zone_video', () => {
       link: `https://youtu.be/${ID}`,
     })
     expect(stale.code).toBe('CONFLICT')
+  })
+})
+
+describe('Vimeo gjennom de samme operasjonene', () => {
+  const VIMEO_ID = '76979871'
+  const HASH = '8272103f6e'
+
+  it('add_video_slide finner Vimeo ut fra lenken og beholder delingsnøkkelen', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const view = await agentOperation<VideoSlideView>(context, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: `https://vimeo.com/${VIMEO_ID}/${HASH}#t=1m`,
+      endSeconds: 90,
+      muted: true,
+    })
+    const expected: InspectedVideo = {
+      provider: 'vimeo',
+      videoId: VIMEO_ID,
+      link: `https://vimeo.com/${VIMEO_ID}/${HASH}#t=60s`,
+      label: null,
+      startSeconds: 60,
+      endSeconds: 90,
+      autoplay: false,
+      muted: true,
+    }
+    expect(view.video).toEqual(expected)
+    const stored = storedVideoSlide(await storedPresentation(context, deck.presentationId), view.slideId)
+    expect(stored.source).toEqual({ provider: 'vimeo', videoId: VIMEO_ID, hash: HASH })
+
+    const inspected = await agentOperation<VideoSlideInspection>(context, 'inspect_slide', {
+      presentationId: deck.presentationId,
+      slideId: view.slideId,
+    })
+    expect(inspected.video).toEqual(expected)
+  })
+
+  it('set_video_slide bytter fra YouTube til Vimeo og beholder valgene', async () => {
+    const context = testAgentContext()
+    const { deck, view } = await deckWithVideo(context, { label: 'Klipp', autoplay: true })
+    const changed = await agentOperation<VideoSlideView>(context, 'set_video_slide', {
+      presentationId: deck.presentationId,
+      slideId: view.slideId,
+      link: `https://player.vimeo.com/video/${VIMEO_ID}?h=${HASH}`,
+    })
+    expect(changed.video).toMatchObject({
+      provider: 'vimeo',
+      videoId: VIMEO_ID,
+      label: 'Klipp',
+      autoplay: true,
+      // Tidene fra YouTube-videoen følger ikke med til en annen video.
+      startSeconds: 0,
+    })
+  })
+
+  it('set_zone_video setter en Vimeo-video i en tom sone, og leses likt tilbake', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const written = await agentOperation<ZoneVideoView>(context, 'set_zone_video', {
+      presentationId: deck.presentationId,
+      expectedRevision: deck.revision,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      link: `https://vimeo.com/${VIMEO_ID}`,
+    })
+    expect(written.video).toMatchObject({ provider: 'vimeo', videoId: VIMEO_ID, link: `https://vimeo.com/${VIMEO_ID}` })
+    const zone = await zoneOf(context, deck)
+    expect(zone).toMatchObject({ contentKind: 'video', video: written.video })
+  })
+
+  it('avviser Vimeo-lenker som ikke er én video, uten å skrive noe', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    for (const link of [
+      'https://vimeo.com/event/12345',
+      `https://vimeo.com/${VIMEO_ID}/ikke-en-nokkel`,
+      `https://vimeo.com.evil.example/${VIMEO_ID}`,
+    ]) {
+      const refused = await agentRefusal(context, 'add_video_slide', { presentationId: deck.presentationId, link })
+      expect(refused.code, link).toBe('INVALID_VIDEO')
+    }
+    const after = await storedPresentation(context, deck.presentationId)
+    expect(after.slides).toHaveLength(2)
   })
 })

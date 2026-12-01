@@ -136,7 +136,7 @@ export const HTTP_STATUS: Record<ApiErrorCode, number> = {
   // way an asset is, and one the deck has no room for is a rule saying no.
   INVALID_INTERACTIVE_FILE: 400,
   INTERACTIVE_HTML_TOO_LARGE: 413,
-  // En videolenke Slaids ikke kan lese som én YouTube-video, eller tider som
+  // En videolenke Slaids ikke kan lese som én YouTube- eller Vimeo-video, eller tider som
   // ikke henger sammen, er feil i selve forespørselen – som en ugyldig miniapp.
   INVALID_VIDEO: 400,
   INVALID_WEIGHTS: 400,
