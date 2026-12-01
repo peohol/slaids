@@ -4,10 +4,10 @@
  * Tegnes overalt der en video vises uten å spilles – filmstrip, bibliotek,
  * redigeringsflate, sandkasse, agentens forhåndsvisning og PDF – og før seeren
  * har startet den. Den er ren, lokal markup: ingen iframe, ingen skript, intet
- * miniatyrbilde fra YouTube og ingen nettverksforespørsel av noe slag.
+ * miniatyrbilde fra leverandøren og ingen nettverksforespørsel av noe slag.
  *
- * Den viser etiketten (eller «YouTube-video»), kilden og et videomotiv.
- * Handlinger – «Spill av», «Åpne i YouTube», «Legg inn video» – gis inn av
+ * Den viser etiketten (eller «YouTube-video»/«Vimeo-video»), kilden og et videomotiv.
+ * Handlinger – «Spill av», «Åpne i YouTube/Vimeo», «Legg inn video» – gis inn av
  * flaten rundt som `children`, så en miniatyr aldri kan starte noe.
  */
 

@@ -1,5 +1,5 @@
 /**
- * Videolenker og lagrede videoer (§ 26.1, 1A.1).
+ * Videolenker og lagrede videoer (§ 26.1, 1A.1 og 1B).
  *
  * Regelen som testes: alle godkjente lenkeformer gir den samme id-en, alt annet
  * avvises med en melding i stedet for å bli «reparert», og det som lagres er
@@ -85,12 +85,12 @@ describe('parseVideoLink', () => {
     ['ftp://youtu.be/' + ID, 'https'],
     [`https://user:pw@www.youtube.com/watch?v=${ID}`, 'brukernavn'],
     [`https://www.youtube.com:8443/watch?v=${ID}`, 'port'],
-    [`https://www.youtube.com.evil.example/watch?v=${ID}`, 'YouTube'],
-    [`https://evilyoutube.com/watch?v=${ID}`, 'YouTube'],
-    [`https://youtube.co/watch?v=${ID}`, 'YouTube'],
-    [`https://youtube-nocookie.com/embed/${ID}`, 'YouTube'],
-    [`https://music.youtube.com/watch?v=${ID}`, 'YouTube'],
-    [`https://vimeo.com/123456`, 'YouTube'],
+    [`https://www.youtube.com.evil.example/watch?v=${ID}`, 'YouTube og Vimeo'],
+    [`https://evilyoutube.com/watch?v=${ID}`, 'YouTube og Vimeo'],
+    [`https://youtube.co/watch?v=${ID}`, 'YouTube og Vimeo'],
+    [`https://youtube-nocookie.com/embed/${ID}`, 'YouTube og Vimeo'],
+    [`https://music.youtube.com/watch?v=${ID}`, 'YouTube og Vimeo'],
+    [`https://dailymotion.com/video/x123`, 'YouTube og Vimeo'],
     [`https://www.youtube.com/watch/${ID}`, 'én bestemt video'],
     [`https://www.youtube.com/embed/${ID}/extra`, 'én bestemt video'],
     [`https://youtu.be/${ID}/extra`, 'én bestemt video'],
@@ -243,7 +243,7 @@ describe('resolveVideoInput', () => {
     expect(cleared.ok && 'label' in cleared.value).toBe(false)
     expect(resolveVideoInput(current, { startSeconds: 50, endSeconds: 40 }).ok).toBe(false)
     expect(resolveVideoInput(current, { startSeconds: 1.5 }).ok).toBe(false)
-    expect(resolveVideoInput(current, { link: 'https://vimeo.com/1' }).ok).toBe(false)
+    expect(resolveVideoInput(current, { link: 'https://vimeo.com/abc' }).ok).toBe(false)
   })
 })
 
@@ -268,7 +268,11 @@ describe('skjema og migrering', () => {
     const raw = JSON.parse(JSON.stringify(deckWithVideo()))
     raw.slides[2].video.source.videoId = 'https://youtu.be/x'
     expect(validatePresentation(raw).ok).toBe(false)
-    raw.slides[2].video.source = { provider: 'vimeo', videoId: '123' }
+    raw.slides[2].video.source = { provider: 'vimeo', videoId: 'abc' }
+    expect(validatePresentation(raw).ok).toBe(false)
+    raw.slides[2].video.source = { provider: 'vimeo', videoId: '123', hash: '../x' }
+    expect(validatePresentation(raw).ok).toBe(false)
+    raw.slides[2].video.source = { provider: 'dailymotion', videoId: '123' }
     expect(validatePresentation(raw).ok).toBe(false)
   })
 

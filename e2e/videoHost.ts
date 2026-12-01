@@ -3,16 +3,23 @@
  *
  * Appen bygges med `VITE_VIDEO_PLAYER_ORIGIN` satt til en vert som ikke finnes.
  * Playwright svarer for den med vertssiden og skriptene fra det samme bygget,
- * og for `https://www.youtube.com/iframe_api` med en falsk spiller som bare
- * melder hendelser. Slik prøves hele kjeden – ramme, sandkasse, kanal,
- * protokoll, feil og livssyklus – uten at noe når YouTube.
+ * for `https://www.youtube.com/iframe_api` med en falsk YouTube-spiller, og for
+ * `https://player.vimeo.com/api/player.js` med en falsk Vimeo-spiller. Begge
+ * melder bare hendelser. Slik prøves hele kjeden – ramme, sandkasse, kanal,
+ * protokoll, feil og livssyklus – uten at noe når YouTube eller Vimeo.
  *
- * Det er ikke en prøve av ekte YouTube-avspilling, og testene påstår ikke det.
+ * Det er ikke en prøve av ekte avspilling hos noen av dem, og testene påstår
+ * ikke det.
  *
- * Den falske spilleren velger oppførsel etter video-id-en:
- *  - `Embed150xyz` melder feil 150 (innebygging nektet) når den er klar;
- *  - `BlockAuto01` melder at nettleseren stoppet automatisk avspilling;
+ * De falske spillerne velger oppførsel etter video-id-en:
+ *  - `Embed150xyz` / Vimeo `403403403` melder at innebygging er nektet;
+ *  - `BlockAuto01` / Vimeo `401401401` melder at nettleseren stoppet
+ *    automatisk avspilling;
  *  - alle andre er klare og spiller når de blir bedt om det.
+ *  - Vimeo `404404404` finnes ikke (oEmbed svarer 404).
+ * Den falske Vimeo-spilleren skriver valgene den fikk på elementet sitt
+ * (`data-options`), så en test kan se adresse, nøkkel og innebyggingsvalg, og
+ * går ellers Vimeo-SDK-ens vei via oEmbed og en indre ramme (se `FAKE_VIMEO_API`).
  */
 
 import { readFile } from 'node:fs/promises'
@@ -26,6 +33,79 @@ export const VIDEO_IDS = {
   embedDenied: 'Embed150xyz',
   autoplayBlocked: 'BlockAuto01',
 } as const
+
+export const VIMEO_IDS = {
+  playable: '76979871',
+  hash: '8272103f6e',
+  embedDenied: '403403403',
+  notFound: '404404404',
+  autoplayBlocked: '401401401',
+} as const
+
+const VIMEO_API_URL = 'https://player.vimeo.com/api/player.js'
+const VIMEO_OEMBED_URL = 'https://vimeo.com/api/oembed.json'
+/** Adressene den falske spilleren rammer inn, slik Vimeos SDK gjør. */
+const VIMEO_PLAYER_PAGES = /^https:\/\/player\.vimeo\.com\/video\/\d+(\?.*)?$/
+
+/**
+ * Den falske Vimeo-SDK-en går den samme veien som den ekte når den lager
+ * spilleren fra en adresse: den slår opp videoen i Vimeos oEmbed (`fetch` fra
+ * vertens sandkasse, under vertens CSP og henvisningsregel), svarer med den
+ * samme feilteksten som SDK-en ved 404 og 403, og rammer inn adressen oEmbed
+ * gir i en indre `iframe`. Avspillingen er fortsatt bare hendelser.
+ */
+const FAKE_VIMEO_API = `
+(function () {
+  function Player(element, options) {
+    var id = (/video\\/(\\d+)/.exec(options.url) || [])[1]
+    var handlers = {}
+    var box = document.createElement('div')
+    box.setAttribute('data-fake-vimeo', id)
+    box.setAttribute('data-options', JSON.stringify(options))
+    element.appendChild(box)
+    function emit(name, data) { (handlers[name] || []).forEach(function (handler) { handler(data) }) }
+    function named(name, message) { var error = new Error(message || name); error.name = name; return error }
+    var query = new URLSearchParams({ url: options.url, dnt: options.dnt ? '1' : '0' })
+    var ready = fetch('${VIMEO_OEMBED_URL}?' + query.toString()).then(function (response) {
+      if (response.status === 404) throw new Error('“' + options.url + '” was not found.')
+      if (response.status === 403) throw new Error('“' + options.url + '” is not embeddable.')
+      return response.json()
+    }).then(function (data) {
+      var src = (/src="([^"]+)"/.exec(data.html) || [])[1]
+      var frame = document.createElement('iframe')
+      frame.setAttribute('data-fake-vimeo-frame', '')
+      frame.allow = 'autoplay; fullscreen; picture-in-picture'
+      return new Promise(function (resolve) {
+        frame.onload = function () { resolve() }
+        frame.src = src
+        box.appendChild(frame)
+      })
+    })
+    this.on = function (name, handler) { (handlers[name] = handlers[name] || []).push(handler) }
+    this.ready = function () { return ready }
+    this.play = function () {
+      if (id === '${VIMEO_IDS.autoplayBlocked}') return Promise.reject(named('NotAllowedError'))
+      emit('play'); emit('playing')
+      return Promise.resolve()
+    }
+    this.pause = function () { emit('pause'); return Promise.resolve() }
+    this.setCurrentTime = function (seconds) { return Promise.resolve(seconds) }
+    this.destroy = function () { box.remove(); return Promise.resolve() }
+  }
+  window.Vimeo = { Player: Player }
+})()
+`
+
+/** Svaret oEmbed gir for en video: 403 for nektet innebygging, 404 for en som ikke finnes. */
+function fakeOEmbed(url: URL): { status: number; json?: unknown } {
+  const video = url.searchParams.get('url') ?? ''
+  const id = /video\/(\d+)/.exec(video)?.[1]
+  if (id === VIMEO_IDS.embedDenied) return { status: 403 }
+  if (id === undefined || id === VIMEO_IDS.notFound) return { status: 404 }
+  const src = new URL(video)
+  src.searchParams.set('dnt', url.searchParams.get('dnt') ?? '0')
+  return { status: 200, json: { type: 'video', video_id: Number(id), html: `<iframe src="${src}"></iframe>` } }
+}
 
 const FAKE_IFRAME_API = `
 (function () {
@@ -65,23 +145,27 @@ const CONTENT_TYPES: Record<string, string> = {
 export interface VideoTraffic {
   /** Hver forespørsel til en YouTube- eller Google-videovert, ekte eller falsk. */
   youtube: Request[]
+  /** Hver forespørsel til en Vimeo-vert, ekte eller falsk. */
+  vimeo: Request[]
   /** Forespørslene etter vertssiden, med `Referer` slik hver av dem hadde den. */
   hostPages: Request[]
 }
 
 const YOUTUBE_HOSTS = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|googlevideo\.com)$/
+const VIMEO_HOSTS = /(^|\.)(vimeo\.com|vimeocdn\.com)$/
 
 /**
  * Server avspillingsverten fra `distDir` og den falske API-klienten, og noter
  * hver forespørsel som ville ha gått til YouTube.
  */
 export async function serveVideoHost(context: BrowserContext, distDir = 'dist'): Promise<VideoTraffic> {
-  const traffic: VideoTraffic = { youtube: [], hostPages: [] }
+  const traffic: VideoTraffic = { youtube: [], vimeo: [], hostPages: [] }
   const root = normalize(distDir)
 
   context.on('request', (request) => {
     const host = new URL(request.url()).hostname
     if (YOUTUBE_HOSTS.test(host)) traffic.youtube.push(request)
+    if (VIMEO_HOSTS.test(host)) traffic.vimeo.push(request)
   })
 
   await context.route(`${VIDEO_PLAYER_E2E_ORIGIN}/**`, async (route) => {
@@ -107,6 +191,24 @@ export async function serveVideoHost(context: BrowserContext, distDir = 'dist'):
   // Ingenting annet når YouTube: en forespørsel hit er en feil testen ser.
   await context.route(/https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com)\/.*/, (route) =>
     route.request().url() === 'https://www.youtube.com/iframe_api' ? route.fallback() : route.abort(),
+  )
+  // Ingenting annet når Vimeo: alt som ikke er SDK-en, oEmbed eller en
+  // spillerside, avbrytes, så en test ser det. Registrert først, så de
+  // smalere rutene under får forespørselen før den.
+  await context.route(/https:\/\/([a-z0-9-]+\.)*(vimeo\.com|vimeocdn\.com)\/.*/, (route) => route.abort())
+  await context.route(VIMEO_API_URL, (route) =>
+    route.fulfill({ status: 200, body: FAKE_VIMEO_API, headers: { 'content-type': 'text/javascript' } }),
+  )
+  await context.route(/^https:\/\/vimeo\.com\/api\/oembed\.json\?/, (route) => {
+    const { status, json } = fakeOEmbed(new URL(route.request().url()))
+    return route.fulfill({ status, json, headers: { 'access-control-allow-origin': '*' } })
+  })
+  await context.route(VIMEO_PLAYER_PAGES, (route) =>
+    route.fulfill({
+      status: 200,
+      body: '<!doctype html><title>Falsk Vimeo-spiller</title><p>Falsk Vimeo-spiller</p>',
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }),
   )
   return traffic
 }

@@ -2,15 +2,15 @@
  * Hvor den isolerte avspillingsverten for video bor (§ 26.1, 1A.0).
  *
  * Verten må ligge på en annen origin enn Slaids selv. Det er det som gjør at
- * Googles API-kode som kjører der, ikke kan lese Slaids' dokument, delingslenke,
- * innlogging eller lagring. En sandkasse uten samme-origin-rettigheter på
+ * leverandørenes API-kode (Googles og Vimeos) som kjører der, ikke kan lese
+ * Slaids' dokument, delingslenke, innlogging eller lagring. En sandkasse uten samme-origin-rettigheter på
  * Slaids' egen adresse er ikke nok: YouTube-spilleren inne i den arver
  * sandkassen og virker ikke (verifisert ved 1A.0).
  *
  * Adressen settes ved bygging med `VITE_VIDEO_PLAYER_ORIGIN`, f.eks.
  * `https://video.slaids.no`. Er den ikke satt, eller er den ugyldig eller lik
  * appens egen origin, spiller Slaids ikke av video inne i appen; plassholderen
- * tilbyr da bare «Åpne i YouTube». Det er det trygge standardvalget, aldri en
+ * tilbyr da bare «Åpne i YouTube/Vimeo». Det er det trygge standardvalget, aldri en
  * løsere isolasjon.
  */
 

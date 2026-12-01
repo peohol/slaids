@@ -50,7 +50,7 @@ describe('usePlaybackCapability', () => {
 
   it('velger den første klare i sidens rekkefølge, ikke den første merkede', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
-    act(() => h.current.allowExternal())
+    act(() => h.current.allowExternal('youtube'))
     h.update({ activation: 'p:2', autoplayKeys: KEYS })
     act(() => {
       h.current.reportAutoplayReady('c', 'ready')
@@ -69,7 +69,7 @@ describe('usePlaybackCapability', () => {
 
   it('venter på at alle foran er målt, selv om en senere melder seg klar først', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
-    act(() => h.current.allowExternal())
+    act(() => h.current.allowExternal('youtube'))
     h.update({ activation: 'p:2', autoplayKeys: KEYS })
     // B svarer først: A er ennå ikke målt, så ingenting velges.
     act(() => h.current.reportAutoplayReady('b', 'ready'))
@@ -91,8 +91,8 @@ describe('usePlaybackCapability', () => {
   it('en manuell start bruker opp sidens automatiske start', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
     act(() => h.current.reportAutoplayReady('a', 'ready'))
-    act(() => h.current.allowExternal())
-    expect(h.current.externalAllowed).toBe(true)
+    act(() => h.current.allowExternal('youtube'))
+    expect(h.current.allowedProviders).toEqual(['youtube'])
     expect(h.current.autoplayChoice).toBeNull()
     expect(h.current.claimAutoplay('a')).toBe(false)
 
@@ -104,22 +104,32 @@ describe('usePlaybackCapability', () => {
 
   it('starter aldri noe uten aktivering, eller mens den store visningen er åpen', () => {
     const none = harness({ activation: null, autoplayKeys: KEYS })
-    act(() => none.current.allowExternal())
+    act(() => none.current.allowExternal('youtube'))
     act(() => none.current.reportAutoplayReady('a', 'ready'))
     expect(none.current.autoplayChoice).toBeNull()
     expect(none.current.claimAutoplay('a')).toBe(false)
     act(() => root?.unmount())
 
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
-    act(() => h.current.allowExternal())
+    act(() => h.current.allowExternal('youtube'))
     h.update({ activation: 'p:2', autoplayKeys: KEYS, largeOpen: true })
     act(() => h.current.reportAutoplayReady('a', 'ready'))
     expect(h.current.autoplayChoice).toBeNull()
   })
 
+  it('husker seerens valg per leverandør', () => {
+    const h = harness({ activation: 'p:1' })
+    expect(h.current.allowedProviders).toEqual([])
+    act(() => h.current.allowExternal('vimeo'))
+    act(() => h.current.allowExternal('vimeo'))
+    expect(h.current.allowedProviders).toEqual(['vimeo'])
+    act(() => h.current.allowExternal('youtube'))
+    expect(h.current.allowedProviders).toEqual(['vimeo', 'youtube'])
+  })
+
   it('tar bare imot merkede videoer', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: ['a'] })
-    act(() => h.current.allowExternal())
+    act(() => h.current.allowExternal('youtube'))
     h.update({ activation: 'p:2', autoplayKeys: ['a'] })
     expect(h.current.claimAutoplay('x')).toBe(false)
     expect(h.current.claimAutoplay('a')).toBe(true)

@@ -7,17 +7,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { VideoMedia } from '../../domain/types'
+import type { VideoMedia, VideoReference } from '../../domain/types'
 import { videoMedia } from '../../domain/video'
 import type { PlayerCommand } from '../../video/protocol'
-import { YouTubePlayer } from './YouTubePlayer'
+import { VideoPlayerFrame } from './VideoPlayerFrame'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORIGIN = 'https://player.test'
 
-function media(): VideoMedia {
-  const result = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, {}, 'Demo')
+function media(source: VideoReference = { provider: 'youtube', videoId: 'M7lc1UVf-VE' }): VideoMedia {
+  const result = videoMedia(source, {}, 'Demo')
   if (!result.ok) throw new Error('ugyldig video')
   return result.value
 }
@@ -59,11 +59,11 @@ function setVisibility(next: DocumentVisibilityState): void {
 }
 
 /** Monterer spilleren; rammen er ikke koblet til før `frameLoaded()`. */
-function mount(play = true) {
+function mount(play = true, video: VideoMedia = media()) {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  act(() => root?.render(<YouTubePlayer video={media()} origin={ORIGIN} play={play} onFailure={() => {}} />))
+  act(() => root?.render(<VideoPlayerFrame video={video} origin={ORIGIN} play={play} onFailure={() => {}} />))
   const frame = container.querySelector('iframe')
   if (!frame?.contentWindow) throw new Error('ingen ramme')
   const init = vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
@@ -76,7 +76,7 @@ function mount(play = true) {
   }
 }
 
-describe('YouTubePlayer', () => {
+describe('VideoPlayerFrame', () => {
   it('laster og spiller når seeren ba om det og fanen vises', () => {
     const player = mount()
     player.frameLoaded()
@@ -101,6 +101,13 @@ describe('YouTubePlayer', () => {
     visibility = 'visible'
     player.frameLoaded()
     expect(sent).toEqual([expect.objectContaining({ type: 'load', play: false })])
+  })
+
+  it('sender hele referansen til verten: leverandør, id og Vimeos delingsnøkkel', () => {
+    const vimeo = { provider: 'vimeo', videoId: '76979871', hash: '8272103f6e' } as const
+    const player = mount(true, media(vimeo))
+    player.frameLoaded()
+    expect(sent).toEqual([expect.objectContaining({ type: 'load', source: vimeo, play: true })])
   })
 
   it('pauser gjennom kanalen når fanen skjules etter oppkoblingen', () => {

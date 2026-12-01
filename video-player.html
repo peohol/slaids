@@ -3,26 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <!--
-      Avspillingsverten for YouTube (IMPLEMENTATION_PLAN.md § 26.1, 1A.0).
+      Avspillingsverten for YouTube og Vimeo (IMPLEMENTATION_PLAN.md § 26.1,
+      1A.0 og 1B).
       Lastes bare på en egen origin (VITE_VIDEO_PLAYER_ORIGIN), aldri på Slaids'
       egen. Den har ingen hemmeligheter og snakker med Slaids bare gjennom én
       MessageChannel; se src/video/protocol.ts.
 
-      Bare origin sendes videre som avsender til YouTube (som krever en), aldri
-      sti eller spørring. Siden selv får ingen avsender fra Slaids
-      (referrerpolicy="no-referrer" på rammen).
+      Bare origin sendes videre som avsender til leverandøren (YouTube krever
+      en, og Vimeo bruker den for videoer som bare kan vises på bestemte
+      nettsteder), aldri sti eller spørring. Siden selv får ingen avsender fra
+      Slaids (referrerpolicy="no-referrer" på rammen). connect-src åpner bare
+      for Vimeos oEmbed-oppslag, som Vimeos SDK gjør for å bygge spilleren.
     -->
     <meta name="referrer" content="strict-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; img-src 'none'; connect-src https://vimeo.com; base-uri 'none'; form-action 'none'"
     />
     <meta name="robots" content="noindex, nofollow" />
     <title>Slaids – videoavspilling</title>
     <style>
       html,
       body,
-      #player {
+      #player,
+      .player-target {
         margin: 0;
         width: 100%;
         height: 100%;

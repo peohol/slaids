@@ -2,29 +2,36 @@
  * Hvem som kan starte en video, og hva som skjer da (§ 26.1, 1A.2–1A.3).
  *
  * Reglene som testes: uten avspillingskapabilitet er videoen bare en lokal
- * plassholder; uten konfigurert vert tilbys bare «Åpne i YouTube»; spilleren
+ * plassholder; uten konfigurert vert tilbys bare «Åpne i YouTube/Vimeo»; spilleren
  * monteres først når seeren ber om det, i en ramme med vertens sandkasse og
  * uten avsender; en for liten flate tilbyr «Spill av større»; automatisk start
- * krever seerens tillatelse og skjer én gang; og ingen ramme overlever at
+ * krever seerens tillatelse for den leverandøren og skjer én gang; og ingen ramme overlever at
  * flaten forsvinner.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { VideoMedia } from '../../domain/types'
+import type { VideoMedia, VideoReference } from '../../domain/types'
 import { videoMedia } from '../../domain/video'
 import { VIDEO_PLAYER_PATH } from '../../video/playerOrigin'
 import { VideoPlaybackProvider, type VideoPlaybackCapability } from './VideoPlayback'
-import { EXTERNAL_PLAYER_NOTE, EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY, VideoSurface } from './VideoSurface'
-import { VIDEO_HOST_ALLOW, VIDEO_HOST_SANDBOX } from './YouTubePlayer'
+import { VideoSurface, externalPlayerNoteText } from './VideoSurface'
+import { VIDEO_HOST_ALLOW, VIDEO_HOST_SANDBOX } from './VideoPlayerFrame'
+
+const EXTERNAL_PLAYER_NOTE = externalPlayerNoteText(['youtube'], false)
+const EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY = externalPlayerNoteText(['youtube'], true)
+const VIMEO: VideoReference = { provider: 'vimeo', videoId: '76979871', hash: '8272103f6e' }
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORIGIN = 'https://player.test'
 
-function media(playback: Partial<VideoMedia['playback']> = {}): VideoMedia {
-  const result = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, playback, 'Demo')
+function media(
+  playback: Partial<VideoMedia['playback']> = {},
+  source: VideoReference = { provider: 'youtube', videoId: 'M7lc1UVf-VE' },
+): VideoMedia {
+  const result = videoMedia(source, playback, 'Demo')
   if (!result.ok) throw new Error('ugyldig video')
   return result.value
 }
@@ -32,10 +39,10 @@ function media(playback: Partial<VideoMedia['playback']> = {}): VideoMedia {
 function capability(overrides: Partial<VideoPlaybackCapability> = {}): VideoPlaybackCapability {
   return {
     playerOrigin: ORIGIN,
-    externalAllowed: false,
+    allowedProviders: [],
     allowExternal: vi.fn(),
     activation: 'side:1',
-    autoplayInView: false,
+    autoplayProviders: [],
     autoplayChoice: null,
     reportAutoplayReady: vi.fn(),
     claimAutoplay: vi.fn(() => true),
@@ -96,10 +103,50 @@ describe('VideoSurface', () => {
       </VideoPlaybackProvider>,
     )
     expect(byTestId(container, 'video-play')).toBeNull()
-    const link = byTestId(container, 'video-open-youtube') as HTMLAnchorElement
+    const link = byTestId(container, 'video-open-source') as HTMLAnchorElement
     expect(link.href).toBe('https://www.youtube.com/watch?v=M7lc1UVf-VE&t=12s')
+    expect(link.textContent).toContain('Åpne i YouTube')
     expect(link.rel).toBe('noopener noreferrer')
     expect(link.target).toBe('_blank')
+  })
+
+  it('en Vimeo-video åpnes hos Vimeo, med delingsnøkkelen og starttiden', () => {
+    const container = render(
+      <VideoPlaybackProvider value={capability({ playerOrigin: null })}>
+        <VideoSurface video={media({ startSeconds: 12 }, VIMEO)} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    const link = byTestId(container, 'video-open-source') as HTMLAnchorElement
+    expect(link.href).toBe('https://vimeo.com/76979871/8272103f6e#t=12s')
+    expect(link.textContent).toContain('Åpne i Vimeo')
+    expect(container.textContent).toContain('Vimeo')
+  })
+
+  it('«Spill av» på en Vimeo-video tillater Vimeo, og sier at spilleren lastes derfra', () => {
+    const allowExternal = vi.fn()
+    const container = render(
+      <VideoPlaybackProvider value={capability({ allowExternal })}>
+        <VideoSurface video={media({}, VIMEO)} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(container.textContent).toContain('Avspilling laster Vimeo-spilleren fra Vimeo.')
+    act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
+    expect(allowExternal).toHaveBeenCalledWith('vimeo')
+    expect(container.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('en tillatelse for YouTube starter ingen Vimeo-video av seg selv', () => {
+    const reportAutoplayReady = vi.fn()
+    const container = render(
+      <VideoPlaybackProvider
+        value={capability({ allowedProviders: ['youtube'], autoplayChoice: 'a', reportAutoplayReady })}
+      >
+        <VideoSurface video={media({ autoplay: true }, VIMEO)} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', 'ready')
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(container.textContent).toContain('Avspilling laster Vimeo-spilleren fra Vimeo.')
   })
 
   it('monterer spilleren først når seeren trykker «Spill av», i en isolert ramme', () => {
@@ -112,7 +159,7 @@ describe('VideoSurface', () => {
     expect(container.querySelector('iframe')).toBeNull()
     expect(container.textContent).toContain('Avspilling laster YouTube-spilleren fra YouTube.')
     act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
-    expect(allowExternal).toHaveBeenCalledOnce()
+    expect(allowExternal).toHaveBeenCalledExactlyOnceWith('youtube')
     const frame = container.querySelector('iframe') as HTMLIFrameElement
     expect(frame.src).toBe(`${ORIGIN}${VIDEO_PLAYER_PATH}`)
     expect(frame.getAttribute('sandbox')).toBe(VIDEO_HOST_SANDBOX)
@@ -179,7 +226,7 @@ describe('VideoSurface', () => {
     // Tillatt og klar, men en annen video er valgt: ingenting starter her.
     rerender(
       <VideoPlaybackProvider
-        value={capability({ autoplayChoice: 'b', claimAutoplay, reportAutoplayReady, externalAllowed: true })}
+        value={capability({ autoplayChoice: 'b', claimAutoplay, reportAutoplayReady, allowedProviders: ['youtube'] })}
       >
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
@@ -190,7 +237,7 @@ describe('VideoSurface', () => {
 
     rerender(
       <VideoPlaybackProvider
-        value={capability({ autoplayChoice: 'a', claimAutoplay, reportAutoplayReady, externalAllowed: true })}
+        value={capability({ autoplayChoice: 'a', claimAutoplay, reportAutoplayReady, allowedProviders: ['youtube'] })}
       >
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
@@ -214,7 +261,7 @@ describe('VideoSurface', () => {
     const reportAutoplayReady = vi.fn()
     const video = media({ autoplay: true })
     render(
-      <VideoPlaybackProvider value={capability({ reportAutoplayReady, externalAllowed: true })}>
+      <VideoPlaybackProvider value={capability({ reportAutoplayReady, allowedProviders: ['youtube'] })}>
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
@@ -232,7 +279,7 @@ describe('VideoSurface', () => {
     const reportCramped = vi.fn()
     const video = media({ autoplay: true })
     const container = render(
-      <VideoPlaybackProvider value={capability({ reportAutoplayReady, reportCramped, externalAllowed: true })}>
+      <VideoPlaybackProvider value={capability({ reportAutoplayReady, reportCramped, allowedProviders: ['youtube'] })}>
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
@@ -265,7 +312,7 @@ describe('VideoSurface', () => {
     expect(plain.textContent).toContain(EXTERNAL_PLAYER_NOTE)
     expect(plain.textContent).not.toContain(EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY)
     rerender(
-      <VideoPlaybackProvider value={capability({ autoplayInView: true })}>
+      <VideoPlaybackProvider value={capability({ autoplayProviders: ['youtube'] })}>
         <VideoSurface video={media()} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )

@@ -1,6 +1,7 @@
 /**
  * Video: hele videoslides og video i en sone (IMPLEMENTATION_PLAN.md § 26.1,
- * 1A.4).
+ * 1A.4 og 1B). De samme operasjonene for YouTube og Vimeo: leverandøren finnes
+ * ut fra lenken, og svaret sier hvilken det ble.
  *
  * En videoslide er en slide, så den flyttes, kopieres og slettes med de samme
  * operasjonene som alle andre slides, og den listes og inspiseres av
@@ -13,7 +14,7 @@
  * uttrykkelig tidspunkt vinner over et tidspunkt i lenken, og hele videoen
  * valideres før noe skrives. Kommandoene (`addVideoSlide`, `setVideoSlide`,
  * `setZoneVideo`) bestemmer resten – også at en sone med annet innhold avvises i
- * stedet for å bli tømt. Ingen av operasjonene kontakter YouTube: lenken leses
+ * stedet for å bli tømt. Ingen av operasjonene kontakter leverandøren: lenken leses
  * som tekst, og «gyldig» betyr bare at den peker på én velformet video-id.
  */
 
@@ -49,9 +50,10 @@ import { addedSlideId, placement, type SlidePlacement } from './slides'
 const linkSchema = z
   .string()
   .describe(
-    'En vanlig delelenke til én YouTube-video: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/…, youtube.com/live/… eller youtube.com/embed/…. ' +
-      'Et startpunkt (t= eller start=) og sluttpunkt (end=) i lenken brukes når tiden ikke er oppgitt uttrykkelig. ' +
-      'Spillelister, kanaler, søk og innebyggingskode avvises med INVALID_VIDEO.',
+    'En vanlig delelenke til én video hos YouTube eller Vimeo; leverandøren finnes ut fra lenken. ' +
+      'YouTube: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/…, youtube.com/live/… eller youtube.com/embed/…; et startpunkt (t= eller start=) og sluttpunkt (end=) i lenken brukes når tiden ikke er oppgitt uttrykkelig. ' +
+      'Vimeo: vimeo.com/ID, vimeo.com/ID/NØKKEL for en unotert video, vimeo.com/channels/…/ID, vimeo.com/groups/…/videos/ID, vimeo.com/showcase/…/video/ID eller player.vimeo.com/video/ID?h=NØKKEL; delingsnøkkelen til en unotert video beholdes og lagres i presentasjonen, slik at alle som får presentasjonen kan lese den. Start og slutt leses fra fragmentet slik Vimeo deler dem (#t=1m30s, og for et utsnitt #t=1m30s&end=3m10s&share=copy). ' +
+      'Spillelister, kanaler, profiler, søk, direktesendinger og innebyggingskode avvises med INVALID_VIDEO.',
   )
 
 const secondsSchema = z.number().int().min(0).max(MAX_VIDEO_SECONDS)
@@ -114,7 +116,7 @@ function slideView(presentation: Presentation, slideId: string): VideoSlideView 
 export const addVideoSlideOperation = defineOperation({
   name: 'add_video_slide',
   summary:
-    'Legg til en videoslide: én YouTube-video som fyller hele sliden. Lenken leses som tekst og kontrolleres ikke mot YouTube; en lenke som ikke peker på nøyaktig én video avvises med INVALID_VIDEO, og ingenting legges til. Kan ikke være første slide.',
+    'Legg til en videoslide: én video fra YouTube eller Vimeo som fyller hele sliden. Lenken leses som tekst og kontrolleres ikke mot leverandøren; en lenke som ikke peker på nøyaktig én video avvises med INVALID_VIDEO, og ingenting legges til. Kan ikke være første slide.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -195,7 +197,7 @@ export interface ZoneVideoView {
 export const setZoneVideoOperation = defineOperation({
   name: 'set_zone_video',
   summary:
-    'Sett eller endre YouTube-videoen i en sone. Virker på en tom sone, som da blir en videosone, og på en videosone, fylt eller ufylt. En sone med annet innhold avvises med TARGET_OCCUPIED – tøm den først med clear_zone, så havner innholdet i sandkassen. ' +
+    'Sett eller endre videoen (YouTube eller Vimeo) i en sone. Virker på en tom sone, som da blir en videosone, og på en videosone, fylt eller ufylt. En sone med annet innhold avvises med TARGET_OCCUPIED – tøm den først med clear_zone, så havner innholdet i sandkassen. ' +
     'Felt som utelates, beholder verdien sin; et tidspunkt i en ny lenke overstyrer aldri et tidspunkt som er oppgitt i samme kall. ' +
     'Sonen må være minst 200 × 200 i designflaten, og fit-reglene gjelder som for annet innhold. `remove: true` tar videoen ut og lar sonen stå som en ufylt videoplass.',
   mutates: true,

@@ -449,17 +449,25 @@ describe('.slaids backup', () => {
     expect(await target.getAsset(assetRef.id)).not.toBeNull()
   })
 
-  it('round-trips video slides and video zones as JSON alone (§ 26.1, 1A.4)', async () => {
+  it('round-trips video slides and video zones from both providers as JSON alone (§ 26.1, 1A.4 og 1B)', async () => {
     const source = freshRepository()
-    const media = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 5, autoplay: true }, 'Demo')
-    if (!media.ok) throw new Error('ugyldig video')
+    const youtube = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 5, autoplay: true }, 'Demo')
+    // En unotert Vimeo-video: nøkkelen må følge med, ellers kan ingen spille den.
+    const vimeo = videoMedia(
+      { provider: 'vimeo', videoId: '76979871', hash: '8272103f6e' },
+      { startSeconds: 90, endSeconds: 190, muted: true },
+      'Klipp',
+    )
+    if (!youtube.ok || !vimeo.ok) throw new Error('ugyldig video')
     const base = samplePresentation()
     const presentation: Presentation = {
       ...base,
       slides: [
         sectionAt(base, 0),
-        { ...contentAt(base, 1), root: createLeaf(createVideo(media.value)) },
-        createVideoSlide(media.value),
+        { ...contentAt(base, 1), root: createLeaf(createVideo(youtube.value)) },
+        createVideoSlide(youtube.value),
+        createVideoSlide(vimeo.value),
+        { ...contentAt(base, 1), id: 'vimeo-sone', root: createLeaf(createVideo(vimeo.value)) },
       ],
     }
     await source.savePresentation(presentation)

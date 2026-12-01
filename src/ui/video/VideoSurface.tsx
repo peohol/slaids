@@ -4,9 +4,9 @@
  *
  * Uten avspillingskapabilitet (`VideoPlayback.tsx`) er den bare plassholderen:
  * ren markup som aldri kan starte noe og ikke måler noe. Med den tilbyr
- * plassholderen «Spill av» og «Åpne i YouTube», og spilleren monteres først
+ * plassholderen «Spill av» og «Åpne i YouTube» (eller Vimeo), og spilleren monteres først
  * når seeren har valgt det – eller når forfatteren ba om automatisk start og
- * seeren allerede har tillatt spilleren i denne visningen.
+ * seeren allerede har tillatt spilleren fra den leverandøren i denne visningen.
  *
  * Ingenting legges over en aktiv spiller. Beskjeder og knapper står i
  * plassholderen, som erstatter spilleren når den ikke spiller; en beskjed som
@@ -15,35 +15,54 @@
  * Spilleren monteres bare når den faktisk har minst 200 × 200 CSS-piksler på
  * skjermen. Blir den mindre (rotasjon, vindusstørrelse), avsluttes den. Er det
  * ikke plass, tilbys «Spill av større» på en egen flate, eller bare «Åpne i
- * YouTube» – utenfor sonen når flaten rundt har plass til det
+ * …» – utenfor sonen når flaten rundt har plass til det
  * (`reportCramped`), så knappene aldri blir for små til å treffe.
  *
  * Spilleren og knappene får sin naturlige størrelse på skjermen også inne i en
  * nedskalert slide: rammen legges ut i skjermstørrelse og skaleres opp igjen,
- * så YouTubes egne kontroller ikke krymper med sliden.
+ * så leverandørens egne kontroller ikke krymper med sliden.
  */
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { VideoMedia } from '../../domain/types'
-import { videoWatchUrl } from '../../domain/video'
+import type { VideoMedia, VideoProvider } from '../../domain/types'
+import {
+  VIDEO_PROVIDER_LABELS,
+  openAtProviderLabel,
+  providerList,
+  videoSourceKey,
+  videoWatchUrl,
+} from '../../domain/video'
 import { Icon } from '../components/Icon'
 import {
   AUTOPLAY_BLOCKED_MESSAGE,
-  PLAYER_UNAVAILABLE_MESSAGE,
   TOO_SMALL_MESSAGE,
   playerErrorMessage,
+  playerUnavailableMessage,
 } from './playerMessages'
 import { useVideoPlayback, type AutoplayReadiness, type VideoPlaybackCapability } from './VideoPlayback'
 import { VideoPlaceholder } from './VideoPlaceholder'
-import { YouTubePlayer, type PlayerFailure } from './YouTubePlayer'
+import { VideoPlayerFrame, type PlayerFailure } from './VideoPlayerFrame'
 import { holdsPlayer, useVisibleSize, type VisibleSize } from './useVisibleSize'
 
-/** Teksten som forteller hva «Spill av» gjør, før seeren har valgt det. */
-export const EXTERNAL_PLAYER_NOTE = 'Avspilling laster YouTube-spilleren fra YouTube.'
-
-/** Det samme, når visningen også har videoer som starter av seg selv. */
-export const EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY =
-  'Avspilling laster YouTube-spilleren fra YouTube. Etterpå kan videoer som er satt til å starte selv, starte automatisk i denne visningen.'
+/**
+ * Teksten som forteller hva «Spill av» gjør, før seeren har valgt det: hvilken
+ * leverandør spilleren lastes fra, og – når visningen har videoer derfra som
+ * starter av seg selv – at tillatelsen også gjelder dem.
+ */
+export function externalPlayerNoteText(providers: readonly VideoProvider[], autoplay: boolean): string {
+  const unique = [...new Set(providers)]
+  if (unique.length === 1) {
+    const name = VIDEO_PROVIDER_LABELS[unique[0]]
+    const loads = `Avspilling laster ${name}-spilleren fra ${name}.`
+    return autoplay
+      ? `${loads} Etterpå kan ${name}-videoer som er satt til å starte selv, starte automatisk i denne visningen.`
+      : loads
+  }
+  const loads = `Avspilling laster spilleren fra ${providerList(unique)}.`
+  return autoplay
+    ? `${loads} Etterpå kan videoer fra samme leverandør som er satt til å starte selv, starte automatisk i denne visningen.`
+    : loads
+}
 
 /** Under dette (CSS-piksler, minste side) vises bare det viktigste i plassholderen. */
 const COMPACT_CSS_PX = 320
@@ -64,8 +83,10 @@ interface SurfaceProps {
   startOnMount?: boolean
 }
 
-function failureMessage(failure: PlayerFailure): string {
-  return failure.kind === 'unavailable' ? PLAYER_UNAVAILABLE_MESSAGE : playerErrorMessage(failure.code)
+function failureMessage(failure: PlayerFailure, provider: VideoProvider): string {
+  return failure.kind === 'unavailable'
+    ? playerUnavailableMessage(provider)
+    : playerErrorMessage(failure.reason, provider)
 }
 
 export function VideoSurface(props: SurfaceProps) {
@@ -167,7 +188,7 @@ function PlayableVideo({
     origin !== null &&
     video !== null &&
     video.playback.autoplay &&
-    capability.externalAllowed &&
+    capability.allowedProviders.includes(video.source.provider) &&
     !capability.largeOpen &&
     session === null
   const candidate = eligible && roomy
@@ -220,15 +241,15 @@ function PlayableVideo({
       style={scaleStyle(size)}
     >
       {live && video && origin ? (
-        <YouTubePlayer
-          key={`${starts}:${video.source.videoId}`}
+        <VideoPlayerFrame
+          key={`${starts}:${videoSourceKey(video.source)}`}
           video={video}
           origin={origin}
           play={live.play}
           unitsPerPixel={size?.unitsPerPixel ?? 1}
           onFailure={(failure) => {
             setSession(null)
-            setMessage(failureMessage(failure))
+            setMessage(failureMessage(failure, video.source.provider))
           }}
           onAutoplayBlocked={() => notify(AUTOPLAY_BLOCKED_MESSAGE)}
         />
@@ -239,21 +260,19 @@ function PlayableVideo({
               video={video}
               canPlayHere={origin !== null && roomy}
               onPlay={() => {
-                allowExternal()
+                allowExternal(video.source.provider)
                 start()
               }}
               onPlayLarge={
                 origin !== null && !roomy && capability.openLarge
                   ? () => {
-                      allowExternal()
+                      allowExternal(video.source.provider)
                       setMessage(null)
                       capability.openLarge?.(video, playKey)
                     }
                   : null
               }
-              note={
-                origin !== null && !capability.externalAllowed ? externalPlayerNote(capability) : null
-              }
+              note={origin !== null ? externalPlayerNote(capability, [video.source.provider]) : null}
             />
           ) : null}
         </VideoPlaceholder>
@@ -262,9 +281,20 @@ function PlayableVideo({
   )
 }
 
-/** Teksten ved «Spill av» for denne visningen. */
-export function externalPlayerNote(capability: Pick<VideoPlaybackCapability, 'autoplayInView'>): string {
-  return capability.autoplayInView ? EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY : EXTERNAL_PLAYER_NOTE
+/**
+ * Teksten ved «Spill av» for disse videoenes leverandører i denne visningen,
+ * eller `null` når seeren allerede har valgt dem alle.
+ */
+export function externalPlayerNote(
+  capability: Pick<VideoPlaybackCapability, 'allowedProviders' | 'autoplayProviders'>,
+  providers: readonly VideoProvider[],
+): string | null {
+  const pending = [...new Set(providers)].filter((provider) => !capability.allowedProviders.includes(provider))
+  if (pending.length === 0) return null
+  return externalPlayerNoteText(
+    pending,
+    pending.some((provider) => capability.autoplayProviders.includes(provider)),
+  )
 }
 
 /** Knappene i en plassholder som kan spilles av. */
@@ -301,12 +331,13 @@ export function VideoActions({
       )}
       <a
         className="video-action"
-        data-testid="video-open-youtube"
+        data-testid="video-open-source"
+        data-provider={video.source.provider}
         href={videoWatchUrl(video)}
         target="_blank"
         rel="noopener noreferrer"
       >
-        <Icon name="external" size={16} /> Åpne i YouTube
+        <Icon name="external" size={16} /> {openAtProviderLabel(video)}
       </a>
       {note && (canPlayHere || onPlayLarge) && <span className="video-placeholder__note">{note}</span>}
     </>

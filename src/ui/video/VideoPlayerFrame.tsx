@@ -1,11 +1,13 @@
 /**
- * Én aktiv YouTube-spiller, i den isolerte avspillingsverten (§ 26.1, 1A.3).
+ * Én aktiv videospiller – YouTube eller Vimeo – i den isolerte
+ * avspillingsverten (§ 26.1, 1A.3 og 1B). Rammen og kanalen er de samme for
+ * alle leverandører; bare verten vet hvilket API den snakker med.
  *
  * Rammen lastes fra vertens egne origin (`src/video/playerOrigin.ts`) og får
  * ingen avsender fra Slaids, så verken delingslenken, spørring eller fragment
- * når verten eller YouTube. Sandkassen gir verten dens egen origin – ikke
- * Slaids' – og det den trenger for YouTubes spiller: skript, fullskjerm,
- * popup for YouTubes egne lenker. Den kan ikke navigere Slaids-siden.
+ * når verten eller leverandøren. Sandkassen gir verten dens egen origin – ikke
+ * Slaids' – og det den trenger for leverandørens spiller: skript, fullskjerm,
+ * popup for leverandørens egne lenker. Den kan ikke navigere Slaids-siden.
  *
  * Kommunikasjonen er én `MessageChannel`, sendt én gang til vertens eksakte
  * origin. Hendelser valideres (`src/video/protocol.ts`) før de brukes, og
@@ -19,11 +21,12 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { VideoMedia } from '../../domain/types'
-import { videoDisplayLabel } from '../../domain/video'
+import { copyVideoSource, videoDisplayLabel } from '../../domain/video'
 import {
   parsePlayerEvent,
   playerInitMessage,
   type PlayerCommand,
+  type PlayerErrorReason,
   type PlayerState,
 } from '../../video/protocol'
 import { VIDEO_PLAYER_PATH } from '../../video/playerOrigin'
@@ -35,7 +38,7 @@ const READY_TIMEOUT_MS = 20_000
 export const VIDEO_HOST_SANDBOX =
   'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox'
 
-/** Det YouTubes spiller trenger delegert: avspilling, fullskjerm og bilde-i-bilde. */
+/** Det leverandørenes spillere trenger delegert: avspilling, fullskjerm og bilde-i-bilde. */
 export const VIDEO_HOST_ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
 
 /** Skalaen rammen trenger for å få skjermstørrelse, eller ingenting når den alt har det. */
@@ -45,9 +48,9 @@ function unscaled(unitsPerPixel: number): CSSProperties | undefined {
   return { width: share, height: share, transform: `scale(${unitsPerPixel})`, transformOrigin: '0 0' }
 }
 
-export type PlayerFailure = { kind: 'error'; code: number } | { kind: 'unavailable' }
+export type PlayerFailure = { kind: 'error'; reason: PlayerErrorReason } | { kind: 'unavailable' }
 
-export function YouTubePlayer({
+export function VideoPlayerFrame({
   video,
   origin,
   play,
@@ -62,7 +65,7 @@ export function YouTubePlayer({
   play: boolean
   /**
    * Hvor mange av flatens enheter én skjermpiksel er. Rammen legges ut i
-   * skjermstørrelse og skaleres tilbake, så YouTubes kontroller får sin
+   * skjermstørrelse og skaleres tilbake, så spillerens kontroller får sin
    * naturlige størrelse også i en nedskalert slide.
    */
   unitsPerPixel?: number
@@ -79,7 +82,7 @@ export function YouTubePlayer({
   })
   const command = useRef<PlayerCommand>({
     type: 'load',
-    videoId: video.source.videoId,
+    source: copyVideoSource(video.source),
     startSeconds: video.playback.startSeconds,
     endSeconds: video.playback.endSeconds,
     muted: video.playback.muted,
@@ -109,7 +112,7 @@ export function YouTubePlayer({
           setState(event.state)
           return
         case 'error':
-          callbacks.current.onFailure({ kind: 'error', code: event.code })
+          callbacks.current.onFailure({ kind: 'error', reason: event.reason })
           return
         case 'api-unavailable':
           callbacks.current.onFailure({ kind: 'unavailable' })

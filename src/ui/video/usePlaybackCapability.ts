@@ -2,14 +2,14 @@
  * Avspillingskapabiliteten en flate gir videoene sine (§ 26.1, 1A.3).
  *
  * Brukes av de to flatene som får spille av: presentasjonsmodus og den
- * eksplisitte forhåndsvisningen i videodialogen. Seerens valg om å laste den
- * eksterne spilleren lever så lenge flaten lever, og den automatiske starten
+ * eksplisitte forhåndsvisningen i videodialogen. Seerens valg om å laste
+ * leverandørens spiller lever så lenge flaten lever, og den automatiske starten
  * brukes opp én gang per sideaktivering – av den første merkede videoen som
  * faktisk er klar når alle foran den er målt, eller av seerens eget trykk.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import type { VideoMedia } from '../../domain/types'
+import type { VideoMedia, VideoProvider } from '../../domain/types'
 import { videoPlayerOrigin } from '../../video/playerOrigin'
 import type { AutoplayReadiness, VideoPlaybackCapability } from './VideoPlayback'
 
@@ -21,8 +21,8 @@ export interface PlaybackCapabilityOptions {
   activation: string | null
   /** Sidens videoer som er merket for automatisk start, i sidens rekkefølge. */
   autoplayKeys?: readonly string[]
-  /** Om visningen har noen video merket for automatisk start. */
-  autoplayInView?: boolean
+  /** Leverandørene som har en video i visningen merket for automatisk start. */
+  autoplayProviders?: readonly VideoProvider[]
   openLarge?: ((video: VideoMedia, key: string) => void) | null
   largeOpen?: boolean
   notify?: (message: string) => void
@@ -31,6 +31,7 @@ export interface PlaybackCapabilityOptions {
 
 const ignore = (): void => {}
 const NONE: readonly string[] = []
+const NO_PROVIDERS: readonly VideoProvider[] = []
 
 type Readiness = Readonly<Record<string, AutoplayReadiness>>
 const UNMEASURED: Readiness = {}
@@ -51,14 +52,14 @@ export function firstReady(keys: readonly string[], readiness: Readiness): strin
 export function usePlaybackCapability({
   activation,
   autoplayKeys = NONE,
-  autoplayInView = false,
+  autoplayProviders = NO_PROVIDERS,
   openLarge = null,
   largeOpen = false,
   notify = ignore,
   reportCramped = null,
 }: PlaybackCapabilityOptions): VideoPlaybackCapability {
   const playerOrigin = useMemo(() => videoPlayerOrigin(), [])
-  const [externalAllowed, setExternalAllowed] = useState(false)
+  const [allowedProviders, setAllowedProviders] = useState<readonly VideoProvider[]>(NO_PROVIDERS)
 
   // Hvilken aktivering som allerede har brukt sin automatiske start. Refen
   // svarer med en gang (to kall i samme øyeblikk), tilstanden tegner på nytt.
@@ -71,10 +72,13 @@ export function usePlaybackCapability({
     return true
   }, [activation])
 
-  const allowExternal = useCallback(() => {
-    setExternalAllowed(true)
-    consume()
-  }, [consume])
+  const allowExternal = useCallback(
+    (provider: VideoProvider) => {
+      setAllowedProviders((current) => (current.includes(provider) ? current : [...current, provider]))
+      consume()
+    },
+    [consume],
+  )
 
   const claimAutoplay = useCallback(
     (key: string): boolean => autoplayKeys.includes(key) && consume(),
@@ -98,17 +102,17 @@ export function usePlaybackCapability({
   )
   const readiness = reported.activation === activation ? reported.readiness : UNMEASURED
   const autoplayChoice =
-    activation !== null && externalAllowed && claimed !== activation && !largeOpen
+    activation !== null && allowedProviders.length > 0 && claimed !== activation && !largeOpen
       ? firstReady(autoplayKeys, readiness)
       : null
 
   return useMemo(
     () => ({
       playerOrigin,
-      externalAllowed,
+      allowedProviders,
       allowExternal,
       activation,
-      autoplayInView,
+      autoplayProviders,
       autoplayChoice,
       reportAutoplayReady,
       claimAutoplay,
@@ -120,10 +124,10 @@ export function usePlaybackCapability({
     [
       activation,
       allowExternal,
+      allowedProviders,
       autoplayChoice,
-      autoplayInView,
+      autoplayProviders,
       claimAutoplay,
-      externalAllowed,
       largeOpen,
       notify,
       openLarge,

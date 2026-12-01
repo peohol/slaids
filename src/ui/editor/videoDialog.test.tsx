@@ -82,7 +82,7 @@ describe('VideoDialog', () => {
   it('viser feil ved feltet og lagrer ingenting', () => {
     const { onSubmit } = open(null)
     submit()
-    expect(byTestId('video-link-error')?.textContent).toBe('Lim inn en lenke til en YouTube-video.')
+    expect(byTestId('video-link-error')?.textContent).toBe('Lim inn en lenke til en video fra YouTube eller Vimeo.')
     type('video-link-input', 'https://www.youtube.com/playlist?list=PL123')
     expect(byTestId('video-link-error')).not.toBeNull()
     type('video-link-input', `https://www.youtube.com/watch?v=${ID}`)
@@ -126,5 +126,35 @@ describe('VideoDialog', () => {
     const preview = byTestId('video-preview') as HTMLElement
     expect(preview.querySelector('[data-testid="video-placeholder"]')).not.toBeNull()
     expect(preview.querySelector('iframe')).toBeNull()
+  })
+
+  it('fyller inn start og slutt fra en delt Vimeo-utsnittslenke, og sier hva en unotert video deler', () => {
+    const { onSubmit } = open(null)
+    type('video-link-input', 'https://vimeo.com/76979871/8272103f6e#t=1m30s&end=3m10s&share=copy')
+    expect((byTestId('video-start-input') as HTMLInputElement).value).toBe('1:30')
+    expect((byTestId('video-end-input') as HTMLInputElement).value).toBe('3:10')
+    const note = byTestId('video-access-key-note')?.textContent ?? ''
+    expect(note).toContain('unotert Vimeo-video')
+    expect(note).toContain('også etter at delingslenken i Slaids er slått av')
+    // Autoplay-teksten sier at tillatelsen gjelder samme leverandør.
+    expect(document.body.textContent).toContain('«Spill av» på en video fra Vimeo')
+    submit()
+    expect(onSubmit).toHaveBeenCalledWith({
+      source: { provider: 'vimeo', videoId: '76979871', hash: '8272103f6e' },
+      playback: { startSeconds: 90, endSeconds: 190, autoplay: false, muted: false },
+    })
+  })
+
+  it('viser ikke delingsnøkkel-teksten for en offentlig video', () => {
+    open(null)
+    type('video-link-input', 'https://vimeo.com/76979871#t=1m42s&share=copy')
+    expect((byTestId('video-start-input') as HTMLInputElement).value).toBe('1:42')
+    expect(byTestId('video-access-key-note')).toBeNull()
+  })
+
+  it('viser feil for en Vimeo-lenke med motstridende tider', () => {
+    open(null)
+    type('video-link-input', 'https://vimeo.com/76979871#t=3m&end=1m&share=copy')
+    expect(byTestId('video-link-error')?.textContent).toContain('etter starttiden')
   })
 })

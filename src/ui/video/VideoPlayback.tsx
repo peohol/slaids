@@ -8,14 +8,16 @@
  * videodialogen. Det avgjøres av om treet har fått denne konteksten – aldri av
  * `isStatic`, som også er sann i presentasjonsmodus.
  *
- * Konteksten bærer også seerens valg: YouTube kontaktes først når seeren selv
- * har trykket «Spill av». Etter det kan en video som forfatteren har merket for
- * automatisk start, starte av seg selv på senere sider i samme visning – men
- * aldri før, og forfatterens valg er aldri samtykke på seerens vegne.
+ * Konteksten bærer også seerens valg, per leverandør: YouTube eller Vimeo
+ * kontaktes først når seeren selv har trykket «Spill av» på en video derfra.
+ * Etter det kan en video fra den samme leverandøren som forfatteren har merket
+ * for automatisk start, starte av seg selv på senere sider i samme visning –
+ * men aldri før, og et valg for én leverandør gjelder ikke en annen.
+ * Forfatterens valg er aldri samtykke på seerens vegne.
  */
 
 import { createContext, useContext } from 'react'
-import type { VideoMedia } from '../../domain/types'
+import type { VideoMedia, VideoProvider } from '../../domain/types'
 
 /**
  * Hva en merket video vet om seg selv akkurat nå. `unknown` til den er målt
@@ -25,21 +27,22 @@ import type { VideoMedia } from '../../domain/types'
 export type AutoplayReadiness = 'unknown' | 'ready' | 'not-ready'
 
 export interface VideoPlaybackCapability {
-  /** Avspillingsvertens origin. Er den `null`, kan bare «Åpne i YouTube» tilbys. */
+  /** Avspillingsvertens origin. Er den `null`, kan bare «Åpne i …» tilbys. */
   playerOrigin: string | null
-  /** Om seeren har valgt å laste den eksterne spilleren i denne visningen. */
-  externalAllowed: boolean
+  /** Leverandørene seeren har valgt å laste spilleren fra i denne visningen. */
+  allowedProviders: readonly VideoProvider[]
   /**
-   * Seeren har selv startet en video: det gjelder resten av visningen. En
-   * manuell start bruker også opp sidens automatiske start, så et trykk på én
-   * video aldri starter en annen ubedt ved siden av.
+   * Seeren har selv startet en video fra denne leverandøren: det gjelder
+   * resten av visningen, for den leverandøren. En manuell start bruker også opp
+   * sidens automatiske start, så et trykk på én video aldri starter en annen
+   * ubedt ved siden av.
    */
-  allowExternal: () => void
+  allowExternal: (provider: VideoProvider) => void
   /**
-   * Om visningen har videoer som kan starte av seg selv. Da sier teksten ved
-   * «Spill av» at tillatelsen også gjelder dem.
+   * Leverandørene som har videoer i visningen som kan starte av seg selv. Da
+   * sier teksten ved «Spill av» at tillatelsen også gjelder dem.
    */
-  autoplayInView: boolean
+  autoplayProviders: readonly VideoProvider[]
   /** Sideaktiveringen den automatiske starten gjelder, eller `null` der ingenting starter av seg selv. */
   activation: string | null
   /**

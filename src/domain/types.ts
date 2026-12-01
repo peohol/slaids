@@ -254,15 +254,28 @@ export interface TitledImageCardContent {
  * bygges fra dette på stedet (`domain/video.ts`), så det som lagres ikke kan
  * peke noe annet sted enn den ene videoen hos den ene leverandøren.
  *
- * En diskriminert union med ett medlem, så neste leverandør er et nytt medlem
- * og ikke et generelt URL-felt.
+ * En diskriminert union med ett medlem per leverandør, så en ny leverandør er et
+ * nytt medlem og ikke et generelt URL-felt.
  */
 export interface YouTubeVideoReference {
   provider: 'youtube'
   videoId: string
 }
 
-export type VideoReference = YouTubeVideoReference
+/**
+ * En video hos Vimeo: den numeriske id-en, og for en unotert video også
+ * delingsnøkkelen (Vimeos «h») som må følge med for at den skal kunne spilles
+ * utenfor Vimeo. Nøkkelen er en del av den delbare lenken, ikke en hemmelighet
+ * for innlogging; den gir ingen tilgang utover det lenken selv gir.
+ */
+export interface VimeoVideoReference {
+  provider: 'vimeo'
+  videoId: string
+  /** Delingsnøkkelen til en unotert video. Fraværende for en offentlig video. */
+  hash?: string
+}
+
+export type VideoReference = YouTubeVideoReference | VimeoVideoReference
 
 export type VideoProvider = VideoReference['provider']
 

@@ -2,7 +2,8 @@
  * En videoslide på redigeringsflaten (§ 26.1, 1A.2).
  *
  * Alltid statisk: siden tegnes av `DeckPageView` uten avspillingskapabilitet,
- * slik filmstripen tegner den, så redigering aldri kontakter YouTube. Videoen
+ * slik filmstripen tegner den, så redigering aldri kontakter YouTube eller
+ * Vimeo. Videoen
  * forhåndsvises i videodialogen, og spilles i presentasjonsmodus.
  */
 

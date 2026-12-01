@@ -672,7 +672,7 @@ museklikk eller databasetilgang:
 | `set_zone_text`, `set_zone_card`, `set_vertical_alignment`, `set_slide_title`, `set_slide_has_title` | innholdet          |
 | `adjust_subfields`                                                     | retning, forholdstall og antall subfelt inne i ett kort |
 | `add_interactive_slide`, `set_interactive_slide`                       | en interaktiv slide fra én HTML-fil, og nytt navn eller ny fil på den; listes aldri med kilden |
-| `add_video_slide`, `set_video_slide`, `set_zone_video`                 | YouTube-video som hel slide eller i en sone, fra en vanlig delelenke med etikett, start/slutt, autoplay og lyd av; utelatte felt beholdes, og en sone med annet innhold avvises. Slaids kontakter aldri YouTube |
+| `add_video_slide`, `set_video_slide`, `set_zone_video`                 | Video fra YouTube eller Vimeo som hel slide eller i en sone, fra en vanlig delelenke (leverandøren finnes ut fra lenken; Vimeos delingsnøkkel for unoterte videoer beholdes) med etikett, start/slutt, autoplay og lyd av; utelatte felt beholdes, og en sone med annet innhold avvises. Svaret har `provider`. Slaids kontakter aldri leverandøren |
 | `get_interactive_contract`                                             | hva en miniapp skrives mot: designkontraktens versjon, CSS-variablene, flaten, grensene og hva sandkassen nekter |
 | `list_sandbox_items`, `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item` | sandkassen: innhold en strukturendring flyttet ut, i stedet for å slette det |
 | `set_theme`, `set_presentation_title`                                  | typografien og navnet på hele dekket          |
@@ -1764,6 +1764,31 @@ presentasjoner – for Peder er det det samme biblioteket som før.
 deaktivert, og virker igjen når kontoen reaktiveres. Skal en annen bruker koble
 ChatGPT til sitt eget bibliotek, legger vedkommende til en egen tilkobling og
 logger inn med sin egen konto på samtykkesiden.
+
+#### Vimeo og Slaids Dev-tilkoblingen
+
+Vimeo (IMPLEMENTATION_PLAN.md § 26.1, etappe 1B) bruker **de samme tre
+verktøyene** som YouTube – `slaids_add_video_slide`, `slaids_set_video_slide` og
+`slaids_set_zone_video` – og de samme lese-verktøyene. Ingen verktøy er lagt til
+eller fjernet, ingen navn eller scopes er endret, og ingen ny innstilling trengs
+i Vercel eller Supabase. Det som er nytt i katalogen:
+
+- beskrivelsen av `link` nevner Vimeos lenkeformer, og verktøyenes
+  beskrivelser sier «YouTube eller Vimeo»;
+- en video som leses (`get_presentation`, `inspect_slide` og svarene fra
+  videoverktøyene) kan ha `provider: "vimeo"`, og `link` er da en
+  `vimeo.com`-lenke – med delingsnøkkelen for en unotert video.
+- beskrivelsen av `link` sier at start og slutt leses fra Vimeos fragment
+  (`#t=1m30s&end=3m10s&share=copy`), og at delingsnøkkelen til en unotert video
+  lagres i presentasjonen og kan leses av alle som får den.
+
+Serveren bygger katalogen selv, så en Vimeo-lenke virker så snart koden er ute,
+også for en klient som har en eldre kopi av verktøylisten. Men ChatGPT viser
+modellen den kopien av beskrivelsene den hentet sist, og det er ikke kontrollert
+at den henter dem på nytt av seg selv. Etter utrulling bør derfor Slaids
+Dev-appen i ChatGPT få verktøylisten oppfrisket (i appens innstillinger), så
+modellen vet at Vimeo-lenker er lov. Selve tilkoblingen, OAuth og adressen
+endres ikke.
 
 #### Samtykkesiden ligger på Slaids' eget domene
 

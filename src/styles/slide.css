@@ -1367,7 +1367,7 @@ button.interactive-page__activate:focus-visible {
 }
 
 /* Teksten gir plass før knappene gjør det: i en liten sone klippes en lang
-   etikett eller beskjed, aldri «Spill av» eller «Åpne i YouTube». */
+   etikett eller beskjed, aldri «Spill av» eller «Åpne i YouTube/Vimeo». */
 .video-placeholder__inner > :not(.video-placeholder__actions) {
   flex-shrink: 1;
   min-height: 0;

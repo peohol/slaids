@@ -3,7 +3,7 @@
  *
  * Én video over hele den logiske 1600 × 900-flaten, kant til kant på svart:
  * ingen sonetre, tittel, marger, logo eller tegnet fremdriftslinje. Sliden
- * teller likevel med i dekkets fremdrift. YouTube letterboxer selv filmen
+ * teller likevel med i dekkets fremdrift. Leverandørens spiller letterboxer selv filmen
  * innenfor flaten, så verken 16:9 eller stående video blir forvrengt eller
  * beskåret.
  *

@@ -717,6 +717,16 @@ const migrate18to19: MigrationFn = (data) => ({ ...data, schemaVersion: 19 })
 const migrate19to20: MigrationFn = (data) => ({ ...data, schemaVersion: 20 })
 
 /**
+ * v20 → v21: Vimeo som ny videoleverandør (§ 26.1, etappe 1B).
+ *
+ * Som v19 → v20: ingen lagrede dekk endrer form, men en eldre Slaids, som bare
+ * kjenner YouTube, avviser et dekk med Vimeo-video på versjonsnummeret, med en
+ * melding som sier det, i stedet for å snuble i en ukjent leverandør midt i
+ * valideringen.
+ */
+const migrate20to21: MigrationFn = (data) => ({ ...data, schemaVersion: 21 })
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -752,6 +762,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   17: migrate17to18,
   18: migrate18to19,
   19: migrate19to20,
+  20: migrate20to21,
 }
 
 /**
