@@ -4457,6 +4457,11 @@
   background: #000;
 }
 
+.video-dialog__notice {
+  margin-top: 6px;
+  color: var(--chrome-warning);
+}
+
 .video-details {
   display: flex;
   flex-direction: column;
@@ -4505,6 +4510,52 @@
   cursor: default;
 }
 
+/* Knapper for videoer som er for små til å betjenes der de står (§ 26.1, 1A.3):
+   i full størrelse under sliden, aldri krympet med den. */
+.present-controls__videos {
+  flex-basis: 100%;
+  order: 9;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 6px;
+}
+
+.present-controls__video {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--chrome-border-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.present-controls__video:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.present-controls__video:focus-visible {
+  outline: none;
+  box-shadow: var(--chrome-focus-ring);
+}
+
+.present-controls__video-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .video-large {
   position: fixed;
   inset: 0;
@@ -4532,6 +4583,14 @@
   white-space: nowrap;
   color: var(--chrome-text);
   font-weight: 600;
+}
+
+.video-large__notice {
+  margin-left: auto;
+  min-width: 0;
+  font-size: 13px;
+  color: #ffd38a;
+  text-align: right;
 }
 
 .video-large__stage {

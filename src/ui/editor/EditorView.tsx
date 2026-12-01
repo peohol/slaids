@@ -681,6 +681,26 @@ export function EditorView({
     (nodeId: string, kind: ZoneContentKind, { keepMode = false }: { keepMode?: boolean } = {}) => {
       if (!contentSlide) return
       const content = createContentOfKind(kind)
+      /*
+       * En video legges ikke inn før den er valgt: dialogen holder målet til
+       * seeren bekrefter, og da er det én endring (`setZoneVideo`, som også
+       * lager videosonen). Avbrutt er ingen. Om sonen i det hele tatt kan ha en
+       * video, prøves her uten å endre noe, så et nei kommer før dialogen.
+       */
+      if (content.kind === 'video') {
+        const current = useEditorStore.getState().presentation
+        const probe = current
+          ? setZoneContent(current, { slideId: contentSlide.id, nodeId, content, ...HUMAN_EDIT })
+          : null
+        if (probe && !probe.ok) {
+          notify.error(describeError(probe.error))
+          return
+        }
+        useEditorStore.getState().selectNode(nodeId)
+        if (!compact && !keepMode) setMode('content')
+        setVideoTarget({ kind: 'zone', slideId: contentSlide.id, nodeId })
+        return
+      }
       const placed = runStructural('content-add', (current) =>
         setZoneContent(current, {
           slideId: contentSlide.id,
@@ -701,7 +721,6 @@ export function EditorView({
        */
       if (!compact && !keepMode) setMode('content')
       if (placed && imagePanelOf(content)) setImageOpen('zone')
-      if (placed && content.kind === 'video') setVideoTarget({ kind: 'zone', slideId: contentSlide.id, nodeId })
     },
     [compact, contentSlide, runStructural, setMode],
   )

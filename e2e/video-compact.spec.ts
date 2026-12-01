@@ -4,8 +4,9 @@
  *
  * Reglene som testes: tilbake, neste og avslutt er alltid på skjermen og aldri
  * over spilleren på en side med video; en spiller monteres aldri mindre enn
- * 200 × 200 CSS-piksler; og en videosone som ikke har plass, tilbyr «Spill av
- * større» på en egen flate med en tydelig «Tilbake».
+ * 200 × 200 CSS-piksler; og en videosone som ikke har plass, har knappen sin
+ * under sliden i full størrelse og spilles på en egen flate med en tydelig
+ * «Tilbake».
  */
 
 import { expect, test, type Page } from './fixtures'
@@ -61,13 +62,17 @@ test('videoslide og videosone spilles uten å miste veien videre', async ({ page
   const bar = await controls.boundingBox()
   expect(bar!.y).toBeGreaterThanOrEqual(slide!.y + slide!.height - 1)
 
-  // Sonen: spilles der den står bare med plass, ellers på en egen flate.
+  // Sonen: spilles der den står bare med plass. Ellers står knappen under
+  // sliden, i full størrelse, og videoen spilles på en egen flate.
   const inline = view.getByTestId('video-play')
-  const larger = view.getByTestId('video-play-large')
-  await expect(inline.or(larger)).toBeVisible()
-  if (await larger.isVisible()) {
+  const fromBar = controls.getByTestId('present-video-play')
+  await expect(inline.or(fromBar)).toBeVisible()
+  if (await fromBar.isVisible()) {
+    await expect(view.getByTestId('video-surface').getByRole('button')).toHaveCount(0)
     await expect(view.locator('iframe')).toHaveCount(0)
-    await larger.click()
+    const barBox = await fromBar.boundingBox()
+    expect(barBox!.height).toBeGreaterThanOrEqual(30)
+    await fromBar.click()
     const large = page.getByTestId('video-large')
     await expect(large).toBeVisible()
     await expectRoomyPlayer(page)

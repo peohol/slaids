@@ -16,7 +16,7 @@ import type { VideoMedia } from '../../domain/types'
 import { videoMedia } from '../../domain/video'
 import { VIDEO_PLAYER_PATH } from '../../video/playerOrigin'
 import { VideoPlaybackProvider, type VideoPlaybackCapability } from './VideoPlayback'
-import { VideoSurface } from './VideoSurface'
+import { EXTERNAL_PLAYER_NOTE, EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY, VideoSurface } from './VideoSurface'
 import { VIDEO_HOST_ALLOW, VIDEO_HOST_SANDBOX } from './YouTubePlayer'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -34,11 +34,15 @@ function capability(overrides: Partial<VideoPlaybackCapability> = {}): VideoPlay
     playerOrigin: ORIGIN,
     externalAllowed: false,
     allowExternal: vi.fn(),
-    autoplayKey: null,
+    activation: 'side:1',
+    autoplayInView: false,
+    autoplayChoice: null,
+    reportAutoplayReady: vi.fn(),
     claimAutoplay: vi.fn(() => true),
     openLarge: null,
     largeOpen: false,
     notify: vi.fn(),
+    reportCramped: null,
     ...overrides,
   }
 }
@@ -160,31 +164,85 @@ describe('VideoSurface', () => {
     expect(byTestId(container, 'video-message')?.textContent).toBe('Videoen har ikke plass til å spilles av her.')
   })
 
-  it('starter av seg selv bare med seerens tillatelse, for den valgte videoen', () => {
+  it('melder seg klar til automatisk start bare med seerens tillatelse, og starter bare når den er valgt', () => {
     const claimAutoplay = vi.fn(() => true)
+    const reportAutoplayReady = vi.fn()
     const video = media({ autoplay: true })
     const notAllowed = render(
-      <VideoPlaybackProvider value={capability({ autoplayKey: 'a', claimAutoplay })}>
+      <VideoPlaybackProvider value={capability({ claimAutoplay, reportAutoplayReady })}>
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
+    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', true)
     expect(notAllowed.querySelector('iframe')).toBeNull()
+
+    // Tillatt og klar, men en annen video er valgt: ingenting starter her.
+    rerender(
+      <VideoPlaybackProvider
+        value={capability({ autoplayChoice: 'b', claimAutoplay, reportAutoplayReady, externalAllowed: true })}
+      >
+        <VideoSurface video={video} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', true)
     expect(claimAutoplay).not.toHaveBeenCalled()
-
-    rerender(
-      <VideoPlaybackProvider value={capability({ autoplayKey: 'b', claimAutoplay, externalAllowed: true })}>
-        <VideoSurface video={video} variant="zone" playKey="a" />
-      </VideoPlaybackProvider>,
-    )
     expect(notAllowed.querySelector('iframe')).toBeNull()
 
     rerender(
-      <VideoPlaybackProvider value={capability({ autoplayKey: 'a', claimAutoplay, externalAllowed: true })}>
+      <VideoPlaybackProvider
+        value={capability({ autoplayChoice: 'a', claimAutoplay, reportAutoplayReady, externalAllowed: true })}
+      >
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
     expect(claimAutoplay).toHaveBeenCalledWith('a')
     expect(notAllowed.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('en video uten plass melder seg ikke klar, men flytter knappene ut av sonen', () => {
+    boxSize = { width: 150, height: 150 }
+    const reportAutoplayReady = vi.fn()
+    const reportCramped = vi.fn()
+    const video = media({ autoplay: true })
+    const container = render(
+      <VideoPlaybackProvider value={capability({ reportAutoplayReady, reportCramped, externalAllowed: true })}>
+        <VideoSurface video={video} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', true)
+    expect(reportCramped).toHaveBeenLastCalledWith('a', video)
+    expect(container.querySelector('button, a')).toBeNull()
+    expect(byTestId(container, 'video-surface')?.hasAttribute('data-cramped')).toBe(true)
+
+    // Med plass igjen står knappene i sonen.
+    boxSize = { width: 640, height: 360 }
+    act(() => window.dispatchEvent(new Event('resize')))
+    expect(reportCramped).toHaveBeenLastCalledWith('a', null)
+    expect(byTestId(container, 'video-play')).not.toBeNull()
+  })
+
+  it('en statisk plassholder måler ingenting', () => {
+    const interval = vi.spyOn(window, 'setInterval')
+    const listen = vi.spyOn(window, 'addEventListener')
+    render(<VideoSurface video={media()} variant="zone" playKey="a" />)
+    expect(interval).not.toHaveBeenCalled()
+    expect(listen).not.toHaveBeenCalledWith('resize', expect.anything())
+  })
+
+  it('sier at tillatelsen også gjelder automatisk start når visningen har slike videoer', () => {
+    const plain = render(
+      <VideoPlaybackProvider value={capability()}>
+        <VideoSurface video={media()} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(plain.textContent).toContain(EXTERNAL_PLAYER_NOTE)
+    expect(plain.textContent).not.toContain(EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY)
+    rerender(
+      <VideoPlaybackProvider value={capability({ autoplayInView: true })}>
+        <VideoSurface video={media()} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(plain.textContent).toContain(EXTERNAL_PLAYER_NOTE_WITH_AUTOPLAY)
   })
 
   it('stanser spillerne på siden mens den store visningen er åpen', () => {

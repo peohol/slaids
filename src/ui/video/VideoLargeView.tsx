@@ -7,9 +7,12 @@
  * tatt tastaturfokuset. Mens den er åpen er alle andre spillere på siden
  * stanset (`largeOpen`). Er også denne flaten for liten, tilbyr plassholderen
  * bare «Åpne i YouTube».
+ *
+ * Beskjeder fra spilleren her (f.eks. at nettleseren stoppet avspillingen)
+ * står i flatens egen linje, ikke i presentasjonens kontroller bak den.
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VideoMedia } from '../../domain/types'
 import { videoDisplayLabel } from '../../domain/video'
 import { Icon } from '../components/Icon'
@@ -27,10 +30,22 @@ export function VideoLargeView({
 }) {
   const outer = useVideoPlayback()
   const back = useRef<HTMLButtonElement>(null)
-  // Den store flaten er selv den eneste spilleren: ingen automatisk start og
-  // ingen ny «større».
+  const [notice, setNotice] = useState<string | null>(null)
+  // Den store flaten er selv den eneste spilleren: ingen automatisk start, ingen
+  // ny «større», knappene i plassholderen og beskjedene i sin egen linje.
   const capability = useMemo(
-    () => (outer ? { ...outer, autoplayKey: null, openLarge: null, largeOpen: false } : null),
+    () =>
+      outer
+        ? {
+            ...outer,
+            autoplayChoice: null,
+            reportAutoplayReady: () => {},
+            openLarge: null,
+            largeOpen: false,
+            reportCramped: null,
+            notify: setNotice,
+          }
+        : null,
     [outer],
   )
   useEffect(() => back.current?.focus(), [])
@@ -49,6 +64,11 @@ export function VideoLargeView({
           <Icon name="chevron-left" size={20} /> Tilbake
         </button>
         <span className="video-large__title">{videoDisplayLabel(video)}</span>
+        {notice && (
+          <span className="video-large__notice" role="status" data-testid="video-large-notice">
+            {notice}
+          </span>
+        )}
       </div>
       <div className="video-large__stage">
         <VideoPlaybackProvider value={capability}>

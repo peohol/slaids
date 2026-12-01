@@ -22,21 +22,42 @@ export interface VideoPlaybackCapability {
   playerOrigin: string | null
   /** Om seeren har valgt å laste den eksterne spilleren i denne visningen. */
   externalAllowed: boolean
-  /** Seeren har trykket «Spill av»: det gjelder resten av visningen. */
+  /**
+   * Seeren har selv startet en video: det gjelder resten av visningen. En
+   * manuell start bruker også opp sidens automatiske start, så et trykk på én
+   * video aldri starter en annen ubedt ved siden av.
+   */
   allowExternal: () => void
   /**
-   * Hvilken video på siden som får starte av seg selv, om noen. Høyst én per
-   * sideaktivering, valgt av flaten (første kvalifiserte i rekkefølge).
+   * Om visningen har videoer som kan starte av seg selv. Da sier teksten ved
+   * «Spill av» at tillatelsen også gjelder dem.
    */
-  autoplayKey: string | null
+  autoplayInView: boolean
+  /** Sideaktiveringen den automatiske starten gjelder, eller `null` der ingenting starter av seg selv. */
+  activation: string | null
+  /**
+   * Videoen som nå får starte av seg selv, om noen: den første av sidens
+   * merkede videoer (i sidens rekkefølge) som har meldt seg klar – med plass,
+   * mer enn halvparten synlig og fanen synlig. Høyst én per sideaktivering.
+   */
+  autoplayChoice: string | null
+  /** En merket video melder om den er klar til å starte av seg selv nå. */
+  reportAutoplayReady: (key: string, ready: boolean) => void
   /** Bruker opp den automatiske starten for denne aktiveringen. Sann første gang. */
   claimAutoplay: (key: string) => boolean
   /** Vis videoen stort på en egen flate, fordi den ikke har plass der den står. */
   openLarge: ((video: VideoMedia, key: string) => void) | null
   /** Om en stor visning er åpen – da er alle andre spillere på siden stanset. */
   largeOpen: boolean
-  /** En kort beskjed utenfor spilleren, f.eks. når nettleseren stoppet autoplay. */
+  /** En kort beskjed utenfor spilleren, på flaten seeren faktisk ser. */
   notify: (message: string) => void
+  /**
+   * En video som er for liten til å betjenes der den står, melder seg her med
+   * videoen (eller `null` når den har plass igjen eller forsvinner). Flaten
+   * rundt tilbyr da knappene utenfor sonen. `null` der flaten ikke har noe
+   * sted for dem; da står knappene i plassholderen.
+   */
+  reportCramped: ((key: string, video: VideoMedia | null) => void) | null
 }
 
 const VideoPlaybackContext = createContext<VideoPlaybackCapability | null>(null)

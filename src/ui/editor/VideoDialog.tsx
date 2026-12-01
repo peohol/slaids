@@ -169,7 +169,9 @@ function VideoForm({
   const ids = useId()
   const [draft, setDraft] = useState<Draft>(() => draftOf(initial))
   const [attempted, setAttempted] = useState(false)
-  const capability = usePlaybackCapability({ activation: null })
+  // Beskjeder fra forhåndsvisningens spiller står under den, i dialogen.
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null)
+  const capability = usePlaybackCapability({ activation: null, notify: setPreviewNotice })
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void => {
     setDraft((current) => ({ ...current, [key]: value }))
   }
@@ -241,6 +243,12 @@ function VideoForm({
   const previewKey = checked.video
     ? `${checked.video.source.videoId}:${checked.video.playback.startSeconds}:${checked.video.playback.endSeconds}:${checked.video.playback.muted}`
     : null
+  // En beskjed gjelder spilleren den kom fra; en annen video starter blankt.
+  const [noticeFor, setNoticeFor] = useState(previewKey)
+  if (noticeFor !== previewKey) {
+    setNoticeFor(previewKey)
+    setPreviewNotice(null)
+  }
 
   return (
     <form
@@ -334,6 +342,11 @@ function VideoForm({
             <VideoSurface key={previewKey ?? 'empty'} video={checked.video} variant="zone" playKey="preview" />
           </VideoPlaybackProvider>
         </div>
+        {previewNotice && (
+          <p className="hint video-dialog__notice" role="status" data-testid="video-preview-notice">
+            {previewNotice}
+          </p>
+        )}
       </div>
 
     </form>

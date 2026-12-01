@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VIDEO_PLAYER_ORIGIN_VAR, isPlayerOriginPage, parsePlayerOrigin, videoPlayerOrigin } from './playerOrigin'
+import {
+  VIDEO_APP_ORIGINS_VAR,
+  VIDEO_PLAYER_ORIGIN_VAR,
+  isPlayerOriginPage,
+  parseOriginList,
+  parsePlayerOrigin,
+  playerHostAccepts,
+  videoPlayerOrigin,
+} from './playerOrigin'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -40,5 +48,31 @@ describe('avspillingsvertens origin', () => {
     vi.stubEnv(VIDEO_PLAYER_ORIGIN_VAR, '')
     expect(videoPlayerOrigin('https://slaids.no')).toBeNull()
     expect(isPlayerOriginPage('https://slaids.no')).toBe(false)
+  })
+})
+
+describe('hvem avspillingsverten tjener', () => {
+  it('leser en kommaliste som rene origins, uten ugyldige og dubletter', () => {
+    expect(
+      parseOriginList(' https://www.slaids.no, http://evil.example ,https://www.slaids.no/,,https://x.vercel.app'),
+    ).toEqual(['https://www.slaids.no', 'https://x.vercel.app'])
+  })
+
+  it('godtar bare listede apper, og bare på sin egen konfigurerte origin', () => {
+    vi.stubEnv(VIDEO_PLAYER_ORIGIN_VAR, 'https://video.slaids.no')
+    vi.stubEnv(VIDEO_APP_ORIGINS_VAR, 'https://www.slaids.no')
+    expect(playerHostAccepts('https://video.slaids.no', 'https://www.slaids.no')).toBe(true)
+    expect(playerHostAccepts('https://video.slaids.no', 'https://evil.example')).toBe(false)
+    expect(playerHostAccepts('https://www.slaids.no', 'https://www.slaids.no')).toBe(false)
+    expect(playerHostAccepts('https://video.slaids.no', 'https://video.slaids.no')).toBe(false)
+  })
+
+  it('feiler lukket uten konfigurasjon', () => {
+    vi.stubEnv(VIDEO_PLAYER_ORIGIN_VAR, '')
+    vi.stubEnv(VIDEO_APP_ORIGINS_VAR, 'https://www.slaids.no')
+    expect(playerHostAccepts('https://video.slaids.no', 'https://www.slaids.no')).toBe(false)
+    vi.stubEnv(VIDEO_PLAYER_ORIGIN_VAR, 'https://video.slaids.no')
+    vi.stubEnv(VIDEO_APP_ORIGINS_VAR, '')
+    expect(playerHostAccepts('https://video.slaids.no', 'https://www.slaids.no')).toBe(false)
   })
 })

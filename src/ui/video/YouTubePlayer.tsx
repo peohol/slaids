@@ -16,7 +16,7 @@
  * pauser avspillingen, og den gjenopptas ikke av seg selv.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { VideoMedia } from '../../domain/types'
 import { videoDisplayLabel } from '../../domain/video'
 import {
@@ -37,12 +37,20 @@ export const VIDEO_HOST_SANDBOX =
 /** Det YouTubes spiller trenger delegert: avspilling, fullskjerm og bilde-i-bilde. */
 export const VIDEO_HOST_ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
 
+/** Skalaen rammen trenger for å få skjermstørrelse, eller ingenting når den alt har det. */
+function unscaled(unitsPerPixel: number): CSSProperties | undefined {
+  if (!Number.isFinite(unitsPerPixel) || unitsPerPixel <= 0 || Math.abs(unitsPerPixel - 1) < 0.01) return undefined
+  const share = `${100 / unitsPerPixel}%`
+  return { width: share, height: share, transform: `scale(${unitsPerPixel})`, transformOrigin: '0 0' }
+}
+
 export type PlayerFailure = { kind: 'error'; code: number } | { kind: 'unavailable' }
 
 export function YouTubePlayer({
   video,
   origin,
   play,
+  unitsPerPixel = 1,
   onFailure,
   onAutoplayBlocked,
 }: {
@@ -51,6 +59,12 @@ export function YouTubePlayer({
   origin: string
   /** Start avspilling så snart spilleren er klar. */
   play: boolean
+  /**
+   * Hvor mange av flatens enheter én skjermpiksel er. Rammen legges ut i
+   * skjermstørrelse og skaleres tilbake, så YouTubes kontroller får sin
+   * naturlige størrelse også i en nedskalert slide.
+   */
+  unitsPerPixel?: number
   onFailure: (failure: PlayerFailure) => void
   onAutoplayBlocked?: () => void
 }) {
@@ -140,6 +154,7 @@ export function YouTubePlayer({
       allowFullScreen
       referrerPolicy="no-referrer"
       onLoad={connect}
+      style={unscaled(unitsPerPixel)}
     />
   )
 }

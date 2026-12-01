@@ -25,7 +25,10 @@ export function playerErrorMessage(code: number): string {
       return 'Videoen finnes ikke lenger, eller den er privat.'
     case 101:
     case 150:
-      return 'Eieren av videoen tillater ikke at den vises utenfor YouTube.'
+      // YouTube gir den samme koden når eieren har slått av innebygging og når
+      // YouTube selv stopper avspillingen her (f.eks. robotvern i et nettverk),
+      // så meldingen skylder ikke på noen av dem.
+      return 'YouTube tillater ikke at videoen spilles av her. Eieren kan ha slått av innebygging, eller YouTube kan ha stoppet avspillingen. Prøv «Åpne i YouTube».'
     case 153:
       return 'YouTube avviste avspillingen fordi den ikke fikk vite hvor videoen vises fra.'
     default:

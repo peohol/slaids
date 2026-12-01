@@ -172,10 +172,13 @@ export function pageVideos(page: DeckPage): PageVideo[] {
 }
 
 /**
- * Den ene videoen på siden som får starte av seg selv (§ 26.1, 1A.3): den
- * første som forfatteren har merket for automatisk start. De andre startes
- * av seeren.
+ * Videoene på siden som forfatteren har merket for automatisk start, i den
+ * rekkefølgen seeren møter dem (§ 26.1, 1A.3). Høyst én av dem starter per
+ * sideaktivering: den første som faktisk har plass og er synlig da – valgt av
+ * avspillingsflaten, ikke her, fordi plass og synlighet bare kan måles der.
  */
-export function autoplayVideoKey(page: DeckPage): string | null {
-  return pageVideos(page).find((entry) => entry.video.playback.autoplay)?.key ?? null
+export function autoplayVideoKeys(page: DeckPage): string[] {
+  return pageVideos(page)
+    .filter((entry) => entry.video.playback.autoplay)
+    .map((entry) => entry.key)
 }

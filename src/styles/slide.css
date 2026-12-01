@@ -1360,6 +1360,21 @@ button.interactive-page__activate:focus-visible {
   align-items: center;
   gap: clamp(4px, 2.4cqmin, 18px);
   max-width: 88%;
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: clamp(4px, 3cqmin, 24px) 0;
+}
+
+/* Teksten gir plass før knappene gjør det: i en liten sone klippes en lang
+   etikett eller beskjed, aldri «Spill av» eller «Åpne i YouTube». */
+.video-placeholder__inner > :not(.video-placeholder__actions) {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.video-placeholder__actions {
+  flex-shrink: 0;
 }
 
 .video-placeholder__inner > svg {
@@ -1388,6 +1403,10 @@ button.interactive-page__activate:focus-visible {
   font-size: clamp(10px, 4cqmin, 24px);
   color: #ffd38a;
   max-width: 40ch;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
 
 .video-placeholder__actions {
@@ -1444,4 +1463,52 @@ button.interactive-page__activate:focus-visible {
 .video-action svg {
   width: 1.1em;
   height: 1.1em;
+}
+
+/*
+ * En video som kan spilles av, får tekst og knapper i skjermstørrelse: aldri
+ * mindre enn det som kan leses og treffes på en telefon, selv om sliden rundt
+ * er skalert ned. `--video-px` er én skjermpiksel i sonens egne enheter, satt
+ * av `VideoSurface` fra den målte skalaen.
+ */
+.video-surface[data-playable] .video-placeholder__label {
+  font-size: max(calc(15 * var(--video-px, 1px)), clamp(11px, 6.5cqmin, 44px));
+}
+
+.video-surface[data-playable] .video-placeholder__source {
+  font-size: max(calc(12 * var(--video-px, 1px)), clamp(9px, 4cqmin, 26px));
+}
+
+.video-surface[data-playable] .video-placeholder__message {
+  font-size: max(calc(13 * var(--video-px, 1px)), clamp(10px, 4cqmin, 24px));
+}
+
+.video-surface[data-playable] .video-placeholder__note {
+  font-size: max(calc(12 * var(--video-px, 1px)), clamp(9px, 3.2cqmin, 18px));
+}
+
+.video-surface[data-playable] .video-placeholder__actions {
+  gap: max(calc(6 * var(--video-px, 1px)), clamp(4px, 2cqmin, 14px));
+}
+
+.video-surface[data-playable] .video-action {
+  font-size: max(calc(14 * var(--video-px, 1px)), clamp(11px, 4cqmin, 24px));
+  min-height: max(calc(36 * var(--video-px, 1px)), 9cqmin);
+}
+
+/* Liten på skjermen: bare etiketten, beskjeden og knappene. */
+.video-surface[data-compact] .video-placeholder__inner > svg,
+.video-surface[data-compact] .video-placeholder__note {
+  display: none;
+}
+
+.video-surface[data-compact] .video-placeholder__label {
+  -webkit-line-clamp: 1;
+}
+
+.video-surface[data-compact] .video-placeholder__source {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }

@@ -38,10 +38,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
-import { autoplayVideoKey, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage } from '../../domain/pages'
+import { autoplayVideoKeys, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
 import { citationLabelsFor, type CitationStyle } from '../../domain/references'
 import type { DeckSource, VideoMedia } from '../../domain/types'
 import { deckLogoLayout } from '../../domain/logo'
+import { videoDisplayLabel, videoWatchUrl } from '../../domain/video'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { InteractiveSlideSurface } from '../interactive/InteractiveSlideSurface'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
@@ -53,6 +54,7 @@ import { Icon } from '../components/Icon'
 import { usePlaybackCapability } from '../video/usePlaybackCapability'
 import { VideoLargeView } from '../video/VideoLargeView'
 import { VideoPlaybackProvider } from '../video/VideoPlayback'
+import { externalPlayerNote } from '../video/VideoSurface'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -238,13 +240,44 @@ export function PresentationPlayer({
     [activation],
   )
   const notifyVideo = useCallback((text: string) => setNotice({ text, activation }), [activation])
+  /*
+   * Videoer som er for små til å betjenes der de står. Knappene deres står da i
+   * kontrollinjen under sliden, i full størrelse, i stedet for å krympe med
+   * sliden. Også dette hører til besøket.
+   */
+  const [cramped, setCramped] = useState<{ activation: string | null; entries: readonly PageVideo[] }>({
+    activation: null,
+    entries: [],
+  })
+  const reportCramped = useCallback(
+    (key: string, video: VideoMedia | null) =>
+      setCramped((currentCramped) => {
+        const entries = currentCramped.activation === activation ? currentCramped.entries : []
+        const existing = entries.find((entry) => entry.key === key)
+        if (existing?.video === video || (!existing && !video)) {
+          return currentCramped.activation === activation ? currentCramped : { activation, entries }
+        }
+        const others = entries.filter((entry) => entry.key !== key)
+        return { activation, entries: video ? [...others, { key, video }] : others }
+      }),
+    [activation],
+  )
+  const autoplayKeys = useMemo(() => (page ? autoplayVideoKeys(page) : []), [page])
+  const autoplayInView = useMemo(() => pages.some((each) => autoplayVideoKeys(each).length > 0), [pages])
   const playback = usePlaybackCapability({
     activation,
-    autoplayKey: page ? autoplayVideoKey(page) : null,
+    autoplayKeys,
+    autoplayInView,
     openLarge,
     largeOpen,
     notify: notifyVideo,
+    reportCramped,
   })
+  // I sidens rekkefølge, så knappene står slik videoene gjør.
+  const crampedHere = useMemo(() => {
+    if (!page || cramped.activation !== activation) return []
+    return pageVideos(page).filter((entry) => cramped.entries.some((each) => each.key === entry.key))
+  }, [activation, cramped, page])
   const closeLarge = useCallback(() => setLarge(null), [])
 
   useEffect(() => {
@@ -405,6 +438,40 @@ export function PresentationPlayer({
           <span className="present-controls__count" data-testid="present-counter">
             {current + 1} / {pages.length}
           </span>
+          {docked && crampedHere.length > 0 && (
+            <span className="present-controls__videos" data-testid="present-videos">
+              {crampedHere.map((entry) =>
+                playback.playerOrigin ? (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    className="present-controls__video"
+                    data-testid="present-video-play"
+                    title={playback.externalAllowed ? undefined : externalPlayerNote(playback)}
+                    onClick={() => {
+                      playback.allowExternal()
+                      openLarge(entry.video, entry.key)
+                    }}
+                  >
+                    <Icon name="play" size={16} />
+                    <span className="present-controls__video-label">Spill av «{videoDisplayLabel(entry.video)}»</span>
+                  </button>
+                ) : (
+                  <a
+                    key={entry.key}
+                    className="present-controls__video"
+                    data-testid="present-video-open"
+                    href={videoWatchUrl(entry.video)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Icon name="external" size={16} />
+                    <span className="present-controls__video-label">Åpne «{videoDisplayLabel(entry.video)}» i YouTube</span>
+                  </a>
+                ),
+              )}
+            </span>
+          )}
           {docked && noticeHere && (
             <span className="present-controls__notice" role="status" data-testid="present-notice">
               {noticeHere}

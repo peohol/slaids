@@ -1,0 +1,105 @@
+/**
+ * Hvem som får starte av seg selv (§ 26.1, 1A.3): den første merkede videoen i
+ * sidens rekkefølge som faktisk er klar, høyst én per sideaktivering, og aldri
+ * ved siden av en video seeren selv startet.
+ */
+
+import { afterEach, describe, expect, it } from 'vitest'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { usePlaybackCapability, type PlaybackCapabilityOptions } from './usePlaybackCapability'
+import type { VideoPlaybackCapability } from './VideoPlayback'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let root: Root | null = null
+
+afterEach(() => {
+  act(() => root?.unmount())
+  root = null
+})
+
+/** Kapabiliteten slik den er etter siste tegning. */
+function harness(initial: PlaybackCapabilityOptions) {
+  let latest: VideoPlaybackCapability | null = null
+  function Probe(props: PlaybackCapabilityOptions) {
+    latest = usePlaybackCapability(props)
+    return null
+  }
+  root = createRoot(document.createElement('div'))
+  act(() => root?.render(<Probe {...initial} />))
+  return {
+    get current(): VideoPlaybackCapability {
+      if (!latest) throw new Error('ikke tegnet')
+      return latest
+    },
+    update(options: PlaybackCapabilityOptions) {
+      act(() => root?.render(<Probe {...options} />))
+    },
+  }
+}
+
+const KEYS = ['a', 'b', 'c']
+
+describe('usePlaybackCapability', () => {
+  it('velger ingen før seeren har tillatt spilleren', () => {
+    const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
+    act(() => h.current.reportAutoplayReady('a', true))
+    expect(h.current.autoplayChoice).toBeNull()
+  })
+
+  it('velger den første klare i sidens rekkefølge, ikke den første merkede', () => {
+    const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
+    act(() => h.current.allowExternal())
+    h.update({ activation: 'p:2', autoplayKeys: KEYS })
+    act(() => {
+      h.current.reportAutoplayReady('c', true)
+      h.current.reportAutoplayReady('b', true)
+    })
+    expect(h.current.autoplayChoice).toBe('b')
+    let claimed = false
+    act(() => {
+      claimed = h.current.claimAutoplay('b')
+    })
+    expect(claimed).toBe(true)
+    expect(h.current.autoplayChoice).toBeNull()
+    expect(h.current.claimAutoplay('c')).toBe(false)
+  })
+
+  it('en manuell start bruker opp sidens automatiske start', () => {
+    const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
+    act(() => h.current.reportAutoplayReady('a', true))
+    act(() => h.current.allowExternal())
+    expect(h.current.externalAllowed).toBe(true)
+    expect(h.current.autoplayChoice).toBeNull()
+    expect(h.current.claimAutoplay('a')).toBe(false)
+
+    // Et nytt besøk har sin egen automatiske start.
+    h.update({ activation: 'p:2', autoplayKeys: KEYS })
+    act(() => h.current.reportAutoplayReady('a', true))
+    expect(h.current.autoplayChoice).toBe('a')
+  })
+
+  it('starter aldri noe uten aktivering, eller mens den store visningen er åpen', () => {
+    const none = harness({ activation: null, autoplayKeys: KEYS })
+    act(() => none.current.allowExternal())
+    act(() => none.current.reportAutoplayReady('a', true))
+    expect(none.current.autoplayChoice).toBeNull()
+    expect(none.current.claimAutoplay('a')).toBe(false)
+    act(() => root?.unmount())
+
+    const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
+    act(() => h.current.allowExternal())
+    h.update({ activation: 'p:2', autoplayKeys: KEYS, largeOpen: true })
+    act(() => h.current.reportAutoplayReady('a', true))
+    expect(h.current.autoplayChoice).toBeNull()
+  })
+
+  it('tar bare imot merkede videoer', () => {
+    const h = harness({ activation: 'p:1', autoplayKeys: ['a'] })
+    act(() => h.current.allowExternal())
+    h.update({ activation: 'p:2', autoplayKeys: ['a'] })
+    expect(h.current.claimAutoplay('x')).toBe(false)
+    expect(h.current.claimAutoplay('a')).toBe(true)
+  })
+})

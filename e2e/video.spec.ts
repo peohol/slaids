@@ -9,14 +9,25 @@
  */
 
 import { expect, test, type Page } from '@playwright/test'
-import { addPage, createPresentation, presentedPage, stage, waitForSaved, watchForErrors } from './helpers'
+import {
+  addPage,
+  createPresentation,
+  enterZoneMode,
+  presentedPage,
+  splitSelected,
+  stage,
+  waitForSaved,
+  watchForErrors,
+} from './helpers'
 import { VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, serveVideoHost, type VideoTraffic } from './videoHost'
+import { playerErrorMessage } from '../src/ui/video/playerMessages'
 
 const link = (id: string, extra = '') => `https://youtu.be/${id}${extra}`
 
 async function fillVideoDialog(page: Page, url: string, options: { label?: string; autoplay?: boolean } = {}) {
   const dialog = page.getByTestId('video-dialog')
   await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId('video-link-input')).toBeEditable()
   await dialog.getByTestId('video-link-input').fill(url)
   if (options.label) await dialog.getByTestId('video-label-input').fill(options.label)
   if (options.autoplay) await dialog.getByTestId('video-autoplay-input').check()
@@ -86,20 +97,46 @@ test.describe('video i editoren', () => {
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Videosone')
 
+    // Avbrutt er ingen endring: sonen er like tom, og det er ingenting å angre.
+    const dialog = page.getByTestId('video-dialog')
+    const undoBefore = await page.getByTestId('undo').isDisabled()
+    await stage(page).getByTestId('empty-zone-video').first().click()
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Avbryt' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(stage(page).getByTestId('empty-zone-video')).toHaveCount(1)
+    await expect(stage(page).locator('[data-content-kind="video"]')).toHaveCount(0)
+    expect(await page.getByTestId('undo').isDisabled()).toBe(undoBefore)
+
+    // Forhåndsvisningen er en avspillingsflate: en blokkert start forklares der.
+    await stage(page).getByTestId('empty-zone-video').first().click()
+    await dialog.getByTestId('video-link-input').fill(link(VIDEO_IDS.autoplayBlocked))
+    await dialog.getByTestId('video-preview').getByTestId('video-play').click()
+    await expect(dialog.getByTestId('video-preview-notice')).toContainText('Nettleseren stoppet automatisk avspilling')
+    await dialog.getByRole('button', { name: 'Avbryt' }).click()
+    await expect(stage(page).getByTestId('empty-zone-video')).toHaveCount(1)
+
+    // Lagret er én endring, og angre gir den tomme sonen tilbake.
     await stage(page).getByTestId('empty-zone-video').first().click()
     await fillVideoDialog(page, link(VIDEO_IDS.playable), { label: 'Sonevideo' })
+    await expect(stage(page).getByTestId('video-placeholder')).toContainText('Sonevideo')
+    await page.keyboard.press('Control+z')
+    await expect(stage(page).getByTestId('empty-zone-video')).toHaveCount(1)
+    await expect(stage(page).locator('[data-content-kind="video"]')).toHaveCount(0)
+    await page.keyboard.press('Control+Shift+z')
     const zone = stage(page).getByTestId('video-placeholder')
     await expect(zone).toContainText('Sonevideo')
     await expect(stage(page).locator('iframe')).toHaveCount(0)
 
     await stage(page).getByTestId('video-edit').click()
-    const dialog = page.getByTestId('video-dialog')
     await expect(dialog.getByTestId('video-label-input')).toHaveValue('Sonevideo')
     await dialog.getByTestId('video-label-input').fill('Ny etikett')
     await dialog.getByTestId('video-submit').click()
     await expect(zone).toContainText('Ny etikett')
 
-    noYouTubeContact(traffic)
+    // Bare forhåndsvisningen seeren selv startet, kontaktet verten og YouTube.
+    expect(traffic.hostPages).toHaveLength(1)
+    expect(traffic.youtube.map((request) => request.url())).toEqual(['https://www.youtube.com/iframe_api'])
   })
 })
 
@@ -149,7 +186,7 @@ test.describe('video i presentasjonen', () => {
     // En video som ikke kan bygges inn, viser en forklaring og en vei videre.
     await page.getByTestId('present-next').click()
     await view.getByTestId('video-play').click()
-    await expect(view.getByTestId('video-message')).toHaveText('Eieren av videoen tillater ikke at den vises utenfor YouTube.')
+    await expect(view.getByTestId('video-message')).toHaveText(playerErrorMessage(150))
     await expect(view.locator('iframe')).toHaveCount(0)
     await expect(view.getByTestId('video-open-youtube')).toHaveAttribute('rel', 'noopener noreferrer')
 
@@ -160,6 +197,114 @@ test.describe('video i presentasjonen', () => {
     await expect(view.locator('iframe')).toHaveCount(0)
 
     // Avslutt er alltid tilgjengelig utenfor spilleren.
+    await page.getByTestId('present-exit').click()
+    await expect(view).toBeHidden()
+    expect(guard.errors).toEqual([])
+  })
+})
+
+test.describe('flere videoer på en side', () => {
+  /*
+   * Side 2: en smal sone (A, merket, nekter programstyrt start) og en bred (B,
+   * merket). Side 3: to like soner (X merket, Y ikke). Side 4: en videoslide.
+   */
+  async function deckWithZones(page: Page): Promise<void> {
+    await createPresentation(page, 'Flere videoer')
+    await enterZoneMode(page)
+    await splitSelected(page, [1, 4], 'x')
+    await page.getByTestId('mode-content').click()
+    await stage(page).getByTestId('empty-zone-video').first().click()
+    await fillVideoDialog(page, link(VIDEO_IDS.autoplayBlocked), { label: 'Smal A', autoplay: true })
+    await stage(page).getByTestId('empty-zone-video').first().click()
+    await fillVideoDialog(page, link(VIDEO_IDS.playable), { label: 'Bred B', autoplay: true })
+
+    await page.getByTestId('add-slide').click()
+    await page.getByTestId('new-slide-without-title').click()
+    await enterZoneMode(page)
+    await splitSelected(page, [1, 1], 'x')
+    await page.getByTestId('mode-content').click()
+    await stage(page).getByTestId('empty-zone-video').first().click()
+    await fillVideoDialog(page, link(VIDEO_IDS.playable), { label: 'Merket X', autoplay: true })
+    await stage(page).getByTestId('empty-zone-video').first().click()
+    await fillVideoDialog(page, link(VIDEO_IDS.playable), { label: 'Vanlig Y' })
+
+    await addVideoSlide(page, link(VIDEO_IDS.playable), { label: 'Hel side' })
+    await waitForSaved(page)
+  }
+
+  // I sonetreets rekkefølge: A og B på side 2, X og Y på side 3. (En spillende
+  // video har ingen etikett å finne den på, bare rammen.)
+  const ORDER: Record<string, number> = { 'Smal A': 0, 'Bred B': 1, 'Merket X': 0, 'Vanlig Y': 1 }
+  const surfaceOf = (page: Page, label: string) =>
+    page.getByTestId('present-view').getByTestId('video-surface').nth(ORDER[label])
+
+  test('små soner betjenes utenfor sonen, og høyst én video starter av seg selv', async ({ page, context }) => {
+    const guard = watchForErrors(page)
+    await serveVideoHost(context)
+    await deckWithZones(page)
+
+    // Med god plass står knappene i den smale sonen, hele og innenfor den.
+    await page.getByTestId('filmstrip-thumb').nth(1).click()
+    await page.getByTestId('present').click()
+    const view = page.getByTestId('present-view')
+    await expect(view).toBeVisible()
+    const narrow = surfaceOf(page, 'Smal A')
+    const zoneBox = (await narrow.boundingBox())!
+    for (const action of [narrow.getByTestId('video-play'), narrow.getByTestId('video-open-youtube')]) {
+      await expect(action).toBeVisible()
+      const box = (await action.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(30)
+      expect(box.x).toBeGreaterThanOrEqual(zoneBox.x - 1)
+      expect(box.x + box.width).toBeLessThanOrEqual(zoneBox.x + zoneBox.width + 1)
+      expect(box.y + box.height).toBeLessThanOrEqual(zoneBox.y + zoneBox.height + 1)
+    }
+    await expect(view.locator('iframe')).toHaveCount(0)
+
+    // Side 3 før tillatelse: et trykk på Y starter bare Y, ikke den merkede X.
+    await page.getByTestId('present-next').click()
+    expect((await presentedPage(page)).index).toBe(3)
+    await surfaceOf(page, 'Vanlig Y').getByTestId('video-play').click()
+    await expect(surfaceOf(page, 'Vanlig Y').getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')
+    await page.waitForTimeout(300)
+    await expect(view.locator('iframe')).toHaveCount(1)
+
+    // I et lite vindu er den smale sonen på side 2 for liten (se under).
+    await page.setViewportSize({ width: 900, height: 700 })
+
+    // Et nytt besøk på side 3 med tillatelse: den merkede X starter, og bare den.
+    await page.getByTestId('present-next').click()
+    await expect(view.locator('iframe')).toHaveCount(0)
+    await page.getByTestId('present-prev').click()
+    await expect(surfaceOf(page, 'Merket X').getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')
+    await page.waitForTimeout(300)
+    await expect(view.locator('iframe')).toHaveCount(1)
+
+    // Side 2: A er merket først, men har ikke plass – den første som har det, B, starter.
+    await page.getByTestId('present-prev').click()
+    expect((await presentedPage(page)).index).toBe(2)
+    await expect(surfaceOf(page, 'Bred B').getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')
+    await expect(narrow).toHaveAttribute('data-cramped', '')
+    await expect(narrow.getByRole('button')).toHaveCount(0)
+    await page.waitForTimeout(300)
+    await expect(view.locator('iframe')).toHaveCount(1)
+
+    // A spilles fra knappen under sliden, på den store flaten; B stanses imens.
+    const controls = page.getByTestId('present-controls')
+    const playA = controls.getByTestId('present-video-play')
+    await expect(playA).toHaveCount(1)
+    await expect(playA).toContainText('Smal A')
+    const playBox = (await playA.boundingBox())!
+    expect(playBox.height).toBeGreaterThanOrEqual(30)
+    await playA.click()
+    const large = page.getByTestId('video-large')
+    await expect(large).toBeVisible()
+    await expect(surfaceOf(page, 'Bred B').getByTestId('video-player-frame')).toHaveCount(0)
+    await expect(page.getByTestId('video-player-frame')).toHaveCount(1)
+    // Nettleseren stoppet starten: beskjeden står på den store flaten, ikke bak den.
+    await expect(large.getByTestId('video-large-notice')).toContainText('Nettleseren stoppet automatisk avspilling')
+    await large.getByTestId('video-large-close').click()
+    await expect(large).toHaveCount(0)
+
     await page.getByTestId('present-exit').click()
     await expect(view).toBeHidden()
     expect(guard.errors).toEqual([])

@@ -4,13 +4,22 @@
  * YouTube krever minst 200 × 200 CSS-piksler for en spiller. En videosone kan
  * være stor i logiske enheter og likevel liten på en telefon, fordi sliden
  * skaleres ned – så det er den tegnede størrelsen som måles, ikke den logiske.
+ *
+ * Brukes bare av flater som kan spille av. En statisk miniatyr måler ingenting.
  */
 
 import { useLayoutEffect, useState, type RefObject } from 'react'
 
 export interface VisibleSize {
+  /** Tegnet bredde og høyde på skjermen, i CSS-piksler. */
   width: number
   height: number
+  /**
+   * Hvor mange av boksens egne enheter én skjermpiksel er: 4 når sliden rundt
+   * er skalert ned til en firedel. Spilleren og knappene bruker den til å få
+   * sin naturlige størrelse på skjermen, uansett skala.
+   */
+  unitsPerPixel: number
 }
 
 /** YouTubes minstekrav til avspillerens størrelse, i CSS-piksler. */
@@ -27,10 +36,14 @@ export function useVisibleSize(ref: RefObject<HTMLElement | null>): VisibleSize 
     if (!element) return
     const update = (): void => {
       const rect = element.getBoundingClientRect()
+      const unitsPerPixel = rect.width > 0 && element.offsetWidth > 0 ? element.offsetWidth / rect.width : 1
       setSize((current) =>
-        current && current.width === rect.width && current.height === rect.height
+        current &&
+        current.width === rect.width &&
+        current.height === rect.height &&
+        current.unitsPerPixel === unitsPerPixel
           ? current
-          : { width: rect.width, height: rect.height },
+          : { width: rect.width, height: rect.height, unitsPerPixel },
       )
     }
     update()

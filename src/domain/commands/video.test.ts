@@ -32,7 +32,7 @@ import {
   splitLeaf,
   videoAt,
 } from './index'
-import { authoredPage, autoplayVideoKey, pageVideos } from '../pages'
+import { authoredPage, autoplayVideoKeys, pageVideos } from '../pages'
 
 const ID = 'M7lc1UVf-VE'
 
@@ -252,23 +252,23 @@ describe('videoen editoren peker på', () => {
 })
 
 describe('videoene på en side', () => {
-  it('følger sonetreets rekkefølge, og bare den første merkede starter av seg selv', () => {
+  it('følger sonetreets rekkefølge, og lister bare de merkede som kandidater til automatisk start', () => {
     const deck = base()
     const target = zoneTarget(deck)
     const split = unwrap(splitLeaf(deck, { ...target, axis: 'x', weights: [1, 1, 1] })).presentation
     const leaves = collectLeaves(contentAt(split, 1).root)
     let next = split
     next = unwrap(setZoneVideo(next, { slideId: target.slideId, nodeId: leaves[0].id, video: null }))
-    next = unwrap(setZoneVideo(next, { slideId: target.slideId, nodeId: leaves[1].id, video: video({}, 'B') }))
+    next = unwrap(setZoneVideo(next, { slideId: target.slideId, nodeId: leaves[1].id, video: video({ autoplay: true }, 'B') }))
     next = unwrap(setZoneVideo(next, { slideId: target.slideId, nodeId: leaves[2].id, video: video({ autoplay: true }, 'C') }))
     const page = authoredPage(contentAt(next, 1))
     expect(pageVideos(page).map((entry) => entry.video.label)).toEqual(['B', 'C'])
-    const third = findLeaf(contentAt(next, 1).root, leaves[2].id)?.content
-    expect(autoplayVideoKey(page)).toBe(third?.id)
+    const ids = [1, 2].map((index) => findLeaf(contentAt(next, 1).root, leaves[index].id)?.content?.id)
+    expect(autoplayVideoKeys(page)).toEqual(ids)
 
     const withSlide = unwrap(addVideoSlide(next, { video: video({ autoplay: true }) }))
     const slide = videoSlideAt(withSlide, 2)
-    expect(autoplayVideoKey(authoredPage(slide))).toBe(slide.id)
+    expect(autoplayVideoKeys(authoredPage(slide))).toEqual([slide.id])
     expect(pageVideos(authoredPage(withSlide.slides[0]))).toEqual([])
   })
 })
