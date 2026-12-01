@@ -30,6 +30,7 @@
     "api",
     "e2e",
     "scripts",
+    "prototypes",
     "supabase/functions",
     "supabase/tests",
     "vite.config.ts",

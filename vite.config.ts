@@ -77,7 +77,7 @@ const CONFIG: ViteUserConfig = {
  * its Deno entry point is not, and does not need to be.
  */
 function testFiles(extension: 'ts' | 'tsx'): string[] {
-  return ['src', 'supabase/functions', 'supabase/tests', 'scripts'].map(
+  return ['src', 'supabase/functions', 'supabase/tests', 'scripts', 'prototypes'].map(
     (root) => `${root}/**/*.test.${extension}`,
   )
 }
