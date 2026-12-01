@@ -24,7 +24,9 @@ export function VideoPageView({ slide }: { slide: VideoSlide }) {
       data-slide-id={slide.id}
       style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT, background: '#000' }}
     >
-      <VideoSurface video={slide.video} variant="slide" playKey={slide.id} />
+      {/* Nøklet på sliden: et sidebytte til en annen videoslide gir en ny
+          flate, så ingen spiller eller valg følger med. */}
+      <VideoSurface key={slide.id} video={slide.video} variant="slide" playKey={slide.id} />
     </div>
   )
 }

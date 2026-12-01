@@ -1303,9 +1303,9 @@ button.interactive-page__activate:focus-visible {
 /* ----------------------------------------------------------------- *
  * Video (§ 26.1, 1A.2–1A.3)
  *
- * The same placeholder is drawn inside the 1600 × 900 slide, in the dialog's
- * preview and on the large view, so its type is sized from the box it sits
- * in (container units), not from the slide.
+ * Den samme plassholderen tegnes inne i 1600 × 900-sliden, i dialogens
+ * forhåndsvisning og på den store flaten, så teksten måles fra boksen den står
+ * i (containerenheter), ikke fra sliden.
  * ----------------------------------------------------------------- */
 
 .zone-content--video {

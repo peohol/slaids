@@ -19,7 +19,8 @@ export function ZoneContentView({ content }: { content: ZoneContent }) {
         />
       )}
       renderImage={(panel, variant) => <ImagePanelView panel={panel} variant={variant} />}
-      renderVideo={(video) => <VideoSurface video={video.video} variant="zone" playKey={video.id} />}
+      // Nøklet på innholdet: en annen video på neste side er en ny flate.
+      renderVideo={(video) => <VideoSurface key={video.id} video={video.video} variant="zone" playKey={video.id} />}
     />
   )
 }

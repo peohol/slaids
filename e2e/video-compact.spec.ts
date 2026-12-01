@@ -22,7 +22,7 @@ async function fillVideoDialog(page: Page, label: string): Promise<void> {
   await expect(dialog).toBeHidden()
 }
 
-/** A playing frame is never under YouTube's minimum. */
+/** En spillende ramme er aldri mindre enn YouTubes minstekrav. */
 async function expectRoomyPlayer(page: Page): Promise<void> {
   const frame = page.getByTestId('video-player-frame')
   await expect(frame).toHaveAttribute('data-state', 'playing')

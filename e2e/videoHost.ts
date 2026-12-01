@@ -61,19 +61,19 @@ const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
 }
 
-/** What reached the fake hosts, so a test can say what was — and was not — sent. */
+/** Det som nådde de falske vertene, så en test kan si hva som ble sendt – og ikke. */
 export interface VideoTraffic {
-  /** Every request to a YouTube or Google video host, real or faked. */
+  /** Hver forespørsel til en YouTube- eller Google-videovert, ekte eller falsk. */
   youtube: Request[]
-  /** Requests for the player host page, with the `Referer` each carried. */
+  /** Forespørslene etter vertssiden, med `Referer` slik hver av dem hadde den. */
   hostPages: Request[]
 }
 
 const YOUTUBE_HOSTS = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|googlevideo\.com)$/
 
 /**
- * Serve the player host from `distDir` and the fake API client, and record
- * every request that would have left for YouTube.
+ * Server avspillingsverten fra `distDir` og den falske API-klienten, og noter
+ * hver forespørsel som ville ha gått til YouTube.
  */
 export async function serveVideoHost(context: BrowserContext, distDir = 'dist'): Promise<VideoTraffic> {
   const traffic: VideoTraffic = { youtube: [], hostPages: [] }

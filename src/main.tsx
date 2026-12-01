@@ -16,10 +16,9 @@ if (!container) throw new Error('Fant ikke #root')
 applyAppearance(useAppearance.getState().appearance)
 
 /*
- * The video player host's origin is only for `video-player.html` (§ 26.1,
- * 1A.0). Google's code runs there, so the app must never sign anyone in or
- * keep anything in that origin's storage: it says what the address is for and
- * stops.
+ * Avspillingsvertens origin er bare for `video-player.html` (§ 26.1, 1A.0).
+ * Googles kode kjører der, så appen skal aldri logge noen inn eller lagre noe
+ * på den origin-en: den sier hva adressen er til, og stopper.
  */
 if (isPlayerOriginPage()) {
   container.textContent = 'Denne adressen brukes bare til videoavspilling i Slaids.'

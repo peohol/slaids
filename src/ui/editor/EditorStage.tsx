@@ -186,7 +186,7 @@ export interface EditorStageProps {
   onAddContent: (nodeId: NodeId, kind: ZoneContentKind) => void
   /** Opens the upload dialog for a picture zone that has no file yet. */
   onPickImage: (nodeId: NodeId) => void
-  /** Opens the video dialog for a video zone. */
+  /** Åpner videodialogen for en videosone. */
   onPickVideo: (nodeId: NodeId) => void
   onDropImage: (nodeId: NodeId, file: File) => void
   /** Opens the note in a zone that holds one. */

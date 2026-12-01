@@ -4432,7 +4432,7 @@
 }
 
 /* ----------------------------------------------------------------- *
- * Video: dialog, inspector and the presentation's docked controls
+ * Video: dialog, panel og presentasjonens faste kontroller
  * (§ 26.1, 1A.2–1A.3)
  * ----------------------------------------------------------------- */
 
@@ -4464,8 +4464,8 @@
 }
 
 /*
- * The presentation is a column: the slide's own stage, and – on a page with a
- * video – the controls docked under it rather than over the player.
+ * Presentasjonen er en kolonne: slidens egen flate, og – på en side med video –
+ * kontrollene festet under den i stedet for over spilleren.
  */
 .present {
   flex-direction: column;

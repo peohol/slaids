@@ -17,7 +17,7 @@
  */
 
 /** Den ene meldingen som går via `postMessage`, med porten som overføres. */
-// The same rules as the stored video, so the two sides can never disagree.
+// De samme reglene som for en lagret video, så de to sidene aldri kan være uenige.
 import { isVideoSeconds, isYouTubeVideoId } from '../domain/video'
 
 export const PLAYER_INIT_TYPE = 'slaids-video-player:init'

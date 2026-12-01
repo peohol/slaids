@@ -28,12 +28,12 @@
  * the way out of a running app is its own exit button, never a key the app
  * might have been using.
  *
- * A page with a video is the other (§ 26.1, 1A.3). Only the page on screen
- * gets the playback capability, so only it can mount a player, and turning
- * the page unmounts it. YouTube's frame can hold the keyboard focus, so on
- * such a page the controls are docked below the slide, always drawn and never
- * over the player: back, forward and – in the private view – leaving are
- * always one press away outside the frame.
+ * En side med video er den andre (§ 26.1, 1A.3). Bare siden på skjermen får
+ * avspillingskapabiliteten, så bare den kan montere en spiller, og et
+ * sidebytte avmonterer den. YouTubes ramme kan holde tastaturfokuset, så på en
+ * slik side står kontrollene fast under sliden, alltid tegnet og aldri over
+ * spilleren: tilbake, neste og – i privat visning – avslutt er alltid ett
+ * trykk unna, utenfor rammen.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -216,20 +216,20 @@ export function PresentationPlayer({
 
   const page = pages[current]
   const pageId = page?.id ?? null
-  // A page with a video to play docks the controls; see the file comment.
+  // En side med en video å spille fester kontrollene under sliden; se filkommentaren.
   const docked = page ? pageVideos(page).length > 0 : false
 
   /*
-   * One activation per visit to a page: what the author's autoplay is
-   * counted against. Coming back to a page is a new visit, which starts the
-   * video from its stored start again rather than from where it was left.
+   * Én aktivering per besøk på en side: det forfatterens automatiske start
+   * telles mot. Å komme tilbake til en side er et nytt besøk, som starter
+   * videoen fra det lagrede startpunktet, ikke der den sist ble stoppet.
    */
   const [visit, setVisit] = useState({ pageId, count: 1 })
   if (visit.pageId !== pageId) setVisit({ pageId, count: visit.count + 1 })
   const activation = pageId === null ? null : `${pageId}:${visit.count}`
   const [large, setLarge] = useState<{ video: VideoMedia; key: string; activation: string | null } | null>(null)
   const [notice, setNotice] = useState<{ text: string; activation: string | null } | null>(null)
-  // Both belong to the visit they were made in; a page turn leaves them behind.
+  // Begge hører til besøket de ble laget i; et sidebytte lar dem ligge igjen.
   const largeHere = large?.activation === activation ? large : null
   const noticeHere = notice?.activation === activation ? notice.text : null
   const largeOpen = largeHere !== null
@@ -253,7 +253,7 @@ export function PresentationPlayer({
       // reaches here while the app runs is one pressed on Slaids' own exit
       // button, and Space or Enter there has to stay a press on that button.
       if (isInteractiveRuntimeActive()) return
-      // Space and Enter on a button or link are a press on it, not a page turn.
+      // Mellomrom og Enter på en knapp eller lenke er et trykk på den, ikke et sidebytte.
       const owner = event.target instanceof Element ? event.target.closest(OWNS_ITS_PRESS) : null
       if (owner && (event.key === ' ' || event.key === 'Enter')) return
       if (largeOpen) {
@@ -372,8 +372,7 @@ export function PresentationPlayer({
                   transformOrigin: 'top left',
                 }}
               >
-                {/* Keyed by the page, so no player or choice outlives it. */}
-                {page && <PlayerPage key={page.id} page={page} scale={scale} />}
+                {page && <PlayerPage page={page} scale={scale} />}
               </div>
             </div>
           </div>
