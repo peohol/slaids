@@ -94,11 +94,6 @@ export interface PdfPrintRequest extends Omit<RasterRequest, 'scale'> {
    */
   files?: ReadonlyMap<string, DocumentFile>
   /**
-   * Bildearealet til filene, lest fra filene selv. Avgjør hvor mye av
-   * instansens minne utskriften reserverer (`gate.ts`).
-   */
-  imagePixels?: number
-  /**
    * Største dekodede bildeareal i dokumentet, hvert bilde regnet én gang.
    * Kontrolleres i nettleseren før utskriften, mot bildene slik de faktisk ble.
    */

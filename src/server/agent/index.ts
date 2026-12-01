@@ -132,8 +132,8 @@ function depsFor(
   // One browser for the instance, shared by previews and PDFs: starting one per
   // request would be most of the request. It holds no caller state, so there is
   // nothing to leak between two tokens or two users.
-  // The two also share one memory budget, so a large PDF and a burst of
-  // previews cannot together take more than the instance has (`gate.ts`).
+  // They also share one gate (`gate.ts`): a PDF does its heavy work alone, so a
+  // large export and a burst of previews never run side by side.
   const browser = sharedBrowser(env)
   const gate = renderGate()
   return wireAgentApi({

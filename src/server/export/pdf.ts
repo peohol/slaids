@@ -16,8 +16,8 @@
  * med `Retry-After`. Plassen holdes så lenge arbeidet faktisk pågår: til
  * tegningen er ferdig eller avbrutt og fanen lukket, og deretter til filen er
  * sendt, avbrutt av mottakeren eller har ligget ulest i `STREAM_IDLE_MS`. Hvor
- * mye hver eksport får bruke, står i `SERVER_PDF_LIMITS`, og minnet deles med
- * forhåndsvisningene gjennom `src/render/gate.ts`.
+ * mye hver eksport får bruke, står i `SERVER_PDF_LIMITS`, og at en PDF aldri
+ * tegnes samtidig med forhåndsvisningene, sørger `src/render/gate.ts` for.
  *
  * Filen sendes som en strøm. Vercel kutter ferdigbufrede svar ved 4,5 MB, men
  * ikke strømmede, og et dekk med fotografier blir fort større enn det.
@@ -95,6 +95,11 @@ const NOT_FOUND: ApiError = {
   message: 'Fant ikke presentasjonen.',
 }
 
+const ABORTED: ApiError = {
+  code: 'PDF_FAILED',
+  message: 'Forespørselen ble avbrutt før PDF-en ble laget.',
+}
+
 const BUSY: ApiError = {
   code: 'PDF_BUSY',
   message: 'Serveren lager andre PDF-er akkurat nå. Prøv igjen om et halvt minutt.',
@@ -130,6 +135,8 @@ export async function handlePdfExportRequest(deps: PdfExportDeps, request: Reque
     return errorResponse({ code: 'STORAGE_FAILED', message: 'Fikk ikke lest presentasjonen. Prøv igjen om litt.' })
   }
   if (!source) return errorResponse(NOT_FOUND)
+  // Mottakeren kan ha gått mens innloggingen og oppslaget pågikk.
+  if (request.signal?.aborted) return errorResponse(ABORTED)
 
   if (active.size >= MAX_CONCURRENT_EXPORTS) {
     return errorResponse(BUSY, { extraHeaders: { 'Retry-After': '30' } })
@@ -143,6 +150,7 @@ export async function handlePdfExportRequest(deps: PdfExportDeps, request: Reque
   const stop = () => abort.abort()
   const deadline = setTimeout(stop, RENDER_DEADLINE_MS)
   request.signal?.addEventListener('abort', stop, { once: true })
+  if (request.signal?.aborted) stop()
   let outcome
   try {
     outcome = await deps.render({ ...source, signal: abort.signal })

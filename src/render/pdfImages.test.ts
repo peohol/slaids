@@ -7,8 +7,7 @@
 
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Browser } from 'puppeteer-core'
-import { chromiumPdfPrinter, chromiumRasterizer, sharedBrowser } from './chromium'
-import { renderGate } from './gate'
+import { chromiumPdfPrinter, sharedBrowser } from './chromium'
 import { encodePng } from './pdfParity'
 import { compactImages, requireImages } from './pdfImages'
 import { PdfContentError, type DocumentFile } from './rasterize'
@@ -155,25 +154,6 @@ describeWithBrowser('bildene i PDF-en', () => {
       const printed = await print(request(body, files(png)))
       expect(new TextDecoder().decode(printed.bytes.subarray(0, 5))).toBe('%PDF-')
       await expect(print(request(body, files(png.subarray(0, 40))))).rejects.toMatchObject({ code: 'PDF_ASSET_MISSING' })
-    }, 60_000)
-
-    it('venter på plass i det felles minnet, sammen med forhåndsvisningene', async () => {
-      const gate = renderGate(1000)
-      const print = chromiumPdfPrinter({ browser: browserProvider, gate })
-      const rasterize = chromiumRasterizer({ browser: browserProvider, gate })
-      const occupied = await gate.enter(1000, 0)
-      const finished: string[] = []
-      const printing = print(request('<img src="/files/a">', files(png))).then(() => finished.push('pdf'))
-      const previewing = rasterize({ html: page('<p>Hei</p>'), width: 160, height: 90, scale: 1, fontFamilies: [] }).then(() =>
-        finished.push('preview'),
-      )
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      expect(finished).toEqual([])
-      occupied()
-      await Promise.all([printing, previewing])
-      expect(finished.sort()).toEqual(['pdf', 'preview'])
-      // Alt er gitt tilbake: hele plassen er ledig igjen.
-      ;(await gate.enter(1000, 0))()
     }, 60_000)
 
     it('lukker fanen og gir opp når eksporten avbrytes', async () => {

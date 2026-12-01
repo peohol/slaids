@@ -5154,14 +5154,16 @@ Normative regler:
   ingen klokke frigjør den mens det skjer: tegningen avbrytes ved en frist
   eller når mottakeren går, og plassen gis fra seg når fanen er lukket. En
   ferdig PDF holdes til den er sendt, avbrutt eller har stått ulest en fast tid.
-- PDF-er og agentenes forhåndsvisninger deler nettleser og en felles
-  minnegrense per instans (`src/render/gate.ts`): hver fane reserverer et målt
-  anslag før den åpnes, køen går i rekkefølge, og den som ikke får plass i
-  tide, får «prøv igjen».
+- PDF-er og agentenes forhåndsvisninger deler nettleser, men gjør aldri tungt
+  arbeid samtidig (`src/render/gate.ts`): en PDF arbeider alene, previews side
+  om side opp til en grense. Plassen tas før filer hentes og dokumentet bygges,
+  køen går i rekkefølge og er kort, og den som ikke får plass i tide, får
+  «prøv igjen» før noe tungt er gjort.
 - Hver eksport har et ressursbudsjett (`SERVER_PDF_LIMITS`): sider,
   bildeareal og filstørrelse sjekkes mot dekkets egne filoppføringer før noe
   hentes, filstørrelsen igjen mens filene leses, bildearealet fra hver fil selv
-  før nettleseren får den, dokumentets størrelse før nettleseren får det, og
+  før nettleseren får den (også rasterbilder innebygd i SVG), dokumentets
+  størrelse før nettleseren får det, og
   bildearealet en gang til slik bildene ble dekodet. Filene bakes ikke inn i
   dokumentet: hver fil får én kort adresse og sendes nettleseren én gang, så
   dokumentet er markupet pluss hver fil én gang, uansett hvor ofte den vises.

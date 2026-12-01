@@ -26,7 +26,7 @@ import { blobToBytes } from '../persistence/blob'
 import type { StoredAsset } from '../persistence/repository'
 import type { AssetUrlSource } from '../state/assetSource'
 import type { PresentationTheme } from '../domain/types'
-import { probeImageFormat } from '../domain/imageBytes'
+import { declaredTextEncoding, probeImageFormat } from '../domain/imageBytes'
 import { readRasterImage } from '../domain/imageFile'
 
 export interface PreviewAssets {
@@ -89,6 +89,8 @@ export interface AssetFileBudget {
    * leses som et bilde, regnes som manglende.
    */
   maxPixels?: number
+  /** Stopper lesingen før neste fil hentes. */
+  signal?: AbortSignal
 }
 
 export interface AssetFiles {
@@ -133,6 +135,7 @@ async function readAssetFiles(
   let totalPixels = 0
 
   for (const id of ids) {
+    budget.signal?.throwIfAborted()
     let stored: StoredAsset | null
     try {
       stored = await reader.getAsset(id)
@@ -153,12 +156,12 @@ async function readAssetFiles(
     const format = probeImageFormat(bytes)
     let pixels = 0
     if (budget.maxPixels !== undefined) {
-      const size = format && !format.isVector ? readRasterImage(bytes) : null
-      if (!format || (size && !size.ok)) {
+      const decoded = format ? decodedPixels(bytes, format.isVector) : null
+      if (decoded === null) {
         warnings.push(`Filen ${id} kunne ikke kontrolleres som et bilde Slaids kan skrive ut.`)
         continue
       }
-      if (size?.ok) pixels = size.value.width * size.value.height
+      pixels = decoded
       totalPixels += pixels
       if (totalPixels > budget.maxPixels) throw new AssetBudgetExceededError({ imagePixels: totalPixels })
     }
@@ -166,6 +169,60 @@ async function readAssetFiles(
   }
 
   return { files, warnings }
+}
+
+/**
+ * Hvor mange bildepunkter nettleseren dekoder for filen, lest fra filen selv,
+ * eller `null` når det ikke kan avgjøres.
+ *
+ * Et rasterbilde er bredde × høyde (`readRasterImage`, som går gjennom hele
+ * filen). En SVG er vektorer, men kan ha rasterbilder innebygd som
+ * `data:image/…;base64` (`svg.ts` tillater det i `image` og `feImage`), og de
+ * dekodes i full størrelse uansett hvor lite SVG-en vises. De telles derfor
+ * med. En `data:`-adresse som ikke er et slikt bilde, eller et innebygd bilde
+ * som ikke kan leses (også AVIF, som ikke kan måles ennå), gir `null`.
+ */
+function decodedPixels(bytes: Uint8Array, isVector: boolean): number | null {
+  const rasterPixels = (raster: Uint8Array) => {
+    const size = readRasterImage(raster)
+    return size.ok ? size.value.width * size.value.height : null
+  }
+  if (!isVector) return rasterPixels(bytes)
+
+  let text: string
+  try {
+    text = new TextDecoder(declaredTextEncoding(bytes)).decode(bytes)
+  } catch {
+    return null
+  }
+  // Tegnreferanser (`&#100;ata:`) er det samme for nettleseren.
+  text = text.replace(/&#(x[0-9a-f]+|\d+);/gi, (reference, code: string) => {
+    const point = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code)
+    return point <= 0x10ffff ? String.fromCodePoint(point) : reference
+  })
+  const all = text.match(/data:/gi)?.length ?? 0
+  const embedded = [...text.matchAll(/data:image\/(?:png|jpeg|gif|webp|avif);base64,([a-z0-9+/=\s]*)/gi)]
+  if (embedded.length !== all) return null
+  let pixels = 0
+  for (const payload of new Set(embedded.map((match) => match[1].replace(/\s+/g, '')))) {
+    let raster: Uint8Array
+    try {
+      raster = decodeBase64(payload)
+    } catch {
+      return null
+    }
+    const counted = rasterPixels(raster)
+    if (counted === null) return null
+    pixels += counted
+  }
+  return pixels
+}
+
+function decodeBase64(text: string): Uint8Array {
+  const binary = atob(text)
+  const out = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) out[index] = binary.charCodeAt(index)
+  return out
 }
 
 /**

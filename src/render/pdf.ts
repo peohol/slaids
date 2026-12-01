@@ -26,7 +26,7 @@ import { deckPages } from '../domain/pages'
 import { AssetBudgetExceededError, deckAssetIdsFor, loadDeckAssetFiles, servedAssets } from './assets'
 import { PreviewBrowserUnavailableError, chromiumPdfPrinter, type ChromiumPdfPrinterOptions } from './chromium'
 import { deckDocument } from './document'
-import { RenderBusyError } from './gate'
+import { RenderBusyError, type RenderGate } from './gate'
 import { googleFontLoader, previewFontFamilies, previewLocalFonts, type PreviewFontLoader } from './fonts'
 import { PdfContentError, type PdfPrinter } from './rasterize'
 
@@ -35,6 +35,11 @@ export interface DeckPdfRendererOptions {
   fonts?: PreviewFontLoader
   /** Hvor mye én eksport får bruke. Standard er `SERVER_PDF_LIMITS`. */
   limits?: DeckPdfLimits
+  /**
+   * Plassen eksporten deler med forhåndsvisningene (`gate.ts`). En PDF arbeider
+   * alene, fra filene hentes til fanen er lukket. Utelatt betyr ingen felles grense.
+   */
+  gate?: RenderGate
 }
 
 export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptions = {}): DeckPdfRenderer {
@@ -44,6 +49,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
 
   return async function render(request: DeckPdfRequest): Promise<DeckPdfOutcome> {
     const { presentation } = request
+    let leave: (() => void) | undefined
     try {
       // Budsjettet sjekkes før noe stort hentes: først det dekket selv sier om
       // sidene og filene, så filene slik de faktisk er – bytes og bildestørrelse
@@ -55,9 +61,13 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       const declared = exceededLimit({ pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels }, limits)
       if (declared) return failure('PDF_TOO_LARGE', declared)
 
+      // Herfra er arbeidet tungt: plassen tas før første fil hentes.
+      request.signal?.throwIfAborted()
+      leave = await options.gate?.enter('pdf')
       const assets = await loadDeckAssetFiles(pages, presentation.theme, request.assets, {
         maxBytes: limits.assetBytes,
         maxPixels: limits.imagePixels,
+        signal: request.signal,
       })
       if (assets.warnings.length > 0) {
         return failure(
@@ -92,7 +102,6 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         height: document.height,
         fontFamilies: document.fontFamilies,
         files: served,
-        imagePixels: files.reduce((sum, file) => sum + file.pixels, 0),
         maxImagePixels: limits.imagePixels,
         signal: request.signal,
       })
@@ -124,6 +133,8 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       if (error instanceof PreviewBrowserUnavailableError) return failure('PDF_UNAVAILABLE', error.message)
       console.error('slaids-pdf: utskriften feilet', error)
       return failure('PDF_FAILED', 'Serveren klarte ikke å lage PDF-en. Prøv igjen om litt.')
+    } finally {
+      leave?.()
     }
   }
 }

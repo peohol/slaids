@@ -17,13 +17,30 @@ import { SERVER_PDF_LIMITS, deckPdfLoad, exceededLimit, type DeckPdfLimits } fro
 import type { Presentation } from '../domain/types'
 import { deckPdfRenderer } from './pdf'
 import { encodePng } from './pdfParity'
-import { RenderBusyError } from './gate'
+import { deckPages } from '../domain/pages'
+import { RenderBusyError, renderGate } from './gate'
+import { slidePreviewRenderer } from './preview'
 import { PdfContentError, type PdfPrinter } from './rasterize'
 
 afterEach(closeTestDatabases)
 
 const noFonts = async () => ({ css: '', linkFamilies: [], families: [] })
-const printed = { bytes: new Uint8Array([37, 80, 68, 70]), fontsReady: true, warnings: [] }
+
+/** Et løfte og funksjonen som innfrir det. */
+function held<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => (resolve = done))
+  return { promise, resolve }
+}
+
+/** Et SVG-bilde med et rasterbilde innebygd, vist i 10 × 10. */
+function svgWithRaster(width: number, height: number): Uint8Array {
+  const png = Buffer.from(encodePng(width, height, new Uint8Array(width * height * 3).fill(60))).toString('base64')
+  return new TextEncoder().encode(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><image href="data:image/png;base64,${png}" width="10" height="10"/></svg>`,
+  )
+}
+const printedPdf = { bytes: new Uint8Array([37, 80, 68, 70]), fontsReady: true, warnings: [] }
 
 /** Ett dekk med ett bilde på én side, eller på samme side gjentatt `copies` ganger. */
 async function deckWithImage(width: number, height: number, copies = 1) {
@@ -64,7 +81,7 @@ async function deckWithImage(width: number, height: number, copies = 1) {
   return { presentation, reader, reads, context }
 }
 
-function render(limits: Partial<DeckPdfLimits>, print: PdfPrinter = vi.fn(async () => printed)) {
+function render(limits: Partial<DeckPdfLimits>, print: PdfPrinter = vi.fn(async () => printedPdf)) {
   return {
     print,
     render: deckPdfRenderer(print, { fonts: noFonts, limits: { ...SERVER_PDF_LIMITS, ...limits } }),
@@ -161,7 +178,6 @@ describe('ressursbudsjettet for PDF', () => {
     const path = [...request.files!.keys()][0]
     expect(request.files!.size).toBe(1)
     expect(request.html.split(path).length - 1).toBeGreaterThanOrEqual(copies)
-    expect(request.imagePixels).toBe(120 * 80)
     // Dokumentbudsjettet er markupet pluss filen én gang, ikke førti ganger.
     const documentBytes = outcome.ok ? outcome.value.documentBytes : 0
     expect(documentBytes).toBe(Buffer.byteLength(request.html) + fileBytes)
@@ -179,6 +195,23 @@ describe('ressursbudsjettet for PDF', () => {
     const outcome = await renderPdf({ presentation, assets: reader, signal: AbortSignal.abort() })
     expect(outcome).toMatchObject({ ok: false, error: { code: 'PDF_FAILED' } })
     expect(print).not.toHaveBeenCalled()
+
+    // Avbrutt mens filene hentes: ingen flere filer, ingen utskrift.
+    const stop = new AbortController()
+    const reads: string[] = []
+    const stopping: PreviewAssetReader = {
+      getAsset: (id) => {
+        reads.push(id)
+        stop.abort()
+        return reader.getAsset(id)
+      },
+    }
+    expect(await renderPdf({ presentation, assets: stopping, signal: stop.signal })).toMatchObject({
+      ok: false,
+      error: { code: 'PDF_FAILED' },
+    })
+    expect(reads).toHaveLength(1)
+    expect(print).not.toHaveBeenCalled()
   })
 
   it('leverer aldri en PDF når et bilde ikke kunne vises', async () => {
@@ -191,5 +224,102 @@ describe('ressursbudsjettet for PDF', () => {
       ok: false,
       error: { code: 'PDF_ASSET_MISSING', message: 'Ett bilde i presentasjonen kunne ikke vises.' },
     })
+  })
+
+  it('teller rasterbilder inne i en SVG med i bildearealet, og beholder vanlige vektorfigurer', async () => {
+    const { presentation, reader } = await deckWithImage(40, 30)
+    const withSvg = (bytes: Uint8Array): PreviewAssetReader => ({
+      getAsset: async (id) => {
+        const stored = await reader.getAsset(id)
+        return stored && { ...stored, blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/svg+xml" }) }
+      },
+    })
+    // Oppføringen sier vektor, som for enhver SVG.
+    const svgDeck: Presentation = {
+      ...presentation,
+      assets: presentation.assets.map((ref) => ({ ...ref, mimeType: 'image/svg+xml', isVector: true })),
+    }
+    // Et innebygd bilde på 40 × 30 = 1200 bildepunkter er over grensen på 1000.
+    const tooLarge = render({ imagePixels: 1000 })
+    expect(await tooLarge.render({ presentation: svgDeck, assets: withSvg(svgWithRaster(40, 30)) })).toMatchObject({
+      ok: false,
+      error: { code: 'PDF_TOO_LARGE' },
+    })
+    expect(tooLarge.print).not.toHaveBeenCalled()
+
+    const plain = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')
+    for (const bytes of [plain, svgWithRaster(20, 20)]) {
+      const fine = render({ imagePixels: 1000 })
+      expect(await fine.render({ presentation: svgDeck, assets: withSvg(bytes) })).toMatchObject({ ok: true })
+    }
+  })
+})
+
+describe('PDF og forhåndsvisninger i samme instans', () => {
+  /** Et dekk, en PDF-renderer og en preview-renderer som deler én plass i nettleseren. */
+  async function shared(waiting: number, draw: () => Promise<void> = async () => {}) {
+    const { presentation, reader, reads } = await deckWithImage(40, 30)
+    const gate = renderGate({ previews: 2, waiting })
+    const printing = held<void>()
+    const printed = held<Awaited<ReturnType<PdfPrinter>>>()
+    const print: PdfPrinter = async () => {
+      printing.resolve()
+      return printed.promise
+    }
+    const pdf = deckPdfRenderer(print, { fonts: noFonts, gate })
+    const rasterized: string[] = []
+    const preview = slidePreviewRenderer(
+      async () => {
+        rasterized.push('preview')
+        await draw()
+        return { bytes: new Uint8Array([1]), width: 1, height: 1, fontsReady: true, warnings: [] }
+      },
+      { fonts: noFonts, gate },
+    )
+    const page = deckPages(presentation)[1]
+    const previewNow = () => preview({ presentation, page, scale: 0.25, assets: reader })
+    return { presentation, reader, reads, pdf, previewNow, printing, printed, rasterized }
+  }
+
+  it('lar ingen forhåndsvisning hente filer eller bygge dokument mens en PDF pågår', async () => {
+    const { presentation, reader, reads, pdf, previewNow, printing, printed, rasterized } = await shared(3)
+    const exporting = pdf({ presentation, assets: reader })
+    await printing.promise
+    expect(reads).toHaveLength(1)
+
+    const previews = Array.from({ length: 5 }, previewNow)
+    // Bare køen venter; de to som ikke får plass i den, avvises straks.
+    const answers: Array<unknown> = previews.map(() => null)
+    previews.forEach((answer, index) => void answer.then((value) => (answers[index] = value)))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const refused = answers.filter((answer) => answer !== null)
+    expect(refused).toHaveLength(2)
+    expect(refused).toEqual(refused.map(() => expect.objectContaining({ ok: false, error: expect.objectContaining({ code: 'PREVIEW_FAILED' }) })))
+    expect(reads).toHaveLength(1)
+    expect(rasterized).toEqual([])
+
+    printed.resolve(printedPdf)
+    expect(await exporting).toMatchObject({ ok: true })
+    const done = await Promise.all(previews)
+    expect(done.filter((answer) => answer.ok)).toHaveLength(3)
+    expect(reads).toHaveLength(4)
+  })
+
+  it('starter ikke en PDF før forhåndsvisningene er ferdige, og henter ingen filer mens den venter', async () => {
+    const drawing = held<void>()
+    const { presentation, reader, reads, pdf, previewNow, printing } = await shared(3, () => drawing.promise)
+    const previewing = previewNow()
+    await vi.waitFor(() => expect(reads).toHaveLength(1))
+
+    const exporting = pdf({ presentation, assets: reader })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    // PDF-en venter på plass, og har ikke hentet noen fil.
+    expect(reads).toHaveLength(1)
+
+    drawing.resolve()
+    expect(await previewing).toMatchObject({ ok: true })
+    await printing.promise
+    expect(reads).toHaveLength(2)
+    void exporting
   })
 })

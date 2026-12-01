@@ -185,6 +185,25 @@ describe('PDF-eksporten på serveren', () => {
     await next.body!.cancel()
   })
 
+  it('starter ingen eksport for en mottaker som gikk under oppslaget', async () => {
+    const render = vi.fn(async (): Promise<DeckPdfOutcome> => ({ ok: false, error: { code: 'PDF_FAILED', message: 'x' } }))
+    const { deps } = setup(render)
+    const gone = new AbortController()
+    const load = deps.load
+    deps.load = async (userId, presentationId) => {
+      gone.abort()
+      return load(userId, presentationId)
+    }
+    const request = new Request(post({ presentationId: presentation.id }, { as: OWNER }), { signal: gone.signal })
+    const response = await handlePdfExportRequest(deps, request)
+    expect(response.status).toBe(502)
+    expect(render).not.toHaveBeenCalled()
+    // Plassen ble aldri tatt.
+    const next = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(next.status).toBe(502)
+    expect(render).toHaveBeenCalledTimes(1)
+  })
+
   it('slipper filen og plassen når ingen leser svaret', async () => {
     vi.useFakeTimers()
     const { deps } = setup()

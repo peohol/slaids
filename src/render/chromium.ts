@@ -54,7 +54,6 @@ import type {
   SlideRasterizer,
 } from './rasterize'
 import { pngPixelSize } from './rasterize'
-import { PDF_WAIT_MS, PREVIEW_TAB_MB, PREVIEW_WAIT_MS, pdfTabMb, type RenderGate } from './gate'
 import { compactImages, requireImages, type ServedImages } from './pdfImages'
 import { exactPageBoxes } from './pdfPageBox'
 import { FALLBACK_FONT_DIR_VAR, installFallbackFonts } from './serverFonts'
@@ -136,11 +135,6 @@ export interface ChromiumRasterizerOptions {
    * ene funksjonen; se `sharedBrowser`.
    */
   browser?: BrowserProvider
-  /**
-   * Minnet fanene deler med andre brukere av samme nettleser (`gate.ts`).
-   * Utelatt betyr ingen felles grense, som i testene.
-   */
-  gate?: RenderGate
 }
 
 const DEFAULT_LOAD_TIMEOUT_MS = 15_000
@@ -157,10 +151,8 @@ export function chromiumRasterizer(options: ChromiumRasterizerOptions = {}): Sli
   const browser = options.browser ?? sharedBrowser(settings.env)
 
   return async function rasterize(request: RasterRequest): Promise<RasterImage> {
-    const leave = await options.gate?.enter(PREVIEW_TAB_MB, PREVIEW_WAIT_MS)
-    let page: Page | null = null
+    const page = await (await browser()).newPage()
     try {
-      page = await (await browser()).newPage()
       const fontsReady = await prepareDocument(page, request, settings)
 
       const shot = await page.screenshot({ type: 'png', captureBeyondViewport: false })
@@ -178,8 +170,7 @@ export function chromiumRasterizer(options: ChromiumRasterizerOptions = {}): Sli
         warnings: fontsReady ? [] : [fontWarning(request.fontFamilies)],
       }
     } finally {
-      await page?.close().catch(() => undefined)
-      leave?.()
+      await page.close().catch(() => undefined)
     }
   }
 }
@@ -204,8 +195,6 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
   return async function print(request: PdfPrintRequest): Promise<PrintedPdf> {
     const { signal } = request
     signal?.throwIfAborted()
-    // Plassen reserveres før fanen åpnes, og holdes til den er lukket.
-    const leave = await options.gate?.enter(pdfTabMb(request.imagePixels ?? 0), PDF_WAIT_MS)
     let page: Page | null = null
     // Avbrytes eksporten, lukkes fanen: det som venter på den, feiler da straks,
     // og minnet er faktisk gitt tilbake når plassen frigjøres.
@@ -241,7 +230,6 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
     } finally {
       signal?.removeEventListener('abort', abort)
       await page?.close().catch(() => undefined)
-      leave?.()
     }
   }
 }

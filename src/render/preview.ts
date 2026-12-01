@@ -44,11 +44,17 @@ import {
   type PreviewFontLoader,
 } from './fonts'
 import { PreviewBrowserUnavailableError, chromiumRasterizer, type ChromiumRasterizerOptions } from './chromium'
+import type { RenderGate } from './gate'
 import { MAX_PREVIEW_BYTES, PREVIEW_MIME_TYPE, type SlideRasterizer } from './rasterize'
 
 export interface SlidePreviewRendererOptions {
   /** Where the theme's faces come from. Defaults to fetching and caching them. */
   fonts?: PreviewFontLoader
+  /**
+   * Plassen previewet deler med PDF-eksporten (`gate.ts`). Den tas før filene
+   * hentes og dokumentet bygges. Utelatt betyr ingen felles grense.
+   */
+  gate?: RenderGate
 }
 
 export function slidePreviewRenderer(
@@ -58,7 +64,9 @@ export function slidePreviewRenderer(
   const loadFonts = options.fonts ?? googleFontLoader()
 
   return async function render(request: SlidePreviewRequest): Promise<SlidePreviewOutcome> {
+    let leave: (() => void) | undefined
     try {
+      leave = await options.gate?.enter('preview')
       // Fonts the deck names that this renderer cannot be given at all. They are
       // never fetched and never waited for, so nothing downstream can notice
       // them: an empty family list is indistinguishable from a family list that
@@ -134,6 +142,8 @@ export function slidePreviewRenderer(
           details: { slideId: request.page.id, scale: request.scale },
         },
       }
+    } finally {
+      leave?.()
     }
   }
 }
