@@ -289,6 +289,8 @@ export const setZoneCard = defineOperation({
           'en tittellinje over seg – den innholdstypen et navngitt medlem i en bildeserie skal ' +
           'ha. Begge kan settes på en tom sone før filen finnes: sonen venter da på et bilde, og ' +
           'set_zone_asset legger filen inn uten å erstatte noe. ' +
+          '`video` er en ufylt plass for en YouTube-video; selve videoen settes med set_zone_video, ' +
+          'som også kan lage plassen i en tom sone. Tekst og bilder kan ikke gjøres om til video. ' +
           '`negative-space` er bevisst luft: den tegner ingenting, har ingen tekstfelt og ingen ' +
           'minstestørrelse, så den kan være vilkårlig liten, men den kan ikke settes på en sone ' +
           'som har innhold – bruk clear_zone først, så havner det som lå der i sandkassen.',

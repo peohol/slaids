@@ -129,12 +129,16 @@ export const HTTP_STATUS: Record<ApiErrorCode, number> = {
   NOT_A_CONTENT_SLIDE: 400,
   NOT_A_SECTION_SLIDE: 400,
   NOT_AN_INTERACTIVE_SLIDE: 400,
+  NOT_A_VIDEO_SLIDE: 400,
   INVALID_ARGUMENT: 400,
   // A file that is not a usable miniapp is a request wrong on its face, like
   // an SVG that is not an SVG; one over the per-slide limit is too large the
   // way an asset is, and one the deck has no room for is a rule saying no.
   INVALID_INTERACTIVE_FILE: 400,
   INTERACTIVE_HTML_TOO_LARGE: 413,
+  // En videolenke Slaids ikke kan lese som én YouTube-video, eller tider som
+  // ikke henger sammen, er feil i selve forespørselen – som en ugyldig miniapp.
+  INVALID_VIDEO: 400,
   INVALID_WEIGHTS: 400,
   INVALID_CHILD_COUNT: 400,
   INVALID_CONTENT: 400,

@@ -74,9 +74,12 @@ import type {
   Rect,
   Slide,
   VerticalAlign,
+  VideoMedia,
+  VideoProvider,
   ZoneContent,
   ZoneContentKind,
 } from '../../domain/types'
+import { videoWatchUrl } from '../../domain/video'
 import { ok } from '../../domain/result'
 import {
   defineOperation,
@@ -130,7 +133,11 @@ export const listPresentations = defineOperation({
  * and a tree of zones, a section has a heading it always has and the two
  * colours it hands to the slides after it.
  */
-export type SlideSummary = ContentSlideSummary | SectionSlideSummary | InteractiveSlideSummary
+export type SlideSummary =
+  | ContentSlideSummary
+  | SectionSlideSummary
+  | InteractiveSlideSummary
+  | VideoSlideSummary
 
 export interface ContentSlideSummary {
   slideId: string
@@ -181,6 +188,53 @@ export interface InteractiveSlideSummary {
    * `get_interactive_contract`.
    */
   styleContract: InteractiveStyleContract
+}
+
+/**
+ * En video slik en agent leser den – i en videoslide og i en videosone.
+ *
+ * Feltene har de samme navnene som `add_video_slide`, `set_video_slide` og
+ * `set_zone_video` tar imot, så en agent som har lest en video kan endre ett
+ * valg uten å oversette noe. Alt er lest av det lagrede dokumentet; ingenting
+ * er hentet fra YouTube, så svaret sier ingenting om at videoen faktisk kan
+ * spilles av.
+ */
+export interface InspectedVideo {
+  provider: VideoProvider
+  videoId: string
+  /** Den normaliserte lenken, bygget fra id-en og starttiden – aldri det som ble limt inn. */
+  link: string
+  /** `null` når videoen ikke har egen etikett; da viser Slaids en standardtekst. */
+  label: string | null
+  startSeconds: number
+  /** `null` betyr til videoens naturlige slutt. */
+  endSeconds: number | null
+  autoplay: boolean
+  muted: boolean
+}
+
+export function inspectVideo(video: VideoMedia): InspectedVideo {
+  return {
+    provider: video.source.provider,
+    videoId: video.source.videoId,
+    link: videoWatchUrl(video),
+    label: video.label ?? null,
+    startSeconds: video.playback.startSeconds,
+    endSeconds: video.playback.endSeconds,
+    autoplay: video.playback.autoplay,
+    muted: video.playback.muted,
+  }
+}
+
+/**
+ * En videoslide, slik en oversikt beskriver den: hele videoen fyller sliden,
+ * så det finnes verken soner, tekst eller filer å rapportere – bare videoen.
+ */
+export interface VideoSlideSummary {
+  slideId: string
+  index: number
+  kind: 'video'
+  video: InspectedVideo
 }
 
 export interface PresentationView {
@@ -241,6 +295,8 @@ function summarizeSlide(slide: Slide, index: number): SlideSummary {
         htmlByteSize: interactiveByteSize(slide),
         styleContract: slide.styleContract,
       }
+    case 'video':
+      return { slideId: slide.id, index, kind: 'video', video: inspectVideo(slide.video) }
     case 'content':
       return {
         slideId: slide.id,
@@ -691,6 +747,8 @@ export interface ZoneInspection {
   cardTitleAlign?: TextAlign
   /** Picture kinds only: the file, the crop and the caption over it. */
   image?: InspectedImage
+  /** Bare videosoner: videoen, eller `null` når sonen venter på en video. */
+  video?: InspectedVideo | null
   /**
    * Picture kinds only: whether the rectangle is big enough for each picture
    * kind, once its file arrives.
@@ -739,6 +797,7 @@ export type SlideInspection =
   | ContentSlideInspection
   | SectionSlideInspection
   | InteractiveSlideInspection
+  | VideoSlideInspection
 
 export interface ContentSlideInspection extends ContentSlideSummary {
   presentationId: string
@@ -772,6 +831,16 @@ export interface InteractiveSlideInspection extends InteractiveSlideSummary {
 }
 
 /**
+ * En videoslide, inspisert. Som for en miniapp er det ingenting utover
+ * oversikten: ingen soner, ingen tekst og ingen filer, bare videoen og
+ * avspillingsvalgene.
+ */
+export interface VideoSlideInspection extends VideoSlideSummary {
+  presentationId: string
+  revision: string
+}
+
+/**
  * A zone's content, in the same agent-friendly vocabulary everywhere it is
  * read: on a slide, from `inspect_slide`, and parked in the sandbox, from
  * `list_sandbox_items`. One function, so the two can never drift into
@@ -798,6 +867,12 @@ export interface ContentInspection {
   cardTitleAlign?: TextAlign
   /** Picture kinds only: the file, the crop and the caption over it. */
   image?: InspectedImage
+  /**
+   * Bare videosoner: referansen og avspillingsvalgene, eller `null` når sonen
+   * er en ufylt plass. En video har verken tekstfelt eller filer, så
+   * `subfields` og `assetIds` er tomme for den.
+   */
+  video?: InspectedVideo | null
   /**
    * The subfield layout: which way the fields run and how they share the room.
    *
@@ -843,6 +918,9 @@ export function inspectContent(content: ZoneContent): ContentInspection {
           },
         }
       : {}),
+    ...(content.kind === 'video'
+      ? { video: content.video ? inspectVideo(content.video) : null }
+      : {}),
     ...(body ? { subfieldAxis: body.axis, subfieldWeights: [...body.weights] } : {}),
     subfields:
       body?.subfields.map((field) => ({
@@ -886,7 +964,7 @@ export const inspectSlide = defineOperation({
         subtitleSpans: docToTitleSpans(slide.subtitle),
       })
     }
-    if (summary.kind === 'interactive') {
+    if (summary.kind === 'interactive' || summary.kind === 'video') {
       return agentOk({ ...summary, presentationId: presentation.id, revision })
     }
     if (slide.kind !== 'content' || summary.kind !== 'content') {

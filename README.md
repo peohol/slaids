@@ -672,6 +672,7 @@ museklikk eller databasetilgang:
 | `set_zone_text`, `set_zone_card`, `set_vertical_alignment`, `set_slide_title`, `set_slide_has_title` | innholdet          |
 | `adjust_subfields`                                                     | retning, forholdstall og antall subfelt inne i ett kort |
 | `add_interactive_slide`, `set_interactive_slide`                       | en interaktiv slide fra én HTML-fil, og nytt navn eller ny fil på den; listes aldri med kilden |
+| `add_video_slide`, `set_video_slide`, `set_zone_video`                 | YouTube-video som hel slide eller i en sone, fra en vanlig delelenke med etikett, start/slutt, autoplay og lyd av; utelatte felt beholdes, og en sone med annet innhold avvises. Slaids kontakter aldri YouTube |
 | `get_interactive_contract`                                             | hva en miniapp skrives mot: designkontraktens versjon, CSS-variablene, flaten, grensene og hva sandkassen nekter |
 | `list_sandbox_items`, `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item` | sandkassen: innhold en strukturendring flyttet ut, i stedet for å slette det |
 | `set_theme`, `set_presentation_title`                                  | typografien og navnet på hele dekket          |

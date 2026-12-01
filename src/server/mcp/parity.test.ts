@@ -1033,6 +1033,99 @@ describe('kopiering av innhold er den samme operasjonen begge veier', () => {
   })
 })
 
+describe('video er de samme operasjonene begge veier', () => {
+  const ID = 'M7lc1UVf-VE'
+
+  it('lager en videoslide over REST, endrer den over MCP og leser den likt', async () => {
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed, 'Video begge veier')
+
+    const added = await rest(harnessed, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: `https://youtu.be/${ID}?t=90`,
+      label: 'Demo',
+    })
+    expect(added.status).toBe(200)
+    const slideId = (added.body.data as { slideId: string }).slideId
+
+    // Bare `muted` sendes: resten beholdes, uansett hvilken transport som skriver.
+    const changed = await callTool(harnessed, tool('set_video_slide'), {
+      presentationId: deck.presentationId,
+      slideId,
+      muted: true,
+    })
+    expect(changed.isError).toBeFalsy()
+    expect(changed.structuredContent).toMatchObject({
+      slideId,
+      kind: 'video',
+      video: { videoId: ID, label: 'Demo', startSeconds: 90, muted: true },
+    })
+
+    const read = await bothWays(harnessed, 'inspect_slide', { presentationId: deck.presentationId, slideId })
+    expect(read.restData).toEqual(read.mcpData)
+    expect(read.restData).toMatchObject({ kind: 'video', video: { muted: true, label: 'Demo' } })
+  })
+
+  it('setter video i en sone og leser sonen likt begge veier', async () => {
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed)
+    const target = { presentationId: deck.presentationId, slideId: deck.slideId, nodeId: deck.rootNodeId }
+
+    const written = await callTool(harnessed, tool('set_zone_video'), {
+      ...target,
+      link: `https://www.youtube.com/watch?v=${ID}&end=120`,
+    })
+    expect(written.isError).toBeFalsy()
+
+    const read = await bothWays(harnessed, 'inspect_slide', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+    })
+    expect(read.restData).toEqual(read.mcpData)
+    const zone = (read.restData as { zones: { nodeId: string }[] }).zones.find(
+      (candidate) => candidate.nodeId === deck.rootNodeId,
+    )
+    expect(zone).toMatchObject({ contentKind: 'video', video: { videoId: ID, endSeconds: 120 } })
+  })
+
+  it('avviser en ugyldig lenke, feil slide og en opptatt sone med de samme kodene', async () => {
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed)
+    const target = { presentationId: deck.presentationId, slideId: deck.slideId, nodeId: deck.rootNodeId }
+
+    const invalid = await refusedBothWays(harnessed, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: 'https://www.youtube.com/playlist?list=PL123',
+    })
+    expect(invalid.rest).toEqual(invalid.mcp)
+    expect(invalid.rest.code).toBe('INVALID_VIDEO')
+    expect(invalid.envelope).toBe('result')
+    expect(invalid.status).toBe(400)
+
+    const wrongSlide = await refusedBothWays(harnessed, 'set_video_slide', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      label: 'Nei',
+    })
+    expect(wrongSlide.rest).toEqual(wrongSlide.mcp)
+    expect(wrongSlide.rest.code).toBe('NOT_A_VIDEO_SLIDE')
+    expect(wrongSlide.status).toBe(400)
+
+    await rest(harnessed, 'set_zone_text', {
+      ...target,
+      blocks: [{ type: 'paragraph', spans: [{ text: 'Opptatt' }] }],
+    })
+    const occupied = await refusedBothWays(harnessed, 'set_zone_video', {
+      ...target,
+      link: `https://youtu.be/${ID}`,
+    })
+    expect(occupied.rest).toEqual(occupied.mcp)
+    expect(occupied.rest.code).toBe('TARGET_OCCUPIED')
+    expect(occupied.envelope).toBe('result')
+    expect(occupied.status).toBe(409)
+  })
+})
+
 describe('hele flaten er nåbar begge veier', () => {
   it('svarer på hver eneste operasjon over MCP, med den samme feilen REST gir', async () => {
     // Called with no arguments at all, which almost every operation refuses.

@@ -49,9 +49,11 @@ import { storedPresentation } from './testDeck'
 let counter = 0
 const databases: SlaidsDatabase[] = []
 
-/** The line a listed slide leads with: a heading, or a miniapp's name. */
+/** The line a listed slide leads with: a heading, a miniapp's name, or a video's label. */
 function listedTitle(summary: SlideSummary): string {
-  return summary.kind === 'interactive' ? summary.name : summary.title
+  if (summary.kind === 'interactive') return summary.name
+  if (summary.kind === 'video') return summary.video.label ?? ''
+  return summary.title
 }
 
 function freshContext(): AgentContext {
