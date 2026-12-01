@@ -3822,6 +3822,577 @@ et angre-steg som peker på slettede filer ville vært en slide med et hull;
 dialogen sier det før noe skjer, sammen med advarselen om at bortbeskårne
 piksler er borte for godt.
 
+## 26.1\. Eksterne medier: video og bilder fra Google Drive
+
+> **Status:** Vedtatt produktretning; YouTube og Vimeo kan implementeres først.
+> Google Drive er en avklaringsoppgave før det velges teknisk løsning. Denne
+> delen beskriver mål, grenser og akseptansekriterier, ikke en ferdig Drive-kontrakt.
+
+### Mål og avgrensning
+
+Brukeren skal kunne sette inn video i en bladsone på tilsvarende måte som et
+bilde, eller opprette en egen slide av typen `video` som viser én video over
+hele presentasjonsflaten. Første versjon støtter YouTube og Vimeo og, forutsatt
+at avklaringen nedenfor lykkes, videofiler i Google Drive via delbar lenke.
+
+Det skal også være mulig å sette inn et bilde fra en delbar Google Drive-lenke
+som alternativ til dagens bildeopplasting. Det eksterne bildet skal bruke
+eksisterende bildeinnholdstyper, ikke være en ny sonetype. Målet er å kunne
+gjenbruke filer som allerede ligger i Drive, også i store presentasjoner.
+
+Slaids skal bare persistere nødvendige mediereferanser og metadata. Ingen
+videofil eller originalbilde fra Drive skal kopieres til Slaids' database,
+assetlager eller sikkerhetskopier som del av denne funksjonen. Midlertidig
+henting til nettleseren for visning eller eksport er tillatt. Dagens
+bildeopplasting, bildeoptimalisering og bildeplan/deponering skal fortsette å
+fungere som før. Brukeren velger selv om et bilde skal lagres i Slaids eller
+refereres eksternt.
+
+Ingen Google-kontokobling, OAuth-flyt, Picker, tilgang til private Drive-filer
+på vegne av andre, lokal videoopplasting eller generell innebygging av
+vilkårlige nettsteder i første omgang. Slaids skal ikke endre
+delingstillatelser hos medieleverandøren.
+
+### Felles regler
+
+- Innsetting skjer med en vanlig delbar lenke. Slaids gjenkjenner
+  leverandøren, normaliserer lenken og viser en forhåndsvisning eller en
+  forståelig feilmelding. Behold nødvendige delingsparametre (f.eks.
+  Vimeos unlisted-hash eller Drives resource key); ikke lagre
+  autentiseringstokens, kortlivede nedlastingslenker eller vilkårlig HTML.
+- Valider mediereferanser i domenet, også ved import, lagring, offentlig
+  snapshot og REST/MCP-operasjoner. Bygg avspillings-/bildeadresser fra
+  validerte referanser med et eksplisitt sett av tillatte leverandører.
+  Ingen vilkårlige iframes, åpne proxyer eller usikre URL-omdirigeringer.
+  Eventuell serverhenting må begrenses til de konkrete leverandørene,
+  også etter omdirigering, med ressursgrenser og avvisning av interne
+  nettadresser. CSP og iframe-tillatelser skal være så snevre som mulig.
+- Deling av en presentasjon gir ikke nye rettigheter til mediet. Delte
+  snapshots skal kunne inneholde de nødvendige referansene, men ingen
+  private nøkler eller autentiseringsopplysninger. Brukeren skal forstå at
+  en delbar medielenke kan bli synlig for mottakeren, og at leverandøren kan
+  motta nettverksforespørsler fra mottakerens nettleser.
+- Hvis mediet er utilgjengelig, viser Slaids en tydelig plassholder med
+  mulighet til å åpne kilden eller, for eieren, endre referansen. En
+  manglende fil skal ikke ødelegge resten av dekket. Ingen påstand om at
+  en lenke er tilgjengelig for alle basert på eierens innloggede visning.
+- Eksterne referanser beholdes ved kopiering, angre/gjenta, deling,
+  lagring, gjenåpning og .slaids-eksport/import. Import og validering av
+  eksisterende dekk skal fungere som før. Uten nett kan ikke ekstern
+  avspilling/visning garanteres; dette må fremgå ved bruk og eksport.
+- Statisk rendering skal ikke starte en videospiller. Vis et tilgjengelig
+  stillbilde eller en lesbar plassholder med tittel/kilde. Ved PDF-eksport
+  skal utilgjengelige eksterne medier merkes synlig, ikke forsvinne i
+  stillhet. Et bilde som kan hentes sikkert, gjengis med samme utsnitt som
+  i presentasjonen.
+
+### Etappe 1: YouTube og Vimeo
+
+- Innfør en video-innholdstype i vanlige bladsoner og en egen slide-type
+  `video` uten sonetre, tittelsone, marger eller logo. Begge bruker samme
+  validerte videoreferanse og avspillingskomponent. Videosonen følger
+  eksisterende geometri og minstegrenser; videosliden fyller den logiske
+  16:9-flaten. Videoens aspektforhold bevares, med svart overskytende areal
+  ved behov.
+- Innsetting og utskifting skjer i en felles dialog for videolenke med
+  forhåndsvisning. Den skal være tilgjengelig fra de vanlige
+  innholdshandlingene og menyen for ny slide.
+- Bruk leverandørenes offisielle innebygde spillere og støtt manuell
+  avspilling/pause og spoling. Tilby valgfri start/slutt, automatisk
+  avspilling (av som standard) og avspilling uten lyd når leverandøren
+  støtter det. Nettleserens og leverandørens begrensninger må respekteres;
+  ved blokkert autoplay skal manuell avspilling være mulig. Ikke vis
+  innstillinger som ikke kan håndheves.
+- Ikke last aktive spillere i miniatyrbilder, PDF, slideoversikt eller
+  andre inaktive slides. Spilleren skal fjernes eller stanses når sliden
+  forlates, slik at lyd ikke fortsetter. Avspillerens interaksjoner skal
+  ikke samtidig utløse sidenavigasjon; Slaids' egne navigasjons- og
+  avslutningskontroller må fortsatt kunne brukes, også på mobil.
+- Integrer hele den vertikale funksjonen: domenetyper, skjema og eventuell
+  migrering, domeneoperasjoner, editor, presentasjonsmodus, statisk
+  rendering, deling, kopiering, import/eksport og agent-API. Gjenbruk
+  eksisterende side- og sonerendering fremfor å etablere et parallelt
+  layoutsystem. REST og MCP deler domeneregler og tilgangskontroll;
+  agenten skal kunne opprette, lese og erstatte videoreferanser.
+- Kontroller normaliserte lenker, ugyldige lenker, begrenset tilgang,
+  avspillingslivssyklus, layout, statiske visninger og roundtrip gjennom
+  lagring/deling/import. Bruk både automatiserte tester og reell
+  avspilling i nettleser på desktop og mobil. Test også innbygde videoer
+  med innebygging sperret hos leverandøren.
+
+Offisiell dokumentasjon: [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference),
+[Vimeo Player SDK](https://github.com/vimeo/player.js).
+
+
+#### Etappe 1A: YouTube – detaljert gjennomføringsplan
+
+YouTube gjennomføres som første vertikale leveranse, uten å vente på Vimeo
+eller Drive. Ikke legg inn uvirksomme valg for disse leverandørene i UI-et.
+Kravene nedenfor supplerer de felles reglene over. Filhenvisningene er et
+kart over koden på main ved planleggingen, ikke et krav om å opprette
+parallelle systemer dersom koden har flyttet seg.
+
+##### 1A.0 – avklar avspilleren før resten av arbeidet bindes
+
+Bruk den offisielle YouTube-innbyggingen og IFrame Player API, ikke YouTube
+Data API. Ingen Google Cloud-prosjektopprettelse, nøkkel, brukerinnlogging,
+nedlasting av video, serverproxy, nye lagringsbøtter eller video-asset.
+En enkel nettlesertest med en offentlig video som tillater innebygging er
+første tekniske oppgave, men prototypen er ikke i seg selv en leveranse.
+
+- Generer adressen fra den validerte video-ID-en på Slaids' side. Bruk
+  `https://www.youtube-nocookie.com/embed/VIDEO_ID` som foretrukket
+  personvernforbedret innbygging, med `enablejsapi=1`,
+  `origin` lik den faktiske avspillingsvertens origin, `playsinline=1`
+  og YouTubes egne kontroller. `autoplay=0` ved opprettelse; eventuell
+  automatisk start skjer først under vilkårene nedenfor. Bruk de
+  dokumenterte `start` og `end`-parametrene eller dokumentert køing via API.
+  Personvernforbedret modus er ikke en garanti for at ingen data deles.
+- Kontroller at den offisielle API-klienten faktisk kan styre denne
+  innbyggingen, inkludert `onReady`, `onStateChange`, `onError`,
+  `onAutoplayBlocked`, `mute()`, `pauseVideo()` og `destroy()`.
+  Bruk ikke reverse-engineeret postMessage-protokoll eller udokumenterte
+  parametre (f.eks. for å skjule reklame/branding).
+- **Beskytt delingslenkene:** `vercel.json` setter i dag
+  `Referrer-Policy: no-referrer` og `X-Robots-Tag: noindex, nofollow` på
+  /s-rutene. `src/ui/share/SharedPresentationView.tsx` setter tilsvarende
+  metatagger. Behold den generelle beskyttelsen og noreferrer på vanlige
+  eksterne lenker. YouTube krever avsenderidentifikasjon; manglende
+  Referer gir feil 153. Bruk en snever referrer-policy på den konkrete
+  YouTube-rammen, f.eks. `strict-origin-when-cross-origin` eller `origin`,
+  satt før navigasjon, slik at bare origin og aldri /s/<token>, query
+  eller fragment kan formidles. Test faktiske forespørselshoder på
+  både privat og delt visning, også via delt mappe. Ikke erstatt den
+  generelle delingspolicyen med en løsere policy for hele appen.
+- **Isoler ekstern JavaScript-kode:** en iframe er isolert fra appens
+  dokument; et tredjepartsskript lastet i appens hoveddokument er det ikke.
+  Foretrekk en isolert avspillingsvert for Googles offisielle API-kode,
+  som ikke kan lese Slaids' delingstoken, DOM, innloggingsdata eller
+  nettleserlagring. Prøv en liten avgrenset ramme med egen ikke-hemmelig
+  adresse og uten samme-origin-rettigheter til appen. Verifiser faktisk
+  opprinnelse, referrer, API-kommunikasjon og delegerte iframe-tillatelser.
+  En sandbox med både scripts og same-origin på Slaids' eget origin er
+  ikke en slik isolasjon. Ved egen avspillingsvert skal kommunikasjon
+  begrenses til kjente meldinger, eksakt forventet kilde/origin (hvis
+  origin er opak, også eksplisitt kilde-/kanalbinding), validerte data og
+  avspillingskommandoer; ingen generell meldingsbro, evaluering eller
+  deling av autentisering. En eventuell separat origin som krever
+  ny infrastruktur må begrunnes før den innføres. Ikke løs problemer
+  med API-et ved å slå av delingsbeskyttelse, vilkårlig utvide iframe-
+  tillatelser eller åpne miniappenes sandbox for nettverk.
+- Dersom en fullverdig API-integrasjon ikke lar seg verifisere med
+  disse grensene, dokumenter hva som feiler. En ren offisiell iframe
+  med start/slutt og manuelle kontroller er et mulig første delmål
+  dersom dette fungerer sikkert; ikke påstå at mute, feilkoder eller
+  andre programstyrte funksjoner virker hvis de må utsettes. Bruk
+  resultatene til å velge en endelig løsning, før UI-et lover funksjoner.
+- Behold YouTubes reklame, avspillingskontroller, lenker og øvrige
+  spillerfunksjoner. Ikke legg Slaids-kontroller, sonegrep, logo,
+  fremdriftsindikator, klikkfangere eller andre elementer over en
+  aktiv spiller. Spilleren skal ikke vises under et modaloverlegg.
+- Google krever minst 200 × 200 CSS-piksler for avspilleren; vurder både
+  rammens egen størrelse og faktisk synlig størrelse etter Slaids'
+  transformerte skalering. 480 × 270 er anbefalt størrelse ved 16:9.
+  En statisk plassholder kan være mindre enn en aktiv spiller. Test
+  særlig en liten sone og en telefon i portrett- og landskapsmodus.
+- Avklar leverandørens vilkår og nødvendig personverninformasjon/samtykke
+  for både forfatter og publikum før den eksterne spilleren lastes.
+  YouTube skal ikke kontaktes bare fordi et dekk åpnes i biblioteket,
+  redigeres eller eksporteres. Bruk lokal plassholder som standard
+  (uten eksterne thumbnails); aktiv forhåndsvisning/avspilling skal
+  være et bevisst valg, eller følge et gyldig valg fra den aktuelle
+  seeren. Forfatterens autoplay-innstilling er ikke samtykke på
+  publikums vegne.
+
+Kilder som er kontrollert 30.11.2026:
+[API-referansen](https://developers.google.com/youtube/iframe_api_reference),
+[spillerparametre](https://developers.google.com/youtube/player_parameters),
+[krav til innbygging](https://developers.google.com/youtube/terms/required-minimum-functionality),
+[utviklerregler](https://developers.google.com/youtube/terms/developer-policies),
+[personvernforbedret modus](https://support.google.com/youtube/answer/171780).
+Kontroller dokumentasjonen igjen ved implementering. Ingen reell
+nettleseravspilling i Slaids er verifisert ved planleggingen.
+
+##### 1A.1 – domenemodell og kommandoer
+
+Bruk én delt, liten videomodell for både sone og slide. Følgende er ønsket
+semantikk (feltnavn kan tilpasses eksisterende navnekonvensjoner, men
+normalisert leverandør-ID og avspillingsinnstillingene skal være eksplisitte):
+
+```ts
+type VideoReference = { provider: 'youtube'; videoId: string }
+type VideoPlayback = {
+  startSeconds: number // 0 som standard
+  endSeconds: number | null // null betyr til videoens naturlige slutt
+  autoplay: boolean // false som standard
+  muted: boolean // false som standard
+}
+type VideoMedia = {
+  source: VideoReference
+  playback: VideoPlayback
+  label?: string // valgfri kort, ren tekst; aldri HTML
+}
+type VideoZoneContent = { id: string; kind: 'video'; video: VideoMedia | null }
+type VideoSlide = { id: string; kind: 'video'; video: VideoMedia }
+```
+
+`null` i en videosone er en ufylt plass, analogt med en tom bildesone.
+En videoslide opprettes først når en gyldig referanse er bekreftet.
+Utvid referansens diskriminerte union når Vimeo faktisk implementeres;
+ikke lag et generelt URL- eller provider-plugin-system nå. Ingen varighet,
+spillerstatus, avspillingstid, samtykke, DOM, html, token eller filbytes
+i presentasjonsmodellen. En valgfri etikett er ikke metadata som må hentes
+fra YouTube. Uten etikett brukes en lokal standardtekst («YouTube-video»).
+
+- Lag én ren, nettverksfri lenkeparser og validering i domenet, f.eks.
+  `src/domain/video.ts`. Aksepter https-lenker til én video i vanlige
+  YouTube-formater: `youtube.com/watch?v=ID`, `youtu.be/ID`,
+  `youtube.com/shorts/ID`, `youtube.com/live/ID` og
+  `youtube.com/embed/ID` (og offisielle hostvarianter, inkludert den
+  dokumenterte nocookie-embed-hosten). Tillat eksplisitt
+  `youtube.com`, `www.youtube.com`, `m.youtube.com`, `youtu.be`
+  og `www.youtube-nocookie.com` på relevante stier, ikke suffiks-
+  matching av vilkårlige domener. En live-lenke er bare en referanse
+  til én video; aktiv direktesending er ikke garantert støttet.
+  Valider ID mot 11 ASCII-tegn fra A–Z, a–z, 0–9, understrek og bindestrek.
+  Avvis userinfo, andre skjema enn https, ikke-standard porter, ekstra
+  stisegmenter, dupliserte tvetydige ID-parametre, bare spilleliste,
+  kanallenke, søk, iframe-markup og etterlignede vertsnavn. Ikke følg
+  omdirigeringer. Godta vanlig delingsstøy som si og list på en
+  gyldig enkeltvideo, men lagre den ikke og start aldri en spilleliste.
+- Hent valgfritt startpunkt fra et entydig `t` eller `start` (sekunder
+  eller vanlig 1h2m3s-format) og sluttpunkt fra dokumentert `end` ved
+  innliming. Bruk dialogens eksplisitte innstillinger som sannhetskilde
+  etterpå. Avvis ugyldige/tvetydige tider eller be brukeren korrigere
+  dem; ikke gjør stilltiende tolkning. Tider i v1 er hele, endelige,
+  ikke-negative, sikre heltall; slutt må være strengt større enn start.
+  Ikke bruk videovarighet som obligatorisk nettverksvalidering.
+  Ugyldig referanse ved import/agentkall skal avvises, ikke repareres
+  til en tilsynelatende gyldig URL.
+- `types.ts`, `schema.ts` (v19 ved planlegging), `migrations.ts`:
+  legg til de to variantene og del samme videovalidering mellom
+  kommandoer, skjema, import og validering. Bruk neste dokumentversjon
+  med en bakoverkompatibel migrering uten endring av eksisterende
+  slideinnhold; kontroller også gamle snapshots og filer. Behov for
+  databasemigrering følger av faktisk lagringskontrakt, ikke av at
+  dokumentet får en ny JSON-variant.
+- `deckSlides.ts` / `mapDeckSlides` krever eksplisitt mapping for hver
+  slide-type. Alle kallsteder i bl.a. `docs.ts` og domenetraverseringer
+  må beholde videoreferansen uendret ved tekst- og assettransformasjon.
+  Video har verken RichDoc, citation IDs eller asset IDs. Første
+  slide er fortsatt en seksjon; video skal telles som en vanlig
+  presentasjonsside og ikke endre seksjonens farger for senere sider.
+  Utvid `validation.ts` slik at en videoslide ikke faller inn i
+  validering av et sonetre den ikke har.
+- `content.ts`, `contentSize.ts`, `fit.ts`, `commands/content.ts`:
+  en videosone med referanse er ikke tom selv om `contentDocs()`
+  og `contentAssetIds()` er tomme. Velg et hardt logisk minstemål
+  på 200 × 200 som første utgangspunkt; det er en Slaids-layoutregel,
+  ikke nok til å garantere YouTubes fysiske skjermstørrelse. Ingen
+  tekstmåling for videoinnhold, men samme geometriske hardgrense
+  og fit-vakt som andre soner. Ingen beskjæring eller strekk av
+  spilleren. Ikke gjør video til negativt rom, tekst eller bilde,
+  eller omvendt, ved en «tapsfri» konvertering som mister innhold.
+  `contentConversionRefusal` og konverteringskommandoen må ta
+  eksplisitt høyde for video. En fylt sone kan byttes etter
+  eksisterende eksplisitte tøm-/sandkasse-/slettehandlinger; agenten
+  skal ikke kunne kaste innhold ved å sette video.
+- Sentrale domeneoperasjoner for å sette/endre videosone, legge til
+  videoslide og endre videoslide, f.eks. `setZoneVideo`,
+  `addVideoSlide`, `setVideoSlide`. Oppdatering valideres før skriving;
+  feil og avbrutt dialog lar gammel referanse og innstillinger stå.
+  Bruk vanlige domene-/strukturkommandoer, revisjon, fit og undo/redo,
+  ikke direkte mutasjon av dokumentet.
+- `commands/slides.ts` (bl.a. `copyOf`), kopiering av sone,
+  sandkasseinnhold, layoutsplitting, slideflytting/-sletting,
+  duplisering av presentasjon og strukturell utklippstavle bevarer
+  referanse og innstillinger med nye nødvendige ID-er ved kopiering.
+  Hele videoslides behandles som miniapper i første versjon: kan
+  flyttes, kopieres og slettes, men ikke parkeres som en hel slide
+  i den nåværende sandkassen som bare tar `ContentSlide`. Videosoner
+  i sandkassen forblir statiske og kan settes tilbake. Ingen ny
+  sandkassemodell for denne oppgaven.
+
+##### 1A.2 – editor og statisk visning
+
+- Følg `pageKinds.ts` og `NEW_PAGE_OPTIONS` for «Ny videoslide» i alle
+  eksisterende ny-slide-menyer og filmstripens innsettingspunkter.
+  Bruk den eksisterende innsettingsindeksen og forsideinvarianten.
+  Følg `contentKinds.ts`, innholdsvelgeren, kontekstmenyene, inspektøren
+  og kompaktverktøyene for «Video» i bladsone. Ikke legg til video i
+  tekstfelt eller «kort med tittel og video» i denne leveransen.
+- En felles videodialog for begge typer: lim inn lenke, valgfri
+  etikett, start/slutt (vis som min:sek eller time:min:sek),
+  «Start automatisk» og «Start uten lyd». Vis kun innstillinger som
+  faktisk kan håndheves. Vis valideringsfeil ved feltet, og tilby
+  eksplisitt forhåndsvisning med lokal plassholder før aktivering.
+  «Sett inn»/«Lagre» er én endring; «Avbryt» endrer ingenting.
+  Ved gyldig lenke men ukjent tilgjengelighet kan brukeren lagre
+  referansen med klar beskjed; ikke krev kontakt med YouTube for
+  å lagre, gjenåpne, kopiere eller importere.
+- Editorens vanlige stage er statisk for video (også i innholdsmodus)
+  slik at høyreklikk, sonedrag, zoom og valg fungerer. Forhåndsvis
+  avspilling bare på en egen, eksplisitt aktivert visning med
+  tilstrekkelig størrelse og uten autoplay. Lukking av dialog eller
+  skifte av lenke avvikler den gamle spilleren. Gjenbruk
+  `EditorView.tsx`, `pageKinds.ts`, `contentKinds.ts`,
+  `EditableZoneContent.tsx`, `Inspector.tsx`, `stageView.ts`,
+  `Filmstrip.tsx` og eksisterende modal-/menyprimitiver.
+- `ZoneContentFrame.tsx` er felles renderingsramme for soner;
+  `DeckPageView.tsx` er felles sideinngang. Utvid disse i stedet
+  for å tegne annen geometri i presentasjonsmodus. Pass på
+  at `SlideRenderContext.isStatic` allerede er true i
+  `PresentationPlayer`: bruk en egen eksplisitt avspillings-
+  kapabilitet som er av som standard, ikke slutning fra isStatic.
+  Bare den aktive presentasjonssiden og den eksplisitte
+  forhåndsvisningen får montere en spiller.
+- Videoplassholderen er lokal, nøytral og lesbar, med eventuell
+  etikett, YouTube som kilde og et videomotiv. Den tegnes også
+  i filmstrip, biblioteksminiatyr, sandbox, agentpreview
+  (`src/render/preview.ts`) og PDF (`src/ui/export/presentationPdf.tsx`).
+  Ingen YouTube-iframe, script, thumbnail-forespørsel eller venting på
+  ekstern video i disse statiske flatene. Det er tilstrekkelig med
+  en plassholder i første versjon; ikke innfør metadatahenting for
+  å få et thumbnail. Ingen ny binærfil i Slaids' backup.
+- En videoslide er kant-til-kant over den logiske 1600 × 900-flaten,
+  med svart bakgrunn, ikke sonetre, logo, tittel eller inset.
+  Bruk YouTubes egen letterboxing for filmens proporsjoner.
+  Skjul den tegnede fremdriftslinjen på videosliden, men behold
+  siden i dekkets fremdriftsberegning. Ved videosone skal
+  fremdriftslinje og andre eksisterende tema-elementer ikke
+  ligge over spillerflaten.
+
+##### 1A.3 – aktiv avspilling og navigasjon
+
+- Én avspillingskomponent for sone, videoslide og forhåndsvisning,
+  med separat lokal avspillingstilstand (venter/lastes/klar/
+  spiller/pauset/slutt/feil). Bruk den samme `PresentationPlayer`
+  for privat og offentlig visning. Kun den aktive siden kan
+  ha aktive spillere; identiteten følger side-ID, innholds-ID
+  og referanse. Inaktive spillere finnes ikke skjult i DOM.
+- Før innbygging må faktisk synlig spillerareal være minst
+  200 × 200 CSS-piksler. Bruk eksisterende skalering og mål faktisk
+  ramme/visningsflate; ikke bare logiske mål. Hvis en videosone
+  ikke har plass, vis lokal plassholder og tilby «Spill av
+  større» på en egen midlertidig flate (stopp andre spillere
+  først); hvis også den er for liten, tilby «Åpne i YouTube».
+  Når skjermrotasjon/resize gjør en aktiv spiller for liten,
+  avslutt den og vis plassholder. Ikke bruk skalering av en
+  skjult/større iframe for å omgå minstekravet.
+- Start fra lagret startpunkt ved ny aktivering; pause/resume
+  gjelder den pågående avspillingen. Bruk `start`/`end` eller
+  `cueVideoById({videoId, startSeconds, endSeconds})` med
+  dokumentert API. Startpunkt kan avvike noe pga. nøkkelbilder;
+  sluttpunkt er et avspillingsvalg, ikke en tilgangsbegrensning.
+  Dokumentasjonen sier at `seekTo()` kan oppheve `endSeconds`.
+  Test vanlig avspilling, spoling med YouTubes kontroller og
+  ny avspilling etter slutt. Ikke lov eksakt eller ufravikelig
+  klippavgrensning dersom API-et ikke kan håndheve det med
+  innebygde kontroller; informer om begrensningen eller utsett
+  innstillingen til den virker. Ikke avbryt/omgå YouTubes reklame.
+  Ved start uten lyd brukes dokumentert `mute()` før eventuell
+  programstyrt start; brukeren skal kunne skru lyden på.
+- Autoplay er av som standard. Hvis forfatteren har bedt om det
+  og seeren har tillatt den eksterne spilleren, start først når
+  mer enn halvparten av spilleren er synlig, siden er aktiv og
+  nettleserfanen er synlig. Maksimalt én automatisk start per
+  sideaktivering: ved flere merkede videosoner velges første
+  kvalifiserte i sonetreets rekkefølge, øvrige er manuelle.
+  Opplys om dette i dialogen. Ingen autoplay i editor, modal-
+  forhåndsvisning, miniatyr eller eksport. Ved `onAutoplayBlocked`
+  behold manuell avspilling og vis kort forklaring; ikke
+  gjenta avspillingsforsøk eller skru av lyd uten brukerens valg.
+- Last API-klienten én gang per avspillingsvert med håndtert
+  oppstart, feil, timeout og ny prøve. Flere instanser, React
+  StrictMode, bytte av side/lenke før onReady og sen callback
+  etter avmontering skal være trygt. På slidebytte, lukking,
+  avmontering eller overgang til en annen visning: pause/stopp,
+  fjern lyttere, observatører og eventuelle timere, og destroy/
+  fjern iframen. Ingen lyd skal fortsette. På skjult fane
+  pauses avspilling; ikke gjenoppta automatisk når brukeren
+  kommer tilbake. Nytt besøk på sliden starter på lagret start,
+  ikke på en lagret avspillingsposisjon.
+- `PresentationPlayer.tsx` bruker i dag klikk, touch og globale
+  taster til sidenavigasjon. Spillere og deres plassholdere eier
+  egne interaksjoner, uten klikkfangere over YouTubes ramme.
+  Utvid den eksisterende gest-/fokusavgrensningen. En cross-origin
+  iframe kan holde fokus slik at foreldredokumentet ikke mottar
+  Escape/piltaster. Derfor skal tilbake/neste og avslutt
+  (i privat visning) være tilgjengelige utenfor aktiv spiller,
+  også på desktop. På mobil skal de ikke autogjemmes på en
+  måte som krever klikk i iframen for å få dem tilbake.
+  Bruk egne kontroller utenfor spilleflaten, med tilgjengelige
+  navn og fokus; på trange skjermer vis større avspilling på
+  separat flate med tydelig tilbakeknapp. Behold eksisterende
+  klikk-/tastenavigasjon for andre slides og klikk utenfor video.
+  Nettleserfullskjerm fra spillerens egen knapp skal være
+  mulig der den støttes; ikke bland det med selve slide-typen.
+- Håndter ugyldig kilde (2), avspillingsfeil (5), fjernet/privat
+  video (100), nektet innebygging (101/150), avsenderfeil (153)
+  og ukjente feil med forståelige norske meldinger og trygg
+  fallback. En utilgjengelig spiller skal kunne prøves på
+  nytt eller åpnes i YouTube via normalisert kildeadresse.
+  Bruk `noopener noreferrer` på slike utgående lenker.
+  Vis forskjell mellom syntaktisk gyldig referanse og verifisert
+  spillbar video. Ikke be om å endre nettleserens sikkerhets-
+  eller personverninnstillinger for å få videoen til å spille.
+
+##### 1A.4 – deling, persistens og agentflaten
+
+- `sharing.ts` bygger et renset snapshot og leser det gjennom
+  samme migrering/validering som et dekk. Behold bare normalisert
+  videoreferanse, etikett og avspillingsinnstillinger i publisert
+  slide. Videoen kan være utilgjengelig for publikum selv om
+  eierens test virker. Ikke legg inn cookies, midlertidige
+  avspillingsadresser, privatmetadata eller autentisering.
+  Test private og delte dekk, inkludert mappelinker.
+- `persistence/backup.ts`, begge repository-implementasjoner,
+  presentasjonskopiering, `contentAssetIds`/asset-opprydding,
+  bildedeponering og logo-/tematraverseringer: video er kun JSON
+  og refererer ikke til Slaids-assets. Kontroller at den overlever
+  roundtrip uten nett og at ingen videobytes skrives. Ingen
+  endring i lagring av vanlige bilder eller miniapper.
+- Oppdater Agent Core samtidig, ikke som en senere portering
+  av UI-et. Foreslåtte operasjoner: `add_video_slide`,
+  `set_video_slide`, `set_zone_video`, med `presentationId`,
+  `expectedRevision`, `slideId`/`nodeId` eller valgfri
+  innsettingsindeks, vanlig videolenke, etikett og
+  avspillingsinnstillinger. Omitted felt ved redigering beholder
+  verdi; referanse og innstillinger valideres atomisk. Et nytt
+  tidspunkt fra lenken skal ikke overskrive eksplisitt valg.
+  Følg eksisterende `defineOperation`, `mutatePresentation`,
+  `presentations:write` og revisjonskonflikter. En sonemutasjon
+  krever tom sone, ufylt videosone eller eksisterende videosone;
+  annen innholdstype må først håndteres uttrykkelig. Agentens
+  strukturelle fit-regler gjelder fortsatt.
+- `src/agent/operations/deck.ts` må få en ny variant av
+  `SlideSummary`/`SlideInspection`, og `ContentInspection`
+  må gi videoens referanse og innstillinger uten å late som
+  den har tekstfelt eller et asset. Leseresultater og previews
+  skal virke også når YouTube ikke kan nås; ingen agentoperasjon
+  kontakter YouTube på vegne av brukeren. Ikke utvid
+  `set_zone_card` med en skjult konvertering til video.
+- Registrer operasjonene i `src/agent/registry.ts`. MCP-katalogen
+  i `src/server/mcp/tools.ts` genereres fra registrerte
+  operasjoner; REST og MCP skal ha samme schema/semantikk.
+  Oppdater agentinstruksjoner, eventuell generert API-typning,
+  dokumentasjon og smoke/paritetstester etter gjeldende
+  arbeidsflyt. Nye funksjoner trenger ingen nye OAuth-scopes.
+  Sjekk om eksisterende Slaids Dev MCP-plugin må få verktøylisten
+  oppfrisket, selv om serveren genererer katalogen; ikke påstå at
+  klientens refresh er automatisk uten verifikasjon.
+
+##### 1A.5 – arbeidspakker og ferdigkriterier
+
+Forslag til organisering: først 1A.0 (liten teknisk prøve og avklaring);
+deretter 1A.1 som felles kontrakt. Når kontrakten er stabil kan editor/
+statisk rendering (1A.2), avspilling (1A.3) og agent/persistens (1A.4)
+arbeides med parallelt, med koordinert eierskap til felles typer og
+renderingsflater. Ikke publiser en synlig halvferdig video-innholdstype
+på main: lever én sammenhengende vertikal YouTube-funksjon, eller
+bruk allerede etablert skjerming til hele funksjonen er klar.
+Vimeo blir en egen leveranse (1B) som gjenbruker denne modellen.
+
+Automatiser uten nettverksavhengighet i CI. Bruk falsk spilleradapter
+og kontrollerte iframe-/nettverksfixtures for hendelser, feilkoder
+og livssyklus; ikke tolk en slik test som reell YouTube-avspilling.
+Kjør i tillegg manuelle eller nettleserautomatiserte kontroller mot
+den ekte tjenesten. Bruk selv eide/testvideoer eller offentlig
+innbyggbare videoer som det er legitimt å bruke, ikke hemmelige
+lenker i testkoden.
+
+| Område | Akseptanse |
+| --- | --- |
+| Lenker og schema | Alle godkjente formater gir samme ID; avvis forfalskede hosts, markup, ugyldige tider og tvetydige parametre, også ved import/API. Ingen nett ved validering. |
+| Soner og slides | Opprett fra alle relevante menyer; avbryt, endre, angre/gjenta, kopier, splitt, flytt og parker sone uten tap. Forsiden består. Ingen logo/marger/overlegg over full videoslide. |
+| Format og skalering | 16:9 og vertikal video uten forvrengning eller beskjæring. Ingen aktiv iframe under minstekravet; sjekk liten sone, vinduszoom og mobilrotasjon. |
+| Livssyklus | Manuell avspilling, mute, start/slutt der støttet, blokkert autoplay, flere soner, raske slidebytter, modalstenging, fane skjult, utdatert callback og API-timeout. Ingen lyd fra forlatte sider. |
+| Navigasjon | Klikk, spoling, touch, tastaturfokus og spiller-fullskjerm fungerer uten uønsket sidebytte. Man kan alltid gå tilbake/neste/avslutte via Slaids' egne kontroller utenfor iframe. |
+| Feil | Privat, fjernet, nektet innebygging, feil 153, blokkert tredjepart og offline. Tydelig fallback uten å ødelegge dekket. |
+| Deling og sikkerhet | Faktisk YouTube-avspilling i offentlig dekk med no-referrer på siden; verifiser at ingen delingstoken eller private data går til tredjepart. Unngå utvidet app-/miniapp-tilgang. |
+| Statiske flater | Bibliotek, filmstrip, redigering uten aktivering, sandkasse, PDF og agentpreview viser plassholder uten eksterne videoforespørsler. |
+| Persistens | Eksisterende dekk og gamle delingsdata åpnes; video bevares ved reload, duplisering, .slaids roundtrip og snapshots. Ingen nye binærfiler eller asset-referanser. |
+| Agent | Opprett, les og endre begge videotyper over REST og MCP; autorisasjon, revisjonskonflikt, ugyldig input, ingen stille tap av eksisterende soneinnhold, og samme resultat i editor. |
+
+Minimum før levering: relevante nye domenetester, unit-tester for
+spilleradapter og visning, agent/REST/MCP-tester og Playwright
+for editor, deling, presentasjon, PDF og mobil. Kjør typecheck,
+lint, test, build og relevante e2e-suiter. Rapporter hvilke
+nettlesere og faktiske leverandørfunksjoner som er kontrollert.
+Eventuelle gjenstående leverandør- eller personvernbegrensninger
+er eksplisitte avvik, ikke «grønn» verifikasjon. Ikke gjør
+Google Drive- eller Vimeo-avklaringen til en del av denne PR-en.
+
+
+### Etappe 2: avklar Google Drive-video og -bilder
+
+Lag først en liten, avgrenset teknisk prototype, uten å gjøre en uverifisert
+URL-variant eller et bestemt Drive-API til permanent produktkontrakt.
+Undersøk både videoens innebygde forhåndsvisning og faktisk bildehenting via
+dokumenterte muligheter der de finnes. Offisiell dokumentasjon for
+[filhenting](https://developers.google.com/workspace/drive/api/guides/manage-downloads),
+[filmetadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)
+og [resource keys](https://developers.google.com/workspace/drive/api/guides/resource-keys)
+er utgangspunkt, men er ikke bevis for at en bestemt integrasjon fungerer
+uten OAuth eller at den gir en stabil innebyggingsadresse.
+
+Avklar separat for video og bilder:
+
+- Fungerer visning fra en vanlig «Alle med linken»-lenke uten at
+  mottakeren er logget inn i Google, også for lenker som krever resource key?
+  Test med en faktisk annen bruker eller i en ren nettleserøkt.
+- Fungerer det i delte presentasjoner, på desktop og mobil og når
+  tredjeparts informasjonskapsler er blokkert? Hva skjer ved fjernet
+  tilgang, sletting, filoppdatering, nedlastingsbegrensning, store filer
+  eller kvote-/trafikkbegrensning?
+- Video: hvilke formater, avspillingskontroller og livssyklusregler
+  fungerer pålitelig? Kreves Googles egen spiller, eller finnes en
+  dokumentert, egnet måte å hente video for avspilling?
+- Bilde: får nettleseren selve bildet (ikke HTML eller en kortlivet
+  thumbnail-lenke), tilstrekkelig oppløsning og pålitelige dimensjoner?
+  Fungerer det med eksisterende utsnitt, tekstflyt, miniatyrer og
+  nettleserbasert PDF-rasterisering, også med CORS-begrensninger?
+- Er løsningen stabil, sikker og innenfor leverandørens vilkår uten
+  individuell Google-innlogging? Hvis en API-nøkkel eller serverhenting
+  er nødvendig, avklar nøkkelhåndtering, trafikk, kostnad, kvoter,
+  tilgangskontroll og sikkerhet før dette velges. Ikke bygg automatisk en
+  strømmeproxy for video som fallback.
+
+Dokumenter observasjoner, avgrensninger og anbefaling her før
+produksjonsimplementeringen. Dersom Drive-video og Drive-bilder krever
+forskjellige løsninger, velges de uavhengig. En fungerende prototype for
+én medietype skal ikke tolkes som bevis for den andre. Ikke blokker
+YouTube/Vimeo på dette arbeidet.
+
+### Etappe 3: Google Drive i produksjon
+
+Hvis avklaringen gir en tilstrekkelig robust løsning, utvid videodialogen
+med Drive-lenker. Bruk «Alle med linken» som forutsetning for
+uautentisert tilgang i første versjon, ikke som en garanti for at Googles spiller faktisk
+virker; informer om begrensninger og vis bare støttede avspillingsvalg.
+
+For bilder skal «Fra Google Drive» være et alternativ til opplasting.
+Bruk samme bildesoner, kort med tittel og bilde og, når det er teknisk
+forsvarlig, innlinjebilder i tekstfelt. Bevar eksisterende beskjæring,
+utsnitt, bildetekster, størrelse og geometriregler. Et eksternt bilde er
+en referanse, ikke en lokalt lagret fil som asset-opprydding, deduplisering
+eller bildeoptimalisering skal forsøke å slette eller omskrive. Håndter
+alle eksisterende bildereferanseveier konsekvent. Bruk eksisterende
+rendering og persisteringsmodell der det er mulig, men velg endelig
+referanseformat først etter avklaringen. Oppdater § 26, § 33.1 og relevante
+agentkontrakter ved implementering.
+
+Vurder en enkel «Kontroller eksterne medier»-handling for hele dekket
+før et foredrag. Den skal skille bekreftet tilgjengelighet, bekreftet
+feil og ukjent/ikke kontrollerbar status; ikke love en sikker
+tilgjengelighetskontroll for leverandører som ikke tilbyr det.
+
+Hver produksjonsetappe skal inkludere nødvendige endringer i REST/MCP
+for de funksjonene som introduseres, og rapportere om den installerte
+Slaids Dev MCP-pluginen må oppdateres. Personlig Google Drive-integrasjon
+med Google Picker og begrenset filtilgang kan vurderes senere som en
+egen oppgave.
+
 ---
 
 ## 27\. Intern clipboard
