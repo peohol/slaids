@@ -4398,14 +4398,18 @@ Slik er grensene håndhevet:
 
 **Eksplisitte avvik og begrensninger:**
 
-- **Ekte YouTube-avspilling er ikke verifisert.** Fra skymiljøet der dette
-  ble bygget, svarer YouTube med «This content isn't available»
-  (feil 150) på alle videoer, også i en vanlig innbygging uten Slaids.
-  Det er YouTubes robotvern for datasenter-adresser. Det ble ikke forsøkt
-  omgått. Første ekte kontroll må gjøres i en vanlig nettleser mot
-  produksjons- eller forhåndsvisningsverten, med en offentlig video som
-  tillater innebygging. Det gjelder også mute, start/slutt, blokkert
-  autoplay og fullskjerm.
+- **Ekte YouTube-avspilling er ikke verifisert før sammenslåing.** Fra
+  skymiljøet der dette ble bygget, svarer YouTube med «This content isn't
+  available» (feil 150) på alle videoer, også i en vanlig innbygging uten
+  Slaids. Det er YouTubes robotvern for datasenter-adresser. Det ble ikke
+  forsøkt omgått. En egen testvert for forhåndsvisningen
+  (`video-test.slaids.no`) ble prøvd 1.12.2026, men Vercels
+  innloggingsvern på forhåndsvisninger nekter å vises i en ramme fra en
+  annen adresse, så den kunne ikke brukes. Peder valgte uttrykkelig å ta
+  første ekte kontroll på slaids.no etter sammenslåing, i en vanlig
+  nettleser med en offentlig video som tillater innebygging: «Spill av»,
+  mute, start/slutt, blokkert autoplay, fullskjerm, sidebytte og en liten
+  skjerm. Feiler den, er en rettelse eller tilbakerulling neste steg.
 - **Sluttid håndheves av YouTube, ikke av Slaids.** Seeren kan spole forbi
   den med YouTubes kontroller, og dialogen sier det.
 - **Avspilling i produksjon:** domenet `video.slaids.no` er lagt til i
@@ -4434,6 +4438,26 @@ Slik er grensene håndhevet:
 - Statiske plassholdere (filmstripe, bibliotek, PDF) måler ingenting.
 - Feil 150 forklares uten å skylde på videoeieren, fordi YouTube gir den
   samme koden når den selv stopper avspillingen.
+
+**Rettet etter andre gjennomgang (1.12.2026):**
+
+- Hva «Spill av» laster, står synlig før seeren har valgt det, også på små
+  skjermer: i sonen når den har plass, ellers i linja under sliden – ikke
+  bare som verktøytips.
+- En pause eller skjult fane før kanalen til verten er koblet opp, gjelder
+  lastekommandoen: videoen lastes uten å starte, og starter ikke når fanen
+  vises igjen.
+- Én regel for å gjøre en sone om til video, i velgeren, `inspect_slide`
+  (`availableContentKinds`), `set_zone_video` og `setContentKind`: bare en
+  tom sone (eller en som alt er video) kan bli video. Et tomt kort, en tom
+  bildesone og negativt rom tømmes uttrykkelig først; ingenting forsvinner
+  stille.
+- Videolinja under sliden er høyst to rader og ruller resten, etiketter
+  kortes av, og forrige/neste/avslutt står alltid først og på skjermen.
+- Automatisk start venter til alle merkede videoer foran i sidens
+  rekkefølge er målt (størrelse og synlighet). «Ikke målt ennå» skilles
+  fra «kvalifiserer ikke», så en senere video aldri tar plassen fordi en
+  tidligere svarte sent.
 
 ### Etappe 2: avklar Google Drive-video og -bilder
 
