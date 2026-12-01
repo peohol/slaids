@@ -52,7 +52,7 @@ const linkSchema = z
   .describe(
     'En vanlig delelenke til én video hos YouTube eller Vimeo; leverandøren finnes ut fra lenken. ' +
       'YouTube: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/…, youtube.com/live/… eller youtube.com/embed/…; et startpunkt (t= eller start=) og sluttpunkt (end=) i lenken brukes når tiden ikke er oppgitt uttrykkelig. ' +
-      'Vimeo: vimeo.com/ID, vimeo.com/ID/NØKKEL for en unotert video, vimeo.com/channels/…/ID, vimeo.com/groups/…/videos/ID, vimeo.com/showcase/…/video/ID eller player.vimeo.com/video/ID?h=NØKKEL; delingsnøkkelen til en unotert video beholdes, og et startpunkt (#t=) brukes som for YouTube. ' +
+      'Vimeo: vimeo.com/ID, vimeo.com/ID/NØKKEL for en unotert video, vimeo.com/channels/…/ID, vimeo.com/groups/…/videos/ID, vimeo.com/showcase/…/video/ID eller player.vimeo.com/video/ID?h=NØKKEL; delingsnøkkelen til en unotert video beholdes og lagres i presentasjonen, slik at alle som får presentasjonen kan lese den. Start og slutt leses fra fragmentet slik Vimeo deler dem (#t=1m30s, og for et utsnitt #t=1m30s&end=3m10s&share=copy). ' +
       'Spillelister, kanaler, profiler, søk, direktesendinger og innebyggingskode avvises med INVALID_VIDEO.',
   )
 

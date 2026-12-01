@@ -12,15 +12,15 @@
 import { expect, test, type Page } from './fixtures'
 import { createPresentation, stage, waitForSaved } from './helpers'
 import { openPanel } from './compactHelpers'
-import { VIDEO_IDS, serveVideoHost } from './videoHost'
+import { VIDEO_IDS, VIMEO_IDS, serveVideoHost } from './videoHost'
 import { externalPlayerNoteText } from '../src/ui/video/VideoSurface'
 
 const EXTERNAL_PLAYER_NOTE = externalPlayerNoteText(['youtube'], false)
 
-async function fillVideoDialog(page: Page, label: string): Promise<void> {
+async function fillVideoDialog(page: Page, label: string, link = `https://youtu.be/${VIDEO_IDS.playable}`): Promise<void> {
   const dialog = page.getByTestId('video-dialog')
   await expect(dialog).toBeVisible()
-  await dialog.getByTestId('video-link-input').fill(`https://youtu.be/${VIDEO_IDS.playable}`)
+  await dialog.getByTestId('video-link-input').fill(link)
   await dialog.getByTestId('video-label-input').fill(label)
   await dialog.getByTestId('video-submit').click()
   await expect(dialog).toBeHidden()
@@ -45,11 +45,12 @@ test('videoslide og videosone spilles uten å miste veien videre', async ({ page
   await fillVideoDialog(page, 'Sonen')
   await expect(stage(page).getByTestId('video-placeholder')).toContainText('Sonen')
 
-  // En videoslide etter den, fra slidepanelet.
+  // En videoslide etter den, fra slidepanelet – en unotert Vimeo-video, så
+  // begge leverandørene prøves på den lille skjermen.
   await openPanel(page, 'slides')
   await page.getByTestId('add-page-menu').click()
   await page.getByTestId('add-video').click()
-  await fillVideoDialog(page, 'Hele siden')
+  await fillVideoDialog(page, 'Hele siden', `https://vimeo.com/${VIMEO_IDS.playable}/${VIMEO_IDS.hash}`)
   await waitForSaved(page)
 
   await openPanel(page, 'slides')
@@ -91,12 +92,17 @@ test('videoslide og videosone spilles uten å miste veien videre', async ({ page
     await expectRoomyPlayer(page)
   }
 
-  // Videosliden: neste-knappen virker også mens en spiller er på siden.
+  // Videosliden (Vimeo): seerens valg for YouTube gjelder ikke her, så den
+  // venter på sitt eget trykk. Neste-knappen virker også mens en spiller er på siden.
   await page.getByTestId('present-next').click()
   await expect(view.getByTestId('video-page')).toBeVisible()
   await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(view.getByTestId('video-page')).toContainText(externalPlayerNoteText(['vimeo'], false))
   await view.getByTestId('video-page').getByTestId('video-play').click()
   await expectRoomyPlayer(page)
+  await expect(
+    page.frameLocator('[data-testid="video-player-frame"]').frameLocator('[data-fake-vimeo-frame]').locator('body'),
+  ).toContainText('Falsk Vimeo-spiller')
   await expect(controls).toHaveAttribute('data-visible', '')
 
   await page.getByTestId('present-exit').click()

@@ -285,6 +285,11 @@ export function videoWatchUrl(media: VideoMedia): string {
   return withRules(media.source, (rules, source) => rules.watchUrl(source, media.playback.startSeconds))
 }
 
+/** Om referansen har en egen tilgangsnøkkel som lagres og deles med presentasjonen. */
+export function videoHasAccessKey(source: VideoReference): boolean {
+  return withRules(source, (rules, each) => rules.hasAccessKey(each))
+}
+
 /** Den normaliserte lenken til selve videoen, uten tider – det dialogen viser ved endring. */
 export function videoSourceUrl(source: VideoReference): string {
   return withRules(source, (rules, each) => rules.sourceUrl(each))

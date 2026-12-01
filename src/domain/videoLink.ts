@@ -48,6 +48,12 @@ export interface VideoProviderRules<P extends VideoProvider> {
   isValid(source: SourceOf<P>): boolean
   /** En kopi med bare feltene referansen har, så ukjente felt aldri lagres. */
   copy(source: SourceOf<P>): SourceOf<P>
+  /**
+   * Om referansen har en egen tilgangsnøkkel fra lenken (Vimeos «h» for en
+   * unotert video). Nøkkelen lagres og følger med til alle som får
+   * presentasjonen, så forfatteren må få vite det.
+   */
+  hasAccessKey(source: SourceOf<P>): boolean
   /** Den normaliserte lenken til videoen hos leverandøren, uten tider. */
   sourceUrl(source: SourceOf<P>): string
   /** Den samme lenken, med starttiden når den er satt. */
@@ -72,6 +78,11 @@ export function checkedSeconds(value: number): number | null {
   return isVideoSeconds(value) ? value : null
 }
 
+/** Et tidspunkt skrevet som bare hele sekunder (`90`), eller `null`. */
+export function parsePlainSeconds(value: string): number | null {
+  return /^\d{1,9}$/.test(value) ? checkedSeconds(Number(value)) : null
+}
+
 /**
  * Et tidspunkt fra en lenke: `90`, `90s`, `1m30s` eller `1h2m3s`.
  *
@@ -87,22 +98,56 @@ export function parseLinkSeconds(value: string): number | null {
   return checkedSeconds(Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds))
 }
 
+/** Hvordan en tid omtales i en avvisning. */
+const TIME_WORDS = {
+  start: { name: 'Starttiden', plural: 'starttider' },
+  end: { name: 'Sluttiden', plural: 'sluttider' },
+} as const
+
 /**
- * Starttiden fra alle stedene lenken kan oppgi den. Står den flere steder, må
- * alle si det samme. `undefined` når lenken ikke sier noe.
+ * Én tid fra alle stedene lenken kan oppgi den. Står den flere steder, må alle
+ * si det samme. `undefined` når lenken ikke sier noe. `example` viser formen
+ * leverandøren bruker; `parse` er formene den godtar.
  */
-export function singleStartTime(texts: readonly string[], example: string): Result<number | undefined> {
-  const starts = texts.map(parseLinkSeconds)
-  if (starts.some((value) => value === null)) {
-    return invalidVideo(`Starttiden i lenken er ugyldig. Bruk hele sekunder, for eksempel ${example}.`)
+export function singleLinkTime(
+  texts: readonly string[],
+  kind: keyof typeof TIME_WORDS,
+  example: string,
+  parse: (text: string) => number | null = parseLinkSeconds,
+): Result<number | undefined> {
+  const words = TIME_WORDS[kind]
+  const values = texts.map(parse)
+  if (values.some((value) => value === null)) {
+    return invalidVideo(`${words.name} i lenken er ugyldig. Bruk hele sekunder, for eksempel ${example}.`)
   }
-  if (new Set(starts).size > 1) return invalidVideo('Lenken oppgir flere forskjellige starttider.')
-  return ok(starts[0] ?? undefined)
+  if (new Set(values).size > 1) return invalidVideo(`Lenken oppgir flere forskjellige ${words.plural}.`)
+  return ok(values[0] ?? undefined)
 }
 
-/** Verdien av `#t=` i et fragment, eller `undefined` når fragmentet ikke er en tid. */
-export function hashTime(hash: string): string | undefined {
-  return /^#t=([^&]*)$/.exec(hash)?.[1]
+/** Start og slutt som lenken oppga dem, når slutten kommer etter starten. */
+export function linkTimes(start: number | undefined, end: number | undefined): Result<ParsedVideoLink['times']> {
+  const times: ParsedVideoLink['times'] = {}
+  if (start !== undefined) times.startSeconds = start
+  if (end !== undefined) times.endSeconds = end
+  return timeOrderRefusal(start ?? 0, end ?? null) ?? ok(times)
+}
+
+/**
+ * Parametrene i et fragment som `#t=1m42s&share=copy`, med alle verdier per
+ * navn som i `queryParams`. Et fragment som ikke har formen `navn=verdi`, gir
+ * ingen parametre.
+ */
+export function fragmentParams(hash: string): Map<string, string[]> {
+  const params = new Map<string, string[]>()
+  const text = hash.replace(/^#/, '')
+  if (!text.includes('=')) return params
+  for (const [key, value] of new URLSearchParams(text)) params.set(key, [...(params.get(key) ?? []), value])
+  return params
+}
+
+/** Alle verdiene til `name`, først fra spørringen og så fra fragmentet. */
+export function paramValues(name: string, ...sources: Map<string, string[]>[]): string[] {
+  return sources.flatMap((params) => params.get(name) ?? [])
 }
 
 export function timeOrderRefusal(start: number, end: number | null): Refusal | null {

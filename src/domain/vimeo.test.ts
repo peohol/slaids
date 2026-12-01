@@ -9,7 +9,8 @@
 
 import { describe, expect, it } from 'vitest'
 import { createPresentation, createVideoSlide } from './presentation'
-import { validatePresentation } from './schema'
+import { migratePresentation } from './migrations'
+import { CURRENT_SCHEMA_VERSION, validatePresentation } from './schema'
 import type { VideoMedia, VideoReference } from './types'
 import {
   defaultVideoLabel,
@@ -81,6 +82,33 @@ describe('Vimeo-lenker', () => {
     expect(parsed(`https://player.vimeo.com/video/${ID}?h=${HASH}#t=1h2m3s`).times).toEqual({ startSeconds: 3723 })
     expect(parsed(`https://vimeo.com/${ID}?t=30#t=30s`).times).toEqual({ startSeconds: 30 })
     expect(parsed(`https://vimeo.com/${ID}`).times).toEqual({})
+  })
+
+  it('leser tidene fra Vimeos egne delingslenker, med flere parametre i fragmentet', () => {
+    // Formene fra «Del» og fra delt utsnitt (help.vimeo.com, «How to share a segment of a video»).
+    expect(parsed(`https://vimeo.com/${ID}#t=1m42s&share=copy`).times).toEqual({ startSeconds: 102 })
+    expect(parsed(`https://vimeo.com/${ID}?share=copy#t=1m42s`).times).toEqual({ startSeconds: 102 })
+    expect(parsed(`https://vimeo.com/${ID}/${HASH}#t=1m30s&end=3m10s&share=copy`)).toEqual({
+      source: { provider: 'vimeo', videoId: ID, hash: HASH },
+      times: { startSeconds: 90, endSeconds: 190 },
+    })
+    expect(parsed(`https://vimeo.com/${ID}#share=copy&end=60`).times).toEqual({ endSeconds: 60 })
+    expect(parsed(`https://vimeo.com/${ID}#share=copy`).times).toEqual({})
+    // Den samme tiden i spørringen og i fragmentet er greit.
+    expect(parsed(`https://vimeo.com/${ID}?end=190#t=90&end=3m10s`).times).toEqual({ startSeconds: 90, endSeconds: 190 })
+  })
+
+  it.each([
+    [`https://vimeo.com/${ID}#t=90&t=100&share=copy`, 'flere forskjellige starttider'],
+    [`https://vimeo.com/${ID}?t=30#t=90&share=copy`, 'flere forskjellige starttider'],
+    [`https://vimeo.com/${ID}#t=90&end=100&end=110`, 'flere forskjellige sluttider'],
+    [`https://vimeo.com/${ID}?end=100#end=110`, 'flere forskjellige sluttider'],
+    [`https://vimeo.com/${ID}#t=1m30s&end=1m&share=copy`, 'etter starttiden'],
+    [`https://vimeo.com/${ID}#t=90&end=90`, 'etter starttiden'],
+    [`https://vimeo.com/${ID}#t=90&end=slutt`, 'Sluttiden'],
+    [`https://vimeo.com/${ID}#t=1.5&share=copy`, 'Starttiden'],
+  ])('avviser tider i en delingslenke som ikke kan stemme: %s', (link, fragment) => {
+    expect(refused(link)).toContain(fragment)
   })
 
   it.each([
@@ -177,5 +205,23 @@ describe('Vimeo-adresser og lagret referanse', () => {
     expect(result.value?.slides[2]).toEqual(withVideo.slides[2])
     raw.slides[2].video.source.hash = 'ikke-hex'
     expect(validatePresentation(raw).ok).toBe(false)
+  })
+})
+
+describe('dokumentversjonen for Vimeo', () => {
+  it('v21 bærer Vimeo: et v20-dekk løftes uten å endre form, og en eldre Slaids avviser på versjonen', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(21)
+    const deck = createPresentation({ title: 'YouTube fra før' })
+    const youtube = media({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 5 })
+    const stored = JSON.parse(JSON.stringify({ ...deck, schemaVersion: 20, slides: [...deck.slides, createVideoSlide(youtube)] }))
+    const migrated = migratePresentation(stored)
+    if (!migrated.ok) throw new Error(migrated.error.message)
+    expect(migrated.value).toEqual({ ...stored, schemaVersion: 21 })
+
+    // Slik en v20-klient møter et dekk lagret med Vimeo: en tydelig melding om
+    // nyere format, ikke en feil i valideringen av videoen.
+    const newer = migratePresentation({ ...stored, schemaVersion: CURRENT_SCHEMA_VERSION + 1 })
+    expect(newer.ok).toBe(false)
+    if (!newer.ok) expect(newer.error.message).toContain('nyere format')
   })
 })

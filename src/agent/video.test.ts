@@ -668,6 +668,23 @@ describe('Vimeo gjennom de samme operasjonene', () => {
     expect(zone).toMatchObject({ contentKind: 'video', video: written.video })
   })
 
+  it('add_video_slide leser start og slutt fra en delt Vimeo-utsnittslenke, og avviser motstridende tider', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const view = await agentOperation<VideoSlideView>(context, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: `https://vimeo.com/${VIMEO_ID}#t=1m30s&end=3m10s&share=copy`,
+    })
+    expect(view.video).toMatchObject({ provider: 'vimeo', startSeconds: 90, endSeconds: 190 })
+    for (const link of [
+      `https://vimeo.com/${VIMEO_ID}#t=3m&end=1m&share=copy`,
+      `https://vimeo.com/${VIMEO_ID}?t=10#t=20&share=copy`,
+    ]) {
+      const refused = await agentRefusal(context, 'add_video_slide', { presentationId: deck.presentationId, link })
+      expect(refused.code, link).toBe('INVALID_VIDEO')
+    }
+  })
+
   it('avviser Vimeo-lenker som ikke er én video, uten å skrive noe', async () => {
     const context = testAgentContext()
     const deck = await newAgentDeck(context)

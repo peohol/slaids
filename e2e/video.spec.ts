@@ -409,6 +409,9 @@ test.describe('Vimeo', () => {
     await expect(dialog.getByTestId('video-link-error')).toHaveCount(0)
     await expect(dialog.getByTestId('video-start-input')).toHaveValue('0:30')
     await expect(dialog.getByTestId('video-label-input')).toHaveAttribute('placeholder', 'Vimeo-video')
+    // En unotert video: forfatteren får vite at nøkkelen følger med presentasjonen.
+    await expect(dialog.getByTestId('video-access-key-note')).toContainText('Delingsnøkkelen i lenken lagres i presentasjonen')
+    await expect(dialog).toContainText('«Spill av» på en video fra Vimeo')
     await dialog.getByTestId('video-end-input').fill('1:30')
     await expect(dialog).toContainText('også om seeren spoler forbi den')
     await dialog.getByTestId('video-muted-input').check()
@@ -427,7 +430,7 @@ test.describe('Vimeo', () => {
     await expect(dialog.getByTestId('video-link-input')).toHaveValue(`https://vimeo.com/${VIMEO_IDS.playable}/${VIMEO_IDS.hash}`)
     await dialog.getByRole('button', { name: 'Avbryt' }).click()
 
-    await addVideoSlide(page, link(VIDEO_IDS.playable), { label: 'YouTube etterpå' })
+    await addVideoSlide(page, link(VIDEO_IDS.playable), { label: 'YouTube etterpå', autoplay: true })
     await addVideoSlide(page, vimeo(VIMEO_IDS.embedDenied), { label: 'Sperret' })
     await waitForSaved(page)
     noYouTubeContact(traffic)
@@ -453,16 +456,24 @@ test.describe('Vimeo', () => {
       muted: true,
       start_time: 30,
     })
-    // Bare Vimeos SDK er hentet, fra vertens origin og uten noe mer enn den som avsender.
+    // SDK-ens vei: skriptet, oppslaget i oEmbed og spillerens egen ramme – med
+    // nøkkelen, under vertens CSP og med bare vertens origin som avsender.
+    await expect(player.frameLocator('[data-fake-vimeo-frame]').locator('body')).toContainText('Falsk Vimeo-spiller')
     expect(traffic.youtube).toEqual([])
-    expect(traffic.vimeo.map((request) => request.url())).toEqual(['https://player.vimeo.com/api/player.js'])
-    expect(traffic.vimeo[0].headers()['referer']).toBe(`${VIDEO_PLAYER_E2E_ORIGIN}/`)
+    const unlisted = encodeURIComponent(`https://player.vimeo.com/video/${VIMEO_IDS.playable}?h=${VIMEO_IDS.hash}`)
+    expect(traffic.vimeo.map((request) => request.url())).toEqual([
+      'https://player.vimeo.com/api/player.js',
+      `https://vimeo.com/api/oembed.json?url=${unlisted}&dnt=1`,
+      `https://player.vimeo.com/video/${VIMEO_IDS.playable}?h=${VIMEO_IDS.hash}&dnt=1`,
+    ])
+    for (const request of traffic.vimeo) expect(request.headers()['referer']).toBe(`${VIDEO_PLAYER_E2E_ORIGIN}/`)
     expect(traffic.hostPages.map((request) => request.headers()['referer'] ?? null)).toEqual([null])
 
-    // Neste side er YouTube: tillatelsen for Vimeo gjelder ikke der.
+    // Neste side er YouTube, satt til å starte selv: tillatelsen for Vimeo gjelder ikke der.
     await page.getByTestId('present-next').click()
+    await expect(view.getByTestId('video-placeholder')).toBeVisible()
     await expect(view.locator('iframe')).toHaveCount(0)
-    await expect(view.getByTestId('video-placeholder')).toContainText(EXTERNAL_PLAYER_NOTE)
+    await expect(view.getByTestId('video-placeholder')).toContainText(externalPlayerNoteText(['youtube'], true))
     await expect(view.getByTestId('video-open-source')).toContainText('Åpne i YouTube')
     expect(traffic.youtube).toEqual([])
 
@@ -478,6 +489,8 @@ test.describe('Vimeo', () => {
 
     await page.getByTestId('present-exit').click()
     await expect(view).toBeHidden()
-    expect(guard.errors).toEqual([])
+    // Nettleseren logger selv oEmbed-svaret 403 for videoen som ikke kan bygges
+    // inn, slik den ville gjort mot ekte Vimeo. Ingenting annet.
+    expect(guard.errors).toEqual(['console: Failed to load resource: the server responded with a status of 403 (Forbidden)'])
   })
 })

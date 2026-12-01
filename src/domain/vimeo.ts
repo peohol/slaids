@@ -12,8 +12,8 @@
  *
  * Delingsnøkkelen til en unotert video (Vimeos «h», i stien eller som `h=`)
  * beholdes: uten den kan videoen ikke spilles utenfor Vimeo. Står den to
- * steder, må de være like. Starttid leses fra `#t=` (`#t=90`, `#t=1m30s`),
- * slik Vimeo deler den. Vimeos lenker har ingen sluttid.
+ * steder, må de være like. Start og slutt leses fra fragmentet slik Vimeo
+ * deler dem (`#t=1m30s`, og for et utsnitt `#t=1m30s&end=3m10s`).
  *
  * Avviser profiler, kanaler og samlinger uten én video, direktesendinger
  * (`event/…`), gjennomgangslenker (`…/review/…`), ekstra stisegmenter og
@@ -22,10 +22,12 @@
 
 import { ok, type Result } from './result'
 import {
-  hashTime,
+  fragmentParams,
   invalidVideo,
+  linkTimes,
+  paramValues,
   queryParams,
-  singleStartTime,
+  singleLinkTime,
   type ParsedVideoLink,
   type SourceOf,
   type VideoProviderRules,
@@ -93,14 +95,20 @@ function hashFrom(pathHash: string | undefined, params: Map<string, string[]>): 
   return ok(hashes[0])
 }
 
-/** Starttiden fra `#t=` – og fra en `t` i spørringen, som noen kopierer den som. */
+/**
+ * Start og slutt slik Vimeo deler dem: i fragmentet, som `#t=1m42s&share=copy`
+ * og for et utsnitt `#t=1m30s&end=3m10s&share=copy` (help.vimeo.com, «How to
+ * share a segment of a video»). De samme navnene godtas i spørringen, der noen
+ * kopierer dem. Står en tid begge steder, må de være like. Andre parametre i
+ * fragmentet, som `share`, betyr ingenting for avspillingen og ignoreres.
+ */
 function timesFrom(params: Map<string, string[]>, hash: string): Result<ParsedVideoLink['times']> {
-  const texts = [...(params.get('t') ?? [])]
-  const fromHash = hashTime(hash)
-  if (fromHash !== undefined) texts.push(fromHash)
-  const start = singleStartTime(texts, '#t=90 eller #t=1m30s')
+  const fragment = fragmentParams(hash)
+  const start = singleLinkTime(paramValues('t', params, fragment), 'start', '#t=90 eller #t=1m30s')
   if (!start.ok) return start
-  return ok(start.value !== undefined ? { startSeconds: start.value } : {})
+  const end = singleLinkTime(paramValues('end', params, fragment), 'end', '#end=3m10s')
+  if (!end.ok) return end
+  return linkTimes(start.value, end.value)
 }
 
 /** Adressen til videoen hos Vimeo, med nøkkelen i stien når videoen er unotert. */
@@ -157,6 +165,8 @@ export const vimeoRules: VideoProviderRules<'vimeo'> = {
     videoId: source.videoId,
     ...(source.hash !== undefined ? { hash: source.hash } : {}),
   }),
+
+  hasAccessKey: (source) => source.hash !== undefined,
 
   sourceUrl: (source) => vimeoPageUrl(source).toString(),
 

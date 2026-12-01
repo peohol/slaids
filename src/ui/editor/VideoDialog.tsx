@@ -30,6 +30,7 @@ import {
   parseVideoLink,
   providerList,
   sameVideoSource,
+  videoHasAccessKey,
   videoLabelRefusal,
   videoMedia,
   videoSourceKey,
@@ -43,18 +44,35 @@ import { VideoPlaybackProvider } from '../video/VideoPlayback'
 import { VideoSurface } from '../video/VideoSurface'
 import { useTypedSubstitution } from './useTypedSubstitution'
 
-export const VIDEO_AUTOPLAY_NOTE =
-  'Videoen starter av seg selv i presentasjonen bare når seeren allerede har trykket «Spill av» på en video tidligere i samme visning, og bare for den første slike videoen på hver side.'
+/**
+ * Når «Start automatisk» virker. Seerens «Spill av» gjelder bare leverandøren
+ * den ble gitt for, så teksten nevner den når lenken er kjent.
+ */
+export function videoAutoplayNote(provider: VideoProvider | null): string {
+  const from = provider ? ` fra ${VIDEO_PROVIDER_LABELS[provider]}` : ' fra samme leverandør'
+  return `Videoen starter av seg selv i presentasjonen bare når seeren allerede har trykket «Spill av» på en video${from} tidligere i samme visning, og bare for den første slike videoen på hver side.`
+}
 
 /**
  * Hva sluttiden betyr hos denne leverandøren. YouTube stopper selv ved
- * sluttiden, men lar seeren spole forbi den; hos Vimeo stopper Slaids'
- * avspillingsvert videoen hver gang avspillingen når sluttiden.
+ * sluttiden, men lar seeren spole forbi den. Hos Vimeo pauser Slaids'
+ * avspillingsvert videoen når spilleren melder at den har nådd sluttiden; det
+ * skjer omtrent fire ganger i sekundet, så stoppet er omtrentlig.
  */
 export function videoEndNote(provider: VideoProvider): string {
   return provider === 'youtube'
     ? 'Avspillingen stopper ved sluttiden, men seeren kan spole forbi den med YouTubes egne kontroller.'
-    : `Avspillingen stopper ved sluttiden, også om seeren spoler forbi den med ${VIDEO_PROVIDER_LABELS[provider]}s egne kontroller.`
+    : `Slaids stopper avspillingen ved sluttiden, med noen tideler sekund slingring, også om seeren spoler forbi den med ${VIDEO_PROVIDER_LABELS[provider]}s egne kontroller.`
+}
+
+/**
+ * Hva som deles når videoen har en egen tilgangsnøkkel (en unotert Vimeo-video).
+ * Nøkkelen må følge med for at seerne skal kunne spille videoen, så den
+ * lagres i presentasjonen og kan leses av alle som får den.
+ */
+export function videoAccessKeyNote(provider: VideoProvider): string {
+  const name = VIDEO_PROVIDER_LABELS[provider]
+  return `Dette er en unotert ${name}-video. Delingsnøkkelen i lenken lagres i presentasjonen, så seerne kan spille den av. Alle som får presentasjonen – via en delingslenke eller som eksportert fil – kan derfor finne lenken og åpne videoen hos ${name}, også etter at delingslenken i Slaids er slått av.`
 }
 
 /**
@@ -344,6 +362,11 @@ function VideoForm({
           />
         ))}
       </div>
+      {checked.video && videoHasAccessKey(checked.video.source) && (
+        <p className="hint" data-testid="video-access-key-note">
+          {videoAccessKeyNote(checked.video.source.provider)}
+        </p>
+      )}
       {draft.end.trim() !== '' && <p className="hint">{videoEndNote(provider ?? 'youtube')}</p>}
       <label className="user-settings-option">
         <input
@@ -363,7 +386,7 @@ function VideoForm({
         />
         Start automatisk
       </label>
-      <p className="hint">{VIDEO_AUTOPLAY_NOTE}</p>
+      <p className="hint">{videoAutoplayNote(provider)}</p>
 
       <div className="field">
         <span className="field__label">Forhåndsvisning</span>

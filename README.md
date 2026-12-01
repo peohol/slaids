@@ -1778,6 +1778,9 @@ i Vercel eller Supabase. Det som er nytt i katalogen:
 - en video som leses (`get_presentation`, `inspect_slide` og svarene fra
   videoverktøyene) kan ha `provider: "vimeo"`, og `link` er da en
   `vimeo.com`-lenke – med delingsnøkkelen for en unotert video.
+- beskrivelsen av `link` sier at start og slutt leses fra Vimeos fragment
+  (`#t=1m30s&end=3m10s&share=copy`), og at delingsnøkkelen til en unotert video
+  lagres i presentasjonen og kan leses av alle som får den.
 
 Serveren bygger katalogen selv, så en Vimeo-lenke virker så snart koden er ute,
 også for en klient som har en eldre kopi av verktøylisten. Men ChatGPT viser

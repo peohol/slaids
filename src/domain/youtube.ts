@@ -11,12 +11,13 @@
 
 import { ok, type Result } from './result'
 import {
-  checkedSeconds,
-  hashTime,
+  fragmentParams,
   invalidVideo,
+  linkTimes,
+  paramValues,
+  parsePlainSeconds,
   queryParams,
-  singleStartTime,
-  timeOrderRefusal,
+  singleLinkTime,
   type ParsedVideoLink,
   type VideoProviderRules,
 } from './videoLink'
@@ -64,24 +65,16 @@ function idFromPath(host: string, segments: string[]): string | null | undefined
  * sekunder.
  */
 function timesFrom(params: Map<string, string[]>, hash: string): Result<ParsedVideoLink['times']> {
-  const startTexts = [...(params.get('t') ?? []), ...(params.get('start') ?? [])]
-  const fromHash = hashTime(hash)
-  if (fromHash !== undefined) startTexts.push(fromHash)
-  const start = singleStartTime(startTexts, 't=90 eller t=1m30s')
-  if (!start.ok) return start
-
-  const ends = (params.get('end') ?? []).map((value) =>
-    /^\d{1,9}$/.test(value) ? checkedSeconds(Number(value)) : null,
+  const fragment = fragmentParams(hash)
+  const start = singleLinkTime(
+    [...paramValues('t', params), ...paramValues('start', params), ...paramValues('t', fragment)],
+    'start',
+    't=90 eller t=1m30s',
   )
-  if (ends.some((value) => value === null)) {
-    return invalidVideo('Sluttiden i lenken er ugyldig. Den må være hele sekunder.')
-  }
-  if (new Set(ends).size > 1) return invalidVideo('Lenken oppgir flere forskjellige sluttider.')
-
-  const times: ParsedVideoLink['times'] = {}
-  if (start.value !== undefined) times.startSeconds = start.value
-  if (ends[0] !== undefined && ends[0] !== null) times.endSeconds = ends[0]
-  return timeOrderRefusal(times.startSeconds ?? 0, times.endSeconds ?? null) ?? ok(times)
+  if (!start.ok) return start
+  const end = singleLinkTime(paramValues('end', params), 'end', 'end=90', parsePlainSeconds)
+  if (!end.ok) return end
+  return linkTimes(start.value, end.value)
 }
 
 export const youtubeRules: VideoProviderRules<'youtube'> = {
@@ -122,6 +115,8 @@ export const youtubeRules: VideoProviderRules<'youtube'> = {
   isValid: (source) => isYouTubeVideoId(source.videoId),
 
   copy: (source) => ({ provider: 'youtube', videoId: source.videoId }),
+
+  hasAccessKey: () => false,
 
   sourceUrl(source) {
     const url = new URL('https://www.youtube.com/watch')

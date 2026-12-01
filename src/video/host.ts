@@ -29,8 +29,8 @@
  *   opprettet med videoens adresse (med `h` for en unotert video) og
  *   innebyggingsvalgene `dnt`, `playsinline`, `muted` og `start_time`;
  *   metodene `ready`, `play`, `pause`, `setCurrentTime` og `destroy`, og
- *   hendelsene `playing`, `pause`, `ended`, `bufferstart`, `play`, `seeked` og
- *   `timeupdate`.
+ *   hendelsene `playing`, `pause`, `ended`, `bufferstart`, `play`, `seeked`,
+ *   `timeupdate` og `error`.
  * Ingen udokumenterte parametre, og ingenting som skjuler reklame eller
  * leverandørens egne kontroller.
  */
@@ -90,6 +90,7 @@ export interface VimeoPlayer {
   pause(): Promise<void>
   setCurrentTime(seconds: number): Promise<number>
   destroy(): Promise<void>
+  /** `data` er `{ seconds }` for tidshendelser og `{ name, message, method? }` for `error`. */
   on(event: string, callback: (data: { seconds?: number } | undefined) => void): void
 }
 
@@ -194,17 +195,91 @@ const youtubeAdapter: PlayerAdapter<YouTubeNamespace> = {
   },
 }
 
-/** Hvorfor Vimeos spiller ikke kunne lastes, ut fra feilen SDK-en gir. */
+/** Navnet og teksten i en feil fra Vimeos SDK: et `Error`, eller dataene i hendelsen `error`. */
+function errorParts(error: unknown): { name: string; message: string } {
+  if (typeof error !== 'object' || error === null) return { name: '', message: '' }
+  const { name, message } = error as { name?: unknown; message?: unknown }
+  return { name: typeof name === 'string' ? name : '', message: typeof message === 'string' ? message : '' }
+}
+
+/** Hvorfor Vimeos spiller ikke kan spille, ut fra feilen SDK-en gir. */
 export function vimeoErrorReason(error: unknown): PlayerErrorReason {
-  const name = error instanceof Error ? error.name : ''
-  const message = error instanceof Error ? error.message : ''
+  const { name, message } = errorParts(error)
   if (name === 'PasswordError') return 'password'
   if (name === 'PrivacyError' || /not embeddable/i.test(message)) return 'embed-blocked'
   if (/not found/i.test(message)) return 'not-found'
   return 'unknown'
 }
 
+/**
+ * Feil fra `play()` som ikke er feil ved videoen: en avspilling som ble avbrutt
+ * av en pause eller en ny lasting. Nettleserens blokkering av programstyrt
+ * start (`NotAllowedError`) behandles for seg.
+ */
+const INTERRUPTED_PLAY_ERRORS = new Set(['AbortError'])
+
 const ignore = (): void => {}
+
+/**
+ * Hvor Vimeo-spilleren står i forhold til sluttiden:
+ * - `playing`: før sluttiden, eller ingen stopp i gang;
+ * - `stopping`: sluttiden er nådd, og pausen er bedt om, men ikke bekreftet;
+ * - `stopped`: pauset ved sluttiden og meldt ferdig;
+ * - `rewinding`: spilt igjen fra sluttiden, og spolingen til starten pågår.
+ */
+type EndPhase = 'playing' | 'stopping' | 'stopped' | 'rewinding'
+
+/**
+ * Sluttiden for en Vimeo-video, håndhevet med SDK-ens dokumenterte
+ * `timeupdate` (omtrent hvert kvarter sekund), så stoppet er omtrentlig.
+ *
+ * Hvert skritt venter på Vimeos svar før tilstanden går videre: sluttiden
+ * meldes først når pausen er bekreftet, og tidshendelser under en spoling
+ * ignoreres til spolingen er ferdig. Avviser Vimeo pausen eller spolingen,
+ * går vakten tilbake til `playing`, så neste tidshendelse etter sluttiden
+ * stopper videoen på nytt.
+ *
+ * Returnerer om en `pause`-hendelse hører til stoppet (og ikke skal meldes som
+ * en vanlig pause).
+ */
+function guardVimeoEnd(
+  player: VimeoPlayer,
+  startSeconds: number,
+  endSeconds: number,
+  signals: PlayerSignals,
+): () => boolean {
+  let phase: EndPhase = 'playing'
+  /** Gå fra `from` til `to`, bare om ingenting annet har skjedd i mellomtiden. */
+  const advance = (from: EndPhase, to: EndPhase): boolean => {
+    if (phase !== from) return false
+    phase = to
+    return true
+  }
+
+  player.on('timeupdate', (data) => {
+    if (phase !== 'playing' || (data?.seconds ?? 0) < endSeconds) return
+    phase = 'stopping'
+    player.pause().then(
+      () => {
+        if (advance('stopping', 'stopped')) signals.state('ended')
+      },
+      () => advance('stopping', 'playing'),
+    )
+  })
+  // Seeren spolte selv tilbake før sluttiden: da gjelder den posisjonen.
+  player.on('seeked', (data) => {
+    if (phase === 'stopped' && (data?.seconds ?? 0) < endSeconds) phase = 'playing'
+  })
+  // Spilt igjen fra sluttiden: begynn på starttiden, som hos YouTube.
+  player.on('play', () => {
+    if (!advance('stopped', 'rewinding')) return
+    const done = (): void => {
+      advance('rewinding', 'playing')
+    }
+    player.setCurrentTime(startSeconds).then(done, done)
+  })
+  return () => phase === 'stopping' || phase === 'stopped'
+}
 
 const vimeoAdapter: PlayerAdapter<VimeoNamespace> = {
   scriptUrl: VIMEO_API_URL,
@@ -222,32 +297,19 @@ const vimeoAdapter: PlayerAdapter<VimeoNamespace> = {
     if (startSeconds > 0) options.start_time = startSeconds
     const player = new vimeo.Player(target, options)
 
-    // Sluttiden håndheves her, med Vimeos dokumenterte tidshendelser: når
-    // avspillingen når den, pauses videoen og meldes ferdig. Spilles den
-    // igjen derfra, begynner den på starttiden, som hos YouTube.
-    let atEnd = false
-    if (endSeconds !== null) {
-      player.on('timeupdate', (data) => {
-        if (atEnd || (data?.seconds ?? 0) < endSeconds) return
-        atEnd = true
-        player.pause().catch(ignore)
-        signals.state('ended')
-      })
-      player.on('seeked', (data) => {
-        if ((data?.seconds ?? 0) < endSeconds) atEnd = false
-      })
-      player.on('play', () => {
-        if (!atEnd) return
-        atEnd = false
-        player.setCurrentTime(startSeconds).catch(ignore)
-      })
-    }
+    const stoppedAtEnd = endSeconds !== null ? guardVimeoEnd(player, startSeconds, endSeconds, signals) : () => false
     player.on('playing', () => signals.state('playing'))
     player.on('pause', () => {
-      if (!atEnd) signals.state('paused')
+      if (!stoppedAtEnd()) signals.state('paused')
     })
     player.on('ended', () => signals.state('ended'))
     player.on('bufferstart', () => signals.state('buffering'))
+    // Feil spilleren melder selv, for eksempel når seeren starter videoen med
+    // Vimeos egne kontroller. Feil fra et metodekall (`method` er satt) får
+    // kallet sitt eget svar på.
+    player.on('error', (data) => {
+      if (!(data as { method?: unknown } | undefined)?.method) signals.error(vimeoErrorReason(data))
+    })
     player.ready().then(
       () => signals.ready(),
       (error: unknown) => signals.error(vimeoErrorReason(error)),
@@ -255,10 +317,10 @@ const vimeoAdapter: PlayerAdapter<VimeoNamespace> = {
     return {
       play: () => {
         player.play().catch((error: unknown) => {
-          if (error instanceof Error && error.name === 'NotAllowedError') signals.autoplayBlocked()
-          else if (error instanceof Error && (error.name === 'PasswordError' || error.name === 'PrivacyError')) {
-            signals.error(vimeoErrorReason(error))
-          }
+          const { name } = errorParts(error)
+          // Blokkert programstyrt start: Vimeos egen avspillingsknapp virker fortsatt.
+          if (name === 'NotAllowedError') signals.autoplayBlocked()
+          else if (!INTERRUPTED_PLAY_ERRORS.has(name)) signals.error(vimeoErrorReason(error))
         })
       },
       pause: () => {
@@ -414,7 +476,14 @@ export function installPlayerHost({
         if (mine === generation) send({ type: 'autoplay-blocked' })
       },
     }
-    state.player = ADAPTERS[command.source.provider].create(api, target, command, signals, win)
+    try {
+      state.player = ADAPTERS[command.source.provider].create(api, target, command, signals, win)
+    } catch {
+      // Leverandørens SDK kastet i stedet for å melde en feil: forklar det
+      // som en video som ikke kunne spilles, så seeren får veien videre.
+      mount.replaceChildren()
+      signals.error('unknown')
+    }
   }
 
   function handle(command: PlayerCommand | null): void {
