@@ -27,6 +27,8 @@ import type {
   TitledCardContent,
   TitledImageCardContent,
   UntitledCardContent,
+  VideoContent,
+  VideoMedia,
   ZoneContent,
   ZoneContentKind,
 } from './types'
@@ -138,6 +140,23 @@ export function createCaption(
   return { doc, position, color: null }
 }
 
+/* ------------------------------------------------------------------ *
+ * Video
+ * ------------------------------------------------------------------ */
+
+/**
+ * En videosone, fylt eller ufylt. `null` er en reservert plass uten video,
+ * som en bildesone uten fil.
+ */
+export function createVideo(video: VideoMedia | null = null): VideoContent {
+  return { id: newContentId(), kind: 'video', video }
+}
+
+/** Videoen i en sone, om sonen er en fylt videosone. */
+export function videoOf(content: ZoneContent | null): VideoMedia | null {
+  return content?.kind === 'video' ? content.video : null
+}
+
 /** Content whose face is a picture, rather than text in fields. */
 export function hasImagePanel(content: ZoneContent): content is ImageZoneContent {
   return content.kind === 'image' || content.kind === 'titled-image-card'
@@ -210,6 +229,8 @@ export function createContentOfKind(kind: ZoneContentKind): ZoneContent {
       return createImage()
     case 'titled-image-card':
       return createTitledImageCard()
+    case 'video':
+      return createVideo()
   }
 }
 
@@ -229,6 +250,7 @@ export const CONTENT_KIND_LABELS: Record<ZoneContentKind, string> = {
   container: 'Beholder',
   image: 'Bilde',
   'titled-image-card': 'Kort med tittel og bilde',
+  video: 'Video',
   'negative-space': 'Negativt rom',
 }
 
@@ -390,6 +412,7 @@ export function contentDocs(content: ZoneContent): RichDoc[] {
  */
 export function contentIsEmpty(content: ZoneContent): boolean {
   if (imagePanelOf(content)?.assetId) return false
+  if (videoOf(content)) return false
   return contentDocs(content).every(isDocEmpty)
 }
 
@@ -411,8 +434,15 @@ export function contentConversionRefusal(
   kind: ZoneContentKind,
 ): string | null {
   if (!content || content.kind === kind || contentIsEmpty(content)) return null
-  if (kind !== 'negative-space') return null
-  return 'Negativt rom har ikke noe innhold. Tøm sonen først — innholdet havner i sandkassen.'
+  if (kind === 'negative-space') {
+    return 'Negativt rom har ikke noe innhold. Tøm sonen først — innholdet havner i sandkassen.'
+  }
+  /* En video kan verken bli tekst eller bilde, og tekst eller bilde kan ikke
+     bli en video: det finnes ingen omforming som bærer innholdet over. */
+  if (kind === 'video' || content.kind === 'video') {
+    return 'Video kan ikke gjøres om til eller fra annet innhold. Tøm sonen først — innholdet havner i sandkassen.'
+  }
+  return null
 }
 
 /** Reference ids used by this content, in document order. */

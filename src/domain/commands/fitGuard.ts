@@ -182,8 +182,10 @@ function slideDocs(slide: Slide): RichDoc[] {
       // the honest answer to "what text does this page draw".
       return [slide.title, slide.subtitle]
     case 'interactive':
+    case 'video':
       // The cover draws the slide's name as plain text, and the miniapp's own
       // markup is not a document of the deck's: nothing here is rich text.
+      // En videoslide har bare en etikett i ren tekst.
       return []
     case 'content': {
       const docs: RichDoc[] = slide.title ? [slide.title] : []
@@ -383,6 +385,7 @@ export function pageOverflow(
     case 'content':
       return slideOverflow(slide, context, options)
     case 'interactive':
+    case 'video':
       return new Map()
   }
 }

@@ -14,7 +14,14 @@
  * `presentation.ts` and the traversals in `docs.ts` can reach it.
  */
 
-import type { ContentSlide, DeckSlides, InteractiveSlide, SectionSlide, Slide } from './types'
+import type {
+  ContentSlide,
+  DeckSlides,
+  InteractiveSlide,
+  SectionSlide,
+  Slide,
+  VideoSlide,
+} from './types'
 
 /** The deck's slides, if the first of them is a section. */
 export function asDeckSlides(slides: readonly Slide[]): DeckSlides | null {
@@ -39,6 +46,8 @@ export function mapDeckSlides(
     section: (slide: SectionSlide) => SectionSlide
     content: (slide: ContentSlide) => ContentSlide
     interactive: (slide: InteractiveSlide) => InteractiveSlide
+    /** En videoslide har bare en videoreferanse, som ingen tekst- eller filomforming rører. */
+    video: (slide: VideoSlide) => VideoSlide
   },
 ): DeckSlides {
   const [first, ...rest] = slides
@@ -56,6 +65,8 @@ function mapSlide(
       return map.content(slide)
     case 'interactive':
       return map.interactive(slide)
+    case 'video':
+      return map.video(slide)
   }
 }
 
@@ -70,4 +81,8 @@ export function isContentSlide(slide: Slide): slide is ContentSlide {
 
 export function isInteractiveSlide(slide: Slide): slide is InteractiveSlide {
   return slide.kind === 'interactive'
+}
+
+export function isVideoSlide(slide: Slide): slide is VideoSlide {
+  return slide.kind === 'video'
 }

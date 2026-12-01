@@ -47,6 +47,16 @@ export const MIN_TEXT_WIDTH = 180
  */
 export const MIN_IMAGE_SIZE = 120
 
+/**
+ * Det minste kvadratet en videosone kan være, i logiske enheter.
+ *
+ * YouTube krever minst 200 × 200 CSS-piksler for en innebygd spiller. Dette er
+ * Slaids' egen layoutregel med samme tall som utgangspunkt; den garanterer ikke
+ * størrelsen på skjermen etter skalering. Det gjør avspillingsflaten, som måler
+ * den faktiske rammen før den laster en spiller (§ 26.1, 1A.3).
+ */
+export const MIN_VIDEO_SIZE = 200
+
 /** Splits are limited to this many children. */
 export const MIN_SPLIT_CHILDREN = 2
 export const MAX_SPLIT_CHILDREN = 10

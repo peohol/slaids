@@ -7,6 +7,7 @@ import type { ZoneContent } from '../types'
 function textOf(content: ZoneContent): string {
   switch (content.kind) {
     case 'negative-space':
+    case 'video':
       return ''
     case 'container':
     case 'untitled-card':

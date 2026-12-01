@@ -23,6 +23,9 @@ export type DomainErrorCode =
   | 'NOT_A_CONTENT_SLIDE'
   | 'NOT_A_SECTION_SLIDE'
   | 'NOT_AN_INTERACTIVE_SLIDE'
+  | 'NOT_A_VIDEO_SLIDE'
+  /** En videolenke eller videoreferanse Slaids ikke kan bruke (`domain/video.ts`). */
+  | 'INVALID_VIDEO'
   | 'INVALID_INTERACTIVE_FILE'
   | 'INTERACTIVE_HTML_TOO_LARGE'
   | 'INTERACTIVE_BUDGET_EXCEEDED'
@@ -114,6 +117,8 @@ export const ERROR_MESSAGES_NB: Record<DomainErrorCode, string> = {
   NOT_A_CONTENT_SLIDE: 'Sliden har ingen soner.',
   NOT_A_SECTION_SLIDE: 'Sliden er ikke en inndeling.',
   NOT_AN_INTERACTIVE_SLIDE: 'Sliden er ikke en miniapp.',
+  NOT_A_VIDEO_SLIDE: 'Sliden er ikke en videoslide.',
+  INVALID_VIDEO: 'Videolenken kan ikke brukes.',
   INVALID_INTERACTIVE_FILE: 'Filen kan ikke brukes som miniapp.',
   INTERACTIVE_HTML_TOO_LARGE: 'HTML-filen er for stor.',
   INTERACTIVE_BUDGET_EXCEEDED: 'Presentasjonen har ikke plass til flere miniapper.',

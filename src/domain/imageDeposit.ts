@@ -378,6 +378,7 @@ export function restampDepositNumbers(
   const slides = mapDeckSlides(presentation.slides, {
     section: (slide) => slide,
     interactive: (slide) => slide,
+    video: (slide) => slide,
     content: (slide): ContentSlide => {
       let root = slide.root
       for (const leaf of collectLeaves(slide.root)) {

@@ -28,7 +28,10 @@ import type {
   PresentationTheme,
   SectionSlide,
   Slide,
+  VideoMedia,
+  VideoSlide,
 } from './types'
+import { cloneVideoMedia } from './video'
 
 export function defaultTheme(): PresentationTheme {
   return {
@@ -103,10 +106,16 @@ export function createInteractiveSlide(input: {
   }
 }
 
+/** En videoslide med en video som allerede er validert (`domain/video.ts`). */
+export function createVideoSlide(video: VideoMedia): VideoSlide {
+  return { id: newSlideId(), kind: 'video', video: cloneVideoMedia(video) }
+}
+
 export {
   asDeckSlides,
   isContentSlide,
   isInteractiveSlide,
+  isVideoSlide,
   isSectionSlide,
   mapDeckSlides,
 } from './deckSlides'
@@ -304,6 +313,7 @@ function cloneSlides(slides: DeckSlides): DeckSlides {
     section: cloneSection,
     content: cloneContentSlide,
     interactive: cloneInteractiveSlide,
+    video: (slide) => ({ ...slide, id: newSlideId(), video: cloneVideoMedia(slide.video) }),
   })
 }
 
@@ -357,6 +367,11 @@ export function findInteractiveSlide(
 ): InteractiveSlide | null {
   const slide = findSlide(presentation, slideId)
   return slide && slide.kind === 'interactive' ? slide : null
+}
+
+export function findVideoSlide(presentation: Presentation, slideId: string): VideoSlide | null {
+  const slide = findSlide(presentation, slideId)
+  return slide && slide.kind === 'video' ? slide : null
 }
 
 export function slideIndexOf(presentation: Presentation, slideId: string): number {
