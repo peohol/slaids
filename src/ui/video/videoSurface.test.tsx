@@ -173,7 +173,7 @@ describe('VideoSurface', () => {
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
-    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', true)
+    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', 'ready')
     expect(notAllowed.querySelector('iframe')).toBeNull()
 
     // Tillatt og klar, men en annen video er valgt: ingenting starter her.
@@ -184,7 +184,7 @@ describe('VideoSurface', () => {
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
-    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', true)
+    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', 'ready')
     expect(claimAutoplay).not.toHaveBeenCalled()
     expect(notAllowed.querySelector('iframe')).toBeNull()
 
@@ -199,6 +199,33 @@ describe('VideoSurface', () => {
     expect(notAllowed.querySelector('iframe')).not.toBeNull()
   })
 
+  it('er «ennå ikke målt» til synligheten er kjent, så en senere video ikke tar plassen', () => {
+    let report: ((entries: Array<{ intersectionRatio: number }>) => void) | null = null
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: Array<{ intersectionRatio: number }>) => void) {
+          report = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const reportAutoplayReady = vi.fn()
+    const video = media({ autoplay: true })
+    render(
+      <VideoPlaybackProvider value={capability({ reportAutoplayReady, externalAllowed: true })}>
+        <VideoSurface video={video} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', 'unknown')
+    act(() => report?.([{ intersectionRatio: 0.2 }]))
+    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', 'not-ready')
+    act(() => report?.([{ intersectionRatio: 0.8 }]))
+    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', 'ready')
+    vi.unstubAllGlobals()
+  })
+
   it('en video uten plass melder seg ikke klar, men flytter knappene ut av sonen', () => {
     boxSize = { width: 150, height: 150 }
     const reportAutoplayReady = vi.fn()
@@ -209,7 +236,7 @@ describe('VideoSurface', () => {
         <VideoSurface video={video} variant="zone" playKey="a" />
       </VideoPlaybackProvider>,
     )
-    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', true)
+    expect(reportAutoplayReady).toHaveBeenLastCalledWith('a', 'not-ready')
     expect(reportCramped).toHaveBeenLastCalledWith('a', video)
     expect(container.querySelector('button, a')).toBeNull()
     expect(byTestId(container, 'video-surface')?.hasAttribute('data-cramped')).toBe(true)

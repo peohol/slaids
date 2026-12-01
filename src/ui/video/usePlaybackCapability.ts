@@ -5,13 +5,13 @@
  * eksplisitte forhåndsvisningen i videodialogen. Seerens valg om å laste den
  * eksterne spilleren lever så lenge flaten lever, og den automatiske starten
  * brukes opp én gang per sideaktivering – av den første merkede videoen som
- * faktisk er klar, eller av seerens eget trykk.
+ * faktisk er klar når alle foran den er målt, eller av seerens eget trykk.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { VideoMedia } from '../../domain/types'
 import { videoPlayerOrigin } from '../../video/playerOrigin'
-import type { VideoPlaybackCapability } from './VideoPlayback'
+import type { AutoplayReadiness, VideoPlaybackCapability } from './VideoPlayback'
 
 export interface PlaybackCapabilityOptions {
   /**
@@ -31,6 +31,22 @@ export interface PlaybackCapabilityOptions {
 
 const ignore = (): void => {}
 const NONE: readonly string[] = []
+
+type Readiness = Readonly<Record<string, AutoplayReadiness>>
+const UNMEASURED: Readiness = {}
+
+/**
+ * Den første klare i sidens rekkefølge – men bare når alle foran den er målt.
+ * En video som ennå ikke har svart, kan være den som skal starte.
+ */
+export function firstReady(keys: readonly string[], readiness: Readiness): string | null {
+  for (const key of keys) {
+    const status = readiness[key] ?? 'unknown'
+    if (status === 'unknown') return null
+    if (status === 'ready') return key
+  }
+  return null
+}
 
 export function usePlaybackCapability({
   activation,
@@ -65,24 +81,25 @@ export function usePlaybackCapability({
     [autoplayKeys, consume],
   )
 
-  // Hvilke merkede videoer som er klare nå, for denne aktiveringen.
-  const [ready, setReady] = useState<{ activation: string | null; keys: readonly string[] }>({
+  // Hva hver merket video vet om seg selv, for denne aktiveringen. En ny
+  // aktivering begynner umålt.
+  const [reported, setReported] = useState<{ activation: string | null; readiness: Readiness }>({
     activation: null,
-    keys: NONE,
+    readiness: UNMEASURED,
   })
   const reportAutoplayReady = useCallback(
-    (key: string, isReady: boolean) =>
-      setReady((current) => {
-        const keys = current.activation === activation ? current.keys : NONE
-        if (keys.includes(key) === isReady && current.activation === activation) return current
-        return { activation, keys: isReady ? [...keys, key] : keys.filter((each) => each !== key) }
+    (key: string, status: AutoplayReadiness) =>
+      setReported((current) => {
+        const readiness = current.activation === activation ? current.readiness : UNMEASURED
+        if (current.activation === activation && (readiness[key] ?? 'unknown') === status) return current
+        return { activation, readiness: { ...readiness, [key]: status } }
       }),
     [activation],
   )
-  const readyKeys = ready.activation === activation ? ready.keys : NONE
+  const readiness = reported.activation === activation ? reported.readiness : UNMEASURED
   const autoplayChoice =
     activation !== null && externalAllowed && claimed !== activation && !largeOpen
-      ? (autoplayKeys.find((key) => readyKeys.includes(key)) ?? null)
+      ? firstReady(autoplayKeys, readiness)
       : null
 
   return useMemo(

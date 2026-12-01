@@ -44,7 +44,7 @@ const KEYS = ['a', 'b', 'c']
 describe('usePlaybackCapability', () => {
   it('velger ingen før seeren har tillatt spilleren', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
-    act(() => h.current.reportAutoplayReady('a', true))
+    act(() => h.current.reportAutoplayReady('a', 'ready'))
     expect(h.current.autoplayChoice).toBeNull()
   })
 
@@ -53,8 +53,9 @@ describe('usePlaybackCapability', () => {
     act(() => h.current.allowExternal())
     h.update({ activation: 'p:2', autoplayKeys: KEYS })
     act(() => {
-      h.current.reportAutoplayReady('c', true)
-      h.current.reportAutoplayReady('b', true)
+      h.current.reportAutoplayReady('c', 'ready')
+      h.current.reportAutoplayReady('b', 'ready')
+      h.current.reportAutoplayReady('a', 'not-ready')
     })
     expect(h.current.autoplayChoice).toBe('b')
     let claimed = false
@@ -66,9 +67,30 @@ describe('usePlaybackCapability', () => {
     expect(h.current.claimAutoplay('c')).toBe(false)
   })
 
+  it('venter på at alle foran er målt, selv om en senere melder seg klar først', () => {
+    const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
+    act(() => h.current.allowExternal())
+    h.update({ activation: 'p:2', autoplayKeys: KEYS })
+    // B svarer først: A er ennå ikke målt, så ingenting velges.
+    act(() => h.current.reportAutoplayReady('b', 'ready'))
+    expect(h.current.autoplayChoice).toBeNull()
+    act(() => h.current.reportAutoplayReady('a', 'unknown'))
+    expect(h.current.autoplayChoice).toBeNull()
+    // A er målt og klar: A vinner, fordi den står først.
+    act(() => h.current.reportAutoplayReady('a', 'ready'))
+    expect(h.current.autoplayChoice).toBe('a')
+
+    // En ny aktivering begynner umålt igjen; en A som ikke kvalifiserer, slipper B fram.
+    h.update({ activation: 'p:3', autoplayKeys: KEYS })
+    act(() => h.current.reportAutoplayReady('b', 'ready'))
+    expect(h.current.autoplayChoice).toBeNull()
+    act(() => h.current.reportAutoplayReady('a', 'not-ready'))
+    expect(h.current.autoplayChoice).toBe('b')
+  })
+
   it('en manuell start bruker opp sidens automatiske start', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
-    act(() => h.current.reportAutoplayReady('a', true))
+    act(() => h.current.reportAutoplayReady('a', 'ready'))
     act(() => h.current.allowExternal())
     expect(h.current.externalAllowed).toBe(true)
     expect(h.current.autoplayChoice).toBeNull()
@@ -76,14 +98,14 @@ describe('usePlaybackCapability', () => {
 
     // Et nytt besøk har sin egen automatiske start.
     h.update({ activation: 'p:2', autoplayKeys: KEYS })
-    act(() => h.current.reportAutoplayReady('a', true))
+    act(() => h.current.reportAutoplayReady('a', 'ready'))
     expect(h.current.autoplayChoice).toBe('a')
   })
 
   it('starter aldri noe uten aktivering, eller mens den store visningen er åpen', () => {
     const none = harness({ activation: null, autoplayKeys: KEYS })
     act(() => none.current.allowExternal())
-    act(() => none.current.reportAutoplayReady('a', true))
+    act(() => none.current.reportAutoplayReady('a', 'ready'))
     expect(none.current.autoplayChoice).toBeNull()
     expect(none.current.claimAutoplay('a')).toBe(false)
     act(() => root?.unmount())
@@ -91,7 +113,7 @@ describe('usePlaybackCapability', () => {
     const h = harness({ activation: 'p:1', autoplayKeys: KEYS })
     act(() => h.current.allowExternal())
     h.update({ activation: 'p:2', autoplayKeys: KEYS, largeOpen: true })
-    act(() => h.current.reportAutoplayReady('a', true))
+    act(() => h.current.reportAutoplayReady('a', 'ready'))
     expect(h.current.autoplayChoice).toBeNull()
   })
 

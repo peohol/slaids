@@ -17,6 +17,13 @@
 import { createContext, useContext } from 'react'
 import type { VideoMedia } from '../../domain/types'
 
+/**
+ * Hva en merket video vet om seg selv akkurat nå. `unknown` til den er målt
+ * (størrelse og synlighet), så flaten aldri velger en senere video bare fordi
+ * en tidligere ennå ikke har rukket å svare.
+ */
+export type AutoplayReadiness = 'unknown' | 'ready' | 'not-ready'
+
 export interface VideoPlaybackCapability {
   /** Avspillingsvertens origin. Er den `null`, kan bare «Åpne i YouTube» tilbys. */
   playerOrigin: string | null
@@ -38,11 +45,12 @@ export interface VideoPlaybackCapability {
   /**
    * Videoen som nå får starte av seg selv, om noen: den første av sidens
    * merkede videoer (i sidens rekkefølge) som har meldt seg klar – med plass,
-   * mer enn halvparten synlig og fanen synlig. Høyst én per sideaktivering.
+   * mer enn halvparten synlig og fanen synlig. Valget venter til alle merkede
+   * videoer foran den er målt. Høyst én per sideaktivering.
    */
   autoplayChoice: string | null
-  /** En merket video melder om den er klar til å starte av seg selv nå. */
-  reportAutoplayReady: (key: string, ready: boolean) => void
+  /** En merket video melder om den er klar til å starte av seg selv nå, eller ennå ikke målt. */
+  reportAutoplayReady: (key: string, readiness: AutoplayReadiness) => void
   /** Bruker opp den automatiske starten for denne aktiveringen. Sann første gang. */
   claimAutoplay: (key: string) => boolean
   /** Vis videoen stort på en egen flate, fordi den ikke har plass der den står. */

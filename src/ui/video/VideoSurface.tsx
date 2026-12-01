@@ -33,7 +33,7 @@ import {
   TOO_SMALL_MESSAGE,
   playerErrorMessage,
 } from './playerMessages'
-import { useVideoPlayback, type VideoPlaybackCapability } from './VideoPlayback'
+import { useVideoPlayback, type AutoplayReadiness, type VideoPlaybackCapability } from './VideoPlayback'
 import { VideoPlaceholder } from './VideoPlaceholder'
 import { YouTubePlayer, type PlayerFailure } from './YouTubePlayer'
 import { holdsPlayer, useVisibleSize, type VisibleSize } from './useVisibleSize'
@@ -78,6 +78,25 @@ export function VideoSurface(props: SurfaceProps) {
     )
   }
   return <PlayableVideo {...props} capability={capability} />
+}
+
+/** Hva en video vet om sin egen automatiske start, ut fra det som er målt. */
+function autoplayReadiness({
+  eligible,
+  size,
+  roomy,
+  inView,
+}: {
+  eligible: boolean
+  size: VisibleSize | null
+  roomy: boolean
+  inView: boolean | null
+}): AutoplayReadiness {
+  if (!eligible) return 'not-ready'
+  if (size === null) return 'unknown'
+  if (!roomy) return 'not-ready'
+  if (inView === null) return 'unknown'
+  return inView ? 'ready' : 'not-ready'
 }
 
 /** Skjermpiksler som lokale enheter, til CSS-en for knappene og rammen. */
@@ -140,18 +159,21 @@ function PlayableVideo({
   }
 
   // Automatisk start: bare for en merket video, med seerens tillatelse, med
-  // plass og mer enn halvparten synlig. Videoen melder seg klar; flaten velger
-  // den første klare i sidens rekkefølge, høyst én per aktivering, og den
-  // starter bare om fanen vises akkurat da – aldri senere av seg selv.
-  const candidate =
+  // plass og mer enn halvparten synlig. Videoen melder hva den vet om seg selv
+  // – også «ennå ikke målt», så flaten venter på den før den velger en senere.
+  // Flaten velger den første klare i sidens rekkefølge, høyst én per
+  // aktivering, og den starter bare om fanen vises akkurat da.
+  const eligible =
     origin !== null &&
     video !== null &&
     video.playback.autoplay &&
     capability.externalAllowed &&
     !capability.largeOpen &&
-    roomy &&
     session === null
-  const [inView, setInView] = useState(false)
+  const candidate = eligible && roomy
+  /** Om mer enn halvparten er synlig; `null` til observatøren har svart. */
+  const [inView, setInView] = useState<boolean | null>(null)
+  if (!candidate && inView !== null) setInView(null)
   const observes = typeof IntersectionObserver === 'function'
   useEffect(() => {
     const element = boxRef.current
@@ -163,11 +185,12 @@ function PlayableVideo({
     observer.observe(element)
     return () => observer.disconnect()
   }, [candidate, observes])
-  const autoplayReady = candidate && (inView || !observes)
+  const readiness = autoplayReadiness({ eligible, size, roomy, inView: observes ? inView : true })
+  const autoplayReady = readiness === 'ready'
   useEffect(() => {
-    reportAutoplayReady(playKey, autoplayReady)
-    return () => reportAutoplayReady(playKey, false)
-  }, [autoplayReady, playKey, reportAutoplayReady])
+    reportAutoplayReady(playKey, readiness)
+    return () => reportAutoplayReady(playKey, 'not-ready')
+  }, [readiness, playKey, reportAutoplayReady])
   // Valgt: start med en gang (justert under tegningen), og bruk opp sidens
   // automatiske start, så ingen annen video tar over plassen etterpå.
   const { activation } = capability
