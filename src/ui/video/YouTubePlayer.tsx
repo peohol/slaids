@@ -13,7 +13,8 @@
  *
  * Når komponenten forsvinner – sidebytte, lukket dialog, en annen video – rives
  * spilleren ned og rammen fjernes, så ingen lyd kan fortsette. En skjult fane
- * pauser avspillingen, og den gjenopptas ikke av seg selv.
+ * pauser avspillingen, og den gjenopptas ikke av seg selv – også når fanen ble
+ * skjult før kanalen til verten fantes: da lastes videoen uten å starte.
  */
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -84,6 +85,12 @@ export function YouTubePlayer({
     muted: video.playback.muted,
     play,
   })
+  /**
+   * Seerens siste ønske om avspilling, til kanalen finnes. En pause eller en
+   * skjult fane før det gjelder også lastekommandoen, så ingenting starter av
+   * seg selv når fanen vises igjen.
+   */
+  const wantsPlay = useRef(play && document.visibilityState === 'visible')
 
   const connect = useCallback(() => {
     const frame = frameRef.current
@@ -114,7 +121,7 @@ export function YouTubePlayer({
     }
     // Til vertens eksakte origin: er rammen et annet sted, leveres ingenting.
     frame.contentWindow.postMessage(playerInitMessage(), origin, [channel.port2])
-    channel.port1.postMessage(command.current)
+    channel.port1.postMessage({ ...command.current, play: wantsPlay.current })
   }, [origin])
 
   // Gir opp hvis spilleren aldri blir klar.
@@ -129,7 +136,9 @@ export function YouTubePlayer({
 
   useEffect(() => {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'hidden') portRef.current?.postMessage({ type: 'pause' })
+      if (document.visibilityState !== 'hidden') return
+      wantsPlay.current = false
+      portRef.current?.postMessage({ type: 'pause' })
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
