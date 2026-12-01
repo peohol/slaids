@@ -433,14 +433,22 @@ export function contentConversionRefusal(
   content: ZoneContent | null,
   kind: ZoneContentKind,
 ): string | null {
-  if (!content || content.kind === kind || contentIsEmpty(content)) return null
+  if (!content || content.kind === kind) return null
+  /* En sone blir video bare når den er helt tom (eller allerede er video),
+     også når innholdet den har, er tomt: video lages og fylles bare gjennom
+     `setZoneVideo` og videodialogen, som bekrefter videoen i samme endring.
+     Slik er velgeren, agentens inspeksjon og videokommandoen enige. */
+  if (kind === 'video') {
+    return 'En sone kan bare bli video når den er tom. Tøm sonen først.'
+  }
+  if (contentIsEmpty(content)) return null
   if (kind === 'negative-space') {
     return 'Negativt rom har ikke noe innhold. Tøm sonen først — innholdet havner i sandkassen.'
   }
-  /* En video kan verken bli tekst eller bilde, og tekst eller bilde kan ikke
-     bli en video: det finnes ingen omforming som bærer innholdet over. */
-  if (kind === 'video' || content.kind === 'video') {
-    return 'Video kan ikke gjøres om til eller fra annet innhold. Tøm sonen først — innholdet havner i sandkassen.'
+  /* En video kan ikke bli tekst eller bilde: det finnes ingen omforming som
+     bærer den over. En ufylt videoplass har ingenting å miste. */
+  if (content.kind === 'video') {
+    return 'Video kan ikke gjøres om til annet innhold. Tøm sonen først — videoen havner i sandkassen.'
   }
   return null
 }

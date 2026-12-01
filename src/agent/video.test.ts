@@ -480,6 +480,27 @@ describe('set_zone_video', () => {
     expect(JSON.stringify(sandbox.items)).toContain('Viktig tekst')
   })
 
+  it('sier det samme i inspect_slide som set_zone_video gjør: bare en tom sone kan bli video', async () => {
+    // Samme regel som editorens velger: et tomt kort, en tom bildesone og
+    // negativt rom er valg forfatteren har gjort, så de tømmes uttrykkelig først.
+    for (const kind of ['titled-card', 'image', 'negative-space'] as const) {
+      const context = testAgentContext()
+      const deck = await newAgentDeck(context)
+      const target = { presentationId: deck.presentationId, slideId: deck.slideId, nodeId: deck.rootNodeId }
+      expect((await zoneOf(context, deck)).availableContentKinds, kind).toContain('video')
+
+      await agentOperation(context, 'set_zone_card', { ...target, kind })
+      expect((await zoneOf(context, deck)).availableContentKinds, kind).not.toContain('video')
+      const before = await storedPresentation(context, deck.presentationId)
+      const refused = await agentRefusal(context, 'set_zone_video', { ...target, link: `https://youtu.be/${ID}` })
+      expect(refused.code, kind).toBe('TARGET_OCCUPIED')
+      expect((await storedPresentation(context, deck.presentationId)).updatedAt).toBe(before.updatedAt)
+
+      await agentOperation(context, 'clear_zone', target)
+      expect((await zoneOf(context, deck)).availableContentKinds, kind).toContain('video')
+    }
+  })
+
   it('har én skrivevei: set_zone_card lager aldri en videosone', async () => {
     // § 26.1, 1A.4: kort-operasjonen utvides ikke med video, så det finnes
     // ingen skjult konvertering ved siden av set_zone_video.

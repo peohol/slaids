@@ -8,7 +8,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createTitledCard, createVideo } from '../content'
+import { createContentOfKind, createTitledCard, createVideo } from '../content'
+import { availableContentKinds } from '../contentSize'
 import { findLeaf, collectLeaves } from '../layout'
 import { createPresentation } from '../presentation'
 import { paragraphDoc } from '../richdoc'
@@ -178,11 +179,21 @@ describe('videosoner', () => {
     expect(refusalCode(setContentKind(withVideo, { ...target, kind: 'titled-card' }))).toBe('INVALID_CONTENT')
     expect(refusalCode(setContentKind(withVideo, { ...target, kind: 'negative-space' }))).toBe('INVALID_CONTENT')
 
-    // En tom kortsone og en ufylt videosone kan fritt bytte type.
-    const emptyCard = unwrap(setZoneContent(deck, { ...target, content: createTitledCard('') })).presentation
-    const toVideo = unwrap(setContentKind(emptyCard, { ...target, kind: 'video' }))
-    expect(findLeaf(contentAt(toVideo, 1).root, target.nodeId)?.content).toMatchObject({ kind: 'video', video: null })
-    const back = unwrap(setContentKind(toVideo, { ...target, kind: 'titled-card' }))
+    // En sone blir video bare når den er tom: heller ikke et tomt kort, en
+    // tom bildesone eller negativt rom gjøres om stille. Én regel for velgeren,
+    // agentens inspeksjon og videokommandoen.
+    for (const empty of [createTitledCard(''), createContentOfKind('image'), createContentOfKind('negative-space')]) {
+      const placed = unwrap(setZoneContent(deck, { ...target, content: empty })).presentation
+      expect(refusalCode(setContentKind(placed, { ...target, kind: 'video' })), empty.kind).toBe('INVALID_CONTENT')
+      expect(availableContentKinds(null, empty), empty.kind).not.toContain('video')
+      expect(refusalCode(setZoneVideo(placed, { ...target, video: video() })), empty.kind).toBe('TARGET_OCCUPIED')
+    }
+    expect(availableContentKinds(null, null)).toContain('video')
+
+    // En ufylt videoplass har ingenting å miste, og kan bli noe annet.
+    const unfilled = unwrap(setZoneVideo(deck, { ...target, video: null }))
+    expect(availableContentKinds(null, findLeaf(contentAt(unfilled, 1).root, target.nodeId)?.content ?? null)).toContain('video')
+    const back = unwrap(setContentKind(unfilled, { ...target, kind: 'titled-card' }))
     expect(findLeaf(contentAt(back, 1).root, target.nodeId)?.content?.kind).toBe('titled-card')
   })
 
