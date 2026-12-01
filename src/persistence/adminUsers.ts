@@ -9,7 +9,7 @@
  */
 
 import { ADMIN_USERS_PATH } from '../routing'
-import { getSupabaseClient } from '../supabase/client'
+import { sessionAccessToken } from '../supabase/client'
 import type { SlaidsRole } from './slaidsUsers'
 
 export interface AdminUser {
@@ -41,17 +41,12 @@ export interface AdminUsersClientOptions {
   fetch?: typeof globalThis.fetch
 }
 
-async function sessionToken(): Promise<string | null> {
-  const { data } = await getSupabaseClient().auth.getSession()
-  return data?.session?.access_token ?? null
-}
-
 export class AdminUsersClient {
   private readonly accessToken: () => Promise<string | null>
   private readonly fetchImpl: typeof globalThis.fetch
 
   constructor(options: AdminUsersClientOptions = {}) {
-    this.accessToken = options.accessToken ?? sessionToken
+    this.accessToken = options.accessToken ?? sessionAccessToken
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis)
   }
 

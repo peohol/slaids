@@ -17,6 +17,11 @@ export interface PresentationMenuHandlers {
   duplicate: () => void
   copyId: () => void
   exportPdf: () => void
+  /**
+   * PDF med søkbar tekst fra serveren (prøveversjon). Bare der serveren kan
+   * lage den, altså med Supabase-lagring.
+   */
+  exportSearchablePdf?: () => void
   pdfExporting?: boolean
   exportBackup: () => void
   /** Ask to move it to the trash; the question is the caller's. */
@@ -58,6 +63,19 @@ export function presentationEntries(handlers: PresentationMenuHandlers): MenuEnt
       disabled: handlers.pdfExporting,
       onSelect: handlers.exportPdf,
     },
+    ...(handlers.exportSearchablePdf
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'presentation-export-searchable-pdf',
+            label: 'Eksporter til PDF med søkbar tekst (prøve)',
+            icon: 'download' as const,
+            testId: 'export-presentation-searchable-pdf',
+            disabled: handlers.pdfExporting,
+            onSelect: handlers.exportSearchablePdf,
+          },
+        ]
+      : []),
     {
       kind: 'action',
       id: 'presentation-export',

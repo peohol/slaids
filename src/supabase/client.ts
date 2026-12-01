@@ -42,6 +42,15 @@ export function getSupabaseClient(): SupabaseClient {
   return client
 }
 
+/**
+ * Tilgangstokenet for den innloggede brukeren, for kall til Slaids' egen server
+ * (administrasjon, PDF). `null` når ingen er logget inn.
+ */
+export async function sessionAccessToken(): Promise<string | null> {
+  const { data } = await getSupabaseClient().auth.getSession()
+  return data?.session?.access_token ?? null
+}
+
 /** Test seam: replace or clear the memoised client. */
 export function setSupabaseClient(next: SupabaseClient | null): void {
   client = next

@@ -82,3 +82,52 @@ export function pngPixelSize(bytes: Uint8Array): { width: number; height: number
   if (String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== 'IHDR') return null
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
+
+/**
+ * Et dokument som skal skrives ut som PDF: det samme dokumentet og de samme
+ * målene som et preview, uten tetthet, fordi en PDF ikke har piksler.
+ */
+export interface PdfPrintRequest extends Omit<RasterRequest, 'scale'> {
+  /**
+   * Filene dokumentet viser, under adressene markupet bruker (`/files/<id>`).
+   * Nettleseren henter hver av dem én gang; se `servedAssets` i `assets.ts`.
+   */
+  files?: ReadonlyMap<string, DocumentFile>
+  /**
+   * Største dekodede bildeareal i dokumentet, hvert bilde regnet én gang.
+   * Kontrolleres i nettleseren før utskriften, mot bildene slik de faktisk ble.
+   */
+  maxImagePixels?: number
+  /** Avbryter utskriften og lukker fanen, så minnet faktisk frigjøres. */
+  signal?: AbortSignal
+}
+
+/** Én fil dokumentet henter. */
+export interface DocumentFile {
+  mimeType: string
+  bytes: Uint8Array
+}
+
+/**
+ * Dokumentet kan ikke skrives ut som det er: et bilde mangler eller kunne ikke
+ * vises (`PDF_ASSET_MISSING`), eller bildene er større enn tillatt
+ * (`PDF_TOO_LARGE`). En PDF med hull leveres aldri.
+ */
+export class PdfContentError extends Error {
+  readonly code: 'PDF_ASSET_MISSING' | 'PDF_TOO_LARGE'
+
+  constructor(code: PdfContentError['code'], message: string) {
+    super(message)
+    this.name = 'PdfContentError'
+    this.code = code
+  }
+}
+
+export interface PrintedPdf {
+  bytes: Uint8Array
+  /** Om hver forespurte skriftfamilie var klar da utskriften startet. */
+  fontsReady: boolean
+  warnings: string[]
+}
+
+export type PdfPrinter = (request: PdfPrintRequest) => Promise<PrintedPdf>

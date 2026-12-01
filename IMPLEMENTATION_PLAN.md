@@ -5130,6 +5130,80 @@ fremdriften vises, og manglende filer eller webfonter gir en synlig feil.
 PDF-sidene er bilder, så teksten kan ikke markeres eller søkes i. Den
 redigerbare sikkerhetskopien beholder det eksisterende `.slaids`-formatet.
 
+Denne eksporten er fortsatt standard og reserve. § 33.2 beskriver en
+prøveversjon med søkbar tekst.
+
+### 33.2 PDF med søkbar tekst fra serveren (prøveversjon, etappe 1)
+
+Mål: en PDF der tekst er tekst (kan markeres, kopieres og søkes i), fonter er
+bygget inn, og vektorgrafikk forblir vektorer, uten en egen renderer. Etappe 1
+skal avgjøre om løsningen er god nok til å erstatte rastereksporten, ikke innføre
+den. Status, testresultater, avvik og ressursbehov står i `docs/PDF_EXPORT.md`.
+
+Normative regler:
+
+- PDF-en lages av den samme kjeden som agentens rendrede preview (§ 44, fase 5):
+  `DeckPageView` under appens egne stilark, de samme webfontene, de samme
+  filene og den samme innholdstilpasningen i Chromium, men skrevet ut med
+  Chromiums egen PDF-utskrift i stedet for et skjermbilde. Hele dekket er ett
+  dokument med én `section` per side i `deckPages`-rekkefølge
+  (`src/render/document.tsx`, `deckDocument`). Ingen endring i
+  presentasjonsrenderingen skal trenge en endring i PDF-veien.
+- Sidene skrives ut med skjermens CSS (`emulateMediaType('screen')`), med
+  bakgrunner og nøyaktige farger, i slidens mål uten marger eller skalering:
+  1600 × 900 CSS-piksler er 1200 × 675 punkter. Chromiums avrunding av
+  papirstørrelsen rettes i etterkant ved å sette `MediaBox` (`pdfPageBox.ts`);
+  ingenting tegnes om.
+- Webfonter hentes som statiske instanser, så Chromium bygger dem inn som
+  ordinære fonter med `ToUnicode`-tabell. Variable fonter ville blitt Type 3.
+- Fonter, bilder og innholdstilpasning er ferdige før utskriften, som i
+  previewet. `backdrop-filter`, som Chromium ikke kan skrive til PDF, tegnes inn
+  som et bilde bak elementet; teksten forblir tekst.
+- Rasterbilder tegnes i høyst to enhetspiksler per CSS-piksel av den største
+  størrelsen de vises i. Opake bilder som allerede var tapskomprimert (WEBP,
+  AVIF, JPEG), lagres som JPEG; PNG og GIF forblir tapsfrie (`pdfImages.ts`).
+- Serveradressen er `POST /api/agent/v1/export/pdf` med `{ presentationId }`
+  (`src/server/export/pdf.ts`). Den tar bare imot den vanlige innloggingen i
+  appen (som administrasjonen), krever en aktiv Slaids-bruker og leser bare
+  kallerens egne presentasjoner. Den er ikke en agentoperasjon og finnes ikke i
+  MCP. Svaret strømmes (Vercels grense på 4,5 MB gjelder bufrede svar), og bare
+  én eksport tegnes og sendes om gangen per serverinstans (`PDF_BUSY` med
+  `Retry-After` ellers). Plassen holdes så lenge arbeidet faktisk pågår, og
+  ingen klokke frigjør den mens det skjer: tegningen avbrytes ved en frist
+  eller når mottakeren går, og plassen gis fra seg når fanen er lukket. En
+  ferdig PDF holdes til den er sendt, avbrutt eller har stått ulest en fast tid.
+- PDF-er og agentenes forhåndsvisninger deler nettleser, men gjør aldri tungt
+  arbeid samtidig (`src/render/gate.ts`): en PDF arbeider alene, previews side
+  om side opp til en grense. Plassen tas før filer hentes og dokumentet bygges,
+  køen går i rekkefølge og er kort, og den som ikke får plass i tide, får
+  «prøv igjen» før noe tungt er gjort.
+- Hver eksport har et ressursbudsjett (`SERVER_PDF_LIMITS`): sider,
+  bildeareal og filstørrelse sjekkes mot dekkets egne filoppføringer før noe
+  hentes, filstørrelsen igjen mens filene leses, bildearealet fra hver fil selv
+  før nettleseren får den (også rasterbilder innebygd i SVG), dokumentets
+  størrelse før nettleseren får det, og
+  bildearealet en gang til slik bildene ble dekodet. Filene bakes ikke inn i
+  dokumentet: hver fil får én kort adresse og sendes nettleseren én gang, så
+  dokumentet er markupet pluss hver fil én gang, uansett hvor ofte den vises.
+  Over en grense gir `PDF_TOO_LARGE`, uansett sidetall. Grensene er satt fra
+  målt minne og skal justeres etter måling på Vercel.
+- Ingen PDF med hull: et bilde som mangler, ikke kan dekodes eller er tomt, gir
+  `PDF_ASSET_MISSING`, kontrollert i nettleseren før og etter at bildene
+  krympes. Forhåndsvisningen beholder sin tolerante oppførsel.
+- I appen finnes valget «Eksporter til PDF med søkbar tekst (prøve)» bare med
+  Supabase-lagring. Svikter serveren av hvilken som helst grunn, lages vanlig
+  PDF i nettleseren i stedet, og brukeren får vite hvorfor. Rastereksporten er
+  standard til en senere etappe har bestemt noe annet.
+- Utseendet kontrolleres mot skjermbilder av den vanlige renderingen
+  (`src/render/pdfParity.test.ts`): PDF-sidene rasteriseres bare i testen, og
+  forskjeller som er kantutjevning skilles fra forskjeller i geometri,
+  linjebryting, tekststørrelse, plassering og farge. Strukturen (tekst, fonter,
+  vektorer, bilder, sidemål) kontrolleres i samme test.
+
+Ikke i etappe 1: å gjøre den nye eksporten til standard, eksport av
+presentasjoner i delte mapper som eies av andre (de får vanlig PDF), og lokal
+lagring uten server.
+
 ---
 
 ## 34\. Domain commands

@@ -39,6 +39,16 @@ export type TransportErrorCode =
   | 'ALREADY_MEMBER'
   /** Administration: the change would leave Slaids without an active administrator. */
   | 'LAST_ACTIVE_ADMIN'
+  /** PDF-eksport: denne installasjonen har ingen nettleser å skrive ut med. */
+  | 'PDF_UNAVAILABLE'
+  /** PDF-eksport: utskriften feilet, og et nytt forsøk kan lykkes. */
+  | 'PDF_FAILED'
+  /** PDF-eksport: dekket har flere sider enn én eksport tegner. */
+  | 'PDF_TOO_LARGE'
+  /** PDF-eksport: en fil dekket bruker, mangler. */
+  | 'PDF_ASSET_MISSING'
+  /** PDF-eksport: serveren lager allerede så mange PDF-er den tåler samtidig. */
+  | 'PDF_BUSY'
 
 export type ApiErrorCode = AgentErrorCode | TransportErrorCode
 
@@ -91,6 +101,13 @@ export const HTTP_STATUS: Record<ApiErrorCode, number> = {
   FORBIDDEN: 403,
   ALREADY_MEMBER: 409,
   LAST_ACTIVE_ADMIN: 409,
+  // PDF-eksporten følger forhåndsvisningen: 501 betyr «ikke her», 502 «prøv
+  // igjen». 503 med Retry-After betyr at serveren er opptatt akkurat nå.
+  PDF_UNAVAILABLE: 501,
+  PDF_FAILED: 502,
+  PDF_TOO_LARGE: 413,
+  PDF_ASSET_MISSING: 422,
+  PDF_BUSY: 503,
 
   // Agent Core
   UNKNOWN_OPERATION: 404,
@@ -197,7 +214,8 @@ export function agentApiHeaders(extra: Record<string, string> = {}): Record<stri
     // A picture's metadata travels in headers, and a browser sees none of them
     // unless they are named here: without this, a browser-based caller would get
     // the PNG and lose the revision it needs to write against.
-    'Access-Control-Expose-Headers': 'x-slaids-operation, x-slaids-revision, www-authenticate',
+    'Access-Control-Expose-Headers':
+      'x-slaids-operation, x-slaids-revision, www-authenticate, content-disposition, x-slaids-pdf-pages, x-slaids-pdf-fonts-ready',
     'Access-Control-Max-Age': '600',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',

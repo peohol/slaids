@@ -41,6 +41,10 @@ layoutet er nestet.
   slide, inkludert genererte referansesider, med samme utseende som i spilleren.
   PDF-en lages lokalt i nettleseren; miniapper vises som forsider. Sidene lagres
   som bilder, så teksten i PDF-en kan ikke søkes i eller markeres.
+- prøveversjon (bare med Supabase-lagring): «Eksporter til PDF med søkbar tekst
+  (prøve)» lager PDF-en på serveren med ekte tekst, innebygde fonter og
+  vektorgrafikk. Mislykkes den, lages vanlig PDF i stedet. Se
+  [docs/PDF_EXPORT.md](docs/PDF_EXPORT.md).
 - agenttokens: lag, se og trekk tilbake nøklene en KI-agent bruker mot REST-API-et
   og MCP-serveren
 

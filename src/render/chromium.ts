@@ -44,8 +44,19 @@ import { fitScaleAsync } from '../domain/softSize'
 import { measureOverflowParts } from '../ui/slide/overflowParts'
 import { CARD_HEADER_SELECTOR, drawZoneFit, fitTarget, isZoneFitScaled } from '../ui/slide/ZoneFitBox'
 import { fitTitleLines, TITLE_LINE_SELECTOR } from '../ui/slide/titleFit'
-import type { RasterImage, RasterRequest, SlideRasterizer } from './rasterize'
+import type {
+  DocumentFile,
+  PdfPrinter,
+  PdfPrintRequest,
+  PrintedPdf,
+  RasterImage,
+  RasterRequest,
+  SlideRasterizer,
+} from './rasterize'
 import { pngPixelSize } from './rasterize'
+import { compactImages, requireImages, type ServedImages } from './pdfImages'
+import { exactPageBoxes } from './pdfPageBox'
+import { FALLBACK_FONT_DIR_VAR, installFallbackFonts } from './serverFonts'
 
 /**
  * Where to look for a Chromium, most specific first.
@@ -119,6 +130,11 @@ export interface ChromiumRasterizerOptions {
    * into a hung request.
    */
   fontTimeoutMs?: number
+  /**
+   * Nettleseren å bruke. Utelatt betyr en egen, delt mellom kallene til denne
+   * ene funksjonen; se `sharedBrowser`.
+   */
+  browser?: BrowserProvider
 }
 
 const DEFAULT_LOAD_TIMEOUT_MS = 15_000
@@ -131,43 +147,13 @@ export const DEFAULT_FONT_TIMEOUT_MS = 8_000
  * rasterizers (a test's and the deployment's) cannot end up sharing one.
  */
 export function chromiumRasterizer(options: ChromiumRasterizerOptions = {}): SlideRasterizer {
-  const env = options.env ?? (process.env as Record<string, string | undefined>)
-  const loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS
-  const fontTimeoutMs = options.fontTimeoutMs ?? DEFAULT_FONT_TIMEOUT_MS
-
-  let launched: Browser | null = null
-  let launching: Promise<Browser> | null = null
-
-  async function browser(): Promise<Browser> {
-    // `connected` is false for a browser that crashed or was reaped between two
-    // invocations of a warm function, which is the case a cached handle has to
-    // survive: the alternative is one dead handle poisoning every later request.
-    if (launched?.connected) return launched
-    if (!launching) {
-      launching = launch(env).finally(() => {
-        launching = null
-      })
-    }
-    launched = await launching
-    return launched
-  }
+  const settings = chromiumSettings(options)
+  const browser = options.browser ?? sharedBrowser(settings.env)
 
   return async function rasterize(request: RasterRequest): Promise<RasterImage> {
     const page = await (await browser()).newPage()
     try {
-      await page.setViewport({
-        width: request.width,
-        height: request.height,
-        // The whole of the scaling. Layout happens at the logical size the
-        // design space is defined in, and only the sampling density changes —
-        // so a preview at half size is the same slide, not a stretched one.
-        deviceScaleFactor: request.scale,
-      })
-      await page.setContent(request.html, { waitUntil: 'load', timeout: loadTimeoutMs })
-
-      const fontsReady = await waitForFonts(page, request.fontFamilies, fontTimeoutMs)
-      await settleImages(page)
-      await fitShrunkZones(page)
+      const fontsReady = await prepareDocument(page, request, settings)
 
       const shot = await page.screenshot({ type: 'png', captureBeyondViewport: false })
       const bytes = new Uint8Array(shot)
@@ -181,16 +167,279 @@ export function chromiumRasterizer(options: ChromiumRasterizerOptions = {}): Sli
         width: size?.width ?? Math.round(request.width * request.scale),
         height: size?.height ?? Math.round(request.height * request.scale),
         fontsReady,
-        warnings: fontsReady
-          ? []
-          : [
-              `Webfontene (${request.fontFamilies.join(', ')}) var ikke klare da bildet ble tatt, så teksten er tegnet med reservefonten. Selve komposisjonen er riktig, men linjelengder kan avvike.`,
-            ],
+        warnings: fontsReady ? [] : [fontWarning(request.fontFamilies)],
       }
     } finally {
       await page.close().catch(() => undefined)
     }
   }
+}
+
+/**
+ * Chromiums egen PDF-utskrift av et ferdig dokument, med den samme nettleseren,
+ * de samme ventepunktene og den samme innholdstilpasningen som previewet.
+ *
+ * Dokumentet legges ut i slidens logiske størrelse (`deviceScaleFactor` 1) slik
+ * at tilpasningen måles der den gjelder. Deretter skrives det ut med skjermens
+ * CSS-regler (`emulateMediaType('screen')`), med bakgrunner, og med
+ * sidestørrelsen dokumentet selv oppgir i `@page`. Tekst blir tekst med
+ * innebygde fonter, SVG og CSS-grafikk blir vektorer, og fotografier forblir
+ * bilder, i den størrelsen de vises (`pdfImages.ts`). Til slutt får sidene
+ * nøyaktig slidens mål (`pdfPageBox.ts`).
+ */
+export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): PdfPrinter {
+  const settings = chromiumSettings(options)
+  const printTimeoutMs = options.printTimeoutMs ?? DEFAULT_PRINT_TIMEOUT_MS
+  const browser = options.browser ?? sharedBrowser(settings.env)
+
+  return async function print(request: PdfPrintRequest): Promise<PrintedPdf> {
+    const { signal } = request
+    signal?.throwIfAborted()
+    let page: Page | null = null
+    // Avbrytes eksporten, lukkes fanen: det som venter på den, feiler da straks,
+    // og minnet er faktisk gitt tilbake når plassen frigjøres.
+    const abort = () => void page?.close().catch(() => undefined)
+    signal?.addEventListener('abort', abort, { once: true })
+    try {
+      signal?.throwIfAborted()
+      page = await (await browser()).newPage()
+      signal?.throwIfAborted()
+      const fontsReady = await prepareDocument(page, { ...request, scale: 1 }, settings)
+      await page.emulateMediaType('screen')
+      const served = servedImages(request.files)
+      // Ingen PDF med hull: hvert bilde må kunne vises, før og etter krympingen.
+      await requireImages(page, request.maxImagePixels, served)
+      await compactImages(page, { served })
+      await requireImages(page, undefined, served)
+      await flattenBackdropFilters(page)
+      const printed = await page.pdf({
+        printBackground: true,
+        preferCSSPageSize: true,
+        width: `${request.width}px`,
+        height: `${request.height}px`,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+        timeout: printTimeoutMs,
+        // Fontene er allerede ventet på og kontrollert over.
+        waitForFonts: false,
+      })
+      return {
+        bytes: exactPageBoxes(printed, request.width * PT_PER_PX, request.height * PT_PER_PX),
+        fontsReady,
+        warnings: fontsReady ? [] : [fontWarning(request.fontFamilies)],
+      }
+    } finally {
+      signal?.removeEventListener('abort', abort)
+      await page?.close().catch(() => undefined)
+    }
+  }
+}
+
+/** Typen og størrelsen til filene dokumentet henter, under adressene bildene får. */
+function servedImages(files: PdfPrintRequest['files']): ServedImages {
+  return Object.fromEntries(
+    [...(files ?? [])].map(([path, file]) => [
+      `${DOCUMENT_ORIGIN}${path}`,
+      { mimeType: file.mimeType, byteLength: file.bytes.byteLength },
+    ]),
+  )
+}
+
+/**
+ * Tegn bakgrunnsuskarphet (`backdrop-filter`) inn som et lite bilde.
+ *
+ * Chromium kan ikke skrive `backdrop-filter` til PDF og dropper den stille.
+ * En bildetekst med frostet glass over et fotografi (`ImagePanelView`) ville da
+ * fått skarp bakgrunn. Her fotograferes det nettleseren faktisk viser bak
+ * elementet – med uskarpheten, uten elementets egen farge og tekst – og bildet
+ * legges inn som elementets bakgrunn under den opprinnelige fargen. Teksten
+ * forblir tekst; bare den uskarpe flaten blir et bilde, i dobbel oppløsning.
+ */
+export async function flattenBackdropFilters(page: Page): Promise<number> {
+  const targets = await page.evaluate(() => {
+    const found: Array<{ index: number; x: number; y: number; width: number; height: number }> = []
+    const all = [...document.querySelectorAll<HTMLElement>('body *')]
+    all.forEach((element, index) => {
+      const style = getComputedStyle(element)
+      if (!style.backdropFilter || style.backdropFilter === 'none') return
+      const rect = element.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) return
+      element.setAttribute('data-slaids-backdrop', String(index))
+      found.push({
+        index,
+        x: rect.left + window.scrollX,
+        y: rect.top + window.scrollY,
+        width: rect.width,
+        height: rect.height,
+      })
+    })
+    return found
+  })
+  if (targets.length === 0) return 0
+
+  const hide = await page.addStyleTag({
+    content:
+      '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
+      '[data-slaids-backdrop-hidden] * { visibility: hidden !important; }',
+  })
+  for (const target of targets) {
+    const selector = `[data-slaids-backdrop="${target.index}"]`
+    await page.$eval(selector, (element) => element.setAttribute('data-slaids-backdrop-hidden', ''))
+    const shot = await page.screenshot({
+      type: 'png',
+      encoding: 'base64',
+      captureBeyondViewport: true,
+      clip: { x: target.x, y: target.y, width: target.width, height: target.height, scale: 2 },
+    })
+    await page.$eval(
+      selector,
+      (element, data) => {
+        const node = element as HTMLElement
+        node.removeAttribute('data-slaids-backdrop-hidden')
+        const tint = getComputedStyle(node).backgroundColor
+        node.style.setProperty('backdrop-filter', 'none')
+        node.style.setProperty('-webkit-backdrop-filter', 'none')
+        node.style.setProperty(
+          'background',
+          `linear-gradient(${tint}, ${tint}), url("data:image/png;base64,${data}") 0 0 / 100% 100% no-repeat`,
+        )
+      },
+      shot,
+    )
+  }
+  await hide.evaluate((element) => element.remove())
+  return targets.length
+}
+
+/** 96 CSS-piksler og 72 PDF-punkter er begge én tomme. */
+const PT_PER_PX = 72 / 96
+
+export interface ChromiumPdfPrinterOptions extends ChromiumRasterizerOptions {
+  /** Hvor lenge selve utskriften kan ta. */
+  printTimeoutMs?: number
+}
+
+/**
+ * Selve utskriften er normalt et par sekunder for et vanlig dekk. Grensen er
+ * romslig fordi et stort dekk med mange fotografier tar lengre tid, men den er
+ * kortere enn funksjonens egen tidsgrense (300 s i `vercel.json`), slik at en
+ * feil blir en lesbar feil.
+ */
+const DEFAULT_PRINT_TIMEOUT_MS = 180_000
+
+interface ChromiumSettings {
+  env: Record<string, string | undefined>
+  loadTimeoutMs: number
+  fontTimeoutMs: number
+}
+
+function chromiumSettings(options: ChromiumRasterizerOptions): ChromiumSettings {
+  return {
+    env: options.env ?? (process.env as Record<string, string | undefined>),
+    loadTimeoutMs: options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS,
+    fontTimeoutMs: options.fontTimeoutMs ?? DEFAULT_FONT_TIMEOUT_MS,
+  }
+}
+
+/** Hands out the one browser its owner shares; see `sharedBrowser`. */
+export type BrowserProvider = () => Promise<Browser>
+
+/**
+ * One browser per warm instance, re-launched when the previous one is gone.
+ *
+ * The closure holds the browser rather than a module-level variable so two
+ * users of it (a test's and the deployment's) cannot end up sharing one by
+ * accident. The deployment shares one on purpose: the preview and the PDF
+ * export get the same provider, so a warm instance never runs two Chromiums.
+ */
+export function sharedBrowser(env: Record<string, string | undefined>): BrowserProvider {
+  let launched: Browser | null = null
+  let launching: Promise<Browser> | null = null
+
+  return async function browser(): Promise<Browser> {
+    // `connected` is false for a browser that crashed or was reaped between two
+    // invocations of a warm function, which is the case a cached handle has to
+    // survive: the alternative is one dead handle poisoning every later request.
+    if (launched?.connected) return launched
+    if (!launching) {
+      launching = launch(env).finally(() => {
+        launching = null
+      })
+    }
+    launched = await launching
+    return launched
+  }
+}
+
+/**
+ * Lay the document out at its logical size and bring it to the state the app
+ * shows: fonts loaded, pictures decoded, small zones fitted. Answers whether
+ * the deck's own faces were there. Shared by the picture and the PDF, so the
+ * two can only differ in how the finished page is written out.
+ */
+async function prepareDocument(
+  page: Page,
+  request: Pick<RasterRequest, 'html' | 'width' | 'height' | 'scale' | 'fontFamilies'> & Pick<PdfPrintRequest, 'files'>,
+  settings: ChromiumSettings,
+): Promise<boolean> {
+  await page.setViewport({
+    width: request.width,
+    height: request.height,
+    // The whole of the scaling. Layout happens at the logical size the
+    // design space is defined in, and only the sampling density changes —
+    // so a preview at half size is the same slide, not a stretched one.
+    deviceScaleFactor: request.scale,
+  })
+  if (request.files) await serveDocument(page, request.html, request.files, settings.loadTimeoutMs)
+  else await page.setContent(request.html, { waitUntil: 'load', timeout: settings.loadTimeoutMs })
+
+  const fontsReady = await waitForFonts(page, request.fontFamilies, settings.fontTimeoutMs)
+  await settleImages(page)
+  await fitShrunkZones(page)
+  return fontsReady
+}
+
+/**
+ * Adressen et dokument med egne filer åpnes under. Den finnes ikke på nettet
+ * (`.invalid` kan aldri bli et ekte domene): hver forespørsel dit besvares av
+ * `serveDocument`, og dokumentet og filene har samme opprinnelse, så
+ * nettleseren kan tegne bildene om (`pdfImages.ts`).
+ */
+const DOCUMENT_ORIGIN = 'https://slaids-document.invalid'
+
+/**
+ * Åpne dokumentet med filene som egne adresser i stedet for innbakt.
+ *
+ * Hver fil sendes én gang, uansett hvor mange ganger dokumentet viser den
+ * (målt: 50 bilder og en bakgrunn med samme adresse gir én forespørsel). Alt
+ * annet dokumentet ber om – en fontstil som ikke kunne bakes inn – går videre
+ * som før.
+ */
+async function serveDocument(
+  page: Page,
+  html: string,
+  files: ReadonlyMap<string, DocumentFile>,
+  timeoutMs: number,
+): Promise<void> {
+  await page.setRequestInterception(true)
+  page.on('request', (request) => {
+    if (request.isInterceptResolutionHandled()) return
+    const url = request.url()
+    if (!url.startsWith(`${DOCUMENT_ORIGIN}/`)) {
+      void request.continue().catch(() => undefined)
+      return
+    }
+    const path = url.slice(DOCUMENT_ORIGIN.length).replace(/[?#].*$/, '')
+    const file = path === '/' ? { mimeType: 'text/html; charset=utf-8', bytes: html } : files.get(path)
+    const answer = file
+      ? { status: 200, contentType: file.mimeType, body: typeof file.bytes === 'string' ? file.bytes : Buffer.from(file.bytes.buffer, file.bytes.byteOffset, file.bytes.byteLength) }
+      : { status: 404, contentType: 'text/plain', body: '' }
+    void request.respond(answer).catch(() => undefined)
+  })
+  await page.goto(`${DOCUMENT_ORIGIN}/`, { waitUntil: 'load', timeout: timeoutMs })
+}
+
+function fontWarning(families: readonly string[]): string {
+  return `Webfontene (${families.join(', ')}) var ikke klare da bildet ble tatt, så teksten er tegnet med reservefonten. Selve komposisjonen er riktig, men linjelengder kan avvike.`
 }
 
 /**
@@ -369,6 +618,8 @@ export async function fitShrunkZones(page: Page): Promise<void> {
 
 async function launch(env: Record<string, string | undefined>): Promise<Browser> {
   const resolved = await resolveExecutable(env)
+  const fontDirectory = fallbackFontDirectory(env)
+  if (fontDirectory) await installFallbackFonts(fontDirectory)
   try {
     return await puppeteer.launch({
       executablePath: resolved.executablePath,
@@ -381,6 +632,19 @@ async function launch(env: Record<string, string | undefined>): Promise<Browser>
       { cause: error },
     )
   }
+}
+
+/**
+ * Hvor reservefontene skal ligge, eller `undefined` der maskinen har egne.
+ *
+ * I serverfunksjonen (AWS Lambda under Vercel) peker `@sparticuz/chromium`
+ * fontoppsettet til `FONTCONFIG_PATH`, med bare Open Sans. Ellers brukes
+ * maskinens egne fonter, med mindre en test ber om en egen mappe.
+ */
+function fallbackFontDirectory(env: Record<string, string | undefined>): string | undefined {
+  const explicit = env[FALLBACK_FONT_DIR_VAR]?.trim()
+  if (explicit) return explicit
+  return env.AWS_EXECUTION_ENV ? env.FONTCONFIG_PATH?.trim() || undefined : undefined
 }
 
 interface ResolvedExecutable {

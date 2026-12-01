@@ -102,6 +102,7 @@ import { parseOperationInput, readBody } from './body'
 import { authorizeOperation, performOperation } from './invoke'
 import { handleMcpRequest } from '../mcp/endpoint'
 import { ADMIN_USERS_SUBPATH, handleAdminRequest, type AdminApiDeps } from '../admin/handler'
+import { PDF_EXPORT_SUBPATH, handlePdfExportRequest, type PdfExportDeps } from '../export/pdf'
 import type { OAuthResourceConfig } from './oauth'
 import {
   challengeFor,
@@ -155,6 +156,12 @@ export interface AgentApiDeps extends AgentTokenLookup {
    * and is absent from the catalogue and from MCP. See `../admin/handler.ts`.
    */
   admin?: AdminApiDeps
+  /**
+   * PDF med ekte tekst, bestilt fra appen (prøveversjon). Som administrasjonen:
+   * bare den vanlige innloggingen, aldri et agenttoken, og ikke i katalogen
+   * eller i MCP. Mangler når installasjonen ikke kan tegne. Se `../export/pdf.ts`.
+   */
+  pdfExport?: PdfExportDeps
 }
 
 /**
@@ -242,6 +249,11 @@ async function route(deps: AgentApiDeps, request: Request): Promise<Response> {
   if (path === ADMIN_USERS_SUBPATH || path.startsWith(`${ADMIN_USERS_SUBPATH}/`)) {
     return deps.admin
       ? handleAdminRequest(deps.admin, request, path)
+      : errorResponse({ code: 'NOT_FOUND', message: 'Ukjent adresse.' })
+  }
+  if (path === PDF_EXPORT_SUBPATH) {
+    return deps.pdfExport
+      ? handlePdfExportRequest(deps.pdfExport, request)
       : errorResponse({ code: 'NOT_FOUND', message: 'Ukjent adresse.' })
   }
 

@@ -24,10 +24,15 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SlidePreviewRenderer } from '../../agent/preview'
+import type { DeckPdfRenderer } from '../../export/deckPdf'
 import { SupabaseAgentTokens } from '../../persistence/agentTokens'
 import { readUserAccess } from '../../persistence/slaidsUsers'
+import { sharedBrowser } from '../../render/chromium'
+import { renderGate } from '../../render/gate'
+import { chromiumDeckPdfRenderer } from '../../render/pdf'
 import { chromiumSlidePreviewRenderer } from '../../render/preview'
 import { sessionUserResolver, supabaseAdminUserStore } from '../admin/supabase'
+import { supabasePdfExportLookups } from '../export/supabase'
 import {
   readAgentApiConfig,
   describeUnavailable,
@@ -79,17 +84,21 @@ export function wireAgentApi(input: {
   client: SupabaseClient
   config: AgentApiConfig
   preview?: SlidePreviewRenderer
+  /** PDF-eksporten fra appen, når installasjonen kan tegne. */
+  pdf?: DeckPdfRenderer
   now?: () => Date
   /** The OAuth key cache; built from `config.oauth` when not given. */
   jwks?: JwksCache
 }): AgentApiDeps {
-  const { client, config, preview } = input
+  const { client, config, preview, pdf } = input
   const now = input.now ?? ((): Date => new Date())
   const tokens = new SupabaseAgentTokens(() => client)
   const audit = supabaseAuditSink(client)
   // Slaids' access list, asked on every request for the owner a verified
   // credential names — never for an id the request supplies.
   const ownerAccess = (ownerId: string) => readUserAccess(client, ownerId)
+  // The browser's own sign-in, for the two routes the app calls itself.
+  const sessionUser = sessionUserResolver(client)
 
   return {
     authenticate: (presented) => authenticateAgentToken(tokens, ownerAccess, presented, now()),
@@ -104,7 +113,10 @@ export function wireAgentApi(input: {
         }
       : {}),
     publicOrigin: config.publicOrigin,
-    admin: { sessionUser: sessionUserResolver(client), store: supabaseAdminUserStore(client) },
+    admin: { sessionUser, store: supabaseAdminUserStore(client) },
+    ...(pdf
+      ? { pdfExport: { sessionUser, ...supabasePdfExportLookups(client), render: pdf } }
+      : {}),
     contextFor: (principal) => agentContextFor(client, principal, preview),
     audit,
     maxRequestBytes: config.maxRequestBytes,
@@ -117,13 +129,18 @@ function depsFor(
   state: Extract<AgentApiConfigState, { kind: 'configured' }>,
   env: Env,
 ): AgentApiDeps {
+  // One browser for the instance, shared by previews and PDFs: starting one per
+  // request would be most of the request. It holds no caller state, so there is
+  // nothing to leak between two tokens or two users.
+  // They also share one gate (`gate.ts`): a PDF does its heavy work alone, so a
+  // large export and a burst of previews never run side by side.
+  const browser = sharedBrowser(env)
+  const gate = renderGate()
   return wireAgentApi({
     client: createServerClient(state.config),
     config: state.config,
-    // One renderer for the instance: it owns a browser, and starting one per
-    // request would be most of the request. It holds no caller state, so there
-    // is nothing to leak between two tokens.
-    preview: chromiumSlidePreviewRenderer({ env }),
+    preview: chromiumSlidePreviewRenderer({ env, browser, gate }),
+    pdf: chromiumDeckPdfRenderer({ env, browser, gate }),
   })
 }
 
