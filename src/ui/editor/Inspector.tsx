@@ -60,6 +60,7 @@ import {
 import { ZoneSizeControls, sizeContextsFor } from './ZoneSizeControls'
 import { ShrunkZoneNotice } from './ShrunkZoneMarker'
 import type { ZoneAction } from './ZoneOverlay'
+import { VideoDetails } from './VideoInspector'
 
 /** An action as the inspector draws it. */
 function ActionButton({ action }: { action: ZoneAction }) {
@@ -83,6 +84,7 @@ export function Inspector({
   contentKinds,
   onSetContentKind,
   onOptimizeImage,
+  onEditVideo,
   readableEditing,
 }: {
   slide: ContentSlide
@@ -98,6 +100,8 @@ export function Inspector({
   onSetContentKind: (kind: ZoneContentKind) => void
   /** Shrink the file behind this zone's picture; see `ImageOptimizeModal`. */
   onOptimizeImage: (nodeId: string) => void
+  /** Åpner videodialogen for en videosone. */
+  onEditVideo: (nodeId: string) => void
   /**
    * Drawing one zone large enough to write in, and back; see
    * `ShrunkZoneNotice`. Left out where the stage has no such view.
@@ -240,6 +244,12 @@ export function Inspector({
                 ))}
               </div>
             </>
+          )}
+
+          {content?.kind === 'video' && leaf && (
+            <div className="inspector__group">
+              <VideoDetails video={content.video} onEdit={() => onEditVideo(leaf.id)} />
+            </div>
           )}
 
           {coloured && (

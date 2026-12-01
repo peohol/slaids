@@ -70,6 +70,8 @@ export interface ContentMenuHandlers
   pickImage: (nodeId: string) => void
   /** Shrink the file behind this zone's picture. */
   optimizePanel: (nodeId: string) => void
+  /** Videodialogen for en videosone. */
+  editVideo: (nodeId: string) => void
 }
 
 /** The refusal a dry run gives, or `null` when the change would go through. */
@@ -327,6 +329,21 @@ export function contentModeMenu(
   if (!content) return { title: 'Tom sone', entries: fillEntries(input, handlers) }
   if (content.kind === 'negative-space') {
     return { title: contentLabel(content), entries: [contentKindSubmenu(input, handlers, 'Erstatt med')] }
+  }
+  if (content.kind === 'video') {
+    return {
+      title: contentLabel(content),
+      entries: [
+        {
+          kind: 'action',
+          id: 'edit-video',
+          label: content.video ? 'Endre video …' : 'Legg inn video …',
+          icon: 'video',
+          testId: 'menu-edit-video',
+          onSelect: () => handlers.editVideo(input.nodeId),
+        },
+      ],
+    }
   }
 
   const panel = imagePanelOf(content)

@@ -1299,3 +1299,211 @@ button.interactive-page__activate:focus-visible {
   pointer-events: none;
   user-select: none;
 }
+
+/* ----------------------------------------------------------------- *
+ * Video (§ 26.1, 1A.2–1A.3)
+ *
+ * Den samme plassholderen tegnes inne i 1600 × 900-sliden, i dialogens
+ * forhåndsvisning og på den store flaten, så teksten måles fra boksen den står
+ * i (containerenheter), ikke fra sliden.
+ * ----------------------------------------------------------------- */
+
+.zone-content--video {
+  overflow: hidden;
+  background: #0d0f12;
+}
+
+.video-surface,
+.video-editable {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.video-surface {
+  container-type: size;
+  background: #000;
+}
+
+.video-player__frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-placeholder {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #f1f3f5;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.08), transparent 62%),
+    linear-gradient(160deg, #1b1f25, #0d0f12);
+  text-align: center;
+  font-family: system-ui, sans-serif;
+}
+
+.video-placeholder--slide {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.06), transparent 55%),
+    #000;
+}
+
+.video-placeholder__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 2.4cqmin, 18px);
+  max-width: 88%;
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: clamp(4px, 3cqmin, 24px) 0;
+}
+
+/* Teksten gir plass før knappene gjør det: i en liten sone klippes en lang
+   etikett eller beskjed, aldri «Spill av» eller «Åpne i YouTube». */
+.video-placeholder__inner > :not(.video-placeholder__actions) {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.video-placeholder__actions {
+  flex-shrink: 0;
+}
+
+.video-placeholder__inner > svg {
+  width: clamp(22px, 16cqmin, 120px);
+  height: clamp(22px, 16cqmin, 120px);
+  opacity: 0.85;
+}
+
+.video-placeholder__label {
+  font-size: clamp(11px, 6.5cqmin, 44px);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-placeholder__source {
+  font-size: clamp(9px, 4cqmin, 26px);
+  opacity: 0.72;
+}
+
+.video-placeholder__message {
+  font-size: clamp(10px, 4cqmin, 24px);
+  color: #ffd38a;
+  max-width: 40ch;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.video-placeholder__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2cqmin, 14px);
+  margin-top: clamp(2px, 1.5cqmin, 10px);
+}
+
+.video-placeholder__note {
+  flex-basis: 100%;
+  font-size: clamp(9px, 3.2cqmin, 18px);
+  opacity: 0.7;
+}
+
+.video-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: max(28px, 9cqmin);
+  padding: 0 1em;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: clamp(11px, 4cqmin, 24px);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.video-action:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.video-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.video-action--play {
+  background: #fff;
+  border-color: #fff;
+  color: #111;
+}
+
+.video-action--play:hover {
+  background: #e8e8e8;
+}
+
+.video-action svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/*
+ * En video som kan spilles av, får tekst og knapper i skjermstørrelse: aldri
+ * mindre enn det som kan leses og treffes på en telefon, selv om sliden rundt
+ * er skalert ned. `--video-px` er én skjermpiksel i sonens egne enheter, satt
+ * av `VideoSurface` fra den målte skalaen.
+ */
+.video-surface[data-playable] .video-placeholder__label {
+  font-size: max(calc(15 * var(--video-px, 1px)), clamp(11px, 6.5cqmin, 44px));
+}
+
+.video-surface[data-playable] .video-placeholder__source {
+  font-size: max(calc(12 * var(--video-px, 1px)), clamp(9px, 4cqmin, 26px));
+}
+
+.video-surface[data-playable] .video-placeholder__message {
+  font-size: max(calc(13 * var(--video-px, 1px)), clamp(10px, 4cqmin, 24px));
+}
+
+.video-surface[data-playable] .video-placeholder__note {
+  font-size: max(calc(12 * var(--video-px, 1px)), clamp(9px, 3.2cqmin, 18px));
+}
+
+.video-surface[data-playable] .video-placeholder__actions {
+  gap: max(calc(6 * var(--video-px, 1px)), clamp(4px, 2cqmin, 14px));
+}
+
+.video-surface[data-playable] .video-action {
+  font-size: max(calc(14 * var(--video-px, 1px)), clamp(11px, 4cqmin, 24px));
+  min-height: max(calc(36 * var(--video-px, 1px)), 9cqmin);
+}
+
+/* Liten på skjermen: bare etiketten, beskjeden, knappene og hva «Spill av»
+   laster – den teksten skal leses før seeren velger, så den skjules aldri. */
+.video-surface[data-compact] .video-placeholder__inner > svg,
+.video-surface[data-compact] .video-placeholder__source {
+  display: none;
+}
+
+.video-surface[data-compact] .video-placeholder__label {
+  -webkit-line-clamp: 1;
+}
+

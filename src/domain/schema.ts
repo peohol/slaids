@@ -30,10 +30,11 @@ import {
 import { validateTree } from './layout'
 import { quantizeStoredRatios } from './ratios'
 import { interactiveBudgetRefusal, storedInteractiveRefusal } from './interactive'
+import { videoMediaRefusal } from './video'
 import type { ImageDepositStatus } from './imageDeposit'
 import type { LayoutNode, Presentation, RichNode } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 19
+export const CURRENT_SCHEMA_VERSION = 20
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 const axisSchema = z.union([z.literal('x'), z.literal('y')])
@@ -105,6 +106,28 @@ export const imagePanelSchema = z.object({
   depositIndex: z.number().int().min(1).max(MAX_PLANNED_IMAGES).optional(),
 })
 
+/**
+ * En video (§ 26.1). Formen står her; hva verdiene kan være – en gyldig id, hele
+ * sekunder, slutt etter start, en etikett på én linje – spørres
+ * `videoMediaRefusal` om, den samme regelen kommandoene og agenten bruker. Ukjente
+ * felt (en innlimt lenke, HTML, et token) faller bort ved lesing og lagres aldri.
+ */
+export const videoMediaSchema = z
+  .object({
+    source: z.object({ provider: z.literal('youtube'), videoId: z.string() }),
+    playback: z.object({
+      startSeconds: z.number(),
+      endSeconds: z.number().nullable(),
+      autoplay: z.boolean(),
+      muted: z.boolean(),
+    }),
+    label: z.string().optional(),
+  })
+  .superRefine((media, context) => {
+    const refusal = videoMediaRefusal(media)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal.error.message })
+  })
+
 export const zoneContentSchema = z.discriminatedUnion('kind', [
   /* Deliberate air. An id and a kind and nothing else — «no payload» is what
      this content *is*, so the shape says so rather than leaving room for one.
@@ -144,6 +167,11 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
     headerColor: hexColor.nullable(),
     title: richDocSchema,
     image: imagePanelSchema,
+  }),
+  z.object({
+    id: z.string().min(1),
+    kind: z.literal('video'),
+    video: videoMediaSchema.nullable(),
   }),
 ])
 
@@ -219,10 +247,18 @@ export const interactiveSlideSchema = z.object({
   styleContract: z.literal([...INTERACTIVE_STYLE_CONTRACTS]),
 })
 
+/** En videoslide: bare videoen, ingen sonetre, tittel eller farger. */
+export const videoSlideSchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal('video'),
+  video: videoMediaSchema,
+})
+
 export const slideSchema = z.discriminatedUnion('kind', [
   contentSlideSchema,
   sectionSlideSchema,
   interactiveSlideSchema,
+  videoSlideSchema,
 ])
 
 export const themeLogoSchema = z.object({

@@ -1,0 +1,130 @@
+/**
+ * Videodialogen (§ 26.1, 1A.2).
+ *
+ * Reglene som testes: lenken tolkes lokalt og feil vises ved feltet de gjelder;
+ * tider fra lenken fylles inn i feltene, og feltene er det som lagres;
+ * «Sett inn» gir én ferdig video, «Avbryt» gir ingenting; en eksisterende video
+ * åpnes med den rene lenken og sine valg; og forhåndsvisningen er lokal til
+ * seeren selv starter den.
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import type { VideoMedia } from '../../domain/types'
+import { videoMedia } from '../../domain/video'
+import { VideoDialog } from './VideoDialog'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const ID = 'M7lc1UVf-VE'
+let mounted: { root: Root; container: HTMLElement } | null = null
+
+afterEach(() => {
+  if (mounted) {
+    act(() => mounted?.root.unmount())
+    mounted.container.remove()
+    mounted = null
+  }
+})
+
+function open(initial: VideoMedia | null, onSubmit = vi.fn(() => true), onOpenChange = vi.fn()) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  mounted = { root, container }
+  act(() =>
+    root.render(
+      <VideoDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Ny videoslide"
+        initial={initial}
+        submitLabel="Sett inn"
+        onSubmit={onSubmit}
+      />,
+    ),
+  )
+  return { onSubmit, onOpenChange }
+}
+
+const byTestId = (id: string) => document.querySelector(`[data-testid="${id}"]`)
+
+function type(id: string, value: string): void {
+  const input = byTestId(id) as HTMLInputElement
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  act(() => {
+    setter?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+function submit(): void {
+  act(() => (byTestId('video-submit') as HTMLButtonElement).click())
+}
+
+describe('VideoDialog', () => {
+  it('lagrer en video fra en lenke, med tidene fra lenken fylt inn', () => {
+    const { onSubmit, onOpenChange } = open(null)
+    type('video-link-input', `https://youtu.be/${ID}?t=75`)
+    expect((byTestId('video-start-input') as HTMLInputElement).value).toBe('1:15')
+    type('video-label-input', '  Demo  ')
+    act(() => (byTestId('video-muted-input') as HTMLInputElement).click())
+    submit()
+    expect(onSubmit).toHaveBeenCalledWith({
+      source: { provider: 'youtube', videoId: ID },
+      playback: { startSeconds: 75, endSeconds: null, autoplay: false, muted: true },
+      label: 'Demo',
+    })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('viser feil ved feltet og lagrer ingenting', () => {
+    const { onSubmit } = open(null)
+    submit()
+    expect(byTestId('video-link-error')?.textContent).toBe('Lim inn en lenke til en YouTube-video.')
+    type('video-link-input', 'https://www.youtube.com/playlist?list=PL123')
+    expect(byTestId('video-link-error')).not.toBeNull()
+    type('video-link-input', `https://www.youtube.com/watch?v=${ID}`)
+    expect(byTestId('video-link-error')).toBeNull()
+    type('video-start-input', '1:30')
+    type('video-end-input', '1:00')
+    expect(byTestId('video-end-error')?.textContent).toBe('Sluttiden må være etter starttiden.')
+    type('video-end-input', 'snart')
+    expect(byTestId('video-end-error')?.textContent).toContain('1:15')
+    submit()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('åpner en eksisterende video med den rene lenken og valgene', () => {
+    const media = videoMedia(
+      { provider: 'youtube', videoId: ID },
+      { startSeconds: 3723, endSeconds: 3800, autoplay: true },
+      'Klipp',
+    )
+    if (!media.ok) throw new Error('ugyldig video')
+    const { onSubmit } = open(media.value)
+    expect((byTestId('video-link-input') as HTMLInputElement).value).toBe(`https://www.youtube.com/watch?v=${ID}`)
+    expect((byTestId('video-start-input') as HTMLInputElement).value).toBe('1:02:03')
+    expect((byTestId('video-end-input') as HTMLInputElement).value).toBe('1:03:20')
+    expect((byTestId('video-autoplay-input') as HTMLInputElement).checked).toBe(true)
+    submit()
+    expect(onSubmit).toHaveBeenCalledWith(media.value)
+  })
+
+  it('beholder ikke tider fra en annen video når lenken byttes', () => {
+    open(null)
+    type('video-link-input', `https://youtu.be/${ID}?t=30`)
+    expect((byTestId('video-start-input') as HTMLInputElement).value).toBe('0:30')
+    type('video-link-input', 'https://youtu.be/dQw4w9WgXcQ')
+    expect((byTestId('video-start-input') as HTMLInputElement).value).toBe('')
+  })
+
+  it('forhåndsviser lokalt, uten YouTube, til noen trykker «Spill av»', () => {
+    open(null)
+    type('video-link-input', `https://youtu.be/${ID}`)
+    const preview = byTestId('video-preview') as HTMLElement
+    expect(preview.querySelector('[data-testid="video-placeholder"]')).not.toBeNull()
+    expect(preview.querySelector('iframe')).toBeNull()
+  })
+})

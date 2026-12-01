@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest'
 import { contentKindRefusal, minimumSizeForKind } from '../../domain/contentSize'
 import { themeMetrics } from '../../domain/metrics'
-import { contentConversionRefusal, createUntitledCard } from '../../domain/content'
+import { contentConversionRefusal, createContentOfKind, createUntitledCard } from '../../domain/content'
 import { paragraphDoc } from '../../domain/richdoc'
 import type { Rect, ZoneContent } from '../../domain/types'
 import { contentKindEntries, contentKindOptions, CONTENT_KINDS } from './contentKinds'
@@ -94,6 +94,16 @@ describe('contentKindOptions', () => {
     const empty = contentKindOptions(ROOMY, undefined, card).find(
       (entry) => entry.kind === 'negative-space',
     )
+    expect(empty?.disabled).toBe(false)
+  })
+
+  it('offers video only in an empty zone, with the reason the agent gets too', () => {
+    for (const content of [createUntitledCard(), createContentOfKind('image'), createContentOfKind('negative-space')]) {
+      const option = contentKindOptions(ROOMY, undefined, content).find((entry) => entry.kind === 'video')
+      expect(option?.disabled, content.kind).toBe(true)
+      expect(option?.reason, content.kind).toBe(contentConversionRefusal(content, 'video'))
+    }
+    const empty = contentKindOptions(ROOMY).find((entry) => entry.kind === 'video')
     expect(empty?.disabled).toBe(false)
   })
 

@@ -55,14 +55,14 @@ test('«Ny slide» is the strip\'s button, says where the page goes, and the oth
   await page.getByTestId('filmstrip-thumb').first().click()
   await expect(placement).toHaveText('Kommer etter forsiden')
 
-  // The menu beside it holds the two other kinds, under the same names and
+  // The menu beside it holds the other kinds, under the same names and
   // icons as everywhere else a page is added.
   const more = page.getByTestId('add-page-menu')
-  await expect(more).toHaveAccessibleName('Ny inndeling eller miniapp')
+  await expect(more).toHaveAccessibleName('Ny inndeling, miniapp eller videoslide')
   await more.click()
   const menu = page.getByTestId('context-menu')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Ny inndeling', 'Ny miniapp'])
-  await expect(menu.locator('.context-menu__icon svg')).toHaveCount(2)
+  await expect(menu.getByRole('menuitem')).toHaveText(['Ny inndeling', 'Ny miniapp', 'Ny videoslide'])
+  await expect(menu.locator('.context-menu__icon svg')).toHaveCount(3)
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
 
@@ -114,8 +114,8 @@ test('resting the pointer between two slides opens a place to put a new page the
 
   await button.click()
   const menu = page.getByTestId('context-menu')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Ny slide', 'Ny inndeling', 'Ny miniapp'])
-  await expect(menu.locator('.context-menu__icon svg')).toHaveCount(3)
+  await expect(menu.getByRole('menuitem')).toHaveText(['Ny slide', 'Ny inndeling', 'Ny miniapp', 'Ny videoslide'])
+  await expect(menu.locator('.context-menu__icon svg')).toHaveCount(4)
 
   // A new section, put exactly there.
   await page.getByTestId('insert-section').click()
@@ -188,7 +188,7 @@ test('a page put in from a slide\'s menu goes right after that slide', async ({ 
   await page.getByTestId('menu-slide-insert-after').click()
   await page.keyboard.press('ArrowRight')
   const submenu = page.getByTestId('menu-slide-insert-after-content')
-  await expect(submenu.getByRole('menuitem')).toHaveText(['Ny slide', 'Ny inndeling', 'Ny miniapp'])
+  await expect(submenu.getByRole('menuitem')).toHaveText(['Ny slide', 'Ny inndeling', 'Ny miniapp', 'Ny videoslide'])
   await submenu.getByTestId('insert-after-section').click()
   await expect(page.getByTestId('new-section-modal')).toContainText('Kommer etter slide 2.')
   await page.getByTestId('section-title-input').fill('Midt i')

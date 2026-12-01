@@ -32,8 +32,9 @@ export type DocTransform = (doc: RichDoc) => RichDoc
 
 export function mapContentDocs(content: ZoneContent, transform: DocTransform): ZoneContent {
   switch (content.kind) {
-    // Air draws no text at all, so there is nothing to map.
+    // Air draws no text at all, so there is nothing to map. Nor does a video.
     case 'negative-space':
+    case 'video':
       return content
     case 'container':
     case 'untitled-card': {
@@ -109,6 +110,7 @@ export function mapDeckContents(slides: DeckSlides, transform: ContentTransform)
   return mapDeckSlides(slides, {
     section: (slide) => slide,
     interactive: (slide) => slide,
+    video: (slide) => slide,
     content: (slide) => {
       const root = mapTreeContent(slide.root, transform)
       return root === slide.root ? slide : { ...slide, root }
@@ -146,6 +148,7 @@ export function mapPresentationDocs(
     content: mapSlide,
     // A miniapp's source is a file, not a document: no transform reaches it.
     interactive: (slide) => slide,
+    video: (slide) => slide,
   })
 
   const sandbox = presentation.sandbox.map((item) => {
@@ -261,6 +264,7 @@ export function mapPresentationContent(
     section: (slide) => slide,
     content: mapSlide,
     interactive: (slide) => slide,
+    video: (slide) => slide,
   })
   const sandbox = presentation.sandbox.map((item) => {
     const content = transform(item.content)

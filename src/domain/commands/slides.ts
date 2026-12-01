@@ -34,6 +34,7 @@ import { syncImagePlaceholders } from './imagePlan'
 import type { StructuralOptions } from './types'
 import {
   createInteractiveSlide,
+  createVideoSlide,
   createPresentation,
   createSection,
   createSlide,
@@ -195,6 +196,9 @@ function copyOf(source: Slide): Slide {
       // The source is copied as it stands — it is a file, and a copy of a file
       // is the same bytes. Only the identity is new.
       return createInteractiveSlide(source)
+    case 'video':
+      // Referansen og valgene følger med; bare identiteten er ny.
+      return createVideoSlide(source.video)
   }
 }
 

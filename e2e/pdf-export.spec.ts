@@ -14,6 +14,8 @@ import {
   zoneRects,
 } from './helpers'
 
+import { VIDEO_IDS, serveVideoHost } from './videoHost'
+
 const FONT_URL = 'https://fonts.gstatic.com/s/slaids-e2e.ttf'
 const COUNTER = readFileSync(new URL('./apps/counter-app.html', import.meta.url))
 const FIGURE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#1f6feb"/><circle cx="800" cy="450" r="240" fill="#ffdc64"/></svg>'
@@ -148,6 +150,25 @@ test.describe('PDF-eksport fra biblioteket', () => {
     const pdf = await downloadPdf(page, 'med-referanse-og-miniapp.pdf')
     expectPages(pdf, 4)
     expect(framesStarted).toBe(0)
+    expect(guard.errors).toEqual([])
+  })
+
+  test('viser videoens plassholder og kontakter ikke YouTube', async ({ page, context }) => {
+    const guard = watchForErrors(page)
+    const traffic = await serveVideoHost(context)
+    await createPresentation(page, 'Med video')
+    await addPage(page, 'video')
+    const dialog = page.getByTestId('video-dialog')
+    await dialog.getByTestId('video-link-input').fill(`https://youtu.be/${VIDEO_IDS.playable}`)
+    await dialog.getByTestId('video-label-input').fill('Videoen i PDF-en')
+    await dialog.getByTestId('video-submit').click()
+    await expect(stage(page).getByTestId('video-placeholder')).toContainText('Videoen i PDF-en')
+    await backToLibrary(page)
+
+    const pdf = await downloadPdf(page, 'med-video.pdf')
+    expectPages(pdf, 3)
+    expect(traffic.youtube).toEqual([])
+    expect(traffic.hostPages).toEqual([])
     expect(guard.errors).toEqual([])
   })
 })

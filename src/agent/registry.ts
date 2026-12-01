@@ -25,6 +25,7 @@ import { slideOperations } from './operations/slides'
 import { themeOperations } from './operations/theme'
 import { themeTemplateOperations } from './operations/themeTemplates'
 import { validationOperations } from './operations/validation'
+import { videoOperations } from './operations/video'
 import { storageFailure } from './presentation'
 import {
   agentErr,
@@ -52,6 +53,7 @@ export const operations: readonly AnyAgentOperation[] = [
   ...sectionOperations,
   ...slideOperations,
   ...interactiveOperations,
+  ...videoOperations,
   ...layoutOperations,
   ...contentOperations,
   ...sandboxOperations,

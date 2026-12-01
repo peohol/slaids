@@ -707,7 +707,7 @@ export async function chooseSlideAction(page: Page, index: number, entryTestId: 
  * Ask for a new page from the strip's footer: «Ny slide» is its own button,
  * a section and a miniapp are in the menu beside it.
  */
-export async function addPage(page: Page, kind: 'slide' | 'section' | 'interactive'): Promise<void> {
+export async function addPage(page: Page, kind: 'slide' | 'section' | 'interactive' | 'video'): Promise<void> {
   if (kind !== 'slide') await page.getByTestId('add-page-menu').click()
   await page.getByTestId(`add-${kind}`).click()
 }

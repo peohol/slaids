@@ -22,7 +22,7 @@
  */
 
 import { geometryForDeck, themeAssetIds } from './logo'
-import { contentAssetIds, contentDocs } from './content'
+import { contentAssetIds, contentDocs, videoOf } from './content'
 import {
   fitContextFor,
   nodeIdOfKey,
@@ -44,8 +44,10 @@ import type {
   RichDoc,
   SectionSlide,
   Slide,
+  VideoMedia,
   ZoneContent,
 } from './types'
+import { videoMediaRefusal } from './video'
 
 export type InvariantCode =
   /** The stored document does not match the schema at all. */
@@ -64,6 +66,8 @@ export type InvariantCode =
   | 'INTERACTIVE_BUDGET_EXCEEDED'
   /** A stored interactive slide holds a file the commands would have refused. */
   | 'INTERACTIVE_SOURCE_INVALID'
+  /** En lagret video som kommandoene ville ha avvist (`domain/video.ts`). */
+  | 'VIDEO_INVALID'
 
 /**
  * One problem, addressed the way a caller would act on it.
@@ -108,6 +112,14 @@ function missingAssetIssues(
     })
   }
   return issues
+}
+
+function videoIssues(
+  video: VideoMedia | null,
+  where: Pick<InvariantIssue, 'slideId' | 'nodeId'>,
+): InvariantIssue[] {
+  const refusal = video ? videoMediaRefusal(video) : null
+  return refusal ? [{ code: 'VIDEO_INVALID', message: refusal.error.message, ...where }] : []
 }
 
 function missingReferenceIssues(
@@ -162,6 +174,12 @@ export function findSlideIssues(
         ]
       : []
   }
+  /*
+   * En videoslide har heller ingen soner. Videoen spørres det samme spørsmålet
+   * som kommandoene stiller på vei inn, så et håndskrevet arkiv som har sneket
+   * forbi dem blir rapportert.
+   */
+  if (slide.kind === 'video') return videoIssues(slide.video, { slideId: slide.id })
 
   const issues: InvariantIssue[] = []
   const slideId = slide.id
@@ -234,6 +252,7 @@ function findSlideLinkIssues(presentation: Presentation, slide: ContentSlide): I
   for (const leaf of collectLeaves(slide.root)) {
     if (!leaf.content) continue
     issues.push(...missingAssetIssues(leaf.content, knownAssets, { slideId, nodeId: leaf.id }))
+    issues.push(...videoIssues(videoOf(leaf.content), { slideId, nodeId: leaf.id }))
   }
 
   const knownReferences = new Set(presentation.references.map((reference) => reference.id))

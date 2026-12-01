@@ -27,14 +27,22 @@
  * first. Keys, clicks and swipes belong to the app then, including Escape:
  * the way out of a running app is its own exit button, never a key the app
  * might have been using.
+ *
+ * En side med video er den andre (§ 26.1, 1A.3). Bare siden på skjermen får
+ * avspillingskapabiliteten, så bare den kan montere en spiller, og et
+ * sidebytte avmonterer den. YouTubes ramme kan holde tastaturfokuset, så på en
+ * slik side står kontrollene fast under sliden, alltid tegnet og aldri over
+ * spilleren: tilbake, neste og – i privat visning – avslutt er alltid ett
+ * trykk unna, utenfor rammen.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
-import { deckPages, deckProgress, deckSectionColors, type DeckPage } from '../../domain/pages'
+import { autoplayVideoKeys, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
 import { citationLabelsFor, type CitationStyle } from '../../domain/references'
-import type { DeckSource } from '../../domain/types'
+import type { DeckSource, VideoMedia } from '../../domain/types'
 import { deckLogoLayout } from '../../domain/logo'
+import { videoDisplayLabel, videoWatchUrl } from '../../domain/video'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { InteractiveSlideSurface } from '../interactive/InteractiveSlideSurface'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
@@ -43,6 +51,10 @@ import { useFitScale } from '../slide/useFitScale'
 import { ensureWebFonts } from '../fonts'
 import { useWorkspace } from '../workspace/WorkspaceContext'
 import { Icon } from '../components/Icon'
+import { usePlaybackCapability } from '../video/usePlaybackCapability'
+import { VideoLargeView } from '../video/VideoLargeView'
+import { VideoPlaybackProvider } from '../video/VideoPlayback'
+import { externalPlayerNote } from '../video/VideoSurface'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -58,7 +70,8 @@ const CONTROLS_HIDE_MS = 4000
  * Everything else is the slide, and a press on the slide is a page turn or a
  * request for the controls, depending on what is doing the pressing.
  */
-const OWNS_ITS_PRESS = 'a, button, [role="button"], .interactive-runtime, .present-controls'
+const OWNS_ITS_PRESS =
+  'a, button, [role="button"], .interactive-runtime, .present-controls, .video-surface, .video-large'
 
 /**
  * Whether the press that just ended was somebody selecting text inside `host`.
@@ -132,7 +145,8 @@ export function PresentationPlayer({
   const citationLabels = useMemo(() => citationLabelsFor(deck, citationStyle), [deck, citationStyle])
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startIndex), pages.length - 1))
   const hostRef = useRef<HTMLDivElement>(null)
-  const scale = useFitScale(hostRef, 1)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const scale = useFitScale(stageRef, 1)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   const workspace = useWorkspace()
   /*
@@ -202,12 +216,92 @@ export function PresentationPlayer({
     return () => window.clearInterval(timer)
   }, [pressRevealsControls])
 
+  const page = pages[current]
+  const pageId = page?.id ?? null
+  // En side med en video å spille fester kontrollene under sliden; se filkommentaren.
+  const docked = page ? pageVideos(page).length > 0 : false
+
+  /*
+   * Én aktivering per besøk på en side: det forfatterens automatiske start
+   * telles mot. Å komme tilbake til en side er et nytt besøk, som starter
+   * videoen fra det lagrede startpunktet, ikke der den sist ble stoppet.
+   */
+  const [visit, setVisit] = useState({ pageId, count: 1 })
+  if (visit.pageId !== pageId) setVisit({ pageId, count: visit.count + 1 })
+  const activation = pageId === null ? null : `${pageId}:${visit.count}`
+  const [large, setLarge] = useState<{ video: VideoMedia; key: string; activation: string | null } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; activation: string | null } | null>(null)
+  // Begge hører til besøket de ble laget i; et sidebytte lar dem ligge igjen.
+  const largeHere = large?.activation === activation ? large : null
+  const noticeHere = notice?.activation === activation ? notice.text : null
+  const largeOpen = largeHere !== null
+  const openLarge = useCallback(
+    (video: VideoMedia, key: string) => setLarge({ video, key, activation }),
+    [activation],
+  )
+  const notifyVideo = useCallback((text: string) => setNotice({ text, activation }), [activation])
+  /*
+   * Videoer som er for små til å betjenes der de står. Knappene deres står da i
+   * kontrollinjen under sliden, i full størrelse, i stedet for å krympe med
+   * sliden. Også dette hører til besøket.
+   */
+  const [cramped, setCramped] = useState<{ activation: string | null; entries: readonly PageVideo[] }>({
+    activation: null,
+    entries: [],
+  })
+  const reportCramped = useCallback(
+    (key: string, video: VideoMedia | null) =>
+      setCramped((currentCramped) => {
+        const entries = currentCramped.activation === activation ? currentCramped.entries : []
+        const existing = entries.find((entry) => entry.key === key)
+        if (existing?.video === video || (!existing && !video)) {
+          return currentCramped.activation === activation ? currentCramped : { activation, entries }
+        }
+        const others = entries.filter((entry) => entry.key !== key)
+        return { activation, entries: video ? [...others, { key, video }] : others }
+      }),
+    [activation],
+  )
+  const autoplayKeys = useMemo(() => (page ? autoplayVideoKeys(page) : []), [page])
+  const autoplayInView = useMemo(() => pages.some((each) => autoplayVideoKeys(each).length > 0), [pages])
+  const playback = usePlaybackCapability({
+    activation,
+    autoplayKeys,
+    autoplayInView,
+    openLarge,
+    largeOpen,
+    notify: notifyVideo,
+    reportCramped,
+  })
+  // I sidens rekkefølge, så knappene står slik videoene gjør.
+  const crampedHere = useMemo(() => {
+    if (!page || cramped.activation !== activation) return []
+    return pageVideos(page).filter((entry) => cramped.entries.some((each) => each.key === entry.key))
+  }, [activation, cramped, page])
+  const closeLarge = useCallback(() => setLarge(null), [])
+  const playerNoteId = useId()
+  // Hva «Spill av» i linja laster, synlig før seeren har valgt det – ikke bare som verktøytips.
+  const playerNote =
+    crampedHere.length > 0 && playback.playerOrigin !== null && !playback.externalAllowed
+      ? externalPlayerNote(playback)
+      : null
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // A running miniapp owns the keyboard. Not prevented either: a key that
       // reaches here while the app runs is one pressed on Slaids' own exit
       // button, and Space or Enter there has to stay a press on that button.
       if (isInteractiveRuntimeActive()) return
+      // Mellomrom og Enter på en knapp eller lenke er et trykk på den, ikke et sidebytte.
+      const owner = event.target instanceof Element ? event.target.closest(OWNS_ITS_PRESS) : null
+      if (owner && (event.key === ' ' || event.key === 'Enter')) return
+      if (largeOpen) {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setLarge(null)
+        }
+        return
+      }
       switch (event.key) {
         case 'ArrowRight':
         case 'PageDown':
@@ -237,9 +331,7 @@ export function PresentationPlayer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, lastIndex, onExit, lastAuthoredSlideId])
-
-  const page = pages[current]
+  }, [go, lastIndex, onExit, lastAuthoredSlideId, largeOpen])
 
   return (
     <div
@@ -250,6 +342,7 @@ export function PresentationPlayer({
       // still follow a page turn without a counter having to exist for it.
       data-page={current + 1}
       data-page-count={pages.length}
+      data-docked={docked ? '' : undefined}
       ref={hostRef}
       onClick={(event) => {
         if (isInteractiveRuntimeActive()) return
@@ -304,28 +397,33 @@ export function PresentationPlayer({
           isStatic: true,
         }}
       >
-        <div
-          className="present__slide"
-          style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale }}
-        >
-          <div
-            style={{
-              width: SLIDE_WIDTH,
-              height: SLIDE_HEIGHT,
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
-            }}
-          >
-            {page && <PlayerPage page={page} scale={scale} />}
+        <VideoPlaybackProvider value={playback}>
+          <div className="present__stage" ref={stageRef}>
+            <div
+              className="present__slide"
+              style={{ width: SLIDE_WIDTH * scale, height: SLIDE_HEIGHT * scale }}
+            >
+              <div
+                style={{
+                  width: SLIDE_WIDTH,
+                  height: SLIDE_HEIGHT,
+                  transform: `scale(${scale})`,
+                  transformOrigin: 'top left',
+                }}
+              >
+                {page && <PlayerPage page={page} scale={scale} />}
+              </div>
+            </div>
           </div>
-        </div>
+          {largeHere && <VideoLargeView video={largeHere.video} playKey={largeHere.key} onClose={closeLarge} />}
+        </VideoPlaybackProvider>
       </SlideRenderProvider>
 
-      {controlsDrawn && (
+      {(controlsDrawn || docked) && (
         <div
-          className="present-controls"
+          className={docked ? 'present-controls present-controls--docked' : 'present-controls'}
           data-testid="present-controls"
-          data-visible={controlsVisible ? '' : undefined}
+          data-visible={docked || controlsVisible ? '' : undefined}
           // The controls are their own surface: pressing one must not also be
           // a press on the slide underneath it.
           onClick={(event) => event.stopPropagation()}
@@ -346,6 +444,50 @@ export function PresentationPlayer({
           <span className="present-controls__count" data-testid="present-counter">
             {current + 1} / {pages.length}
           </span>
+          {docked && crampedHere.length > 0 && (
+            <span className="present-controls__videos" data-testid="present-videos">
+              {crampedHere.map((entry) =>
+                playback.playerOrigin ? (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    className="present-controls__video"
+                    data-testid="present-video-play"
+                    aria-describedby={playerNote ? playerNoteId : undefined}
+                    onClick={() => {
+                      playback.allowExternal()
+                      openLarge(entry.video, entry.key)
+                    }}
+                  >
+                    <Icon name="play" size={16} />
+                    <span className="present-controls__video-label">Spill av «{videoDisplayLabel(entry.video)}»</span>
+                  </button>
+                ) : (
+                  <a
+                    key={entry.key}
+                    className="present-controls__video"
+                    data-testid="present-video-open"
+                    href={videoWatchUrl(entry.video)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Icon name="external" size={16} />
+                    <span className="present-controls__video-label">Åpne «{videoDisplayLabel(entry.video)}» i YouTube</span>
+                  </a>
+                ),
+              )}
+            </span>
+          )}
+          {docked && playerNote && (
+            <span className="present-controls__note" id={playerNoteId} data-testid="present-video-note">
+              {playerNote}
+            </span>
+          )}
+          {docked && noticeHere && (
+            <span className="present-controls__notice" role="status" data-testid="present-notice">
+              {noticeHere}
+            </span>
+          )}
           <button
             type="button"
             className="present-controls__btn"

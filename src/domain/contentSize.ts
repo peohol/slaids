@@ -27,7 +27,13 @@
  * or give the zone more room.
  */
 
-import { BODY_LINE_HEIGHT, GEOMETRY_EPSILON, MIN_IMAGE_SIZE, MIN_TEXT_WIDTH } from './constants'
+import {
+  BODY_LINE_HEIGHT,
+  GEOMETRY_EPSILON,
+  MIN_IMAGE_SIZE,
+  MIN_TEXT_WIDTH,
+  MIN_VIDEO_SIZE,
+} from './constants'
 import { contentConversionRefusal, ZONE_CONTENT_KINDS } from './content'
 import { themeMetrics, type ThemeMetrics } from './metrics'
 import type { Rect, Size, ZoneContent, ZoneContentKind } from './types'
@@ -96,6 +102,9 @@ export function minimumSizeForKind(
       // The header is a line of text, so it needs a text zone's width; the
       // body is a picture, so it needs a picture's height under the header.
       return { width: MIN_TEXT_WIDTH, height: tokens.cardHeaderHeight + MIN_IMAGE_SIZE }
+    case 'video':
+      // En hard grense også for mennesker: spilleren kan ikke tegnes mindre.
+      return { width: MIN_VIDEO_SIZE, height: MIN_VIDEO_SIZE }
   }
 }
 

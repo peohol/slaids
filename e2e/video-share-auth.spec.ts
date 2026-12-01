@@ -1,0 +1,68 @@
+/**
+ * Video i et delt dekk (§ 26.1, 1A.4).
+ *
+ * Kjører i `supabase-auth`-prosjektet, fordi bare Supabase-bygget har et
+ * delings-endepunkt; her svares det med et øyeblikksbilde bygget av de samme
+ * domenefunksjonene som publiserer det. Reglene som testes: publikum får den
+ * vanlige plassholderen og kan spille av; delingslenken når verken
+ * avspillingsverten eller YouTube; og det er ingen vei ut av den offentlige
+ * visningen, bare frem og tilbake.
+ */
+
+import { expect, test } from './fixtures'
+import { watchForErrors } from './helpers'
+import { SUPABASE_E2E_URL, SupabaseStub } from './supabaseStub'
+import { VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, serveVideoHost } from './videoHost'
+import { createPresentation, createVideoSlide } from '../src/domain/presentation'
+import { buildSharedSnapshot } from '../src/domain/sharing'
+import { videoMedia } from '../src/domain/video'
+
+const TOKEN = '6c1f2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b'
+
+function sharedDeck() {
+  const media = videoMedia({ provider: 'youtube', videoId: VIDEO_IDS.playable }, { muted: true }, 'Delt video')
+  if (!media.ok) throw new Error('ugyldig video')
+  const deck = createPresentation({ title: 'Delt med video' })
+  return buildSharedSnapshot({ ...deck, slides: [deck.slides[0], createVideoSlide(media.value)] })
+}
+
+test('et delt dekk spiller av uten at delingslenken følger med', { tag: '@pr' }, async ({ page, context }) => {
+  const guard = watchForErrors(page)
+  await new SupabaseStub().install(context)
+  const traffic = await serveVideoHost(context, 'dist-e2e-supabase')
+  const snapshot = sharedDeck()
+  await context.route(`${SUPABASE_E2E_URL}/functions/v1/slaids-share**`, (route) =>
+    new URL(route.request().url()).searchParams.get('token') === TOKEN
+      ? route.fulfill({ status: 200, json: snapshot, headers: { 'access-control-allow-origin': '*' } })
+      : route.fulfill({ status: 404, body: '' }),
+  )
+
+  await page.goto(`/s/${TOKEN}`)
+  const view = page.getByTestId('present-view')
+  await expect(view).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(view).toHaveAttribute('data-page', '2')
+
+  const surface = view.getByTestId('video-page')
+  await expect(surface.getByTestId('video-placeholder')).toContainText('Delt video')
+  await expect(page.getByTestId('present-controls')).toBeVisible()
+  await expect(page.getByTestId('present-exit')).toHaveCount(0)
+  expect(traffic.youtube).toEqual([])
+
+  await surface.getByTestId('video-play').click()
+  await expect(view.getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')
+
+  // Verken vertssiden eller YouTube får vite hvor videoen vises fra, utover vertens egen origin.
+  expect(traffic.hostPages.map((request) => request.headers()['referer'] ?? null)).toEqual([null])
+  for (const request of [...traffic.hostPages, ...traffic.youtube]) {
+    expect(request.url()).not.toContain(TOKEN)
+    expect(JSON.stringify(request.headers())).not.toContain(TOKEN)
+    expect(request.url().startsWith(VIDEO_PLAYER_E2E_ORIGIN) || request.url().startsWith('https://www.youtube.com/')).toBe(true)
+  }
+
+  // Tilbake til forsiden: spilleren er borte.
+  await page.getByTestId('present-prev').click()
+  await expect(view).toHaveAttribute('data-page', '1')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(guard.errors).toEqual([])
+})

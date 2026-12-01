@@ -80,6 +80,7 @@ function render(
         contentKinds={contentKindOptions(null)}
         onSetContentKind={noop}
         onOptimizeImage={noop}
+        onEditVideo={noop}
       />
     </TooltipProvider>,
   ))

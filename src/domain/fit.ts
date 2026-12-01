@@ -494,6 +494,10 @@ export function estimateFit(
   const estimate = estimateContext(context)
 
   switch (content.kind) {
+    // En video har ingen tekst å måle. Hvor liten sonen kan være, svarer den
+    // harde minstegrensen i `contentSize.ts` for.
+    case 'video':
+      return fitResult({})
     case 'image': {
       return fitResult(
         content.image.caption
@@ -560,6 +564,7 @@ export function estimateFit(
 function partsOf(content: ZoneContent): string[] {
   switch (content.kind) {
     case 'negative-space':
+    case 'video':
       return []
     case 'image':
       return content.image.caption ? [CAPTION_PART] : []

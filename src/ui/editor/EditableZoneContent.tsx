@@ -19,10 +19,12 @@ import { isDocEmpty } from '../../domain/richdoc'
 import { useActiveEditor } from '../../state/activeEditor'
 import { useEditorStore, type ActiveField } from '../../state/store'
 import { caretFor, type CaretRequest } from './textTarget'
-import type { ImageCaption, Rect, RichDoc, ZoneContent } from '../../domain/types'
+import type { ImageCaption, Rect, RichDoc, VideoContent, ZoneContent } from '../../domain/types'
 import { ZoneContentFrame } from '../slide/ZoneContentFrame'
 import { CaptionBox } from '../slide/ImagePanelView'
 import { EditableImagePanel } from './EditableImagePanel'
+import { VideoPlaceholder } from '../video/VideoPlaceholder'
+import { Icon } from '../components/Icon'
 import { RichTextEditor } from './RichTextEditor'
 import { useSubfieldDrag } from './useSubfieldDrag'
 
@@ -34,6 +36,7 @@ export function EditableZoneContent({
   caret = null,
   rect = null,
   onPickImage,
+  onPickVideo,
 }: {
   content: ZoneContent
   nodeId: string
@@ -63,6 +66,8 @@ export function EditableZoneContent({
   caret?: CaretRequest | null
   /** Opens the upload dialog for a picture panel with no file in it yet. */
   onPickImage: (nodeId: string) => void
+  /** Åpner videodialogen for en videosone, tom eller fylt. */
+  onPickVideo: (nodeId: string) => void
 }) {
   const run = useEditorStore((state) => state.run)
   // Delestrekene kan dras der feltene kan skrives i; på et kompakt arbeidsområde
@@ -125,6 +130,9 @@ export function EditableZoneContent({
             renderCaption={renderCaption}
             onPickImage={() => onPickImage(nodeId)}
           />
+        )}
+        renderVideo={(video) => (
+          <EditableVideo video={video} nodeId={nodeId} editable={editable} onPickVideo={() => onPickVideo(nodeId)} />
         )}
       />
     </div>
@@ -269,5 +277,53 @@ function FieldEditor({
       onFocus={handleFocus}
       onEditorReady={handleReady}
     />
+  )
+}
+
+/**
+ * En videosone på redigeringsflaten: alltid den statiske plassholderen
+ * (§ 26.1, 1A.2), så valg, høyreklikk, sonedrag og zoom virker som ellers.
+ * Et trykk velger sonen; en tom sone ber om en video med en gang, slik et tomt
+ * bildefelt ber om en fil.
+ */
+function EditableVideo({
+  video,
+  nodeId,
+  editable,
+  onPickVideo,
+}: {
+  video: VideoContent
+  nodeId: string
+  editable: boolean
+  onPickVideo: () => void
+}) {
+  const selectNode = useEditorStore((state) => state.selectNode)
+  return (
+    <div
+      className="video-editable"
+      data-video-editable=""
+      onPointerDown={(event) => {
+        if (event.target instanceof Element && event.target.closest('button')) return
+        selectNode(nodeId)
+        if (!video.video && editable && event.button === 0) onPickVideo()
+      }}
+    >
+      <VideoPlaceholder video={video.video} variant="zone">
+        {editable && (
+          <button
+            type="button"
+            className="video-action"
+            data-testid="video-edit"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => {
+              selectNode(nodeId)
+              onPickVideo()
+            }}
+          >
+            <Icon name="video" size={16} /> {video.video ? 'Endre video' : 'Legg inn video'}
+          </button>
+        )}
+      </VideoPlaceholder>
+    </div>
   )
 }

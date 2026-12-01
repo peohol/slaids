@@ -18,6 +18,8 @@ export function pageKindName(kind: PageKind, index: number): string {
       return index === 0 ? 'Forside' : 'Inndeling'
     case 'interactive':
       return 'Miniapp'
+    case 'video':
+      return 'Video'
     case 'content':
       return 'Slide'
   }
@@ -41,11 +43,12 @@ export interface NewPageOption {
   label: string
 }
 
-/** The three kinds of page an author can add, in the order they are offered. */
+/** The kinds of page an author can add, in the order they are offered. */
 export const NEW_PAGE_OPTIONS: readonly NewPageOption[] = [
   { kind: 'content', id: 'slide', icon: 'slide', label: 'Ny slide' },
   { kind: 'section', id: 'section', icon: 'section', label: 'Ny inndeling' },
   { kind: 'interactive', id: 'interactive', icon: 'interactive', label: 'Ny miniapp' },
+  { kind: 'video', id: 'video', icon: 'video', label: 'Ny videoslide' },
 ]
 
 /**

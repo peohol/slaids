@@ -708,6 +708,15 @@ const migrate17to18: MigrationFn = (data) => {
 const migrate18to19: MigrationFn = (data) => ({ ...data, schemaVersion: 19 })
 
 /**
+ * v19 → v20: video i soner og egne videoslides (§ 26.1).
+ *
+ * Ingen lagrede dekk endrer form. Versjonen bærer bare det nye ordforrådet, så
+ * en eldre Slaids avviser et dekk med video på versjonsnummeret, med en melding
+ * som sier det, i stedet for å snuble i en ukjent innholdstype midt i valideringen.
+ */
+const migrate19to20: MigrationFn = (data) => ({ ...data, schemaVersion: 20 })
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -742,6 +751,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   16: migrate16to17,
   17: migrate17to18,
   18: migrate18to19,
+  19: migrate19to20,
 }
 
 /**

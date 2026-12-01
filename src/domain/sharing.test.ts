@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createUntitledCard } from './content'
+import { createUntitledCard, createVideo } from './content'
 import { newAssetId, newSandboxId } from './ids'
 import { createLeaf } from './layout'
 import { SPACING_RANGE } from './metrics'
-import { createInteractiveSlide, createPresentation } from './presentation'
+import { createInteractiveSlide, createPresentation, createVideoSlide } from './presentation'
 import { CURRENT_SCHEMA_VERSION, validatePresentation } from './schema'
 import {
   SHARED_SNAPSHOT_FORMAT,
@@ -13,6 +13,7 @@ import {
 } from './sharing'
 import { docToPlainText, imageNode } from './richdoc'
 import type { AssetRef, Presentation, Reference, RichDoc } from './types'
+import { videoMedia } from './video'
 import { contentAt, interactiveAt, sectionAt } from './testDecks'
 
 function citing(ids: string[]): RichDoc {
@@ -293,5 +294,47 @@ describe('en interaktiv slide i et delt snapshot', () => {
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     expect(parsed.value.slides[2]).toEqual(interactiveAt(presentation, 2))
+  })
+})
+
+describe('video i delte dekk (§ 26.1, 1A.4)', () => {
+  function deckWithVideo(): Presentation {
+    const media = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 7, muted: true }, 'Demo')
+    if (!media.ok) throw new Error('ugyldig video')
+    const base = createPresentation({ title: 'Video' })
+    return {
+      ...base,
+      slides: [
+        sectionAt(base, 0),
+        { ...contentAt(base, 1), root: createLeaf(createVideo(media.value)) },
+        createVideoSlide(media.value),
+      ],
+    }
+  }
+
+  it('publiserer bare den normaliserte referansen, etiketten og valgene', () => {
+    const deck = deckWithVideo()
+    const snapshot = buildSharedSnapshot(deck, '2026-12-01T00:00:00.000Z')
+    expect(snapshot.slides).toEqual(deck.slides)
+    expect(snapshot.assets).toEqual([])
+    const parsed = parseSharedSnapshot(snapshot)
+    expect(parsed.ok && parsed.value.slides).toEqual(deck.slides)
+  })
+
+  it('stripper alt annet en publisert video måtte ha fått med seg', () => {
+    const snapshot = JSON.parse(JSON.stringify(buildSharedSnapshot(deckWithVideo())))
+    snapshot.slides[2].video.source.token = 'hemmelig'
+    snapshot.slides[2].video.embedUrl = 'https://www.youtube.com/embed/x?autoplay=1'
+    const parsed = parseSharedSnapshot(snapshot)
+    expect(parsed.ok).toBe(true)
+    const text = JSON.stringify(parsed.ok && parsed.value.slides)
+    expect(text).not.toContain('hemmelig')
+    expect(text).not.toContain('embedUrl')
+  })
+
+  it('avviser en delt video med en forfalsket referanse', () => {
+    const snapshot = JSON.parse(JSON.stringify(buildSharedSnapshot(deckWithVideo())))
+    snapshot.slides[2].video.source.videoId = '"><script>'
+    expect(parseSharedSnapshot(snapshot).ok).toBe(false)
   })
 })

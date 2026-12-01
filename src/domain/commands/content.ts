@@ -18,6 +18,7 @@ import {
   createNegativeSpace,
   createTitledImageCard,
   createUntitledCard,
+  createVideo,
   hasCardTitle,
   hasImagePanel,
   imagePanelOf,
@@ -498,6 +499,9 @@ export function convertContentKind(content: ZoneContent, kind: ZoneContentKind):
   if (content.kind === kind) return content
 
   if (kind === 'negative-space') return createNegativeSpace()
+  /* Bare en tom sone kommer hit (se `contentConversionRefusal`), så en ny,
+     ufylt videosone er hele svaret. */
+  if (kind === 'video') return createVideo()
 
   const title = hasCardTitle(content) ? content.title : null
   const headerColor = hasCardTitle(content) ? content.headerColor : null

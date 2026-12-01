@@ -86,6 +86,9 @@ import {
 import type { AgentResult } from '../types'
 import { unknownReferenceIds } from './references'
 
+/** Innholdstypene `set_zone_card` lager: alle unntatt video, som har sin egen operasjon. */
+const CARD_OPERATION_KINDS = ZONE_CONTENT_KINDS.filter((kind) => kind !== 'video')
+
 /** The leaf an operation addresses, told apart from the ways it can be missing. */
 function findZone(
   presentation: Presentation,
@@ -269,18 +272,17 @@ export const setZoneCard = defineOperation({
     slideId: slideIdSchema,
     nodeId: nodeIdSchema,
     /*
-     * The domain's own list, not a copy of it.
+     * Domenets egen liste, ikke en avskrift av den – minus video.
      *
-     * Every kind a zone can hold is a kind this operation converts to, through
-     * the same `setContentKind` the editor's picker uses — so writing the seven
-     * names out here would be a second list to keep in step with the first, and
-     * the failure it invites is the quiet one: a kind added to the domain that
-     * `inspect_slide` advertises in `availableContentKinds` while this schema
-     * rejects it. That is not hypothetical — it is exactly what the two picture
-     * kinds were until this change.
+     * Hver annen innholdstype en sone kan ha, er en type denne operasjonen
+     * konverterer til gjennom den samme `setContentKind` som editorens velger
+     * bruker, så en ny type i domenet blir med her av seg selv. Video er holdt
+     * utenfor med vilje (§ 26.1, 1A.4): en videosone lages og fylles bare med
+     * set_zone_video, så det finnes én skrivevei for video og ingen skjult
+     * konvertering via kort-operasjonen.
      */
     kind: z
-      .enum(ZONE_CONTENT_KINDS)
+      .enum(CARD_OPERATION_KINDS)
       .describe(
         '`titled-card` er hovedvalget for primært tekstinnhold: et kort med korttittel. ' +
           '`untitled-card` er samme kort uten tittel, og `container` er et gjennomsiktig kort ' +
@@ -289,6 +291,7 @@ export const setZoneCard = defineOperation({
           'en tittellinje over seg – den innholdstypen et navngitt medlem i en bildeserie skal ' +
           'ha. Begge kan settes på en tom sone før filen finnes: sonen venter da på et bilde, og ' +
           'set_zone_asset legger filen inn uten å erstatte noe. ' +
+          'Video settes ikke her: bruk set_zone_video, som både lager og fyller en videosone. ' +
           '`negative-space` er bevisst luft: den tegner ingenting, har ingen tekstfelt og ingen ' +
           'minstestørrelse, så den kan være vilkårlig liten, men den kan ikke settes på en sone ' +
           'som har innhold – bruk clear_zone først, så havner det som lå der i sandkassen.',

@@ -92,6 +92,22 @@ describe('operasjonskatalogen', () => {
     )
   })
 
+  it('har video som slide og i sone, som skrivinger uten egne scopes', () => {
+    // § 26.1, 1A.4: tre operasjoner over de samme domenekommandoene som
+    // editoren bruker, og ingen ny autoritet – en video er innhold i dekket.
+    for (const name of ['add_video_slide', 'set_video_slide', 'set_zone_video']) {
+      const operation = findOperation(name)
+      expect(operation, name).toBeTruthy()
+      expect(operation?.mutates, name).toBe(true)
+      expect(operation?.scopes, name).toEqual(['presentations:write'])
+    }
+    const published = describeOperations().find((entry) => entry.name === 'set_zone_video')
+    const properties = (published?.inputSchema as { properties: Record<string, unknown> }).properties
+    expect(Object.keys(properties)).toEqual(
+      expect.arrayContaining(['link', 'label', 'startSeconds', 'endSeconds', 'autoplay', 'muted', 'remove']),
+    )
+  })
+
   it('har fase 5: rendret preview, som en lesing og ingenting mer', () => {
     // §44's phase 5. It is a *read*: nothing about looking at a slide changes
     // it, so a read-only token has to be enough — and a picture must never
@@ -147,7 +163,11 @@ describe('operasjonskatalogen', () => {
     // through.
     const schema = describeOperations().find((entry) => entry.name === 'set_zone_card')
     const properties = (schema?.inputSchema as { properties: Record<string, unknown> }).properties
-    expect((properties.kind as { enum: string[] }).enum).toEqual([...ZONE_CONTENT_KINDS])
+    // Video er det ene uttrykkelige unntaket (§ 26.1, 1A.4): den har sin egen
+    // operasjon, set_zone_video, og kort-operasjonen skal ikke være en vei dit.
+    expect((properties.kind as { enum: string[] }).enum).toEqual(
+      ZONE_CONTENT_KINDS.filter((kind) => kind !== 'video'),
+    )
   })
 
   it('har fase 6: flytting av innhold, med kilde og mål navngitt hver for seg', () => {

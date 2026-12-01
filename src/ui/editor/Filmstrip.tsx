@@ -683,9 +683,9 @@ export function Filmstrip({
           </button>
           <MenuButton
             id="new-page"
-            label="Ny inndeling eller miniapp"
+            label="Ny inndeling, miniapp eller videoslide"
             title={`Ny side ${placement}`}
-            tooltip="Ny inndeling eller miniapp"
+            tooltip="Ny inndeling, miniapp eller videoslide"
             icon="chevron-down"
             className="btn--icon menu-button--icon filmstrip__new-more"
             testId="add-page-menu"

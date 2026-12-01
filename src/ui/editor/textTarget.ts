@@ -63,7 +63,7 @@ export interface TextTargetEntry {
  * yesterday has two fields today without anything here being changed.
  */
 export function textTargetsForSlide(slide: Slide): TextTargetEntry[] {
-  if (slide.kind === 'interactive') return []
+  if (slide.kind === 'interactive' || slide.kind === 'video') return []
   if (slide.kind === 'section') {
     return [
       {

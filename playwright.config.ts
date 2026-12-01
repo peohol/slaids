@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { SUPABASE_E2E_KEY, SUPABASE_E2E_URL } from './e2e/supabaseStub'
+import { VIDEO_PLAYER_E2E_ORIGIN } from './e2e/videoHost'
 
 /**
  * Sandboxes and CI images sometimes ship a pre-installed Chromium that does not
@@ -191,6 +192,9 @@ export default defineConfig({
        */
       command: `npx vite build && npx vite preview --host ${HOST} --port ${PORT}`,
       url: APP_URL,
+      // Videoavspillingens vert, besvart av `e2e/videoHost.ts`: ingenting når YouTube.
+      // Vertssiden godtar bare denne appen som forelder.
+      env: { VITE_VIDEO_PLAYER_ORIGIN: VIDEO_PLAYER_E2E_ORIGIN, VITE_VIDEO_APP_ORIGINS: APP_URL },
       // Always build: reusing a server would silently test a stale bundle.
       reuseExistingServer: false,
       timeout: 180_000,
@@ -199,7 +203,12 @@ export default defineConfig({
       // Den samme appbundelen, bygget med Supabase-variablene satt.
       command: `npx vite build --outDir ${SUPABASE_OUT_DIR} && npx vite preview --outDir ${SUPABASE_OUT_DIR} --host ${HOST} --port ${SUPABASE_PORT}`,
       url: SUPABASE_APP_URL,
-      env: { VITE_SUPABASE_URL: SUPABASE_E2E_URL, VITE_SUPABASE_PUBLISHABLE_KEY: SUPABASE_E2E_KEY },
+      env: {
+        VITE_SUPABASE_URL: SUPABASE_E2E_URL,
+        VITE_SUPABASE_PUBLISHABLE_KEY: SUPABASE_E2E_KEY,
+        VITE_VIDEO_PLAYER_ORIGIN: VIDEO_PLAYER_E2E_ORIGIN,
+        VITE_VIDEO_APP_ORIGINS: SUPABASE_APP_URL,
+      },
       reuseExistingServer: false,
       timeout: 180_000,
     },

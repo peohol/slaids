@@ -1,11 +1,45 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type ViteUserConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 
-export default defineConfig({
+/*
+ * Hvilke app-origins avspillingsverten godtar (§ 26.1, 1A.0; leses av
+ * `allowedAppOrigins` i `src/video/playerOrigin.ts`): listen fra miljøet og
+ * `.env.production`, pluss Vercels adresser for denne utrullingen. Verten og
+ * appen bygges sammen, så en forhåndsvisning godtar sin egen app og ingen
+ * andres. Skrevet inn i miljøet før Vite leser det.
+ */
+function videoAppOrigins(mode: string): string {
+  const configured = loadEnv(mode, process.cwd(), 'VITE_VIDEO_APP_ORIGINS').VITE_VIDEO_APP_ORIGINS
+  const deployment = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+    .filter(Boolean)
+    .map((host) => `https://${host}`)
+  return [configured, ...deployment].filter(Boolean).join(',')
+}
+
+export default defineConfig(({ mode }) => {
+  process.env.VITE_VIDEO_APP_ORIGINS = videoAppOrigins(mode)
+  return CONFIG
+})
+
+const CONFIG: ViteUserConfig = {
   plugins: [react()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  /*
+   * To sider: appen, og avspillingsverten for video (§ 26.1), som bare skal
+   * lastes fra en egen origin. Den deler ingen kode med appen utover
+   * meldingsprotokollen i `src/video/protocol.ts`.
+   */
+  build: {
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        videoPlayer: fileURLToPath(new URL('./video-player.html', import.meta.url)),
+      },
+    },
   },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
@@ -33,7 +67,7 @@ export default defineConfig({
       { extends: true, test: { name: 'node', environment: 'node', include: testFiles('ts') } },
     ],
   },
-})
+}
 
 /**
  * Testfilene med den gitte endelsen under hver rot.

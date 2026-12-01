@@ -28,6 +28,7 @@ export const CONTENT_KIND_ICONS: Record<ZoneContentKind, IconName> = {
   container: 'container',
   image: 'image',
   'titled-image-card': 'card-image',
+  video: 'video',
   'negative-space': 'negative-space',
 }
 
@@ -44,6 +45,7 @@ export const CONTENT_KIND_TONES: Record<ZoneContentKind, IconTone> = {
   container: 'zone',
   image: 'media',
   'titled-image-card': 'media',
+  video: 'media',
   'negative-space': 'zone',
 }
 

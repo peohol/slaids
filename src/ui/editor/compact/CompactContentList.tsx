@@ -35,7 +35,9 @@ export function CompactContentList({
           ? 'Denne siden lages automatisk fra presentasjonen og kan ikke redigeres. Velg en vanlig slide for å skrive.'
           : slide.kind === 'interactive'
             ? 'Miniapper har ingen tekstfelt. Navn og fil endres i panelet under.'
-            : 'Ingen tekstfelt på denne sliden ennå. Legg inn innhold i en sone først.'}
+            : slide.kind === 'video'
+              ? 'Videoslider har ingen tekstfelt. Videoen endres i panelet under.'
+              : 'Ingen tekstfelt på denne sliden ennå. Legg inn innhold i en sone først.'}
       </p>
     )
   }

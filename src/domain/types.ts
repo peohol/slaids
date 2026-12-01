@@ -244,6 +244,66 @@ export interface TitledImageCardContent {
   image: ImagePanel
 }
 
+/* ------------------------------------------------------------------ *
+ * Video (IMPLEMENTATION_PLAN.md § 26.1, etappe 1A)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Hvilken video det gjelder, slik Slaids lagrer den: leverandøren og dens egen,
+ * validerte id – aldri en lenke, en innebyggingsadresse eller HTML. Adresser
+ * bygges fra dette på stedet (`domain/video.ts`), så det som lagres ikke kan
+ * peke noe annet sted enn den ene videoen hos den ene leverandøren.
+ *
+ * En diskriminert union med ett medlem, så neste leverandør er et nytt medlem
+ * og ikke et generelt URL-felt.
+ */
+export interface YouTubeVideoReference {
+  provider: 'youtube'
+  videoId: string
+}
+
+export type VideoReference = YouTubeVideoReference
+
+export type VideoProvider = VideoReference['provider']
+
+/**
+ * Hvordan videoen spilles av – forfatterens valg, aldri seerens tilstand.
+ *
+ * Tidene er hele sekunder. `endSeconds: null` betyr «til videoen er ferdig».
+ * `autoplay` er et ønske om automatisk start når sliden vises; det er ikke
+ * samtykke på publikums vegne, og spilleren starter uansett aldri før seeren
+ * selv har valgt å laste den eksterne spilleren.
+ */
+export interface VideoPlayback {
+  startSeconds: number
+  endSeconds: number | null
+  autoplay: boolean
+  muted: boolean
+}
+
+/**
+ * Én video slik en sone eller en videoslide bærer den. Ren JSON: ingen
+ * varighet, spillerstatus, samtykke, filbytes eller asset-id.
+ */
+export interface VideoMedia {
+  source: VideoReference
+  playback: VideoPlayback
+  /** Valgfri kort etikett i ren tekst. Fraværende betyr standardteksten. */
+  label?: string
+}
+
+/**
+ * En video i en vanlig sone.
+ *
+ * `video: null` er en ufylt videosone, som en bildesone uten fil: plassen er
+ * reservert, men det er ingenting å spille av ennå.
+ */
+export interface VideoContent {
+  id: string
+  kind: 'video'
+  video: VideoMedia | null
+}
+
 export type ZoneContent =
   | NegativeSpaceContent
   | ContainerContent
@@ -251,6 +311,7 @@ export type ZoneContent =
   | TitledCardContent
   | ImageContent
   | TitledImageCardContent
+  | VideoContent
 
 export type ZoneContentKind = ZoneContent['kind']
 
@@ -365,7 +426,21 @@ export interface InteractiveSlide {
   styleContract: InteractiveStyleContract
 }
 
-export type Slide = ContentSlide | SectionSlide | InteractiveSlide
+/**
+ * En videoslide: én video over hele presentasjonsflaten.
+ *
+ * Som en miniapp er den en egen slidetype og ikke en innholdsslide med en
+ * spesiell sone – den har verken sonetre, tittel, marger eller logo. Den
+ * opprettes først når det finnes en gyldig videoreferanse, så `video` er
+ * aldri `null` her.
+ */
+export interface VideoSlide {
+  id: string
+  kind: 'video'
+  video: VideoMedia
+}
+
+export type Slide = ContentSlide | SectionSlide | InteractiveSlide | VideoSlide
 
 export type SlideKind = Slide['kind']
 
