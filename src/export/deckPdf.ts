@@ -7,23 +7,96 @@
  * React eller en nettleser, så tegnefunksjonen sendes inn utenfra, akkurat som
  * forhåndsvisningen. Denne filen er formen begge sider er enige om.
  *
- * `IMPLEMENTATION_PLAN.md` § 33.1 beskriver eksporten og hvorfor den
+ * `IMPLEMENTATION_PLAN.md` § 33.2 beskriver eksporten og hvorfor den
  * rasterbaserte eksporten i nettleseren fortsatt finnes ved siden av.
  */
 
 import type { PreviewAssetReader } from '../agent/preview'
 import type { CitationStyle } from '../domain/references'
-import type { Presentation } from '../domain/types'
+import type { AssetRef, Presentation } from '../domain/types'
+
+const MB = 1024 * 1024
 
 /**
- * Største antall sider én eksport tegner.
+ * Hvor mye én eksport får bruke, sjekket før noe stort lastes.
  *
- * Hele dekket legges ut i én nettleserfane før utskriften, så minne og tid
- * vokser med antallet sider. Grensen ligger godt over de største dekkene i bruk
- * og godt under det en serverfunksjon med 2 GB minne tåler. Et større dekk får
- * en lesbar feil, og nettleserens egen eksport tar over.
+ * Hele dekket legges ut i én nettleserfane før utskriften, og minnet følger
+ * bildene mer enn sidene. Målt på åtte ekte dekk (`docs/PDF_EXPORT.md`) brukte
+ * Chromium om lag 200 MB pluss 35 MB per million bildepiksler: 0,2 GB uten
+ * bilder, 1,5 GB for 37 millioner. Serverfunksjonen har 2 GB, delt med Node og
+ * agentenes forhåndsvisninger, så bildearealet holdes under 30 millioner
+ * (om lag 1,25 GB i Chromium), uansett sidetall. Et dekk over en grense får
+ * `PDF_TOO_LARGE` før filene hentes, og appen lager da PDF-en i nettleseren
+ * i stedet.
  */
-export const MAX_SERVER_PDF_PAGES = 200
+export interface DeckPdfLimits {
+  /** Sider i dekket. */
+  pages: number
+  /** Filene dekket bruker, hver regnet én gang, slik de er lagret. */
+  assetBytes: number
+  /** Dekodet bildeareal (bredde × høyde) for rasterbildene, hvert regnet én gang. */
+  imagePixels: number
+  /** Dokumentet nettleseren får, med filene innbakt der de brukes. */
+  documentBytes: number
+}
+
+export const SERVER_PDF_LIMITS: DeckPdfLimits = {
+  pages: 200,
+  assetBytes: 40 * MB,
+  imagePixels: 30_000_000,
+  documentBytes: 64 * MB,
+}
+
+/** Hva en eksport vil koste, lest fra dekkets egne filoppføringer. */
+export interface DeckPdfLoad {
+  assetBytes: number
+  imagePixels: number
+  /** Filer dekket bruker, men ikke har en oppføring for. */
+  unknown: string[]
+}
+
+export function deckPdfLoad(refs: readonly AssetRef[], assetIds: Iterable<string>): DeckPdfLoad {
+  const byId = new Map(refs.map((ref) => [ref.id, ref]))
+  const load: DeckPdfLoad = { assetBytes: 0, imagePixels: 0, unknown: [] }
+  for (const id of new Set(assetIds)) {
+    const ref = byId.get(id)
+    if (!ref) {
+      load.unknown.push(id)
+      continue
+    }
+    load.assetBytes += Math.max(0, ref.byteSize || 0)
+    if (!ref.isVector) load.imagePixels += Math.max(0, ref.width || 0) * Math.max(0, ref.height || 0)
+  }
+  return load
+}
+
+/** Hvilken grense dekket går over, som en setning, eller `null`. */
+export function exceededLimit(
+  measure: Partial<Pick<DeckPdfLimits, 'pages' | 'assetBytes' | 'imagePixels' | 'documentBytes'>>,
+  limits: DeckPdfLimits = SERVER_PDF_LIMITS,
+): string | null {
+  if (measure.pages !== undefined && measure.pages > limits.pages) {
+    return `Presentasjonen har ${measure.pages} sider. Serveren lager PDF av høyst ${limits.pages} sider om gangen.`
+  }
+  if (measure.assetBytes !== undefined && measure.assetBytes > limits.assetBytes) {
+    return `Filene i presentasjonen er ${megabytes(measure.assetBytes)}. Serveren lager PDF med høyst ${megabytes(limits.assetBytes)} filer om gangen.`
+  }
+  if (measure.imagePixels !== undefined && measure.imagePixels > limits.imagePixels) {
+    return `Bildene i presentasjonen har ${megapixels(measure.imagePixels)}. Serveren lager PDF med høyst ${megapixels(limits.imagePixels)} om gangen.`
+  }
+  if (measure.documentBytes !== undefined && measure.documentBytes > limits.documentBytes) {
+    return `Presentasjonen blir ${megabytes(measure.documentBytes)} med alle bildene på plass. Serveren lager PDF av høyst ${megabytes(limits.documentBytes)} om gangen.`
+  }
+  return null
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.round(bytes / MB)} MB`
+}
+
+function megapixels(pixels: number): string {
+  return `${Math.round(pixels / 1_000_000)} millioner bildepunkter`
+}
 
 export interface DeckPdfRequest {
   /** Dekket slik det er lagret. Eksporten skriver aldri til det. */
@@ -41,15 +114,18 @@ export interface DeckPdf {
   /** Om dekkets egne skrifttyper var lastet da filen ble skrevet ut. */
   fontsReady: boolean
   warnings: string[]
+  /** Størrelsen på dokumentet nettleseren skrev ut, for logg og måling. */
+  documentBytes: number
 }
 
 /**
  * Hvorfor en PDF ikke ble laget.
  *
  * `PDF_UNAVAILABLE`: denne installasjonen har ingen nettleser å skrive ut med.
- * `PDF_TOO_LARGE`: dekket har flere sider enn én eksport tegner.
- * `PDF_ASSET_MISSING`: en fil dekket bruker, finnes ikke. Eksporten stopper
- * heller enn å levere en PDF med hull, slik nettleserens eksport gjør.
+ * `PDF_TOO_LARGE`: dekket går over en av grensene i `SERVER_PDF_LIMITS`.
+ * `PDF_ASSET_MISSING`: en fil dekket bruker, finnes ikke eller kan ikke vises.
+ * Eksporten stopper heller enn å levere en PDF med hull, slik nettleserens
+ * eksport gjør.
  * `PDF_FAILED`: noe annet gikk galt, og et nytt forsøk kan lykkes.
  */
 export interface DeckPdfFailure {

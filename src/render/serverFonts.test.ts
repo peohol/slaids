@@ -4,7 +4,7 @@
  * stopper aldri nettleserstarten.
  */
 
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -59,5 +59,39 @@ describe('reservefontene på serveren', () => {
     }) as unknown as typeof globalThis.fetch
     expect(await installFallbackFonts(target, offline)).toEqual([...SERVER_FALLBACK_FONT_FAMILIES])
     expect(readdirSync(target)).toEqual([])
+  })
+
+  it('starter likevel når fontmappen ikke kan lages', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const parent = directory()
+    const blocker = join(parent, 'fil')
+    writeFileSync(blocker, 'ikke en mappe')
+    const fetch = googleFonts()
+    await expect(installFallbackFonts(join(blocker, 'fonts'), fetch)).resolves.toEqual([...SERVER_FALLBACK_FONT_FAMILIES])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('legger aldri igjen en halvskrevet fil, og prøver igjen neste gang', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const target = directory()
+    const broken = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.startsWith('https://fonts.googleapis.com/css2')) {
+        return new Response("@font-face { src: url(https://fonts.gstatic.com/s/Font.ttf); }")
+      }
+      // Forbindelsen brytes midt i filen.
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2, 3]))
+            controller.error(new Error('avbrutt'))
+          },
+        }),
+      )
+    }) as unknown as typeof globalThis.fetch
+    expect(await installFallbackFonts(target, broken)).toEqual([...SERVER_FALLBACK_FONT_FAMILIES])
+    expect(readdirSync(target)).toEqual([])
+    expect(await installFallbackFonts(target, googleFonts())).toEqual([])
+    expect(readdirSync(target)).toHaveLength(SERVER_FALLBACK_FONT_FAMILIES.length)
   })
 })

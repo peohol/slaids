@@ -5148,9 +5148,18 @@ Normative regler:
   (`src/server/export/pdf.ts`). Den tar bare imot den vanlige innloggingen i
   appen (som administrasjonen), krever en aktiv Slaids-bruker og leser bare
   kallerens egne presentasjoner. Den er ikke en agentoperasjon og finnes ikke i
-  MCP. Svaret strømmes (Vercels grense på 4,5 MB gjelder bufrede svar), bare
-  én eksport tegnes om gangen per serverinstans (`PDF_BUSY` med `Retry-After`
-  ellers), og et dekk over 200 sider avvises (`PDF_TOO_LARGE`).
+  MCP. Svaret strømmes (Vercels grense på 4,5 MB gjelder bufrede svar), og bare
+  én eksport tegnes og sendes om gangen per serverinstans (`PDF_BUSY` med
+  `Retry-After` ellers); plassen holdes til svaret er sendt eller avbrutt.
+- Hver eksport har et ressursbudsjett (`SERVER_PDF_LIMITS`): sider,
+  bildeareal og filstørrelse sjekkes mot dekkets egne filoppføringer før noe
+  hentes, filstørrelsen igjen mens filene leses, dokumentets størrelse før
+  nettleseren får det, og bildearealet en gang til slik bildene ble dekodet.
+  Over en grense gir `PDF_TOO_LARGE`, uansett sidetall. Grensene er satt fra
+  målt minne og skal justeres etter måling på Vercel.
+- Ingen PDF med hull: et bilde som mangler, ikke kan dekodes eller er tomt, gir
+  `PDF_ASSET_MISSING`, kontrollert i nettleseren før og etter at bildene
+  krympes. Forhåndsvisningen beholder sin tolerante oppførsel.
 - I appen finnes valget «Eksporter til PDF med søkbar tekst (prøve)» bare med
   Supabase-lagring. Svikter serveren av hvilken som helst grunn, lages vanlig
   PDF i nettleseren i stedet, og brukeren får vite hvorfor. Rastereksporten er

@@ -16,7 +16,7 @@
  * bare de berørte tegnene mangler – som før.
  */
 
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /** Fargeemoji og matematiske tegn, i den rekkefølgen de er viktigst. */
@@ -37,19 +37,32 @@ export async function installFallbackFonts(
   directory: string,
   fetchImpl: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<string[]> {
-  await mkdir(directory, { recursive: true })
+  try {
+    await mkdir(directory, { recursive: true })
+  } catch (error) {
+    // En mappe som ikke kan lages, er som en henting som feilet: nettleseren
+    // starter likevel, uten reservefontene.
+    console.warn(`slaids-render: kunne ikke lage fontmappen ${directory}`, error)
+    return [...SERVER_FALLBACK_FONT_FAMILIES]
+  }
   const failed: string[] = []
   await Promise.all(
     SERVER_FALLBACK_FONT_FAMILIES.map(async (family) => {
       const target = join(directory, `slaids-${family.toLowerCase().replace(/\s+/g, '-')}.ttf`)
+      // Skrives ferdig ved siden av og flyttes på plass i ett steg, så en fil
+      // som ligger der, alltid er hel.
+      const partial = `${target}.${process.pid}.${Date.now()}.part`
       try {
         if ((await stat(target).catch(() => null))?.size) return
         const css = await (await request(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}`, fetchImpl)).text()
         const url = /url\((https:\/\/[^)]+\.ttf)\)/.exec(css)?.[1]
         if (!url || !url.startsWith(FONT_FILE_ORIGIN)) throw new Error('fant ingen TrueType-fil')
         const bytes = new Uint8Array(await (await request(url, fetchImpl)).arrayBuffer())
-        await writeFile(target, bytes)
+        if (bytes.byteLength === 0) throw new Error('fontfilen var tom')
+        await writeFile(partial, bytes)
+        await rename(partial, target)
       } catch (error) {
+        await rm(partial, { force: true }).catch(() => undefined)
         console.warn(`slaids-render: kunne ikke hente reservefonten ${family}`, error)
         failed.push(family)
       }

@@ -305,27 +305,28 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
     setPdfProgress({ title: summary.title, completed: 0, total: 0 })
     const fileName = suggestedFileName(summary.title).replace(/\.slaids$/, '.pdf')
     try {
-      if (searchable) {
-        const { requestServerPdf } = await import('../export/serverPdf')
-        try {
-          const pdf = await requestServerPdf(summary.id)
-          downloadBlob(pdf.blob, fileName)
-          if (pdf.fontsReady) notify.success('PDF med søkbar tekst lastet ned.')
-          else notify.warning('PDF med søkbar tekst lastet ned, men en av temaets fonter er byttet ut med en reservefont.')
-          return
-        } catch (error) {
-          notify.warning(
-            `PDF med søkbar tekst kunne ikke lages (${error instanceof Error ? error.message : 'ukjent feil'}). Lager vanlig PDF i stedet.`,
-          )
-        }
-      }
-      const { exportPresentationPdf } = await import('../export/presentationPdf')
-      const pdf = await exportPresentationPdf(repository, summary.id, {
-        ownerId: sessionUserId,
-        onProgress: (completed, total) => setPdfProgress({ title: summary.title, completed, total }),
+      const [{ exportPdfWithFallback, requestServerPdf }, { exportPresentationPdf }] = await Promise.all([
+        import('../export/serverPdf'),
+        import('../export/presentationPdf'),
+      ])
+      const pdf = await exportPdfWithFallback({
+        searchable,
+        server: () => requestServerPdf(summary.id),
+        raster: () =>
+          exportPresentationPdf(repository, summary.id, {
+            ownerId: sessionUserId,
+            onProgress: (completed, total) => setPdfProgress({ title: summary.title, completed, total }),
+          }),
       })
-      downloadBlob(pdf, fileName)
-      notify.success('PDF lastet ned.')
+      downloadBlob(pdf.blob, fileName)
+      if (pdf.kind === 'searchable') {
+        if (pdf.fontsReady) notify.success('PDF med søkbar tekst lastet ned.')
+        else notify.warning('PDF med søkbar tekst lastet ned, men en av temaets fonter er byttet ut med en reservefont.')
+      } else if (pdf.fallbackReason) {
+        notify.warning(`PDF med søkbar tekst kunne ikke lages (${pdf.fallbackReason}). Vanlig PDF er lastet ned i stedet.`)
+      } else {
+        notify.success('PDF lastet ned.')
+      }
     } catch (error) {
       notify.error(error instanceof Error ? error.message : 'Kunne ikke eksportere til PDF.')
     } finally {

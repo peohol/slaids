@@ -8,13 +8,17 @@
 import { describe, expect, it } from 'vitest'
 import { exactPageBoxes } from './pdfPageBox'
 
+/** Et bilde hvis bytes tilfeldigvis inneholder en `MediaBox`, som i en JPEG-kommentar. */
+const DECOY = '\xff\xd8\xff\xfe /Type /Page /MediaBox [0 0 1200 675.12] \x00\x01\xff\xd9'
+
 /** En liten PDF med en klassisk `xref`-tabell, slik Skia skriver dem. */
 function pdfWith(boxes: string[]): Uint8Array {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${boxes.length} /Kids [${boxes.map((_, index) => `${index + 3} 0 R`).join(' ')}] >>`,
-    ...boxes.map((box) => `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] >>`),
-    '<< /Producer (Skia/PDF) >>',
+    ...boxes.map((box) => `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] /Resources << /XObject << /Im1 ${boxes.length + 4} 0 R >> >> >>`),
+    '<< /Producer (Skia/PDF /MediaBox [0 0 1200 675.12]) >>',
+    `<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /Filter /DCTDecode /Length ${DECOY.length} >>\nstream\n${DECOY}\nendstream`,
   ]
   let text = '%PDF-1.4\n'
   const offsets: number[] = []
@@ -25,7 +29,7 @@ function pdfWith(boxes: string[]): Uint8Array {
   const xrefAt = text.length
   text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
   text += offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')
-  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${objects.length} 0 R >>\nstartxref\n${xrefAt}\n%%EOF`
+  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${objects.length - 1} 0 R >>\nstartxref\n${xrefAt}\n%%EOF`
   return new Uint8Array(Buffer.from(text, 'latin1'))
 }
 
@@ -48,6 +52,14 @@ describe('nøyaktige sidemål', () => {
   it('flytter Chromiums avrundede papirkant ut av siden og regner om tabellen', () => {
     const fixed = read(exactPageBoxes(pdfWith(['0 0 1200 675.12', '0 0 1200 675.12']), 1200, 675))
     expect(fixed.match(/\/MediaBox \[0 0.12 1200 675.12\]/g)).toHaveLength(2)
+    expectValidXref(fixed)
+  })
+
+  it('endrer bare sidenes egne ordbøker, aldri strenger eller bildedata', () => {
+    const fixed = read(exactPageBoxes(pdfWith(['0 0 1200 675.12']), 1200, 675))
+    expect(fixed).toContain(`stream\n${DECOY}\nendstream`)
+    expect(fixed).toContain('(Skia/PDF /MediaBox [0 0 1200 675.12])')
+    expect(fixed.match(/\/MediaBox \[0 0.12 1200 675.12\]/g)).toHaveLength(1)
     expectValidXref(fixed)
   })
 

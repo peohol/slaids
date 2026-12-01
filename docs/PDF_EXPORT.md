@@ -8,18 +8,19 @@ laget, hvordan den er kontrollert, hva som gjenstår og hva den koster.
 
 ## Kort vurdering
 
-- **Tekst, fonter og grafikk:** På alle 228 sidene vi har testet (testdekket
-  med 6 sider pluss 11 ekte dekk med 222 sider) er tekst ekte tekst med innebygde fonter og
+- **Tekst, fonter og grafikk:** På alle 229 sidene vi har testet (testdekket
+  med 7 sider pluss 11 ekte dekk med 222 sider) er tekst ekte tekst med innebygde fonter og
   `ToUnicode`-tabell, slik at den kan markeres, kopieres og søkes i. Kort,
   linjer, SVG og CSS-grafikk er vektorer. Ingen side er ett stort bilde.
 - **Utseende:** Etter rettingene under finnes ingen forskjell i geometri,
   linjebryting, tekststørrelse, plassering eller farge. Det som gjenstår, er
   kantutjevning, bildeskalering, og ett lite reelt avvik: skyggen under
   fargeemoji mangler i PDF-en (se [Gjenværende avvik](#gjenværende-avvik)).
-- **Ressurser:** Et vanlig dekk tar 2–20 sekunder, det største (48 sider) 31
-  sekunder på en maskin med 4 kjerner, og det brukte om lag 1,5 GB minne.
-  Fotografier skaleres til størrelsen de vises i. Serveren lager derfor bare én
-  PDF om gangen per instans.
+- **Ressurser:** Et vanlig dekk tar 2–20 sekunder på en maskin med 4 kjerner.
+  Minnet følger bildene: om lag 200 MB pluss 35 MB per million bildepiksler i
+  Chromium. Serveren lager derfor bare én PDF om gangen per instans, og et dekk
+  med mer enn 30 millioner bildepiksler (ett av de 11 ekte dekkene) får vanlig
+  PDF i stedet.
 - **Anbefaling:** Teknisk god nok til å erstatte rastereksporten for dekk som
   lagres i Supabase. Før den blir standard bør den prøves på slaids.no med ekte
   bilder og Vercels egen maskin (tid og minne måles der), og
@@ -70,11 +71,27 @@ appen  ──POST /api/agent/v1/export/pdf { presentationId }──▶  serverfu
 - **Tilgang.** Bare den vanlige innloggingen i appen (som administrasjonen),
   aldri et agenttoken. Kalleren må være aktiv Slaids-bruker, og presentasjonen
   leses fra kallerens egne presentasjoner med det samme depotet som agent-API-et.
-- **Grenser.** Én eksport om gangen per serverinstans (`PDF_BUSY` med
-  `Retry-After: 30`), høyst 200 sider (`PDF_TOO_LARGE`), en manglende fil gir
-  `PDF_ASSET_MISSING` i stedet for en PDF med hull, og selve utskriften har en
-  tidsgrense på 180 s. Svaret strømmes, så Vercels grense på 4,5 MB for
-  bufrede svar gjelder ikke.
+- **Grenser** (`SERVER_PDF_LIMITS` i `src/export/deckPdf.ts`). Et dekk over en
+  grense får `PDF_TOO_LARGE`, og hver grense sjekkes før det den beskytter mot,
+  blir allokert:
+  - høyst 200 sider og høyst 30 millioner bildepiksler (rasterbildene, hvert
+    regnet én gang), regnet ut fra dekkets egne filoppføringer før noen fil
+    hentes;
+  - høyst 40 MB filer, talt mens filene leses, så en oppføring som oppgir for
+    lite, ikke slipper gjennom;
+  - høyst 64 MB dokument (med hvert bilde innbakt der det brukes) før
+    nettleseren får det;
+  - bildearealet en gang til i nettleseren, slik bildene faktisk ble dekodet.
+
+  Én eksport om gangen per serverinstans (`PDF_BUSY` med `Retry-After: 30`).
+  Plassen holdes til PDF-en er sendt eller nedlastingen avbrutt, ikke bare til
+  den er tegnet, og frigjøres uansett etter 120 s. Selve utskriften har en
+  tidsgrense på 180 s. Svaret strømmes, så Vercels grense på 4,5 MB for bufrede
+  svar gjelder ikke.
+- **Ingen PDF med hull.** Et bilde som mangler i lageret, som ikke kan dekodes,
+  eller som er tomt, gir `PDF_ASSET_MISSING`. Det kontrolleres i nettleseren
+  både før og etter at bildene krympes (`requireImages`). Forhåndsvisningen
+  tegner fortsatt videre og viser hullet, som før.
 - **I appen.** «Eksporter til PDF med søkbar tekst (prøve)» i «Flere
   handlinger». Feiler serveren, lages vanlig PDF i stedet, og brukeren får en
   melding om hvorfor (`LibraryView.tsx`, `serverPdf.ts`).
@@ -111,7 +128,8 @@ Testdekket bygges gjennom Agent Core og har to temafonter i flere vekter, tekst
 fylt til grensen, nøstede soner, kort med tittel, uthevet, kursiv, sitat,
 punkt- og nummerlister, tabell, hevet og senket skrift med matematiske tegn,
 SVG, JPEG og PNG, skygger og avrundede hjørner, referanser med
-forfatter-år-henvisninger, referanseside, inndelingssider og video.
+forfatter-år-henvisninger, referanseside, inndelingssider, en miniapp (som
+forside) og video. Testen krever at alle disse sidetypene er med.
 
 ### Kjøre kontrollen
 
@@ -142,13 +160,13 @@ reservefontene), på en maskin med 4 kjerner og 15 GB minne. De ekte dekkene er
 anonymisert her; filene i dem er byttet ut med støybilder i samme størrelse og
 format.
 
-**Testdekket** (6 sider, alle sidetyper): 1,7 MB, 1,8 s. Null områder utover én
+**Testdekket** (7 sider, alle sidetyper, også miniapp og video): 1,7 MB, 1,9 s. Null områder utover én
 CSS-piksel på alle sider, både med maskinens fonter og med Vercels. Med Vercels
 fonter gir sitattegnet (Georgia, som serveren ikke har) tre bittesmå områder
 innenfor én piksel. Alle tekstfonter er innebygd som TrueType med
 `ToUnicode`, og `pdftotext` finner teksten med æøå.
 
-**Ekte dekk** (11 dekk, 222 sider):
+**Ekte dekk** (11 dekk, 222 sider, kjørt uten ressursgrensene, så også dekk A er med):
 
 | Dekk | Sider | Tid | PDF* | Tekstobjekter | Vektorstier | Områder | i bilder | utover 1 px |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -224,8 +242,12 @@ og matematiske tegn på serveren, og variable fonter innebygd som Type 3.
   PNG-fotografi på 2400 × 1600 vist i halv bredde er 1,7–4,2 MB i PDF-en.
 - **Miniapper og video** vises som forsider og plassholdere, som i dagens
   eksport. Lenker blir klikkbare lenker i PDF-en der dekket har dem.
-- **Store dekk.** Hele dekket er ett dokument i én nettleserfane. Minnet øker
-  med antall sider og bilder (se under), og grensen er 200 sider.
+- **Store dekk.** Hele dekket er ett dokument i én nettleserfane. Et dekk med
+  mange store bilder går over grensene og får vanlig PDF (se under).
+- **Forhåndsvisningene deler nettleser og minne** med PDF-eksporten. Grensene
+  holder en eksport på om lag 1,25 GB i Chromium, så det er plass til Node og
+  noen forhåndsvisninger samtidig innenfor 2 GB, men det er ikke målt på
+  Vercel.
 
 ## Ressursbehov og kostnad på Vercel
 
@@ -234,13 +256,31 @@ Chromium fra `@sparticuz/chromium`. `maxDuration` er hevet fra 60 til 300 s i
 `vercel.json`, som er høyeste verdi på Hobby (Pro tillater 800 s). Hevingen
 gjelder bare hvor lenge en forespørsel *kan* vare.
 
-Målt lokalt (4 kjerner): det største dekket (48 sider, 136 bilder) tok 31 s og
-brukte om lag 1,5 GB minne i Chromium på det meste. Vercel-funksjonen har 2 GB
-og 1 vCPU på Hobby, så samme dekk tar trolig 1–1,5 minutter der. Det er godt
-innenfor 300 s, men ikke nok minne til to slike eksporter samtidig. Serveren
-tegner derfor bare én PDF om gangen per instans; den neste får `PDF_BUSY`, og
-appen lager da vanlig PDF i stedet. Tid og minne må måles på Vercel før den nye
-eksporten kan bli standard.
+Målt lokalt (4 kjerner), bare PDF-en, uten grensene, med det høyeste summerte
+minnet (PSS) for alle Chromium-prosessene mens eksporten pågikk:
+
+| Dekk | Sider | Bildepiksler | Dokument | Tid | Minne i Chromium |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 48 | 37 mill. | 56 MB | 31 s | 1 495 MB |
+| C | 42 | 27 mill. | 10 MB | 20 s | 940 MB |
+| B | 34 | 20 mill. | 8 MB | 17 s | 836 MB |
+| D | 27 | 14 mill. | 19 MB | 16 s | 732 MB |
+| H | 10 | 6 mill. | 18 MB | 8 s | 566 MB |
+| G | 13 | 6 mill. | 17 MB | 10 s | 506 MB |
+| E | 23 | 2 mill. | 7 MB | 9 s | 368 MB |
+| F | 14 | 0 | 0,6 MB | 4 s | 205 MB |
+
+Minnet følger bildearealet, ikke sidetallet: om lag 200 MB pluss 35 MB per
+million bildepiksler. Grensen på 30 millioner holder derfor Chromium på om lag
+1,25 GB, med plass til Node og forhåndsvisninger innenfor 2 GB. Med grensene på
+plass får dekk A (34 millioner bildepiksler etter dekkets egne oppføringer)
+vanlig PDF; de andre ti dekkene får PDF med søkbar tekst.
+
+Vercel-funksjonen har 2 GB og 1 vCPU på Hobby, så et dekk på 30–40 sider tar
+trolig 30–60 s der, godt innenfor 300 s. Serveren tegner bare én PDF om gangen
+per instans; den neste får `PDF_BUSY`, og appen lager da vanlig PDF i stedet.
+Tid og minne må måles på Vercel (i en beskyttet forhåndsvisning) før den nye
+eksporten kan bli standard, og grensene justeres etter det.
 
 Fra Vercels dokumentasjon (desember 2026):
 

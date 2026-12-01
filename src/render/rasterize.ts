@@ -87,7 +87,28 @@ export function pngPixelSize(bytes: Uint8Array): { width: number; height: number
  * Et dokument som skal skrives ut som PDF: det samme dokumentet og de samme
  * målene som et preview, uten tetthet, fordi en PDF ikke har piksler.
  */
-export type PdfPrintRequest = Omit<RasterRequest, 'scale'>
+export interface PdfPrintRequest extends Omit<RasterRequest, 'scale'> {
+  /**
+   * Største dekodede bildeareal i dokumentet, hvert bilde regnet én gang.
+   * Kontrolleres i nettleseren før utskriften, mot bildene slik de faktisk ble.
+   */
+  maxImagePixels?: number
+}
+
+/**
+ * Dokumentet kan ikke skrives ut som det er: et bilde mangler eller kunne ikke
+ * vises (`PDF_ASSET_MISSING`), eller bildene er større enn tillatt
+ * (`PDF_TOO_LARGE`). En PDF med hull leveres aldri.
+ */
+export class PdfContentError extends Error {
+  readonly code: 'PDF_ASSET_MISSING' | 'PDF_TOO_LARGE'
+
+  constructor(code: PdfContentError['code'], message: string) {
+    super(message)
+    this.name = 'PdfContentError'
+    this.code = code
+  }
+}
 
 export interface PrintedPdf {
   bytes: Uint8Array

@@ -20,6 +20,7 @@
  */
 
 import type { Page } from 'puppeteer-core'
+import { PdfContentError } from './rasterize'
 
 export interface CompactImagesOptions {
   /** Enhetspiksler per CSS-piksel. */
@@ -108,4 +109,45 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
     options.density ?? DEFAULT_PDF_IMAGE_DENSITY,
     options.quality ?? DEFAULT_PDF_JPEG_QUALITY,
   )
+}
+
+/**
+ * Hvert bilde i dokumentet er lastet og kan tegnes, og bildene er til sammen
+ * ikke større enn `maxPixels`.
+ *
+ * Forhåndsvisningen tegner videre når et bilde ikke kan dekodes, og viser
+ * hullet. En PDF skal ikke ha hull, så her kontrolleres alle bildene på nytt –
+ * også etter at `compactImages` har skrevet dem om. Et tomt rasterbilde (null
+ * piksler) regnes som feil, som i nettleserens egen PDF-eksport.
+ */
+export async function requireImages(page: Page, maxPixels = Number.POSITIVE_INFINITY): Promise<void> {
+  const report = await page.evaluate(async () => {
+    const broken: string[] = []
+    const pixels = new Map<string, number>()
+    await Promise.all(
+      [...document.images].map(async (image) => {
+        const source = image.currentSrc || image.src
+        const decoded = image.complete && (await image.decode().then(() => true, () => false))
+        const vector = /^data:image\/svg\+xml[;,]/.test(source)
+        if (!source || !decoded || (!vector && (image.naturalWidth === 0 || image.naturalHeight === 0))) {
+          broken.push(image.alt || image.closest('[data-zone-id]')?.getAttribute('data-zone-id') || source.slice(0, 40))
+          return
+        }
+        if (!vector) pixels.set(source, image.naturalWidth * image.naturalHeight)
+      }),
+    )
+    return { broken, pixels: [...pixels.values()].reduce((sum, value) => sum + value, 0) }
+  })
+  if (report.broken.length > 0) {
+    throw new PdfContentError(
+      'PDF_ASSET_MISSING',
+      `${report.broken.length === 1 ? 'Ett bilde' : `${report.broken.length} bilder`} i presentasjonen kunne ikke vises, så PDF-en ble ikke laget.`,
+    )
+  }
+  if (report.pixels > maxPixels) {
+    throw new PdfContentError(
+      'PDF_TOO_LARGE',
+      `Bildene i presentasjonen har ${Math.round(report.pixels / 1_000_000)} millioner bildepunkter. Serveren lager PDF med høyst ${Math.round(maxPixels / 1_000_000)} millioner om gangen.`,
+    )
+  }
 }

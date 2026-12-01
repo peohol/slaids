@@ -46,7 +46,7 @@ import { CARD_HEADER_SELECTOR, drawZoneFit, fitTarget, isZoneFitScaled } from '.
 import { fitTitleLines, TITLE_LINE_SELECTOR } from '../ui/slide/titleFit'
 import type { PdfPrinter, PdfPrintRequest, PrintedPdf, RasterImage, RasterRequest, SlideRasterizer } from './rasterize'
 import { pngPixelSize } from './rasterize'
-import { compactImages } from './pdfImages'
+import { compactImages, requireImages } from './pdfImages'
 import { exactPageBoxes } from './pdfPageBox'
 import { FALLBACK_FONT_DIR_VAR, installFallbackFonts } from './serverFonts'
 
@@ -189,7 +189,10 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
     try {
       const fontsReady = await prepareDocument(page, { ...request, scale: 1 }, settings)
       await page.emulateMediaType('screen')
+      // Ingen PDF med hull: hvert bilde må kunne vises, før og etter krympingen.
+      await requireImages(page, request.maxImagePixels)
       await compactImages(page)
+      await requireImages(page)
       await flattenBackdropFilters(page)
       const printed = await page.pdf({
         printBackground: true,

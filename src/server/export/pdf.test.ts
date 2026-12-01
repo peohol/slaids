@@ -41,7 +41,7 @@ function setup(render?: PdfExportDeps['render']) {
       render ??
       (async (): Promise<DeckPdfOutcome> => ({
         ok: true,
-        value: { bytes: PDF_BYTES, pageCount: 2, fontsReady: true, warnings: [] },
+        value: { bytes: PDF_BYTES, pageCount: 2, fontsReady: true, warnings: [], documentBytes: 1 },
       })),
   }
   return { deps, loads }
@@ -118,7 +118,7 @@ describe('PDF-eksporten på serveren', () => {
 
   it('sier fra med Retry-After når serveren allerede lager nok PDF-er', async () => {
     const release: Array<() => void> = []
-    const done: DeckPdfOutcome = { ok: true, value: { bytes: PDF_BYTES, pageCount: 1, fontsReady: true, warnings: [] } }
+    const done: DeckPdfOutcome = { ok: true, value: { bytes: PDF_BYTES, pageCount: 1, fontsReady: true, warnings: [], documentBytes: 1 } }
     let hold = true
     const { deps } = setup(() =>
       hold ? new Promise<DeckPdfOutcome>((resolve) => release.push(() => resolve(done))) : Promise.resolve(done),
@@ -132,11 +132,22 @@ describe('PDF-eksporten på serveren', () => {
     expect(busy.headers.get('retry-after')).toBe('30')
     hold = false
     release.forEach((finish) => finish())
-    expect((await Promise.all(running)).map((response) => response.status)).toEqual(
-      Array(MAX_CONCURRENT_EXPORTS).fill(200),
-    )
-    // Plassen er ledig igjen.
+    const responses = await Promise.all(running)
+    expect(responses.map((response) => response.status)).toEqual(Array(MAX_CONCURRENT_EXPORTS).fill(200))
+    // Tegnet, men ikke sendt: plassen holdes til filen er lest ferdig.
+    expect((await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))).status).toBe(503)
+    await Promise.all(responses.map((response) => response.arrayBuffer()))
     expect((await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))).status).toBe(200)
+  })
+
+  it('gir fra seg plassen når mottakeren avbryter nedlastingen', async () => {
+    const { deps } = setup()
+    const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(response.status).toBe(200)
+    await response.body!.cancel()
+    const next = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(next.status).toBe(200)
+    await next.arrayBuffer()
   })
 
   it('videresender tegnefeil med sin egen kode, og frigjør plassen', async () => {
@@ -201,5 +212,25 @@ describe('filnavnet', () => {
     expect(header).toContain(`filename="Arsmte Plan 2027.pdf"`)
     expect(decodeURIComponent(header.split("UTF-8''")[1])).toBe('Årsmøte «Plan» 2027.pdf')
     expect(contentDisposition('  /// ')).toContain('filename="presentasjon.pdf"')
+  })
+
+  it('deler aldri en emoji, selv ved lengdegrensen', () => {
+    for (const offset of [0, 1]) {
+      const title = `${'a'.repeat(119 + offset)}🌿🌿 slutt`
+      const header = contentDisposition(title)
+      const full = decodeURIComponent(header.split("UTF-8''")[1])
+      expect(Array.from(full.replace(/\.pdf$/, ''))).toHaveLength(120)
+      expect(full).not.toMatch(/[\uD800-\uDFFF](?![\uDC00-\uDFFF])/u)
+    }
+    // En ensom halvdel av en emoji i selve tittelen gir ingen feil.
+    expect(() => contentDisposition('Tittel \uD83C')).not.toThrow()
+  })
+
+  it('lager et gyldig ASCII-navn også når normaliseringen lager nye spesialtegn', () => {
+    const header = contentDisposition('Ｐｌａｎ ＂２０２７＂ ＼ utkast')
+    const ascii = /filename="([^"]*)"/.exec(header)?.[1]
+    expect(ascii).toBe('Plan 2027 utkast.pdf')
+    expect(header.match(/"/g)).toHaveLength(2)
+    expect(header).not.toContain('\\')
   })
 })

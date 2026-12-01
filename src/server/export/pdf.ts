@@ -11,9 +11,10 @@
  *  3. presentasjonen leses fra kallerens egne presentasjoner, aldri fra en id
  *     forespørselen kan peke på hos noen andre.
  *
- * Tegningen er serverens dyreste arbeid. Én instans tegner derfor høyst
- * `MAX_CONCURRENT_EXPORTS` PDF-er samtidig, og flere svarer `PDF_BUSY` med
- * `Retry-After` i stedet for å sulte ut forhåndsvisningene til agentene.
+ * Tegningen er serverens dyreste arbeid. Én instans tegner og sender derfor
+ * høyst `MAX_CONCURRENT_EXPORTS` PDF-er samtidig, og flere svarer `PDF_BUSY`
+ * med `Retry-After` i stedet for å sulte ut forhåndsvisningene til agentene.
+ * Hvor mye hver eksport får bruke, står i `SERVER_PDF_LIMITS`.
  *
  * Filen sendes som en strøm. Vercel kutter ferdigbufrede svar ved 4,5 MB, men
  * ikke strømmede, og et dekk med fotografier blir fort større enn det.
@@ -31,6 +32,9 @@ import { authenticateSession, type SessionUserResolver } from '../session'
 /** PDF-adressen slik agentruteren ser den: etter grunnadressen. */
 export const PDF_EXPORT_SUBPATH = PDF_EXPORT_PATH.slice(AGENT_API_BASE_PATH.length)
 
+/** Tegn i det foreslåtte filnavnet, før `.pdf`. */
+const MAX_FILE_NAME_CHARS = 120
+
 /** En forespørsel er én presentasjons-id. */
 const MAX_BODY_BYTES = 4 * 1024
 
@@ -40,6 +44,13 @@ const MAX_BODY_BYTES = 4 * 1024
  * om lag 1,5 GB, og funksjonen har 2 GB minne, delt med forhåndsvisningene.
  */
 export const MAX_CONCURRENT_EXPORTS = 1
+
+/**
+ * Lengste tid en eksport holder plassen etter at PDF-en er tegnet, hvis svaret
+ * aldri blir lest ferdig eller avbrutt. Lengre enn en treg nedlasting av en stor
+ * PDF, kortere enn funksjonens egen tidsgrense.
+ */
+const SLOT_TIMEOUT_MS = 120_000
 
 /** Bytes per bit av strømmen. */
 const CHUNK_BYTES = 256 * 1024
@@ -80,8 +91,8 @@ const BUSY: ApiError = {
   message: 'Serveren lager andre PDF-er akkurat nå. Prøv igjen om et halvt minutt.',
 }
 
-/** Teller per instans; se `MAX_CONCURRENT_EXPORTS`. */
-let running = 0
+/** Eksportene som holder en plass i denne instansen; se `MAX_CONCURRENT_EXPORTS`. */
+const active = new Set<symbol>()
 
 export async function handlePdfExportRequest(deps: PdfExportDeps, request: Request): Promise<Response> {
   if (request.method !== 'POST') {
@@ -111,20 +122,26 @@ export async function handlePdfExportRequest(deps: PdfExportDeps, request: Reque
   }
   if (!source) return errorResponse(NOT_FOUND)
 
-  if (running >= MAX_CONCURRENT_EXPORTS) {
+  if (active.size >= MAX_CONCURRENT_EXPORTS) {
     return errorResponse(BUSY, { extraHeaders: { 'Retry-After': '30' } })
   }
-  running += 1
+  // Plassen holdes til den ferdige PDF-en er sendt eller forespørselen er
+  // avbrutt, ikke bare til den er tegnet: filen ligger i minnet til da.
+  const release = holdSlot()
   let outcome
   try {
     outcome = await deps.render(source)
-  } finally {
-    running -= 1
+  } catch (error) {
+    release()
+    throw error
   }
-  if (!outcome.ok) return errorResponse({ code: outcome.error.code, message: outcome.error.message })
+  if (!outcome.ok) {
+    release()
+    return errorResponse({ code: outcome.error.code, message: outcome.error.message })
+  }
 
   const { bytes, pageCount, fontsReady } = outcome.value
-  return new Response(chunked(bytes), {
+  return new Response(chunked(bytes, release), {
     status: 200,
     headers: agentApiHeaders({
       'Content-Type': 'application/pdf',
@@ -136,9 +153,26 @@ export async function handlePdfExportRequest(deps: PdfExportDeps, request: Reque
   })
 }
 
+/**
+ * Ta en plass, og få tilbake funksjonen som gir den fra seg – én gang, uansett
+ * hvor mange ganger den kalles. Gis den aldri fra seg (et svar ingen leser),
+ * frigjøres den etter `SLOT_TIMEOUT_MS`, så instansen ikke blir stående opptatt.
+ */
+function holdSlot(): () => void {
+  const slot = Symbol('pdf-export')
+  active.add(slot)
+  const release = () => {
+    clearTimeout(timer)
+    active.delete(slot)
+  }
+  const timer = setTimeout(release, SLOT_TIMEOUT_MS)
+  ;(timer as { unref?: () => void }).unref?.()
+  return release
+}
+
 /** Test seam: glem tellingen, som en kald start. */
 export function resetPdfExportConcurrency(): void {
-  running = 0
+  active.clear()
 }
 
 function presentationIdIn(bytes: Uint8Array): string | null {
@@ -152,26 +186,41 @@ function presentationIdIn(bytes: Uint8Array): string | null {
   }
 }
 
-function chunked(bytes: Uint8Array): ReadableStream<Uint8Array> {
+function chunked(bytes: Uint8Array, done: () => void): ReadableStream<Uint8Array> {
   let offset = 0
   return new ReadableStream<Uint8Array>({
     pull(controller) {
       if (offset >= bytes.byteLength) {
         controller.close()
+        done()
         return
       }
       controller.enqueue(bytes.slice(offset, offset + CHUNK_BYTES))
       offset += CHUNK_BYTES
     },
+    cancel: done,
   })
 }
 
 /**
  * Filnavnet nettleseren foreslår: presentasjonens tittel. Et ASCII-navn for
  * eldre klienter, og det fulle navnet etter RFC 5987 for alle andre.
+ *
+ * Tittelen kuttes på hele tegn, så en emoji aldri deles i to, og ASCII-navnet
+ * renses etter normaliseringen, fordi den kan lage nye anførselstegn og
+ * skråstreker (fullbredde «＂» blir «"»).
  */
 export function contentDisposition(title: string): string {
-  const base = title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'presentasjon'
-  const ascii = base.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || 'presentasjon'
+  const base = safeFileName(Array.from(safeFileName(title)).slice(0, MAX_FILE_NAME_CHARS).join('')) || 'presentasjon'
+  const ascii = safeFileName(base.normalize('NFKD').replace(/[^\x20-\x7e]/g, '')) || 'presentasjon'
   return `attachment; filename="${ascii}.pdf"; filename*=UTF-8''${encodeURIComponent(`${base}.pdf`)}`
+}
+
+/** Tegn et filnavn ikke kan ha, ensomme surrogater og overflødige mellomrom bort. */
+function safeFileName(name: string): string {
+  return name
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, ' ')
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }

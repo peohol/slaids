@@ -52,21 +52,46 @@ export async function loadPreviewAssets(
   return loadAssets(pageAssetIds(page, theme), reader)
 }
 
+/** Filene på flere sider, hver én gang. */
+export function deckAssetIdsFor(pages: readonly DeckPage[], theme: PresentationTheme): string[] {
+  return [...new Set(pages.flatMap((page) => pageAssetIds(page, theme)))]
+}
+
+/** Filene til sammen er større enn kalleren tillot; se `loadDeckAssets`. */
+export class AssetBudgetExceededError extends Error {
+  readonly bytes: number
+
+  constructor(bytes: number) {
+    super(`Filene er større enn tillatt (minst ${bytes} byte).`)
+    this.name = 'AssetBudgetExceededError'
+    this.bytes = bytes
+  }
+}
+
 /**
  * Filene på flere sider, hver hentet én gang. PDF-eksporten tegner hele dekket
  * i ett dokument, og et bilde som står på ti slides skal ikke leses ti ganger.
+ *
+ * `maxBytes` stopper lesingen så snart filene til sammen er større, også når
+ * oppføringene i dekket sa noe annet, før neste fil leses inn.
  */
 export function loadDeckAssets(
   pages: readonly DeckPage[],
   theme: PresentationTheme,
   reader: PreviewAssetReader,
+  options: { maxBytes?: number } = {},
 ): Promise<PreviewAssets> {
-  return loadAssets(new Set(pages.flatMap((page) => pageAssetIds(page, theme))), reader)
+  return loadAssets(deckAssetIdsFor(pages, theme), reader, options.maxBytes)
 }
 
-async function loadAssets(ids: Iterable<string>, reader: PreviewAssetReader): Promise<PreviewAssets> {
+async function loadAssets(
+  ids: Iterable<string>,
+  reader: PreviewAssetReader,
+  maxBytes = Number.POSITIVE_INFINITY,
+): Promise<PreviewAssets> {
   const urls = new Map<string, string>()
   const warnings: string[] = []
+  let total = 0
 
   for (const id of ids) {
     let stored: StoredAsset | null
@@ -83,6 +108,8 @@ async function loadAssets(ids: Iterable<string>, reader: PreviewAssetReader): Pr
       warnings.push(`Filen ${id} finnes ikke i lageret, så den vises ikke i previewet.`)
       continue
     }
+    total += stored.blob.size
+    if (total > maxBytes) throw new AssetBudgetExceededError(total)
     const bytes = await blobToBytes(stored.blob)
     urls.set(id, `data:${stored.ref.mimeType};base64,${encodeBase64(bytes)}`)
   }

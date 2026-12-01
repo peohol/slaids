@@ -8,7 +8,9 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Browser } from 'puppeteer-core'
 import { sharedBrowser } from './chromium'
-import { compactImages } from './pdfImages'
+import { chromiumPdfPrinter } from './chromium'
+import { compactImages, requireImages } from './pdfImages'
+import { PdfContentError } from './rasterize'
 
 const browserProvider = sharedBrowser(process.env as Record<string, string | undefined>)
 let opened: Browser | null = null
@@ -84,4 +86,51 @@ describeWithBrowser('bildene i PDF-en', () => {
       await page.close()
     }
   }, 60_000)
+
+  it('avviser et bilde som ikke kan vises, og bilder over grensen for bildeareal', async () => {
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    try {
+      const png = await page.evaluate(() => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 100
+        canvas.height = 50
+        canvas.getContext('2d')!.fillRect(0, 0, 100, 50)
+        return canvas.toDataURL('image/png')
+      })
+      const svg = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>').toString('base64')}`
+      const documentWith = async (sources: string[]) => {
+        await page.setContent(`<body>${sources.map((src) => `<img src="${src}" style="width:50px">`).join('')}</body>`)
+        await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))))
+      }
+
+      await documentWith([png, svg])
+      await expect(requireImages(page, 5000)).resolves.toBeUndefined()
+      // Samme bilde to ganger regnes én gang.
+      await documentWith([png, png])
+      await expect(requireImages(page, 5000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 4999)).rejects.toMatchObject({ code: 'PDF_TOO_LARGE' })
+
+      for (const broken of ['data:image/png;base64,iVBORw0KGgoAAAAA', 'data:image/jpeg;base64,']) {
+        await documentWith([png, broken])
+        const refused = requireImages(page)
+        await expect(refused).rejects.toBeInstanceOf(PdfContentError)
+        await expect(refused).rejects.toMatchObject({ code: 'PDF_ASSET_MISSING' })
+      }
+    } finally {
+      await page.close()
+    }
+  }, 60_000)
+
+  it('skriver aldri ut et dokument med et bilde som ikke kan vises', async () => {
+    const print = chromiumPdfPrinter({ browser: browserProvider })
+    const request = (src: string) => ({
+      html: `<!doctype html><html><head><style>@page{size:1600px 900px;margin:0}body{margin:0}</style></head><body><img src="${src}" style="width:400px"></body></html>`,
+      width: 1600,
+      height: 900,
+      fontFamilies: [],
+    })
+    await expect(print(request('data:image/png;base64,iVBORw0KGgoAAAAA'))).rejects.toMatchObject({ code: 'PDF_ASSET_MISSING' })
+  }, 60_000)
 })
+

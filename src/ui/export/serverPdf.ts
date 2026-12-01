@@ -64,3 +64,28 @@ export async function requestServerPdf(presentationId: string, options: ServerPd
     fontsReady: response.headers.get('x-slaids-pdf-fonts-ready') !== 'false',
   }
 }
+
+export type ExportedPdf =
+  | { kind: 'searchable'; blob: Blob; fontsReady: boolean }
+  | { kind: 'raster'; blob: Blob; fallbackReason?: string }
+
+/**
+ * PDF med søkbar tekst når den er bedt om, ellers – eller når serveren ikke
+ * leverer, uansett grunn – PDF-en fra nettleseren. Grunnen følger med, så
+ * brukeren får vite hvorfor filen ble en annen enn den valgte.
+ */
+export async function exportPdfWithFallback(options: {
+  searchable: boolean
+  server: () => Promise<ServerPdf>
+  raster: () => Promise<Blob>
+}): Promise<ExportedPdf> {
+  if (!options.searchable) return { kind: 'raster', blob: await options.raster() }
+  let fallbackReason: string
+  try {
+    const pdf = await options.server()
+    return { kind: 'searchable', blob: pdf.blob, fontsReady: pdf.fontsReady }
+  } catch (error) {
+    fallbackReason = error instanceof Error ? error.message : 'ukjent feil'
+  }
+  return { kind: 'raster', blob: await options.raster(), fallbackReason }
+}

@@ -84,6 +84,9 @@ describe('PDF-eksporten', () => {
       const presentation = await buildSampleDeck(context)
       const report = await checkDeck('testdekk', presentation, context.repository, 'author-year')
 
+      // Alle sidetyper er med, også miniapp og video (som forsider).
+      const kinds = report.pages.map((page) => (page.kind === 'authored-slide' ? page.slide.kind : page.kind))
+      expect(kinds).toEqual(expect.arrayContaining(['section', 'content', 'interactive', 'video', 'reference-slide']))
       // Én PDF-side per side i dekket, i slidens mål, uten marger.
       expect(report.structure.pageCount).toBe(report.pages.length)
       for (const size of report.structure.pageSizes) {
@@ -135,8 +138,13 @@ describe('PDF-eksporten', () => {
         const migrated = migratePresentation(deck.document)
         if (!migrated.ok) throw new Error(`${deck.title}: ${migrated.error.message}`)
         const reader = await standInAssets(migrated.value, refs)
-        const report = await checkDeck(deck.id, migrated.value, reader, 'author-year')
-        summary.push({ id: deck.id, title: deck.title, ...summarise(report) })
+        try {
+          const report = await checkDeck(deck.id, migrated.value, reader, 'author-year')
+          summary.push({ id: deck.id, title: deck.title, ...summarise(report) })
+        } catch (error) {
+          // Et dekk over grensene får vanlig PDF i appen; rapporten sier hvorfor.
+          summary.push({ id: deck.id, title: deck.title, refused: error instanceof Error ? error.message : String(error) })
+        }
       }
       writeReport('sammendrag.json', JSON.stringify(summary, null, 2))
     },
@@ -148,6 +156,8 @@ interface DeckReport {
   pages: DeckPage[]
   structure: PdfStructure
   bytes: number
+  /** Dokumentet nettleseren skrev ut, med filene innbakt. */
+  documentBytes: number
   /** Tekst som en PDF-leser henter ut, når Poppler finnes. */
   text: string | null
   /** Én sammenligning per side, når Poppler finnes. */
@@ -175,7 +185,11 @@ async function checkDeck(
   citationStyle: CitationStyle,
 ): Promise<DeckReport> {
   const pages = deckPages(presentation, { citationStyle })
-  const render = deckPdfRenderer(chromiumPdfPrinter({ browser }))
+  // Måling av hva et dekk koster uten grensene, til å sette grensene med.
+  const limits = process.env.SLAIDS_PDF_PARITY_NO_LIMITS
+    ? { pages: Infinity, assetBytes: Infinity, imagePixels: Infinity, documentBytes: Infinity }
+    : undefined
+  const render = deckPdfRenderer(chromiumPdfPrinter({ browser }), { limits })
   const started = performance.now()
   const outcome = await render({ presentation, citationStyle, assets })
   if (!outcome.ok) throw new Error(`${outcome.error.code}: ${outcome.error.message}`)
@@ -185,7 +199,10 @@ async function checkDeck(
   writeReport(`${name}.pdf`, pdf)
 
   const structure = inspectPdf(pdf)
-  if (!hasPoppler) return { pages, structure, bytes: pdf.length, text: null, diffs: null, pdfMs }
+  const documentBytes = outcome.value.documentBytes
+  if (!hasPoppler || process.env.SLAIDS_PDF_PARITY_PDF_ONLY) {
+    return { pages, structure, bytes: pdf.length, documentBytes, text: null, diffs: null, pdfMs }
+  }
 
   const work = mkdtempSync(join(tmpdir(), 'slaids-pdf-'))
   try {
@@ -229,8 +246,8 @@ async function checkDeck(
         writeReport(`${name}-side-${index + 1}.png`, diffImage(screen, printed, diff))
       }
     }
-    writeReport(`${name}.json`, JSON.stringify({ name, ...summarise({ pages, structure, bytes: pdf.length, text, diffs, pdfMs }) }, null, 2))
-    return { pages, structure, bytes: pdf.length, text, diffs, mismatchProbe, pdfMs }
+    writeReport(`${name}.json`, JSON.stringify({ name, ...summarise({ pages, structure, bytes: pdf.length, documentBytes, text, diffs, pdfMs }) }, null, 2))
+    return { pages, structure, bytes: pdf.length, documentBytes, text, diffs, mismatchProbe, pdfMs }
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -240,6 +257,7 @@ function summarise(report: DeckReport) {
   return {
     pages: report.pages.length,
     pdfBytes: report.bytes,
+    documentBytes: report.documentBytes,
     pdfSeconds: Math.round(report.pdfMs / 100) / 10,
     fonts: report.structure.fonts.map((font) => `${font.baseFont} (${font.subtype}${font.embedded ? ', innebygd' : ''})`),
     textObjects: report.structure.textObjects,
@@ -499,6 +517,11 @@ async function buildSampleDeck(context: TestDeckContext): Promise<Presentation> 
 
   // En inndeling midt i dekket, en miniapp og en video.
   await op('add_section', { title: 'Andre del', subtitle: 'Inndelingsside med egne farger' })
+  await op('add_interactive_slide', {
+    name: 'Kalkulator',
+    fileName: 'kalkulator.html',
+    html: '<!doctype html><html><body><p>Miniappen kjøres aldri i PDF-en.</p></body></html>',
+  })
   await op('add_video_slide', { link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
 
   const presentation = await storedPresentation(context, id)

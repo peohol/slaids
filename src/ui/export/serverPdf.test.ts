@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { PDF_EXPORT_PATH } from '../../routing'
-import { ServerPdfError, requestServerPdf } from './serverPdf'
+import { ServerPdfError, exportPdfWithFallback, requestServerPdf } from './serverPdf'
 
 const token = async () => 'h.p.s'
 
@@ -43,5 +43,41 @@ describe('PDF fra serveren', () => {
       throw new TypeError('Failed to fetch')
     })
     await expect(requestServerPdf('p_1', { accessToken: token, fetch: offline })).rejects.toMatchObject({ code: 'NETWORK' })
+  })
+})
+
+describe('valget «PDF med søkbar tekst»', () => {
+  const searchable = new Blob(['søkbar'])
+  const raster = new Blob(['bilder'])
+
+  it('bruker serverens PDF når den kommer', async () => {
+    const fallback = vi.fn(async () => raster)
+    const pdf = await exportPdfWithFallback({
+      searchable: true,
+      server: async () => ({ blob: searchable, pageCount: 2, fontsReady: true }),
+      raster: fallback,
+    })
+    expect(pdf).toEqual({ kind: 'searchable', blob: searchable, fontsReady: true })
+    expect(fallback).not.toHaveBeenCalled()
+  })
+
+  it('lager vanlig PDF i nettleseren når serveren svikter, og sier hvorfor', async () => {
+    for (const failure of [new ServerPdfError('PDF_BUSY', 'Prøv igjen.'), new ServerPdfError('NETWORK', 'Ingen kontakt.')]) {
+      const pdf = await exportPdfWithFallback({
+        searchable: true,
+        server: async () => {
+          throw failure
+        },
+        raster: async () => raster,
+      })
+      expect(pdf).toEqual({ kind: 'raster', blob: raster, fallbackReason: failure.message })
+    }
+  })
+
+  it('spør ikke serveren når vanlig PDF er valgt', async () => {
+    const server = vi.fn()
+    const pdf = await exportPdfWithFallback({ searchable: false, server, raster: async () => raster })
+    expect(pdf).toEqual({ kind: 'raster', blob: raster })
+    expect(server).not.toHaveBeenCalled()
   })
 })

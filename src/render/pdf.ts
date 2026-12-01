@@ -13,50 +13,52 @@
  */
 
 import {
-  MAX_SERVER_PDF_PAGES,
+  SERVER_PDF_LIMITS,
+  deckPdfLoad,
+  exceededLimit,
+  type DeckPdfFailure,
+  type DeckPdfLimits,
   type DeckPdfOutcome,
   type DeckPdfRenderer,
   type DeckPdfRequest,
 } from '../export/deckPdf'
 import { deckPages } from '../domain/pages'
-import { loadDeckAssets } from './assets'
+import { AssetBudgetExceededError, deckAssetIdsFor, loadDeckAssets } from './assets'
 import { PreviewBrowserUnavailableError, chromiumPdfPrinter, type ChromiumPdfPrinterOptions } from './chromium'
 import { deckDocument } from './document'
 import { googleFontLoader, previewFontFamilies, previewLocalFonts, type PreviewFontLoader } from './fonts'
-import type { PdfPrinter } from './rasterize'
+import { PdfContentError, type PdfPrinter } from './rasterize'
 
 export interface DeckPdfRendererOptions {
   /** Hvor temaets fonter kommer fra. Standard er å hente og mellomlagre dem. */
   fonts?: PreviewFontLoader
+  /** Hvor mye én eksport får bruke. Standard er `SERVER_PDF_LIMITS`. */
+  limits?: DeckPdfLimits
 }
 
 export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptions = {}): DeckPdfRenderer {
   // Statiske fontfiler, så Chromium kan bygge dem inn som ordinære fonter.
   const loadFonts = options.fonts ?? googleFontLoader({ staticInstances: true })
+  const limits = options.limits ?? SERVER_PDF_LIMITS
 
   return async function render(request: DeckPdfRequest): Promise<DeckPdfOutcome> {
     const { presentation } = request
     try {
+      // Budsjettet sjekkes før noe stort hentes: først det dekket selv sier om
+      // sidene og filene, så filene slik de faktisk er, så dokumentet, og til
+      // slutt bildene slik nettleseren dekodet dem.
       const pages = deckPages(presentation, { citationStyle: request.citationStyle })
-      if (pages.length > MAX_SERVER_PDF_PAGES) {
-        return {
-          ok: false,
-          error: {
-            code: 'PDF_TOO_LARGE',
-            message: `Presentasjonen har ${pages.length} sider. Serveren lager PDF av høyst ${MAX_SERVER_PDF_PAGES} sider om gangen.`,
-          },
-        }
-      }
+      const assetIds = deckAssetIdsFor(pages, presentation.theme)
+      const load = deckPdfLoad(presentation.assets ?? [], assetIds)
+      const declared = exceededLimit({ pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels }, limits)
+      if (declared) return failure('PDF_TOO_LARGE', declared)
 
-      const assets = await loadDeckAssets(pages, presentation.theme, request.assets)
+      const assets = await loadDeckAssets(pages, presentation.theme, request.assets, { maxBytes: limits.assetBytes })
       if (assets.warnings.length > 0) {
-        return {
-          ok: false,
-          error: {
-            code: 'PDF_ASSET_MISSING',
-            message: `Minst én fil i presentasjonen mangler, så PDF-en ble ikke laget. ${assets.warnings[0]}`,
-          },
-        }
+        return failure(
+          'PDF_ASSET_MISSING',
+          `Minst én fil i presentasjonen mangler, så PDF-en ble ikke laget. ${assets.warnings[0]}`,
+        )
       }
 
       const fonts = await loadFonts(previewFontFamilies(presentation.theme))
@@ -68,11 +70,16 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         fonts,
         pages,
       })
+      const documentBytes = document.html.length
+      const tooLarge = exceededLimit({ documentBytes }, limits)
+      if (tooLarge) return failure('PDF_TOO_LARGE', tooLarge)
+
       const printed = await print({
         html: document.html,
         width: document.width,
         height: document.height,
         fontFamilies: document.fontFamilies,
+        maxImagePixels: limits.imagePixels,
       })
       const localFonts = previewLocalFonts(presentation.theme)
       return {
@@ -80,6 +87,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         value: {
           bytes: printed.bytes,
           pageCount: document.pageCount,
+          documentBytes,
           // Som i forhåndsvisningen: en lokal font kan ikke sendes med, så
           // PDF-en er da satt med en reservefont, og svaret skal si det.
           fontsReady: printed.fontsReady && localFonts.length === 0,
@@ -92,16 +100,19 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         },
       }
     } catch (error) {
-      if (error instanceof PreviewBrowserUnavailableError) {
-        return { ok: false, error: { code: 'PDF_UNAVAILABLE', message: error.message } }
+      if (error instanceof AssetBudgetExceededError) {
+        return failure('PDF_TOO_LARGE', exceededLimit({ assetBytes: error.bytes }, limits) ?? error.message)
       }
+      if (error instanceof PdfContentError) return failure(error.code, error.message)
+      if (error instanceof PreviewBrowserUnavailableError) return failure('PDF_UNAVAILABLE', error.message)
       console.error('slaids-pdf: utskriften feilet', error)
-      return {
-        ok: false,
-        error: { code: 'PDF_FAILED', message: 'Serveren klarte ikke å lage PDF-en. Prøv igjen om litt.' },
-      }
+      return failure('PDF_FAILED', 'Serveren klarte ikke å lage PDF-en. Prøv igjen om litt.')
     }
   }
+}
+
+function failure(code: DeckPdfFailure['code'], message: string): DeckPdfOutcome {
+  return { ok: false, error: { code, message } }
 }
 
 /** Rendereren en installasjon får: én delt nettleser, som forhåndsvisningen. */
