@@ -44,16 +44,23 @@ export const DRIVE_VIDEO_SUPPORT = Object.freeze({
   pauseOnLeave: 'unmount',
 } as const)
 
-/** Samme flagg som Slaids gir avspillingsverten (`VIDEO_HOST_SANDBOX`); Drive spilte av med dem. */
-export const DRIVE_FRAME_SANDBOX =
-  'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox'
+/**
+ * Den minste sandkassen Drive tålte i den samlede prøven (sandkasse + ingen
+ * avsender + blokkerte tredjeparts informasjonskapsler): avspilling, pause,
+ * spoling, lyd og fullskjerm virket. Drive-rammen får sin egen origin (ikke
+ * Slaids'), kan ikke navigere Slaids og kan ikke åpne vinduer. Uten
+ * `allow-same-origin` (opak origin) spilte den ikke av. Uten popup gjør Drives
+ * «Pop-out»-knapp ingenting; Slaids har sin egen «Åpne i Google Drive».
+ */
+export const DRIVE_FRAME_SANDBOX = 'allow-scripts allow-same-origin'
 
 /**
- * Samme delegering som avspillingsverten (`VIDEO_HOST_ALLOW`), som er det som
- * ble prøvd. Fullskjerm virket. Om `autoplay` kan sløyfes når Slaids aldri
- * starter automatisk, er ikke prøvd.
+ * Bare fullskjerm delegeres. Uten `autoplay`, `encrypted-media` og
+ * `picture-in-picture` virket alt over, også med nettleserens krav om
+ * brukerhandling for lyd (kontrollert i samme miljø). Uten `fullscreen` virket
+ * ikke Drives fullskjermknapp.
  */
-export const DRIVE_FRAME_ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+export const DRIVE_FRAME_ALLOW = 'fullscreen'
 
 export interface DriveVideoFrame {
   src: string

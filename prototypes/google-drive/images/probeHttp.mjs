@@ -14,6 +14,14 @@
  * `NODE_USE_ENV_PROXY=1` trengs bare der utgående trafikk går via
  * `HTTPS_PROXY` (som i skymiljøet). Resultatet skrives til
  * `results/http.json` ved siden av skriptet.
+ *
+ * Strengt avgrenset diagnose, ikke en henteløsning:
+ *  - bare de kontrollerte, offentlige testfilene i `endpoints.mjs` (ingen
+ *    egne filer, ingen vilkårlige adresser);
+ *  - bare vertene i `ALLOWED_HOSTS`, også etter omdirigering; omdirigeringer
+ *    følges for hånd, høyst `MAX_REDIRECTS`, og en omdirigering til en annen
+ *    vert stopper sonden;
+ *  - tidsavbrudd per forespørsel og et tak på hvor mange byte som leses.
  */
 
 import { createHash } from 'node:crypto'
@@ -57,30 +65,88 @@ function keptHeaders(headers) {
 }
 
 /** Følger omdirigeringer selv, så hver vert i kjeden blir registrert. */
+/** Vertene sonden får kontakte. Alt annet, også som omdirigeringsmål, avvises. */
+const ALLOWED_HOSTS = new Set([
+  'drive.google.com',
+  'drive.usercontent.google.com',
+  'lh3.googleusercontent.com',
+  'www.googleapis.com',
+])
+const MAX_REDIRECTS = 3
+const TIMEOUT_MS = 20000
+/** Nok for testfilene (videoen er 3,3 MB); mer leses aldri. */
+const MAX_BYTES = 5 * 1024 * 1024
+
+function allowedUrl(text) {
+  const url = new URL(text)
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !ALLOWED_HOSTS.has(url.hostname)) {
+    throw new Error(`Vert ikke tillatt for sonden: ${url.protocol}//${url.host}`)
+  }
+  return url.toString()
+}
+
+/** Les høyst `MAX_BYTES`; resten avbrytes. */
+async function readCapped(response, controller) {
+  const reader = response.body?.getReader()
+  if (!reader) return { bytes: new Uint8Array(), truncated: false }
+  const chunks = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (total + value.length > MAX_BYTES) {
+      chunks.push(value.subarray(0, MAX_BYTES - total))
+      total = MAX_BYTES
+      controller.abort()
+      return { bytes: concat(chunks, total), truncated: true }
+    }
+    chunks.push(value)
+    total += value.length
+  }
+  return { bytes: concat(chunks, total), truncated: false }
+}
+
+function concat(chunks, total) {
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
+/** Følger omdirigeringer selv, bare til tillatte verter, så hver vert i kjeden blir registrert. */
 async function fetchChain(url, init = {}) {
   const hops = []
-  let current = url
-  for (let i = 0; i < 8; i += 1) {
-    const started = Date.now()
-    const response = await fetch(current, { ...init, redirect: 'manual' })
-    const hop = {
-      url: current,
-      host: new URL(current).host,
-      status: response.status,
-      ms: Date.now() - started,
-      headers: keptHeaders(response.headers),
+  let current = allowedUrl(url)
+  for (let i = 0; i <= MAX_REDIRECTS; i += 1) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+    try {
+      const started = Date.now()
+      const response = await fetch(current, { ...init, redirect: 'manual', signal: controller.signal })
+      const hop = {
+        url: current,
+        host: new URL(current).host,
+        status: response.status,
+        ms: Date.now() - started,
+        headers: keptHeaders(response.headers),
+      }
+      hops.push(hop)
+      const location = response.headers.get('location')
+      if (response.status >= 300 && response.status < 400 && location) {
+        controller.abort()
+        current = allowedUrl(new URL(location, current).toString())
+        continue
+      }
+      const { bytes, truncated } = await readCapped(response, controller)
+      return { hops, final: { ...hop, truncated }, bytes }
+    } finally {
+      clearTimeout(timer)
     }
-    hops.push(hop)
-    const location = response.headers.get('location')
-    if (response.status >= 300 && response.status < 400 && location) {
-      await response.arrayBuffer().catch(() => null)
-      current = new URL(location, current).toString()
-      continue
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    return { hops, final: hop, bytes }
   }
-  return { hops, final: hops.at(-1), bytes: new Uint8Array() }
+  throw new Error(`Flere enn ${MAX_REDIRECTS} omdirigeringer`)
 }
 
 function sha256(bytes) {
@@ -100,6 +166,7 @@ async function probeEndpoint(file, endpoint) {
       status: final.status,
       headers: final.headers,
       byteLength: bytes.length,
+      truncated: final.truncated,
       sha256: bytes.length > 0 ? sha256(bytes) : null,
       body,
       ms: hops.reduce((sum, h) => sum + h.ms, 0),
@@ -124,9 +191,8 @@ async function burst(file) {
       const url = urls[index]
       index += 1
       try {
-        const response = await fetch(url)
-        await response.arrayBuffer()
-        statuses[response.status] = (statuses[response.status] ?? 0) + 1
+        const { final } = await fetchChain(url)
+        statuses[final.status] = (statuses[final.status] ?? 0) + 1
       } catch (error) {
         statuses[String(error?.message)] = (statuses[String(error?.message)] ?? 0) + 1
       }
@@ -213,6 +279,7 @@ async function main() {
   const out = {
     tool: 'prototypes/google-drive/images/probeHttp.mjs',
     startedAt,
+    limits: { allowedHosts: [...ALLOWED_HOSTS], maxRedirects: MAX_REDIRECTS, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES },
     environment: {
       node: process.version,
       viaProxy: Boolean(process.env.HTTPS_PROXY) && process.env.NODE_USE_ENV_PROXY === '1',
@@ -224,7 +291,8 @@ async function main() {
   }
   const target = join(here, 'results', 'http.json')
   mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(target, `${JSON.stringify(out, null, 2)}\n`)
+  // Delingsnøkler skal aldri ligge i innsjekkede resultater, heller ikke falske.
+  writeFileSync(target, `${JSON.stringify(out, null, 2).replace(/(resourcekey=)[^&"#\\]*/gi, '$1<skjult>')}\n`)
   log(`Skrev ${target}`)
 }
 

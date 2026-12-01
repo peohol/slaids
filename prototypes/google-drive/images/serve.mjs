@@ -23,6 +23,8 @@ const root = join(here, '..', '..', '..')
 const FILES = {
   '/prototype.html': [join(here, 'prototype.html'), 'text/html; charset=utf-8'],
   '/prototype.mjs': [join(here, 'prototype.mjs'), 'text/javascript; charset=utf-8'],
+  '/kontrollCore.mjs': [join(here, 'kontrollCore.mjs'), 'text/javascript; charset=utf-8'],
+  '/kontroll.html': [join(here, 'kontroll.html'), 'text/html; charset=utf-8'],
   '/vendor/html-to-image.js': [join(root, 'node_modules/html-to-image/dist/html-to-image.js'), 'text/javascript; charset=utf-8'],
   '/vendor/jspdf.umd.min.js': [join(root, 'node_modules/jspdf/dist/jspdf.umd.min.js'), 'text/javascript; charset=utf-8'],
 }

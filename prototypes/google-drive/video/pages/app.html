@@ -18,6 +18,8 @@
         rk=NØKKEL      valgfri resourcekey
         rp=POLICY      referrerpolicy på rammen (standard no-referrer)
         sandbox=1      sandkasse på Drive-rammen (samme flagg som videoverten)
+        sb=VARIANT     sandkasse på Drive-rammen fra en fast liste (SANDBOXES), overstyrer sandbox=1
+        allow=VARIANT  delegerte tillatelser fra en fast liste (ALLOWS); standard «full»
         param=NAVN     én udokumentert parameter fra en fast liste (se PARAMS)
         w=, h=         sonens størrelse i CSS-piksler
         player=ORIGIN  avspillingsvertens origin (mode=host)
@@ -72,7 +74,21 @@
       const REFERRER_POLICIES = ['no-referrer', 'origin', 'strict-origin', 'strict-origin-when-cross-origin']
       // Samme flagg som Slaids gir avspillingsverten (src/ui/video/VideoPlayerFrame.tsx).
       const SANDBOX = 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox'
-      const ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
+      // Varianter for å finne minste sandkasse og minste delegering som Drive tåler.
+      const SANDBOXES = {
+        'video-host': SANDBOX,
+        'popups-no-escape': 'allow-scripts allow-same-origin allow-presentation allow-popups',
+        'no-popups': 'allow-scripts allow-same-origin allow-presentation',
+        'scripts-same-origin': 'allow-scripts allow-same-origin',
+        'scripts-only': 'allow-scripts',
+      }
+      // «full» er det videoverten delegerer, med det gamle allowfullscreen-attributtet i tillegg.
+      const ALLOWS = {
+        full: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        'no-autoplay': 'encrypted-media; picture-in-picture; fullscreen',
+        fullscreen: 'fullscreen',
+        none: '',
+      }
 
       const q = new URLSearchParams(location.search)
       const mode = q.get('mode') || 'none'
@@ -128,15 +144,19 @@
         frame.title = 'Videoavspiller (prototype)'
         // Henvisningsregelen må settes før src, ellers gjelder den ikke den første navigasjonen.
         frame.referrerPolicy = mode === 'host' ? 'no-referrer' : rp
-        frame.allow = ALLOW
-        frame.allowFullscreen = true
-        if (mode === 'host' || q.get('sandbox') === '1') frame.setAttribute('sandbox', SANDBOX)
+        const allowKey = Object.hasOwn(ALLOWS, q.get('allow')) ? q.get('allow') : 'full'
+        frame.allow = ALLOWS[allowKey]
+        if (allowKey === 'full') frame.allowFullscreen = true
+        const sandboxKey = Object.hasOwn(SANDBOXES, q.get('sb')) ? q.get('sb') : null
+        if (sandboxKey) frame.setAttribute('sandbox', SANDBOXES[sandboxKey])
+        else if (mode === 'host' || q.get('sandbox') === '1') frame.setAttribute('sandbox', SANDBOX)
         frame.addEventListener('load', () => log('iframe-load', frame.src))
         frame.addEventListener('error', () => log('iframe-error', frame.src))
         frame.src = mode === 'host' ? hostUrl() : previewUrl()
         zone.append(frame)
         probe.mounted = true
         log('mount', frame.src)
+        log('frame-attributes', { sandbox: frame.getAttribute('sandbox'), allow: frame.allow, allowfullscreen: frame.allowFullscreen, referrerpolicy: frame.referrerPolicy })
       }
 
       function unmount() {

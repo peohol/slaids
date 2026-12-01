@@ -6,19 +6,33 @@
  *
  *  A. `<img>` og `fetch` per adressevariant, med og uten `crossorigin` og
  *     `no-referrer`, også på en side med `Referrer-Policy: no-referrer` (som /s/);
+ *     lenker tolkes med den validerte tolkeren, og forsøk kjøres med og uten
+ *     delingsnøkkel når lenken har en;
  *  B. det samme med tredjeparts informasjonskapsler blokkert
- *     (`--test-third-party-cookie-phaseout`), kontrollert med en Drive-ramme;
+ *     (Chromium-profilinnstilling), kontrollert med en Drive-ramme;
  *  C. hvilke verter en CSP må tillate (img-src/connect-src), med omdirigeringer;
  *  D. mobil-emulering (bare brukeragent og skjerm; fortsatt Chromium);
  *  E. PNG-transparens etter hver adresse;
  *  F. hurtigbuffer og antall forespørsler for samme bilde i scene + filmstripe;
- *  G. PDF-rasterisering slik appen gjør den (html-to-image + jsPDF);
- *  H. skjermbilder for eieren.
+ *  G. PDF-rasterisering slik appen gjør den (html-to-image + jsPDF), med
+ *     sammenligning mot fasit og negative kontroller;
+ *  H. den frittstående `kontroll.html` med testfilene;
+ *  I. skjermbilder for eieren.
  *
  *   NODE_USE_ENV_PROXY=1 node prototypes/google-drive/images/probeBrowser.mjs [skjermbildemappe]
  *
+ * Egen fil uten å endre kildekoden (bare matrise, PDF-prøve og kontrollsiden):
+ *
+ *   NODE_USE_ENV_PROXY=1 node prototypes/google-drive/images/probeBrowser.mjs --link 'https://drive.google.com/file/d/…' [skjermbildemappe]
+ *   DRIVE_TEST_LINK='https://…' NODE_USE_ENV_PROXY=1 node prototypes/google-drive/images/probeBrowser.mjs
+ *
+ * Med egen fil skrives resultatet til `<tmp>/slaids-drive-egen-fil.json`, aldri
+ * til repoet, og delingsnøkkelen skjules i alt som skrives. Profilen er ren og
+ * ikke innlogget, så ingen Google-informasjonskapsler sendes; vil du prøve som
+ * innlogget, bruk avkrysningen i `kontroll.html` i din egen nettleser.
+ *
  * Skjermbildemappen er valgfri (standard: `<tmp>/slaids-drive-bilder`, utenfor
- * repoet). Resultatet skrives til results/browser.json.
+ * repoet). Resultatet for testfilene skrives til results/browser.json.
  */
 
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -30,8 +44,12 @@ import { FILES } from './endpoints.mjs'
 import { startServer } from './serve.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
+const args = process.argv.slice(2)
+const linkFlag = args.indexOf('--link')
+const ownLink = linkFlag >= 0 ? args[linkFlag + 1] : process.env.DRIVE_TEST_LINK
+const positional = args.filter((_, index) => linkFlag < 0 || (index !== linkFlag && index !== linkFlag + 1))
 // Skjermbilder holdes utenfor repoet: standard er en mappe under systemets tmp.
-const shotDir = process.argv[2] ?? join(tmpdir(), 'slaids-drive-bilder')
+const shotDir = positional[0] ?? join(tmpdir(), 'slaids-drive-bilder')
 mkdirSync(shotDir, { recursive: true })
 const log = (line) => process.stdout.write(`${line}\n`)
 
@@ -40,6 +58,10 @@ const JPEG = byKey.jpeg.id
 const PNG = byKey.png.id
 const VIDEO = byKey.video.id
 const MISSING = byKey.missing.id
+const viewLink = (id, extra = '') => `https://drive.google.com/file/d/${id}/view?usp=sharing${extra}`
+/** En oppdiktet delingsnøkkel, så med/uten-nøkkel-forsøkene kjøres også for testfilene. */
+const FAKE_KEY_SUFFIX = '&resourcekey=0-AbCdEfGhIjKlMnOpQrStUv'
+const lh3 = (id, width = 1600) => `https://lh3.googleusercontent.com/d/${id}=w${width}`
 
 /** Playwrights egen Chromium, eller en forhåndsinstallert (CHROMIUM_PATH eller skymiljøets /opt/pw-browsers/chromium). */
 const fallbackChromium = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium'
@@ -101,19 +123,29 @@ async function thirdPartyCookieCheck(context, origin) {
   return { ...inFrame, googleCookiesInJar: [...new Set(cookies.map((c) => `${c.domain}:${c.name}`))] }
 }
 
-async function matrix(page, ids) {
+/** Matrisen for hver lenke, tolket i siden med den validerte tolkeren. */
+async function matrix(page, links) {
   const out = {}
-  for (const [key, id] of Object.entries(ids)) out[key] = await page.evaluate((fileId) => window.proto.runMatrix(fileId), id)
+  for (const [key, link] of Object.entries(links)) {
+    out[key] = await page.evaluate((text) => {
+      const parsed = window.proto.parseDriveLink(text)
+      return parsed.ok ? window.proto.runMatrix(parsed.value) : { refused: parsed.message }
+    }, link)
+  }
   return out
 }
 
 function summarizeMatrix(label, result) {
   for (const [file, rows] of Object.entries(result)) {
+    if (!Array.isArray(rows)) {
+      log(`  [${label}] ${file}: avvist – ${rows.refused}`)
+      continue
+    }
     for (const row of rows) {
       const modes = Object.entries(row.img)
-        .map(([mode, r]) => `${mode}:${r.loaded ? `${r.width}x${r.height}${r.canvas === 'lesbart' ? '' : '(tainted)'}` : 'FEIL'}`)
+        .map(([mode, r]) => `${mode}:${r.state === 'decoded' ? `${r.width}x${r.height}${r.canvasReadable ? '' : '(tainted)'}` : r.state}`)
         .join(' | ')
-      log(`  [${label}] ${file} ${row.name.padEnd(18)} ${modes} | fetch:${row.fetch.decoded ? `${row.fetch.decoded.width}x${row.fetch.decoded.height}` : row.fetch.error ?? row.fetch.contentType}`)
+      log(`  [${label}] ${file} ${row.name.padEnd(28)} ${modes} | fetch:${row.fetch.category}${row.fetch.status ? `(${row.fetch.status})` : ''}`)
     }
   }
 }
@@ -143,10 +175,10 @@ async function cspProbe(context, origin) {
       rows[label] = await page.evaluate(async (u) => {
         const before = window.cspViolations.length
         // Vanlig <img> (uten crossorigin), så CSP-en er det eneste som kan stoppe adresser som ellers vises.
-        const img = await window.proto.testImg(u, { timeoutMs: 15000 })
-        const fetched = await window.proto.testFetch(u)
+        const img = await window.proto.loadImage(u, { crossOrigin: null, referrerPolicy: null, timeoutMs: 15000 })
+        const fetched = await window.proto.fetchImageBytes(u)
         await new Promise((r) => setTimeout(r, 200))
-        return { img: img.loaded, fetch: Boolean(fetched.decoded), violations: window.cspViolations.slice(before) }
+        return { img: img.state === 'decoded', fetch: fetched.category === 'ok', violations: window.cspViolations.slice(before) }
       }, url)
     }
     out[name] = { csp, rows }
@@ -181,6 +213,7 @@ async function cacheProbe(context, origin) {
         for (let i = 0; i < 10; i += 1) {
           const img = new Image()
           img.crossOrigin = 'anonymous'
+          img.referrerPolicy = 'no-referrer'
           img.src = u
           img.width = 40
           stage.append(img)
@@ -219,40 +252,110 @@ async function cacheProbe(context, origin) {
   return { firstView, afterReload }
 }
 
-async function rasterProbe(context, origin) {
-  const page = await openBlank(context, origin)
-  const cases = {
-    'app-vei (fetch → data:) lh3 w1600': { mode: 'app', urls: [`https://lh3.googleusercontent.com/d/${JPEG}=w1600`, `https://lh3.googleusercontent.com/d/${PNG}=w1600`] },
-    'app-vei (fetch → data:) usercontent': {
-      mode: 'app',
-      urls: [`https://drive.usercontent.google.com/download?id=${JPEG}&export=view`, `https://drive.usercontent.google.com/download?id=${PNG}&export=view`],
-    },
-    'direkte src lh3 w1600': { mode: 'direct', urls: [`https://lh3.googleusercontent.com/d/${JPEG}=w1600`, `https://lh3.googleusercontent.com/d/${PNG}=w1600`] },
-    'direkte src thumbnail w1600': {
-      mode: 'direct',
-      urls: [`https://drive.google.com/thumbnail?id=${JPEG}&sz=w1600`, `https://drive.google.com/thumbnail?id=${PNG}&sz=w1600`],
-    },
-    'direkte src uc-export-view': { mode: 'direct', urls: [`https://drive.google.com/uc?export=view&id=${JPEG}`, `https://drive.google.com/uc?export=view&id=${PNG}`] },
-    'app-vei, ugyldig id': { mode: 'app', urls: [`https://lh3.googleusercontent.com/d/${MISSING}=w1600`] },
-    'direkte src, ugyldig id': { mode: 'direct', urls: [`https://lh3.googleusercontent.com/d/${MISSING}=w1600`] },
+const BIG = { width: 480, height: 410 }
+const SMALL = { width: 260, height: 410 }
+const TOP = { x: 0.5, y: 0.3 }
+const LEFT = { x: 0, y: 0.5 }
+
+/** Positive prøver, prøver som skal feile, og negative kontroller som *må* gi «ikke samsvar». */
+function rasterCases() {
+  return {
+    'app: JPEG + PNG fra lh3': { kind: 'positive', mode: 'app', panels: [
+      { label: 'JPEG', url: lh3(JPEG), expect: lh3(JPEG), frame: BIG, focus: TOP },
+      { label: 'PNG', url: lh3(PNG), expect: lh3(PNG), frame: SMALL, focus: LEFT },
+    ] },
+    'direkte src: JPEG + PNG fra lh3': { kind: 'positive', mode: 'direct', panels: [
+      { label: 'JPEG', url: lh3(JPEG), expect: lh3(JPEG), frame: BIG, focus: TOP },
+      { label: 'PNG', url: lh3(PNG), expect: lh3(PNG), frame: SMALL, focus: LEFT },
+    ] },
+    'negativ: tom ramme der JPEG ventes': { kind: 'negative', mode: 'app', panels: [
+      { label: 'tom ramme', empty: true, expect: lh3(JPEG), frame: BIG, focus: TOP },
+    ] },
+    'negativ: ukjent id der JPEG ventes': { kind: 'negative', mode: 'app', panels: [
+      { label: 'ukjent id', url: lh3(MISSING), expect: lh3(JPEG), frame: BIG, focus: TOP },
+    ] },
+    'negativ: PNG der JPEG ventes': { kind: 'negative', mode: 'app', panels: [
+      { label: 'feil bilde', url: lh3(PNG), expect: lh3(JPEG), frame: BIG, focus: TOP },
+    ] },
+    'negativ: JPEG med feil utsnitt': { kind: 'negative', mode: 'app', panels: [
+      { label: 'feil utsnitt', url: lh3(JPEG), expect: lh3(JPEG), frame: { width: 480, height: 120 }, focus: { x: 0.5, y: 0 }, drawFocus: { x: 0.5, y: 1 } },
+    ] },
+    'app: usercontent (ventet feil)': { kind: 'failing', mode: 'app', panels: [
+      { label: 'usercontent', url: `https://drive.usercontent.google.com/download?id=${JPEG}&export=view`, expect: lh3(JPEG), frame: BIG, focus: TOP },
+    ] },
+    'direkte src: thumbnail (ventet feil)': { kind: 'failing', mode: 'direct', panels: [
+      { label: 'thumbnail', url: `https://drive.google.com/thumbnail?id=${JPEG}&sz=w1600`, expect: lh3(JPEG), frame: BIG, focus: TOP },
+    ] },
+    'direkte src: uc-export-view (ventet feil)': { kind: 'failing', mode: 'direct', panels: [
+      { label: 'uc', url: `https://drive.google.com/uc?export=view&id=${JPEG}`, expect: lh3(JPEG), frame: BIG, focus: TOP },
+    ] },
   }
+}
+
+async function runRaster(page, input) {
+  // `drawFocus` lar en negativ kontroll tegne et annet utsnitt enn fasiten forventer.
+  const panels = input.panels.map((p) => ({ ...p, focus: p.drawFocus ?? p.focus, expectFocus: p.focus }))
+  return page.evaluate(
+    (arg) => window.proto.rasterize(document.getElementById('stage'), arg).catch((error) => ({ error: String(error?.message ?? error), panels: [] })),
+    { mode: input.mode, panels },
+  )
+}
+
+async function rasterProbe(context, origin, cases = rasterCases(), { save = true } = {}) {
+  const page = await openBlank(context, origin)
   const out = {}
   for (const [label, input] of Object.entries(cases)) {
-    const result = await page.evaluate(
-      (arg) => window.proto.rasterize(document.getElementById('stage'), arg).catch((error) => ({ error: String(error.message ?? error) })),
-      input,
-    )
-    if (label === 'app-vei (fetch → data:) lh3 w1600' && result.png) {
+    const result = await runRaster(page, input)
+    if (save && label === 'app: JPEG + PNG fra lh3' && result.png) {
       writeFileSync(join(shotDir, '2-pdf-rasterisering.png'), Buffer.from(result.png.split(',')[1], 'base64'))
       writeFileSync(join(shotDir, '2-pdf-eksport-test.pdf'), Buffer.from(result.pdfDataUrl.split(',')[1], 'base64'))
     }
     delete result.png
     delete result.pdfDataUrl
-    out[label] = result
-    log(`  [PDF ${label}] ${result.error ? `FEIL: ${result.error}` : `bilder med: ${JSON.stringify(result.imagesPresent)} lesbart: ${result.canvas.readable} pdf: ${result.pdfBytes ?? '-'} B advarsler: ${result.warnings.length}`}`)
+    const verdicts = result.panels.map((p) => p.verdict)
+    const passed =
+      input.kind === 'positive'
+        ? !result.error && verdicts.length > 0 && verdicts.every((v) => v === 'match') && result.pdf?.embedsCanvasImage === true
+        : verdicts.length > 0
+          ? verdicts.every((v) => v !== 'match') || Boolean(result.error)
+          : Boolean(result.error)
+    out[label] = { kind: input.kind, passed, ...result }
+    const detail = result.error
+      ? `FEIL: ${result.error}`
+      : result.panels.map((p) => `${p.label}: ${p.verdict}${p.difference !== undefined ? ` (avvik ${p.difference.toFixed(1)}, skille ${p.distinctness.toFixed(1)})` : ''}${p.fetch ? ` henting=${p.fetch.category}` : ''} dekoding=${p.decode}`).join(' ; ')
+    log(`  [PDF ${input.kind} ${passed ? 'OK' : 'IKKE OK'}] ${label}: ${detail}${result.pdf ? ` | pdf ${result.pdf.bytes} B, bilde i PDF: ${result.pdf.embedsCanvasImage}` : ''}`)
   }
   await page.close()
   return out
+}
+
+/** Den frittstående kontrollsiden med testfilene (og eventuelt egen lenke). */
+async function kontrollProbe(context, origin, links, screenshotName) {
+  const out = {}
+  for (const [key, link] of Object.entries(links)) {
+    const page = await context.newPage()
+    await page.setViewportSize({ width: 1000, height: 900 })
+    await page.goto(`${origin}/kontroll.html`)
+    await page.fill('#link', link)
+    await page.click('button[type=submit]')
+    await page.waitForFunction(() => document.getElementById('results').dataset.state === 'done' || document.getElementById('ref').querySelector('.bad'), null, { timeout: 120000 })
+    out[key] = await page.evaluate(() => ({
+      reference: document.getElementById('ref').innerText,
+      cards: [...document.querySelectorAll('#results .card')].map((card) => ({
+        title: card.querySelector('h3').innerText,
+        rows: Object.fromEntries([...card.querySelectorAll('dt')].map((dt) => [dt.innerText, dt.nextElementSibling.innerText])),
+      })),
+    }))
+    for (const card of out[key].cards) log(`  [kontroll ${key}] ${card.title}: ${['Visning', 'Lerret', 'Henting', 'PDF-lik kontroll', 'Negativ kontroll'].map((k) => `${k}=${card.rows[k] ?? '-'}`).join(' | ')}`)
+    if (screenshotName && key === Object.keys(links)[0]) await page.screenshot({ path: join(shotDir, screenshotName), fullPage: true })
+    await page.close()
+  }
+  return out
+}
+
+/** Skjul delingsnøkler i alt som skrives til disk. */
+function redactDeep(value) {
+  return JSON.parse(JSON.stringify(value).replace(/(resourcekey=)[^&"#\\]*/gi, '$1<skjult>'))
 }
 
 async function screenshots(context, origin) {
@@ -270,18 +373,19 @@ async function screenshots(context, origin) {
       const row = document.createElement('div')
       row.className = 'row'
       const lh3 = (id) => `https://lh3.googleusercontent.com/d/${id}=w1600`
+      await new Promise((r) => setTimeout(r, 0))
       row.append(
-        panel({ url: lh3(jpeg), width: 480, height: 270, label: 'Bred sone 16:9 – utsnitt midt' }),
-        panel({ url: lh3(jpeg), width: 200, height: 270, focus: { x: 0, y: 0.5 }, label: 'Smal sone – venstre kant' }),
-        panel({ url: lh3(jpeg), width: 270, height: 150, focus: { x: 0.5, y: 1 }, label: 'Lav sone – nederst' }),
+        panel({ src: lh3(jpeg), width: 480, height: 270, label: 'Bred sone 16:9 – utsnitt midt' }),
+        panel({ src: lh3(jpeg), width: 200, height: 270, focus: { x: 0, y: 0.5 }, label: 'Smal sone – venstre kant' }),
+        panel({ src: lh3(jpeg), width: 270, height: 150, focus: { x: 0.5, y: 1 }, label: 'Lav sone – nederst' }),
       )
       const row2 = document.createElement('div')
       row2.className = 'row'
       row2.style.marginTop = '20px'
       row2.append(
-        panel({ url: lh3(png), width: 480, height: 160, focus: { x: 0.5, y: 0.5 }, label: 'PNG 3:2 i lav, bred sone – midt' }),
-        panel({ url: lh3(png), width: 240, height: 160, label: 'PNG i 3:2-sone – ingen beskjæring' }),
-        panel({ url: lh3(png), width: 160, height: 160, focus: { x: 1, y: 0.5 }, label: 'Kvadrat – høyre' }),
+        panel({ src: lh3(png), width: 480, height: 160, focus: { x: 0.5, y: 0.5 }, label: 'PNG 3:2 i lav, bred sone – midt' }),
+        panel({ src: lh3(png), width: 240, height: 160, label: 'PNG i 3:2-sone – ingen beskjæring' }),
+        panel({ src: lh3(png), width: 160, height: 160, focus: { x: 1, y: 0.5 }, label: 'Kvadrat – høyre' }),
       )
       wrap.style.paddingBottom = '12px'
       wrap.append(row, row2)
@@ -301,10 +405,10 @@ async function screenshots(context, origin) {
       const row = document.createElement('div')
       row.className = 'row'
       row.append(
-        panel({ url: `https://lh3.googleusercontent.com/d/${missing}=w1600`, width: 300, height: 200, label: 'Fil som ikke finnes (lh3)' }),
-        panel({ url: `https://drive.usercontent.google.com/download?id=${video}&export=view`, width: 300, height: 200, label: 'Videofil via usercontent' }),
-        panel({ url: `https://lh3.googleusercontent.com/d/${video}=w1600`, width: 300, height: 200, label: 'Videofil via lh3: stillbilde!' }),
-        panel({ url: `https://drive.google.com/file/d/${jpeg}/view?usp=sharing`, width: 300, height: 200, label: 'Delingslenken (/view) som bilde', crossOrigin: null }),
+        panel({ src: `https://lh3.googleusercontent.com/d/${missing}=w1600`, width: 300, height: 200, label: 'Fil som ikke finnes (lh3)' }),
+        panel({ src: `https://drive.usercontent.google.com/download?id=${video}&export=view`, width: 300, height: 200, label: 'Videofil via usercontent' }),
+        panel({ src: `https://lh3.googleusercontent.com/d/${video}=w1600`, width: 300, height: 200, label: 'Videofil via lh3: stillbilde!' }),
+        panel({ src: `https://drive.google.com/file/d/${jpeg}/view?usp=sharing`, width: 300, height: 200, label: 'Delingslenken (/view) som bilde', crossOrigin: null }),
       )
       wrap.append(row)
       await new Promise((r) => setTimeout(r, 6000))
@@ -314,15 +418,45 @@ async function screenshots(context, origin) {
   await page.locator('#out').screenshot({ path: join(shotDir, '3-feilsituasjoner.png') })
   await page.close()
 
-  // 4. Selve prototypesiden etter en kjøring med PNG-lenken.
+  // 4. Selve prototypesiden etter en kjøring med JPEG-lenken.
   const proto = await context.newPage()
   await proto.setViewportSize({ width: 1280, height: 900 })
   await proto.goto(`${origin}/`)
   await proto.fill('#link', `https://drive.google.com/file/d/${JPEG}/view?usp=sharing`)
   await proto.click('button[type=submit]')
-  await proto.waitForFunction(() => document.getElementById('raster').textContent.length > 0, null, { timeout: 120000 })
+  await proto.waitForFunction(() => document.getElementById('raster').textContent.length > 0, null, { timeout: 180000 })
   await proto.screenshot({ path: join(shotDir, '4-prototypeside.png'), fullPage: true })
   await proto.close()
+}
+
+/** Egen fil: bare matrise, PDF-prøve og kontrollsiden; resultat utenfor repoet, nøkler skjult. */
+async function ownFile(link) {
+  const { server, origin } = await startServer()
+  const browser = await chromium.launch({ proxy, executablePath })
+  const context = await browser.newContext({ deviceScaleFactor: 2 })
+  const results = { tool: 'probeBrowser.mjs --link', startedAt: new Date().toISOString(), link: redactDeep({ link }).link, cookies: 'ren profil: ingen Google-informasjonskapsler sendes' }
+  const page = await openBlank(context, origin)
+  const parsed = await page.evaluate((text) => window.proto.parseDriveLink(text), link)
+  if (!parsed.ok) {
+    log(`Lenken ble avvist: ${parsed.message}`)
+  } else {
+    log('Matrise')
+    results.matrix = await matrix(page, { egen: link })
+    summarizeMatrix('egen', results.matrix)
+    log('PDF-prøve (forventer at bildet står i panelet)')
+    const url = await page.evaluate((source) => window.proto.lh3Url(source, 1600), parsed.value)
+    results.raster = await rasterProbe(context, origin, {
+      'egen fil: app-vei': { kind: 'positive', mode: 'app', panels: [{ label: 'egen', url, expect: url, frame: BIG, focus: TOP }] },
+      'egen fil: tom ramme (negativ)': { kind: 'negative', mode: 'app', panels: [{ label: 'tom ramme', empty: true, expect: url, frame: BIG, focus: TOP }] },
+    }, { save: false })
+    log('Kontrollsiden')
+    results.kontroll = await kontrollProbe(context, origin, { egen: link }, '5-kontrollside-egen-fil.png')
+  }
+  await browser.close()
+  server.close()
+  const target = join(tmpdir(), 'slaids-drive-egen-fil.json')
+  writeFileSync(target, `${JSON.stringify(redactDeep(results), null, 2)}\n`)
+  log(`Skrev ${target} (utenfor repoet, delingsnøkkel skjult); skjermbilde i ${shotDir}`)
 }
 
 async function main() {
@@ -339,16 +473,23 @@ async function main() {
     note: 'Skymiljø, datasenter-IP via egress-proxy. Siden serveres fra http://127.0.0.1 (annen opprinnelse enn Google).',
   }
   const context = await browser.newContext({ deviceScaleFactor: 2 })
+  const LINKS = {
+    jpeg: viewLink(JPEG),
+    'jpeg + falsk nøkkel': viewLink(JPEG, FAKE_KEY_SUFFIX),
+    png: viewLink(PNG),
+    video: viewLink(VIDEO),
+    missing: viewLink(MISSING),
+  }
 
   log('A. Adressematrise (ren profil)')
   const page = await openBlank(context, origin)
-  results.matrix = await matrix(page, { jpeg: JPEG, png: PNG, video: VIDEO, missing: MISSING })
+  results.matrix = await matrix(page, LINKS)
   summarizeMatrix('standard', results.matrix)
   await page.close()
 
   log('A2. Side med Referrer-Policy: no-referrer (som /s/)')
   const noRef = await openBlank(context, origin, '?rp=no-referrer')
-  results.matrixNoReferrerPage = await matrix(noRef, { jpeg: JPEG })
+  results.matrixNoReferrerPage = await matrix(noRef, { jpeg: LINKS.jpeg })
   summarizeMatrix('side no-referrer', results.matrixNoReferrerPage)
   await noRef.close()
 
@@ -362,8 +503,8 @@ async function main() {
   results.alpha = {}
   for (const [label, url] of Object.entries({
     'usercontent-view (original)': `https://drive.usercontent.google.com/download?id=${PNG}&export=view`,
-    'lh3-w1600': `https://lh3.googleusercontent.com/d/${PNG}=w1600`,
-    'lh3-w400': `https://lh3.googleusercontent.com/d/${PNG}=w400`,
+    'lh3-w1600': lh3(PNG, 1600),
+    'lh3-w400': lh3(PNG, 400),
   })) {
     results.alpha[label] = await alphaPage.evaluate((u) => window.proto.alphaShare(u).catch((e) => ({ error: e.message })), url)
   }
@@ -373,10 +514,13 @@ async function main() {
   log('F. Hurtigbuffer og antall forespørsler')
   results.cache = await cacheProbe(context, origin)
 
-  log('G. PDF-rasterisering')
+  log('G. PDF-rasterisering med fasit og negative kontroller')
   results.raster = await rasterProbe(context, origin)
 
-  log('H. Skjermbilder')
+  log('H. Kontrollsiden (kontroll.html)')
+  results.kontroll = await kontrollProbe(context, origin, { 'jpeg + falsk nøkkel': LINKS['jpeg + falsk nøkkel'], png: LINKS.png, video: LINKS.video, missing: LINKS.missing }, '5-kontrollside.png')
+
+  log('I. Skjermbilder')
   await screenshots(context, origin)
   await context.close()
   await browser.close()
@@ -385,14 +529,15 @@ async function main() {
   const { context: blockedContext, cleanup } = await launchWithThirdPartyCookiesBlocked()
   results.thirdPartyCookies.blocked = await thirdPartyCookieCheck(blockedContext, origin)
   const blockedPage = await openBlank(blockedContext, origin)
-  results.matrixThirdPartyCookiesBlocked = await matrix(blockedPage, { jpeg: JPEG, png: PNG })
+  results.matrixThirdPartyCookiesBlocked = await matrix(blockedPage, { jpeg: LINKS.jpeg, png: LINKS.png })
   summarizeMatrix('3PC blokkert', results.matrixThirdPartyCookiesBlocked)
-  const blockedRaster = await blockedPage.evaluate(
-    (arg) => window.proto.rasterize(document.getElementById('stage'), arg).catch((error) => ({ error: String(error) })),
-    { mode: 'app', urls: [`https://lh3.googleusercontent.com/d/${JPEG}=w1600`] },
-  )
-  results.rasterThirdPartyCookiesBlocked = { imagesPresent: blockedRaster.imagesPresent, error: blockedRaster.error }
-  log(`  3PC: ${JSON.stringify(results.thirdPartyCookies)} raster: ${JSON.stringify(results.rasterThirdPartyCookiesBlocked)}`)
+  await blockedPage.close()
+  const cases = rasterCases()
+  results.rasterThirdPartyCookiesBlocked = await rasterProbe(blockedContext, origin, {
+    'app: JPEG + PNG fra lh3': cases['app: JPEG + PNG fra lh3'],
+    'negativ: tom ramme der JPEG ventes': cases['negativ: tom ramme der JPEG ventes'],
+  }, { save: false })
+  log(`  3PC: ${JSON.stringify(results.thirdPartyCookies)}`)
   await blockedContext.close()
   cleanup()
 
@@ -400,14 +545,14 @@ async function main() {
   const mobile = await chromium.launch({ proxy, executablePath })
   const mobileContext = await mobile.newContext({ ...devices['iPhone 13'] })
   const mobilePage = await openBlank(mobileContext, origin)
-  results.matrixMobileEmulation = await matrix(mobilePage, { jpeg: JPEG })
+  results.matrixMobileEmulation = await matrix(mobilePage, { jpeg: LINKS.jpeg })
   summarizeMatrix('mobil-UA', results.matrixMobileEmulation)
   await mobile.close()
 
   server.close()
   const target = join(here, 'results', 'browser.json')
-  writeFileSync(target, `${JSON.stringify(results, null, 2)}\n`)
+  writeFileSync(target, `${JSON.stringify(redactDeep(results), null, 2)}\n`)
   log(`Skrev ${target}; skjermbilder i ${shotDir}`)
 }
 
-await main()
+await (ownLink ? ownFile(ownLink) : main())

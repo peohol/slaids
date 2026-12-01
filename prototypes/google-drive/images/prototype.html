@@ -43,14 +43,16 @@
   <body>
     <h1>Prototype: bilde fra Google Drive uten kopi i Slaids</h1>
     <p class="lead">
-      Lim inn en delbar Drive-lenke til et bilde («Alle med linken»). Siden prøver de kjente adressene, viser bildet med
-      Slaids' beskjæring (<code>object-fit: cover</code> + utsnitt) og tester PDF-rasteriseringen. Ingen API-nøkkel, ingen
-      server, ingenting lagres.
+      Lim inn en delbar Drive-lenke til et bilde («Alle med linken»). Siden prøver de kjente adressene (med og uten
+      delingsnøkkel når lenken har en), viser bildet med Slaids' beskjæring (<code>object-fit: cover</code> + utsnitt) og
+      tester PDF-rasteriseringen mot fasit. Standard er anonym CORS og <code>no-referrer</code>; kolonner merket «sender
+      informasjonskapsler» sender dine Google-informasjonskapsler. Ingen API-nøkkel, ingen server, ingenting lagres.
     </p>
     <form id="form">
       <input id="link" type="url" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" required />
       <button type="submit">Test lenken</button>
     </form>
+    <p id="reference" class="note"></p>
     <h2>Adresser og nettleserens svar</h2>
     <div id="matrix" class="note">Ingen lenke testet ennå.</div>
     <h2>Beskjæring i sone (samme CSS som Slaids)</h2>
@@ -65,24 +67,36 @@
       const form = document.getElementById('form')
       form.addEventListener('submit', async (event) => {
         event.preventDefault()
-        const id = proto.extractId(document.getElementById('link').value)
-        if (!id) {
-          document.getElementById('matrix').textContent = 'Fant ingen fil-id i lenken.'
+        const matrix = document.getElementById('matrix')
+        const parsed = proto.parseDriveLink(document.getElementById('link').value)
+        if (!parsed.ok) {
+          matrix.textContent = parsed.message
           return
         }
-        const url = `https://lh3.googleusercontent.com/d/${id}=w1600`
+        const source = parsed.value
+        document.getElementById('reference').textContent = `Fil-id ${source.fileId}. Delingsnøkkel: ${source.resourceKey ? 'ja (forsøkene kjøres med og uten, verdien vises ikke)' : 'nei'}.`
+        const url = proto.lh3Url(source, 1600)
         const crop = document.getElementById('crop')
         crop.replaceChildren(
-          proto.panel({ url, width: 420, height: 236, label: '16:9, midten' }),
-          proto.panel({ url, width: 180, height: 320, focus: { x: 0, y: 0.5 }, label: 'Høy sone, venstre kant' }),
-          proto.panel({ url, width: 300, height: 150, focus: { x: 0.5, y: 0 }, label: 'Lav sone, øverst' }),
+          proto.panel({ src: url, width: 420, height: 236, label: '16:9, midten' }),
+          proto.panel({ src: url, width: 180, height: 320, focus: { x: 0, y: 0.5 }, label: 'Høy sone, venstre kant' }),
+          proto.panel({ src: url, width: 300, height: 150, focus: { x: 0.5, y: 0 }, label: 'Lav sone, øverst' }),
         )
-        document.getElementById('matrix').textContent = 'Tester …'
-        await proto.runMatrix(id, document.getElementById('matrix'))
-        const result = await proto.rasterize(document.getElementById('stage'), { mode: 'app', urls: [url] }).catch((error) => ({ error: String(error) }))
-        document.getElementById('raster').textContent = result.error
-          ? `Rasteriseringen feilet: ${result.error}`
-          : `Bildet ${result.imagesPresent.every(Boolean) ? 'kom med' : 'MANGLER'} i det rasteriserte lerretet (${result.canvas.width}×${result.canvas.height}); PDF ${result.pdfBytes} byte.`
+        matrix.textContent = 'Tester …'
+        await proto.runMatrix(source, matrix)
+        const result = await proto
+          .rasterize(document.getElementById('stage'), {
+            mode: 'app',
+            panels: [
+              { label: 'bilde', url, expect: url, frame: { width: 480, height: 410 }, focus: { x: 0.5, y: 0.3 } },
+              { label: 'negativ kontroll (tom ramme)', empty: true, expect: url, frame: { width: 260, height: 410 }, focus: { x: 0, y: 0.5 } },
+            ],
+          })
+          .catch((error) => ({ error: String(error), panels: [] }))
+        const negative = result.panels?.[1]
+        document.getElementById('raster').textContent = `${proto.rasterSummary({ ...result, panels: result.panels?.slice(0, 1) ?? [] })} Negativ kontroll: ${
+          negative?.verdict === 'mismatch' ? 'tom ramme ble ikke godtatt (riktig).' : `uventet svar (${negative?.verdict ?? 'ingen'}).`
+        }`
       })
     </script>
   </body>

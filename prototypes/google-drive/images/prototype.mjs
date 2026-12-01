@@ -2,158 +2,129 @@
  * PROTOTYPE – nettleserdelen av bildeprototypen (IMPLEMENTATION_PLAN.md § 26.1, etappe 2).
  *
  * Kjører i en vanlig side på en annen opprinnelse enn Google (her
- * `http://127.0.0.1:<port>` fra `probeBrowser.mjs`), slik Slaids gjør. Hver
- * funksjon svarer på ett spørsmål og returnerer rene data, så sonden kan kalle
- * den via `page.evaluate` og samme kode kan brukes for hånd i `prototype.html`.
+ * `http://127.0.0.1:<port>` fra `serve.mjs`/`probeBrowser.mjs`), slik Slaids gjør.
+ * Lenker tolkes med den validerte tolkeren i `kontrollCore.mjs` (paritetstestet
+ * mot `shared/driveLink.ts`), og delingsnøkkelen beholdes: forsøk som kan
+ * påvirkes av den kjøres både med og uten nøkkel, og merkes.
  *
- * Bevisst uavhengig av appens kildekode: siden lastes uten byggesteg. Det som
- * etterligner appen er CSS-en for bildepanelet (`object-fit: cover` +
+ * Standard for den foreslåtte løsningen er anonym CORS og `no-referrer` – også
+ * for PDF-hentingen. Varianter som sender Google-informasjonskapsler (vanlig
+ * `<img>` uten `crossorigin`) er merket «sender informasjonskapsler».
+ *
+ * Det som etterligner appen er CSS-en for bildepanelet (`object-fit: cover` +
  * `object-position` fra `focus`, som i `src/styles/slide.css` og
  * `ImagePanelView.tsx`) og PDF-veien (`html-to-image` `toCanvas` med
  * `pixelRatio: 2` og `jsPDF.addImage`, som i `src/ui/export/presentationPdf.tsx`).
  */
 
-/** Plukk fil-id-en ut av en Drive-lenke. Forenklet; den ekte tolkningen er `shared/driveLink.ts`. */
-export function extractId(text) {
-  const match = /\/d\/([A-Za-z0-9_-]{20,100})|[?&]id=([A-Za-z0-9_-]{20,100})/.exec(String(text))
-  return match ? (match[1] ?? match[2]) : null
-}
+import {
+  bytesToDataUrl,
+  canvasReadable,
+  expectedSamples,
+  fetchImageBytes,
+  judgeRegion,
+  lh3Url,
+  loadImage,
+  redactUrl,
+  sampleGrid,
+  solidSamples,
+  thumbnailUrl,
+  usercontentUrl,
+} from './kontrollCore.mjs'
 
-/** Adressevariantene som testes. Alle unntatt API-et er udokumenterte. */
-export function candidateUrls(id, width = 1600) {
-  return {
-    'uc-export-view': `https://drive.google.com/uc?export=view&id=${id}`,
-    'usercontent-view': `https://drive.usercontent.google.com/download?id=${id}&export=view`,
-    [`thumbnail-w${width}`]: `https://drive.google.com/thumbnail?id=${id}&sz=w${width}`,
-    'lh3-plain': `https://lh3.googleusercontent.com/d/${id}`,
-    [`lh3-w${width}`]: `https://lh3.googleusercontent.com/d/${id}=w${width}`,
-    'lh3-w400': `https://lh3.googleusercontent.com/d/${id}=w400`,
-    'view-link-as-img': `https://drive.google.com/file/d/${id}/view?usp=sharing`,
+export * from './kontrollCore.mjs'
+
+/** Rammens farge bak bildet under PDF-prøven: tydelig forskjellig fra testbildene. */
+export const FRAME_COLOR = [0, 180, 216]
+
+/** `<img>`-variantene. `sendsCookies` sier om Google kan få brukerens informasjonskapsler. */
+export const IMG_MODES = [
+  { name: 'anonym CORS + no-referrer (standard)', options: { crossOrigin: 'anonymous', referrerPolicy: 'no-referrer' }, sendsCookies: false },
+  { name: 'anonym CORS', options: { crossOrigin: 'anonymous', referrerPolicy: null }, sendsCookies: false },
+  { name: 'vanlig <img> + no-referrer', options: { crossOrigin: null, referrerPolicy: 'no-referrer' }, sendsCookies: true },
+  { name: 'vanlig <img>', options: { crossOrigin: null, referrerPolicy: null }, sendsCookies: true },
+]
+
+/** Adressene som prøves for en referanse; med og uten delingsnøkkel når lenken har en. */
+export function candidateUrls(source) {
+  const keyed = source.resourceKey !== undefined
+  const variants = keyed ? [[true, ' (med nøkkel)'], [false, ' (uten nøkkel)']] : [[false, '']]
+  const list = []
+  for (const [includeKey, suffix] of variants) {
+    list.push(
+      { name: `lh3-w1600${suffix}`, url: lh3Url(source, 1600, { includeKey }), keyed: keyed ? includeKey : null },
+      { name: `lh3-w400${suffix}`, url: lh3Url(source, 400, { includeKey }), keyed: keyed ? includeKey : null },
+      { name: `thumbnail-w1600${suffix}`, url: thumbnailUrl(source, 1600, { includeKey }), keyed: keyed ? includeKey : null },
+      { name: `usercontent-view${suffix}`, url: usercontentUrl(source, { includeKey }), keyed: keyed ? includeKey : null },
+    )
   }
+  list.push({ name: 'delingslenken (/view) som bilde', url: `https://drive.google.com/file/d/${source.fileId}/view`, keyed: null })
+  return list
 }
 
-/** Om et lerret kan leses tilbake (ikke «tainted»), som PDF-eksporten krever. */
-function canvasReadable(img) {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.min(64, img.naturalWidth || 1)
-  canvas.height = Math.min(64, img.naturalHeight || 1)
-  const context = canvas.getContext('2d')
-  try {
-    context.drawImage(img, 0, 0, canvas.width, canvas.height)
-    canvas.toDataURL()
-    return 'lesbart'
-  } catch (error) {
-    return `blokkert (${error.name})`
+function publicImgResult(result) {
+  const { img: _img, ...rest } = result
+  return rest.state === 'decoded' ? { ...rest, canvasReadable: canvasReadable(result.img) } : rest
+}
+
+function publicFetchResult(result) {
+  const { bytes: _bytes, ...rest } = result
+  return rest
+}
+
+/** Hele adressematrisen for én referanse. Adresser i svaret har skjult nøkkel. */
+export async function runMatrix(source, target) {
+  const rows = []
+  for (const candidate of candidateUrls(source)) {
+    const row = { name: candidate.name, url: redactUrl(candidate.url), keyed: candidate.keyed, img: {}, fetch: publicFetchResult(await fetchImageBytes(candidate.url)) }
+    for (const mode of IMG_MODES) row.img[mode.name] = publicImgResult(await loadImage(candidate.url, mode.options))
+    rows.push(row)
   }
+  if (target) renderMatrix(rows, target)
+  return rows
 }
 
-/** Last én adresse i et `<img>` med valgt CORS- og referrer-modus. */
-export function testImg(url, { crossOrigin = null, referrerPolicy = null, timeoutMs = 20000 } = {}) {
-  return new Promise((resolve) => {
-    const img = new Image()
-    if (crossOrigin) img.crossOrigin = crossOrigin
-    if (referrerPolicy) img.referrerPolicy = referrerPolicy
-    const started = performance.now()
-    const timer = setTimeout(() => resolve({ loaded: false, error: 'tidsavbrudd' }), timeoutMs)
-    img.onload = () => {
-      clearTimeout(timer)
-      resolve({
-        loaded: true,
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-        ms: Math.round(performance.now() - started),
-        canvas: canvasReadable(img),
-      })
-    }
-    img.onerror = () => {
-      clearTimeout(timer)
-      resolve({ loaded: false, error: 'onerror', ms: Math.round(performance.now() - started) })
-    }
-    img.src = url
-  })
-}
-
-/** `fetch` med CORS: får siden selve bytene, og kan nettleseren dekode dem som bilde? */
-export async function testFetch(url, { referrerPolicy } = {}) {
-  try {
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit', ...(referrerPolicy ? { referrerPolicy } : {}) })
-    const blob = await response.blob()
-    const result = {
-      ok: response.ok,
-      status: response.status,
-      redirected: response.redirected,
-      finalHost: new URL(response.url).host,
-      contentType: response.headers.get('content-type'),
-      bytes: blob.size,
-    }
-    try {
-      const bitmap = await createImageBitmap(blob)
-      result.decoded = { width: bitmap.width, height: bitmap.height }
-      bitmap.close()
-    } catch (error) {
-      result.decoded = null
-      result.decodeError = error.name
-    }
-    return result
-  } catch (error) {
-    return { ok: false, error: `${error.name}: ${error.message}` }
+function renderMatrix(rows, target) {
+  const head = IMG_MODES.map((m) => `<th>${m.name}<br><small>${m.sendsCookies ? 'sender informasjonskapsler' : 'ingen informasjonskapsler'}</small></th>`).join('')
+  const cell = (r) => {
+    if (r.state !== 'decoded') return `<td class="bad">✘ ${r.state}</td>`
+    return `<td class="ok">✔ ${r.width}×${r.height}${r.canvasReadable ? '' : ' (lerret blokkert)'}</td>`
   }
+  const body = rows
+    .map((r) => {
+      const fetchCell = r.fetch.category === 'ok' ? `<td class="ok">✔ ${r.fetch.mimeType}</td>` : `<td class="bad">✘ ${r.fetch.category}${r.fetch.status ? ` (${r.fetch.status})` : ''}</td>`
+      return `<tr><td>${r.name}</td>${IMG_MODES.map((m) => cell(r.img[m.name])).join('')}${fetchCell}</tr>`
+    })
+    .join('')
+  target.innerHTML = `<table><thead><tr><th>Adresse</th>${head}<th>fetch (anonym CORS + no-referrer)</th></tr></thead><tbody>${body}</tbody></table>`
 }
 
-/** Andel piksler med alfa under 255, lest via et lesbart lerret (PNG-transparens bevart?). */
-export async function alphaShare(url) {
-  const img = await new Promise((resolve, reject) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('onerror'))
-    image.src = url
-  })
-  const canvas = document.createElement('canvas')
-  canvas.width = img.naturalWidth
-  canvas.height = img.naturalHeight
-  const context = canvas.getContext('2d')
-  context.drawImage(img, 0, 0)
-  const data = context.getImageData(0, 0, canvas.width, canvas.height).data
-  let transparent = 0
-  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) transparent += 1
-  return { width: canvas.width, height: canvas.height, transparentShare: transparent / (data.length / 4) }
-}
-
-/** `data:`-adresse av bytene, slik PDF-eksporten gjør med lagrede filer i dag. */
-export async function fetchAsDataUrl(url) {
-  const response = await fetch(url, { mode: 'cors', credentials: 'omit' })
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const type = response.headers.get('content-type') ?? ''
-  if (!type.startsWith('image/')) throw new Error(`Ikke et bilde: ${type}`)
-  const blob = await response.blob()
-  return await new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
-}
-
-/** Et bildepanel med samme CSS-regler som appens `PanelImage`. */
-export function panel({ url, focus = { x: 0.5, y: 0.5 }, width, height, label, crossOrigin = 'anonymous' }) {
+/** Et bildepanel med samme CSS-regler som appens `PanelImage`. `src: null` gir en tom ramme. */
+export function panel({ src, focus = { x: 0.5, y: 0.5 }, width, height, label, crossOrigin = 'anonymous', referrerPolicy = 'no-referrer', broken = false }) {
   const box = document.createElement('figure')
   box.className = 'demo-panel'
   box.style.width = `${width}px`
   box.style.height = `${height}px`
   const frame = document.createElement('div')
   frame.className = 'image-panel__frame'
-  const img = document.createElement('img')
-  img.className = 'image-panel__img'
-  if (crossOrigin) img.crossOrigin = crossOrigin
-  img.style.objectPosition = `${focus.x * 100}% ${focus.y * 100}%`
-  img.alt = ''
-  img.onerror = () => {
+  if (broken) {
     frame.classList.add('is-broken')
     frame.dataset.message = 'Bildet kunne ikke hentes fra Google Drive'
   }
-  img.src = url
-  frame.append(img)
+  if (src && !broken) {
+    const img = document.createElement('img')
+    img.className = 'image-panel__img'
+    if (crossOrigin) img.crossOrigin = crossOrigin
+    if (referrerPolicy) img.referrerPolicy = referrerPolicy
+    img.style.objectPosition = `${focus.x * 100}% ${focus.y * 100}%`
+    img.alt = ''
+    img.addEventListener('error', () => {
+      frame.classList.add('is-broken')
+      frame.dataset.message = 'Bildet kunne ikke hentes fra Google Drive'
+    })
+    img.src = src
+    frame.append(img)
+  }
   box.append(frame)
   if (label) {
     const caption = document.createElement('figcaption')
@@ -163,114 +134,158 @@ export function panel({ url, focus = { x: 0.5, y: 0.5 }, width, height, label, c
   return box
 }
 
-function waitForImages(root) {
+/** Venter til hvert bilde er dekodet eller har feilet, og sier hvilket. */
+async function decodeStates(root) {
   return Promise.all(
-    [...root.querySelectorAll('img')].map((img) => {
-      if (img.complete) return Promise.resolve()
-      return new Promise((resolve) => {
-        img.addEventListener('load', resolve, { once: true })
-        img.addEventListener('error', resolve, { once: true })
-      })
+    [...root.querySelectorAll('img')].map(async (img) => {
+      if (!img.complete) {
+        await new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true })
+          img.addEventListener('error', resolve, { once: true })
+        })
+      }
+      try {
+        await img.decode()
+        return img.naturalWidth > 0 ? 'decoded' : 'decode-error'
+      } catch {
+        return img.complete && img.naturalWidth === 0 ? 'load-error' : 'decode-error'
+      }
     }),
   )
 }
 
+const STAGE = { width: 800, height: 450, padding: 20, gap: 20 }
+
 /**
- * PDF-rasterisering som i appen: en «slide» med to bildepaneler tegnes med
- * html-to-image til et lerret med `pixelRatio: 2`, og lerretet legges i en PDF
- * med jsPDF. `mode`:
- *  - `app`: bytene hentes først med `fetch` og blir `data:`-adresser, slik
- *    `presentationPdf.tsx` gjør med lagrede filer;
- *  - `direct`: `<img src>` peker rett på Drive, og html-to-image må hente selv.
- * Svarer om bildet faktisk står i resultatet (piksel ulik magenta bakgrunn).
+ * PDF-rasterisering som i appen, med kontroll av resultatet.
+ *
+ * `panels`: `{ url, frame: {width,height}, focus, expect, expectFocus, empty }`.
+ * `expect` er adressen til bildet som *skal* stå i panelet (hentes anonymt og
+ * tegnes med `expectFocus`, ellers `focus`, som fasit); `empty: true` tegner en
+ * tom ramme (negativ kontroll).
+ * `mode`:
+ *  - `app`: bytene hentes først (anonym CORS, no-referrer, tidsavbrudd,
+ *    størrelsesgrense, bytesjekk) og blir `data:`-adresser, som i
+ *    `presentationPdf.tsx`; en henting som feiler gir en synlig plassholder;
+ *  - `direct`: `<img src>` peker rett på Google (uten `crossorigin`, som
+ *    appens `PanelImage`), og html-to-image må hente selv.
+ *
+ * Resultatet sammenlignes område for område med fasiten etter at lerretet er
+ * gjort om til PNG og dekodet igjen – altså det rasteriserte resultatet selv.
  */
-export async function rasterize(stage, { mode, urls }) {
+export async function rasterize(stage, { mode, panels }) {
   const { toCanvas } = window.htmlToImage
   stage.replaceChildren()
-  const sources = []
-  for (const url of urls) sources.push(mode === 'app' ? await fetchAsDataUrl(url) : url)
-  const width = 800
-  const height = 450
-  stage.style.width = `${width}px`
-  stage.style.height = `${height}px`
-  // Som appens `PanelImage`: ingen crossorigin-attributt på <img>.
-  stage.append(
-    panel({ url: sources[0], width: 480, height: 410, focus: { x: 0.5, y: 0.3 }, label: null, crossOrigin: null }),
-    panel({ url: sources[1] ?? sources[0], width: 260, height: 410, focus: { x: 0, y: 0.5 }, label: null, crossOrigin: null }),
-  )
-  await waitForImages(stage)
-  const warnings = []
-  const originalWarn = console.warn
-  console.warn = (...args) => warnings.push(args.join(' '))
+  Object.assign(stage.style, { position: 'relative', width: `${STAGE.width}px`, height: `${STAGE.height}px`, padding: '0', display: 'block', background: '#ffffff' })
+  const layout = []
+  let x = STAGE.padding
+  for (const spec of panels) {
+    const entry = { spec, rect: { x, y: STAGE.padding, width: spec.frame.width, height: spec.frame.height }, fetch: null }
+    let src = null
+    let broken = false
+    if (!spec.empty) {
+      if (mode === 'app') {
+        const fetched = await fetchImageBytes(spec.url)
+        entry.fetch = publicFetchResult(fetched)
+        if (fetched.category === 'ok') src = bytesToDataUrl(fetched.bytes, fetched.mimeType)
+        else broken = true
+      } else {
+        src = spec.url
+      }
+    }
+    entry.hasImg = Boolean(src) && !broken
+    // Som appens `PanelImage`: ingen crossorigin- eller referrer-attributt på <img>.
+    // I `app` er kilden en `data:`-adresse; i `direct` må html-to-image hente selv.
+    const element = panel({ src, broken, width: spec.frame.width, height: spec.frame.height, focus: spec.focus, crossOrigin: null, referrerPolicy: null })
+    Object.assign(element.style, { position: 'absolute', left: `${x}px`, top: `${STAGE.padding}px`, boxShadow: 'none' })
+    element.querySelector('.image-panel__frame').style.background = `rgb(${FRAME_COLOR.join(',')})`
+    element.querySelector('.image-panel__frame').style.borderRadius = '0'
+    stage.append(element)
+    layout.push(entry)
+    x += spec.frame.width + STAGE.gap
+  }
+  const decoded = await decodeStates(stage)
+  let imgIndex = 0
+  for (const entry of layout) {
+    entry.decode = entry.hasImg ? decoded[imgIndex++] : 'no-image'
+  }
+
+  const result = { mode, panels: [] }
   let canvas
   try {
-    canvas = await toCanvas(stage, { width, height, pixelRatio: 2, backgroundColor: '#ff00ff' })
+    canvas = await toCanvas(stage, { width: STAGE.width, height: STAGE.height, pixelRatio: 2, backgroundColor: '#ffffff' })
   } catch (error) {
-    // html-to-image avviser med selve `error`-hendelsen når et bilde ikke kan lastes.
-    throw new Error(error instanceof Event ? `html-to-image: et bilde lastet ikke (${error.type})` : String(error?.message ?? error), { cause: error })
-  } finally {
-    console.warn = originalWarn
+    result.error = error instanceof Event ? `html-to-image: et bilde lastet ikke (${error.type})` : String(error?.message ?? error)
+    result.panels = layout.map((entry) => ({ label: entry.spec.label, fetch: entry.fetch, decode: entry.decode, verdict: 'not-rendered' }))
+    return result
   }
-  const context = canvas.getContext('2d')
-  let readable = true
-  let samples = []
+
+  // Verifiser selve resultatet: lerretet → PNG → dekodet bilde → nytt lerret.
+  let png
   try {
-    // Midten av hvert panel, i lerretets piksler (pixelRatio 2).
-    samples = [
-      [20 + 240, 20 + 205],
-      [20 + 480 + 20 + 130, 20 + 205],
-    ].map(([x, y]) => [...context.getImageData(x * 2, y * 2, 1, 1).data])
-  } catch (_error) {
-    readable = false
+    png = canvas.toDataURL('image/png')
+    result.canvas = { width: canvas.width, height: canvas.height, readable: true }
+  } catch {
+    result.canvas = { width: canvas.width, height: canvas.height, readable: false }
+    result.panels = layout.map((entry) => ({ label: entry.spec.label, verdict: 'unreadable' }))
+    return result
   }
-  const isMagenta = (p) => p[0] > 240 && p[1] < 20 && p[2] > 240
-  const result = {
-    mode,
-    canvas: { width: canvas.width, height: canvas.height, readable },
-    imagesPresent: samples.map((p) => !isMagenta(p)),
-    samples,
-    warnings,
+  const output = await loadImage(png, { crossOrigin: null, referrerPolicy: null })
+  const check = document.createElement('canvas')
+  check.width = canvas.width
+  check.height = canvas.height
+  const checkCtx = check.getContext('2d')
+  if (output.state === 'decoded') checkCtx.drawImage(output.img, 0, 0)
+  result.outputDecoded = output.state === 'decoded'
+
+  for (const entry of layout) {
+    const row = { label: entry.spec.label, fetch: entry.fetch, decode: entry.decode, verdict: 'no-expectation' }
+    if (entry.spec.expect && result.outputDecoded) {
+      const expectedBytes = await fetchImageBytes(entry.spec.expect)
+      if (expectedBytes.category === 'ok') {
+        const expected = await expectedSamples(expectedBytes.bytes, expectedBytes.mimeType, entry.spec.frame, entry.spec.expectFocus ?? entry.spec.focus, 2)
+        const rect = { x: entry.rect.x * 2, y: entry.rect.y * 2, width: entry.rect.width * 2, height: entry.rect.height * 2 }
+        Object.assign(row, judgeRegion(sampleGrid(checkCtx, rect), expected, solidSamples(FRAME_COLOR)))
+      } else {
+        row.verdict = 'expectation-unavailable'
+      }
+    }
+    result.panels.push(row)
   }
-  if (readable) {
-    result.png = canvas.toDataURL('image/png')
-    const { jsPDF } = window.jspdf
-    const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [width, height], hotfixes: ['px_scaling'], compress: true })
-    pdf.addImage(canvas, 'PNG', 0, 0, width, height, undefined, 'FAST')
-    const blob = pdf.output('blob')
-    result.pdfBytes = blob.size
-    result.pdfDataUrl = await new Promise((resolve) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
-      reader.readAsDataURL(blob)
-    })
+
+  const { jsPDF } = window.jspdf
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [STAGE.width, STAGE.height], hotfixes: ['px_scaling'], compress: true })
+  pdf.addImage(canvas, 'PNG', 0, 0, STAGE.width, STAGE.height, undefined, 'FAST')
+  const pdfText = pdf.output()
+  result.pdf = {
+    bytes: pdfText.length,
+    embedsCanvasImage: /\/Subtype \/Image/.test(pdfText) && pdfText.includes(`/Width ${canvas.width}`) && pdfText.includes(`/Height ${canvas.height}`),
   }
+  result.png = png
+  result.pdfDataUrl = `data:application/pdf;base64,${btoa(pdfText)}`
   return result
 }
 
-/** Kjør hele adressematrisen for én id og vis den som tabell i `target`. */
-export async function runMatrix(id, target) {
-  const modes = [
-    ['vanlig <img>', {}],
-    ['crossorigin', { crossOrigin: 'anonymous' }],
-    ['no-referrer', { referrerPolicy: 'no-referrer' }],
-    ['crossorigin + no-referrer', { crossOrigin: 'anonymous', referrerPolicy: 'no-referrer' }],
-  ]
-  const rows = []
-  for (const [name, url] of Object.entries(candidateUrls(id))) {
-    const row = { name, url, img: {}, fetch: await testFetch(url) }
-    for (const [mode, options] of modes) row.img[mode] = await testImg(url, options)
-    rows.push(row)
-  }
-  if (target) {
-    const cell = (r) => (r.loaded ? `✔ ${r.width}×${r.height}${r.canvas && r.canvas !== 'lesbart' ? ' (lerret blokkert)' : ''}` : '✘ feiler')
-    target.innerHTML = `<table><thead><tr><th>Adresse</th>${modes.map(([m]) => `<th>${m}</th>`).join('')}<th>fetch (CORS)</th></tr></thead><tbody>${rows
-      .map(
-        (r) =>
-          `<tr><td>${r.name}</td>${modes.map(([m]) => `<td class="${r.img[m].loaded ? 'ok' : 'bad'}">${cell(r.img[m])}</td>`).join('')}<td class="${r.fetch.decoded ? 'ok' : 'bad'}">${
-            r.fetch.decoded ? `✔ ${r.fetch.contentType}` : `✘ ${r.fetch.error ?? r.fetch.contentType ?? ''}`
-          }</td></tr>`,
-      )
-      .join('')}</tbody></table>`
-  }
-  return rows
+/** Kort, ærlig status for prøvesiden: tom liste eller manglende fasit er «ukjent», aldri «ok». */
+export function rasterSummary(result) {
+  if (result.error) return `Rasteriseringen feilet: ${result.error}`
+  const checked = result.panels.filter((p) => p.verdict === 'match' || p.verdict === 'mismatch' || p.verdict === 'inconclusive')
+  if (checked.length === 0) return 'Ukjent: ingen paneler kunne sammenlignes med fasit.'
+  if (checked.every((p) => p.verdict === 'match')) return `Bildet står riktig i det rasteriserte resultatet (${checked.length} av ${result.panels.length} paneler kontrollert); PDF ${result.pdf?.bytes ?? '?'} byte.`
+  return `Avvik: ${checked.map((p) => `${p.label ?? 'panel'}: ${p.verdict}`).join(', ')}.`
+}
+
+/** Andel piksler med alfa under 255, lest via et lesbart lerret (anonym CORS, no-referrer). */
+export async function alphaShare(url) {
+  const loaded = await loadImage(url)
+  if (loaded.state !== 'decoded') return { state: loaded.state }
+  const canvas = document.createElement('canvas')
+  canvas.width = loaded.width
+  canvas.height = loaded.height
+  const context = canvas.getContext('2d')
+  context.drawImage(loaded.img, 0, 0)
+  const data = context.getImageData(0, 0, canvas.width, canvas.height).data
+  let transparent = 0
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) transparent += 1
+  return { state: loaded.state, width: canvas.width, height: canvas.height, transparentShare: transparent / (data.length / 4) }
 }

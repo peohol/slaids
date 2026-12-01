@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseDriveLink } from '../shared/driveLink'
 import {
+  DRIVE_FRAME_ALLOW,
   DRIVE_FRAME_ORIGIN,
+  DRIVE_FRAME_SANDBOX,
   DRIVE_VIDEO_SUPPORT,
   driveVideoFrame,
   driveVideoOpenUrl,
@@ -33,7 +35,8 @@ describe('driveVideoFrame (prototype)', () => {
     const frame = driveVideoFrame({ provider: 'google-drive', fileId: ID })
     expect(frame).not.toBeNull()
     expect(frame!.referrerPolicy).toBe('no-referrer')
-    expect(frame!.sandbox).not.toMatch(/allow-top-navigation/)
+    expect(frame!.sandbox).not.toMatch(/allow-top-navigation|allow-popups|allow-forms/)
+    expect(frame!.allow).toBe('fullscreen')
     expect(new URL(frame!.src).origin).toBe(DRIVE_FRAME_ORIGIN)
   })
 
@@ -92,5 +95,54 @@ describe('withDriveFrameSrc (prototype)', () => {
       if (directive.startsWith('frame-src')) expect(directive).toBe(`${before[index]} ${DRIVE_FRAME_ORIGIN}`)
       else expect(directive).toBe(before[index])
     })
+  })
+})
+
+describe('kontroll.html (prototype)', () => {
+  const html = readFileSync(new URL('./kontroll.html', import.meta.url), 'utf8')
+  const parserSource = /<script id="tolker">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''
+  const tolk = new Function(`${parserSource}; return tolkDriveLenke`)() as (
+    text: string,
+  ) => { ok: true; fileId: string; resourceKey?: string } | { ok: false; melding: string }
+
+  it('bruker den anbefalte rammen', () => {
+    expect(html).toContain(`const SANDKASSE = '${DRIVE_FRAME_SANDBOX}'`)
+    expect(html).toContain(`const TILLATELSER = '${DRIVE_FRAME_ALLOW}'`)
+    expect(html).toContain("frame.setAttribute('referrerpolicy', 'no-referrer')")
+    expect(html).not.toMatch(/<script[^>]+src=/)
+  })
+
+  it.each([
+    `https://drive.google.com/file/d/${ID}/view?usp=sharing`,
+    `https://drive.google.com/file/d/${ID}/view?resourcekey=${KEY}`,
+    `https://drive.google.com/file/u/0/d/${ID}/preview`,
+    `https://drive.google.com/open?id=${ID}`,
+    `https://drive.google.com/uc?id=${ID}&export=download`,
+    `https://docs.google.com/file/d/${ID}/edit`,
+    `https://drive.usercontent.google.com/download?id=${ID}&export=view`,
+    `  https://DRIVE.GOOGLE.COM/file/d/${ID}/view  `,
+    `http://drive.google.com/file/d/${ID}/view`,
+    `https://drive.google.com.evil.example/file/d/${ID}/view`,
+    `https://user@drive.google.com/file/d/${ID}/view`,
+    `https://drive.google.com:444/file/d/${ID}/view`,
+    `https://drive.google.com/drive/folders/${ID}`,
+    `https://docs.google.com/document/d/${ID}/edit`,
+    `https://drive.google.com/file/d/${ID}/view/extra`,
+    `https://drive.google.com/file/d/${ID}/view?id=1zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz`,
+    `https://drive.google.com/file/d/${ID}/view?resourcekey=a&resourcekey=b`,
+    `https://drive.google.com/file/d/${ID}/view?resourcekey=ugyldig%20n%C3%B8kkel`,
+    `https://drive.google.com/file/d/kort/view`,
+    'ikke en lenke',
+  ])('tolker likt som parseDriveLink: %s', (text) => {
+    const shared = parseDriveLink(text)
+    const inline = tolk(text)
+    expect(inline.ok).toBe(shared.ok)
+    if (shared.ok && inline.ok) {
+      expect({ fileId: inline.fileId, resourceKey: inline.resourceKey }).toEqual({
+        fileId: shared.value.fileId,
+        resourceKey: shared.value.resourceKey,
+      })
+    }
+    if (!shared.ok && !inline.ok) expect(inline.melding).toBe(shared.error.message)
   })
 })
