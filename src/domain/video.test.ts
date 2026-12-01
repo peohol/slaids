@@ -23,6 +23,7 @@ import {
   videoMedia,
   videoMediaRefusal,
   videoWatchUrl,
+  videoSourceId,
 } from './video'
 import type { Presentation, VideoMedia } from './types'
 
@@ -85,12 +86,12 @@ describe('parseVideoLink', () => {
     ['ftp://youtu.be/' + ID, 'https'],
     [`https://user:pw@www.youtube.com/watch?v=${ID}`, 'brukernavn'],
     [`https://www.youtube.com:8443/watch?v=${ID}`, 'port'],
-    [`https://www.youtube.com.evil.example/watch?v=${ID}`, 'YouTube og Vimeo'],
-    [`https://evilyoutube.com/watch?v=${ID}`, 'YouTube og Vimeo'],
-    [`https://youtube.co/watch?v=${ID}`, 'YouTube og Vimeo'],
-    [`https://youtube-nocookie.com/embed/${ID}`, 'YouTube og Vimeo'],
-    [`https://music.youtube.com/watch?v=${ID}`, 'YouTube og Vimeo'],
-    [`https://dailymotion.com/video/x123`, 'YouTube og Vimeo'],
+    [`https://www.youtube.com.evil.example/watch?v=${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://evilyoutube.com/watch?v=${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://youtube.co/watch?v=${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://youtube-nocookie.com/embed/${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://music.youtube.com/watch?v=${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://dailymotion.com/video/x123`, 'Slaids kan vise videoer fra'],
     [`https://www.youtube.com/watch/${ID}`, 'én bestemt video'],
     [`https://www.youtube.com/embed/${ID}/extra`, 'én bestemt video'],
     [`https://youtu.be/${ID}/extra`, 'én bestemt video'],
@@ -114,7 +115,7 @@ describe('parseVideoLink', () => {
   })
 
   it('godtar like dupliserte id-er', () => {
-    expect(parsed(`https://www.youtube.com/watch?v=${ID}&v=${ID}`).source.videoId).toBe(ID)
+    expect(videoSourceId(parsed(`https://www.youtube.com/watch?v=${ID}&v=${ID}`).source)).toBe(ID)
   })
 
   it('leser start fra t, start og #t', () => {

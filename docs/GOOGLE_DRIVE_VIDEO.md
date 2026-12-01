@@ -12,6 +12,13 @@ kontrollside ligger i `prototypes/google-drive/video/` (se README der). Ingen
 API-nøkkel, Google Cloud-prosjekt, proxy, utrulling eller endring i
 Vercel/Supabase er brukt.
 
+> **Etappe 3 (bygget):** anbefalingen under er nå bygget i Slaids, med Drives
+> spiller bare på større skjermer og «Åpne i Google Drive» på telefon. Hva som
+> ble bygget, står i `IMPLEMENTATION_PLAN.md` § 26.1, «Etappe 3 – Drive-video».
+> Prototypene her er beholdt som referanse; produksjonskoden er
+> `src/domain/googleDrive.ts`, `src/ui/video/DriveVideoFrame.tsx` og
+> `src/ui/video/videoPlayers.ts`.
+
 ## Kort konklusjon og anbefaling
 
 **Kan besluttes nå:** en *begrenset* Drive-video er lovende og kan bygges inn

@@ -8,7 +8,7 @@
  * videodialogen. Det avgjøres av om treet har fått denne konteksten – aldri av
  * `isStatic`, som også er sann i presentasjonsmodus.
  *
- * Konteksten bærer også seerens valg, per leverandør: YouTube eller Vimeo
+ * Konteksten bærer også seerens valg, per leverandør: YouTube, Vimeo eller Google Drive
  * kontaktes først når seeren selv har trykket «Spill av» på en video derfra.
  * Etter det kan en video fra den samme leverandøren som forfatteren har merket
  * for automatisk start, starte av seg selv på senere sider i samme visning –

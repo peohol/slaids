@@ -118,6 +118,10 @@ export const youtubeRules: VideoProviderRules<'youtube'> = {
 
   hasAccessKey: () => false,
 
+  player: 'api',
+
+  id: (source) => source.videoId,
+
   sourceUrl(source) {
     const url = new URL('https://www.youtube.com/watch')
     url.searchParams.set('v', source.videoId)

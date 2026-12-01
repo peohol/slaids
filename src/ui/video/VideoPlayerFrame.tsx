@@ -20,7 +20,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { VideoMedia } from '../../domain/types'
+import type { HostVideoReference, VideoMedia } from '../../domain/types'
 import { copyVideoSource, videoDisplayLabel } from '../../domain/video'
 import {
   parsePlayerEvent,
@@ -42,7 +42,7 @@ export const VIDEO_HOST_SANDBOX =
 export const VIDEO_HOST_ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
 
 /** Skalaen rammen trenger for å få skjermstørrelse, eller ingenting når den alt har det. */
-function unscaled(unitsPerPixel: number): CSSProperties | undefined {
+export function unscaled(unitsPerPixel: number): CSSProperties | undefined {
   if (!Number.isFinite(unitsPerPixel) || unitsPerPixel <= 0 || Math.abs(unitsPerPixel - 1) < 0.01) return undefined
   const share = `${100 / unitsPerPixel}%`
   return { width: share, height: share, transform: `scale(${unitsPerPixel})`, transformOrigin: '0 0' }
@@ -58,7 +58,8 @@ export function VideoPlayerFrame({
   onFailure,
   onAutoplayBlocked,
 }: {
-  video: VideoMedia
+  /** Bare leverandører med spiller-API; Google Drive har sin egen ramme (`DriveVideoFrame`). */
+  video: VideoMedia & { source: HostVideoReference }
   /** Avspillingsvertens origin. */
   origin: string
   /** Start avspilling så snart spilleren er klar. */

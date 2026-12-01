@@ -1,10 +1,12 @@
 /**
- * Én dialog for video, både ny videoslide og video i en sone (§ 26.1, 1A.2 og
- * 1B).
+ * Én dialog for video, både ny videoslide og video i en sone (§ 26.1, 1A.2,
+ * 1B og 3).
  *
- * Forfatteren limer inn en lenke fra YouTube eller Vimeo – leverandøren finnes
- * ut fra lenken – og kan gi en etikett, start- og sluttid, og velge automatisk
- * start og start uten lyd. Valgene er de samme for alle leverandører. Lenken
+ * Forfatteren limer inn en lenke fra YouTube, Vimeo eller Google Drive –
+ * leverandøren finnes ut fra lenken – og kan gi en etikett, start- og
+ * sluttid, og velge automatisk start og start uten lyd. Valgene vises bare for
+ * leverandører Slaids kan styre; for Google Drive skjules de, og dialogen sier
+ * hvorfor (`hasPlaybackOptions`). Lenken
  * tolkes lokalt – ingenting sendes til leverandøren for å lagre, gjenåpne eller
  * kopiere en video. Feil vises ved feltet de gjelder.
  *
@@ -18,14 +20,16 @@
  * varsel, som for de andre dialogene.
  */
 
-import { useId, useState, type ReactElement } from 'react'
+import { useId, useState, type CSSProperties, type ReactElement } from 'react'
 import { describeError } from '../../domain/result'
 import type { VideoMedia, VideoProvider } from '../../domain/types'
 import {
+  DEFAULT_VIDEO_PLAYBACK,
   VIDEO_PROVIDERS,
   VIDEO_PROVIDER_LABELS,
   defaultVideoLabel,
   formatTimecode,
+  hasPlaybackOptions,
   parseTimecode,
   parseVideoLink,
   providerList,
@@ -42,6 +46,7 @@ import { Modal } from '../components/Modal'
 import { usePlaybackCapability } from '../video/usePlaybackCapability'
 import { VideoPlaybackProvider } from '../video/VideoPlayback'
 import { VideoSurface } from '../video/VideoSurface'
+import { MIN_PLAYER_SIZE } from '../video/videoPlayers'
 import { useTypedSubstitution } from './useTypedSubstitution'
 
 /**
@@ -72,7 +77,9 @@ export function videoEndNote(provider: VideoProvider): string {
  */
 export function videoAccessKeyNote(provider: VideoProvider): string {
   const name = VIDEO_PROVIDER_LABELS[provider]
-  return `Dette er en unotert ${name}-video. Delingsnøkkelen i lenken lagres i presentasjonen, så seerne kan spille den av. Alle som får presentasjonen – via en delingslenke eller som eksportert fil – kan derfor finne lenken og åpne videoen hos ${name}, også etter at delingslenken i Slaids er slått av.`
+  const kind =
+    provider === 'vimeo' ? `Dette er en unotert ${name}-video.` : `Lenken har en delingsnøkkel fra ${name}.`
+  return `${kind} Delingsnøkkelen i lenken lagres i presentasjonen, så seerne kan spille den av. Alle som får presentasjonen – via en delingslenke eller som eksportert fil – kan derfor finne lenken og åpne videoen hos ${name}, også etter at delingslenken i Slaids er slått av.`
 }
 
 /**
@@ -83,8 +90,17 @@ export function videoAccessKeyNote(provider: VideoProvider): string {
 export function videoAvailabilityNote(provider: VideoProvider, playerOrigin: string | null = videoPlayerOrigin()): string {
   const name = VIDEO_PROVIDER_LABELS[provider]
   const base = `Lenken er gyldig. Om videoen kan spilles av utenfor ${name}, bestemmer den som la den ut – det ser du først når den spilles.`
+  if (provider === 'google-drive') {
+    return `Lenken er gyldig. Filen må være delt med «Alle med linken» i Google Drive, ellers ser seerne bare en melding fra Google. Videoen spilles med Google Drives egen spiller inne i Slaids bare på større skjermer; på telefon åpnes den i Google Drive.`
+  }
   if (provider !== 'vimeo' || !playerOrigin) return base
   return `${base} Er innebygging hos Vimeo begrenset til bestemte nettsteder, må ${new URL(playerOrigin).host} stå på listen.`
+}
+
+/** Hvorfor start, slutt, automatisk start og lyd ikke kan velges for leverandøren. */
+export function fixedPlaybackNote(provider: VideoProvider): string {
+  const name = VIDEO_PROVIDER_LABELS[provider]
+  return `Start, slutt, automatisk start og lyd av kan ikke velges for ${name}: Slaids kan ikke styre ${name}s spiller. Videoen spilles fra begynnelsen, med ${name}s egne kontroller.`
 }
 
 const LINK_HINT = `Lim inn lenken til én video – fra adressefeltet eller «Del» hos ${providerList(VIDEO_PROVIDERS, 'eller')}.`
@@ -128,10 +144,12 @@ function checkDraft(draft: Draft): Checked {
   const errors: Checked['errors'] = {}
   const link = parseVideoLink(draft.link)
   if (!link.ok) errors.link = describeError(link.error)
+  // Valgene er skjult for en leverandør Slaids ikke kan styre, og gjelder ikke.
+  const options = !link.ok || hasPlaybackOptions(link.value.source.provider)
   const labelRefusal = videoLabelRefusal(draft.label.trim())
   if (labelRefusal) errors.label = describeError(labelRefusal.error)
-  const start = readTime(draft.start)
-  const end = readTime(draft.end)
+  const start = options ? readTime(draft.start) : { seconds: null, error: null }
+  const end = options ? readTime(draft.end) : { seconds: null, error: null }
   if (start.error) errors.start = start.error
   if (end.error) errors.end = end.error
   if (!errors.start && !errors.end && end.seconds !== null && end.seconds <= (start.seconds ?? 0)) {
@@ -140,12 +158,9 @@ function checkDraft(draft: Draft): Checked {
   if (!link.ok || Object.keys(errors).length > 0) return { video: null, errors }
   const built = videoMedia(
     link.value.source,
-    {
-      startSeconds: start.seconds ?? 0,
-      endSeconds: end.seconds,
-      autoplay: draft.autoplay,
-      muted: draft.muted,
-    },
+    options
+      ? { startSeconds: start.seconds ?? 0, endSeconds: end.seconds, autoplay: draft.autoplay, muted: draft.muted }
+      : DEFAULT_VIDEO_PLAYBACK,
     draft.label,
   )
   return built.ok ? { video: built.value, errors } : { video: null, errors: { link: describeError(built.error) } }
@@ -242,7 +257,10 @@ function VideoForm({
   }
 
   const checked = checkDraft(draft)
-  const provider = checked.video?.source.provider ?? null
+  const parsedLink = parseVideoLink(draft.link)
+  /** Leverandøren lenken peker på, også når et annet felt har en feil. */
+  const provider = parsedLink.ok ? parsedLink.value.source.provider : null
+  const options = provider === null || hasPlaybackOptions(provider)
   const shown = (field: keyof Checked['errors']): string | null => {
     const error = checked.errors[field]
     if (!error) return null
@@ -318,7 +336,7 @@ function VideoForm({
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
-            placeholder="https://www.youtube.com/watch?v=… eller https://vimeo.com/…"
+            placeholder="https://www.youtube.com/watch?v=…, https://vimeo.com/… eller https://drive.google.com/…"
             data-testid="video-link-input"
             onChange={(event) => changeLink(event.currentTarget.value)}
           />
@@ -340,57 +358,73 @@ function VideoForm({
         ),
         'Vises på plassholderen før videoen spilles.',
       )}
-      <div className="video-dialog__times">
-        {field('start', 'Start', (props) => (
-          <input
-            {...props}
-            value={draft.start}
-            inputMode="numeric"
-            placeholder="0:00"
-            data-testid="video-start-input"
-            onChange={(event) => set('start', event.currentTarget.value)}
-          />
-        ))}
-        {field('end', 'Slutt (valgfri)', (props) => (
-          <input
-            {...props}
-            value={draft.end}
-            inputMode="numeric"
-            placeholder="Slutten"
-            data-testid="video-end-input"
-            onChange={(event) => set('end', event.currentTarget.value)}
-          />
-        ))}
-      </div>
       {checked.video && videoHasAccessKey(checked.video.source) && (
         <p className="hint" data-testid="video-access-key-note">
           {videoAccessKeyNote(checked.video.source.provider)}
         </p>
       )}
-      {draft.end.trim() !== '' && <p className="hint">{videoEndNote(provider ?? 'youtube')}</p>}
-      <label className="user-settings-option">
-        <input
-          type="checkbox"
-          checked={draft.muted}
-          data-testid="video-muted-input"
-          onChange={(event) => set('muted', event.currentTarget.checked)}
-        />
-        Start uten lyd
-      </label>
-      <label className="user-settings-option">
-        <input
-          type="checkbox"
-          checked={draft.autoplay}
-          data-testid="video-autoplay-input"
-          onChange={(event) => set('autoplay', event.currentTarget.checked)}
-        />
-        Start automatisk
-      </label>
-      <p className="hint">{videoAutoplayNote(provider)}</p>
+      {options ? (
+        <>
+          <div className="video-dialog__times">
+            {field('start', 'Start', (props) => (
+              <input
+                {...props}
+                value={draft.start}
+                inputMode="numeric"
+                placeholder="0:00"
+                data-testid="video-start-input"
+                onChange={(event) => set('start', event.currentTarget.value)}
+              />
+            ))}
+            {field('end', 'Slutt (valgfri)', (props) => (
+              <input
+                {...props}
+                value={draft.end}
+                inputMode="numeric"
+                placeholder="Slutten"
+                data-testid="video-end-input"
+                onChange={(event) => set('end', event.currentTarget.value)}
+              />
+            ))}
+          </div>
+          {draft.end.trim() !== '' && <p className="hint">{videoEndNote(provider ?? 'youtube')}</p>}
+          <label className="user-settings-option">
+            <input
+              type="checkbox"
+              checked={draft.muted}
+              data-testid="video-muted-input"
+              onChange={(event) => set('muted', event.currentTarget.checked)}
+            />
+            Start uten lyd
+          </label>
+          <label className="user-settings-option">
+            <input
+              type="checkbox"
+              checked={draft.autoplay}
+              data-testid="video-autoplay-input"
+              onChange={(event) => set('autoplay', event.currentTarget.checked)}
+            />
+            Start automatisk
+          </label>
+          <p className="hint">{videoAutoplayNote(provider)}</p>
+        </>
+      ) : (
+        <p className="hint" data-testid="video-fixed-playback-note">
+          {fixedPlaybackNote(provider)}
+        </p>
+      )}
 
       <div className="field">
         <span className="field__label">Forhåndsvisning</span>
-        <div className="video-dialog__preview" data-testid="video-preview">
+        <div
+          className="video-dialog__preview"
+          data-testid="video-preview"
+          style={
+            provider
+              ? ({ '--video-player-min-height': `${MIN_PLAYER_SIZE[provider].height}px` } as CSSProperties)
+              : undefined
+          }
+        >
           <VideoPlaybackProvider value={capability}>
             <VideoSurface key={previewKey ?? 'empty'} video={checked.video} variant="zone" playKey="preview" />
           </VideoPlaybackProvider>

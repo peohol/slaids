@@ -55,6 +55,7 @@ import { usePlaybackCapability } from '../video/usePlaybackCapability'
 import { VideoLargeView } from '../video/VideoLargeView'
 import { VideoPlaybackProvider } from '../video/VideoPlayback'
 import { externalPlayerNote } from '../video/VideoSurface'
+import { canPlayInSlaids } from '../video/videoPlayers'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -292,11 +293,12 @@ export function PresentationPlayer({
   const closeLarge = useCallback(() => setLarge(null), [])
   const playerNoteId = useId()
   // Hva «Spill av» i linja laster, synlig før seeren har valgt det – ikke bare som verktøytips.
+  const playableHere = crampedHere.filter((entry) => canPlayInSlaids(entry.video.source, playback.playerOrigin))
   const playerNote =
-    crampedHere.length > 0 && playback.playerOrigin !== null
+    playableHere.length > 0
       ? externalPlayerNote(
           playback,
-          crampedHere.map((entry) => entry.video.source.provider),
+          playableHere.map((entry) => entry.video.source.provider),
         )
       : null
 
@@ -461,7 +463,7 @@ export function PresentationPlayer({
           {docked && crampedHere.length > 0 && (
             <span className="present-controls__videos" data-testid="present-videos">
               {crampedHere.map((entry) =>
-                playback.playerOrigin ? (
+                playableHere.includes(entry) ? (
                   <button
                     key={entry.key}
                     type="button"

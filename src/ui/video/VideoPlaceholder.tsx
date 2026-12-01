@@ -7,13 +7,13 @@
  * miniatyrbilde fra leverandøren og ingen nettverksforespørsel av noe slag.
  *
  * Den viser etiketten (eller «YouTube-video»/«Vimeo-video»), kilden og et videomotiv.
- * Handlinger – «Spill av», «Åpne i YouTube/Vimeo», «Legg inn video» – gis inn av
+ * Handlinger – «Spill av», «Åpne i YouTube/Vimeo/Google Drive», «Legg inn video» – gis inn av
  * flaten rundt som `children`, så en miniatyr aldri kan starte noe.
  */
 
 import type { ReactNode } from 'react'
 import type { VideoMedia } from '../../domain/types'
-import { VIDEO_PROVIDER_LABELS, formatTimecode, videoDisplayLabel } from '../../domain/video'
+import { VIDEO_PROVIDER_LABELS, formatTimecode, videoDisplayLabel, videoSourceId } from '../../domain/video'
 import { Icon } from '../components/Icon'
 
 export function VideoPlaceholder({
@@ -41,7 +41,7 @@ export function VideoPlaceholder({
     <div
       className={`video-placeholder video-placeholder--${variant}`}
       data-testid="video-placeholder"
-      data-video-id={video?.source.videoId}
+      data-video-id={video ? videoSourceId(video.source) : undefined}
       data-filled={video ? '' : undefined}
     >
       <div className="video-placeholder__inner">

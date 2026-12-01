@@ -4,16 +4,18 @@
  *
  * Uten avspillingskapabilitet (`VideoPlayback.tsx`) er den bare plassholderen:
  * ren markup som aldri kan starte noe og ikke måler noe. Med den tilbyr
- * plassholderen «Spill av» og «Åpne i YouTube» (eller Vimeo), og spilleren monteres først
- * når seeren har valgt det – eller når forfatteren ba om automatisk start og
- * seeren allerede har tillatt spilleren fra den leverandøren i denne visningen.
+ * plassholderen «Spill av» og «Åpne i YouTube» (eller Vimeo, Google Drive), og
+ * spilleren monteres først når seeren har valgt det – eller når forfatteren ba
+ * om automatisk start og seeren allerede har tillatt spilleren fra den
+ * leverandøren i denne visningen. Hvilken spiller, og om den kan vises her i
+ * det hele tatt (Google Drive ikke på telefon), avgjør `videoPlayers.ts`.
  *
  * Ingenting legges over en aktiv spiller. Beskjeder og knapper står i
  * plassholderen, som erstatter spilleren når den ikke spiller; en beskjed som
  * må gis mens den spiller, går til flaten rundt (`notify`).
  *
- * Spilleren monteres bare når den faktisk har minst 200 × 200 CSS-piksler på
- * skjermen. Blir den mindre (rotasjon, vindusstørrelse), avsluttes den. Er det
+ * Spilleren monteres bare når den faktisk har leverandørens minste flate på
+ * skjermen (200 × 200 CSS-piksler for YouTube og Vimeo). Blir den mindre (rotasjon, vindusstørrelse), avsluttes den. Er det
  * ikke plass, tilbys «Spill av større» på en egen flate, eller bare «Åpne i
  * …» – utenfor sonen når flaten rundt har plass til det
  * (`reportCramped`), så knappene aldri blir for små til å treffe.
@@ -23,10 +25,11 @@
  * så leverandørens egne kontroller ikke krymper med sliden.
  */
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { VideoMedia, VideoProvider } from '../../domain/types'
 import {
   VIDEO_PROVIDER_LABELS,
+  isHostVideoSource,
   openAtProviderLabel,
   providerList,
   videoSourceKey,
@@ -41,8 +44,10 @@ import {
 } from './playerMessages'
 import { useVideoPlayback, type AutoplayReadiness, type VideoPlaybackCapability } from './VideoPlayback'
 import { VideoPlaceholder } from './VideoPlaceholder'
+import { DriveVideoFrame } from './DriveVideoFrame'
 import { VideoPlayerFrame, type PlayerFailure } from './VideoPlayerFrame'
-import { holdsPlayer, useVisibleSize, type VisibleSize } from './useVisibleSize'
+import { useVisibleSize, type VisibleSize } from './useVisibleSize'
+import { holdsPlayer, isPhoneDevice, notPlayableNote, notPlayableReason } from './videoPlayers'
 
 /**
  * Teksten som forteller hva «Spill av» gjør, før seeren har valgt det: hvilken
@@ -138,8 +143,12 @@ function PlayableVideo({
   /** Øker for hver start, så en ny start alltid er en ny spiller. */
   const [starts, setStarts] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
-  const roomy = holdsPlayer(size)
   const origin = capability.playerOrigin
+  const phone = useMemo(() => isPhoneDevice(), [])
+  const unplayable = video ? notPlayableReason(video.source, origin, phone) : null
+  /** Om videoen kan spilles inne i Slaids her, når det er plass. */
+  const playable = video !== null && unplayable === null
+  const roomy = video !== null && holdsPlayer(size, video.source.provider)
   const { allowExternal, claimAutoplay, notify, reportAutoplayReady, reportCramped } = capability
 
   const start = useCallback(() => {
@@ -150,7 +159,7 @@ function PlayableVideo({
 
   // En spiller som ikke lenger har plass, eller som en stor visning har tatt
   // over for, avsluttes. Seeren kan starte den igjen.
-  const running = session !== null && video !== null && origin !== null
+  const running = session !== null && playable
   const blocked = running && (!roomy || capability.largeOpen)
   // Justert under tegningen, ikke i en effekt: spilleren skal aldri tegnes
   // én gang til i en flate som ikke lenger har plass til den.
@@ -174,7 +183,7 @@ function PlayableVideo({
 
   // Seeren ba om avspilling før denne flaten fantes («Spill av større»).
   const [pendingStart, setPendingStart] = useState(startOnMount)
-  if (pendingStart && roomy && origin !== null && video !== null) {
+  if (pendingStart && roomy && playable) {
     setPendingStart(false)
     start()
   }
@@ -185,7 +194,7 @@ function PlayableVideo({
   // Flaten velger den første klare i sidens rekkefølge, høyst én per
   // aktivering, og den starter bare om fanen vises akkurat da.
   const eligible =
-    origin !== null &&
+    playable &&
     video !== null &&
     video.playback.autoplay &&
     capability.allowedProviders.includes(video.source.provider) &&
@@ -240,31 +249,46 @@ function PlayableVideo({
       data-cramped={cramped ? '' : undefined}
       style={scaleStyle(size)}
     >
-      {live && video && origin ? (
-        <VideoPlayerFrame
-          key={`${starts}:${videoSourceKey(video.source)}`}
-          video={video}
-          origin={origin}
-          play={live.play}
-          unitsPerPixel={size?.unitsPerPixel ?? 1}
-          onFailure={(failure) => {
-            setSession(null)
-            setMessage(failureMessage(failure, video.source.provider))
-          }}
-          onAutoplayBlocked={() => notify(AUTOPLAY_BLOCKED_MESSAGE)}
-        />
+      {live && video ? (
+        isHostVideoSource(video.source) ? (
+          origin && (
+            <VideoPlayerFrame
+              key={`${starts}:${videoSourceKey(video.source)}`}
+              video={{ ...video, source: video.source }}
+              origin={origin}
+              play={live.play}
+              unitsPerPixel={size?.unitsPerPixel ?? 1}
+              onFailure={(failure) => {
+                setSession(null)
+                setMessage(failureMessage(failure, video.source.provider))
+              }}
+              onAutoplayBlocked={() => notify(AUTOPLAY_BLOCKED_MESSAGE)}
+            />
+          )
+        ) : (
+          <DriveVideoFrame
+            key={`${starts}:${videoSourceKey(video.source)}`}
+            video={{ ...video, source: video.source }}
+            unitsPerPixel={size?.unitsPerPixel ?? 1}
+            onStop={() => setSession(null)}
+          />
+        )
       ) : (
-        <VideoPlaceholder video={video} variant={variant} message={cramped ? null : shownMessage}>
+        <VideoPlaceholder
+          video={video}
+          variant={variant}
+          message={cramped ? null : (shownMessage ?? (video ? notPlayableNote(unplayable, video.source.provider) : null))}
+        >
           {video && !cramped ? (
             <VideoActions
               video={video}
-              canPlayHere={origin !== null && roomy}
+              canPlayHere={playable && roomy}
               onPlay={() => {
                 allowExternal(video.source.provider)
                 start()
               }}
               onPlayLarge={
-                origin !== null && !roomy && capability.openLarge
+                playable && !roomy && capability.openLarge
                   ? () => {
                       allowExternal(video.source.provider)
                       setMessage(null)
@@ -272,7 +296,7 @@ function PlayableVideo({
                     }
                   : null
               }
-              note={origin !== null ? externalPlayerNote(capability, [video.source.provider]) : null}
+              note={playable ? externalPlayerNote(capability, [video.source.provider]) : null}
             />
           ) : null}
         </VideoPlaceholder>

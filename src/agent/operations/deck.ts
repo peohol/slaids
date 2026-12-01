@@ -79,7 +79,7 @@ import type {
   ZoneContent,
   ZoneContentKind,
 } from '../../domain/types'
-import { videoWatchUrl } from '../../domain/video'
+import { videoSourceId, videoWatchUrl } from '../../domain/video'
 import { ok } from '../../domain/result'
 import {
   defineOperation,
@@ -201,6 +201,7 @@ export interface InteractiveSlideSummary {
  */
 export interface InspectedVideo {
   provider: VideoProvider
+  /** Videoens id hos leverandøren; for Google Drive er det filens id. */
   videoId: string
   /** Den normaliserte lenken, bygget fra id-en og starttiden – aldri det som ble limt inn. */
   link: string
@@ -216,7 +217,7 @@ export interface InspectedVideo {
 export function inspectVideo(video: VideoMedia): InspectedVideo {
   return {
     provider: video.source.provider,
-    videoId: video.source.videoId,
+    videoId: videoSourceId(video.source),
     link: videoWatchUrl(video),
     label: video.label ?? null,
     startSeconds: video.playback.startSeconds,

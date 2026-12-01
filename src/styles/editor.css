@@ -4451,7 +4451,8 @@
 .video-dialog__preview {
   width: 100%;
   aspect-ratio: 16 / 9;
-  min-height: 220px;
+  /* Høy nok til leverandørens minste spiller (Google Drive), satt fra dialogen. */
+  min-height: max(220px, var(--video-player-min-height, 0px));
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: #000;

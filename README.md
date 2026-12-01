@@ -672,7 +672,7 @@ museklikk eller databasetilgang:
 | `set_zone_text`, `set_zone_card`, `set_vertical_alignment`, `set_slide_title`, `set_slide_has_title` | innholdet          |
 | `adjust_subfields`                                                     | retning, forholdstall og antall subfelt inne i ett kort |
 | `add_interactive_slide`, `set_interactive_slide`                       | en interaktiv slide fra én HTML-fil, og nytt navn eller ny fil på den; listes aldri med kilden |
-| `add_video_slide`, `set_video_slide`, `set_zone_video`                 | Video fra YouTube eller Vimeo som hel slide eller i en sone, fra en vanlig delelenke (leverandøren finnes ut fra lenken; Vimeos delingsnøkkel for unoterte videoer beholdes) med etikett, start/slutt, autoplay og lyd av; utelatte felt beholdes, og en sone med annet innhold avvises. Svaret har `provider`. Slaids kontakter aldri leverandøren |
+| `add_video_slide`, `set_video_slide`, `set_zone_video`                 | Video fra YouTube, Vimeo eller Google Drive som hel slide eller i en sone, fra en vanlig delelenke (leverandøren finnes ut fra lenken; Vimeos og Drives delingsnøkler beholdes) med etikett, start/slutt, autoplay og lyd av (ikke for Google Drive); utelatte felt beholdes, og en sone med annet innhold avvises. Svaret har `provider`. Slaids kontakter aldri leverandøren |
 | `get_interactive_contract`                                             | hva en miniapp skrives mot: designkontraktens versjon, CSS-variablene, flaten, grensene og hva sandkassen nekter |
 | `list_sandbox_items`, `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item` | sandkassen: innhold en strukturendring flyttet ut, i stedet for å slette det |
 | `set_theme`, `set_presentation_title`                                  | typografien og navnet på hele dekket          |
@@ -1789,6 +1789,25 @@ at den henter dem på nytt av seg selv. Etter utrulling bør derfor Slaids
 Dev-appen i ChatGPT få verktøylisten oppfrisket (i appens innstillinger), så
 modellen vet at Vimeo-lenker er lov. Selve tilkoblingen, OAuth og adressen
 endres ikke.
+
+#### Google Drive og Slaids Dev-tilkoblingen
+
+Google Drive-video (IMPLEMENTATION_PLAN.md § 26.1, etappe 3) bruker også **de
+samme tre verktøyene** og de samme lese-verktøyene; ingenting er lagt til,
+fjernet eller omdøpt, og ingen ny innstilling trengs. Det som er nytt i
+katalogen:
+
+- beskrivelsen av `link` nevner Drives lenkeformer (`drive.google.com/file/d/…`,
+  `open?id=…` m.fl.), at `resourcekey` beholdes, og at filen må være delt med
+  «Alle med linken»;
+- `startSeconds`, `endSeconds`, `autoplay` og `muted` sier at de bare gjelder
+  YouTube og Vimeo; andre verdier enn standard avvises for Drive med
+  `INVALID_VIDEO`;
+- en video som leses, kan ha `provider: "google-drive"`; `videoId` er da filens
+  id, og `link` er `drive.google.com/file/d/…/view`.
+
+Som for Vimeo bør Slaids Dev-appen i ChatGPT få verktøylisten oppfrisket etter
+utrulling, så modellen vet at Drive-lenker er lov og at valgene ikke gjelder der.
 
 #### Samtykkesiden ligger på Slaids' eget domene
 
