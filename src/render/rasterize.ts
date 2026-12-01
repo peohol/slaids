@@ -89,10 +89,28 @@ export function pngPixelSize(bytes: Uint8Array): { width: number; height: number
  */
 export interface PdfPrintRequest extends Omit<RasterRequest, 'scale'> {
   /**
+   * Filene dokumentet viser, under adressene markupet bruker (`/files/<id>`).
+   * Nettleseren henter hver av dem én gang; se `servedAssets` i `assets.ts`.
+   */
+  files?: ReadonlyMap<string, DocumentFile>
+  /**
+   * Bildearealet til filene, lest fra filene selv. Avgjør hvor mye av
+   * instansens minne utskriften reserverer (`gate.ts`).
+   */
+  imagePixels?: number
+  /**
    * Største dekodede bildeareal i dokumentet, hvert bilde regnet én gang.
    * Kontrolleres i nettleseren før utskriften, mot bildene slik de faktisk ble.
    */
   maxImagePixels?: number
+  /** Avbryter utskriften og lukker fanen, så minnet faktisk frigjøres. */
+  signal?: AbortSignal
+}
+
+/** Én fil dokumentet henter. */
+export interface DocumentFile {
+  mimeType: string
+  bytes: Uint8Array
 }
 
 /**

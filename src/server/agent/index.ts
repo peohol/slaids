@@ -28,6 +28,7 @@ import type { DeckPdfRenderer } from '../../export/deckPdf'
 import { SupabaseAgentTokens } from '../../persistence/agentTokens'
 import { readUserAccess } from '../../persistence/slaidsUsers'
 import { sharedBrowser } from '../../render/chromium'
+import { renderGate } from '../../render/gate'
 import { chromiumDeckPdfRenderer } from '../../render/pdf'
 import { chromiumSlidePreviewRenderer } from '../../render/preview'
 import { sessionUserResolver, supabaseAdminUserStore } from '../admin/supabase'
@@ -131,12 +132,15 @@ function depsFor(
   // One browser for the instance, shared by previews and PDFs: starting one per
   // request would be most of the request. It holds no caller state, so there is
   // nothing to leak between two tokens or two users.
+  // The two also share one memory budget, so a large PDF and a burst of
+  // previews cannot together take more than the instance has (`gate.ts`).
   const browser = sharedBrowser(env)
+  const gate = renderGate()
   return wireAgentApi({
     client: createServerClient(state.config),
     config: state.config,
-    preview: chromiumSlidePreviewRenderer({ env, browser }),
-    pdf: chromiumDeckPdfRenderer({ env, browser }),
+    preview: chromiumSlidePreviewRenderer({ env, browser, gate }),
+    pdf: chromiumDeckPdfRenderer({ env, browser, gate }),
   })
 }
 

@@ -13,8 +13,11 @@
  *
  * Tegningen er serverens dyreste arbeid. Én instans tegner og sender derfor
  * høyst `MAX_CONCURRENT_EXPORTS` PDF-er samtidig, og flere svarer `PDF_BUSY`
- * med `Retry-After` i stedet for å sulte ut forhåndsvisningene til agentene.
- * Hvor mye hver eksport får bruke, står i `SERVER_PDF_LIMITS`.
+ * med `Retry-After`. Plassen holdes så lenge arbeidet faktisk pågår: til
+ * tegningen er ferdig eller avbrutt og fanen lukket, og deretter til filen er
+ * sendt, avbrutt av mottakeren eller har ligget ulest i `STREAM_IDLE_MS`. Hvor
+ * mye hver eksport får bruke, står i `SERVER_PDF_LIMITS`, og minnet deles med
+ * forhåndsvisningene gjennom `src/render/gate.ts`.
  *
  * Filen sendes som en strøm. Vercel kutter ferdigbufrede svar ved 4,5 MB, men
  * ikke strømmede, og et dekk med fotografier blir fort større enn det.
@@ -46,11 +49,17 @@ const MAX_BODY_BYTES = 4 * 1024
 export const MAX_CONCURRENT_EXPORTS = 1
 
 /**
- * Lengste tid en eksport holder plassen etter at PDF-en er tegnet, hvis svaret
- * aldri blir lest ferdig eller avbrutt. Lengre enn en treg nedlasting av en stor
- * PDF, kortere enn funksjonens egen tidsgrense.
+ * Lengste tid tegningen får. Da avbrytes den, nettleserfanen lukkes, og plassen
+ * frigjøres når det er gjort. Kortere enn funksjonens egen grense (300 s i
+ * `vercel.json`), så svaret blir en lesbar feil.
  */
-const SLOT_TIMEOUT_MS = 120_000
+export const RENDER_DEADLINE_MS = 240_000
+
+/**
+ * Hvor lenge en ferdig PDF venter på at mottakeren leser videre. Står strømmen
+ * stille lenger, avsluttes den med en feil, filen slippes og plassen frigjøres.
+ */
+export const STREAM_IDLE_MS = 60_000
 
 /** Bytes per bit av strømmen. */
 const CHUNK_BYTES = 256 * 1024
@@ -128,20 +137,32 @@ export async function handlePdfExportRequest(deps: PdfExportDeps, request: Reque
   // Plassen holdes til den ferdige PDF-en er sendt eller forespørselen er
   // avbrutt, ikke bare til den er tegnet: filen ligger i minnet til da.
   const release = holdSlot()
+  // Går mottakeren, eller er fristen ute, avbrytes tegningen og fanen lukkes.
+  // Plassen gis likevel ikke fra seg før tegningen faktisk har stoppet.
+  const abort = new AbortController()
+  const stop = () => abort.abort()
+  const deadline = setTimeout(stop, RENDER_DEADLINE_MS)
+  request.signal?.addEventListener('abort', stop, { once: true })
   let outcome
   try {
-    outcome = await deps.render(source)
+    outcome = await deps.render({ ...source, signal: abort.signal })
   } catch (error) {
     release()
     throw error
+  } finally {
+    clearTimeout(deadline)
+    request.signal?.removeEventListener('abort', stop)
   }
   if (!outcome.ok) {
     release()
-    return errorResponse({ code: outcome.error.code, message: outcome.error.message })
+    return errorResponse(
+      { code: outcome.error.code, message: outcome.error.message },
+      outcome.error.code === 'PDF_BUSY' ? { extraHeaders: { 'Retry-After': '30' } } : {},
+    )
   }
 
   const { bytes, pageCount, fontsReady } = outcome.value
-  return new Response(chunked(bytes, release), {
+  return new Response(chunked(bytes, release, STREAM_IDLE_MS), {
     status: 200,
     headers: agentApiHeaders({
       'Content-Type': 'application/pdf',
@@ -155,19 +176,13 @@ export async function handlePdfExportRequest(deps: PdfExportDeps, request: Reque
 
 /**
  * Ta en plass, og få tilbake funksjonen som gir den fra seg – én gang, uansett
- * hvor mange ganger den kalles. Gis den aldri fra seg (et svar ingen leser),
- * frigjøres den etter `SLOT_TIMEOUT_MS`, så instansen ikke blir stående opptatt.
+ * hvor mange ganger den kalles. Ingen klokke frigjør den: det gjør bare
+ * arbeidet selv når det er ferdig eller har stoppet.
  */
 function holdSlot(): () => void {
   const slot = Symbol('pdf-export')
   active.add(slot)
-  const release = () => {
-    clearTimeout(timer)
-    active.delete(slot)
-  }
-  const timer = setTimeout(release, SLOT_TIMEOUT_MS)
-  ;(timer as { unref?: () => void }).unref?.()
-  return release
+  return () => active.delete(slot)
 }
 
 /** Test seam: glem tellingen, som en kald start. */
@@ -186,19 +201,42 @@ function presentationIdIn(bytes: Uint8Array): string | null {
   }
 }
 
-function chunked(bytes: Uint8Array, done: () => void): ReadableStream<Uint8Array> {
+/**
+ * Filen som en strøm. `done` kalles én gang: når alt er lest, når mottakeren
+ * avbryter, eller når ingen har lest på `idleMs` – da avsluttes strømmen med en
+ * feil, og filen holdes ikke lenger.
+ */
+function chunked(bytes: Uint8Array, done: () => void, idleMs: number): ReadableStream<Uint8Array> {
+  let remaining: Uint8Array | null = bytes
   let offset = 0
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const finish = () => {
+    clearTimeout(idle)
+    remaining = null
+    done()
+  }
+  const watch = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    clearTimeout(idle)
+    idle = setTimeout(() => {
+      if (!remaining) return
+      finish()
+      controller.error(new Error('PDF-en ble ikke lest ferdig i tide.'))
+    }, idleMs)
+  }
   return new ReadableStream<Uint8Array>({
+    start: watch,
     pull(controller) {
-      if (offset >= bytes.byteLength) {
+      if (!remaining) return
+      if (offset >= remaining.byteLength) {
         controller.close()
-        done()
+        finish()
         return
       }
-      controller.enqueue(bytes.slice(offset, offset + CHUNK_BYTES))
+      controller.enqueue(remaining.slice(offset, offset + CHUNK_BYTES))
       offset += CHUNK_BYTES
+      watch(controller)
     },
-    cancel: done,
+    cancel: finish,
   })
 }
 

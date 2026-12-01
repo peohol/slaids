@@ -34,9 +34,16 @@ export interface DeckPdfLimits {
   pages: number
   /** Filene dekket bruker, hver regnet én gang, slik de er lagret. */
   assetBytes: number
-  /** Dekodet bildeareal (bredde × høyde) for rasterbildene, hvert regnet én gang. */
+  /**
+   * Dekodet bildeareal (bredde × høyde) for rasterbildene, hvert regnet én
+   * gang, lest fra filene selv før nettleseren får dem.
+   */
   imagePixels: number
-  /** Dokumentet nettleseren får, med filene innbakt der de brukes. */
+  /**
+   * Alt nettleseren får: markupet, og hver fil én gang. Filene står ikke i
+   * markupet, men har egne adresser, så et bilde på mange sider ikke teller
+   * mange ganger.
+   */
   documentBytes: number
 }
 
@@ -85,7 +92,7 @@ export function exceededLimit(
     return `Bildene i presentasjonen har ${megapixels(measure.imagePixels)}. Serveren lager PDF med høyst ${megapixels(limits.imagePixels)} om gangen.`
   }
   if (measure.documentBytes !== undefined && measure.documentBytes > limits.documentBytes) {
-    return `Presentasjonen blir ${megabytes(measure.documentBytes)} med alle bildene på plass. Serveren lager PDF av høyst ${megabytes(limits.documentBytes)} om gangen.`
+    return `Presentasjonen blir ${megabytes(measure.documentBytes)} med alle filene. Serveren lager PDF av høyst ${megabytes(limits.documentBytes)} om gangen.`
   }
   return null
 }
@@ -106,6 +113,8 @@ export interface DeckPdfRequest {
   includeReferencesInProgress?: boolean
   /** Filene leses fra samme lager som dekket, med samme tilgang. */
   assets: PreviewAssetReader
+  /** Stopper eksporten. Nettleserfanen lukkes, og svaret blir `PDF_FAILED`. */
+  signal?: AbortSignal
 }
 
 export interface DeckPdf {
@@ -126,10 +135,12 @@ export interface DeckPdf {
  * `PDF_ASSET_MISSING`: en fil dekket bruker, finnes ikke eller kan ikke vises.
  * Eksporten stopper heller enn å levere en PDF med hull, slik nettleserens
  * eksport gjør.
+ * `PDF_BUSY`: instansen tegner annet som bruker minnet, og et nytt forsøk om
+ * litt kan lykkes.
  * `PDF_FAILED`: noe annet gikk galt, og et nytt forsøk kan lykkes.
  */
 export interface DeckPdfFailure {
-  code: 'PDF_UNAVAILABLE' | 'PDF_TOO_LARGE' | 'PDF_ASSET_MISSING' | 'PDF_FAILED'
+  code: 'PDF_UNAVAILABLE' | 'PDF_TOO_LARGE' | 'PDF_ASSET_MISSING' | 'PDF_BUSY' | 'PDF_FAILED'
   message: string
 }
 

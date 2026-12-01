@@ -23,9 +23,10 @@ import {
   type DeckPdfRequest,
 } from '../export/deckPdf'
 import { deckPages } from '../domain/pages'
-import { AssetBudgetExceededError, deckAssetIdsFor, loadDeckAssets } from './assets'
+import { AssetBudgetExceededError, deckAssetIdsFor, loadDeckAssetFiles, servedAssets } from './assets'
 import { PreviewBrowserUnavailableError, chromiumPdfPrinter, type ChromiumPdfPrinterOptions } from './chromium'
 import { deckDocument } from './document'
+import { RenderBusyError } from './gate'
 import { googleFontLoader, previewFontFamilies, previewLocalFonts, type PreviewFontLoader } from './fonts'
 import { PdfContentError, type PdfPrinter } from './rasterize'
 
@@ -45,41 +46,55 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
     const { presentation } = request
     try {
       // Budsjettet sjekkes før noe stort hentes: først det dekket selv sier om
-      // sidene og filene, så filene slik de faktisk er, så dokumentet, og til
-      // slutt bildene slik nettleseren dekodet dem.
+      // sidene og filene, så filene slik de faktisk er – bytes og bildestørrelse
+      // lest fra filene, før nettleseren får dem – så dokumentet, og til slutt
+      // bildene slik nettleseren dekodet dem.
       const pages = deckPages(presentation, { citationStyle: request.citationStyle })
       const assetIds = deckAssetIdsFor(pages, presentation.theme)
       const load = deckPdfLoad(presentation.assets ?? [], assetIds)
       const declared = exceededLimit({ pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels }, limits)
       if (declared) return failure('PDF_TOO_LARGE', declared)
 
-      const assets = await loadDeckAssets(pages, presentation.theme, request.assets, { maxBytes: limits.assetBytes })
+      const assets = await loadDeckAssetFiles(pages, presentation.theme, request.assets, {
+        maxBytes: limits.assetBytes,
+        maxPixels: limits.imagePixels,
+      })
       if (assets.warnings.length > 0) {
         return failure(
           'PDF_ASSET_MISSING',
           `Minst én fil i presentasjonen mangler, så PDF-en ble ikke laget. ${assets.warnings[0]}`,
         )
       }
+      request.signal?.throwIfAborted()
 
       const fonts = await loadFonts(previewFontFamilies(presentation.theme))
+      // Filene får egne adresser i stedet for å bakes inn der de brukes, så
+      // dokumentet er bare markup, og hver fil sendes nettleseren én gang.
+      const { source, served } = servedAssets(assets.files)
       const document = deckDocument({
         presentation,
         citationStyle: request.citationStyle,
         includeReferencesInProgress: request.includeReferencesInProgress,
-        assets: assets.source,
+        assets: source,
         fonts,
         pages,
       })
-      const documentBytes = document.html.length
+      const files = [...assets.files.values()]
+      const documentBytes =
+        Buffer.byteLength(document.html) + files.reduce((sum, file) => sum + file.bytes.byteLength, 0)
       const tooLarge = exceededLimit({ documentBytes }, limits)
       if (tooLarge) return failure('PDF_TOO_LARGE', tooLarge)
+      request.signal?.throwIfAborted()
 
       const printed = await print({
         html: document.html,
         width: document.width,
         height: document.height,
         fontFamilies: document.fontFamilies,
+        files: served,
+        imagePixels: files.reduce((sum, file) => sum + file.pixels, 0),
         maxImagePixels: limits.imagePixels,
+        signal: request.signal,
       })
       const localFonts = previewLocalFonts(presentation.theme)
       return {
@@ -101,9 +116,11 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       }
     } catch (error) {
       if (error instanceof AssetBudgetExceededError) {
-        return failure('PDF_TOO_LARGE', exceededLimit({ assetBytes: error.bytes }, limits) ?? error.message)
+        return failure('PDF_TOO_LARGE', exceededLimit(error.measure, limits) ?? error.message)
       }
+      if (request.signal?.aborted) return failure('PDF_FAILED', 'PDF-eksporten ble avbrutt.')
       if (error instanceof PdfContentError) return failure(error.code, error.message)
+      if (error instanceof RenderBusyError) return failure('PDF_BUSY', error.message)
       if (error instanceof PreviewBrowserUnavailableError) return failure('PDF_UNAVAILABLE', error.message)
       console.error('slaids-pdf: utskriften feilet', error)
       return failure('PDF_FAILED', 'Serveren klarte ikke å lage PDF-en. Prøv igjen om litt.')

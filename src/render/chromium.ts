@@ -44,9 +44,18 @@ import { fitScaleAsync } from '../domain/softSize'
 import { measureOverflowParts } from '../ui/slide/overflowParts'
 import { CARD_HEADER_SELECTOR, drawZoneFit, fitTarget, isZoneFitScaled } from '../ui/slide/ZoneFitBox'
 import { fitTitleLines, TITLE_LINE_SELECTOR } from '../ui/slide/titleFit'
-import type { PdfPrinter, PdfPrintRequest, PrintedPdf, RasterImage, RasterRequest, SlideRasterizer } from './rasterize'
+import type {
+  DocumentFile,
+  PdfPrinter,
+  PdfPrintRequest,
+  PrintedPdf,
+  RasterImage,
+  RasterRequest,
+  SlideRasterizer,
+} from './rasterize'
 import { pngPixelSize } from './rasterize'
-import { compactImages, requireImages } from './pdfImages'
+import { PDF_WAIT_MS, PREVIEW_TAB_MB, PREVIEW_WAIT_MS, pdfTabMb, type RenderGate } from './gate'
+import { compactImages, requireImages, type ServedImages } from './pdfImages'
 import { exactPageBoxes } from './pdfPageBox'
 import { FALLBACK_FONT_DIR_VAR, installFallbackFonts } from './serverFonts'
 
@@ -127,6 +136,11 @@ export interface ChromiumRasterizerOptions {
    * ene funksjonen; se `sharedBrowser`.
    */
   browser?: BrowserProvider
+  /**
+   * Minnet fanene deler med andre brukere av samme nettleser (`gate.ts`).
+   * Utelatt betyr ingen felles grense, som i testene.
+   */
+  gate?: RenderGate
 }
 
 const DEFAULT_LOAD_TIMEOUT_MS = 15_000
@@ -143,8 +157,10 @@ export function chromiumRasterizer(options: ChromiumRasterizerOptions = {}): Sli
   const browser = options.browser ?? sharedBrowser(settings.env)
 
   return async function rasterize(request: RasterRequest): Promise<RasterImage> {
-    const page = await (await browser()).newPage()
+    const leave = await options.gate?.enter(PREVIEW_TAB_MB, PREVIEW_WAIT_MS)
+    let page: Page | null = null
     try {
+      page = await (await browser()).newPage()
       const fontsReady = await prepareDocument(page, request, settings)
 
       const shot = await page.screenshot({ type: 'png', captureBeyondViewport: false })
@@ -162,7 +178,8 @@ export function chromiumRasterizer(options: ChromiumRasterizerOptions = {}): Sli
         warnings: fontsReady ? [] : [fontWarning(request.fontFamilies)],
       }
     } finally {
-      await page.close().catch(() => undefined)
+      await page?.close().catch(() => undefined)
+      leave?.()
     }
   }
 }
@@ -185,14 +202,26 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
   const browser = options.browser ?? sharedBrowser(settings.env)
 
   return async function print(request: PdfPrintRequest): Promise<PrintedPdf> {
-    const page = await (await browser()).newPage()
+    const { signal } = request
+    signal?.throwIfAborted()
+    // Plassen reserveres før fanen åpnes, og holdes til den er lukket.
+    const leave = await options.gate?.enter(pdfTabMb(request.imagePixels ?? 0), PDF_WAIT_MS)
+    let page: Page | null = null
+    // Avbrytes eksporten, lukkes fanen: det som venter på den, feiler da straks,
+    // og minnet er faktisk gitt tilbake når plassen frigjøres.
+    const abort = () => void page?.close().catch(() => undefined)
+    signal?.addEventListener('abort', abort, { once: true })
     try {
+      signal?.throwIfAborted()
+      page = await (await browser()).newPage()
+      signal?.throwIfAborted()
       const fontsReady = await prepareDocument(page, { ...request, scale: 1 }, settings)
       await page.emulateMediaType('screen')
+      const served = servedImages(request.files)
       // Ingen PDF med hull: hvert bilde må kunne vises, før og etter krympingen.
-      await requireImages(page, request.maxImagePixels)
-      await compactImages(page)
-      await requireImages(page)
+      await requireImages(page, request.maxImagePixels, served)
+      await compactImages(page, { served })
+      await requireImages(page, undefined, served)
       await flattenBackdropFilters(page)
       const printed = await page.pdf({
         printBackground: true,
@@ -210,9 +239,21 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
         warnings: fontsReady ? [] : [fontWarning(request.fontFamilies)],
       }
     } finally {
-      await page.close().catch(() => undefined)
+      signal?.removeEventListener('abort', abort)
+      await page?.close().catch(() => undefined)
+      leave?.()
     }
   }
+}
+
+/** Typen og størrelsen til filene dokumentet henter, under adressene bildene får. */
+function servedImages(files: PdfPrintRequest['files']): ServedImages {
+  return Object.fromEntries(
+    [...(files ?? [])].map(([path, file]) => [
+      `${DOCUMENT_ORIGIN}${path}`,
+      { mimeType: file.mimeType, byteLength: file.bytes.byteLength },
+    ]),
+  )
 }
 
 /**
@@ -349,7 +390,7 @@ export function sharedBrowser(env: Record<string, string | undefined>): BrowserP
  */
 async function prepareDocument(
   page: Page,
-  request: Pick<RasterRequest, 'html' | 'width' | 'height' | 'scale' | 'fontFamilies'>,
+  request: Pick<RasterRequest, 'html' | 'width' | 'height' | 'scale' | 'fontFamilies'> & Pick<PdfPrintRequest, 'files'>,
   settings: ChromiumSettings,
 ): Promise<boolean> {
   await page.setViewport({
@@ -360,12 +401,53 @@ async function prepareDocument(
     // so a preview at half size is the same slide, not a stretched one.
     deviceScaleFactor: request.scale,
   })
-  await page.setContent(request.html, { waitUntil: 'load', timeout: settings.loadTimeoutMs })
+  if (request.files) await serveDocument(page, request.html, request.files, settings.loadTimeoutMs)
+  else await page.setContent(request.html, { waitUntil: 'load', timeout: settings.loadTimeoutMs })
 
   const fontsReady = await waitForFonts(page, request.fontFamilies, settings.fontTimeoutMs)
   await settleImages(page)
   await fitShrunkZones(page)
   return fontsReady
+}
+
+/**
+ * Adressen et dokument med egne filer åpnes under. Den finnes ikke på nettet
+ * (`.invalid` kan aldri bli et ekte domene): hver forespørsel dit besvares av
+ * `serveDocument`, og dokumentet og filene har samme opprinnelse, så
+ * nettleseren kan tegne bildene om (`pdfImages.ts`).
+ */
+const DOCUMENT_ORIGIN = 'https://slaids-document.invalid'
+
+/**
+ * Åpne dokumentet med filene som egne adresser i stedet for innbakt.
+ *
+ * Hver fil sendes én gang, uansett hvor mange ganger dokumentet viser den
+ * (målt: 50 bilder og en bakgrunn med samme adresse gir én forespørsel). Alt
+ * annet dokumentet ber om – en fontstil som ikke kunne bakes inn – går videre
+ * som før.
+ */
+async function serveDocument(
+  page: Page,
+  html: string,
+  files: ReadonlyMap<string, DocumentFile>,
+  timeoutMs: number,
+): Promise<void> {
+  await page.setRequestInterception(true)
+  page.on('request', (request) => {
+    if (request.isInterceptResolutionHandled()) return
+    const url = request.url()
+    if (!url.startsWith(`${DOCUMENT_ORIGIN}/`)) {
+      void request.continue().catch(() => undefined)
+      return
+    }
+    const path = url.slice(DOCUMENT_ORIGIN.length).replace(/[?#].*$/, '')
+    const file = path === '/' ? { mimeType: 'text/html; charset=utf-8', bytes: html } : files.get(path)
+    const answer = file
+      ? { status: 200, contentType: file.mimeType, body: typeof file.bytes === 'string' ? file.bytes : Buffer.from(file.bytes.buffer, file.bytes.byteOffset, file.bytes.byteLength) }
+      : { status: 404, contentType: 'text/plain', body: '' }
+    void request.respond(answer).catch(() => undefined)
+  })
+  await page.goto(`${DOCUMENT_ORIGIN}/`, { waitUntil: 'load', timeout: timeoutMs })
 }
 
 function fontWarning(families: readonly string[]): string {

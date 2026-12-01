@@ -5150,11 +5150,21 @@ Normative regler:
   kallerens egne presentasjoner. Den er ikke en agentoperasjon og finnes ikke i
   MCP. Svaret strømmes (Vercels grense på 4,5 MB gjelder bufrede svar), og bare
   én eksport tegnes og sendes om gangen per serverinstans (`PDF_BUSY` med
-  `Retry-After` ellers); plassen holdes til svaret er sendt eller avbrutt.
+  `Retry-After` ellers). Plassen holdes så lenge arbeidet faktisk pågår, og
+  ingen klokke frigjør den mens det skjer: tegningen avbrytes ved en frist
+  eller når mottakeren går, og plassen gis fra seg når fanen er lukket. En
+  ferdig PDF holdes til den er sendt, avbrutt eller har stått ulest en fast tid.
+- PDF-er og agentenes forhåndsvisninger deler nettleser og en felles
+  minnegrense per instans (`src/render/gate.ts`): hver fane reserverer et målt
+  anslag før den åpnes, køen går i rekkefølge, og den som ikke får plass i
+  tide, får «prøv igjen».
 - Hver eksport har et ressursbudsjett (`SERVER_PDF_LIMITS`): sider,
   bildeareal og filstørrelse sjekkes mot dekkets egne filoppføringer før noe
-  hentes, filstørrelsen igjen mens filene leses, dokumentets størrelse før
-  nettleseren får det, og bildearealet en gang til slik bildene ble dekodet.
+  hentes, filstørrelsen igjen mens filene leses, bildearealet fra hver fil selv
+  før nettleseren får den, dokumentets størrelse før nettleseren får det, og
+  bildearealet en gang til slik bildene ble dekodet. Filene bakes ikke inn i
+  dokumentet: hver fil får én kort adresse og sendes nettleseren én gang, så
+  dokumentet er markupet pluss hver fil én gang, uansett hvor ofte den vises.
   Over en grense gir `PDF_TOO_LARGE`, uansett sidetall. Grensene er satt fra
   målt minne og skal justeres etter måling på Vercel.
 - Ingen PDF med hull: et bilde som mangler, ikke kan dekodes eller er tomt, gir

@@ -9,10 +9,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_API_BASE_PATH, PDF_EXPORT_PATH } from '../../routing'
 import { createPresentation } from '../../domain/presentation'
-import type { DeckPdfOutcome } from '../../export/deckPdf'
+import type { DeckPdfOutcome, DeckPdfRequest } from '../../export/deckPdf'
 import { handleAgentRequest, type AgentApiDeps } from '../agent/handler'
 import {
   MAX_CONCURRENT_EXPORTS,
+  RENDER_DEADLINE_MS,
+  STREAM_IDLE_MS,
   contentDisposition,
   handlePdfExportRequest,
   resetPdfExportConcurrency,
@@ -66,6 +68,7 @@ async function codeOf(response: Response): Promise<string> {
 afterEach(() => {
   resetPdfExportConcurrency()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('PDF-eksporten på serveren', () => {
@@ -148,6 +151,63 @@ describe('PDF-eksporten på serveren', () => {
     const next = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
     expect(next.status).toBe(200)
     await next.arrayBuffer()
+  })
+
+  it('holder plassen så lenge tegningen pågår, og avbryter den ved fristen', async () => {
+    vi.useFakeTimers()
+    let finish: ((outcome: DeckPdfOutcome) => void) | null = null
+    let signal: AbortSignal | undefined
+    const done: DeckPdfOutcome = { ok: true, value: { bytes: PDF_BYTES, pageCount: 1, fontsReady: true, warnings: [], documentBytes: 1 } }
+    const { deps } = setup((request: DeckPdfRequest) => {
+      // Bare den første tegningen henger; den neste er ferdig med en gang.
+      if (finish) return Promise.resolve(done)
+      signal = request.signal
+      return new Promise<DeckPdfOutcome>((resolve) => (finish = resolve))
+    })
+    const exportNow = () => handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    const running = exportNow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signal?.aborted).toBe(false)
+
+    // Lenger enn utskriftens egen grense: ingen klokke slipper inn en ny eksport.
+    await vi.advanceTimersByTimeAsync(200_000)
+    expect((await exportNow()).status).toBe(503)
+
+    // Ved fristen avbrytes tegningen, men plassen holdes til den har stoppet.
+    await vi.advanceTimersByTimeAsync(RENDER_DEADLINE_MS - 200_000)
+    expect(signal?.aborted).toBe(true)
+    expect((await exportNow()).status).toBe(503)
+
+    finish!({ ok: false, error: { code: 'PDF_FAILED', message: 'PDF-eksporten ble avbrutt.' } })
+    expect((await running).status).toBe(502)
+    const next = await exportNow()
+    expect(next.status).toBe(200)
+    await next.body!.cancel()
+  })
+
+  it('slipper filen og plassen når ingen leser svaret', async () => {
+    vi.useFakeTimers()
+    const { deps } = setup()
+    const exportNow = () => handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    const unread = await exportNow()
+    expect(unread.status).toBe(200)
+    await vi.advanceTimersByTimeAsync(STREAM_IDLE_MS - 1)
+    expect((await exportNow()).status).toBe(503)
+
+    await vi.advanceTimersByTimeAsync(1)
+    // Strømmen er avsluttet med en feil: filen holdes ikke lenger.
+    await expect(unread.arrayBuffer()).rejects.toThrow()
+    const next = await exportNow()
+    expect(next.status).toBe(200)
+    expect(new Uint8Array(await next.arrayBuffer())).toEqual(PDF_BYTES)
+  })
+
+  it('sier «prøv igjen» når instansens minne er i bruk av andre tegninger', async () => {
+    const { deps } = setup(async () => ({ ok: false, error: { code: 'PDF_BUSY', message: 'Opptatt.' } }))
+    const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('30')
+    expect(await codeOf(response)).toBe('PDF_BUSY')
   })
 
   it('videresender tegnefeil med sin egen kode, og frigjør plassen', async () => {

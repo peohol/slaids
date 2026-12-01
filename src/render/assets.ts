@@ -26,6 +26,8 @@ import { blobToBytes } from '../persistence/blob'
 import type { StoredAsset } from '../persistence/repository'
 import type { AssetUrlSource } from '../state/assetSource'
 import type { PresentationTheme } from '../domain/types'
+import { probeImageFormat } from '../domain/imageBytes'
+import { readRasterImage } from '../domain/imageFile'
 
 export interface PreviewAssets {
   /** Mounted over the renderer, so a picture resolves on the first render. */
@@ -57,41 +59,78 @@ export function deckAssetIdsFor(pages: readonly DeckPage[], theme: PresentationT
   return [...new Set(pages.flatMap((page) => pageAssetIds(page, theme)))]
 }
 
-/** Filene til sammen er større enn kalleren tillot; se `loadDeckAssets`. */
+/** Filene er til sammen større enn kalleren tillot; se `loadDeckAssetFiles`. */
 export class AssetBudgetExceededError extends Error {
-  readonly bytes: number
+  /** Det som gikk over, så langt lesingen kom. */
+  readonly measure: { assetBytes?: number; imagePixels?: number }
 
-  constructor(bytes: number) {
-    super(`Filene er større enn tillatt (minst ${bytes} byte).`)
+  constructor(measure: AssetBudgetExceededError['measure']) {
+    super('Filene i presentasjonen er større enn tillatt.')
     this.name = 'AssetBudgetExceededError'
-    this.bytes = bytes
+    this.measure = measure
   }
 }
 
+/** Én fil slik den faktisk er, lest og kontrollert. */
+export interface AssetFile {
+  /** Formatet filens egne bytes har, ikke det oppføringen sier. */
+  mimeType: string
+  bytes: Uint8Array
+  /** Dekodet bildeareal, lest fra filen selv. 0 for vektorbilder. */
+  pixels: number
+}
+
+export interface AssetFileBudget {
+  /** Filene til sammen, i bytes. */
+  maxBytes?: number
+  /**
+   * Bildearealet til sammen. Når den er satt, leses størrelsen på hvert
+   * rasterbilde fra filen selv før nettleseren får det, og en fil som ikke kan
+   * leses som et bilde, regnes som manglende.
+   */
+  maxPixels?: number
+}
+
+export interface AssetFiles {
+  files: Map<string, AssetFile>
+  warnings: string[]
+}
+
 /**
- * Filene på flere sider, hver hentet én gang. PDF-eksporten tegner hele dekket
- * i ett dokument, og et bilde som står på ti slides skal ikke leses ti ganger.
+ * Filene på flere sider, hver lest og kontrollert én gang. PDF-eksporten tegner
+ * hele dekket i ett dokument, og et bilde som står på ti slides skal ikke leses
+ * ti ganger.
  *
- * `maxBytes` stopper lesingen så snart filene til sammen er større, også når
- * oppføringene i dekket sa noe annet, før neste fil leses inn.
+ * Budsjettet gjelder filene slik de faktisk er, ikke det dekkets oppføringer
+ * sier: lesingen stopper før neste fil leses inn når bytene er brukt opp, og
+ * før nettleseren får et bilde som er større enn bildearealet tillater.
  */
-export function loadDeckAssets(
+export function loadDeckAssetFiles(
   pages: readonly DeckPage[],
   theme: PresentationTheme,
   reader: PreviewAssetReader,
-  options: { maxBytes?: number } = {},
-): Promise<PreviewAssets> {
-  return loadAssets(deckAssetIdsFor(pages, theme), reader, options.maxBytes)
+  budget: AssetFileBudget = {},
+): Promise<AssetFiles> {
+  return readAssetFiles(deckAssetIdsFor(pages, theme), reader, budget)
 }
 
-async function loadAssets(
+async function loadAssets(ids: Iterable<string>, reader: PreviewAssetReader): Promise<PreviewAssets> {
+  const { files, warnings } = await readAssetFiles(ids, reader)
+  const urls = new Map<string, string>()
+  for (const [id, file] of files) urls.set(id, `data:${file.mimeType};base64,${encodeBase64(file.bytes)}`)
+  return { source: dataUrlAssetSource(urls), warnings }
+}
+
+async function readAssetFiles(
   ids: Iterable<string>,
   reader: PreviewAssetReader,
-  maxBytes = Number.POSITIVE_INFINITY,
-): Promise<PreviewAssets> {
-  const urls = new Map<string, string>()
+  budget: AssetFileBudget = {},
+): Promise<AssetFiles> {
+  const maxBytes = budget.maxBytes ?? Number.POSITIVE_INFINITY
+  const files = new Map<string, AssetFile>()
   const warnings: string[] = []
-  let total = 0
+  let totalBytes = 0
+  let totalPixels = 0
 
   for (const id of ids) {
     let stored: StoredAsset | null
@@ -108,13 +147,48 @@ async function loadAssets(
       warnings.push(`Filen ${id} finnes ikke i lageret, så den vises ikke i previewet.`)
       continue
     }
-    total += stored.blob.size
-    if (total > maxBytes) throw new AssetBudgetExceededError(total)
+    totalBytes += stored.blob.size
+    if (totalBytes > maxBytes) throw new AssetBudgetExceededError({ assetBytes: totalBytes })
     const bytes = await blobToBytes(stored.blob)
-    urls.set(id, `data:${stored.ref.mimeType};base64,${encodeBase64(bytes)}`)
+    const format = probeImageFormat(bytes)
+    let pixels = 0
+    if (budget.maxPixels !== undefined) {
+      const size = format && !format.isVector ? readRasterImage(bytes) : null
+      if (!format || (size && !size.ok)) {
+        warnings.push(`Filen ${id} kunne ikke kontrolleres som et bilde Slaids kan skrive ut.`)
+        continue
+      }
+      if (size?.ok) pixels = size.value.width * size.value.height
+      totalPixels += pixels
+      if (totalPixels > budget.maxPixels) throw new AssetBudgetExceededError({ imagePixels: totalPixels })
+    }
+    files.set(id, { mimeType: format?.mimeType ?? stored.ref.mimeType, bytes, pixels })
   }
 
-  return { source: dataUrlAssetSource(urls), warnings }
+  return { files, warnings }
+}
+
+/**
+ * Filene som egne adresser i dokumentet, i stedet for innbakt i det.
+ *
+ * Et bilde som står på førti slides, ville ellers stått førti ganger i
+ * dokumentet som en `data:`-adresse. Her får hver fil én kort adresse
+ * (`/files/<id>`), og nettleseren henter den én gang fra kartet som følger med
+ * dokumentet (`DocumentFile` i `rasterize.ts`). Dokumentet er da bare markup,
+ * og filene er regnet med før de ble lest.
+ */
+export function servedAssets(files: ReadonlyMap<string, AssetFile>): {
+  source: AssetUrlSource
+  served: Map<string, AssetFile>
+} {
+  const urls = new Map<string, string>()
+  const served = new Map<string, AssetFile>()
+  for (const [id, file] of files) {
+    const path = `/files/${encodeURIComponent(id)}`
+    urls.set(id, path)
+    served.set(path, file)
+  }
+  return { source: dataUrlAssetSource(urls), served }
 }
 
 /**

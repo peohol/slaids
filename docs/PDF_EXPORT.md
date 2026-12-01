@@ -79,15 +79,32 @@ appen  ──POST /api/agent/v1/export/pdf { presentationId }──▶  serverfu
     hentes;
   - høyst 40 MB filer, talt mens filene leses, så en oppføring som oppgir for
     lite, ikke slipper gjennom;
-  - høyst 64 MB dokument (med hvert bilde innbakt der det brukes) før
-    nettleseren får det;
+  - bildearealet på nytt fra hver fil selv (`readRasterImage`, som går gjennom
+    hele filen), før nettleseren får den. En oppføring som oppgir for lite,
+    slipper ikke gjennom, og en fil som ikke kan leses som et bilde (også AVIF,
+    som Slaids ikke kan måle ennå), gir `PDF_ASSET_MISSING`;
+  - høyst 64 MB dokument: markupet pluss hver fil én gang. Filene bakes ikke inn
+    i markupet, men får egne korte adresser (`/files/<id>`) som nettleseren
+    henter fra minnet til serveren. Et bilde på førti sider sendes og dekodes da
+    én gang (målt: 50 bilder og en bakgrunn med samme adresse gir én
+    forespørsel), og dokumentet kan ikke vokse med antall gjentakelser;
   - bildearealet en gang til i nettleseren, slik bildene faktisk ble dekodet.
 
   Én eksport om gangen per serverinstans (`PDF_BUSY` med `Retry-After: 30`).
-  Plassen holdes til PDF-en er sendt eller nedlastingen avbrutt, ikke bare til
-  den er tegnet, og frigjøres uansett etter 120 s. Selve utskriften har en
-  tidsgrense på 180 s. Svaret strømmes, så Vercels grense på 4,5 MB for bufrede
-  svar gjelder ikke.
+  Plassen holdes så lenge arbeidet faktisk pågår, uten noen klokke som slipper
+  den: til tegningen er ferdig, og deretter til PDF-en er sendt eller
+  nedlastingen avbrutt. Tegningen avbrytes etter 240 s eller når mottakeren
+  går; da lukkes nettleserfanen, og plassen frigjøres først når det er gjort.
+  En ferdig PDF som ingen leser på 60 s, slippes, og strømmen avsluttes med en
+  feil. Svaret strømmes, så Vercels grense på 4,5 MB for bufrede svar gjelder
+  ikke.
+- **Felles minne med forhåndsvisningene** (`src/render/gate.ts`). PDF-er og
+  agentenes forhåndsvisninger bruker samme nettleser, og hver fane reserverer
+  et anslag over minnet sitt før den åpnes: en PDF 200 MB pluss 35 MB per
+  million bildepiksler (lest fra filene), et preview 150 MB, til sammen høyst
+  1 500 MB. Den som ikke får plass, venter i kø i rekkefølge (PDF høyst 15 s,
+  preview høyst 30 s) og får deretter «prøv igjen» (`PDF_BUSY`). Den største
+  tillatte PDF-en har plass sammen med ett preview.
 - **Ingen PDF med hull.** Et bilde som mangler i lageret, som ikke kan dekodes,
   eller som er tomt, gir `PDF_ASSET_MISSING`. Det kontrolleres i nettleseren
   både før og etter at bildene krympes (`requireImages`). Forhåndsvisningen
@@ -244,10 +261,9 @@ og matematiske tegn på serveren, og variable fonter innebygd som Type 3.
   eksport. Lenker blir klikkbare lenker i PDF-en der dekket har dem.
 - **Store dekk.** Hele dekket er ett dokument i én nettleserfane. Et dekk med
   mange store bilder går over grensene og får vanlig PDF (se under).
-- **Forhåndsvisningene deler nettleser og minne** med PDF-eksporten. Grensene
-  holder en eksport på om lag 1,25 GB i Chromium, så det er plass til Node og
-  noen forhåndsvisninger samtidig innenfor 2 GB, men det er ikke målt på
-  Vercel.
+- **Forhåndsvisningene deler nettleser og minne** med PDF-eksporten, gjennom
+  en felles grense (se over). Anslagene er målt lokalt, ikke på Vercel, og
+  justeres etter målingene der.
 
 ## Ressursbehov og kostnad på Vercel
 

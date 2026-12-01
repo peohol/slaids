@@ -22,7 +22,14 @@
 import type { Page } from 'puppeteer-core'
 import { PdfContentError } from './rasterize'
 
+/**
+ * Filene dokumentet henter fra egne adresser (`serveDocument` i `chromium.ts`),
+ * med type og størrelse. Et `data:`-bilde sier dette selv.
+ */
+export type ServedImages = Record<string, { mimeType: string; byteLength: number }>
+
 export interface CompactImagesOptions {
+  served?: ServedImages
   /** Enhetspiksler per CSS-piksel. */
   density?: number
   /** JPEG-kvalitet mellom 0 og 1. */
@@ -41,15 +48,18 @@ export const DEFAULT_PDF_JPEG_QUALITY = 0.9
 
 export async function compactImages(page: Page, options: CompactImagesOptions = {}): Promise<CompactedImages> {
   return page.evaluate(
-    async (density: number, quality: number) => {
-      const RASTER = /^data:image\/(png|webp|jpeg|gif|avif);base64,/
-      const LOSSY = /^data:image\/(webp|jpeg|avif);/
+    async (density: number, quality: number, served: ServedImages) => {
+      const typeOf = (source: string) => served[source]?.mimeType ?? /^data:([^;,]+)[;,]/.exec(source)?.[1] ?? ''
+      const bytesOf = (source: string) =>
+        served[source]?.byteLength ?? Math.floor((source.length - source.indexOf(',') - 1) * 0.75)
+      const RASTER = /^image\/(png|webp|jpeg|gif|avif)$/
+      const LOSSY = /^image\/(webp|jpeg|avif)$/
       // Lønner seg ikke å skrive om et JPEG-bilde som er nesten riktig størrelse.
       const JPEG_KEEP_RATIO = 0.5
       const groups = new Map<string, { images: HTMLImageElement[]; scale: number }>()
       for (const image of document.images) {
         const source = image.currentSrc || image.src
-        if (!RASTER.test(source) || image.naturalWidth === 0 || image.naturalHeight === 0) continue
+        if (!RASTER.test(typeOf(source)) || image.naturalWidth === 0 || image.naturalHeight === 0) continue
         const rect = image.getBoundingClientRect()
         const scale =
           rect.width > 0 && rect.height > 0
@@ -67,8 +77,8 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
         const [first] = images
         const width = Math.max(1, Math.round(first.naturalWidth * scale))
         const height = Math.max(1, Math.round(first.naturalHeight * scale))
-        const isJpeg = source.startsWith('data:image/jpeg')
-        const lossy = LOSSY.test(source)
+        const isJpeg = typeOf(source) === 'image/jpeg'
+        const lossy = LOSSY.test(typeOf(source))
         // Tapsfritt i full størrelse, eller JPEG nesten i riktig størrelse: ingenting å vinne.
         if (!lossy && scale === 1) continue
         if (isJpeg && width * height >= first.naturalWidth * first.naturalHeight * JPEG_KEEP_RATIO) continue
@@ -91,11 +101,11 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
         if (!opaque && scale === 1) continue
         const rewritten = lossy && opaque ? canvas.toDataURL('image/jpeg', quality) : canvas.toDataURL('image/png')
         // Et JPEG-bilde går ellers uendret inn; da må det nye være mindre.
-        if (isJpeg && rewritten.length >= source.length) continue
+        if (isJpeg && bytesOf(rewritten) >= bytesOf(source)) continue
 
         result.rewritten += 1
-        result.bytesBefore += source.length
-        result.bytesAfter += rewritten.length
+        result.bytesBefore += bytesOf(source)
+        result.bytesAfter += bytesOf(rewritten)
         await Promise.all(
           images.map((image) => {
             image.removeAttribute('srcset')
@@ -108,6 +118,7 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
     },
     options.density ?? DEFAULT_PDF_IMAGE_DENSITY,
     options.quality ?? DEFAULT_PDF_JPEG_QUALITY,
+    options.served ?? {},
   )
 }
 
@@ -120,15 +131,19 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
  * også etter at `compactImages` har skrevet dem om. Et tomt rasterbilde (null
  * piksler) regnes som feil, som i nettleserens egen PDF-eksport.
  */
-export async function requireImages(page: Page, maxPixels = Number.POSITIVE_INFINITY): Promise<void> {
-  const report = await page.evaluate(async () => {
+export async function requireImages(
+  page: Page,
+  maxPixels = Number.POSITIVE_INFINITY,
+  served: ServedImages = {},
+): Promise<void> {
+  const report = await page.evaluate(async (served: ServedImages) => {
     const broken: string[] = []
     const pixels = new Map<string, number>()
     await Promise.all(
       [...document.images].map(async (image) => {
         const source = image.currentSrc || image.src
         const decoded = image.complete && (await image.decode().then(() => true, () => false))
-        const vector = /^data:image\/svg\+xml[;,]/.test(source)
+        const vector = (served[source]?.mimeType ?? /^data:([^;,]+)[;,]/.exec(source)?.[1]) === 'image/svg+xml'
         if (!source || !decoded || (!vector && (image.naturalWidth === 0 || image.naturalHeight === 0))) {
           broken.push(image.alt || image.closest('[data-zone-id]')?.getAttribute('data-zone-id') || source.slice(0, 40))
           return
@@ -137,7 +152,7 @@ export async function requireImages(page: Page, maxPixels = Number.POSITIVE_INFI
       }),
     )
     return { broken, pixels: [...pixels.values()].reduce((sum, value) => sum + value, 0) }
-  })
+  }, served)
   if (report.broken.length > 0) {
     throw new PdfContentError(
       'PDF_ASSET_MISSING',
