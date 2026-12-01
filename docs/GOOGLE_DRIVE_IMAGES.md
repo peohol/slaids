@@ -456,6 +456,25 @@ Dialogen må vise forhåndsvisningen og la eieren bekrefte. Med API-et kan
 6. En plan for å skru funksjonen av, og en manuell sjekk av kandidaten før
    hver utgivelse.
 
+## Manuell kontroll av Peder (1.12.2026)
+
+Peder prøvde kontrollsiden (`images/kontroll.html`, lagt ut midlertidig i en
+beskyttet forhåndsvisning på Vercel) i Chrome på Windows med et eget, stort
+mobilbilde tatt på høykant. Dette er **reelt verifisert i en vanlig
+nettleser**:
+
+- Delt med «Alle med linken»: bildet ble vist både i vanlig vindu (innlogget)
+  og i inkognito, via lh3 med anonym CORS og `no-referrer`.
+- Bildet sto riktig vei (stående). Det første utkastet av siden viste bare
+  utsnittet i en 16:9-ramme; siden viser nå også hele bildet og retningen.
+- Satt til «Begrenset» og åpnet i inkognito rett etterpå: bildet ble **ikke**
+  vist. lh3 viste altså ikke en fil uten offentlig tilgang i denne prøven.
+
+Ikke kontrollert ennå: «PDF-lik kontroll» for dette bildet (ikke rapportert),
+hvor lenge et bilde vises etter at tilgangen er fjernet når det allerede er
+hentet (nettleserens hurtigbuffer, `max-age=86400`), «Hindre nedlasting»,
+ekte gjennomsiktighet, delingsnøkkel, telefon og Safari.
+
 ## Må kontrolleres av Peder i egen nettleser
 
 Bruk kontrollsiden `prototypes/google-drive/images/kontroll.html`. Den er én
@@ -477,12 +496,13 @@ tydelig. Sjekklisten på siden:
 
 1. Lenke delt med «Alle med linken», åpnet i en privat fane: «Bildet vises» og
    «PDF-lik kontroll» er grønne.
-2. Mobilbilde tatt stående vises riktig vei opp.
+2. ~~Mobilbilde tatt stående vises riktig vei opp.~~ Gjort 1.12.2026 (riktig).
 3. Stort bilde (20+ MP): noter tid og «Hentet»-størrelsen.
 4. PNG med gjennomsiktig bakgrunn: bakgrunnen er fortsatt gjennomsiktig.
 5. Eldre lenke med delingsnøkkel: noter forskjellen mellom «med nøkkel» og
    «uten nøkkel».
-6. Fil delt bare med bestemte personer: skal *ikke* vises.
+6. ~~Fil delt bare med bestemte personer: skal *ikke* vises.~~ Gjort
+   1.12.2026 (ble ikke vist).
 7. Fjern tilgangen, kontroller igjen straks og etter en time.
 8. Filen satt til «Hindre nedlasting»: noter om den vises.
 9. Gjentatt i Safari på iPhone og Mac.
