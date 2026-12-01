@@ -4329,7 +4329,8 @@ Google Drive- eller Vimeo-avklaringen til en del av denne PR-en.
 Etappe 1A er implementert som én sammenhengende YouTube-funksjon.
 
 **Resultat av 1A.0 – valgt løsning: en egen avspillingsvert.** Googles
-API-kode kjører bare i `video-player.html` (`src/video/host.ts`), lastet
+API-kode kjører bare i `video-player.html` (`src/video/host.ts`, startet
+av `src/video/hostEntry.ts`), lastet
 fra en egen origin satt med `VITE_VIDEO_PLAYER_ORIGIN` (i produksjon
 f.eks. `https://video.slaids.no`, samme Vercel-prosjekt og samme bygg).
 Begrunnelsen for ny infrastruktur:
@@ -4363,6 +4364,17 @@ Slik er grensene håndhevet:
   eget foreldervindu. Begge sider validerer hver melding strengt
   (`src/video/protocol.ts`, med de samme id- og tidsreglene som
   domenet).
+- **Verten håndhever isolasjonen selv:** vertssiden bygges og serveres
+  også på appens origin, så den tar bare imot en kanal når den faktisk
+  kjører på den konfigurerte, separate origin, og når foreldervinduet er
+  en app den er bygget for (`playerHostAccepts`). App-originene er
+  `VITE_VIDEO_APP_ORIGINS` (produksjonens står i `.env.production`) pluss
+  Vercels adresser for den samme utrullingen. Ellers lastes ingenting fra
+  Google, selv med en gyldig kanal, og uten konfigurasjon feiler den
+  lukket.
+- **Seerens siste ønske gjelder:** en pause eller skjult fane før
+  spilleren er klar, gjelder også etterpå, og en fane som vises igjen,
+  starter ingenting av seg selv.
 - **Appen på vertens origin:** `main.tsx` nekter å starte appen der,
   så ingen kan logge inn eller lagre noe på den origin-en Googles kode
   kjører på.
@@ -4396,10 +4408,32 @@ Slik er grensene håndhevet:
   autoplay og fullskjerm.
 - **Sluttid håndheves av YouTube, ikke av Slaids.** Seeren kan spole forbi
   den med YouTubes kontroller, og dialogen sier det.
-- **Avspilling i produksjon krever at verten settes opp:** domenet legges
-  til i Vercel-prosjektet og `VITE_VIDEO_PLAYER_ORIGIN` settes for
-  produksjon. Til da viser produksjon plassholder og «Åpne i YouTube».
+- **Avspilling i produksjon:** domenet `video.slaids.no` er lagt til i
+  Vercel-prosjektet og `VITE_VIDEO_PLAYER_ORIGIN` er satt (1.12.2026).
+  Avspilling virker når denne koden er ute i produksjon. En
+  forhåndsvisning kan bare spille av med sin egen vert, fordi
+  produksjonsverten bare godtar produksjonsappen.
 - **Ingen miniatyrbilder:** plassholderen er lokal og nøytral.
+
+**Rettet etter gjennomgang (1.12.2026):**
+
+- Automatisk start velger den første merkede videoen i sidens rekkefølge
+  som faktisk har plass og er mer enn halvt synlig, høyst én per
+  sidebesøk. En video seeren starter selv, bruker opp sidens automatiske
+  start, så ingen annen starter ubedt ved siden av. Teksten ved «Spill av»
+  sier at tillatelsen også gjelder automatisk start når visningen har
+  slike videoer.
+- «Video» i en tom sone endrer ingenting før dialogen er bekreftet: da er
+  det én endring, og avbrutt er ingen.
+- En videosone som er under 200 × 200 CSS-piksler på skjermen, har
+  knappene sine under sliden i full størrelse. Ellers får knapper, tekst
+  og YouTubes egne kontroller skjermstørrelse også i en nedskalert slide,
+  og teksten klippes før knappene.
+- Beskjeder om blokkert avspilling vises i dialogens forhåndsvisning og
+  på den store flaten, der seeren ser dem.
+- Statiske plassholdere (filmstripe, bibliotek, PDF) måler ingenting.
+- Feil 150 forklares uten å skylde på videoeieren, fordi YouTube gir den
+  samme koden når den selv stopper avspillingen.
 
 ### Etappe 2: avklar Google Drive-video og -bilder
 
