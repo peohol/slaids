@@ -1,0 +1,1997 @@
+{
+  "tool": "prototypes/google-drive/images/probeHttp.mjs",
+  "startedAt": "2026-12-01T16:39:02.975Z",
+  "limits": {
+    "allowedHosts": [
+      "drive.google.com",
+      "drive.usercontent.google.com",
+      "lh3.googleusercontent.com",
+      "www.googleapis.com"
+    ],
+    "maxRedirects": 3,
+    "timeoutMs": 20000,
+    "maxBytes": 5242880
+  },
+  "environment": {
+    "node": "v22.23.5",
+    "viaProxy": true,
+    "note": "Skymiljø uten Google-innlogging. Utgående trafikk via en egress-proxy (datasenter-IP), så Google kan svare annerledes enn til en vanlig hjemmeforbindelse."
+  },
+  "results": [
+    {
+      "file": {
+        "key": "jpeg",
+        "label": "Offentlig JPEG",
+        "id": "19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "expect": "image",
+        "source": "https://justin.poehnelt.com/posts/google-drive-embed-images-403/"
+      },
+      "rows": [
+        {
+          "endpoint": "view-page",
+          "documented": true,
+          "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view?usp=sharing",
+          "hosts": [
+            "drive.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "x-frame-options": "SAMEORIGIN",
+            "content-security-policy": "require-trusted-types-for 'script';report-uri https://csp.withgoogle.com/csp/docs-tt",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 84437,
+          "truncated": false,
+          "sha256": "4ad6a946bb29a9d5786887f29b299d7d49f970f62599ee961e82285e27ab3f86",
+          "body": {
+            "format": "html",
+            "title": "drive-embed-blog.jpg - Google Drive"
+          },
+          "ms": 236,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "uc-export-view",
+          "documented": false,
+          "url": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+          "hosts": [
+            "drive.google.com",
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [
+            "303 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:04 GMT",
+            "last-modified": "Tue, 30 Jan 2024 20:20:05 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 875,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "usercontent-view",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:05 GMT",
+            "last-modified": "Tue, 30 Jan 2024 20:20:05 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 1005,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "usercontent-download",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=download",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "attachment; filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:05 GMT",
+            "last-modified": "Tue, 30 Jan 2024 20:20:05 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 759
+        },
+        {
+          "endpoint": "thumbnail-default",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "21340",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 21340,
+          "truncated": false,
+          "sha256": "8c2b32be508c3e3163ec2ef8064d21aceac4397209e7dbc5b3ec306b26cc8c17",
+          "body": {
+            "format": "jpeg",
+            "height": 220,
+            "width": 220,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 425,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "thumbnail-w1000",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1000",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 147,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-plain",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 281,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-w400",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "51477",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 51477,
+          "truncated": false,
+          "sha256": "df99a51245035b8026cfd2ffc3e5b1b2e52162c0e53b30b1a048d1dd261eba80",
+          "body": {
+            "format": "jpeg",
+            "height": 400,
+            "width": 400,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 113,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "lh3-w1600",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 58,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-w4000",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w4000",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 94,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-s0",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=s0",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 111,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "api-media-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom?alt=media",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "content-length": "254",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:07 GMT",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 254,
+          "truncated": false,
+          "sha256": "1e614f7688f2e2e0cdd910e70d5c1ffa1d382cd016489278d8ceb293db48121f",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "The request is missing a valid API key.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 292,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "api-meta-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom?fields=id,name,mimeType,size,imageMediaMetadata(width,height,rotation),thumbnailLink",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 692,
+          "truncated": false,
+          "sha256": "80182e22f8f0111fb523c97ce449b1aa8d7199d0db217e3d138ddc05478d78af",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "Permission denied on the service.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 205,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "usercontent-view+fakekey",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view&resourcekey=<skjult>",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:08 GMT",
+            "last-modified": "Tue, 30 Jan 2024 20:20:05 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 739,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "thumbnail-w1000+fakekey",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1000&resourcekey=<skjult>",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 130,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-w1600+fakekey",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600?resourcekey=<skjult>",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "56177",
+            "content-disposition": "inline;filename=\"drive-embed-blog.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 56177,
+          "truncated": false,
+          "sha256": "73dcd73696c31130fe41c1dd4029b460ba40580913fe30d8217694a972d2d258",
+          "body": {
+            "format": "jpeg",
+            "height": 600,
+            "width": 600,
+            "progressive": true,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 119,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "api-media-nokey+keyheader",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom?alt=media",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "content-length": "254",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:08 GMT",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 254,
+          "truncated": false,
+          "sha256": "1e614f7688f2e2e0cdd910e70d5c1ffa1d382cd016489278d8ceb293db48121f",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "The request is missing a valid API key.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 45,
+          "identicalToOriginal": false
+        }
+      ]
+    },
+    {
+      "file": {
+        "key": "png",
+        "label": "Offentlig PNG",
+        "id": "18onwpszLRsc62P92f7biat6ORbXtL7u4",
+        "expect": "image",
+        "source": "https://dev.to/googleworkspace/embed-images-from-google-drive-in-your-website-11k6"
+      },
+      "rows": [
+        {
+          "endpoint": "view-page",
+          "documented": true,
+          "url": "https://drive.google.com/file/d/18onwpszLRsc62P92f7biat6ORbXtL7u4/view?usp=sharing",
+          "hosts": [
+            "drive.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "x-frame-options": "SAMEORIGIN",
+            "content-security-policy": "require-trusted-types-for 'script';report-uri https://csp.withgoogle.com/csp/docs-tt",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 84563,
+          "truncated": false,
+          "sha256": "a51412b9d51d7785ebc8eff79e17e8667762a03873a23f01b97a0b03b3c5d315",
+          "body": {
+            "format": "html",
+            "title": "600x400.png - Google Drive"
+          },
+          "ms": 181,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "uc-export-view",
+          "documented": false,
+          "url": "https://drive.google.com/uc?export=view&id=18onwpszLRsc62P92f7biat6ORbXtL7u4",
+          "hosts": [
+            "drive.google.com",
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [
+            "303 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:09 GMT",
+            "last-modified": "Thu, 11 Jan 2024 21:23:00 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 867,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "usercontent-view",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&export=view",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:10 GMT",
+            "last-modified": "Thu, 11 Jan 2024 21:23:00 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 1132,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "usercontent-download",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&export=download",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "attachment; filename=\"600x400.png\"",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:11 GMT",
+            "last-modified": "Thu, 11 Jan 2024 21:23:00 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 799
+        },
+        {
+          "endpoint": "thumbnail-default",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=18onwpszLRsc62P92f7biat6ORbXtL7u4",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "3953",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 3953,
+          "truncated": false,
+          "sha256": "8a1c3f396c70fc30d4f9e475aed0f9bf7a91c101d0c775b36f6a635b75cc1583",
+          "body": {
+            "format": "png",
+            "width": 220,
+            "height": 147,
+            "colorType": "RGB",
+            "hasAlphaChannel": false
+          },
+          "ms": 112,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "thumbnail-w1000",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&sz=w1000",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 130,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-plain",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 156,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-w400",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w400",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "7847",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 7847,
+          "truncated": false,
+          "sha256": "f748dc046f7114e3e65fcff482476dfb6b6c298c31b78f8df166a19879cc6cc2",
+          "body": {
+            "format": "png",
+            "width": 400,
+            "height": 267,
+            "colorType": "RGB",
+            "hasAlphaChannel": false
+          },
+          "ms": 175,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "lh3-w1600",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w1600",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 345,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-w4000",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w4000",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 86,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "lh3-s0",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=s0",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/png",
+            "content-length": "11211",
+            "content-disposition": "inline;filename=\"600x400.png\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 11211,
+          "truncated": false,
+          "sha256": "a7c847d682c790a620b938ef8be6063230c50af597b33ff5e2bd0feafd0e3744",
+          "body": {
+            "format": "png",
+            "width": 600,
+            "height": 400,
+            "colorType": "RGBA",
+            "hasAlphaChannel": true
+          },
+          "ms": 145,
+          "identicalToOriginal": true
+        },
+        {
+          "endpoint": "api-media-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/18onwpszLRsc62P92f7biat6ORbXtL7u4?alt=media",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "content-length": "254",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:13 GMT",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 254,
+          "truncated": false,
+          "sha256": "1e614f7688f2e2e0cdd910e70d5c1ffa1d382cd016489278d8ceb293db48121f",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "The request is missing a valid API key.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 262,
+          "identicalToOriginal": false
+        },
+        {
+          "endpoint": "api-meta-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/18onwpszLRsc62P92f7biat6ORbXtL7u4?fields=id,name,mimeType,size,imageMediaMetadata(width,height,rotation),thumbnailLink",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 692,
+          "truncated": false,
+          "sha256": "80182e22f8f0111fb523c97ce449b1aa8d7199d0db217e3d138ddc05478d78af",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "Permission denied on the service.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 232,
+          "identicalToOriginal": false
+        }
+      ]
+    },
+    {
+      "file": {
+        "key": "video",
+        "label": "Offentlig video (ikke et bilde)",
+        "id": "1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+        "expect": "not-image",
+        "source": "Testfil fra arbeidsstrøm A (video)"
+      },
+      "rows": [
+        {
+          "endpoint": "view-page",
+          "documented": true,
+          "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view?usp=sharing",
+          "hosts": [
+            "drive.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "x-frame-options": "SAMEORIGIN",
+            "content-security-policy": "require-trusted-types-for 'script';report-uri https://csp.withgoogle.com/csp/docs-tt",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 84655,
+          "truncated": false,
+          "sha256": "d8bd6a91043dac03cfe4dfab62c2609d08ce67213fc155e3cb91ab633e2644bd",
+          "body": {
+            "format": "html",
+            "title": "How-to-Use-Dartlist.mp4 - Google Drive"
+          },
+          "ms": 219
+        },
+        {
+          "endpoint": "uc-export-view",
+          "documented": false,
+          "url": "https://drive.google.com/uc?export=view&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "hosts": [
+            "drive.google.com",
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [
+            "303 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "video/mp4",
+            "content-length": "3255004",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:14 GMT",
+            "last-modified": "Fri, 03 Apr 2020 17:28:19 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 3255004,
+          "truncated": false,
+          "sha256": "b4551feb737cd1b8d66c17c21d32df9418675ee154dd0f81f3396bec2a5cc92e",
+          "body": {
+            "format": "iso-bmff (mp42)"
+          },
+          "ms": 986
+        },
+        {
+          "endpoint": "usercontent-view",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=view",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "video/mp4",
+            "content-length": "3255004",
+            "content-disposition": "inline",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:15 GMT",
+            "last-modified": "Fri, 03 Apr 2020 17:28:19 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 3255004,
+          "truncated": false,
+          "sha256": "b4551feb737cd1b8d66c17c21d32df9418675ee154dd0f81f3396bec2a5cc92e",
+          "body": {
+            "format": "iso-bmff (mp42)"
+          },
+          "ms": 892
+        },
+        {
+          "endpoint": "usercontent-download",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=download",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "video/mp4",
+            "content-length": "3255004",
+            "content-disposition": "attachment; filename=\"How-to-Use-Dartlist.mp4\"",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:16 GMT",
+            "last-modified": "Fri, 03 Apr 2020 17:28:19 GMT",
+            "access-control-allow-origin": "*",
+            "cross-origin-resource-policy": "same-site",
+            "cross-origin-embedder-policy": "require-corp",
+            "content-security-policy": "sandbox, default-src 'none', frame-ancestors 'none'"
+          },
+          "byteLength": 3255004,
+          "truncated": false,
+          "sha256": "b4551feb737cd1b8d66c17c21d32df9418675ee154dd0f81f3396bec2a5cc92e",
+          "body": {
+            "format": "iso-bmff (mp42)"
+          },
+          "ms": 836
+        },
+        {
+          "endpoint": "thumbnail-default",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "9029",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 9029,
+          "truncated": false,
+          "sha256": "6966f3d1be8f45a17d808f8b72db1fcaa232e86dc082d9842a9a3fc1fca6ff2d",
+          "body": {
+            "format": "jpeg",
+            "height": 124,
+            "width": 220,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 153
+        },
+        {
+          "endpoint": "thumbnail-w1000",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&sz=w1000",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "237332",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 237332,
+          "truncated": false,
+          "sha256": "1826871289a9958250ab2b4842dc9f0caad0ab94de853489b477b134ca66b5a3",
+          "body": {
+            "format": "jpeg",
+            "height": 720,
+            "width": 1280,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 155
+        },
+        {
+          "endpoint": "lh3-plain",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "237332",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 237332,
+          "truncated": false,
+          "sha256": "1826871289a9958250ab2b4842dc9f0caad0ab94de853489b477b134ca66b5a3",
+          "body": {
+            "format": "jpeg",
+            "height": 720,
+            "width": 1280,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 116
+        },
+        {
+          "endpoint": "lh3-w400",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w400",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "19763",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 19763,
+          "truncated": false,
+          "sha256": "3bdfd43c1cce896cfdd5366a225fc91481901a49290573014c1f3d11add35643",
+          "body": {
+            "format": "jpeg",
+            "height": 225,
+            "width": 400,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 149
+        },
+        {
+          "endpoint": "lh3-w1600",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w1600",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "237332",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 237332,
+          "truncated": false,
+          "sha256": "1826871289a9958250ab2b4842dc9f0caad0ab94de853489b477b134ca66b5a3",
+          "body": {
+            "format": "jpeg",
+            "height": 720,
+            "width": 1280,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 114
+        },
+        {
+          "endpoint": "lh3-w4000",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w4000",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "237332",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 237332,
+          "truncated": false,
+          "sha256": "1826871289a9958250ab2b4842dc9f0caad0ab94de853489b477b134ca66b5a3",
+          "body": {
+            "format": "jpeg",
+            "height": 720,
+            "width": 1280,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 125
+        },
+        {
+          "endpoint": "lh3-s0",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=s0",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 200,
+          "headers": {
+            "content-type": "image/jpeg",
+            "content-length": "237332",
+            "content-disposition": "inline;filename=\"How-to-Use-Dartlist.jpg\"",
+            "cache-control": "private, max-age=86400, no-transform",
+            "expires": "Fri, 01 Jan 1990 00:00:00 GMT",
+            "etag": "\"v1\"",
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "Content-Length"
+          },
+          "byteLength": 237332,
+          "truncated": false,
+          "sha256": "1826871289a9958250ab2b4842dc9f0caad0ab94de853489b477b134ca66b5a3",
+          "body": {
+            "format": "jpeg",
+            "height": 720,
+            "width": 1280,
+            "progressive": false,
+            "orientation": null,
+            "hasExif": false,
+            "hasIcc": false
+          },
+          "ms": 124
+        },
+        {
+          "endpoint": "api-media-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu?alt=media",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "content-length": "254",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:17 GMT",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 254,
+          "truncated": false,
+          "sha256": "1e614f7688f2e2e0cdd910e70d5c1ffa1d382cd016489278d8ceb293db48121f",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "The request is missing a valid API key.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 312
+        },
+        {
+          "endpoint": "api-meta-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu?fields=id,name,mimeType,size,imageMediaMetadata(width,height,rotation),thumbnailLink",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 692,
+          "truncated": false,
+          "sha256": "80182e22f8f0111fb523c97ce449b1aa8d7199d0db217e3d138ddc05478d78af",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "Permission denied on the service.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 255
+        }
+      ]
+    },
+    {
+      "file": {
+        "key": "missing",
+        "label": "Gyldig form, finnes ikke",
+        "id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+        "expect": "missing",
+        "source": "Oppdiktet id med Drives format (33 URL-sikre tegn)"
+      },
+      "rows": [
+        {
+          "endpoint": "view-page",
+          "documented": true,
+          "url": "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing",
+          "hosts": [
+            "drive.google.com"
+          ],
+          "redirects": [],
+          "status": 404,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "content-security-policy": "require-trusted-types-for 'script';report-uri https://csp.withgoogle.com/csp/docs-tt",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 8058,
+          "truncated": false,
+          "sha256": "8682708cffb05c78e3ef929457ea205278308749c4c6722fc773fab42ee70358",
+          "body": {
+            "format": "html",
+            "title": null
+          },
+          "ms": 32
+        },
+        {
+          "endpoint": "uc-export-view",
+          "documented": false,
+          "url": "https://drive.google.com/uc?export=view&id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+          "hosts": [
+            "drive.google.com",
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [
+            "303 drive.google.com"
+          ],
+          "status": 404,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "content-length": "1652",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "content-security-policy": "require-trusted-types-for 'script';report-uri /_/DriveUntrustedContentHttp/cspreport, script-src 'report-sample' 'nonce-3Gqfx9xSIgIJwEhGNQqshw' 'unsafe-inline';",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 1652,
+          "truncated": false,
+          "sha256": "f92498965b930cfda626b5482d2b922b8d909d06c91094762da6cd039f870bff",
+          "body": {
+            "format": "html",
+            "title": "Error 404 (Not Found)!!1"
+          },
+          "ms": 78
+        },
+        {
+          "endpoint": "usercontent-view",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&export=view",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 404,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "content-length": "1652",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "content-security-policy": "script-src 'report-sample' 'nonce-eo1Cx4oozjNiA6Pj2SMtxA' 'unsafe-inline';object-src 'none';base-uri 'self';report-uri /_/DriveUntrustedContentHttp/cspreport;wo",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 1652,
+          "truncated": false,
+          "sha256": "5694a626f314f4c8d8661cb23d490a02d630b9e1b9deb8f3f1dc8345a2324969",
+          "body": {
+            "format": "html",
+            "title": "Error 404 (Not Found)!!1"
+          },
+          "ms": 100
+        },
+        {
+          "endpoint": "usercontent-download",
+          "documented": false,
+          "url": "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&export=download",
+          "hosts": [
+            "drive.usercontent.google.com"
+          ],
+          "redirects": [],
+          "status": 404,
+          "headers": {
+            "content-type": "text/html; charset=utf-8",
+            "content-length": "1652",
+            "cache-control": "no-cache, no-store, max-age=0, must-revalidate",
+            "expires": "Mon, 01 Jan 1990 00:00:00 GMT",
+            "content-security-policy": "require-trusted-types-for 'script';report-uri /_/DriveUntrustedContentHttp/cspreport, script-src 'report-sample' 'nonce-gjYHi97HTSBxOppzCqaV3Q' 'unsafe-inline';",
+            "set-cookie": [
+              "NID"
+            ]
+          },
+          "byteLength": 1652,
+          "truncated": false,
+          "sha256": "bdbb4d01ff6dee534818421bdb9994bda9b3c2c96c2d12bb561a547e640e913c",
+          "body": {
+            "format": "html",
+            "title": "Error 404 (Not Found)!!1"
+          },
+          "ms": 65
+        },
+        {
+          "endpoint": "thumbnail-default",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 103
+        },
+        {
+          "endpoint": "thumbnail-w1000",
+          "documented": false,
+          "url": "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&sz=w1000",
+          "hosts": [
+            "drive.google.com",
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [
+            "302 drive.google.com"
+          ],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 82
+        },
+        {
+          "endpoint": "lh3-plain",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 68
+        },
+        {
+          "endpoint": "lh3-w400",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w400",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 80
+        },
+        {
+          "endpoint": "lh3-w1600",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w1600",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 66
+        },
+        {
+          "endpoint": "lh3-w4000",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w4000",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 77
+        },
+        {
+          "endpoint": "lh3-s0",
+          "documented": false,
+          "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=s0",
+          "hosts": [
+            "lh3.googleusercontent.com"
+          ],
+          "redirects": [],
+          "status": 500,
+          "headers": {
+            "content-type": "text/html; charset=UTF-8",
+            "content-length": "1730"
+          },
+          "byteLength": 1730,
+          "truncated": false,
+          "sha256": "629a12f389be4cd7db84de4fae339f9d4a11651f7c30ad83ccc4e18c7ffab645",
+          "body": {
+            "format": "html",
+            "title": "Error 500 (Server Error)!!1"
+          },
+          "ms": 62
+        },
+        {
+          "endpoint": "api-media-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/1AbCdEfGhIjKlMnOpQrStUvWxYz012345?alt=media",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "content-length": "254",
+            "cache-control": "private, max-age=0",
+            "expires": "Tue, 01 Dec 2026 16:39:18 GMT",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 254,
+          "truncated": false,
+          "sha256": "1e614f7688f2e2e0cdd910e70d5c1ffa1d382cd016489278d8ceb293db48121f",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "The request is missing a valid API key.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 66
+        },
+        {
+          "endpoint": "api-meta-nokey",
+          "documented": true,
+          "url": "https://www.googleapis.com/drive/v3/files/1AbCdEfGhIjKlMnOpQrStUvWxYz012345?fields=id,name,mimeType,size,imageMediaMetadata(width,height,rotation),thumbnailLink",
+          "hosts": [
+            "www.googleapis.com"
+          ],
+          "redirects": [],
+          "status": 403,
+          "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "x-frame-options": "SAMEORIGIN"
+          },
+          "byteLength": 692,
+          "truncated": false,
+          "sha256": "80182e22f8f0111fb523c97ce449b1aa8d7199d0db217e3d138ddc05478d78af",
+          "body": {
+            "format": "json",
+            "error": {
+              "code": 403,
+              "message": "Permission denied on the service.",
+              "reason": "forbidden"
+            },
+            "keys": [
+              "error"
+            ]
+          },
+          "ms": 23
+        }
+      ]
+    }
+  ],
+  "fetchMetadata": {
+    "ingen Sec-Fetch (som serverhenting/curl)": {
+      "uc-export-view": {
+        "chain": [
+          "303 drive.google.com",
+          "200 drive.usercontent.google.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "usercontent-view": {
+        "chain": [
+          "200 drive.usercontent.google.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "thumbnail-w1000": {
+        "chain": [
+          "302 drive.google.com",
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "lh3-w1600": {
+        "chain": [
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      }
+    },
+    "nettleser: <img> fra annen nettside": {
+      "uc-export-view": {
+        "chain": [
+          "403 drive.google.com"
+        ],
+        "status": 403,
+        "contentType": "text/html; charset=utf-8"
+      },
+      "usercontent-view": {
+        "chain": [
+          "403 drive.usercontent.google.com"
+        ],
+        "status": 403,
+        "contentType": "text/html; charset=utf-8"
+      },
+      "thumbnail-w1000": {
+        "chain": [
+          "302 drive.google.com",
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "lh3-w1600": {
+        "chain": [
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      }
+    },
+    "nettleser: fetch/crossorigin fra annen nettside": {
+      "uc-export-view": {
+        "chain": [
+          "403 drive.google.com"
+        ],
+        "status": 403,
+        "contentType": "text/html; charset=utf-8"
+      },
+      "usercontent-view": {
+        "chain": [
+          "403 drive.usercontent.google.com"
+        ],
+        "status": 403,
+        "contentType": "text/html; charset=utf-8"
+      },
+      "thumbnail-w1000": {
+        "chain": [
+          "302 drive.google.com",
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "lh3-w1600": {
+        "chain": [
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      }
+    },
+    "nettleser: samme nettsted (google.com)": {
+      "uc-export-view": {
+        "chain": [
+          "303 drive.google.com",
+          "200 drive.usercontent.google.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "usercontent-view": {
+        "chain": [
+          "200 drive.usercontent.google.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "thumbnail-w1000": {
+        "chain": [
+          "302 drive.google.com",
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "lh3-w1600": {
+        "chain": [
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      }
+    },
+    "nettleser: åpnet direkte i fanen": {
+      "uc-export-view": {
+        "chain": [
+          "303 drive.google.com",
+          "200 drive.usercontent.google.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "usercontent-view": {
+        "chain": [
+          "200 drive.usercontent.google.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "thumbnail-w1000": {
+        "chain": [
+          "302 drive.google.com",
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      },
+      "lh3-w1600": {
+        "chain": [
+          "200 lh3.googleusercontent.com (ACAO)"
+        ],
+        "status": 200,
+        "contentType": "image/jpeg"
+      }
+    }
+  },
+  "burst": {
+    "requests": 48,
+    "concurrency": 4,
+    "statuses": {
+      "200": 48
+    },
+    "totalMs": 1246
+  }
+}

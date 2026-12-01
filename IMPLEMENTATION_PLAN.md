@@ -3824,11 +3824,15 @@ piksler er borte for godt.
 
 ## 26.1\. Eksterne medier: video og bilder fra Google Drive
 
-> **Status:** YouTube (etappe 1A) er levert og praktisk bekreftet av Peder
-> etter sammenslåing (1.12.2026). Vimeo (etappe 1B) er implementert, se
-> «Etappe 1B» nedenfor.
-> Google Drive er en avklaringsoppgave før det velges teknisk løsning. Denne
-> delen beskriver mål, grenser og akseptansekriterier, ikke en ferdig Drive-kontrakt.
+> **Status:** YouTube (etappe 1A, PR #177) og Vimeo (etappe 1B, PR #178) er
+> implementert, slått sammen og praktisk bekreftet av Peder på slaids.no
+> (1.12.2026). Google Drive er foreløpig avklart i etappe 2, med
+> beslutningsporter før produksjon (se «Etappe 2 – resultat» nedenfor og
+> `docs/GOOGLE_DRIVE_VIDEO.md` og `docs/GOOGLE_DRIVE_IMAGES.md`):
+> begrenset Drive-video er lovende, mens løsningen for Drive-bilder er åpen.
+> Produksjonsløsningen er ennå ikke bygget.
+> Denne delen beskriver mål, grenser og akseptansekriterier, ikke en ferdig
+> Drive-kontrakt.
 
 ### Mål og avgrensning
 
@@ -4627,10 +4631,13 @@ og [spillerens informasjonskapsler](https://help.vimeo.com/hc/en-us/articles/260
   delingslenken aldri sendt (`e2e/video-share-auth.spec.ts`); Vimeo på telefon
   (`e2e/video-compact.spec.ts`) og i PDF (`e2e/pdf-export.spec.ts`). Alle
   eksisterende YouTube-tester er kjørt på nytt.
-- **Reell Vimeo-avspilling er ikke verifisert** fra skymiljøet, av samme grunn
-  som for YouTube. Første ekte kontroll gjøres av Peder på slaids.no etter
-  sammenslåing: en offentlig og en unotert video, start/slutt, lyd av,
-  fullskjerm, sidebytte og telefon.
+- **Oppdatert 1.12.2026: Vimeo-avspilling er praktisk bekreftet.** Etter at
+  PR #178 var slått sammen og ute i produksjon, testet Peder avspilling på
+  slaids.no i sin egen nettleser og bekreftet at Vimeo-integrasjonen virker.
+  Punktet under beskriver situasjonen før sammenslåingen.
+- **Reell Vimeo-avspilling var ikke verifisert før sammenslåing** fra
+  skymiljøet, av samme grunn som for YouTube. Første ekte kontroll ble derfor
+  gjort av Peder på slaids.no etter sammenslåing.
 
 **Etter utrulling – Slaids Dev-appen i ChatGPT:** ingen nye verktøy, navn,
 scopes eller ny tilkobling. Beskrivelsene av videoverktøyene og `link` er
@@ -4677,6 +4684,132 @@ produksjonsimplementeringen. Dersom Drive-video og Drive-bilder krever
 forskjellige løsninger, velges de uavhengig. En fungerende prototype for
 én medietype skal ikke tolkes som bevis for den andre. Ikke blokker
 YouTube/Vimeo på dette arbeidet.
+
+#### Etappe 2 – resultat (1.12.2026)
+
+Etappe 2 er avsluttet som en **dokumentert, foreløpig avklaring med
+eksplisitte beslutningsporter**, ikke som en godkjent produktløsning. De
+fullstendige rapportene, med testtabeller, kilder og vilkår, står i
+[`docs/GOOGLE_DRIVE_VIDEO.md`](docs/GOOGLE_DRIVE_VIDEO.md) og
+[`docs/GOOGLE_DRIVE_IMAGES.md`](docs/GOOGLE_DRIVE_IMAGES.md). Prototypene,
+måleskriptene og de lagrede (sladdede) resultatene ligger under
+`prototypes/google-drive/` (felles lenketolking i `shared/`, ellers `video/` og
+`images/`). De er ikke produktkode og brukes ikke av appen.
+
+**Hvordan det er testet.** «Reelt verifisert» betyr her: kjørt i Chromium i
+skymiljøet med en ren profil som ikke er logget inn hos Google, mot offentlige
+Drive-filer som andre har delt på nettet, fra lokale testsider med
+Slaids-lignende origin og `no-referrer` som på /s-sidene, med tredjeparts
+informasjonskapsler blokkert der det står. «Simulert» betyr Chromiums
+telefonemulering eller en tro gjengivelse av appens PDF-vei utenfor appen.
+Safari, Firefox, ekte telefoner, innloggede seere, filer som krever
+`resourcekey`, filer med begrenset tilgang, fjernet tilgang, «Hindre
+nedlasting», store filer og Drive API med nøkkel er **ikke** testet; det som
+står om dem, er antakelser fra Googles dokumentasjon og hjelpesider.
+
+**Kontrollsider for vanlig nettleser.** `prototypes/google-drive/video/kontroll.html`
+og `prototypes/google-drive/images/kontroll.html` er selvstendige, statiske
+sider uten byggesteg eller eksterne skript. Man limer inn en Drive-lenke,
+lenken valideres med de samme reglene som prototypene (testet mot den felles
+tolkingen), og siden viser resultatet og en kort sjekkliste. De er laget for en
+senere, godkjent testutrulling og er **ikke** publisert nå. Måleskriptene tar
+også en egen lenke uten kodeendring og skriver aldri ekte delingsnøkler eller
+sesjonsparametre til innsjekkede resultater.
+
+##### Video – kan avgjøres nå: en begrenset Drive-leverandør er lovende
+
+Anbefalt oppsett: Drives egen spiller (`/file/d/ID/preview`) i en ramme direkte
+i appen, med `sandbox="allow-scripts allow-same-origin"`, `allow="fullscreen"`
+og `referrerpolicy="no-referrer"`.
+
+- Reelt verifisert **samlet i dette oppsettet**, på en /s-lignende side med
+  `no-referrer` og blokkerte tredjeparts informasjonskapsler: spilleren laster
+  og spiller etter ett klikk uten Google-innlogging; pause, spill, +10 s,
+  lyd av/på og fullskjerm er faktisk prøvd og virker; ingen avsender og intet
+  delingstoken når Google; ingen informasjonskapsler lagres; når rammen
+  fjernes, stopper lyd og trafikk; ny innsetting starter fra plakatbildet.
+  Øvrige kontroller (tidslinje, −10 s, volum, teksting, hastighet,
+  innstillinger) var bare synlige, ikke prøvd.
+- Minste tillatelser (reelt verifisert): `allow="fullscreen"` alene er nok;
+  uten den mister man bare fullskjerm. Uten `allow-popups` virker alt unntatt
+  Drives «Pop-out»-knapp, som Slaids' egen «Åpne i Google Drive» erstatter.
+  Bare `allow-scripts` (uten `allow-same-origin`) spiller ikke.
+- Drive har ingen dokumentert spiller-API. Slaids kan ikke styre start, slutt,
+  automatisk start eller lyd, og får ingen hendelser eller feilmeldinger; disse
+  valgene skal ikke vises for Drive. En fil som ikke finnes, gir Googles egen
+  feilside i rammen, og appen kan ikke oppdage det; status er «ukjent».
+- Drives indre spiller var 320 × 300 CSS-piksler i den prøvde versjonen.
+  Mindre rammer (en liten sone, telefon på høykant) spiller, men klipper
+  kontrollene. Det er en observasjon, ikke en garanti; små soner bør bruke
+  «Spill av større».
+- Selve videofilen kan ikke spilles i et eget `<video>`-element (Google svarer
+  403 på forespørsler nettleseren merker som fra et annet nettsted). Ingen
+  strømmeproxy og ingen serverhenting av `/preview`.
+- Personvern: allerede innlasting av rammen kontakter rundt ti Google-verter,
+  og det finnes ingen personvernforbedret modus. Samtykke for «Google Drive»
+  før første kontakt, som for YouTube og Vimeo.
+- Gjenbruk: referanseunionen og leverandørreglene, dialogen, plassholderen,
+  samtykke per leverandør, statisk visning/PDF-plassholder og agent-API-et.
+  Den isolerte avspillingsverten trengs ikke, fordi ingen Google-kode kjører i
+  appens dokument (dagens CSP i `video-player.html` ville dessuten blokkert
+  Drive).
+- **Gjenstående akseptanse før produksjon:** Safari på iPhone og Mac, Firefox,
+  ekte telefon, egen fil med begrenset tilgang og med `resourcekey`, stor fil
+  og innlogget seer – med `video/kontroll.html` i en godkjent testutrulling.
+
+##### Bilder – valget av produksjonsløsning er åpent
+
+To reelle kandidater, ingen er valgt:
+
+- **lh3** (`lh3.googleusercontent.com/d/ID=wBREDDE`): reelt verifisert at den
+  virker i de prøvde tilfellene uten nøkkel – vanlig `<img>`, anonym CORS med
+  `no-referrer`, lesbart lerret, og bildet kommer korrekt med gjennom en tro
+  gjengivelse av appens PDF-vei (kontrollert mot forventede piksler, med
+  negative kontroller som skal feile og feiler). Men adressen er
+  **udokumentert**, og tilgang, ekte `resourcekey`, fjernet tilgang, «Hindre
+  nedlasting», ekte gjennomsiktighet, EXIF og store bilder er ikke avklart.
+  Den er derfor ikke vurdert som robust nok ennå. En manglende fil gir et
+  svar uten CORS-hode, så nettleseren kan ikke skille «finnes ikke» fra
+  «ingen tilgang» eller nettfeil; slikt vises som «ukjent», aldri «mangler».
+- **Drive API med begrenset API-nøkkel**: dokumentert av Google for anonym
+  tilgang til filer delt med «Alle med lenken»
+  ([Create access credentials](https://developers.google.com/workspace/guides/create-credentials),
+  kontrollert 1.12.2026), mens referansen for `files.get` bare lister
+  OAuth-scopes. Reell, **uprøvd** kandidat. Anbefalt neste steg er en
+  avgrenset test med et eget godkjent Google Cloud-prosjekt og en nøkkel
+  begrenset til Drive API: metadata, `alt=media`, `X-Goog-Drive-Resource-Keys`,
+  CORS også ved feil, og forholdet mellom nettstedsbegrensning og
+  `no-referrer`. Ingen nøkkel er opprettet eller lagt i repoet.
+
+`uc?export=view`, `drive.usercontent.google.com` og `drive.google.com/thumbnail`
+er forkastet (403 fra andre nettsteder, eller manglende CORS som ødelegger
+PDF-eksporten). Serverhenting for å gå rundt tilgangs- eller
+nedlastingsbegrensninger eller 403 anbefales ikke; eventuell serverhenting
+krever en egen beslutning.
+
+Uavhengig av kandidat kan dette avgjøres nå: bare `provider`, `fileId`,
+eventuell `resourceKey` og målt bredde, høyde og filtype lagres, aldri en
+Google-adresse eller bytes; adressen bygges på ett sted fra en validert
+referanse; ønsket bildebredde regnes med den eksisterende geometrien i
+`src/domain/imageOptimization.ts` (`requiredSize`, både for sone og PDF, med
+en dokumentert øvre grense), og miniatyrer og scene kan trenge forskjellige
+adresser; lagrede mål er autoritative, og blir Drive-filen byttet med et
+annet aspekt, får **eieren** en advarsel og bekrefter selv – Slaids skriver
+aldri nye dokumentmetadata fordi en seer åpner et dekk.
+
+**Beslutningsporter for bilder** (se rapporten for detaljer): 1) Peder velger
+kandidat etter port 2 og 3; 2) manuell kontroll av lh3 med `images/kontroll.html`
+og egne filer (Safari/Firefox, ekte `resourcekey`, fil delt bare med bestemte
+personer, fjernet tilgang, «Hindre nedlasting», byttet fil, stort mobilbilde,
+ekte gjennomsiktighet) – viser lh3 en begrenset fil eller ignorerer «Hindre
+nedlasting», kan den ikke brukes; 3) avgrenset test av Drive API med nøkkel;
+4) produktvilkår (brukeren informeres om ekstern henting, synlig lenke og at
+funksjonen kan slutte å virke; dekk må tåle at funksjonen slås av); 5)
+eventuell serverhenting som egen beslutning.
+
+**Kostnad og kvoter.** `/preview` og lh3 har ingen nøkkel, kvote eller trafikk
+gjennom Slaids; Google kan midlertidig sperre populære filer. Drive API er
+gratis innenfor kvoter, med endrede vilkår fra 1.4.2027 (se rapportene).
 
 ### Etappe 3: Google Drive i produksjon
 

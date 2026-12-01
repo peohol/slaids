@@ -1,0 +1,2662 @@
+{
+  "tool": "prototypes/google-drive/images/probeBrowser.mjs",
+  "startedAt": "2026-12-01T16:37:44.937Z",
+  "origin": "http://127.0.0.1:38373",
+  "environment": {
+    "chromium": "158.0.8127.36",
+    "headless": true,
+    "profile": "ren, midlertidig profil uten Google-innlogging",
+    "proxy": true,
+    "note": "Skymiljø, datasenter-IP via egress-proxy. Siden serveres fra http://127.0.0.1 (annen opprinnelse enn Google)."
+  },
+  "matrix": {
+    "jpeg": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 7,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 396,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 5,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 56177,
+          "credentials": "omit",
+          "ms": 415
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 3,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 105,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 51477,
+          "credentials": "omit",
+          "ms": 80
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 29
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 28
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 51,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 6,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 51
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 36
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 35
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 51
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 36
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 218
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 214
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 205
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 214
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 108
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 132068,
+          "credentials": "omit",
+          "ms": 230
+        }
+      }
+    ],
+    "jpeg + falsk nøkkel": [
+      {
+        "name": "lh3-w1600 (med nøkkel)",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600?resourcekey=<skjult>",
+        "keyed": true,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 7,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 98,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 8,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 56177,
+          "credentials": "omit",
+          "ms": 92
+        }
+      },
+      {
+        "name": "lh3-w400 (med nøkkel)",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400?resourcekey=<skjult>",
+        "keyed": true,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 3,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 91,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 51477,
+          "credentials": "omit",
+          "ms": 109
+        }
+      },
+      {
+        "name": "thumbnail-w1600 (med nøkkel)",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600&resourcekey=<skjult>",
+        "keyed": true,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 25
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 34
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 34,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 4,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 27
+        }
+      },
+      {
+        "name": "usercontent-view (med nøkkel)",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view&resourcekey=<skjult>",
+        "keyed": true,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 35
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 34
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 40
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 36
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 35
+        }
+      },
+      {
+        "name": "lh3-w1600 (uten nøkkel)",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "keyed": false,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 5,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 107,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 5,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 56177,
+          "credentials": "omit",
+          "ms": 74
+        }
+      },
+      {
+        "name": "lh3-w400 (uten nøkkel)",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "keyed": false,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 6,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 125,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 51477,
+          "credentials": "omit",
+          "ms": 105
+        }
+      },
+      {
+        "name": "thumbnail-w1600 (uten nøkkel)",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "keyed": false,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 28
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 23
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 36,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 4,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 27
+        }
+      },
+      {
+        "name": "usercontent-view (uten nøkkel)",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "keyed": false,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 36
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 31
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 39
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 39
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 36
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 125
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 112
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 128
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 116
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 132248,
+          "credentials": "omit",
+          "ms": 263
+        }
+      }
+    ],
+    "png": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 2,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 99,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 1,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/png",
+          "mimeType": "image/png",
+          "byteLength": 11211,
+          "credentials": "omit",
+          "ms": 77
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 2,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 2,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 89,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/png",
+          "mimeType": "image/png",
+          "byteLength": 7847,
+          "credentials": "omit",
+          "ms": 83
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 33
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 26
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 50,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 1,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 37
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 55
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 32
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 41
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 36
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 34
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/18onwpszLRsc62P92f7biat6ORbXtL7u4/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 189
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 88
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 183
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 116
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 132123,
+          "credentials": "omit",
+          "ms": 168
+        }
+      }
+    ],
+    "video": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 7,
+            "width": 1280,
+            "height": 720,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 1280,
+            "height": 720,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 98,
+            "width": 1280,
+            "height": 720,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 6,
+            "width": 1280,
+            "height": 720,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 237332,
+          "credentials": "omit",
+          "ms": 131
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 2,
+            "width": 400,
+            "height": 225,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 400,
+            "height": 225,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 144,
+            "width": 400,
+            "height": 225,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 1,
+            "width": 400,
+            "height": 225,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 19763,
+          "credentials": "omit",
+          "ms": 175
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 25
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 30
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 44,
+            "width": 1280,
+            "height": 720,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 6,
+            "width": 1280,
+            "height": 720,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 36
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 38
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 39
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 72
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 54
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 38
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 246
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 252
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 243
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 97
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 131997,
+          "credentials": "omit",
+          "ms": 217
+        }
+      }
+    ],
+    "missing": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 208
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 59
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 88
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 64
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 88
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 60
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 62
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 64
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 76
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 82
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 26
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 25
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 119
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 96
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 37
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 46
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 33
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 38
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 36
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 33
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 38
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 29
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 43
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 39
+          }
+        },
+        "fetch": {
+          "category": "not-found",
+          "status": 404,
+          "contentType": "text/html; charset=utf-8",
+          "credentials": "omit",
+          "ms": 32
+        }
+      }
+    ]
+  },
+  "matrixNoReferrerPage": {
+    "jpeg": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 7,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 111,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 5,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 56177,
+          "credentials": "omit",
+          "ms": 80
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 2,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 79,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 51477,
+          "credentials": "omit",
+          "ms": 86
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 30
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 35
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 31,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 6,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 31
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 55
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 35
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 52
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 42
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 33
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 184
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 119
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 102
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 117
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 131925,
+          "credentials": "omit",
+          "ms": 229
+        }
+      }
+    ]
+  },
+  "thirdPartyCookies": {
+    "method": "Chromium-profilinnstilling profile.cookie_controls_mode = 1",
+    "normal": {
+      "cookieWritable": true,
+      "hasStorageAccess": true,
+      "googleCookiesInJar": [
+        "drive.google.com:slaids_probe"
+      ]
+    },
+    "blocked": {
+      "cookieWritable": false,
+      "hasStorageAccess": false,
+      "googleCookiesInJar": []
+    }
+  },
+  "csp": {
+    "bare lh3": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com; connect-src 'self' https://lh3.googleusercontent.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": true,
+          "fetch": true,
+          "violations": []
+        },
+        "thumbnail-w1600": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            }
+          ]
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            }
+          ]
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            }
+          ]
+        }
+      }
+    },
+    "lh3 + drive": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com https://drive.google.com; connect-src 'self' https://lh3.googleusercontent.com https://drive.google.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": true,
+          "fetch": true,
+          "violations": []
+        },
+        "thumbnail-w1600": {
+          "img": true,
+          "fetch": false,
+          "violations": []
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            }
+          ]
+        }
+      }
+    },
+    "lh3 + drive + usercontent": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com https://drive.google.com https://drive.usercontent.google.com; connect-src 'self' https://lh3.googleusercontent.com https://drive.google.com https://drive.usercontent.google.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": true,
+          "fetch": true,
+          "violations": []
+        },
+        "thumbnail-w1600": {
+          "img": true,
+          "fetch": false,
+          "violations": []
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        }
+      }
+    },
+    "bare usercontent": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://drive.usercontent.google.com; connect-src 'self' https://drive.usercontent.google.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600"
+            }
+          ]
+        },
+        "thumbnail-w1600": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            }
+          ]
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            }
+          ]
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        }
+      }
+    }
+  },
+  "alpha": {
+    "usercontent-view (original)": {
+      "state": "load-error"
+    },
+    "lh3-w1600": {
+      "state": "decoded",
+      "width": 600,
+      "height": 400,
+      "transparentShare": 0
+    },
+    "lh3-w400": {
+      "state": "decoded",
+      "width": 400,
+      "height": 267,
+      "transparentShare": 0
+    }
+  },
+  "cache": {
+    "firstView": {
+      "lh3-w1600 (scene)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 0
+      },
+      "lh3-w400 (filmstripe)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 0
+      },
+      "usercontent-view": {
+        "imgElements": 10,
+        "networkResponses": 0,
+        "statuses": [],
+        "fromDiskCache": 0
+      }
+    },
+    "afterReload": {
+      "lh3-w1600 (scene)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 0
+      },
+      "lh3-w400 (filmstripe)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 0
+      },
+      "usercontent-view": {
+        "imgElements": 10,
+        "networkResponses": 0,
+        "statuses": [],
+        "fromDiskCache": 0
+      }
+    }
+  },
+  "raster": {
+    "app: JPEG + PNG fra lh3": {
+      "kind": "positive",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "JPEG",
+          "fetch": {
+            "category": "ok",
+            "status": 200,
+            "contentType": "image/jpeg",
+            "mimeType": "image/jpeg",
+            "byteLength": 56177,
+            "credentials": "omit",
+            "ms": 5
+          },
+          "decode": "decoded",
+          "verdict": "match",
+          "difference": 0,
+          "distinctness": 91.5167824074074
+        },
+        {
+          "label": "PNG",
+          "fetch": {
+            "category": "ok",
+            "status": 200,
+            "contentType": "image/png",
+            "mimeType": "image/png",
+            "byteLength": 11211,
+            "credentials": "omit",
+            "ms": 2
+          },
+          "decode": "decoded",
+          "verdict": "match",
+          "difference": 0,
+          "distinctness": 88.59780092592592
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 936754,
+        "embedsCanvasImage": true
+      }
+    },
+    "direkte src: JPEG + PNG fra lh3": {
+      "kind": "positive",
+      "passed": true,
+      "mode": "direct",
+      "panels": [
+        {
+          "label": "JPEG",
+          "fetch": null,
+          "decode": "decoded",
+          "verdict": "match",
+          "difference": 0,
+          "distinctness": 91.5167824074074
+        },
+        {
+          "label": "PNG",
+          "fetch": null,
+          "decode": "decoded",
+          "verdict": "match",
+          "difference": 0,
+          "distinctness": 88.59780092592592
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 936754,
+        "embedsCanvasImage": true
+      }
+    },
+    "negativ: tom ramme der JPEG ventes": {
+      "kind": "negative",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "tom ramme",
+          "fetch": null,
+          "decode": "no-image",
+          "verdict": "mismatch",
+          "difference": 91.5167824074074,
+          "distinctness": 91.5167824074074
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 11579,
+        "embedsCanvasImage": true
+      }
+    },
+    "negativ: ukjent id der JPEG ventes": {
+      "kind": "negative",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "ukjent id",
+          "fetch": {
+            "category": "network-unknown",
+            "detail": "Failed to fetch",
+            "credentials": "omit",
+            "ms": 80
+          },
+          "decode": "no-image",
+          "verdict": "mismatch",
+          "difference": 127.68344907407408,
+          "distinctness": 91.5167824074074
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 58790,
+        "embedsCanvasImage": true
+      }
+    },
+    "negativ: PNG der JPEG ventes": {
+      "kind": "negative",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "feil bilde",
+          "fetch": {
+            "category": "ok",
+            "status": 200,
+            "contentType": "image/png",
+            "mimeType": "image/png",
+            "byteLength": 11211,
+            "credentials": "omit",
+            "ms": 3
+          },
+          "decode": "decoded",
+          "verdict": "mismatch",
+          "difference": 107.48090277777777,
+          "distinctness": 91.5167824074074
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 42730,
+        "embedsCanvasImage": true
+      }
+    },
+    "negativ: JPEG med feil utsnitt": {
+      "kind": "negative",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "feil utsnitt",
+          "fetch": {
+            "category": "ok",
+            "status": 200,
+            "contentType": "image/jpeg",
+            "mimeType": "image/jpeg",
+            "byteLength": 56177,
+            "credentials": "omit",
+            "ms": 5
+          },
+          "decode": "decoded",
+          "verdict": "mismatch",
+          "difference": 117.56076388888889,
+          "distinctness": 46.14293981481482
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 451978,
+        "embedsCanvasImage": true
+      }
+    },
+    "app: usercontent (ventet feil)": {
+      "kind": "failing",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "usercontent",
+          "fetch": {
+            "category": "network-unknown",
+            "detail": "Failed to fetch",
+            "credentials": "omit",
+            "ms": 34
+          },
+          "decode": "no-image",
+          "verdict": "mismatch",
+          "difference": 127.68344907407408,
+          "distinctness": 91.5167824074074
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 58790,
+        "embedsCanvasImage": true
+      }
+    },
+    "direkte src: thumbnail (ventet feil)": {
+      "kind": "failing",
+      "passed": true,
+      "mode": "direct",
+      "panels": [
+        {
+          "label": "thumbnail",
+          "fetch": null,
+          "decode": "decoded",
+          "verdict": "not-rendered"
+        }
+      ],
+      "error": "html-to-image: et bilde lastet ikke (error)"
+    },
+    "direkte src: uc-export-view (ventet feil)": {
+      "kind": "failing",
+      "passed": true,
+      "mode": "direct",
+      "panels": [
+        {
+          "label": "uc",
+          "fetch": null,
+          "decode": "load-error",
+          "verdict": "not-rendered"
+        }
+      ],
+      "error": "html-to-image: et bilde lastet ikke (error)"
+    }
+  },
+  "kontroll": {
+    "jpeg + falsk nøkkel": {
+      "reference": "Fil-id 19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom. Delingsnøkkel: ja (vises ikke).",
+      "cards": [
+        {
+          "title": "Med delingsnøkkel",
+          "rows": {
+            "Adresse": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600?resourcekey=<skjult>",
+            "Informasjonskapsler": "Sendes ikke anonym CORS, no-referrer",
+            "Visning": "Bildet vises (dekodet) 600 × 600 px, 113 ms",
+            "Lerret": "Kan leses tilbake (CORS-rent)",
+            "Henting": "Hentet image/jpeg, 55 kB",
+            "PDF-lik kontroll": "Riktig innhold i resultatet avvik 0.0",
+            "Negativ kontroll": "Tom ramme ble ikke godtatt avvik 99.7"
+          }
+        },
+        {
+          "title": "Uten delingsnøkkel",
+          "rows": {
+            "Adresse": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+            "Informasjonskapsler": "Sendes ikke anonym CORS, no-referrer",
+            "Visning": "Bildet vises (dekodet) 600 × 600 px, 67 ms",
+            "Lerret": "Kan leses tilbake (CORS-rent)",
+            "Henting": "Hentet image/jpeg, 55 kB",
+            "PDF-lik kontroll": "Riktig innhold i resultatet avvik 0.0",
+            "Negativ kontroll": "Tom ramme ble ikke godtatt avvik 99.7"
+          }
+        }
+      ]
+    },
+    "png": {
+      "reference": "Fil-id 18onwpszLRsc62P92f7biat6ORbXtL7u4. Delingsnøkkel: nei.",
+      "cards": [
+        {
+          "title": "Lenken (ingen delingsnøkkel)",
+          "rows": {
+            "Adresse": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w1600",
+            "Informasjonskapsler": "Sendes ikke anonym CORS, no-referrer",
+            "Visning": "Bildet vises (dekodet) 600 × 400 px, 20 ms",
+            "Lerret": "Kan leses tilbake (CORS-rent)",
+            "Henting": "Hentet image/png, 11 kB",
+            "PDF-lik kontroll": "Riktig innhold i resultatet avvik 0.0",
+            "Negativ kontroll": "Tom ramme ble ikke godtatt avvik 88.2"
+          }
+        }
+      ]
+    },
+    "video": {
+      "reference": "Fil-id 1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu. Delingsnøkkel: nei.",
+      "cards": [
+        {
+          "title": "Lenken (ingen delingsnøkkel)",
+          "rows": {
+            "Adresse": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w1600",
+            "Informasjonskapsler": "Sendes ikke anonym CORS, no-referrer",
+            "Visning": "Bildet vises (dekodet) 1280 × 720 px, 150 ms",
+            "Lerret": "Kan leses tilbake (CORS-rent)",
+            "Henting": "Hentet image/jpeg, 232 kB",
+            "PDF-lik kontroll": "Riktig innhold i resultatet avvik 0.0",
+            "Negativ kontroll": "Tom ramme ble ikke godtatt avvik 113.9"
+          }
+        }
+      ]
+    },
+    "missing": {
+      "reference": "Fil-id 1AbCdEfGhIjKlMnOpQrStUvWxYz012345. Delingsnøkkel: nei.",
+      "cards": [
+        {
+          "title": "Lenken (ingen delingsnøkkel)",
+          "rows": {
+            "Adresse": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w1600",
+            "Informasjonskapsler": "Sendes ikke anonym CORS, no-referrer",
+            "Visning": "Lastet ikke",
+            "Henting": "Kunne ikke lese svaret (ukjent årsak: manglende fil, manglende tilgang eller nettverk)",
+            "PDF-lik kontroll": "Ikke kjørt krever at både visning og henting virker"
+          }
+        }
+      ]
+    }
+  },
+  "matrixThirdPartyCookiesBlocked": {
+    "jpeg": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 7,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 299,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 4,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 56177,
+          "credentials": "omit",
+          "ms": 328
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 3,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 109,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 3,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 51477,
+          "credentials": "omit",
+          "ms": 94
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 29
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 27
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 245,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 6,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 85
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 42
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 41
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 262
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 36
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 301
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 145
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 209
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 309
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 189
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 131787,
+          "credentials": "omit",
+          "ms": 336
+        }
+      }
+    ],
+    "png": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 4,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 71,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/png",
+          "mimeType": "image/png",
+          "byteLength": 11211,
+          "credentials": "omit",
+          "ms": 82
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 2,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 75,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 1,
+            "width": 400,
+            "height": 267,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/png",
+          "mimeType": "image/png",
+          "byteLength": 7847,
+          "credentials": "omit",
+          "ms": 105
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 26
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 27
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 36,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 1,
+            "width": 600,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 33
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 78
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 46
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 42
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 34
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 38
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/18onwpszLRsc62P92f7biat6ORbXtL7u4/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 115
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 127
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 103
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 192
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 131995,
+          "credentials": "omit",
+          "ms": 168
+        }
+      }
+    ]
+  },
+  "rasterThirdPartyCookiesBlocked": {
+    "app: JPEG + PNG fra lh3": {
+      "kind": "positive",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "JPEG",
+          "fetch": {
+            "category": "ok",
+            "status": 200,
+            "contentType": "image/jpeg",
+            "mimeType": "image/jpeg",
+            "byteLength": 56177,
+            "credentials": "omit",
+            "ms": 97
+          },
+          "decode": "decoded",
+          "verdict": "match",
+          "difference": 0,
+          "distinctness": 91.5167824074074
+        },
+        {
+          "label": "PNG",
+          "fetch": {
+            "category": "ok",
+            "status": 200,
+            "contentType": "image/png",
+            "mimeType": "image/png",
+            "byteLength": 11211,
+            "credentials": "omit",
+            "ms": 75
+          },
+          "decode": "decoded",
+          "verdict": "match",
+          "difference": 0,
+          "distinctness": 88.59780092592592
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 936754,
+        "embedsCanvasImage": true
+      }
+    },
+    "negativ: tom ramme der JPEG ventes": {
+      "kind": "negative",
+      "passed": true,
+      "mode": "app",
+      "panels": [
+        {
+          "label": "tom ramme",
+          "fetch": null,
+          "decode": "no-image",
+          "verdict": "mismatch",
+          "difference": 91.5167824074074,
+          "distinctness": 91.5167824074074
+        }
+      ],
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "outputDecoded": true,
+      "pdf": {
+        "bytes": 11579,
+        "embedsCanvasImage": true
+      }
+    }
+  },
+  "matrixMobileEmulation": {
+    "jpeg": [
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 7,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 1,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 126,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 5,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 56177,
+          "credentials": "omit",
+          "ms": 128
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 4,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "anonym CORS": {
+            "state": "decoded",
+            "sendsCookies": false,
+            "ms": 0,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": true
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 114,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 2,
+            "width": 400,
+            "height": 400,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "ok",
+          "status": 200,
+          "contentType": "image/jpeg",
+          "mimeType": "image/jpeg",
+          "byteLength": 51477,
+          "credentials": "omit",
+          "ms": 368
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 32
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 45
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 244,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          },
+          "vanlig <img>": {
+            "state": "decoded",
+            "sendsCookies": true,
+            "ms": 5,
+            "width": 600,
+            "height": 600,
+            "canvasReadable": false
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 211
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 46
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 41
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 260
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 40
+          }
+        },
+        "fetch": {
+          "category": "network-unknown",
+          "detail": "Failed to fetch",
+          "credentials": "omit",
+          "ms": 360
+        }
+      },
+      {
+        "name": "delingslenken (/view) som bilde",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view",
+        "keyed": null,
+        "img": {
+          "anonym CORS + no-referrer (standard)": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 127
+          },
+          "anonym CORS": {
+            "state": "load-error",
+            "sendsCookies": false,
+            "ms": 212
+          },
+          "vanlig <img> + no-referrer": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 159
+          },
+          "vanlig <img>": {
+            "state": "load-error",
+            "sendsCookies": true,
+            "ms": 109
+          }
+        },
+        "fetch": {
+          "category": "not-image",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "byteLength": 132027,
+          "credentials": "omit",
+          "ms": 217
+        }
+      }
+    ]
+  }
+}

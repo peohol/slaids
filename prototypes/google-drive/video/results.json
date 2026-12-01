@@ -1,0 +1,2721 @@
+{
+  "generatedAt": "2026-12-01T16:41:58.907Z",
+  "environment": {
+    "browser": "Chromium 158.0.8127.36 (Playwright, headless, ren profil uten Google-innlogging)",
+    "node": "v22.23.5",
+    "network": "Skymiljø (datasenter) via utgående proxy"
+  },
+  "testFile": {
+    "id": "1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+    "note": "Offentlig mp4 (3,25 MB) som tilhører noen andre"
+  },
+  "hostCsp": {
+    "dagens": "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; img-src 'none'; connect-src https://vimeo.com; base-uri 'none'; form-action 'none'",
+    "drive": "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com; style-src 'self' 'unsafe-inline'; img-src 'none'; connect-src https://vimeo.com; base-uri 'none'; form-action 'none'"
+  },
+  "codecs": {
+    "video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"": "probably",
+    "video/webm; codecs=\"vp9, opus\"": "probably",
+    "video/mp4; codecs=\"hvc1\"": ""
+  },
+  "autoplayPolicy": {
+    "audioWithoutGesture": "avvist: NotAllowedError"
+  },
+  "recommended": {
+    "frame": {
+      "sb": "scripts-same-origin",
+      "allow": "fullscreen"
+    },
+    "desktop": {
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 18,
+        "fonts.googleapis.com": 1,
+        "ogads-pa.clients6.google.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 4,
+        "fonts.gstatic.com": 3,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 2622,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.204869,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 5,
+        "jnn-pa.googleapis.com": 1,
+        "video.google.com": 2,
+        "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+        "drive.google.com": 1,
+        "play.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 6
+      },
+      "geometry": {
+        "driveFrame": [
+          800,
+          450
+        ],
+        "innerPlayer": [
+          800,
+          450
+        ],
+        "clipped": false
+      },
+      "screenshotPlaying": "/mnt/project-files/google-drive/video/02-anbefalt-ramme-med-kontroller.png",
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra play.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 11
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": "allow-scripts allow-same-origin",
+            "allow": "fullscreen",
+            "allowfullscreen": false,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 11
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1956
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": [],
+      "screenshotBefore": "/mnt/project-files/google-drive/video/01-anbefalt-ramme-for-avspilling.png",
+      "thirdPartyCookieControl": {
+        "thirdPartyCookieStored": false
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "controls": {
+        "visibleLabels": [
+          "Play keyboard shortcut k",
+          "Seek slider",
+          "Pause keyboard shortcut k",
+          "Rewind 10 seconds (j)",
+          "Fast forward 10 seconds (l)",
+          "Volume",
+          "Mute (m)",
+          "Subtitles/Closed captions (c)",
+          "1x",
+          "Settings",
+          "Full screen (f)",
+          "Pop-out",
+          "Close side sheet",
+          "Search transcript"
+        ],
+        "forward10": {
+          "label": "Spol 10 s frem",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 5.608536,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 16.750197,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          }
+        },
+        "seekSlider75": {
+          "label": "Klikk på 75 % av tidslinjen",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 17.182614,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 19.673107,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          }
+        },
+        "mute": {
+          "label": "Lyd av",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 20.136904,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 21.421899,
+            "paused": false,
+            "muted": true,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          }
+        },
+        "unmute": {
+          "label": "Lyd på",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 21.875328,
+            "paused": false,
+            "muted": true,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 23.063425,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          }
+        },
+        "pause": {
+          "label": "Pause",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 23.520584,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 23.554057,
+            "paused": true,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          }
+        },
+        "play": {
+          "label": "Spill av igjen",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 23.554057,
+            "paused": true,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 24.764202,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          }
+        },
+        "fullscreen": {
+          "label": "Fullskjerm",
+          "clicked": true,
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 25.202313,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 26.428384,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "driveFrameFullscreen": "DIV",
+          "appFullscreenElement": "IFRAME"
+        },
+        "popOut": {
+          "clicked": true,
+          "opened": false
+        }
+      },
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": false
+      },
+      "lifecycle": {
+        "hiddenTab": {
+          "visibilityState": "visible",
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 28.046664,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "after": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 32.055498,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "keptPlaying": true,
+          "valid": false
+        },
+        "unmount": {
+          "before": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 32.074121,
+            "paused": false,
+            "muted": false,
+            "duration": 88.58412698412698,
+            "ended": false,
+            "readyState": 4
+          },
+          "framesLeft": [],
+          "videoAfter": null,
+          "requestsAfterUnmount": {}
+        },
+        "remount": {
+          "previewLoaded": true,
+          "video": {
+            "frameHost": "youtube.googleapis.com",
+            "t": 0,
+            "paused": true,
+            "muted": false,
+            "duration": null,
+            "ended": false,
+            "readyState": 0
+          },
+          "note": "Ny ramme: Drive viser forhåndsbildet igjen og starter ikke av seg selv; posisjonen er glemt."
+        }
+      }
+    },
+    "missingFile": {
+      "previewLoaded": true,
+      "previewText": "Sorry, unable to open the file at this time.\n\nPlease check the address and try again.\n\nGet stuff done with Google Drive\n\nApps in Google Drive make it easy to create, store and share online documents, ",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV/preview",
+        "host": "drive.google.com",
+        "status": 400,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 1,
+        "fonts.googleapis.com": 1,
+        "www.gstatic.com": 1
+      },
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)"
+      ],
+      "storedCookies": [],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV/preview",
+          "at": 13
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": "allow-scripts allow-same-origin",
+            "allow": "fullscreen",
+            "allowfullscreen": false,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 13
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV/preview",
+          "at": 717
+        }
+      ],
+      "failedRequests": [],
+      "consoleErrors": [],
+      "screenshotBefore": "/mnt/project-files/google-drive/video/03-anbefalt-fil-finnes-ikke.png",
+      "thirdPartyCookieControl": {
+        "thirdPartyCookieStored": false
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      }
+    },
+    "smallZone": {
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 18,
+        "fonts.googleapis.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 3,
+        "fonts.gstatic.com": 3,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "ogads-pa.clients6.google.com": 1,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 2106,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.077405,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 5,
+        "jnn-pa.googleapis.com": 1,
+        "play.google.com": 2,
+        "rr3---sn-qja5mc-5w.c.drive.google.com": 1,
+        "drive.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 1,
+        "video.google.com": 2
+      },
+      "geometry": {
+        "driveFrame": [
+          240,
+          135
+        ],
+        "innerPlayer": [
+          320,
+          300
+        ],
+        "clipped": true
+      },
+      "screenshotPlaying": "/mnt/project-files/google-drive/video/07-anbefalt-liten-sone-240x135.png",
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra play.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 13
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": "allow-scripts allow-same-origin",
+            "allow": "fullscreen",
+            "allowfullscreen": false,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 13
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1718
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": [],
+      "thirdPartyCookieControl": {
+        "thirdPartyCookieStored": false
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      }
+    },
+    "pixel7Portrait": {
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 18,
+        "fonts.googleapis.com": 1,
+        "ogads-pa.clients6.google.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 3,
+        "fonts.gstatic.com": 3,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 2128,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.12997,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 5,
+        "jnn-pa.googleapis.com": 1,
+        "play.google.com": 2,
+        "video.google.com": 2,
+        "rr5---sn-qja5m5-5b.c.drive.google.com": 2,
+        "drive.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 6
+      },
+      "geometry": {
+        "driveFrame": [
+          412,
+          232
+        ],
+        "innerPlayer": [
+          412,
+          300
+        ],
+        "clipped": true
+      },
+      "screenshotPlaying": "/mnt/project-files/google-drive/video/04-anbefalt-pixel7-staende.png",
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra play.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 13
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": "allow-scripts allow-same-origin",
+            "allow": "fullscreen",
+            "allowfullscreen": false,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 13
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1726
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": [],
+      "thirdPartyCookieControl": {
+        "thirdPartyCookieStored": false
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      }
+    },
+    "pixel7Landscape": {
+      "previewLoaded": true,
+      "previewText": "Play (k)",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 15,
+        "fonts.googleapis.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 3,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "fonts.gstatic.com": 3,
+        "ogads-pa.clients6.google.com": 1,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 1614,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.016018,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 4,
+        "jnn-pa.googleapis.com": 1,
+        "play.google.com": 2,
+        "www.gstatic.com": 3,
+        "video.google.com": 2,
+        "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+        "drive.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 6
+      },
+      "geometry": {
+        "driveFrame": [
+          732,
+          412
+        ],
+        "innerPlayer": [
+          732,
+          412
+        ],
+        "clipped": false
+      },
+      "screenshotPlaying": "/mnt/project-files/google-drive/video/05-anbefalt-pixel7-liggende.png",
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra play.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 26
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": "allow-scripts allow-same-origin",
+            "allow": "fullscreen",
+            "allowfullscreen": false,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 26
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1462
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": [],
+      "thirdPartyCookieControl": {
+        "thirdPartyCookieStored": false
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      }
+    }
+  },
+  "permissions": {
+    "videoverten (sandkasse og allow som i dag)": {
+      "frame": {
+        "sb": "video-host",
+        "allow": "full"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox",
+        "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+        "allowfullscreen": true,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": true
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": true,
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "title": "How-to-Use-Dartlist.mp4 - Google Drive",
+        "textStart": "How-to-Use-Dartlist.mp4\nFile\nView\nHelp\nMore\nSign in\nDownload\nDetails\nChapters\nChapters\nTranscript\nTranscript\nHide file h"
+      },
+      "consoleErrors": []
+    },
+    "uten autoplay": {
+      "frame": {
+        "sb": "video-host",
+        "allow": "no-autoplay"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox",
+        "allow": "encrypted-media; picture-in-picture; fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": true
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": true,
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "title": "How-to-Use-Dartlist.mp4 - Google Drive",
+        "textStart": "How-to-Use-Dartlist.mp4\nFile\nView\nHelp\nMore\nSign in\nDownload\nDetails\nChapters\nChapters\nTranscript\nTranscript\nHide file h"
+      },
+      "consoleErrors": []
+    },
+    "allow bare fullscreen": {
+      "frame": {
+        "sb": "video-host",
+        "allow": "fullscreen"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": true
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": true,
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "title": "How-to-Use-Dartlist.mp4 - Google Drive",
+        "textStart": "How-to-Use-Dartlist.mp4\nFile\nView\nHelp\nMore\nSign in\nDownload\nDetails\nChapters\nChapters\nTranscript\nTranscript\nHide file h"
+      },
+      "consoleErrors": []
+    },
+    "ingen allow": {
+      "frame": {
+        "sb": "video-host",
+        "allow": "none"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox",
+        "allow": "",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": false,
+        "popOutOpened": true
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": true,
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "title": "How-to-Use-Dartlist.mp4 - Google Drive",
+        "textStart": "How-to-Use-Dartlist.mp4\nFile\nView\nHelp\nMore\nSign in\nDownload\nDetails\nChapters\nChapters\nTranscript\nTranscript\nHide file h"
+      },
+      "consoleErrors": []
+    },
+    "popup, men ikke ut av sandkassen": {
+      "frame": {
+        "sb": "popups-no-escape",
+        "allow": "fullscreen"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": true
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": true,
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "title": "How-to-Use-Dartlist.mp4 - Google Drive",
+        "textStart": "How-to-Use-Dartlist.mp4\nFile\nView\nHelp\nMore\nSign in\nDownload\nDetails\nChapters\nChapters\nTranscript\nTranscript\nHide file h"
+      },
+      "consoleErrors": []
+    },
+    "uten popup (scripts, same-origin, presentation)": {
+      "frame": {
+        "sb": "no-popups",
+        "allow": "fullscreen"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin allow-presentation",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": false
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": false
+      },
+      "consoleErrors": []
+    },
+    "bare scripts og same-origin": {
+      "frame": {
+        "sb": "scripts-same-origin",
+        "allow": "fullscreen"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": true,
+      "previewText": "Play (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "playing": true,
+      "clicksNeeded": 1,
+      "worked": {
+        "pause": true,
+        "play": true,
+        "forward10": true,
+        "mute": true,
+        "unmute": true,
+        "fullscreen": true,
+        "popOutOpened": false
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": false
+      },
+      "consoleErrors": []
+    },
+    "bare scripts (opak origin)": {
+      "frame": {
+        "sb": "scripts-only",
+        "allow": "fullscreen"
+      },
+      "frameAttributes": {
+        "sandbox": "allow-scripts",
+        "allow": "fullscreen",
+        "allowfullscreen": false,
+        "referrerpolicy": "no-referrer"
+      },
+      "previewLoaded": false,
+      "previewText": null,
+      "playing": false,
+      "clicksNeeded": null,
+      "worked": null,
+      "popOut": null,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameSite",
+        "Access to XMLHttpRequest at 'https://ogads-pa.clients6.google.com/$rpc/google.internal.onegoogle.asyncdata.v1.AsyncDataService/GetAsyncData' from origin 'null' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: The value of the 'Access-Control-Allow-Cre"
+      ]
+    }
+  },
+  "controlPage": {
+    "fil (file://)": {
+      "previewLoaded": true,
+      "playing": true,
+      "status": "Lenken er gyldig. Rammen lastes nå fra drive.google.com. Slaids kan ikke se om filen faktisk finnes.",
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "referrerpolicy": "no-referrer"
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      }
+    },
+    "server med no-referrer": {
+      "previewLoaded": true,
+      "playing": true,
+      "status": "Lenken er gyldig. Rammen lastes nå fra drive.google.com. Slaids kan ikke se om filen faktisk finnes.",
+      "frameAttributes": {
+        "sandbox": "allow-scripts allow-same-origin",
+        "allow": "fullscreen",
+        "referrerpolicy": "no-referrer"
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "afterRemove": {
+        "framesLeft": 0
+      },
+      "screenshot": "/mnt/project-files/google-drive/video/06-kontrollside.png"
+    }
+  },
+  "placeholderOnly": {
+    "externalHosts": {}
+  },
+  "previewNoReferrer": {
+    "previewLoaded": true,
+    "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": null
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 15,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 6,
+      "play.google.com": 3,
+      "fonts.gstatic.com": 3,
+      "apis.google.com": 3,
+      "ssl.gstatic.com": 1,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 1
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 2129,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.092895,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "www.gstatic.com": 3,
+      "youtube.googleapis.com": 5,
+      "jnn-pa.googleapis.com": 1,
+      "play.google.com": 2,
+      "video.google.com": 2,
+      "rr5---sn-qja5m5-5b.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        800,
+        450
+      ],
+      "innerPlayer": [
+        800,
+        450
+      ],
+      "clipped": false
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 20
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": null,
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 20
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 1632
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…&l=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": [],
+    "controls": {
+      "visibleLabels": [
+        "Play keyboard shortcut k",
+        "Seek slider",
+        "Pause keyboard shortcut k",
+        "Rewind 10 seconds (j)",
+        "Fast forward 10 seconds (l)",
+        "Volume",
+        "Mute (m)",
+        "Subtitles/Closed captions (c)",
+        "1x",
+        "Settings",
+        "Full screen (f)",
+        "Pop-out",
+        "Close side sheet",
+        "Search transcript"
+      ],
+      "forward10": {
+        "label": "Spol 10 s frem",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 1.98245,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 13.098996,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        }
+      },
+      "seekSlider75": {
+        "label": "Klikk på 75 % av tidslinjen",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 13.532887,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 16.058318,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        }
+      },
+      "mute": {
+        "label": "Lyd av",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 16.500146,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 17.770033,
+          "paused": false,
+          "muted": true,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        }
+      },
+      "unmute": {
+        "label": "Lyd på",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 18.200068,
+          "paused": false,
+          "muted": true,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 19.382534,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        }
+      },
+      "pause": {
+        "label": "Pause",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 19.812547,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 19.830042,
+          "paused": true,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        }
+      },
+      "play": {
+        "label": "Spill av igjen",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 19.830042,
+          "paused": true,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 21.042232,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        }
+      },
+      "fullscreen": {
+        "label": "Fullskjerm",
+        "clicked": true,
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 21.473958,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 22.693524,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "driveFrameFullscreen": "DIV",
+        "appFullscreenElement": "IFRAME"
+      },
+      "popOut": {
+        "clicked": true,
+        "opened": true,
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view",
+        "title": "How-to-Use-Dartlist.mp4 - Google Drive",
+        "textStart": "How-to-Use-Dartlist.mp4\nFile\nView\nHelp\nMore\nSign in\nDownload\nDetails\nChapters\nChapters\nTranscript\nTranscript\nHide file h"
+      }
+    },
+    "lifecycle": {
+      "hiddenTab": {
+        "visibilityState": "visible",
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 24.344297,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "after": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 28.35451,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "keptPlaying": true,
+        "valid": false
+      },
+      "unmount": {
+        "before": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 28.378236,
+          "paused": false,
+          "muted": false,
+          "duration": 88.58412698412698,
+          "ended": false,
+          "readyState": 4
+        },
+        "framesLeft": [],
+        "videoAfter": null,
+        "requestsAfterUnmount": {}
+      },
+      "remount": {
+        "previewLoaded": true,
+        "video": {
+          "frameHost": "youtube.googleapis.com",
+          "t": 0,
+          "paused": true,
+          "muted": false,
+          "duration": null,
+          "ended": false,
+          "readyState": 0
+        },
+        "note": "Ny ramme: Drive viser forhåndsbildet igjen og starter ikke av seg selv; posisjonen er glemt."
+      }
+    }
+  },
+  "previewStrictOriginWhenCrossOrigin": {
+    "previewLoaded": true,
+    "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": "http://127.0.0.1:4810/"
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 16,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 6,
+      "play.google.com": 3,
+      "apis.google.com": 3,
+      "ssl.gstatic.com": 1,
+      "fonts.gstatic.com": 3,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 1
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 2089,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.091099,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "youtube.googleapis.com": 5,
+      "jnn-pa.googleapis.com": 1,
+      "play.google.com": 2,
+      "video.google.com": 2,
+      "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        800,
+        450
+      ],
+      "innerPlayer": [
+        800,
+        450
+      ],
+      "clipped": false
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 20
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": null,
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "strict-origin-when-cross-origin"
+        },
+        "at": 20
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 1671
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": []
+  },
+  "previewSandboxed": {
+    "previewLoaded": true,
+    "previewText": "Play (k)\nPlay (k)",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": null
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 18,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 6,
+      "play.google.com": 3,
+      "apis.google.com": 3,
+      "ssl.gstatic.com": 1,
+      "fonts.gstatic.com": 3,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 1
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 2093,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.175962,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "youtube.googleapis.com": 5,
+      "jnn-pa.googleapis.com": 1,
+      "play.google.com": 2,
+      "video.google.com": 2,
+      "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        800,
+        450
+      ],
+      "innerPlayer": [
+        800,
+        450
+      ],
+      "clipped": false
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 14
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox",
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 15
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 1221
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": []
+  },
+  "previewBogusResourceKey": {
+    "previewLoaded": true,
+    "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?resourcekey=…",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": null
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 18,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 7,
+      "play.google.com": 3,
+      "apis.google.com": 3,
+      "ssl.gstatic.com": 1,
+      "fonts.gstatic.com": 3,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 1
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 1836,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.065446,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "play.google.com": 2,
+      "jnn-pa.googleapis.com": 1,
+      "youtube.googleapis.com": 4,
+      "video.google.com": 2,
+      "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        800,
+        450
+      ],
+      "innerPlayer": [
+        800,
+        450
+      ],
+      "clipped": false
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?resourcekey=…",
+        "at": 11
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": null,
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 12
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?resourcekey=…",
+        "at": 1387
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": []
+  },
+  "hostWithDriveCsp": {
+    "previewLoaded": true,
+    "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": "http://localhost:4811/"
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 16,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 6,
+      "play.google.com": 3,
+      "fonts.gstatic.com": 3,
+      "apis.google.com": 3,
+      "ssl.gstatic.com": 1,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 1
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 2098,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.090932,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "youtube.googleapis.com": 5,
+      "play.google.com": 2,
+      "jnn-pa.googleapis.com": 1,
+      "video.google.com": 2,
+      "rr5---sn-qja5m5-5b.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        800,
+        450
+      ],
+      "innerPlayer": [
+        800,
+        450
+      ],
+      "clipped": false
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "http://localhost:4811/host.html?csp=drive#id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+        "at": 12
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox",
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 12
+      },
+      {
+        "type": "iframe-load",
+        "detail": "http://localhost:4811/host.html?csp=drive#id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+        "at": 1409
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": []
+  },
+  "hostWithTodaysCsp": {
+    "driveContacted": false,
+    "externalHosts": {},
+    "consoleErrors": [
+      "Framing 'https://drive.google.com/' violates the following Content Security Policy directive: \"frame-src https://www.youtube-nocookie.com https://player.vimeo.com\". The request has been blocked.\n"
+    ],
+    "screenshot": "/mnt/project-files/google-drive/video/08-vert-med-dagens-csp-blokkerer-drive.png"
+  },
+  "thirdPartyCookiesDefaultProfile": {
+    "thirdPartyCookieStored": true
+  },
+  "thirdPartyCookiesBlocked": {
+    "control": {
+      "thirdPartyCookieStored": false
+    },
+    "previewLoaded": true,
+    "previewText": "Play (k)",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": null
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 15,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 6,
+      "play.google.com": 3,
+      "fonts.gstatic.com": 3,
+      "apis.google.com": 3,
+      "ssl.gstatic.com": 1,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 1
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 1859,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.076565,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "youtube.googleapis.com": 4,
+      "jnn-pa.googleapis.com": 1,
+      "www.gstatic.com": 3,
+      "play.google.com": 2,
+      "video.google.com": 2,
+      "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        800,
+        450
+      ],
+      "innerPlayer": [
+        800,
+        450
+      ],
+      "clipped": false
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 11
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": null,
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 11
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 1402
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…&l=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": []
+  },
+  "missingFile": {
+    "previewLoaded": true,
+    "previewText": "Sorry, unable to open the file at this time.\n\nPlease check the address and try again.\n\nGet stuff done with Google Drive\n\nApps in Google Drive make it easy to create, store and share online documents, ",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV/preview",
+      "host": "drive.google.com",
+      "status": 400,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": null
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 1,
+      "fonts.googleapis.com": 1,
+      "www.gstatic.com": 1,
+      "csp.withgoogle.com": 1
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV/preview",
+        "at": 21
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": null,
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 21
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT2uV/preview",
+        "at": 223
+      }
+    ],
+    "failedRequests": [],
+    "consoleErrors": []
+  },
+  "smallZone": {
+    "previewLoaded": true,
+    "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+    "previewResponse": {
+      "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "host": "drive.google.com",
+      "status": 200,
+      "type": "document",
+      "setCookies": [
+        "NID .google.com"
+      ],
+      "headers": {
+        "contentType": "text/html; charset=utf-8"
+      }
+    },
+    "referer": {
+      "found": true,
+      "referer": null
+    },
+    "hostsBeforePlay": {
+      "drive.google.com": 4,
+      "www.gstatic.com": 18,
+      "fonts.googleapis.com": 1,
+      "ogads-pa.clients6.google.com": 1,
+      "youtube.googleapis.com": 6,
+      "play.google.com": 4,
+      "fonts.gstatic.com": 3,
+      "apis.google.com": 4,
+      "ssl.gstatic.com": 1,
+      "content-workspacevideo-pa.googleapis.com": 1,
+      "www.google.com": 2
+    },
+    "playing": true,
+    "clicksNeeded": 1,
+    "msToPlaying": 2096,
+    "videoAfterPlay": {
+      "frameHost": "youtube.googleapis.com",
+      "t": 1.235232,
+      "paused": false,
+      "muted": false,
+      "duration": 88.58412698412698,
+      "ended": false,
+      "readyState": 4
+    },
+    "hostsAfterPlay": {
+      "youtube.googleapis.com": 5,
+      "jnn-pa.googleapis.com": 1,
+      "video.google.com": 2,
+      "rr3---sn-qja5mc-5w.c.drive.google.com": 2,
+      "drive.google.com": 1,
+      "play.google.com": 1,
+      "rr3---sn-vgqsrn67.c.drive.google.com": 6
+    },
+    "geometry": {
+      "driveFrame": [
+        240,
+        135
+      ],
+      "innerPlayer": [
+        320,
+        300
+      ],
+      "clipped": true
+    },
+    "tokenLeaks": [],
+    "setCookies": [
+      "NID .google.com (fra drive.google.com)",
+      "NID .google.com (fra play.google.com)",
+      "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+    ],
+    "storedCookies": [],
+    "iframeEvents": [
+      {
+        "type": "mount",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 15
+      },
+      {
+        "type": "frame-attributes",
+        "detail": {
+          "sandbox": null,
+          "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+          "allowfullscreen": true,
+          "referrerpolicy": "no-referrer"
+        },
+        "at": 15
+      },
+      {
+        "type": "iframe-load",
+        "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "at": 1663
+      }
+    ],
+    "failedRequests": [
+      {
+        "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…&l=…",
+        "error": "net::ERR_BLOCKED_BY_ORB"
+      }
+    ],
+    "consoleErrors": []
+  },
+  "mobile": {
+    "Pixel 7 stående": {
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.7922.34 Mobile Safari/537.36",
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 18,
+        "fonts.googleapis.com": 1,
+        "ogads-pa.clients6.google.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 4,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "fonts.gstatic.com": 3,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 2092,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.212669,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 5,
+        "jnn-pa.googleapis.com": 1,
+        "video.google.com": 2,
+        "rr5---sn-qja5m5-5b.c.drive.google.com": 2,
+        "drive.google.com": 1,
+        "play.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 6
+      },
+      "geometry": {
+        "driveFrame": [
+          412,
+          232
+        ],
+        "innerPlayer": [
+          412,
+          300
+        ],
+        "clipped": true
+      },
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra ogads-pa.clients6.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [
+        "NID@.google.com"
+      ],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 14
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": null,
+            "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+            "allowfullscreen": true,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 14
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1546
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": []
+    },
+    "Pixel 7 liggende": {
+      "viewport": {
+        "width": 839,
+        "height": 412
+      },
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.7922.34 Mobile Safari/537.36",
+      "previewLoaded": true,
+      "previewText": "Play (k)\nPlay (k)",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 18,
+        "fonts.googleapis.com": 1,
+        "ogads-pa.clients6.google.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 3,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "fonts.gstatic.com": 3,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 2146,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.014644,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 5,
+        "play.google.com": 2,
+        "jnn-pa.googleapis.com": 1,
+        "rr5---sn-qja5m5-5b.c.drive.google.com": 1,
+        "drive.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 1,
+        "video.google.com": 2
+      },
+      "geometry": {
+        "driveFrame": [
+          732,
+          412
+        ],
+        "innerPlayer": [
+          732,
+          412
+        ],
+        "clipped": false
+      },
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra ogads-pa.clients6.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [
+        "NID@.google.com"
+      ],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 21
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": null,
+            "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+            "allowfullscreen": true,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 21
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1531
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": []
+    },
+    "iPhone 14-størrelse (Chromium)": {
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "userAgent": "Chromiums egen",
+      "previewLoaded": true,
+      "previewText": "Play (k)\nDisplaying How-to-Use-Dartlist.mp4.",
+      "previewResponse": {
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+        "host": "drive.google.com",
+        "status": 200,
+        "type": "document",
+        "setCookies": [
+          "NID .google.com"
+        ],
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      },
+      "referer": {
+        "found": true,
+        "referer": null
+      },
+      "hostsBeforePlay": {
+        "drive.google.com": 4,
+        "www.gstatic.com": 15,
+        "fonts.googleapis.com": 1,
+        "ogads-pa.clients6.google.com": 1,
+        "youtube.googleapis.com": 6,
+        "play.google.com": 4,
+        "apis.google.com": 3,
+        "ssl.gstatic.com": 1,
+        "fonts.gstatic.com": 3,
+        "content-workspacevideo-pa.googleapis.com": 1,
+        "www.google.com": 1
+      },
+      "playing": true,
+      "clicksNeeded": 1,
+      "msToPlaying": 2106,
+      "videoAfterPlay": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.206403,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "hostsAfterPlay": {
+        "youtube.googleapis.com": 4,
+        "jnn-pa.googleapis.com": 1,
+        "www.gstatic.com": 3,
+        "play.google.com": 1,
+        "video.google.com": 2,
+        "rr5---sn-qja5m5-5b.c.drive.google.com": 2,
+        "drive.google.com": 1,
+        "rr3---sn-vgqsrn67.c.drive.google.com": 6
+      },
+      "geometry": {
+        "driveFrame": [
+          390,
+          219
+        ],
+        "innerPlayer": [
+          390,
+          300
+        ],
+        "clipped": true
+      },
+      "tokenLeaks": [],
+      "setCookies": [
+        "NID .google.com (fra drive.google.com)",
+        "NID .google.com (fra play.google.com)",
+        "NID .content-workspacevideo-pa.googleapis.com (fra content-workspacevideo-pa.googleapis.com)"
+      ],
+      "storedCookies": [],
+      "iframeEvents": [
+        {
+          "type": "mount",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 14
+        },
+        {
+          "type": "frame-attributes",
+          "detail": {
+            "sandbox": null,
+            "allow": "autoplay; encrypted-media; picture-in-picture; fullscreen",
+            "allowfullscreen": true,
+            "referrerpolicy": "no-referrer"
+          },
+          "at": 14
+        },
+        {
+          "type": "iframe-load",
+          "detail": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+          "at": 1973
+        }
+      ],
+      "failedRequests": [
+        {
+          "url": "https://video.google.com/api/stats/playback?ns=…&el=…&cpn=…&ver=…&cmt=…&fmt=…&fs=…&rt=…&euri=…",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "consoleErrors": []
+    }
+  },
+  "undocumentedParams": {
+    "ingen": {
+      "previewUrl": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview",
+      "startedWithoutClick": false,
+      "videoWithoutClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 0,
+        "paused": true,
+        "muted": false,
+        "duration": null,
+        "ended": false,
+        "readyState": 0
+      },
+      "clicksNeeded": 1,
+      "afterClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.193091,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      }
+    },
+    "autoplay-query": {
+      "previewUrl": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?autoplay=1",
+      "startedWithoutClick": true,
+      "videoWithoutClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 4.10093,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      },
+      "clicksNeeded": 1,
+      "afterClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 4.148246,
+        "paused": true,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      }
+    },
+    "t-query": {
+      "previewUrl": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?t=30",
+      "startedWithoutClick": false,
+      "videoWithoutClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 0,
+        "paused": true,
+        "muted": false,
+        "duration": null,
+        "ended": false,
+        "readyState": 0
+      },
+      "clicksNeeded": 1,
+      "afterClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 30.103954,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      }
+    },
+    "t-hash": {
+      "previewUrl": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview#t=30",
+      "startedWithoutClick": false,
+      "videoWithoutClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 0,
+        "paused": true,
+        "muted": false,
+        "duration": null,
+        "ended": false,
+        "readyState": 0
+      },
+      "clicksNeeded": 1,
+      "afterClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 30.023168,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      }
+    },
+    "start-query": {
+      "previewUrl": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?start=30",
+      "startedWithoutClick": false,
+      "videoWithoutClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 0,
+        "paused": true,
+        "muted": false,
+        "duration": null,
+        "ended": false,
+        "readyState": 0
+      },
+      "clicksNeeded": 1,
+      "afterClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.178609,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      }
+    },
+    "mute-query": {
+      "previewUrl": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?mute=1",
+      "startedWithoutClick": false,
+      "videoWithoutClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 0,
+        "paused": true,
+        "muted": false,
+        "duration": null,
+        "ended": false,
+        "readyState": 0
+      },
+      "clicksNeeded": 1,
+      "afterClick": {
+        "frameHost": "youtube.googleapis.com",
+        "t": 1.117668,
+        "paused": false,
+        "muted": false,
+        "duration": 88.58412698412698,
+        "ended": false,
+        "readyState": 4
+      }
+    }
+  },
+  "directVideo": {
+    "usercontent-view|crossorigin=none": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [
+        {
+          "host": "127.0.0.1:4810",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8"
+        }
+      ],
+      "failed": [
+        {
+          "url": "https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=view",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "console": []
+    },
+    "usercontent-view|crossorigin=anonymous": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [
+        {
+          "host": "127.0.0.1:4810",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8"
+        }
+      ],
+      "failed": [
+        {
+          "url": "https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=view",
+          "error": "net::ERR_FAILED"
+        }
+      ],
+      "console": [
+        "Access to video at 'https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=view' from origin 'http://127.0.0.1:4810/' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+        "Failed to load resource: net::ERR_FAILED"
+      ]
+    },
+    "uc-view|crossorigin=none": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [],
+      "failed": [
+        {
+          "url": "https://drive.google.com/uc?export=view&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "console": []
+    },
+    "uc-view|crossorigin=anonymous": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [],
+      "failed": [
+        {
+          "url": "https://drive.google.com/uc?export=view&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "error": "net::ERR_FAILED"
+        }
+      ],
+      "console": [
+        "Access to video at 'https://drive.google.com/uc?export=view&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu' from origin 'http://127.0.0.1:4810/' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+        "Failed to load resource: net::ERR_FAILED"
+      ]
+    },
+    "uc-download|crossorigin=none": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [],
+      "failed": [
+        {
+          "url": "https://drive.google.com/uc?export=download&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "console": []
+    },
+    "uc-download|crossorigin=anonymous": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [],
+      "failed": [
+        {
+          "url": "https://drive.google.com/uc?export=download&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+          "error": "net::ERR_FAILED"
+        }
+      ],
+      "console": [
+        "Access to video at 'https://drive.google.com/uc?export=download&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu' from origin 'http://127.0.0.1:4810/' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+        "Failed to load resource: net::ERR_FAILED"
+      ]
+    },
+    "api-nokey|crossorigin=none": {
+      "settled": "error",
+      "detail": "4 ",
+      "mediaResponses": [],
+      "failed": [
+        {
+          "url": "https://www.googleapis.com/drive/v3/files/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu?alt=media",
+          "error": "net::ERR_BLOCKED_BY_ORB"
+        }
+      ],
+      "console": []
+    },
+    "api-nokey|crossorigin=anonymous": {
+      "settled": "error",
+      "detail": "4 MEDIA_ELEMENT_ERROR: Format error",
+      "mediaResponses": [
+        {
+          "host": "www.googleapis.com",
+          "status": 403,
+          "contentType": "application/json; charset=UTF-8",
+          "acao": "http://127.0.0.1:4810/",
+          "xFrameOptions": "SAMEORIGIN"
+        }
+      ],
+      "failed": [],
+      "console": [
+        "Failed to load resource: the server responded with a status of 403 ()"
+      ]
+    }
+  },
+  "driveApiWithoutKey": {
+    "metadata": {
+      "status": 403,
+      "message": "Permission denied on the service."
+    },
+    "media": {
+      "status": 403,
+      "message": "The request is missing a valid API key."
+    }
+  },
+  "headers": {
+    "usercontentNoFetchMetadata": {
+      "status": 206,
+      "contentType": "video/mp4",
+      "contentRange": "bytes 0-99/3255004",
+      "acceptRanges": "bytes",
+      "acao": "*",
+      "corp": "same-site",
+      "frameAncestors": "frame-ancestors 'none'"
+    },
+    "usercontentRangeMiddle": {
+      "status": 206,
+      "contentType": "video/mp4",
+      "contentRange": "bytes 1000000-1000099/3255004",
+      "acceptRanges": "bytes",
+      "acao": "*",
+      "corp": "same-site",
+      "frameAncestors": "frame-ancestors 'none'"
+    },
+    "usercontentCrossSiteVideo": {
+      "status": 403,
+      "contentType": "text/html; charset=utf-8"
+    },
+    "ucViewRedirect": {
+      "status": 303,
+      "contentType": "application/binary",
+      "xFrameOptions": "SAMEORIGIN"
+    },
+    "preview": {
+      "status": 200,
+      "contentType": "text/html; charset=utf-8"
+    },
+    "view": {
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "xFrameOptions": "SAMEORIGIN"
+    },
+    "missingPreview": {
+      "status": 400,
+      "contentType": "text/html; charset=utf-8"
+    },
+    "missingUsercontent": {
+      "status": 404,
+      "contentType": "text/html; charset=utf-8"
+    }
+  }
+}

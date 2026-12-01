@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      PROTOTYPE – ikke produksjonskode (IMPLEMENTATION_PLAN.md § 26.1, etappe 2).
+
+      Kontrollside for Google Drive-video i en vanlig nettleser, uten Node og
+      uten bygg: én selvstendig fil uten eksterne skript. Den er laget for en
+      senere, godkjent testutrulling (eller for å åpnes direkte som fil) og er
+      IKKE utrullet nå.
+
+      Rammen er den som anbefales i docs/GOOGLE_DRIVE_VIDEO.md: Drives egen
+      spiller (/file/d/ID/preview), sandkasse og delegerte tillatelser som
+      DRIVE_FRAME_SANDBOX og DRIVE_FRAME_ALLOW i driveVideo.ts, og ingen
+      avsender. Lenketolkingen er en kopi av reglene i
+      ../shared/driveLink.ts; driveVideo.test.ts kontrollerer at de svarer likt.
+    -->
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src https://drive.google.com; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Kontroll: Google Drive-video</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 16px/1.45 system-ui, sans-serif;
+      }
+      body {
+        margin: 0 auto;
+        padding: 16px;
+        max-width: 760px;
+      }
+      .merknad {
+        border-left: 4px solid #c80;
+        padding: 8px 12px;
+        background: rgba(200, 136, 0, 0.1);
+      }
+      input[type='url'] {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px;
+        font: inherit;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        margin: 4px 4px 4px 0;
+      }
+      #ramme {
+        background: #000;
+        margin: 12px 0;
+        max-width: 100%;
+      }
+      #ramme iframe {
+        display: block;
+        border: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #status {
+        min-height: 1.5em;
+      }
+      .feil {
+        color: #c00;
+      }
+      ul.sjekk {
+        list-style: none;
+        padding: 0;
+      }
+      ul.sjekk li {
+        margin: 6px 0;
+      }
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        font: 13px ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kontroll: Google Drive-video</h1>
+    <p class="merknad">
+      Testside for en senere, godkjent testutrulling. Den er ikke en del av Slaids og er ikke lagt ut.
+      Siden selv lagrer og sender ingenting. Drive-rammen bruker nettleserens egen Google-økt hvis den
+      får lov, så prøv i et <strong>privat vindu</strong> for å se det en seer uten Google-innlogging ser.
+    </p>
+
+    <label for="lenke">Delbar lenke til en videofil i Google Drive («Alle med linken»)</label>
+    <input id="lenke" type="url" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" autocomplete="off" />
+    <div>
+      <button id="vis" type="button">Vis video</button>
+      <button id="fjern" type="button">Fjern rammen (som når sliden forlates)</button>
+      <button id="igjen" type="button">Sett inn igjen</button>
+    </div>
+    <fieldset>
+      <legend>Størrelse</legend>
+      <label><input type="radio" name="storrelse" value="640x360" checked /> 640 × 360</label>
+      <label><input type="radio" name="storrelse" value="412x232" /> 412 × 232 (telefon på høykant)</label>
+      <label><input type="radio" name="storrelse" value="240x135" /> 240 × 135 (liten sone)</label>
+    </fieldset>
+    <p id="status" role="status"></p>
+    <div id="ramme"></div>
+
+    <h2>Se etter</h2>
+    <ul class="sjekk" id="sjekkliste">
+      <li><label><input type="checkbox" data-punkt="spiller" /> Videoen starter etter ett klikk på avspillingsknappen</label></li>
+      <li><label><input type="checkbox" data-punkt="pause" /> Pause og fortsett virker</label></li>
+      <li><label><input type="checkbox" data-punkt="spol" /> Spoling (+10 s eller tidslinjen) virker</label></li>
+      <li><label><input type="checkbox" data-punkt="lyd" /> Lyd av og på virker</label></li>
+      <li><label><input type="checkbox" data-punkt="fullskjerm" /> Fullskjerm virker, og man kommer tilbake</label></li>
+      <li><label><input type="checkbox" data-punkt="fjern" /> «Fjern rammen» stopper lyden med en gang</label></li>
+      <li><label><input type="checkbox" data-punkt="igjen" /> «Sett inn igjen» viser forhåndsbildet og starter ikke av seg selv</label></li>
+      <li><label><input type="checkbox" data-punkt="liten" /> Ved 412 × 232 og 240 × 135: bildet og kontrollene er hele (ikke klippet)</label></li>
+      <li><label><input type="checkbox" data-punkt="privat" /> Det samme virker i et privat vindu (ikke innlogget)</label></li>
+      <li><label><input type="checkbox" data-punkt="begrenset" /> Fil satt til «Begrenset»: en tydelig melding fra Google vises i rammen</label></li>
+      <li><label><input type="checkbox" data-punkt="telefon" /> Ekte telefon, høykant og tvers</label></li>
+      <li><label><input type="checkbox" data-punkt="safari" /> Safari (Mac eller iPhone)</label></li>
+    </ul>
+    <button id="sammendrag" type="button">Lag sammendrag til å lime inn</button>
+    <textarea id="tekst" rows="8" readonly></textarea>
+
+    <script id="tolker">
+      // Kopi av reglene i prototypes/google-drive/shared/driveLink.ts (parseDriveLink).
+      // Returnerer { ok: true, fileId, resourceKey? } eller { ok: false, melding }.
+      function tolkDriveLenke(text) {
+        const ID = /^[A-Za-z0-9_-]{20,100}$/
+        const KEY = /^[A-Za-z0-9_-]{1,100}$/
+        const HOSTS = ['drive.google.com', 'docs.google.com', 'drive.usercontent.google.com']
+        const nei = (melding) => ({ ok: false, melding })
+        let url
+        try {
+          url = new URL(String(text).trim())
+        } catch {
+          return nei('Dette er ikke en lenke.')
+        }
+        if (url.protocol !== 'https:') return nei('Lenken må begynne med https://.')
+        if (url.username || url.password || url.port) return nei('Lenken har en form Slaids ikke godtar.')
+        const host = url.hostname.toLowerCase()
+        if (!HOSTS.includes(host)) return nei('Lenken er ikke til Google Drive.')
+        const trimmed = url.pathname.replace(/^\/|\/$/g, '')
+        const segments = trimmed === '' ? [] : trimmed.split('/')
+        if (segments.some((s) => s === '')) return nei('Lenken har en form Slaids ikke godtar.')
+        let fromPath
+        if (host === 'drive.usercontent.google.com') {
+          fromPath = segments.length === 1 && segments[0] === 'download' ? undefined : null
+        } else if (host === 'drive.google.com' && segments.length === 1 && (segments[0] === 'open' || segments[0] === 'uc')) {
+          fromPath = undefined
+        } else {
+          let rest = segments
+          if (rest[0] !== 'file') fromPath = null
+          else {
+            rest = rest.slice(1)
+            if (rest[0] === 'u' && rest[1] !== undefined && /^\d{1,2}$/.test(rest[1])) rest = rest.slice(2)
+            if (rest[0] !== 'd' || rest[1] === undefined) fromPath = null
+            else {
+              const [, id, action, ...extra] = rest
+              if (extra.length > 0) fromPath = null
+              else if (action !== undefined && !['view', 'preview', 'edit'].includes(action)) fromPath = null
+              else fromPath = id ?? null
+            }
+          }
+        }
+        if (fromPath === null) return nei('Lenken peker ikke på én fil i Google Drive.')
+        const ids = [...(fromPath !== undefined ? [fromPath] : []), ...url.searchParams.getAll('id')]
+        if (ids.length === 0) return nei('Lenken mangler filens id.')
+        if (new Set(ids).size > 1) return nei('Lenken oppgir flere forskjellige filer.')
+        const fileId = ids[0]
+        if (!ID.test(fileId)) return nei('Filens id i lenken er ugyldig.')
+        const keys = url.searchParams.getAll('resourcekey')
+        if (new Set(keys).size > 1) return nei('Lenken oppgir flere forskjellige delingsnøkler.')
+        const resourceKey = keys[0]
+        if (resourceKey !== undefined && !KEY.test(resourceKey)) return nei('Delingsnøkkelen i lenken er ugyldig.')
+        return resourceKey !== undefined ? { ok: true, fileId, resourceKey } : { ok: true, fileId }
+      }
+    </script>
+    <script>
+      'use strict'
+      // Samme som DRIVE_FRAME_SANDBOX og DRIVE_FRAME_ALLOW i driveVideo.ts.
+      const SANDKASSE = 'allow-scripts allow-same-origin'
+      const TILLATELSER = 'fullscreen'
+
+      const lenke = document.getElementById('lenke')
+      const ramme = document.getElementById('ramme')
+      const status = document.getElementById('status')
+      let referanse = null
+
+      function storrelse() {
+        const valgt = document.querySelector('input[name="storrelse"]:checked').value.split('x')
+        return { w: Number(valgt[0]), h: Number(valgt[1]) }
+      }
+
+      function melding(tekst, feil = false) {
+        status.textContent = tekst
+        status.className = feil ? 'feil' : ''
+      }
+
+      function fjern() {
+        ramme.textContent = ''
+      }
+
+      function monter() {
+        fjern()
+        if (!referanse) return
+        const { w, h } = storrelse()
+        ramme.style.width = w + 'px'
+        ramme.style.height = h + 'px'
+        const url = new URL('https://drive.google.com/file/d/' + referanse.fileId + '/preview')
+        if (referanse.resourceKey) url.searchParams.set('resourcekey', referanse.resourceKey)
+        const frame = document.createElement('iframe')
+        frame.title = 'Google Drive-video'
+        // Regel, sandkasse og tillatelser settes før adressen, så de gjelder første lasting.
+        frame.setAttribute('referrerpolicy', 'no-referrer')
+        frame.setAttribute('sandbox', SANDKASSE)
+        frame.setAttribute('allow', TILLATELSER)
+        frame.src = url.toString()
+        ramme.append(frame)
+      }
+
+      document.getElementById('vis').addEventListener('click', () => {
+        const svar = tolkDriveLenke(lenke.value)
+        if (!svar.ok) {
+          referanse = null
+          fjern()
+          melding(svar.melding, true)
+          return
+        }
+        referanse = svar
+        melding(
+          'Lenken er gyldig' +
+            (svar.resourceKey ? ' og har en delingsnøkkel, som følger med til Drive.' : '.') +
+            ' Rammen lastes nå fra drive.google.com. Slaids kan ikke se om filen faktisk finnes.',
+        )
+        monter()
+      })
+      document.getElementById('fjern').addEventListener('click', () => {
+        fjern()
+        melding('Rammen er fjernet.')
+      })
+      document.getElementById('igjen').addEventListener('click', () => {
+        if (!referanse) return melding('Vis en video først.', true)
+        monter()
+        melding('Rammen er satt inn igjen.')
+      })
+      for (const valg of document.querySelectorAll('input[name="storrelse"]')) {
+        valg.addEventListener('change', () => {
+          if (ramme.firstChild) monter()
+        })
+      }
+      document.getElementById('sammendrag').addEventListener('click', () => {
+        const linjer = [...document.querySelectorAll('#sjekkliste input')].map(
+          (boks) => (boks.checked ? '[x] ' : '[ ] ') + boks.parentElement.textContent.trim(),
+        )
+        // Lenken, fil-id-en og nøkkelen tas ikke med.
+        document.getElementById('tekst').value = [
+          'Kontroll av Google Drive-video, ' + new Date().toISOString().slice(0, 10),
+          'Nettleser: ' + navigator.userAgent,
+          'Delingsnøkkel i lenken: ' + (referanse && referanse.resourceKey ? 'ja' : 'nei'),
+          ...linjer,
+        ].join('\n')
+      })
+    </script>
+  </body>
+</html>
