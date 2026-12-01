@@ -4753,9 +4753,21 @@ og `referrerpolicy="no-referrer"`.
   Den isolerte avspillingsverten trengs ikke, fordi ingen Google-kode kjører i
   appens dokument (dagens CSP i `video-player.html` ville dessuten blokkert
   Drive).
-- **Gjenstående akseptanse før produksjon:** Safari på iPhone og Mac, Firefox,
-  ekte telefon, egen fil med begrenset tilgang og med `resourcekey`, stor fil
-  og innlogget seer – med `video/kontroll.html` i en godkjent testutrulling.
+- **Manuell kontroll av Peder 1.12.2026** (egen fil, kontrollsiden i en
+  midlertidig, beskyttet forhåndsvisning): i Chrome på Windows, innlogget og
+  i privat vindu, virket alt over, og en fil satt til «Begrenset» ga Googles
+  melding i rammen. **På Android (Chrome) var spilleren blokkert når Peder
+  var innlogget i Google** («Dette innholdet er blokkert»); i inkognito
+  spilte den, men Drives kontroller dekket det meste av videoen, og fullskjerm
+  på tvers var ubrukelig. Årsaken til blokkeringen er trolig innloggingen,
+  men ikke bekreftet. Se `docs/GOOGLE_DRIVE_VIDEO.md`.
+- **Justert anbefaling:** bygg inn Drives spiller bare på større skjermer. På
+  telefon (smal flate eller berøringsskjerm) viser Slaids plassholderen med
+  «Åpne i Google Drive». Plassholderen er også reserven når rammen blir
+  blokkert, og forfatteren får vite at Drive-video bare spilles inne i Slaids
+  på større skjermer.
+- **Gjenstående akseptanse før produksjon:** Safari på iPhone og Mac,
+  Firefox, slettet fil, nedlasting slått av, `resourcekey` og stor fil.
 
 ##### Bilder – valget av produksjonsløsning er åpent
 
@@ -4797,12 +4809,18 @@ adresser; lagrede mål er autoritative, og blir Drive-filen byttet med et
 annet aspekt, får **eieren** en advarsel og bekrefter selv – Slaids skriver
 aldri nye dokumentmetadata fordi en seer åpner et dekk.
 
+**Manuell kontroll av Peder 1.12.2026** (Chrome på Windows, eget stort
+mobilbilde tatt på høykant): via lh3 ble bildet vist både innlogget og i
+inkognito, riktig vei; satt til «Begrenset» ble det **ikke** vist i inkognito.
+Se `docs/GOOGLE_DRIVE_IMAGES.md`.
+
 **Beslutningsporter for bilder** (se rapporten for detaljer): 1) Peder velger
 kandidat etter port 2 og 3; 2) manuell kontroll av lh3 med `images/kontroll.html`
-og egne filer (Safari/Firefox, ekte `resourcekey`, fil delt bare med bestemte
-personer, fjernet tilgang, «Hindre nedlasting», byttet fil, stort mobilbilde,
-ekte gjennomsiktighet) – viser lh3 en begrenset fil eller ignorerer «Hindre
-nedlasting», kan den ikke brukes; 3) avgrenset test av Drive API med nøkkel;
+og egne filer – **delvis gjort**: stort mobilbilde (retning) og fil uten
+offentlig tilgang er bestått; Safari/Firefox, telefon, ekte `resourcekey`,
+fjernet tilgang over tid, «Hindre nedlasting», byttet fil og ekte
+gjennomsiktighet gjenstår – ignorerer lh3 «Hindre nedlasting», kan den ikke
+brukes; 3) avgrenset test av Drive API med nøkkel;
 4) produktvilkår (brukeren informeres om ekstern henting, synlig lenke og at
 funksjonen kan slutte å virke; dekk må tåle at funksjonen slås av); 5)
 eventuell serverhenting som egen beslutning.

@@ -297,6 +297,28 @@ mindre løfte enn YouTube og Vimeo.
 6. «Kontroller eksterne medier»: Drive-video merkes «ukjent».
 7. Akseptansen under må være gjennomført før funksjonen slås på.
 
+## Manuell kontroll av Peder (1.12.2026)
+
+Peder prøvde kontrollsiden (`video/kontroll.html`, lagt ut midlertidig i en
+beskyttet forhåndsvisning på Vercel) med en egen video i Google Drive, delt
+med «Alle med linken». Dette er **reelt verifisert i vanlige nettlesere**.
+
+| Nettleser | Resultat |
+| --- | --- |
+| Chrome 158 på Windows, innlogget og i privat vindu | Avspilling etter ett klikk, pause/fortsett, spoling, lyd av/på og fullskjerm virket. «Fjern rammen» stoppet lyden straks, og ny innsetting viste plakatbildet uten å starte. Filen satt til «Begrenset» ga en tydelig melding fra Google i rammen. Ved 412 × 232 og 240 × 135 ble bildet og kontrollene klippet, som ventet. |
+| Chrome på Android, **innlogget** i Google | **Blokkert.** Rammen viste Chromes feilside «Dette innholdet er blokkert. Kontakt nettstedseieren for å løse problemet.» med den samme lenken som virket på PC. Uinnlogget mobil-forespørsel fra skymiljøet ga 200 uten rammeforbud, så blokkeringen henger trolig sammen med innloggingen (en omdirigering til en Google-side som ikke kan vises i en ramme). Årsaken er ikke bekreftet. |
+| Chrome på Android, inkognito | Spilte av, men Drives verktøylinjer dekket det meste av videoen og så rotete ut. I fullskjerm var det brukbart på høykant, men ikke på tvers: videoen ble mørklagt av et halvgjennomsiktig lag, og kontrollene lå hulter til bulter. |
+| Safari (Mac/iPhone) | Ikke prøvd. |
+
+**Konsekvens for anbefalingen:** Drive-video er brukbar på PC, men ikke på
+Android-telefon, der de fleste seere er innlogget i Google. Etappe 3 bør
+derfor **ikke** bygge inn Drives spiller på telefon (smal flate eller
+berøringsskjerm). Der vises plassholderen med «Åpne i Google Drive» i stedet.
+Forfatteren bør få vite at Drive-video bare spilles inne i Slaids på større
+skjermer. Fordi blokkeringen trolig skyldes innlogging, kan den i prinsippet
+også ramme enkelte innloggede seere på PC; det er ikke observert, og
+plassholderen med «Åpne i Google Drive» må uansett finnes som reserve.
+
 ## Gjenstående akseptanse
 
 Dette er **ikke gjort** og må gjøres før en produksjonsimplementering slås
@@ -307,13 +329,14 @@ bruk «Lag sammendrag»; lenken og nøkkelen tas ikke med i sammendraget. Den
 som har Node, kan også kjøre `DRIVE_LINK='<lenke>' node
 prototypes/google-drive/video/probe.mjs` uten å endre kildekoden.
 
-1. **Ekte telefon** (Android/Chrome og iPhone/Safari), høykant og tvers:
-   avspilling, fullskjerm, og om bildet klippes på høykant.
+1. **Ekte telefon:** Android/Chrome er prøvd (se over: blokkert når innlogget,
+   rotete i inkognito). iPhone/Safari gjenstår.
 2. **Safari** på Mac og iPhone med standard sporingsvern, og **Firefox**.
-3. **Egen fil, «Alle med linken»**, i et privat vindu (ikke innlogget).
-4. **Samme fil satt til «Begrenset»**, og etter sletting: hva vises i rammen?
+3. ~~Egen fil, «Alle med linken», i et privat vindu~~ – gjort på PC (virket).
+4. ~~Samme fil satt til «Begrenset»~~ – gjort på PC (Googles melding i rammen).
+   Etter sletting gjenstår.
 5. **Fil med nedlasting slått av** for lesere: spiller den fortsatt?
 6. **Stor fil** (over 100 MB) og en nylig opplastet fil.
 7. **Eldre fil med `resourcekey`** i delingslenken, med og uten nøkkelen.
-8. **Innlogget i Google** i vanlig nettleser: virker det likt, og vises
-   kontoen noe sted i spilleren?
+8. **Innlogget i Google:** virket på PC (Chrome/Windows), blokkert på
+   Android. Om kontoen vises i spilleren, er ikke kontrollert.
