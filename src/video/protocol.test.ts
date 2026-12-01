@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   PLAYER_INIT_TYPE,
-  isPlayerInit,
+  PLAYER_ERROR_REASONS,
   parsePlayerCommand,
   parsePlayerEvent,
+  playerEventForVersion,
   playerInitMessage,
+  playerInitVersion,
   playerStateFromCode,
   youtubeErrorReason,
 } from './protocol'
@@ -16,12 +18,34 @@ const load = { type: 'load', source: youtube, startSeconds: 10, endSeconds: 20, 
 
 describe('avspillingsprotokollen', () => {
   it('kjenner bare sin egen init-melding', () => {
-    expect(isPlayerInit(playerInitMessage())).toBe(true)
-    expect(isPlayerInit({ type: PLAYER_INIT_TYPE, version: 1 })).toBe(false)
-    expect(isPlayerInit({ type: PLAYER_INIT_TYPE, version: 3 })).toBe(false)
-    expect(isPlayerInit({ ...playerInitMessage(), extra: 1 })).toBe(false)
-    expect(isPlayerInit('slaids-video-player:init')).toBe(false)
-    expect(isPlayerInit(null)).toBe(false)
+    expect(playerInitVersion(playerInitMessage())).toBe(2)
+    expect(playerInitVersion({ type: PLAYER_INIT_TYPE, version: 1 })).toBe(1)
+    expect(playerInitVersion({ type: PLAYER_INIT_TYPE, version: 3 })).toBeNull()
+    expect(playerInitVersion({ type: PLAYER_INIT_TYPE, version: '2' })).toBeNull()
+    expect(playerInitVersion({ ...playerInitMessage(), extra: 1 })).toBeNull()
+    expect(playerInitVersion('slaids-video-player:init')).toBeNull()
+    expect(playerInitVersion(null)).toBeNull()
+  })
+
+  it('forstår versjon 1 (bare YouTube) i overgangen, og svarer slik den ventet', () => {
+    const legacy = { type: 'load', videoId: ID, startSeconds: 10, endSeconds: 20, muted: true, play: false }
+    expect(parsePlayerCommand(legacy, 1)).toEqual(load)
+    expect(parsePlayerCommand(load, 1)).toBeNull()
+    expect(parsePlayerCommand({ ...legacy, videoId: '76979871' }, 1)).toBeNull()
+    expect(parsePlayerCommand({ ...legacy, provider: 'vimeo' }, 1)).toBeNull()
+    expect(parsePlayerCommand({ type: 'pause' }, 1)).toEqual({ type: 'pause' })
+
+    expect(playerEventForVersion({ type: 'error', reason: 'embed-blocked' }, 1)).toEqual({ type: 'error', code: 150 })
+    expect(playerEventForVersion({ type: 'error', reason: 'embed-blocked' }, 2)).toEqual({
+      type: 'error',
+      reason: 'embed-blocked',
+    })
+    expect(playerEventForVersion({ type: 'ready' }, 1)).toEqual({ type: 'ready' })
+    // Hver felles årsak tilbake til YouTube-koden den kom fra.
+    for (const reason of PLAYER_ERROR_REASONS) {
+      const legacyEvent = playerEventForVersion({ type: 'error', reason }, 1) as { code: number }
+      expect(youtubeErrorReason(legacyEvent.code)).toBe(reason === 'password' ? 'unknown' : reason)
+    }
   })
 
   it('godtar en gyldig load-kommando og de enkle kommandoene', () => {
@@ -41,7 +65,7 @@ describe('avspillingsprotokollen', () => {
     expect(parsePlayerCommand({ ...load, source: { ...vimeo, videoId: 'abc' } })).toBeNull()
     expect(parsePlayerCommand({ ...load, source: { ...vimeo, hash: 'x/../y' } })).toBeNull()
     expect(parsePlayerCommand({ ...load, source: { provider: 'dailymotion', videoId: ID } })).toBeNull()
-    // Den gamle formen (versjon 1) godtas ikke lenger.
+    // Den gamle formen (versjon 1) godtas bare fra en fane som ba om versjon 1.
     expect(parsePlayerCommand({ type: 'load', videoId: ID, startSeconds: 0, endSeconds: null, muted: false, play: false })).toBeNull()
     expect(parsePlayerCommand({ ...load, startSeconds: -1 })).toBeNull()
     expect(parsePlayerCommand({ ...load, startSeconds: 1.5 })).toBeNull()

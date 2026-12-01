@@ -39,14 +39,17 @@ import type { VideoProvider } from '../domain/types'
 import { vimeoPlayerUrl } from '../domain/video'
 import { playerHostAccepts } from './playerOrigin'
 import {
-  isPlayerInit,
   parsePlayerCommand,
+  playerEventForVersion,
+  playerInitVersion,
   playerStateFromCode,
   youtubeErrorReason,
   type PlayerCommand,
   type PlayerErrorReason,
   type PlayerEvent,
+  type PlayerProtocolVersion,
   type PlayerState,
+  PLAYER_PROTOCOL_VERSION,
 } from './protocol'
 
 /* ------------------------------------------------------------------ *
@@ -306,13 +309,15 @@ export function installPlayerHost({
   accepts = playerHostAccepts,
 }: PlayerHostEnvironment): () => void {
   let port: MessagePort | null = null
+  /** Versjonen appen i forelderen snakker (se `SUPPORTED_PLAYER_PROTOCOL_VERSIONS`). */
+  let version: PlayerProtocolVersion = PLAYER_PROTOCOL_VERSION
   let current: Current | null = null
   /** API-klientene, lastet høyst én gang hver. */
   const apis = new Map<VideoProvider, Promise<unknown>>()
   /** Øker for hver lasting, så en sen tilbakemelding fra en forrige video ignoreres. */
   let generation = 0
 
-  const send = (event: PlayerEvent): void => port?.postMessage(event)
+  const send = (event: PlayerEvent): void => port?.postMessage(playerEventForVersion(event, version))
   const visible = (): boolean => doc.visibilityState !== 'hidden'
 
   /** Leverandørens API-klient, lastet én gang. En feilet lasting kan prøves igjen. */
@@ -436,9 +441,11 @@ export function installPlayerHost({
     // verten står der den skal og forelderen er en app den er bygget for.
     if (port || event.source !== win.parent || win.parent === win) return
     if (!accepts(win.location.origin, event.origin)) return
-    if (!isPlayerInit(event.data) || event.ports.length !== 1) return
+    const requested = playerInitVersion(event.data)
+    if (requested === null || event.ports.length !== 1) return
+    version = requested
     port = event.ports[0]
-    port.onmessage = (message) => handle(parsePlayerCommand(message.data))
+    port.onmessage = (message) => handle(parsePlayerCommand(message.data, version))
   }
 
   // Skjult fane: pause, og ikke gjenoppta av seg selv – heller ikke en spiller

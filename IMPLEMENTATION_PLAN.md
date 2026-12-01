@@ -4535,7 +4535,10 @@ og Vimeos hjelpesider om unoterte videoer og starttid i lenker):
   og ramme) og `vimeo.com` (bare oEmbed-oppslaget). Protokollen er versjon 2:
   lastekommandoen bærer hele referansen, og feil meldes som en felles årsak
   (`invalid`, `unsupported`, `not-found`, `embed-blocked`, `no-referrer`,
-  `password`, `unknown`) som appen forklarer med leverandørens navn.
+  `password`, `unknown`) som appen forklarer med leverandørens navn. Verten
+  forstår også versjon 1 (bare YouTube, feil som YouTubes tallkode) i en
+  overgang, så en fane som var åpen før utrullingen, fortsatt kan spille av
+  YouTube-videoer når den møter den nye verten.
 - **Sluttid:** håndheves av avspillingsverten med Vimeos dokumenterte
   `timeupdate`: når avspillingen når sluttiden, pauses videoen og meldes
   ferdig, også om seeren har spolt forbi. Spilles den igjen derfra, begynner

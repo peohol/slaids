@@ -14,7 +14,7 @@ import {
   type YouTubeNamespace,
 } from './host'
 import { VIDEO_APP_ORIGINS_VAR, VIDEO_PLAYER_ORIGIN_VAR } from './playerOrigin'
-import { playerInitMessage, type PlayerCommand } from './protocol'
+import { PLAYER_INIT_TYPE, playerInitMessage, type PlayerCommand } from './protocol'
 
 const HOST = 'https://video.slaids.no'
 const APP = 'https://www.slaids.no'
@@ -22,6 +22,7 @@ const APP = 'https://www.slaids.no'
 interface FakePlayer {
   videoId: string
   ready: () => void
+  error: (code: number) => void
   playVideo: ReturnType<typeof vi.fn>
   pauseVideo: ReturnType<typeof vi.fn>
   mute: ReturnType<typeof vi.fn>
@@ -67,6 +68,7 @@ function host(origin = HOST) {
       const player: FakePlayer = {
         videoId: options.videoId,
         ready: () => options.events.onReady(),
+        error: (code) => options.events.onError({ data: code }),
         playVideo: vi.fn(),
         pauseVideo: vi.fn(),
         mute: vi.fn(),
@@ -129,16 +131,18 @@ function host(origin = HOST) {
     postMessage: (event: unknown) => sent.push(event),
     close: () => {},
   }
-  const init = (from = APP, source: unknown = parent): void => {
-    for (const listener of listeners) listener({ source, origin: from, data: playerInitMessage(), ports: [port] })
+  const init = (from = APP, source: unknown = parent, data: unknown = playerInitMessage()): void => {
+    for (const listener of listeners) listener({ source, origin: from, data, ports: [port] })
   }
-  const command = async (value: PlayerCommand): Promise<void> => {
+  /** En init-melding som ber om en bestemt protokollversjon. */
+  const initVersion = (version: number): void => init(APP, parent, { type: PLAYER_INIT_TYPE, version })
+  const command = async (value: PlayerCommand | Record<string, unknown>): Promise<void> => {
     port.onmessage?.({ data: value })
     // Lastingen venter på API-klienten, som her er et allerede oppfylt løfte.
     await Promise.resolve()
     await Promise.resolve()
   }
-  return { players, vimeoPlayers, sent, port, init, command, uninstall }
+  return { players, vimeoPlayers, sent, port, init, initVersion, command, uninstall }
 }
 
 const LOAD: PlayerCommand = {
@@ -186,6 +190,25 @@ describe('avspillingsverten tar bare imot en kanal der den skal', () => {
     vi.stubEnv(VIDEO_PLAYER_ORIGIN_VAR, '')
     const h = host()
     h.init()
+    expect(h.port.onmessage).toBeNull()
+  })
+
+  it('forstår en fane med den forrige protokollversjonen (bare YouTube) i en overgang', async () => {
+    const h = host()
+    h.initVersion(1)
+    // Versjon 2-formen er ukjent for en slik fane, og godtas ikke fra den.
+    await h.command(LOAD)
+    expect(h.players).toHaveLength(0)
+    await h.command({ type: 'load', videoId: 'M7lc1UVf-VE', startSeconds: 0, endSeconds: null, muted: false, play: true })
+    expect(h.players.map((player) => player.videoId)).toEqual(['M7lc1UVf-VE'])
+    h.players[0].error(150)
+    // Feilen går tilbake som YouTubes tallkode, slik den forrige versjonen ventet.
+    expect(h.sent).toContainEqual({ type: 'error', code: 150 })
+  })
+
+  it('nekter en ukjent protokollversjon', () => {
+    const h = host()
+    h.initVersion(3)
     expect(h.port.onmessage).toBeNull()
   })
 

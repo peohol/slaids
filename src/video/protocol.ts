@@ -26,6 +26,14 @@ export const PLAYER_INIT_TYPE = 'slaids-video-player:init'
 /** Versjon 2: lastekommandoen bærer hele referansen, med leverandør (1B). */
 export const PLAYER_PROTOCOL_VERSION = 2
 
+/**
+ * Versjonene verten forstår. Versjon 1 (bare YouTube, feil som YouTubes
+ * tallkode) godtas i en overgang, så en fane som ble åpnet før en utrulling,
+ * fortsatt kan spille av når den møter den nye verten. Kan fjernes når ingen
+ * slike faner lenger kan være åpne.
+ */
+export const SUPPORTED_PLAYER_PROTOCOL_VERSIONS = [1, PLAYER_PROTOCOL_VERSION] as const
+export type PlayerProtocolVersion = (typeof SUPPORTED_PLAYER_PROTOCOL_VERSIONS)[number]
 
 /** Kommandoer fra Slaids til verten. */
 export type PlayerCommand =
@@ -84,27 +92,36 @@ function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): b
   return Object.keys(value).every((key) => keys.includes(key))
 }
 
-/** Om en melding er den ene init-meldingen. */
-export function isPlayerInit(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    hasOnlyKeys(value, ['type', 'version']) &&
-    value.type === PLAYER_INIT_TYPE &&
-    value.version === PLAYER_PROTOCOL_VERSION
-  )
+/** Protokollversjonen init-meldingen ber om, eller `null` når den ikke er en init-melding verten forstår. */
+export function playerInitVersion(value: unknown): PlayerProtocolVersion | null {
+  if (!isRecord(value) || !hasOnlyKeys(value, ['type', 'version']) || value.type !== PLAYER_INIT_TYPE) return null
+  return SUPPORTED_PLAYER_PROTOCOL_VERSIONS.find((version) => version === value.version) ?? null
 }
 
 export function playerInitMessage(): { type: string; version: number } {
   return { type: PLAYER_INIT_TYPE, version: PLAYER_PROTOCOL_VERSION }
 }
 
-/** En kommando slik verten godtar den, eller `null`. */
-export function parsePlayerCommand(value: unknown): PlayerCommand | null {
+/**
+ * Referansen i en lastekommando: hele referansen i versjon 2, bare en
+ * YouTube-id i versjon 1.
+ */
+function loadSource(value: Record<string, unknown>, version: PlayerProtocolVersion): unknown {
+  return version === 1 ? { provider: 'youtube', videoId: value.videoId } : value.source
+}
+
+/** En kommando slik verten godtar den i den avtalte versjonen, eller `null`. */
+export function parsePlayerCommand(
+  value: unknown,
+  version: PlayerProtocolVersion = PLAYER_PROTOCOL_VERSION,
+): PlayerCommand | null {
   if (!isRecord(value)) return null
   switch (value.type) {
     case 'load': {
-      if (!hasOnlyKeys(value, ['type', 'source', 'startSeconds', 'endSeconds', 'muted', 'play'])) return null
-      const { source, startSeconds, endSeconds, muted, play } = value
+      const sourceKey = version === 1 ? 'videoId' : 'source'
+      if (!hasOnlyKeys(value, ['type', sourceKey, 'startSeconds', 'endSeconds', 'muted', 'play'])) return null
+      const { startSeconds, endSeconds, muted, play } = value
+      const source = loadSource(value, version)
       if (!isRecord(source) || !hasOnlyKeys(source, ['provider', 'videoId', 'hash'])) return null
       if (!isValidVideoSource(source)) return null
       if (!isVideoSeconds(startSeconds)) return null
@@ -142,6 +159,25 @@ export function parsePlayerEvent(value: unknown): PlayerEvent | null {
     default:
       return null
   }
+}
+
+/**
+ * En hendelse slik en klient med den avtalte versjonen forstår den. Versjon 1
+ * fikk feil som YouTubes tallkode, så årsaken oversettes tilbake.
+ */
+export function playerEventForVersion(event: PlayerEvent, version: PlayerProtocolVersion): unknown {
+  return version === 1 && event.type === 'error' ? { type: 'error', code: YOUTUBE_ERROR_CODES[event.reason] } : event
+}
+
+/** Den YouTube-koden versjon 1 viste samme beskjed for; 0 er «ukjent». */
+const YOUTUBE_ERROR_CODES: Record<PlayerErrorReason, number> = {
+  invalid: 2,
+  unsupported: 5,
+  'not-found': 100,
+  'embed-blocked': 150,
+  'no-referrer': 153,
+  password: 0,
+  unknown: 0,
 }
 
 /**
