@@ -739,7 +739,8 @@ export interface ZoneInspection {
    * cleared first (and by the same rule a zone holding a note with text in it
    * offers nothing but `note`); and the kind the zone already is is always on
    * the list, however small the zone, because that call is how a cramped
-   * legacy zone gets repaired.
+   * legacy zone gets repaired. `video` på lista settes med set_zone_video,
+   * ikke med set_zone_card.
    */
   availableContentKinds?: ZoneContentKind[]
   /** Titled cards only: the card's own heading, and how it is aligned. */

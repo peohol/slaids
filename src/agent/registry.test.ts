@@ -163,7 +163,11 @@ describe('operasjonskatalogen', () => {
     // through.
     const schema = describeOperations().find((entry) => entry.name === 'set_zone_card')
     const properties = (schema?.inputSchema as { properties: Record<string, unknown> }).properties
-    expect((properties.kind as { enum: string[] }).enum).toEqual([...ZONE_CONTENT_KINDS])
+    // Video er det ene uttrykkelige unntaket (§ 26.1, 1A.4): den har sin egen
+    // operasjon, set_zone_video, og kort-operasjonen skal ikke være en vei dit.
+    expect((properties.kind as { enum: string[] }).enum).toEqual(
+      ZONE_CONTENT_KINDS.filter((kind) => kind !== 'video'),
+    )
   })
 
   it('har fase 6: flytting av innhold, med kilde og mål navngitt hver for seg', () => {

@@ -480,6 +480,21 @@ describe('set_zone_video', () => {
     expect(JSON.stringify(sandbox.items)).toContain('Viktig tekst')
   })
 
+  it('har én skrivevei: set_zone_card lager aldri en videosone', async () => {
+    // § 26.1, 1A.4: kort-operasjonen utvides ikke med video, så det finnes
+    // ingen skjult konvertering ved siden av set_zone_video.
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const target = { presentationId: deck.presentationId, slideId: deck.slideId, nodeId: deck.rootNodeId }
+    const before = await storedPresentation(context, deck.presentationId)
+
+    const refused = await agentRefusal(context, 'set_zone_card', { ...target, kind: 'video' })
+    expect(refused.code).toBe('INVALID_INPUT')
+    const after = await storedPresentation(context, deck.presentationId)
+    expect(after.updatedAt).toBe(before.updatedAt)
+    expect((await zoneOf(context, deck)).empty).toBe(true)
+  })
+
   it('holder den harde minstegrensen for video', async () => {
     const context = testAgentContext()
     const deck = await newAgentDeck(context)
