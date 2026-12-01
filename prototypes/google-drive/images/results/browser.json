@@ -1,0 +1,2452 @@
+{
+  "tool": "prototypes/google-drive/images/probeBrowser.mjs",
+  "startedAt": "2026-12-01T13:56:31.174Z",
+  "origin": "http://127.0.0.1:43367",
+  "environment": {
+    "chromium": "158.0.8127.36",
+    "headless": true,
+    "profile": "ren, midlertidig profil uten Google-innlogging",
+    "proxy": true,
+    "note": "Skymiljø, datasenter-IP via egress-proxy. Siden serveres fra http://127.0.0.1 (annen opprinnelse enn Google)."
+  },
+  "matrix": {
+    "jpeg": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 353
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 23
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 25
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 278
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 45
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 37
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 29
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 367,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 29
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 30,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 26
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 70,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 78,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 83,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 78,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 83,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 71,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 87,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 92,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 73,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 83,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 127,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 92,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 51477,
+          "decoded": {
+            "width": 400,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 206
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 137
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 120
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 225
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132208,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ],
+    "png": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=18onwpszLRsc62P92f7biat6ORbXtL7u4",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 29
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 27
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 30
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 44
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 37
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 35
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 32
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 31
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 98,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 39
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 43,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 26
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 60,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 89,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 95,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 77,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/png",
+          "bytes": 11211,
+          "decoded": {
+            "width": 600,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 92,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 68,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 74,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 92,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/png",
+          "bytes": 11211,
+          "decoded": {
+            "width": 600,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 98,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 111,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 63,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 90,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/png",
+          "bytes": 7847,
+          "decoded": {
+            "width": 400,
+            "height": 267
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/18onwpszLRsc62P92f7biat6ORbXtL7u4/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 148
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 171
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 127
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 206
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132248,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ],
+    "video": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 29
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 21
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 26
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 21
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 33
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 30
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 30
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 34
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 198,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 26
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 50,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 148,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 124,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 127,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 139,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 237332,
+          "decoded": {
+            "width": 1280,
+            "height": 720
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 153,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 127,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 146,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 1280,
+            "height": 720,
+            "ms": 112,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 237332,
+          "decoded": {
+            "width": 1280,
+            "height": 720
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 225,
+            "ms": 145,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 225,
+            "ms": 133,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 225,
+            "ms": 183,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 225,
+            "ms": 125,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 19763,
+          "decoded": {
+            "width": 400,
+            "height": 225
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 233
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 226
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 92
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 101
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132299,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ],
+    "missing": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 30
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 114
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 25
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 20
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 46
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 43
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 44
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 37
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 78
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 79
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 25
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 53
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 49
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 52
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 84
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 57
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 65
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 51
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 47
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 42
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 123
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 45
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 154
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 31
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 41
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 38
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 39
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "status": 404,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 8083,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ]
+  },
+  "matrixNoReferrerPage": {
+    "jpeg": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 29
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 30
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 22
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 35
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 33
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 35
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 31
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 127,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 28
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 25,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 30
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 87,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 72,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 80,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 265,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 99,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 118,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 74,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 250,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 90,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 94,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 100,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 92,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 51477,
+          "decoded": {
+            "width": 400,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 267
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 128
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 298
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 223
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132270,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ]
+  },
+  "thirdPartyCookies": {
+    "method": "Chromium-profilinnstilling profile.cookie_controls_mode = 1",
+    "normal": {
+      "cookieWritable": true,
+      "hasStorageAccess": true,
+      "googleCookiesInJar": [
+        "drive.google.com:slaids_probe"
+      ]
+    },
+    "blocked": {
+      "cookieWritable": false,
+      "hasStorageAccess": false,
+      "googleCookiesInJar": []
+    }
+  },
+  "csp": {
+    "bare lh3": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com; connect-src 'self' https://lh3.googleusercontent.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": true,
+          "fetch": true,
+          "violations": []
+        },
+        "thumbnail-w1600": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            }
+          ]
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            }
+          ]
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            }
+          ]
+        }
+      }
+    },
+    "lh3 + drive": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com https://drive.google.com; connect-src 'self' https://lh3.googleusercontent.com https://drive.google.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": true,
+          "fetch": true,
+          "violations": []
+        },
+        "thumbnail-w1600": {
+          "img": true,
+          "fetch": false,
+          "violations": []
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view"
+            }
+          ]
+        }
+      }
+    },
+    "lh3 + drive + usercontent": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lh3.googleusercontent.com https://drive.google.com https://drive.usercontent.google.com; connect-src 'self' https://lh3.googleusercontent.com https://drive.google.com https://drive.usercontent.google.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": true,
+          "fetch": true,
+          "violations": []
+        },
+        "thumbnail-w1600": {
+          "img": true,
+          "fetch": false,
+          "violations": []
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        }
+      }
+    },
+    "bare usercontent": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://drive.usercontent.google.com; connect-src 'self' https://drive.usercontent.google.com",
+      "rows": {
+        "lh3-w1600": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600"
+            }
+          ]
+        },
+        "thumbnail-w1600": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600"
+            }
+          ]
+        },
+        "uc-export-view": {
+          "img": false,
+          "fetch": false,
+          "violations": [
+            {
+              "directive": "img-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            },
+            {
+              "directive": "connect-src",
+              "blocked": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom"
+            }
+          ]
+        },
+        "usercontent-view": {
+          "img": false,
+          "fetch": false,
+          "violations": []
+        }
+      }
+    }
+  },
+  "alpha": {
+    "usercontent-view (original)": {
+      "error": "onerror"
+    },
+    "lh3-w1600": {
+      "width": 600,
+      "height": 400,
+      "transparentShare": 0
+    },
+    "lh3-w400": {
+      "width": 400,
+      "height": 267,
+      "transparentShare": 0
+    }
+  },
+  "cache": {
+    "firstView": {
+      "lh3-w1600 (scene)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 0
+      },
+      "lh3-w400 (filmstripe)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 1
+      },
+      "usercontent-view": {
+        "imgElements": 10,
+        "networkResponses": 0,
+        "statuses": [],
+        "fromDiskCache": 0
+      }
+    },
+    "afterReload": {
+      "lh3-w1600 (scene)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 0
+      },
+      "lh3-w400 (filmstripe)": {
+        "imgElements": 10,
+        "networkResponses": 1,
+        "statuses": [
+          200
+        ],
+        "fromDiskCache": 1
+      },
+      "usercontent-view": {
+        "imgElements": 10,
+        "networkResponses": 0,
+        "statuses": [],
+        "fromDiskCache": 0
+      }
+    }
+  },
+  "raster": {
+    "app-vei (fetch → data:) lh3 w1600": {
+      "mode": "app",
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "imagesPresent": [
+        true,
+        true
+      ],
+      "samples": [
+        [
+          112,
+          133,
+          150,
+          255
+        ],
+        [
+          153,
+          153,
+          153,
+          255
+        ]
+      ],
+      "warnings": [],
+      "pdfBytes": 955904
+    },
+    "app-vei (fetch → data:) usercontent": {
+      "error": "Failed to fetch"
+    },
+    "direkte src lh3 w1600": {
+      "mode": "direct",
+      "canvas": {
+        "width": 1600,
+        "height": 900,
+        "readable": true
+      },
+      "imagesPresent": [
+        true,
+        true
+      ],
+      "samples": [
+        [
+          112,
+          133,
+          150,
+          255
+        ],
+        [
+          153,
+          153,
+          153,
+          255
+        ]
+      ],
+      "warnings": [],
+      "pdfBytes": 955904
+    },
+    "direkte src thumbnail w1600": {
+      "error": "html-to-image: et bilde lastet ikke (error)"
+    },
+    "direkte src uc-export-view": {
+      "error": "html-to-image: et bilde lastet ikke (error)"
+    },
+    "app-vei, ugyldig id": {
+      "error": "Failed to fetch"
+    },
+    "direkte src, ugyldig id": {
+      "error": "html-to-image: et bilde lastet ikke (error)"
+    }
+  },
+  "matrixThirdPartyCookiesBlocked": {
+    "jpeg": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 231
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 36
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 111
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 56
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 36
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 34
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 348,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 26
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 29,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 22
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 74,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 68,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 74,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 67,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 88,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 70,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 90,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 73,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 95,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 74,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 71,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 92,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 51477,
+          "decoded": {
+            "width": 400,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 151
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 187
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 154
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 189
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132261,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ],
+    "png": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=18onwpszLRsc62P92f7biat6ORbXtL7u4",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 27
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 22
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 33
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 23
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 48
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 47
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 42
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 34
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=18onwpszLRsc62P92f7biat6ORbXtL7u4&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 105,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 31
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 32,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 34
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 76,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 62,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 100,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 61,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/png",
+          "bytes": 11211,
+          "decoded": {
+            "width": 600,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 87,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 119,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 79,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 400,
+            "ms": 72,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/png",
+          "bytes": 11211,
+          "decoded": {
+            "width": 600,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/18onwpszLRsc62P92f7biat6ORbXtL7u4=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 87,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 60,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 66,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 267,
+            "ms": 66,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/png",
+          "bytes": 7847,
+          "decoded": {
+            "width": 400,
+            "height": 267
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/18onwpszLRsc62P92f7biat6ORbXtL7u4/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 141
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 141
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 159
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 101
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132358,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ]
+  },
+  "rasterThirdPartyCookiesBlocked": {
+    "imagesPresent": [
+      true,
+      true
+    ]
+  },
+  "matrixMobileEmulation": {
+    "jpeg": [
+      {
+        "name": "uc-export-view",
+        "url": "https://drive.google.com/uc?export=view&id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 91
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 24
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 31
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 28
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "usercontent-view",
+        "url": "https://drive.usercontent.google.com/download?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&export=view",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 90
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 38
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 67
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 40
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "thumbnail-w1600",
+        "url": "https://drive.google.com/thumbnail?id=19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom&sz=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 121,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 34
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 42,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 32
+          }
+        },
+        "fetch": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch"
+        }
+      },
+      {
+        "name": "lh3-plain",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 79,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 91,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 105,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 67,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w1600",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w1600",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 71,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 74,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 69,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 600,
+            "height": 600,
+            "ms": 99,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 56177,
+          "decoded": {
+            "width": 600,
+            "height": 600
+          }
+        }
+      },
+      {
+        "name": "lh3-w400",
+        "url": "https://lh3.googleusercontent.com/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom=w400",
+        "img": {
+          "vanlig <img>": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 89,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 146,
+            "canvas": "lesbart"
+          },
+          "no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 93,
+            "canvas": "blokkert (SecurityError)"
+          },
+          "crossorigin + no-referrer": {
+            "loaded": true,
+            "width": 400,
+            "height": 400,
+            "ms": 175,
+            "canvas": "lesbart"
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "lh3.googleusercontent.com",
+          "contentType": "image/jpeg",
+          "bytes": 51477,
+          "decoded": {
+            "width": 400,
+            "height": 400
+          }
+        }
+      },
+      {
+        "name": "view-link-as-img",
+        "url": "https://drive.google.com/file/d/19Fx6pTBdS-ZkoucTCId2QZ0zVgmvOCom/view?usp=sharing",
+        "img": {
+          "vanlig <img>": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 293
+          },
+          "crossorigin": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 171
+          },
+          "no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 229
+          },
+          "crossorigin + no-referrer": {
+            "loaded": false,
+            "error": "onerror",
+            "ms": 217
+          }
+        },
+        "fetch": {
+          "ok": true,
+          "status": 200,
+          "redirected": false,
+          "finalHost": "drive.google.com",
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 132149,
+          "decoded": null,
+          "decodeError": "InvalidStateError"
+        }
+      }
+    ]
+  }
+}

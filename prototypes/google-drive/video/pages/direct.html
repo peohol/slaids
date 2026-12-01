@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="no">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      PROTOTYPE – ikke produksjonskode (IMPLEMENTATION_PLAN.md § 26.1, etappe 2).
+
+      Prøver et vanlig <video>-element fra appens origin mot Drives
+      nedlastingsadresser. Ingen av adressene er dokumentert som en
+      avspillingskontrakt (se docs/GOOGLE_DRIVE_VIDEO.md); Drive API v3
+      alt=media er dokumentert, men krever en API-nøkkel.
+
+        src=usercontent-view | uc-view | uc-download | api-nokey
+        co=anonymous | none   (crossorigin-attributtet)
+        id=FIL-ID
+    -->
+    <title>Prototype: Drive-fil i et video-element</title>
+    <style>
+      body {
+        margin: 0;
+        background: #222;
+        color: #eee;
+        font: 14px system-ui, sans-serif;
+      }
+      video {
+        display: block;
+        width: 640px;
+        height: 360px;
+        background: #000;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="v" controls playsinline preload="metadata"></video>
+    <pre id="out"></pre>
+    <script type="module" src="direct.mjs"></script>
+  </body>
+</html>

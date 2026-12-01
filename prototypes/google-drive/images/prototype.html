@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Prototype: bilde fra Google Drive</title>
+    <!--
+      PROTOTYPE – ikke produksjonskode (IMPLEMENTATION_PLAN.md § 26.1, etappe 2).
+      Serveres av probeBrowser.mjs (eller serve.mjs) fra 127.0.0.1, med
+      html-to-image og jsPDF fra node_modules under /vendor/.
+    -->
+    <script src="/vendor/html-to-image.js"></script>
+    <script src="/vendor/jspdf.umd.min.js"></script>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; }
+      body { margin: 0; padding: 24px; background: #f4f5f7; color: #1d2330; }
+      h1 { font-size: 22px; margin: 0 0 4px; }
+      h2 { font-size: 17px; margin: 28px 0 8px; }
+      p.lead { margin: 0 0 16px; color: #4a5263; max-width: 70ch; }
+      form { display: flex; gap: 8px; flex-wrap: wrap; }
+      input[type='url'] { flex: 1 1 420px; padding: 8px 10px; font-size: 15px; border: 1px solid #b9bfcc; border-radius: 6px; }
+      button { padding: 8px 14px; font-size: 15px; border-radius: 6px; border: 0; background: #33507a; color: white; cursor: pointer; }
+      table { border-collapse: collapse; background: white; font-size: 13px; }
+      th, td { border: 1px solid #d6dae2; padding: 6px 8px; text-align: left; }
+      td.ok { background: #e7f6ea; }
+      td.bad { background: #fbe9e9; }
+      .row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+      /* Samme regler som .image-panel / .image-panel__frame / .image-panel__img i src/styles/slide.css. */
+      .demo-panel { position: relative; margin: 0; border-radius: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); }
+      .image-panel__frame { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: #dfe3ea; }
+      .image-panel__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .image-panel__frame.is-broken img { visibility: hidden; }
+      .image-panel__frame.is-broken::after {
+        content: attr(data-message); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        text-align: center; padding: 12px; font-size: 14px; color: #6b2a2a; background: repeating-linear-gradient(45deg, #f6e4e4 0 10px, #fbefef 10px 20px);
+      }
+      .demo-panel figcaption { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgb(255 255 255 / 0.85); font-size: 12px; }
+      #stage { display: flex; gap: 20px; padding: 20px; box-sizing: border-box; }
+      .note { font-size: 13px; color: #4a5263; max-width: 80ch; }
+    </style>
+  </head>
+  <body>
+    <h1>Prototype: bilde fra Google Drive uten kopi i Slaids</h1>
+    <p class="lead">
+      Lim inn en delbar Drive-lenke til et bilde («Alle med linken»). Siden prøver de kjente adressene, viser bildet med
+      Slaids' beskjæring (<code>object-fit: cover</code> + utsnitt) og tester PDF-rasteriseringen. Ingen API-nøkkel, ingen
+      server, ingenting lagres.
+    </p>
+    <form id="form">
+      <input id="link" type="url" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" required />
+      <button type="submit">Test lenken</button>
+    </form>
+    <h2>Adresser og nettleserens svar</h2>
+    <div id="matrix" class="note">Ingen lenke testet ennå.</div>
+    <h2>Beskjæring i sone (samme CSS som Slaids)</h2>
+    <div id="crop" class="row"></div>
+    <h2>PDF-rasterisering (html-to-image + jsPDF, som i appen)</h2>
+    <div id="stage"></div>
+    <div id="raster" class="note"></div>
+
+    <script type="module">
+      import * as proto from './prototype.mjs'
+      window.proto = proto
+      const form = document.getElementById('form')
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const id = proto.extractId(document.getElementById('link').value)
+        if (!id) {
+          document.getElementById('matrix').textContent = 'Fant ingen fil-id i lenken.'
+          return
+        }
+        const url = `https://lh3.googleusercontent.com/d/${id}=w1600`
+        const crop = document.getElementById('crop')
+        crop.replaceChildren(
+          proto.panel({ url, width: 420, height: 236, label: '16:9, midten' }),
+          proto.panel({ url, width: 180, height: 320, focus: { x: 0, y: 0.5 }, label: 'Høy sone, venstre kant' }),
+          proto.panel({ url, width: 300, height: 150, focus: { x: 0.5, y: 0 }, label: 'Lav sone, øverst' }),
+        )
+        document.getElementById('matrix').textContent = 'Tester …'
+        await proto.runMatrix(id, document.getElementById('matrix'))
+        const result = await proto.rasterize(document.getElementById('stage'), { mode: 'app', urls: [url] }).catch((error) => ({ error: String(error) }))
+        document.getElementById('raster').textContent = result.error
+          ? `Rasteriseringen feilet: ${result.error}`
+          : `Bildet ${result.imagesPresent.every(Boolean) ? 'kom med' : 'MANGLER'} i det rasteriserte lerretet (${result.canvas.width}×${result.canvas.height}); PDF ${result.pdfBytes} byte.`
+      })
+    </script>
+  </body>
+</html>
