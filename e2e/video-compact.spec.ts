@@ -13,6 +13,7 @@ import { expect, test, type Page } from './fixtures'
 import { createPresentation, stage, waitForSaved } from './helpers'
 import { openPanel } from './compactHelpers'
 import { VIDEO_IDS, serveVideoHost } from './videoHost'
+import { EXTERNAL_PLAYER_NOTE } from '../src/ui/video/VideoSurface'
 
 async function fillVideoDialog(page: Page, label: string): Promise<void> {
   const dialog = page.getByTestId('video-dialog')
@@ -67,6 +68,10 @@ test('videoslide og videosone spilles uten å miste veien videre', async ({ page
   const inline = view.getByTestId('video-play')
   const fromBar = controls.getByTestId('present-video-play')
   await expect(inline.or(fromBar)).toBeVisible()
+  // Før første trykk står det synlig hva «Spill av» laster – i linja eller i sonen.
+  const note = controls.getByTestId('present-video-note').or(view.locator('.video-placeholder__note'))
+  await expect(note).toBeVisible()
+  await expect(note).toContainText(EXTERNAL_PLAYER_NOTE)
   if (await fromBar.isVisible()) {
     await expect(view.getByTestId('video-surface').getByRole('button')).toHaveCount(0)
     await expect(view.locator('iframe')).toHaveCount(0)

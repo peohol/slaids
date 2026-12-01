@@ -36,7 +36,7 @@
  * trykk unna, utenfor rammen.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { autoplayVideoKeys, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
 import { citationLabelsFor, type CitationStyle } from '../../domain/references'
@@ -279,6 +279,12 @@ export function PresentationPlayer({
     return pageVideos(page).filter((entry) => cramped.entries.some((each) => each.key === entry.key))
   }, [activation, cramped, page])
   const closeLarge = useCallback(() => setLarge(null), [])
+  const playerNoteId = useId()
+  // Hva «Spill av» i linja laster, synlig før seeren har valgt det – ikke bare som verktøytips.
+  const playerNote =
+    crampedHere.length > 0 && playback.playerOrigin !== null && !playback.externalAllowed
+      ? externalPlayerNote(playback)
+      : null
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -447,7 +453,7 @@ export function PresentationPlayer({
                     type="button"
                     className="present-controls__video"
                     data-testid="present-video-play"
-                    title={playback.externalAllowed ? undefined : externalPlayerNote(playback)}
+                    aria-describedby={playerNote ? playerNoteId : undefined}
                     onClick={() => {
                       playback.allowExternal()
                       openLarge(entry.video, entry.key)
@@ -470,6 +476,11 @@ export function PresentationPlayer({
                   </a>
                 ),
               )}
+            </span>
+          )}
+          {docked && playerNote && (
+            <span className="present-controls__note" id={playerNoteId} data-testid="present-video-note">
+              {playerNote}
             </span>
           )}
           {docked && noticeHere && (

@@ -1496,9 +1496,10 @@ button.interactive-page__activate:focus-visible {
   min-height: max(calc(36 * var(--video-px, 1px)), 9cqmin);
 }
 
-/* Liten på skjermen: bare etiketten, beskjeden og knappene. */
+/* Liten på skjermen: bare etiketten, beskjeden, knappene og hva «Spill av»
+   laster – den teksten skal leses før seeren velger, så den skjules aldri. */
 .video-surface[data-compact] .video-placeholder__inner > svg,
-.video-surface[data-compact] .video-placeholder__note {
+.video-surface[data-compact] .video-placeholder__source {
   display: none;
 }
 
@@ -1506,9 +1507,3 @@ button.interactive-page__activate:focus-visible {
   -webkit-line-clamp: 1;
 }
 
-.video-surface[data-compact] .video-placeholder__source {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}

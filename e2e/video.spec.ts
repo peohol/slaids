@@ -21,6 +21,7 @@ import {
 } from './helpers'
 import { VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, serveVideoHost, type VideoTraffic } from './videoHost'
 import { playerErrorMessage } from '../src/ui/video/playerMessages'
+import { EXTERNAL_PLAYER_NOTE } from '../src/ui/video/VideoSurface'
 
 const link = (id: string, extra = '') => `https://youtu.be/${id}${extra}`
 
@@ -250,7 +251,12 @@ test.describe('flere videoer på en side', () => {
     await expect(view).toBeVisible()
     const narrow = surfaceOf(page, 'Smal A')
     const zoneBox = (await narrow.boundingBox())!
-    for (const action of [narrow.getByTestId('video-play'), narrow.getByTestId('video-open-youtube')]) {
+    // Liten på skjermen, men med plass: hva «Spill av» laster, står synlig i sonen før første trykk.
+    await expect(narrow).toHaveAttribute('data-compact', '')
+    const note = narrow.locator('.video-placeholder__note')
+    await expect(note).toBeVisible()
+    await expect(note).toContainText(EXTERNAL_PLAYER_NOTE)
+    for (const action of [narrow.getByTestId('video-play'), narrow.getByTestId('video-open-youtube'), note]) {
       await expect(action).toBeVisible()
       const box = (await action.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(30)
@@ -304,6 +310,79 @@ test.describe('flere videoer på en side', () => {
     await expect(large.getByTestId('video-large-notice')).toContainText('Nettleseren stoppet automatisk avspilling')
     await large.getByTestId('video-large-close').click()
     await expect(large).toHaveCount(0)
+
+    await page.getByTestId('present-exit').click()
+    await expect(view).toBeHidden()
+    expect(guard.errors).toEqual([])
+  })
+
+  test('mange små videoer med lange navn: linja holder seg liten, og navigasjonen er alltid der', async ({
+    page,
+    context,
+  }) => {
+    const guard = watchForErrors(page)
+    await serveVideoHost(context)
+    const COUNT = 6
+    const labels = Array.from(
+      { length: COUNT },
+      (_, index) => `Video ${index + 1}: en svært lang tittel som aldri får plass på én linje i kontrollinja`,
+    )
+    await createPresentation(page, 'Mange videoer')
+    await enterZoneMode(page)
+    await splitSelected(page, Array.from({ length: COUNT }, () => 1), 'x')
+    await page.getByTestId('mode-content').click()
+    for (const label of labels) {
+      await stage(page).getByTestId('empty-zone-video').first().click()
+      await fillVideoDialog(page, link(VIDEO_IDS.playable), { label })
+    }
+    await waitForSaved(page)
+
+    await page.getByTestId('present').click()
+    const view = page.getByTestId('present-view')
+    await expect(view).toBeVisible()
+    // Et lavt vindu: alle sonene er for små, så alle knappene står i linja.
+    const viewport = { width: 900, height: 420 }
+    await page.setViewportSize(viewport)
+    const controls = page.getByTestId('present-controls')
+    const list = controls.getByTestId('present-videos')
+    const buttons = controls.getByTestId('present-video-play')
+    await expect(buttons).toHaveCount(COUNT)
+
+    // Før første trykk: hva «Spill av» laster, står synlig i linja.
+    const note = controls.getByTestId('present-video-note')
+    await expect(note).toBeVisible()
+    await expect(note).toContainText(EXTERNAL_PLAYER_NOTE)
+
+    const inViewport = async (testId: string): Promise<void> => {
+      const box = (await controls.getByTestId(testId).boundingBox())!
+      expect(box.y, testId).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height, testId).toBeLessThanOrEqual(viewport.height + 1)
+      expect(box.x + box.width, testId).toBeLessThanOrEqual(viewport.width + 1)
+    }
+    const listBox = (await list.boundingBox())!
+    expect(listBox.height).toBeLessThanOrEqual(90)
+    const barBox = (await controls.boundingBox())!
+    expect(barBox.height).toBeLessThanOrEqual(viewport.height / 2)
+    const slideBox = (await view.locator('.present__slide').boundingBox())!
+    expect(slideBox.height).toBeGreaterThan(100)
+
+    for (let index = 0; index < COUNT; index += 1) {
+      for (const testId of ['present-prev', 'present-next', 'present-exit']) await inViewport(testId)
+      const button = buttons.nth(index)
+      await button.scrollIntoViewIfNeeded()
+      await expect(button).toContainText(`Video ${index + 1}`)
+      const box = (await button.boundingBox())!
+      expect(box.width).toBeLessThanOrEqual(viewport.width)
+      await button.click()
+      const large = page.getByTestId('video-large')
+      await expect(large).toBeVisible()
+      await expect(large.getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')
+      await large.getByTestId('video-large-close').click()
+      await expect(large).toHaveCount(0)
+      await expect(page.locator('iframe')).toHaveCount(0)
+    }
+    // Tillatelsen er gitt: teksten har gjort jobben sin.
+    await expect(note).toHaveCount(0)
 
     await page.getByTestId('present-exit').click()
     await expect(view).toBeHidden()
