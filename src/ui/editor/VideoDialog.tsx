@@ -22,7 +22,7 @@
 
 import { useId, useState, type CSSProperties, type ReactElement } from 'react'
 import { describeError } from '../../domain/result'
-import type { VideoMedia, VideoProvider } from '../../domain/types'
+import type { VideoMedia, VideoProvider, VideoReference } from '../../domain/types'
 import {
   DEFAULT_VIDEO_PLAYBACK,
   VIDEO_PROVIDERS,
@@ -35,6 +35,7 @@ import {
   providerList,
   sameVideoSource,
   videoHasAccessKey,
+  videoLinkGrantsAccess,
   videoLabelRefusal,
   videoMedia,
   videoSourceKey,
@@ -71,15 +72,20 @@ export function videoEndNote(provider: VideoProvider): string {
 }
 
 /**
- * Hva som deles når videoen har en egen tilgangsnøkkel (en unotert Vimeo-video).
- * Nøkkelen må følge med for at seerne skal kunne spille videoen, så den
- * lagres i presentasjonen og kan leses av alle som får den.
+ * Hva som deles når den lagrede lenken i seg selv gir tilgang til videoen (en
+ * unotert Vimeo-video med nøkkel, enhver Drive-fil delt med «Alle med
+ * linken»), eller `null`. Lenken må følge med for at seerne skal kunne spille
+ * videoen, så den lagres i presentasjonen og kan leses av alle som får den.
  */
-export function videoAccessKeyNote(provider: VideoProvider): string {
-  const name = VIDEO_PROVIDER_LABELS[provider]
-  const kind =
-    provider === 'vimeo' ? `Dette er en unotert ${name}-video.` : `Lenken har en delingsnøkkel fra ${name}.`
-  return `${kind} Delingsnøkkelen i lenken lagres i presentasjonen, så seerne kan spille den av. Alle som får presentasjonen – via en delingslenke eller som eksportert fil – kan derfor finne lenken og åpne videoen hos ${name}, også etter at delingslenken i Slaids er slått av.`
+export function videoAccessNote(source: VideoReference): string | null {
+  if (!videoLinkGrantsAccess(source)) return null
+  const name = VIDEO_PROVIDER_LABELS[source.provider]
+  const anyone = `Alle som får presentasjonen – via en delingslenke eller som eksportert fil – kan derfor finne lenken og åpne videoen hos ${name}, også etter at delingslenken i Slaids er slått av.`
+  if (source.provider === 'vimeo') {
+    return `Dette er en unotert ${name}-video. Delingsnøkkelen i lenken lagres i presentasjonen, så seerne kan spille den av. ${anyone}`
+  }
+  const key = videoHasAccessKey(source) ? ', med delingsnøkkelen,' : ''
+  return `En fil som er delt med «Alle med linken», kan åpnes av alle som har lenken. Lenken${key} lagres i presentasjonen, så seerne kan spille den av. ${anyone} Slaids endrer ikke delingen i ${name}; den styrer du der.`
 }
 
 /**
@@ -358,9 +364,9 @@ function VideoForm({
         ),
         'Vises på plassholderen før videoen spilles.',
       )}
-      {checked.video && videoHasAccessKey(checked.video.source) && (
+      {checked.video && videoLinkGrantsAccess(checked.video.source) && (
         <p className="hint" data-testid="video-access-key-note">
-          {videoAccessKeyNote(checked.video.source.provider)}
+          {videoAccessNote(checked.video.source)}
         </p>
       )}
       {options ? (

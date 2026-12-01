@@ -326,10 +326,33 @@ skjermer. Fordi blokkeringen trolig skyldes innlogging, kan den i prinsippet
 også ramme enkelte innloggede seere på PC; det er ikke observert, og
 plassholderen med «Åpne i Google Drive» må uansett finnes som reserve.
 
+## Akseptanseporten for etappe 3 (avklart 1.12.2026)
+
+Porten under («må gjøres før en produksjonsimplementering slås på») er
+**ikke** oppfylt i sin helhet. Etappe 3 slås likevel på ved sammenslåing, med
+dette som et uttrykkelig og begrunnet avvik, som Peder avgjør når han slår
+sammen:
+
+- **Verifisert:** Peders manuelle kontroll av den samme rammen (PC og
+  Android, over); ekte avspilling **i selve Slaids-appen** fra skymiljøet
+  (Chromium på PC, ikke innlogget, offentlig testfil: spilleren lastet, videoen
+  spilte etter et klikk i Drives spiller, og «Lukk spilleren» fjernet rammen;
+  skjermbilde i prosjektfilene `google-drive/video/`); og Playwright-tester med
+  en stubbet Drive, også en feilside uten hendelser.
+- **Før sammenslåing:** Peder prøver den beskyttede forhåndsvisningen med en
+  egen fil, på PC og på telefonen (der skal bare «Åpne i Google Drive» vises).
+- **Ikke verifisert:** Safari/iPhone, Firefox, en ekte fil med `resourcekey`,
+  en stor fil og en fil med nedlasting slått av (punktene under).
+- **Hvorfor avviket er forsvarlig:** telefon, der blokkeringen ble sett, får
+  aldri rammen; på større skjermer står «Lukk spilleren» og «Åpne i Google
+  Drive» alltid under spilleren, så en seer som møter Googles feilside eller
+  en blokkering, har en vei videre uten å bytte side; og ingenting lagres som
+  ikke kan fjernes ved å bytte video. Går et av punktene under galt, rettes
+  det i en oppfølging.
+
 ## Gjenstående akseptanse
 
-Dette er **ikke gjort** og må gjøres før en produksjonsimplementering slås
-på. Det enkleste verktøyet er `prototypes/google-drive/video/kontroll.html`:
+Dette er **ikke gjort**. Det enkleste verktøyet er `prototypes/google-drive/video/kontroll.html`:
 én fil som kan åpnes direkte i nettleseren (eller fra en senere, godkjent
 testutrulling – den er ikke utrullet nå). Lim inn lenken, kryss av listen og
 bruk «Lag sammendrag»; lenken og nøkkelen tas ikke med i sammendraget. Den

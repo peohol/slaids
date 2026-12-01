@@ -37,6 +37,8 @@ export const VIDEO_IDS = {
 
 export const DRIVE_IDS = {
   playable: '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu',
+  /** Svarer med en feilside slik Google viser den i rammen – uten noen hendelse til Slaids. */
+  blocked: '1BlockedDriveFileForE2eTesting0000',
   resourceKey: '0-AbCdEfGhIjKlMnOpQrStUv',
 } as const
 
@@ -228,7 +230,9 @@ export async function serveVideoHost(context: BrowserContext, distDir = 'dist'):
   await context.route(DRIVE_PREVIEW_PAGES, (route) =>
     route.fulfill({
       status: 200,
-      body: '<!doctype html><title>Falsk Drive-spiller</title><p>Falsk Drive-spiller</p>',
+      body: route.request().url().includes(DRIVE_IDS.blocked)
+        ? '<!doctype html><title>Feil</title><p>Falsk Drive-feilside: Du trenger tilgang</p>'
+        : '<!doctype html><title>Falsk Drive-spiller</title><p>Falsk Drive-spiller</p>',
       headers: { 'content-type': 'text/html; charset=utf-8' },
     }),
   )

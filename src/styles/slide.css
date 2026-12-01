@@ -1332,6 +1332,64 @@ button.interactive-page__activate:focus-visible {
   border: 0;
 }
 
+/* Google Drive: spilleren over Slaids' egen linje, aldri knapper oppå den. */
+.video-drive {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  color: #fff;
+}
+
+.video-drive__frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.video-drive__bar {
+  flex: 0 0 var(--video-drive-bar);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.video-drive__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  height: 28px;
+  padding: 0 0.9em;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.video-drive__action:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.video-drive__action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.video-drive__hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+
 .video-placeholder {
   container-type: size;
   width: 100%;

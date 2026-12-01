@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { holdsPlayer, isPhoneDevice, notPlayableNote, notPlayableReason } from './videoPlayers'
+import { DRIVE_CONTROL_BAR_PX, holdsPlayer, isPhoneDevice, notPlayableNote, notPlayableReason } from './videoPlayers'
 
 const DRIVE = { provider: 'google-drive', fileId: '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu' } as const
 const YOUTUBE = { provider: 'youtube', videoId: 'M7lc1UVf-VE' } as const
@@ -45,7 +45,9 @@ describe('hvor videoen kan spilles', () => {
   it('hver leverandør har sin minste flate', () => {
     expect(holdsPlayer({ width: 240, height: 220 }, 'youtube')).toBe(true)
     expect(holdsPlayer({ width: 240, height: 220 }, 'google-drive')).toBe(false)
-    expect(holdsPlayer({ width: 320, height: 300 }, 'google-drive')).toBe(true)
+    // Drives spiller (320 × 300) og Slaids' linje under den.
+    expect(holdsPlayer({ width: 320, height: 300 }, 'google-drive')).toBe(false)
+    expect(holdsPlayer({ width: 320, height: 300 + DRIVE_CONTROL_BAR_PX }, 'google-drive')).toBe(true)
     expect(holdsPlayer(null, 'vimeo')).toBe(false)
   })
 })

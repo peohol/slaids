@@ -270,7 +270,7 @@ function PlayableVideo({
             key={`${starts}:${videoSourceKey(video.source)}`}
             video={{ ...video, source: video.source }}
             unitsPerPixel={size?.unitsPerPixel ?? 1}
-            onStop={() => setSession(null)}
+            onClose={() => setSession(null)}
           />
         )
       ) : (

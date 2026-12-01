@@ -342,6 +342,11 @@ export function videoHasAccessKey(source: VideoReference): boolean {
   return withRules(source, (rules, each) => rules.hasAccessKey(each))
 }
 
+/** Om den lagrede lenken i seg selv gir tilgang til videoen (se `VideoProviderRules.linkGrantsAccess`). */
+export function videoLinkGrantsAccess(source: VideoReference): boolean {
+  return withRules(source, (rules, each) => rules.linkGrantsAccess(each))
+}
+
 /** Den normaliserte lenken til selve videoen, uten tider – det dialogen viser ved endring. */
 export function videoSourceUrl(source: VideoReference): string {
   return withRules(source, (rules, each) => rules.sourceUrl(each))

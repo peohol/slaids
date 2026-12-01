@@ -118,6 +118,8 @@ export const youtubeRules: VideoProviderRules<'youtube'> = {
 
   hasAccessKey: () => false,
 
+  linkGrantsAccess: () => false,
+
   player: 'api',
 
   id: (source) => source.videoId,

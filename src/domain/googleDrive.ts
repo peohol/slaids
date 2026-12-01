@@ -141,6 +141,9 @@ export const googleDriveRules: VideoProviderRules<'google-drive'> = {
 
   hasAccessKey: (source) => source.resourceKey !== undefined,
 
+  // En fil delt med «Alle med linken» kan åpnes av alle som har fil-id-en.
+  linkGrantsAccess: () => true,
+
   player: 'embed',
 
   id: (source) => source.fileId,

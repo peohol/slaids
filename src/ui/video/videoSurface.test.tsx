@@ -380,6 +380,21 @@ describe('VideoSurface med Google Drive', () => {
     expect(frame.hasAttribute('allowfullscreen')).toBe(true)
   })
 
+  it('har en reservevei under spilleren: «Lukk spilleren» gir plassholderen tilbake, og kilden kan åpnes', () => {
+    const container = drive()
+    act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
+    const bar = container.querySelector('.video-drive__bar') as HTMLElement
+    // Knappene står i linjen under rammen, ikke inne i eller oppå den.
+    expect(bar.previousElementSibling?.tagName).toBe('IFRAME')
+    const open = byTestId(bar, 'video-drive-open') as HTMLAnchorElement
+    expect(open.textContent).toContain('Åpne i Google Drive')
+    expect(open.href).toContain('/view?resourcekey=')
+    expect(open.rel).toBe('noopener noreferrer')
+    act(() => (byTestId(bar, 'video-drive-close') as HTMLButtonElement).click())
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(byTestId(container, 'video-play')).not.toBeNull()
+  })
+
   it('fjerner rammen når fanen skjules, for Drive kan ikke pauses', () => {
     const container = drive()
     act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
@@ -393,7 +408,8 @@ describe('VideoSurface med Google Drive', () => {
   })
 
   it('trenger en større flate enn YouTube', () => {
-    boxSize = { width: 300, height: 240 }
+    // Plass til YouTube, men ikke til Drives spiller med linjen under.
+    boxSize = { width: 400, height: 320 }
     const container = drive({ openLarge: vi.fn() })
     expect(byTestId(container, 'video-play')).toBeNull()
     expect(byTestId(container, 'video-play-large')).not.toBeNull()

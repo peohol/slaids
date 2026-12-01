@@ -516,7 +516,7 @@ test.describe('Google Drive', () => {
     await expect(dialog.getByTestId('video-autoplay-input')).toHaveCount(0)
     await expect(dialog.getByTestId('video-fixed-playback-note')).toContainText('kan ikke velges for Google Drive')
     await expect(dialog).toContainText('«Alle med linken»')
-    await expect(dialog.getByTestId('video-access-key-note')).toContainText('delingsnøkkel fra Google Drive')
+    await expect(dialog.getByTestId('video-access-key-note')).toContainText('Lenken, med delingsnøkkelen, lagres i presentasjonen')
     await expect(dialog.getByTestId('video-label-input')).toHaveAttribute('placeholder', 'Google Drive-video')
     // Forhåndsvisningen i dialogen er stor nok til Drives spiller.
     const preview = await dialog.getByTestId('video-preview').boundingBox()
@@ -570,6 +570,46 @@ test.describe('Google Drive', () => {
     await expect(page.locator('iframe')).toHaveCount(0)
 
     // Kontrollene skjules av seg selv på en side uten video; Escape avslutter.
+    await page.keyboard.press('Escape')
+    await expect(view).toBeHidden()
+    expect(guard.errors).toEqual([])
+  })
+
+  test('en feilside fra Drive i rammen: reserveveien under spilleren virker uten sidebytte', { tag: '@pr' }, async ({ page, context }) => {
+    const guard = watchForErrors(page)
+    const traffic = await serveVideoHost(context)
+    await createPresentation(page, 'Drive med feil')
+    await addVideoSlide(page, `https://drive.google.com/file/d/${DRIVE_IDS.blocked}/view`, { label: 'Sperret' })
+    await waitForSaved(page)
+    await page.getByTestId('filmstrip-thumb').nth(2).click()
+    await page.getByTestId('present').click()
+    const view = page.getByTestId('present-view')
+    await view.getByTestId('video-play').click()
+
+    // Drive viser sin feilside i rammen og sier ingenting til Slaids.
+    await expect(page.frameLocator('[data-testid="video-player-frame"]').locator('body')).toContainText('Du trenger tilgang')
+    const frameBox = await view.getByTestId('video-player-frame').boundingBox()
+    expect(frameBox!.width).toBeGreaterThanOrEqual(320)
+    expect(frameBox!.height).toBeGreaterThanOrEqual(300)
+    // Linjen står under rammen, ikke oppå den.
+    const bar = view.locator('.video-drive__bar')
+    const barBox = await bar.boundingBox()
+    expect(barBox!.y).toBeGreaterThanOrEqual(frameBox!.y + frameBox!.height - 1)
+    await expect(bar.getByTestId('video-drive-open')).toHaveAttribute(
+      'href',
+      `https://drive.google.com/file/d/${DRIVE_IDS.blocked}/view`,
+    )
+    await expect(bar.getByTestId('video-drive-open')).toHaveAttribute('rel', 'noopener noreferrer')
+
+    // «Lukk spilleren»: rammen er borte, plassholderen er tilbake, og det er fortsatt samme side.
+    const pageBefore = (await presentedPage(page)).index
+    await bar.getByTestId('video-drive-close').click()
+    await expect(view.locator('iframe')).toHaveCount(0)
+    await expect(view.getByTestId('video-placeholder')).toBeVisible()
+    await expect(view.getByTestId('video-open-source')).toContainText('Åpne i Google Drive')
+    expect((await presentedPage(page)).index).toBe(pageBefore)
+    expect(traffic.drive).toHaveLength(1)
+
     await page.keyboard.press('Escape')
     await expect(view).toBeHidden()
     expect(guard.errors).toEqual([])

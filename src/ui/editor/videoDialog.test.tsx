@@ -157,4 +157,33 @@ describe('VideoDialog', () => {
     type('video-link-input', 'https://vimeo.com/76979871#t=3m&end=1m&share=copy')
     expect(byTestId('video-link-error')?.textContent).toContain('etter starttiden')
   })
+
+  it.each([
+    ['uten delingsnøkkel', 'https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view?usp=sharing', false],
+    [
+      'med delingsnøkkel',
+      'https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view?resourcekey=0-AbCdEfGhIjKlMnOpQrStUv',
+      true,
+    ],
+  ])('sier hva en Drive-lenke %s deler, og skjuler valgene Drive ikke støtter', (_name, link, key) => {
+    const { onSubmit } = open(null)
+    type('video-link-input', link)
+    const note = byTestId('video-access-key-note')?.textContent ?? ''
+    expect(note).toContain('«Alle med linken»')
+    expect(note).toContain('også etter at delingslenken i Slaids er slått av')
+    expect(note).toContain('Slaids endrer ikke delingen i Google Drive')
+    expect(note.includes('med delingsnøkkelen')).toBe(key)
+    expect(byTestId('video-start-input')).toBeNull()
+    expect(byTestId('video-autoplay-input')).toBeNull()
+    expect(byTestId('video-fixed-playback-note')?.textContent).toContain('kan ikke velges for Google Drive')
+    submit()
+    expect(onSubmit).toHaveBeenCalledWith({
+      source: {
+        provider: 'google-drive',
+        fileId: '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu',
+        ...(key ? { resourceKey: '0-AbCdEfGhIjKlMnOpQrStUv' } : {}),
+      },
+      playback: { startSeconds: 0, endSeconds: null, autoplay: false, muted: false },
+    })
+  })
 })

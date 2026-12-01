@@ -14,7 +14,7 @@ import {
   zoneRects,
 } from './helpers'
 
-import { VIDEO_IDS, VIMEO_IDS, serveVideoHost } from './videoHost'
+import { DRIVE_IDS, VIDEO_IDS, VIMEO_IDS, serveVideoHost } from './videoHost'
 
 const FONT_URL = 'https://fonts.gstatic.com/s/slaids-e2e.ttf'
 const COUNTER = readFileSync(new URL('./apps/counter-app.html', import.meta.url))
@@ -153,7 +153,7 @@ test.describe('PDF-eksport fra biblioteket', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('viser videoenes plassholdere og kontakter verken YouTube eller Vimeo', async ({ page, context }) => {
+  test('viser videoenes plassholdere og kontakter verken YouTube, Vimeo eller Google Drive', async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Med video')
@@ -168,12 +168,20 @@ test.describe('PDF-eksport fra biblioteket', () => {
     await dialog.getByTestId('video-label-input').fill('Vimeo i PDF-en')
     await dialog.getByTestId('video-submit').click()
     await expect(stage(page).getByTestId('video-placeholder')).toContainText('Vimeo i PDF-en')
+    await addPage(page, 'video')
+    await dialog
+      .getByTestId('video-link-input')
+      .fill(`https://drive.google.com/file/d/${DRIVE_IDS.playable}/view?resourcekey=${DRIVE_IDS.resourceKey}`)
+    await dialog.getByTestId('video-label-input').fill('Drive i PDF-en')
+    await dialog.getByTestId('video-submit').click()
+    await expect(stage(page).getByTestId('video-placeholder')).toContainText('Drive i PDF-en')
     await backToLibrary(page)
 
     const pdf = await downloadPdf(page, 'med-video.pdf')
-    expectPages(pdf, 4)
+    expectPages(pdf, 5)
     expect(traffic.youtube).toEqual([])
     expect(traffic.vimeo).toEqual([])
+    expect(traffic.drive).toEqual([])
     expect(traffic.hostPages).toEqual([])
     expect(guard.errors).toEqual([])
   })

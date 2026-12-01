@@ -15,6 +15,7 @@ import {
   providerList,
   videoDisplayLabel,
   videoHasAccessKey,
+  videoLinkGrantsAccess,
   videoWatchUrl,
 } from '../../domain/video'
 import { Icon } from '../components/Icon'
@@ -24,9 +25,12 @@ import { InspectorHeader, InspectorPanel } from './InspectorParts'
 export function videoSummaryLines(video: VideoMedia): string[] {
   const { startSeconds, endSeconds, autoplay, muted } = video.playback
   const lines = [`${VIDEO_PROVIDER_LABELS[video.source.provider]}: ${videoDisplayLabel(video)}`]
-  if (videoHasAccessKey(video.source)) {
-    const kind = video.source.provider === 'vimeo' ? 'Unotert video' : 'Delingsnøkkel'
-    lines.push(`${kind}: delingsnøkkelen lagres og følger med når presentasjonen deles eller eksporteres`)
+  if (videoLinkGrantsAccess(video.source)) {
+    lines.push(
+      videoHasAccessKey(video.source) && video.source.provider === 'vimeo'
+        ? 'Unotert video: delingsnøkkelen lagres og følger med når presentasjonen deles eller eksporteres'
+        : 'Lenken gir tilgang til filen: den lagres og følger med når presentasjonen deles eller eksporteres',
+    )
   }
   if (!hasPlaybackOptions(video.source.provider)) {
     const name = VIDEO_PROVIDER_LABELS[video.source.provider]

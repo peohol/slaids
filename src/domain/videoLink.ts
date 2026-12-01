@@ -56,6 +56,13 @@ export interface VideoProviderRules<P extends VideoProvider> {
    * presentasjonen, så forfatteren må få vite det.
    */
   hasAccessKey(source: SourceOf<P>): boolean
+  /**
+   * Om den lagrede lenken i seg selv gir tilgang til videoen for den som
+   * finner den: en unotert Vimeo-video med nøkkel, og enhver Drive-fil delt
+   * med «Alle med linken» (fil-id-en er nok). Da må forfatteren få vite at
+   * lenken følger med presentasjonen.
+   */
+  linkGrantsAccess(source: SourceOf<P>): boolean
   /** Den normaliserte lenken til videoen hos leverandøren, uten tider. */
   sourceUrl(source: SourceOf<P>): string
   /** Den samme lenken, med starttiden når den er satt. */

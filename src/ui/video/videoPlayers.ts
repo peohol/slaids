@@ -19,14 +19,21 @@ export interface PlayerSize {
 }
 
 /**
+ * Høyden (CSS-piksler) på Slaids' egen linje under Drives spiller, med «Lukk
+ * spilleren» og «Åpne i Google Drive» (`DriveVideoFrame.tsx`).
+ */
+export const DRIVE_CONTROL_BAR_PX = 40
+
+/**
  * Den minste flaten (CSS-piksler) spilleren er brukbar i. YouTube krever
  * 200 × 200, og Slaids bruker det samme for Vimeo. Drives spiller klipper
- * bildet og kontrollene under omtrent 320 × 300 (observert i etappe 2).
+ * bildet og kontrollene under omtrent 320 × 300 (observert i etappe 2), og
+ * Slaids' linje under den kommer i tillegg.
  */
 export const MIN_PLAYER_SIZE: { [P in VideoProvider]: PlayerSize } = {
   youtube: { width: 200, height: 200 },
   vimeo: { width: 200, height: 200 },
-  'google-drive': { width: 320, height: 300 },
+  'google-drive': { width: 320, height: 300 + DRIVE_CONTROL_BAR_PX },
 }
 
 /** Den minste siden en telefon har (CSS-piksler); et nettbrett har mer. */
