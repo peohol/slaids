@@ -31,6 +31,7 @@
       .frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #00b4d8; }
       .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .frame.broken img { visibility: hidden; }
+      .whole { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 8px; background: #00b4d8; }
       .frame.broken::after { content: 'Bildet kunne ikke hentes fra Google Drive'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; color: #6b2a2a; background: repeating-linear-gradient(45deg, #f6e4e4 0 10px, #fbefef 10px 20px); }
       dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 10px 0 0; font-size: 14px; }
       dt { color: var(--muted); }
@@ -542,7 +543,7 @@ async function runVariant(container, title, source, includeKey, withCookies) {
   const url = lh3Url(source, DISPLAY_WIDTH, { includeKey })
   const card = document.createElement('section')
   card.className = 'card'
-  card.innerHTML = `<h3>${escapeHtml(title)}</h3><div class="frame"></div><dl></dl>`
+  card.innerHTML = `<h3>${escapeHtml(title)}</h3><p class="small">Utsnitt i en 16:9-sone (som i en slide):</p><div class="frame"></div><p class="small">Hele bildet, uten utsnitt:</p><div class="wholeSlot"></div><dl></dl>`
   container.append(card)
   const frameEl = card.querySelector('.frame')
   const dl = card.querySelector('dl')
@@ -551,9 +552,21 @@ async function runVariant(container, title, source, includeKey, withCookies) {
   row('Informasjonskapsler', status(['ok', 'Sendes ikke'], 'anonym CORS, no-referrer'))
 
   const shown = await loadImage(url)
-  if (shown.state === 'decoded') frameEl.append(shown.img)
-  else frameEl.classList.add('broken')
+  if (shown.state === 'decoded') {
+    frameEl.append(shown.img)
+    const whole = new Image()
+    whole.className = 'whole'
+    whole.alt = 'Hele bildet'
+    whole.referrerPolicy = 'no-referrer'
+    whole.crossOrigin = 'anonymous'
+    whole.src = shown.img.src
+    card.querySelector('.wholeSlot').append(whole)
+  } else frameEl.classList.add('broken')
   row('Visning', status(DECODE_TEXT[shown.state], shown.state === 'decoded' ? `${shown.width} × ${shown.height} px, ${shown.ms} ms` : ''))
+  if (shown.state === 'decoded') {
+    const shape = shown.height > shown.width ? 'stående (høyere enn bredt)' : shown.height < shown.width ? 'liggende (bredere enn høyt)' : 'kvadratisk'
+    row('Retning', status(['ok', shape], 'slik nettleseren viser det'))
+  }
   if (shown.state === 'decoded') {
     const readable = canvasReadable(shown.img)
     row('Lerret', readable ? status(['ok', 'Kan leses tilbake (CORS-rent)']) : status(['bad', 'Blokkert («tainted»)']))
