@@ -24,7 +24,7 @@ import {
   videoMediaRefusal,
   videoWatchUrl,
 } from './video'
-import type { VideoMedia } from './types'
+import type { Presentation, VideoMedia } from './types'
 
 const ID = 'M7lc1UVf-VE'
 
@@ -282,14 +282,14 @@ describe('skjema og migrering', () => {
 
   it('rapporterer en ugyldig lagret video i validate_presentation', () => {
     const deck = deckWithVideo()
-    const broken = {
+    const broken: Presentation = {
       ...deck,
       slides: [
         deck.slides[0],
         deck.slides[1],
         { ...deck.slides[2], video: { ...media(), source: { provider: 'youtube' as const, videoId: 'x' } } },
-      ],
-    } as typeof deck
+      ] as unknown as Presentation['slides'],
+    }
     expect(findPresentationIssues(broken).map((issue) => issue.code)).toEqual(['INVALID_DOCUMENT'])
     expect(findSlideIssues(broken, broken.slides[2]).map((issue) => issue.code)).toEqual(['VIDEO_INVALID'])
   })

@@ -13,7 +13,7 @@
  * with one hidden.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -25,6 +25,7 @@ import type { CollisionDetection, DragEndEvent, DragStartEvent } from '@dnd-kit/
 import {
   addInteractiveSlide,
   addSection,
+  addVideoSlide,
   addSlide,
   clearLayoutNode,
   deleteLayoutNode,
@@ -45,6 +46,9 @@ import {
   updateSplit,
   type ContentDisposition,
   type StructuralOutcome,
+  setVideoAt,
+  videoAt,
+  type VideoTarget,
 } from '../../domain/commands'
 import { HUMAN_EDIT, setSplitWeightsByHand } from '../../domain/commands/manualLayout'
 import { contentIsEmpty, createContentOfKind, imagePanelOf } from '../../domain/content'
@@ -128,10 +132,13 @@ import { SectionInspector } from './SectionInspector'
 import { SectionStage } from './SectionStage'
 import { InteractiveInspector } from './InteractiveInspector'
 import { InteractiveStage } from './InteractiveStage'
+import { VideoDialog } from './VideoDialog'
+import { VideoInspector } from './VideoInspector'
+import { VideoStage } from './VideoStage'
 import { EditorStage, type StageMenuHit } from './EditorStage'
 import { LogoDragScope } from './LogoHandles'
 import { Filmstrip } from './Filmstrip'
-import { insertionIndex, pageName, placementText, type NewPageRequest } from './pageKinds'
+import { insertionIndex, pageName, placementText, withPlacement, type NewPageRequest } from './pageKinds'
 import { Inspector } from './Inspector'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 import { ReadOnlySlideStage } from './ReadOnlySlideStage'
@@ -291,6 +298,11 @@ export function EditorView({
    * where the picture goes, so the dialog does not offer the text field.
    */
   const [imageOpen, setImageOpen] = useState<false | 'ask' | 'zone'>(false)
+  /**
+   * Videodialogen for en eksisterende video: en sone eller en videoslide. En ny
+   * videoslide spør gjennom `newPage`, som de andre nye sidene.
+   */
+  const [videoTarget, setVideoTarget] = useState<VideoTarget | null>(null)
   const [replacingZoneImage, setReplacingZoneImage] = useState<ZoneImageRequest | null>(null)
   /** The picture optimiser, and which files it is about. `null` while closed. */
   const [optimizeScope, setOptimizeScope] = useState<OptimizationScope | null>(null)
@@ -567,6 +579,7 @@ export function EditorView({
   const contentSlide = slide?.kind === 'content' ? slide : null
   const section = slide?.kind === 'section' ? slide : null
   const interactive = slide?.kind === 'interactive' ? slide : null
+  const videoPage = slide?.kind === 'video' ? slide : null
   /** The accent in force here — for chrome drawn outside the slide's own box. */
   const currentAccent =
     presentation && currentSlideId
@@ -688,6 +701,7 @@ export function EditorView({
        */
       if (!compact && !keepMode) setMode('content')
       if (placed && imagePanelOf(content)) setImageOpen('zone')
+      if (placed && content.kind === 'video') setVideoTarget({ kind: 'zone', slideId: contentSlide.id, nodeId })
     },
     [compact, contentSlide, runStructural, setMode],
   )
@@ -1442,6 +1456,7 @@ export function EditorView({
         setImageOpen('zone')
       },
       optimizePanel: (nodeId) => setOptimizeScope({ kind: 'panel', slideId: contentSlide.id, nodeId }),
+      editVideo: (nodeId) => setVideoTarget({ kind: 'zone', slideId: contentSlide.id, nodeId }),
     }
   }, [contentSlide, textHandlers, zoneHandlers])
 
@@ -1893,6 +1908,38 @@ export function EditorView({
   const newPagePlacement = newPage
     ? placementText(presentation.slides, insertionIndex(presentation.slides, newPage, currentSlideId))
     : undefined
+  /**
+   * Videodialogen: en ny videoslide der `newPage` sier, eller videoen i en sone
+   * eller på en videoslide. Lagret er én kommando; avbrutt er ingen.
+   */
+  const closeVideoDialog = (open: boolean): void => {
+    if (open) return
+    setVideoTarget(null)
+    if (newPage?.kind === 'video') setNewPageDialog(null)
+  }
+  const editedVideo = videoTarget ? videoAt(presentation, videoTarget) : null
+  const videoDialog: ComponentProps<typeof VideoDialog> =
+    newPage?.kind === 'video'
+      ? {
+          open: true,
+          title: 'Ny videoslide',
+          description: withPlacement(newPagePlacement, 'En videoslide viser én YouTube-video over hele siden.'),
+          initial: null,
+          submitLabel: 'Sett inn',
+          onOpenChange: closeVideoDialog,
+          onSubmit: (video) =>
+            insertPage('add-video', newPage, (current, index) => addVideoSlide(current, { index, video })),
+        }
+      : {
+          open: videoTarget !== null,
+          title: videoTarget?.kind === 'slide' ? 'Endre videoslide' : 'Video i sonen',
+          initial: editedVideo,
+          submitLabel: editedVideo ? 'Lagre' : 'Sett inn',
+          onOpenChange: closeVideoDialog,
+          onSubmit: (video) =>
+            videoTarget !== null &&
+            run('video-edit', (current) => setVideoAt(current, videoTarget, video, HUMAN_EDIT)),
+        }
   /** What the delete question calls the page it is about — «slide 3», «inndeling 5». */
   const deletingSlideIndex = deletingSlide
     ? presentation.slides.findIndex((each) => each.id === deletingSlide.id)
@@ -2068,6 +2115,8 @@ export function EditorView({
     // keys siblings by key alone, and two children under one key leave one of
     // them never removed.
     <InteractiveStage key={`stage:${interactive.id}`} slide={interactive} {...stageZoomProps} />
+  ) : videoPage ? (
+    <VideoStage key={`stage:${videoPage.id}`} slide={videoPage} {...stageZoomProps} />
   ) : contentSlide ? (
     <LogoDragScope>
       <EditorStage
@@ -2077,6 +2126,10 @@ export function EditorView({
         onPickImage={(nodeId) => {
           useEditorStore.getState().selectNode(nodeId)
           setImageOpen('zone')
+        }}
+        onPickVideo={(nodeId) => {
+          useEditorStore.getState().selectNode(nodeId)
+          setVideoTarget({ kind: 'zone', slideId: contentSlide.id, nodeId })
         }}
         onDropImage={beginZoneImage}
         dropTargets={dropTargets}
@@ -2109,6 +2162,12 @@ export function EditorView({
     <SectionInspector section={section} />
   ) : interactive ? (
     <InteractiveInspector key={`inspector:${interactive.id}`} slide={interactive} />
+  ) : videoPage ? (
+    <VideoInspector
+      key={`inspector:${videoPage.id}`}
+      slide={videoPage}
+      onEdit={() => setVideoTarget({ kind: 'slide', slideId: videoPage.id })}
+    />
   ) : contentSlide ? (
     <Inspector
       // Remounting per selection drops any half-finished panel state, so a
@@ -2121,6 +2180,7 @@ export function EditorView({
       onOptimizeImage={(nodeId) =>
         setOptimizeScope({ kind: 'panel', slideId: contentSlide.id, nodeId })
       }
+      onEditVideo={(nodeId) => setVideoTarget({ kind: 'zone', slideId: contentSlide.id, nodeId })}
       readableEditing={{
         enlarged: focus !== null,
         onEnlarge: focusPressedField,
@@ -2380,6 +2440,8 @@ export function EditorView({
         onOpenChange={closeNewPage}
         onCreate={(source, name) => insertInteractive(source, name, newPage ?? {})}
       />
+
+      <VideoDialog {...videoDialog} />
 
       <ReferenceModal
         open={referencesOpen}

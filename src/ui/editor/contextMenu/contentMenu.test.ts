@@ -29,6 +29,7 @@ function handlers(): ContentMenuHandlers {
     openSandbox: vi.fn(),
     pickImage: vi.fn(),
     optimizePanel: vi.fn(),
+    editVideo: vi.fn(),
     optimizeAsset: vi.fn(),
     insertReference: vi.fn(),
     copyText: vi.fn(),

@@ -11,6 +11,7 @@ import { exportSlaidsArchive, importSlaidsArchive, suggestedFileName } from './b
 import {
   createInteractiveSlide,
   createPresentation,
+  createVideoSlide,
   documentByteSize,
   presentationByteSize,
 } from '../domain/presentation'
@@ -19,7 +20,8 @@ import { DEFAULT_AUTOCORRECT_RULES } from '../domain/autocorrect'
 import { MAX_INTERACTIVE_HTML_BYTES, MAX_INTERACTIVE_HTML_TOTAL_BYTES } from '../domain/constants'
 import { CURRENT_SCHEMA_VERSION } from '../domain/schema'
 import { createLeaf, createSplit, stripContent } from '../domain/layout'
-import { containerWithDoc, createImage, createUntitledCard } from '../domain/content'
+import { containerWithDoc, createImage, createUntitledCard, createVideo } from '../domain/content'
+import { videoMedia } from '../domain/video'
 import { registerAsset, setThemeLogo, unknownAssetIds, usedAssetIds } from '../domain/commands'
 import { themeTemplateContent } from '../domain/themeTemplate'
 import { newAssetId, newTemplateId } from '../domain/ids'
@@ -445,6 +447,34 @@ describe('.slaids backup', () => {
     const restored = await target.loadPresentation(presentation.id)
     expect(restored.title).toBe(presentation.title)
     expect(await target.getAsset(assetRef.id)).not.toBeNull()
+  })
+
+  it('round-trips video slides and video zones as JSON alone (§ 26.1, 1A.4)', async () => {
+    const source = freshRepository()
+    const media = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 5, autoplay: true }, 'Demo')
+    if (!media.ok) throw new Error('ugyldig video')
+    const base = samplePresentation()
+    const presentation: Presentation = {
+      ...base,
+      slides: [
+        sectionAt(base, 0),
+        { ...contentAt(base, 1), root: createLeaf(createVideo(media.value)) },
+        createVideoSlide(media.value),
+      ],
+    }
+    await source.savePresentation(presentation)
+    const archive = await exportSlaidsArchive(source, { presentationIds: [presentation.id] })
+    const entries = unzipSync(new Uint8Array(await archive.arrayBuffer()))
+    // Ingen videobytes og ingen nye filer: bare dokumentet og manifestet.
+    expect(Object.keys(entries).filter((name) => !name.endsWith('.json'))).toEqual([])
+
+    const target = freshRepository()
+    const report = await importSlaidsArchive(target, archive)
+    expect(report.errors).toEqual([])
+    expect(report.importedAssets).toBe(0)
+    const restored = await target.loadPresentation(presentation.id)
+    expect(restored.slides).toEqual(presentation.slides)
+    expect(usedAssetIds(restored).size).toBe(0)
   })
 
   it('carries editorial text nobody presents: the image context and the image plan', async () => {

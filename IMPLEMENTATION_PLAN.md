@@ -4324,6 +4324,83 @@ er eksplisitte avvik, ikke «grønn» verifikasjon. Ikke gjør
 Google Drive- eller Vimeo-avklaringen til en del av denne PR-en.
 
 
+##### 1A – status etter implementering (1.12.2026)
+
+Etappe 1A er implementert som én sammenhengende YouTube-funksjon.
+
+**Resultat av 1A.0 – valgt løsning: en egen avspillingsvert.** Googles
+API-kode kjører bare i `video-player.html` (`src/video/host.ts`), lastet
+fra en egen origin satt med `VITE_VIDEO_PLAYER_ORIGIN` (i produksjon
+f.eks. `https://video.slaids.no`, samme Vercel-prosjekt og samme bygg).
+Begrunnelsen for ny infrastruktur:
+
+- En sandkasse uten `allow-same-origin` på Slaids' eget origin (opak
+  origin) ble prøvd først og virker ikke: rammen sender da ingen
+  avsender, YouTube svarer med feil 153, `onReady` kommer aldri, og
+  spillerskriptet kaster feil. Dette er nettopp det planen advarte om.
+- Direkte innbygging med API-klienten i appens dokument ville gitt
+  Googles kode tilgang til delingstoken, DOM, innlogging og lagring.
+- En egen origin er derfor den eneste verifiserte måten å både isolere
+  koden og beholde det dokumenterte API-et (`mute`, feilkoder, pause,
+  `onAutoplayBlocked`).
+
+Slik er grensene håndhevet:
+
+- **Ramme:** sandkassen er `allow-scripts allow-same-origin
+  allow-presentation allow-popups allow-popups-to-escape-sandbox`,
+  og vertens egen origin kan ikke navigere Slaids. `allow` gir bare
+  `autoplay; encrypted-media; picture-in-picture; fullscreen`.
+  Rammen har `referrerpolicy="no-referrer"`, så verten aldri ser
+  /s/<token>.
+- **Vertssiden:** den har `<meta name="referrer"
+  content="strict-origin">`, så YouTube bare ser vertens origin, og en
+  streng CSP der skript bare kommer fra verten selv og
+  `www.youtube.com`, og rammer bare fra `www.youtube-nocookie.com`.
+  `vercel.json` setter i tillegg `noindex`, `strict-origin`, `nosniff` og
+  en snever `Permissions-Policy`.
+- **Kommunikasjon:** én `MessageChannel`, sendt én gang til vertens
+  eksakte origin. Verten godtar bare den første init-meldingen fra sitt
+  eget foreldervindu. Begge sider validerer hver melding strengt
+  (`src/video/protocol.ts`, med de samme id- og tidsreglene som
+  domenet).
+- **Appen på vertens origin:** `main.tsx` nekter å starte appen der,
+  så ingen kan logge inn eller lagre noe på den origin-en Googles kode
+  kjører på.
+- **Uten konfigurert vert**, eller med en ugyldig vert eller samme origin
+  som appen, spilles ingenting inne i Slaids; plassholderen tilbyr da
+  bare «Åpne i YouTube». Det er det trygge standardvalget.
+
+**Verifisert:**
+
+- Domene, kommandoer, lenketolking, skjema v20 og migrering, deling,
+  `.slaids`-roundtrip, agentoperasjonene (`add_video_slide`,
+  `set_video_slide` og `set_zone_video` over REST og MCP), spillerens
+  livssyklus og komponentene.
+- Playwright for editor, presentasjon (privat og delt), PDF og mobil
+  (telefon på høykant og tvers, og smalt vindu med mus).
+- Playwright bruker en falsk IFrame API-klient og stubbede verter
+  (`e2e/videoHost.ts`). Den prøver hele Slaids-kjeden: ramme,
+  sandkasse, kanal, avsenderhoder, feil 150, autoplay, sidebytte,
+  «Spill av større» og 200 × 200-grensen. Den prøver ikke ekte YouTube.
+- Nettleser: Chromium. Firefox og Safari er ikke kjørt automatisk.
+
+**Eksplisitte avvik og begrensninger:**
+
+- **Ekte YouTube-avspilling er ikke verifisert.** Fra skymiljøet der dette
+  ble bygget, svarer YouTube med «This content isn't available»
+  (feil 150) på alle videoer, også i en vanlig innbygging uten Slaids.
+  Det er YouTubes robotvern for datasenter-adresser. Det ble ikke forsøkt
+  omgått. Første ekte kontroll må gjøres i en vanlig nettleser mot
+  produksjons- eller forhåndsvisningsverten, med en offentlig video som
+  tillater innebygging. Det gjelder også mute, start/slutt, blokkert
+  autoplay og fullskjerm.
+- **Sluttid håndheves av YouTube, ikke av Slaids.** Seeren kan spole forbi
+  den med YouTubes kontroller, og dialogen sier det.
+- **Avspilling i produksjon krever at verten settes opp:** domenet legges
+  til i Vercel-prosjektet og `VITE_VIDEO_PLAYER_ORIGIN` settes for
+  produksjon. Til da viser produksjon plassholder og «Åpne i YouTube».
+- **Ingen miniatyrbilder:** plassholderen er lokal og nøytral.
+
 ### Etappe 2: avklar Google Drive-video og -bilder
 
 Lag først en liten, avgrenset teknisk prototype, uten å gjøre en uverifisert

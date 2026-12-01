@@ -4430,3 +4430,111 @@
   min-width: 0;
   accent-color: var(--chrome-accent);
 }
+
+/* ----------------------------------------------------------------- *
+ * Video: dialog, inspector and the presentation's docked controls
+ * (§ 26.1, 1A.2–1A.3)
+ * ----------------------------------------------------------------- */
+
+.video-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.video-dialog__times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.video-dialog__preview {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 220px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #000;
+}
+
+.video-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/*
+ * The presentation is a column: the slide's own stage, and – on a page with a
+ * video – the controls docked under it rather than over the player.
+ */
+.present {
+  flex-direction: column;
+}
+
+.present__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.present-controls--docked {
+  position: static;
+  transform: none;
+  flex: 0 0 auto;
+  margin: 8px auto calc(8px + var(--safe-bottom));
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100% - 16px);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.present-controls__notice {
+  flex-basis: 100%;
+  order: 10;
+  padding: 2px 10px 4px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--chrome-text);
+}
+
+.present[data-docked] {
+  cursor: default;
+}
+
+.video-large {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  cursor: default;
+}
+
+.video-large__bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(6px + var(--safe-top, 0px)) 8px 6px;
+  background: rgba(18, 21, 26, 0.92);
+  border-bottom: 1px solid var(--chrome-border-strong);
+}
+
+.video-large__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+
+.video-large__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+}

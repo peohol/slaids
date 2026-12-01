@@ -20,6 +20,7 @@ import { SectionPageView } from './SectionPageView'
 import { QrPageView } from './QrPageView'
 import { SlideProgressBar } from './SlideProgressBar'
 import { SlideView } from './SlideView'
+import { VideoPageView } from './VideoPageView'
 
 /**
  * Every kind of page, named. An interactive slide is drawn as its cover here
@@ -35,14 +36,21 @@ function PageBody({ page }: { page: DeckPage }) {
       return <InteractivePageView slide={page.slide} />
     case 'content':
       return <SlideView slide={page.slide} />
+    case 'video':
+      return <VideoPageView slide={page.slide} />
   }
+}
+
+/** En videoslide har ingen tegnet fremdriftslinje over videoen, men teller med. */
+function drawsProgress(page: DeckPage): boolean {
+  return !(page.kind === 'authored-slide' && page.slide.kind === 'video')
 }
 
 export function DeckPageView({ page }: { page: DeckPage }) {
   return (
     <div className="deck-page" style={{ width: SLIDE_WIDTH, height: SLIDE_HEIGHT }}>
       <PageBody page={page} />
-      <SlideProgressBar pageId={page.id} />
+      {drawsProgress(page) && <SlideProgressBar pageId={page.id} />}
     </div>
   )
 }

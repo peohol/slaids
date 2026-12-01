@@ -94,6 +94,8 @@ export type IconName =
   | 'sun'
   | 'text-shrunk'
   | 'users'
+  | 'video'
+  | 'external'
 
 const PATHS: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -158,6 +160,15 @@ const PATHS: Record<IconName, React.ReactNode> = {
   category: <path d="M8 4.5H6.5a2 2 0 00-2 2v11a2 2 0 002 2H8M12 8h7.5M12 12h7.5M12 16h7.5" />,
   sandbox: <path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8" />,
   play: <path d="M8 5l11 7-11 7z" />,
+  /* En video: en skjerm med en avspillingstrekant. */
+  video: (
+    <>
+      <path d="M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z" />
+      <path d="M10 9l5 3-5 3z" fill="currentColor" />
+    </>
+  ),
+  /* Åpne et annet sted: en pil ut av en boks. */
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" />,
   share: (
     <path d="M18 8a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM6 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM18 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" />
   ),

@@ -25,6 +25,7 @@ import type {
   TitledCardContent,
   TitledImageCardContent,
   VerticalAlign,
+  VideoContent,
   ZoneContent,
 } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
@@ -39,6 +40,11 @@ export interface ZoneContentFrameProps {
    * hidden parts, which is why it is a prop rather than a branch in here.
    */
   renderImage: (panel: ImagePanel, variant: 'card' | 'body') => ReactNode
+  /**
+   * En videosone. Den statiske gjengivelsen tegner plassholderen (eller
+   * spilleren, der flaten tillater det); editoren legger til «Legg inn video».
+   */
+  renderVideo: (content: VideoContent) => ReactNode
   /**
    * Noe å legge oppå delestreken etter delfelt `boundary` – editorens
    * dra-håndtak. Tegnes inni streken og tar ingen plass, så en redigert slide
@@ -238,6 +244,7 @@ export function ZoneContentFrame({
   renderTitle,
   renderField,
   renderImage,
+  renderVideo,
   renderDivider,
 }: ZoneContentFrameProps) {
   const { theme } = useSlideRender()
@@ -292,6 +299,22 @@ export function ZoneContentFrame({
     return (
       <div className="zone-content zone-content--image" data-content-kind="image">
         {renderImage(content.image, 'card')}
+      </div>
+    )
+  }
+
+  /*
+   * En video er sin egen flate: ingen tittel, ingen tekst og ingenting lagt
+   * over den. Hjørner og skygge som et bilde, så den står blant kortene.
+   */
+  if (content.kind === 'video') {
+    return (
+      <div
+        className="zone-content zone-content--video"
+        data-content-kind="video"
+        style={{ borderRadius: CARD_RADIUS, boxShadow: cardShadow(theme) }}
+      >
+        {renderVideo(content)}
       </div>
     )
   }

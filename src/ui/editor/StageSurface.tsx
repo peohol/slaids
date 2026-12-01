@@ -24,12 +24,13 @@ import { useStageGestures, type PinchGesture } from './stageGestures'
 import { FULL_SLIDE, NO_ZOOM, isZoomed, panBy, stageView, viewRect, zoomAbout, type StageZoom } from './stageView'
 
 /** What kind of page is on the slide, published for the stylesheets and tests. */
-export type StageKind = 'content' | 'section' | 'interactive' | 'readonly'
+export type StageKind = 'content' | 'section' | 'interactive' | 'video' | 'readonly'
 
 const KIND_ATTRIBUTE: Record<StageKind, string | undefined> = {
   content: undefined,
   section: 'data-section',
   interactive: 'data-interactive',
+  video: 'data-video',
   readonly: 'data-readonly',
 }
 

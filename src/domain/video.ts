@@ -386,9 +386,15 @@ export function sameVideoMedia(a: VideoMedia | null, b: VideoMedia | null): bool
  * brukeren limte inn.
  */
 export function videoWatchUrl(media: VideoMedia): string {
-  const url = new URL('https://www.youtube.com/watch')
-  url.searchParams.set('v', media.source.videoId)
+  const url = new URL(videoSourceUrl(media.source))
   if (media.playback.startSeconds > 0) url.searchParams.set('t', `${media.playback.startSeconds}s`)
+  return url.toString()
+}
+
+/** Den normaliserte lenken til selve videoen, uten tider – det dialogen viser ved endring. */
+export function videoSourceUrl(source: VideoReference): string {
+  const url = new URL('https://www.youtube.com/watch')
+  url.searchParams.set('v', source.videoId)
   return url.toString()
 }
 

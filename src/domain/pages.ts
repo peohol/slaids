@@ -22,7 +22,8 @@
 
 import { buildReferenceSlides } from './referenceSlides'
 import type { CitationStyle } from './references'
-import type { DeckSource, SectionSlide, Slide } from './types'
+import { collectLeaves } from './layout'
+import type { DeckSource, SectionSlide, Slide, VideoMedia } from './types'
 
 /** Deterministic, so React reconciles the same page across renders. */
 export const QR_PAGE_ID = '__share_qr__'
@@ -148,4 +149,33 @@ export function derivedPageNote(page: DeckPage): string {
   return page.kind === 'qr'
     ? 'QR-siden lages automatisk av delingslenken og forsvinner når du slår av Del. Den kan ikke redigeres, flyttes eller slettes.'
     : 'Referanseslides genereres automatisk fra referansene og kan ikke redigeres.'
+}
+
+/** En video på en side, med identiteten avspillingen følger: slidens eller sonens id. */
+export interface PageVideo {
+  key: string
+  video: VideoMedia
+}
+
+/**
+ * Videoene på en side, i den rekkefølgen en seer møter dem: videosliden selv,
+ * eller videosonene i sonetreets rekkefølge. Tomme videosoner er ikke med.
+ */
+export function pageVideos(page: DeckPage): PageVideo[] {
+  if (page.kind !== 'authored-slide') return []
+  const { slide } = page
+  if (slide.kind === 'video') return [{ key: slide.id, video: slide.video }]
+  if (slide.kind !== 'content') return []
+  return collectLeaves(slide.root).flatMap((leaf) =>
+    leaf.content?.kind === 'video' && leaf.content.video ? [{ key: leaf.content.id, video: leaf.content.video }] : [],
+  )
+}
+
+/**
+ * Den ene videoen på siden som får starte av seg selv (§ 26.1, 1A.3): den
+ * første som forfatteren har merket for automatisk start. De andre startes
+ * av seeren.
+ */
+export function autoplayVideoKey(page: DeckPage): string | null {
+  return pageVideos(page).find((entry) => entry.video.playback.autoplay)?.key ?? null
 }

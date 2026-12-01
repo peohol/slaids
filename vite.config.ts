@@ -7,6 +7,19 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  /*
+   * To sider: appen, og avspillingsverten for video (§ 26.1), som bare skal
+   * lastes fra en egen origin. Den deler ingen kode med appen utover
+   * meldingsprotokollen i `src/video/protocol.ts`.
+   */
+  build: {
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        videoPlayer: fileURLToPath(new URL('./video-player.html', import.meta.url)),
+      },
+    },
+  },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
   test: {

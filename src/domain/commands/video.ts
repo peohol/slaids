@@ -12,7 +12,7 @@
  * først – en kommando som setter video skal aldri kaste tekst eller bilder.
  */
 
-import { createVideo } from '../content'
+import { createVideo, videoOf } from '../content'
 import { findLeaf, findNode } from '../layout'
 import { createVideoSlide, findVideoSlide, withSlide } from '../presentation'
 import { err, ok, type Result } from '../result'
@@ -21,6 +21,7 @@ import { cloneVideoMedia, sameVideoMedia, videoMediaRefusal } from '../video'
 import { updateZoneContent, type ZoneContentTarget } from './content'
 import { contentSlide, insertionIndex, withSlides } from './internal'
 import { setZoneContent } from './layout'
+import type { StructuralOptions } from './types'
 
 /** Sliden et kall navngir, eller avvisningen som sier hvorfor den ikke er en videoslide. */
 export function videoSlide(presentation: Presentation, slideId: string): Result<VideoSlide> {
@@ -108,4 +109,30 @@ export function setZoneVideo(
       ? ok({ ...content, video })
       : ok(content),
   )
+}
+
+/** En video slik editoren peker på den: en videoslide, eller en sone på en innholdsslide. */
+export type VideoTarget =
+  | { kind: 'slide'; slideId: string }
+  | { kind: 'zone'; slideId: string; nodeId: string }
+
+/** Videoen som står der nå, eller `null` for en tom videosone eller et mål som ikke finnes. */
+export function videoAt(presentation: Presentation, target: VideoTarget): VideoMedia | null {
+  if (target.kind === 'slide') return findVideoSlide(presentation, target.slideId)?.video ?? null
+  const slide = presentation.slides.find((candidate) => candidate.id === target.slideId)
+  if (slide?.kind !== 'content') return null
+  const content = findLeaf(slide.root, target.nodeId)?.content ?? null
+  return videoOf(content)
+}
+
+/** Sett videoen der målet peker, med kommandoen som hører til målet. */
+export function setVideoAt(
+  presentation: Presentation,
+  target: VideoTarget,
+  video: VideoMedia,
+  options: StructuralOptions = {},
+): Result<Presentation> {
+  return target.kind === 'slide'
+    ? setVideoSlide(presentation, target.slideId, video)
+    : setZoneVideo(presentation, { ...options, slideId: target.slideId, nodeId: target.nodeId, video })
 }

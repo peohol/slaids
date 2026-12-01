@@ -496,3 +496,36 @@ describe('en interaktiv slide', () => {
     expect(document.html).not.toContain('let n = 0')
   })
 })
+
+describe('video (§ 26.1, 1A.2)', () => {
+  it('rendres som den lokale plassholderen, uten ramme, skript eller YouTube-adresse', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const view = await agentOperation<{ slideId: string }>(context, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: 'https://youtu.be/M7lc1UVf-VE?t=30',
+      label: 'Forhåndsvist video',
+    })
+    await agentOperation(context, 'set_zone_video', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      link: 'https://youtu.be/M7lc1UVf-VE',
+      label: 'Videosonen',
+    })
+    const presentation = await storedPresentation(context, deck.presentationId)
+
+    for (const [pageId, label] of [
+      [view.slideId, 'Forhåndsvist video'],
+      [deck.slideId, 'Videosonen'],
+    ] as const) {
+      const document = render(presentation, pageId)
+      expect(document.html).toContain('data-testid="video-placeholder"')
+      expect(document.html).toContain(label)
+      expect(document.html).not.toContain('<iframe')
+      expect(document.html).not.toContain('<script')
+      expect(document.html).not.toContain('<button')
+      expect(document.html).not.toMatch(/youtube\.com|youtu\.be|ytimg/)
+    }
+  })
+})

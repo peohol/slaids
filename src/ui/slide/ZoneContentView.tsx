@@ -3,6 +3,7 @@
 import { ZoneContentFrame } from './ZoneContentFrame'
 import { ImagePanelView } from './ImagePanelView'
 import { RichDocView } from './RichDocView'
+import { VideoSurface } from '../video/VideoSurface'
 import { REFERENCE_SLIDE_ID_PREFIX } from '../../domain/references'
 import type { ZoneContent } from '../../domain/types'
 
@@ -18,6 +19,7 @@ export function ZoneContentView({ content }: { content: ZoneContent }) {
         />
       )}
       renderImage={(panel, variant) => <ImagePanelView panel={panel} variant={variant} />}
+      renderVideo={(video) => <VideoSurface video={video.video} variant="zone" playKey={video.id} />}
     />
   )
 }
