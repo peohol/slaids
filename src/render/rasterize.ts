@@ -82,3 +82,18 @@ export function pngPixelSize(bytes: Uint8Array): { width: number; height: number
   if (String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== 'IHDR') return null
   return { width: view.getUint32(16), height: view.getUint32(20) }
 }
+
+/**
+ * Et dokument som skal skrives ut som PDF: det samme dokumentet og de samme
+ * målene som et preview, uten tetthet, fordi en PDF ikke har piksler.
+ */
+export type PdfPrintRequest = Omit<RasterRequest, 'scale'>
+
+export interface PrintedPdf {
+  bytes: Uint8Array
+  /** Om hver forespurte skriftfamilie var klar da utskriften startet. */
+  fontsReady: boolean
+  warnings: string[]
+}
+
+export type PdfPrinter = (request: PdfPrintRequest) => Promise<PrintedPdf>

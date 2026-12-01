@@ -49,10 +49,26 @@ export async function loadPreviewAssets(
   theme: PresentationTheme,
   reader: PreviewAssetReader,
 ): Promise<PreviewAssets> {
+  return loadAssets(pageAssetIds(page, theme), reader)
+}
+
+/**
+ * Filene på flere sider, hver hentet én gang. PDF-eksporten tegner hele dekket
+ * i ett dokument, og et bilde som står på ti slides skal ikke leses ti ganger.
+ */
+export function loadDeckAssets(
+  pages: readonly DeckPage[],
+  theme: PresentationTheme,
+  reader: PreviewAssetReader,
+): Promise<PreviewAssets> {
+  return loadAssets(new Set(pages.flatMap((page) => pageAssetIds(page, theme))), reader)
+}
+
+async function loadAssets(ids: Iterable<string>, reader: PreviewAssetReader): Promise<PreviewAssets> {
   const urls = new Map<string, string>()
   const warnings: string[] = []
 
-  for (const id of pageAssetIds(page, theme)) {
+  for (const id of ids) {
     let stored: StoredAsset | null
     try {
       stored = await reader.getAsset(id)

@@ -69,6 +69,13 @@ export const AGENT_MCP_PATH = `${AGENT_API_BASE_PATH}/mcp`
 export const ADMIN_USERS_PATH = `${AGENT_API_BASE_PATH}/admin/users`
 
 /**
+ * PDF-eksport tegnet på serveren (prøveversjon, `IMPLEMENTATION_PLAN.md`
+ * § 33.1). Som administrasjonen: samme funksjon, bare nettleserens egen
+ * innlogging, ikke en agentoperasjon. Se `src/server/export/pdf.ts`.
+ */
+export const PDF_EXPORT_PATH = `${AGENT_API_BASE_PATH}/export/pdf`
+
+/**
  * The query parameter the host hands the rest of the path over in.
  *
  * The API is one static function at `AGENT_API_BASE_PATH`, and everything

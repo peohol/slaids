@@ -4,7 +4,7 @@
   "functions": {
     "api/agent/v1.ts": {
       "excludeFiles": "node_modules/@sparticuz/chromium/bin/**",
-      "maxDuration": 60
+      "maxDuration": 300
     }
   },
   "rewrites": [

@@ -40,6 +40,19 @@ const FONT_FILE_ORIGIN = 'https://fonts.gstatic.com/'
 const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
+/**
+ * En nettleser som kan `woff2`, men ikke variable fonter.
+ *
+ * Til en slik nettleser sender Google én statisk fil per vekt i stedet for én
+ * variabel fil for alle vektene. Glyfene og målene er de samme – de statiske
+ * filene er laget fra den variable kilden – men en PDF-skriver kan bygge dem inn
+ * som ordinære TrueType-fonter. En variabel font bygger Chromium inn som
+ * Type 3-tegninger av hver glyf, som fortsatt er tekst, men som noen PDF-lesere
+ * tegner grovere og som ikke er en font et annet program kan bruke videre.
+ */
+const STATIC_INSTANCE_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.113 Safari/537.36'
+
 const FONT_FETCH_TIMEOUT_MS = 8000
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -52,6 +65,8 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 export interface InlineFontOptions {
   fetch?: typeof globalThis.fetch
   timeoutMs?: number
+  /** Én statisk fil per vekt i stedet for variable fonter; se `STATIC_INSTANCE_UA`. */
+  staticInstances?: boolean
 }
 
 /** What a document needs in order to draw these families itself. */
@@ -84,19 +99,21 @@ export async function inlineFontFaces(
   if (families.length === 0) return { css: '', missing: [] }
   const doFetch = options.fetch ?? globalThis.fetch
   const timeoutMs = options.timeoutMs ?? FONT_FETCH_TIMEOUT_MS
+  const userAgent = options.staticInstances ? STATIC_INSTANCE_UA : BROWSER_UA
 
   const sheets: string[] = []
   const missing: string[] = []
 
   await Promise.all(
     families.map(async (family) => {
-      let pending = cache.get(family)
+      const key = `${userAgent}\n${family}`
+      let pending = cache.get(key)
       if (!pending) {
-        pending = inlineFamily(family, doFetch, timeoutMs)
-        cache.set(family, pending)
+        pending = inlineFamily(family, doFetch, timeoutMs, userAgent)
+        cache.set(key, pending)
         // A family that failed must not stay failed for the life of the
         // instance: the same rule `src/ui/fonts.ts` follows in the browser.
-        pending.catch(() => cache.delete(family))
+        pending.catch(() => cache.delete(key))
       }
       try {
         sheets.push(await pending)
@@ -122,8 +139,9 @@ async function inlineFamily(
   family: string,
   doFetch: typeof globalThis.fetch,
   timeoutMs: number,
+  userAgent: string,
 ): Promise<string> {
-  const stylesheet = await text(googleFontsHref(family), doFetch, timeoutMs)
+  const stylesheet = await text(googleFontsHref(family), doFetch, timeoutMs, userAgent)
   const urls = [...stylesheet.matchAll(/url\(([^)]+)\)/g)].map((match) => match[1].trim())
   if (urls.length === 0) {
     throw new Error(`Stilarket for ${family} inneholder ingen fontfiler.`)
@@ -136,7 +154,7 @@ async function inlineFamily(
       if (!bare.startsWith(FONT_FILE_ORIGIN)) {
         throw new Error(`Fontfilen ${bare} ligger ikke på ${FONT_FILE_ORIGIN}.`)
       }
-      const bytes = await binary(bare, doFetch, timeoutMs)
+      const bytes = await binary(bare, doFetch, timeoutMs, userAgent)
       inlined.set(url, `data:${mimeFor(bare)};base64,${encodeBase64(bytes)}`)
     }),
   )
@@ -152,8 +170,13 @@ function mimeFor(url: string): string {
   return (extension && MIME_BY_EXTENSION[extension]) || 'font/woff2'
 }
 
-async function text(url: string, doFetch: typeof globalThis.fetch, timeoutMs: number): Promise<string> {
-  const response = await request(url, doFetch, timeoutMs)
+async function text(
+  url: string,
+  doFetch: typeof globalThis.fetch,
+  timeoutMs: number,
+  userAgent: string,
+): Promise<string> {
+  const response = await request(url, doFetch, timeoutMs, userAgent)
   return response.text()
 }
 
@@ -161,8 +184,9 @@ async function binary(
   url: string,
   doFetch: typeof globalThis.fetch,
   timeoutMs: number,
+  userAgent: string,
 ): Promise<Uint8Array> {
-  const response = await request(url, doFetch, timeoutMs)
+  const response = await request(url, doFetch, timeoutMs, userAgent)
   return new Uint8Array(await response.arrayBuffer())
 }
 
@@ -170,9 +194,10 @@ async function request(
   url: string,
   doFetch: typeof globalThis.fetch,
   timeoutMs: number,
+  userAgent: string,
 ): Promise<Response> {
   const response = await doFetch(url, {
-    headers: { 'User-Agent': BROWSER_UA },
+    headers: { 'User-Agent': userAgent },
     signal: AbortSignal.timeout(timeoutMs),
   })
   if (!response.ok) throw new Error(`${url} svarte ${response.status}.`)

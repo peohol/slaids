@@ -1,0 +1,205 @@
+// @vitest-environment node
+/**
+ * PDF-adressen på serveren: hvem som får en PDF, og hva svaret sier.
+ *
+ * Tegningen er byttet ut med en stand-in her; at selve PDF-en har tekst,
+ * fonter og riktig utseende, kontrolleres i `src/render/pdfParity.test.ts`.
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AGENT_API_BASE_PATH, PDF_EXPORT_PATH } from '../../routing'
+import { createPresentation } from '../../domain/presentation'
+import type { DeckPdfOutcome } from '../../export/deckPdf'
+import { handleAgentRequest, type AgentApiDeps } from '../agent/handler'
+import {
+  MAX_CONCURRENT_EXPORTS,
+  contentDisposition,
+  handlePdfExportRequest,
+  resetPdfExportConcurrency,
+  type PdfExportDeps,
+} from './pdf'
+
+const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const INACTIVE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const jwtFor = (userId: string): string => `h.${btoa(userId).replace(/=+$/, '')}.s`
+const PDF_BYTES = new Uint8Array(600 * 1024).map((_, index) => index % 251)
+
+const presentation = { ...createPresentation({ title: 'Årsmøte: «Plan» 2027' }), id: 'p_eier' }
+
+function setup(render?: PdfExportDeps['render']) {
+  const loads: Array<[string, string]> = []
+  const deps: PdfExportDeps = {
+    sessionUser: async (token) => (token === jwtFor(OWNER) ? OWNER : token === jwtFor(INACTIVE) ? INACTIVE : null),
+    isActiveUser: async (userId) => userId === OWNER,
+    async load(userId, presentationId) {
+      loads.push([userId, presentationId])
+      return userId === OWNER && presentationId === presentation.id
+        ? { presentation, assets: { getAsset: async () => null } }
+        : null
+    },
+    render:
+      render ??
+      (async (): Promise<DeckPdfOutcome> => ({
+        ok: true,
+        value: { bytes: PDF_BYTES, pageCount: 2, fontsReady: true, warnings: [] },
+      })),
+  }
+  return { deps, loads }
+}
+
+function post(body: unknown, options: { as?: string; token?: string; method?: string } = {}): Request {
+  const token = options.token ?? (options.as ? jwtFor(options.as) : undefined)
+  return new Request(`https://slaids.example${PDF_EXPORT_PATH}`, {
+    method: options.method ?? 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    ...(options.method === 'GET' ? {} : { body: JSON.stringify(body) }),
+  })
+}
+
+async function codeOf(response: Response): Promise<string> {
+  return ((await response.json()) as { error: { code: string } }).error.code
+}
+
+afterEach(() => {
+  resetPdfExportConcurrency()
+  vi.restoreAllMocks()
+})
+
+describe('PDF-eksporten på serveren', () => {
+  it('sender PDF-en som en strøm, med filnavn og antall sider', async () => {
+    const { deps, loads } = setup()
+    const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/pdf')
+    expect(response.headers.get('content-length')).toBe(String(PDF_BYTES.byteLength))
+    expect(response.headers.get('x-slaids-pdf-pages')).toBe('2')
+    expect(response.headers.get('x-slaids-pdf-fonts-ready')).toBe('true')
+    expect(response.headers.get('content-disposition')).toContain('filename*=UTF-8')
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(PDF_BYTES)
+    // Presentasjonen leses med den innloggede brukeren som eier.
+    expect(loads).toEqual([[OWNER, presentation.id]])
+  })
+
+  it('krever innlogging, og godtar ikke et agenttoken', async () => {
+    const { deps, loads } = setup()
+    for (const options of [{}, { token: 'slaids_at_0123456789012345678901234567890123456789012' }, { token: 'h.ukjent.s' }]) {
+      const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, options))
+      expect(response.status).toBe(401)
+    }
+    expect(loads).toEqual([])
+  })
+
+  it('avviser en bruker som ikke er aktiv', async () => {
+    const { deps, loads } = setup()
+    const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: INACTIVE }))
+    expect(response.status).toBe(403)
+    expect(loads).toEqual([])
+  })
+
+  it('finner ikke en presentasjon brukeren ikke eier', async () => {
+    const { deps } = setup()
+    const response = await handlePdfExportRequest(deps, post({ presentationId: 'p_noen_andre' }, { as: OWNER }))
+    expect(response.status).toBe(404)
+    expect(await codeOf(response)).toBe('PRESENTATION_NOT_FOUND')
+  })
+
+  it('avviser en forespørsel uten gyldig id, og andre metoder enn POST', async () => {
+    const { deps } = setup()
+    for (const body of [{}, { presentationId: '../x' }, { presentationId: 7 }, 'tekst']) {
+      expect(await codeOf(await handlePdfExportRequest(deps, post(body, { as: OWNER })))).toBe('MALFORMED_BODY')
+    }
+    const get = await handlePdfExportRequest(deps, post(null, { as: OWNER, method: 'GET' }))
+    expect(get.status).toBe(405)
+    expect(get.headers.get('allow')).toBe('POST')
+  })
+
+  it('sier fra med Retry-After når serveren allerede lager nok PDF-er', async () => {
+    const release: Array<() => void> = []
+    const done: DeckPdfOutcome = { ok: true, value: { bytes: PDF_BYTES, pageCount: 1, fontsReady: true, warnings: [] } }
+    let hold = true
+    const { deps } = setup(() =>
+      hold ? new Promise<DeckPdfOutcome>((resolve) => release.push(() => resolve(done))) : Promise.resolve(done),
+    )
+    const running = Array.from({ length: MAX_CONCURRENT_EXPORTS }, () =>
+      handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER })),
+    )
+    await vi.waitFor(() => expect(release).toHaveLength(MAX_CONCURRENT_EXPORTS))
+    const busy = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(busy.status).toBe(503)
+    expect(busy.headers.get('retry-after')).toBe('30')
+    hold = false
+    release.forEach((finish) => finish())
+    expect((await Promise.all(running)).map((response) => response.status)).toEqual(
+      Array(MAX_CONCURRENT_EXPORTS).fill(200),
+    )
+    // Plassen er ledig igjen.
+    expect((await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))).status).toBe(200)
+  })
+
+  it('videresender tegnefeil med sin egen kode, og frigjør plassen', async () => {
+    const { deps } = setup(async () => ({ ok: false, error: { code: 'PDF_TOO_LARGE', message: 'For mange sider.' } }))
+    for (let attempt = 0; attempt <= MAX_CONCURRENT_EXPORTS; attempt += 1) {
+      const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+      expect(response.status).toBe(413)
+      expect(await codeOf(response)).toBe('PDF_TOO_LARGE')
+    }
+  })
+
+  it('svarer med en lesbar feil når lagringen svikter', async () => {
+    const { deps } = setup()
+    deps.load = async () => {
+      throw new Error('relation "presentations" does not exist')
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const response = await handlePdfExportRequest(deps, post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(response.status).toBe(502)
+    expect(await response.text()).not.toContain('relation')
+  })
+})
+
+describe('PDF-adressen i agentfunksjonen', () => {
+  function agentDeps(pdfExport?: PdfExportDeps): AgentApiDeps {
+    return {
+      authenticate: async () => ({
+        ok: true,
+        principal: { kind: 'agent_token', ownerId: OWNER, scopes: ['presentations:read'], tokenId: 't', tokenName: 'n' },
+      }),
+      contextFor: () => {
+        throw new Error('ikke i bruk')
+      },
+      audit: { record: async () => {} },
+      maxRequestBytes: 1024,
+      now: () => new Date('2026-12-01T00:00:00Z'),
+      ...(pdfExport ? { pdfExport } : {}),
+    }
+  }
+
+  it('nås med innloggingen, men ikke med et agenttoken', async () => {
+    const { deps } = setup()
+    expect(PDF_EXPORT_PATH.startsWith(AGENT_API_BASE_PATH)).toBe(true)
+    const signedIn = await handleAgentRequest(agentDeps(deps), post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(signedIn.status).toBe(200)
+    const agent = await handleAgentRequest(
+      agentDeps(deps),
+      post({ presentationId: presentation.id }, { token: 'slaids_at_0123456789012345678901234567890123456789012' }),
+    )
+    expect(agent.status).toBe(401)
+  })
+
+  it('finnes ikke i en installasjon som ikke kan tegne', async () => {
+    const response = await handleAgentRequest(agentDeps(), post({ presentationId: presentation.id }, { as: OWNER }))
+    expect(response.status).toBe(404)
+  })
+})
+
+describe('filnavnet', () => {
+  it('beholder tittelen, uten tegn et filsystem avviser', () => {
+    const header = contentDisposition('Årsmøte: «Plan» 2027')
+    expect(header).toContain(`filename="Arsmte Plan 2027.pdf"`)
+    expect(decodeURIComponent(header.split("UTF-8''")[1])).toBe('Årsmøte «Plan» 2027.pdf')
+    expect(contentDisposition('  /// ')).toContain('filename="presentasjon.pdf"')
+  })
+})

@@ -25,8 +25,7 @@ import type { AdminUser, MemberChange } from '../../persistence/adminUsers'
 import { isSlaidsRole, type SlaidsRole } from '../../persistence/slaidsUsers'
 import { ADMIN_USERS_PATH, AGENT_API_BASE_PATH } from '../../routing'
 import { readBody } from '../agent/body'
-import { looksLikeJwt } from '../agent/oauth'
-import { bearerToken } from '../agent/tokens'
+import { authenticateSession, type SessionUserResolver } from '../session'
 import { errorResponse, jsonResponse, type ApiError } from '../agent/protocol'
 
 export type { AdminUser, MemberChange }
@@ -63,7 +62,7 @@ export interface AdminApiDeps {
    * Whose browser session this token is, according to Supabase Auth — or
    * `null` for anything that is not a live, ordinary session token.
    */
-  sessionUser(token: string): Promise<string | null>
+  sessionUser: SessionUserResolver
   store: AdminUserStore
 }
 
@@ -100,7 +99,7 @@ export async function handleAdminRequest(
   const target = adminTarget(path)
   if (target === null) return errorResponse({ code: 'NOT_FOUND', message: 'Ukjent adresse.' })
 
-  const callerId = await authenticate(deps, request)
+  const callerId = await authenticateSession(deps.sessionUser, request, 'slaids-admin')
   if (callerId === null) return errorResponse(UNAUTHENTICATED)
 
   try {
@@ -127,24 +126,6 @@ function adminTarget(path: string): AdminTarget | null {
   if (!path.startsWith(`${ADMIN_USERS_SUBPATH}/`)) return null
   const userId = path.slice(ADMIN_USERS_SUBPATH.length + 1)
   return UUID_PATTERN.test(userId) ? { kind: 'member', userId: userId.toLowerCase() } : null
-}
-
-/**
- * The caller's Auth user id, or `null`.
- *
- * Only a bearer JWT is even considered — an agent token (`slaids_at_…`) is not
- * one, so it never reaches Supabase from here. Whether the JWT is an ordinary
- * session and not a delegation is `sessionUser`'s to say.
- */
-async function authenticate(deps: AdminApiDeps, request: Request): Promise<string | null> {
-  const token = bearerToken(request.headers.get('authorization'))
-  if (!token || !looksLikeJwt(token)) return null
-  try {
-    return await deps.sessionUser(token)
-  } catch (error) {
-    console.error('slaids-admin: kunne ikke verifisere innloggingen', error)
-    return null
-  }
 }
 
 async function addUser(deps: AdminApiDeps, request: Request, callerId: string): Promise<Response> {

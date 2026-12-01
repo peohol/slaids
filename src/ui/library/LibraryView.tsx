@@ -295,17 +295,36 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
     }
   }
 
-  const handleExportPdf = async (summary: PresentationSummary): Promise<void> => {
+  /**
+   * PDF i nettleseren (standard), eller med søkbar tekst fra serveren
+   * (prøveversjon). Feiler serveren, lages PDF-en i nettleseren i stedet.
+   */
+  const handleExportPdf = async (summary: PresentationSummary, searchable = false): Promise<void> => {
     if (pdfExporting.current) return
     pdfExporting.current = true
     setPdfProgress({ title: summary.title, completed: 0, total: 0 })
+    const fileName = suggestedFileName(summary.title).replace(/\.slaids$/, '.pdf')
     try {
+      if (searchable) {
+        const { requestServerPdf } = await import('../export/serverPdf')
+        try {
+          const pdf = await requestServerPdf(summary.id)
+          downloadBlob(pdf.blob, fileName)
+          if (pdf.fontsReady) notify.success('PDF med søkbar tekst lastet ned.')
+          else notify.warning('PDF med søkbar tekst lastet ned, men en av temaets fonter er byttet ut med en reservefont.')
+          return
+        } catch (error) {
+          notify.warning(
+            `PDF med søkbar tekst kunne ikke lages (${error instanceof Error ? error.message : 'ukjent feil'}). Lager vanlig PDF i stedet.`,
+          )
+        }
+      }
       const { exportPresentationPdf } = await import('../export/presentationPdf')
       const pdf = await exportPresentationPdf(repository, summary.id, {
         ownerId: sessionUserId,
         onProgress: (completed, total) => setPdfProgress({ title: summary.title, completed, total }),
       })
-      downloadBlob(pdf, suggestedFileName(summary.title).replace(/\.slaids$/, '.pdf'))
+      downloadBlob(pdf, fileName)
       notify.success('PDF lastet ned.')
     } catch (error) {
       notify.error(error instanceof Error ? error.message : 'Kunne ikke eksportere til PDF.')
@@ -719,6 +738,9 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
                           duplicate: () => void handleDuplicate(summary.id),
                           copyId: () => void handleCopyId(summary),
                           exportPdf: () => void handleExportPdf(summary),
+                          ...(mode === 'supabase'
+                            ? { exportSearchablePdf: () => void handleExportPdf(summary, true) }
+                            : {}),
                           pdfExporting: pdfProgress !== null,
                           exportBackup: () => void handleExport(summary),
                           trash: () => setDeleting(summary),
