@@ -275,9 +275,31 @@ export interface VimeoVideoReference {
   hash?: string
 }
 
-export type VideoReference = YouTubeVideoReference | VimeoVideoReference
+/**
+ * En videofil i Google Drive (§ 26.1, etappe 3): filens id, og for en eldre
+ * fil med Googles sikkerhetsoppdatering også delingsnøkkelen (`resourcekey`)
+ * fra lenken. Som Vimeos nøkkel er den en del av den delbare lenken, ikke en
+ * innloggingshemmelighet.
+ */
+export interface GoogleDriveVideoReference {
+  provider: 'google-drive'
+  fileId: string
+  /** Drives `resourcekey`. Fraværende for filer som ikke trenger den. */
+  resourceKey?: string
+}
+
+export type VideoReference = YouTubeVideoReference | VimeoVideoReference | GoogleDriveVideoReference
 
 export type VideoProvider = VideoReference['provider']
+
+/**
+ * Leverandørene som spilles av i Slaids' isolerte avspillingsvert, der Slaids
+ * styrer spilleren gjennom leverandørens API. Google Drive har ikke noe
+ * spiller-API og vises i stedet som Drives egen spiller i en ramme
+ * (`ui/video/DriveVideoFrame.tsx`).
+ */
+export type HostVideoProvider = Exclude<VideoProvider, 'google-drive'>
+export type HostVideoReference = Extract<VideoReference, { provider: HostVideoProvider }>
 
 /**
  * Hvordan videoen spilles av – forfatterens valg, aldri seerens tilstand.

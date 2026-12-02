@@ -18,8 +18,8 @@
  */
 
 // De samme reglene som for en lagret video, så de to sidene aldri kan være uenige.
-import type { VideoReference } from '../domain/types'
-import { copyVideoSource, isValidVideoSource, isVideoSeconds } from '../domain/video'
+import type { HostVideoReference } from '../domain/types'
+import { copyVideoSource, isHostVideoSource, isValidVideoSource, isVideoSeconds } from '../domain/video'
 
 /** Den ene meldingen som går via `postMessage`, med porten som overføres. */
 export const PLAYER_INIT_TYPE = 'slaids-video-player:init'
@@ -39,7 +39,8 @@ export type PlayerProtocolVersion = (typeof SUPPORTED_PLAYER_PROTOCOL_VERSIONS)[
 export type PlayerCommand =
   | {
       type: 'load'
-      source: VideoReference
+      /** Bare leverandører med spiller-API; Google Drive spilles aldri i verten. */
+      source: HostVideoReference
       startSeconds: number
       endSeconds: number | null
       muted: boolean
@@ -123,7 +124,7 @@ export function parsePlayerCommand(
       const { startSeconds, endSeconds, muted, play } = value
       const source = loadSource(value, version)
       if (!isRecord(source) || !hasOnlyKeys(source, ['provider', 'videoId', 'hash'])) return null
-      if (!isValidVideoSource(source)) return null
+      if (!isValidVideoSource(source) || !isHostVideoSource(source)) return null
       if (!isVideoSeconds(startSeconds)) return null
       if (endSeconds !== null && !(isVideoSeconds(endSeconds) && endSeconds > startSeconds)) return null
       if (typeof muted !== 'boolean' || typeof play !== 'boolean') return null

@@ -1,6 +1,6 @@
 /**
  * Video: hvilke lenker Slaids godtar, og hva som lagres av dem
- * (IMPLEMENTATION_PLAN.md § 26.1, etappe 1A og 1B).
+ * (IMPLEMENTATION_PLAN.md § 26.1, etappe 1A, 1B og 3).
  *
  * Én dør for alle veier en video kommer inn – dialogen i editoren, import,
  * delte snapshots og agentens REST/MCP-operasjoner – så hva Slaids godtar ikke
@@ -10,15 +10,17 @@
  * referansen er en velformet id hos en kjent leverandør.
  *
  * Leverandøren finnes ut fra lenken: hver leverandør eier et fast sett av
- * vertsnavn (`youtube.ts`, `vimeo.ts`), og alt annet avvises. Det som lagres er
- * leverandør + id (+ Vimeos delingsnøkkel for en unotert video) +
- * avspillingsvalg. Adressene som brukes til avspilling og «Åpne i …» bygges
+ * vertsnavn (`youtube.ts`, `vimeo.ts`, `googleDrive.ts`), og alt annet avvises.
+ * Det som lagres er leverandør + id (+ Vimeos eller Drives delingsnøkkel) +
+ * avspillingsvalg. En leverandør som Slaids ikke kan styre (Google Drive), har
+ * alltid standardvalgene. Adressene som brukes til avspilling og «Åpne i …» bygges
  * herfra på stedet, aldri fra noe brukeren limte inn, så en lagret referanse
  * ikke kan peke noe annet sted.
  */
 
+import { googleDriveRules } from './googleDrive'
 import { ok, type Refusal, type Result } from './result'
-import type { VideoMedia, VideoPlayback, VideoProvider, VideoReference } from './types'
+import type { HostVideoReference, VideoMedia, VideoPlayback, VideoProvider, VideoReference } from './types'
 import { vimeoRules } from './vimeo'
 import {
   MAX_VIDEO_SECONDS,
@@ -35,11 +37,13 @@ import { youtubeRules } from './youtube'
 export { MAX_VIDEO_SECONDS, isVideoSeconds, parseLinkSeconds, type ParsedVideoLink } from './videoLink'
 export { isYouTubeVideoId } from './youtube'
 export { isVimeoHash, isVimeoVideoId, vimeoPlayerUrl } from './vimeo'
+export { driveVideoPreviewUrl, isDriveFileId, isDriveResourceKey } from './googleDrive'
 
 /** Leverandørene Slaids kan vise video fra, i den rekkefølgen de nevnes for brukeren. */
 const VIDEO_PROVIDER_RULES: { [P in VideoProvider]: VideoProviderRules<P> } = {
   youtube: youtubeRules,
   vimeo: vimeoRules,
+  'google-drive': googleDriveRules,
 }
 
 export const VIDEO_PROVIDERS = Object.keys(VIDEO_PROVIDER_RULES) as VideoProvider[]
@@ -77,6 +81,26 @@ export function providerList(
   const labels = [...new Set(providers)].map((provider) => VIDEO_PROVIDER_LABELS[provider])
   return labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} ${conjunction} ${labels.at(-1)}`
 }
+
+/**
+ * Om Slaids kan styre start, slutt, automatisk start og lyd av for
+ * leverandøren. Når den ikke kan, har videoen alltid standardvalgene, og
+ * dialogen og agenten tilbyr dem ikke.
+ */
+export function hasPlaybackOptions(provider: VideoProvider): boolean {
+  return rulesFor(provider).player === 'api'
+}
+
+/**
+ * Om videoen spilles i Slaids' isolerte avspillingsvert (YouTube, Vimeo), og
+ * ikke som leverandørens egen spiller i en ramme (Google Drive).
+ */
+export function isHostVideoSource(source: VideoReference): source is HostVideoReference {
+  return rulesFor(source.provider).player === 'api'
+}
+
+/** Leverandørene der start, slutt, automatisk start og lyd av kan velges. */
+export const PLAYBACK_OPTION_PROVIDERS = VIDEO_PROVIDERS.filter(hasPlaybackOptions)
 
 /** Teksten som vises når videoen ikke har noen etikett: «YouTube-video», «Vimeo-video». */
 export function defaultVideoLabel(provider: VideoProvider): string {
@@ -120,7 +144,7 @@ export function formatTimecode(seconds: number): string {
  * Lenker
  * ------------------------------------------------------------------ */
 
-const UNKNOWN_HOST_MESSAGE = `Slaids kan vise videoer fra ${providerList()}. Lim inn en lenke til youtube.com, youtu.be eller vimeo.com.`
+const UNKNOWN_HOST_MESSAGE = `Slaids kan vise videoer fra ${providerList()}. Lim inn en lenke til youtube.com, youtu.be, vimeo.com eller drive.google.com.`
 
 /**
  * Tolk en innlimt videolenke, og finn leverandøren ut fra vertsnavnet.
@@ -169,9 +193,14 @@ export function isValidVideoSource(source: unknown): source is VideoReference {
   return withRules(source as VideoReference, (rules, each) => rules.isValid(each))
 }
 
+/** Videoens id hos leverandøren: video-id-en hos YouTube og Vimeo, fil-id-en i Google Drive. */
+export function videoSourceId(source: VideoReference): string {
+  return withRules(source, (rules, each) => rules.id(each))
+}
+
 /** En kopi av referansen med bare feltene den har. */
-export function copyVideoSource(source: VideoReference): VideoReference {
-  return withRules(source, (rules, each) => rules.copy(each))
+export function copyVideoSource<S extends VideoReference>(source: S): S {
+  return withRules(source, (rules, each) => rules.copy(each)) as S
 }
 
 /** Om to referanser peker på den samme videoen, med den samme delingsnøkkelen. */
@@ -206,8 +235,31 @@ export function videoMediaRefusal(media: VideoMedia): Refusal | null {
   }
   const order = timeOrderRefusal(startSeconds, endSeconds)
   if (order) return order
+  const fixed = fixedPlaybackRefusal(media.source.provider, media.playback)
+  if (fixed) return fixed
   if (media.label !== undefined) return videoLabelRefusal(media.label)
   return null
+}
+
+/** Avspillingsvalgene som er satt til noe annet enn standard. */
+function changedPlaybackFields(playback: Partial<VideoPlayback>): (keyof VideoPlayback)[] {
+  return (Object.keys(DEFAULT_VIDEO_PLAYBACK) as (keyof VideoPlayback)[]).filter(
+    (field) => playback[field] !== undefined && playback[field] !== DEFAULT_VIDEO_PLAYBACK[field],
+  )
+}
+
+/**
+ * Avvisningen når en leverandør uten styrbar avspilling får andre valg enn
+ * standard, eller `null`. Slaids lagrer aldri et valg den ikke kan håndheve.
+ */
+function fixedPlaybackRefusal(provider: VideoProvider, playback: Partial<VideoPlayback>): Refusal | null {
+  if (hasPlaybackOptions(provider)) return null
+  const fields = changedPlaybackFields(playback)
+  if (fields.length === 0) return null
+  return invalid(
+    `${VIDEO_PROVIDER_LABELS[provider]} lar ikke Slaids styre start, slutt, automatisk start eller lyd. Videoen spilles fra begynnelsen med ${VIDEO_PROVIDER_LABELS[provider]}s egne kontroller.`,
+    { fields },
+  )
 }
 
 /** Om etiketten kan lagres: ren tekst på én linje, innenfor lengden. */
@@ -278,7 +330,7 @@ export function sameVideoMedia(a: VideoMedia | null, b: VideoMedia | null): bool
 
 /**
  * Den normaliserte lenken til videoen hos leverandøren, med starttiden. Brukes
- * til «Åpne i YouTube/Vimeo» og som kildetekst; alltid bygget fra referansen,
+ * til «Åpne i YouTube/Vimeo/Google Drive» og som kildetekst; alltid bygget fra referansen,
  * aldri fra det brukeren limte inn.
  */
 export function videoWatchUrl(media: VideoMedia): string {
@@ -288,6 +340,11 @@ export function videoWatchUrl(media: VideoMedia): string {
 /** Om referansen har en egen tilgangsnøkkel som lagres og deles med presentasjonen. */
 export function videoHasAccessKey(source: VideoReference): boolean {
   return withRules(source, (rules, each) => rules.hasAccessKey(each))
+}
+
+/** Om den lagrede lenken i seg selv gir tilgang til videoen (se `VideoProviderRules.linkGrantsAccess`). */
+export function videoLinkGrantsAccess(source: VideoReference): boolean {
+  return withRules(source, (rules, each) => rules.linkGrantsAccess(each))
 }
 
 /** Den normaliserte lenken til selve videoen, uten tider – det dialogen viser ved endring. */
@@ -353,6 +410,17 @@ export function resolveVideoInput(current: VideoMedia | null, input: VideoInput)
   if (label !== undefined) {
     const refusal = videoLabelRefusal(label.trim())
     if (refusal) return refusal
+  }
+  if (!hasPlaybackOptions(source.provider)) {
+    // Bare det som sendes inn uttrykkelig, avvises; lagrede valg fra en
+    // tidligere video byttes stille til standard, siden de ikke kan gjelde her.
+    const refusal = fixedPlaybackRefusal(source.provider, {
+      startSeconds: input.startSeconds,
+      endSeconds: input.endSeconds,
+      autoplay: input.autoplay,
+      muted: input.muted,
+    })
+    return refusal ?? videoMedia(source, DEFAULT_VIDEO_PLAYBACK, label)
   }
   return videoMedia(
     source,

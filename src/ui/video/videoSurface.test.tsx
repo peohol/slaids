@@ -334,3 +334,97 @@ describe('VideoSurface', () => {
     expect(container.querySelector('iframe')).toBeNull()
   })
 })
+
+describe('VideoSurface med Google Drive', () => {
+  const DRIVE: VideoReference = {
+    provider: 'google-drive',
+    fileId: '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu',
+    resourceKey: '0-AbCdEfGhIjKlMnOpQrStUv',
+  }
+  let phone = false
+  let visibility: DocumentVisibilityState = 'visible'
+
+  beforeEach(() => {
+    phone = false
+    visibility = 'visible'
+    // jsdom har ingen matchMedia; Slaids spør bare om pekeren.
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' && phone }) as MediaQueryList)
+    vi.spyOn(window.screen, 'width', 'get').mockImplementation(() => (phone ? 412 : 1920))
+    vi.spyOn(window.screen, 'height', 'get').mockImplementation(() => (phone ? 915 : 1080))
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  function drive(overrides: Partial<VideoPlaybackCapability> = {}) {
+    return render(
+      <VideoPlaybackProvider value={capability(overrides)}>
+        <VideoSurface video={media({}, DRIVE)} variant="zone" playKey="a" />
+      </VideoPlaybackProvider>,
+    )
+  }
+
+  it('monterer Drives egen spiller etter «Spill av», uten avspillingsverten, med smal sandkasse og uten avsender', () => {
+    const allowExternal = vi.fn()
+    const container = drive({ playerOrigin: null, allowExternal })
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(container.textContent).toContain(externalPlayerNoteText(['google-drive'], false))
+    act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
+    expect(allowExternal).toHaveBeenCalledWith('google-drive')
+    const frame = container.querySelector('iframe') as HTMLIFrameElement
+    expect(frame.src).toBe(
+      'https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/preview?resourcekey=0-AbCdEfGhIjKlMnOpQrStUv',
+    )
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin')
+    expect(frame.getAttribute('allow')).toBe('fullscreen')
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(frame.hasAttribute('allowfullscreen')).toBe(true)
+  })
+
+  it('har en reservevei under spilleren: «Lukk spilleren» gir plassholderen tilbake, og kilden kan åpnes', () => {
+    const container = drive()
+    act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
+    const bar = container.querySelector('.video-drive__bar') as HTMLElement
+    // Knappene står i linjen under rammen, ikke inne i eller oppå den.
+    expect(bar.previousElementSibling?.tagName).toBe('IFRAME')
+    const open = byTestId(bar, 'video-drive-open') as HTMLAnchorElement
+    expect(open.textContent).toContain('Åpne i Google Drive')
+    expect(open.href).toContain('/view?resourcekey=')
+    expect(open.rel).toBe('noopener noreferrer')
+    act(() => (byTestId(bar, 'video-drive-close') as HTMLButtonElement).click())
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(byTestId(container, 'video-play')).not.toBeNull()
+  })
+
+  it('fjerner rammen når fanen skjules, for Drive kan ikke pauses', () => {
+    const container = drive()
+    act(() => (byTestId(container, 'video-play') as HTMLButtonElement).click())
+    expect(container.querySelector('iframe')).not.toBeNull()
+    visibility = 'hidden'
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(byTestId(container, 'video-placeholder')).not.toBeNull()
+  })
+
+  it('trenger en større flate enn YouTube', () => {
+    // Plass til YouTube, men ikke til Drives spiller med linjen under.
+    boxSize = { width: 400, height: 320 }
+    const container = drive({ openLarge: vi.fn() })
+    expect(byTestId(container, 'video-play')).toBeNull()
+    expect(byTestId(container, 'video-play-large')).not.toBeNull()
+  })
+
+  it('på telefon tilbys bare «Åpne i Google Drive», med en forklaring', () => {
+    phone = true
+    const container = drive({ openLarge: vi.fn() })
+    expect(byTestId(container, 'video-play')).toBeNull()
+    expect(byTestId(container, 'video-play-large')).toBeNull()
+    const link = byTestId(container, 'video-open-source') as HTMLAnchorElement
+    expect(link.textContent).toContain('Åpne i Google Drive')
+    expect(link.href).toBe(
+      'https://drive.google.com/file/d/1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu/view?resourcekey=0-AbCdEfGhIjKlMnOpQrStUv',
+    )
+    expect(byTestId(container, 'video-message')?.textContent).toContain('På telefon åpnes den i Google Drive')
+  })
+})

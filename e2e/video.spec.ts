@@ -1,6 +1,6 @@
 /**
- * YouTube- og Vimeo-video i editoren og presentasjonen (§ 26.1, 1A.2–1A.5 og
- * 1B). PDF-en
+ * YouTube-, Vimeo- og Google Drive-video i editoren og presentasjonen
+ * (§ 26.1, 1A.2–1A.5, 1B og 3). PDF-en
  * prøves i `pdf-export.spec.ts`, mobil i `video-compact.spec.ts` og delte dekk
  * i `video-share-auth.spec.ts`.
  *
@@ -20,7 +20,7 @@ import {
   waitForSaved,
   watchForErrors,
 } from './helpers'
-import { VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, VIMEO_IDS, serveVideoHost, type VideoTraffic } from './videoHost'
+import { DRIVE_IDS, VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, VIMEO_IDS, serveVideoHost, type VideoTraffic } from './videoHost'
 import { playerErrorMessage } from '../src/ui/video/playerMessages'
 import { externalPlayerNoteText } from '../src/ui/video/VideoSurface'
 
@@ -47,6 +47,7 @@ async function addVideoSlide(page: Page, url: string, options: { label?: string;
 function noYouTubeContact(traffic: VideoTraffic): void {
   expect(traffic.youtube.map((request) => request.url())).toEqual([])
   expect(traffic.vimeo.map((request) => request.url())).toEqual([])
+  expect(traffic.drive.map((request) => request.url())).toEqual([])
   expect(traffic.hostPages).toEqual([])
 }
 
@@ -492,5 +493,125 @@ test.describe('Vimeo', () => {
     // Nettleseren logger selv oEmbed-svaret 403 for videoen som ikke kan bygges
     // inn, slik den ville gjort mot ekte Vimeo. Ingenting annet.
     expect(guard.errors).toEqual(['console: Failed to load resource: the server responded with a status of 403 (Forbidden)'])
+  })
+})
+
+test.describe('Google Drive', () => {
+  const fileUrl = (action: 'view' | 'preview') =>
+    `https://drive.google.com/file/d/${DRIVE_IDS.playable}/${action}?resourcekey=${DRIVE_IDS.resourceKey}`
+
+  test('Drives egen spiller: ingen valg Slaids ikke kan håndheve, ingen avsender, og borte når fanen skjules', { tag: '@pr' }, async ({ page, context }) => {
+    const guard = watchForErrors(page)
+    const traffic = await serveVideoHost(context)
+    await createPresentation(page, 'Drive')
+
+    // Valgene for en YouTube-video forsvinner når lenken byttes til Drive, og gjelder ikke.
+    await addPage(page, 'video')
+    const dialog = page.getByTestId('video-dialog')
+    await dialog.getByTestId('video-link-input').fill(link(VIDEO_IDS.playable, '?t=30'))
+    await dialog.getByTestId('video-autoplay-input').check()
+    await dialog.getByTestId('video-link-input').fill(`${fileUrl('view')}&usp=sharing`)
+    await expect(dialog.getByTestId('video-link-error')).toHaveCount(0)
+    await expect(dialog.getByTestId('video-start-input')).toHaveCount(0)
+    await expect(dialog.getByTestId('video-autoplay-input')).toHaveCount(0)
+    await expect(dialog.getByTestId('video-fixed-playback-note')).toContainText('kan ikke velges for Google Drive')
+    await expect(dialog).toContainText('«Alle med linken»')
+    await expect(dialog.getByTestId('video-access-key-note')).toContainText('Lenken, med delingsnøkkelen, lagres i presentasjonen')
+    await expect(dialog.getByTestId('video-label-input')).toHaveAttribute('placeholder', 'Google Drive-video')
+    // Forhåndsvisningen i dialogen er stor nok til Drives spiller.
+    const preview = await dialog.getByTestId('video-preview').boundingBox()
+    expect(preview!.height).toBeGreaterThanOrEqual(300)
+    await dialog.getByTestId('video-submit').click()
+    await expect(dialog).toBeHidden()
+    await expect(stage(page).getByTestId('video-placeholder')).toContainText('Google Drive-video')
+    await expect(page.getByTestId('video-inspector-open')).toHaveAttribute('href', fileUrl('view'))
+    await expect(page.getByTestId('video-details')).not.toContainText('Starter automatisk')
+    await waitForSaved(page)
+    noYouTubeContact(traffic)
+
+    await page.getByTestId('filmstrip-thumb').nth(2).click()
+    await page.getByTestId('present').click()
+    const view = page.getByTestId('present-view')
+    await expect(view).toBeVisible()
+    await expect(view.getByTestId('video-placeholder')).toContainText(externalPlayerNoteText(['google-drive'], false))
+    await expect(view.locator('iframe')).toHaveCount(0)
+    noYouTubeContact(traffic)
+
+    // «Spill av» rammer inn Drives egen spiller, rett fra Drive, uten avsender.
+    await view.getByTestId('video-play').click()
+    const frame = view.getByTestId('video-player-frame')
+    await expect(frame).toHaveAttribute('src', fileUrl('preview'))
+    await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin')
+    await expect(frame).toHaveAttribute('allow', 'fullscreen')
+    await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
+    await expect(page.frameLocator('[data-testid="video-player-frame"]').locator('body')).toContainText('Falsk Drive-spiller')
+    expect(traffic.drive.map((request) => request.url())).toEqual([fileUrl('preview')])
+    expect(traffic.drive.map((request) => request.headers()['referer'] ?? null)).toEqual([null])
+    expect(traffic.youtube).toEqual([])
+    expect(traffic.hostPages).toEqual([])
+
+    // Slaids kan ikke pause Drive: en skjult fane fjerner rammen.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect(view.locator('iframe')).toHaveCount(0)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect(view.getByTestId('video-placeholder')).toBeVisible()
+    await expect(view.getByTestId('video-open-source')).toHaveAttribute('href', fileUrl('view'))
+
+    // Og når sliden forlates.
+    await view.getByTestId('video-play').click()
+    await expect(view.getByTestId('video-player-frame')).toHaveCount(1)
+    await page.getByTestId('present-prev').click()
+    await expect(page.locator('iframe')).toHaveCount(0)
+
+    // Kontrollene skjules av seg selv på en side uten video; Escape avslutter.
+    await page.keyboard.press('Escape')
+    await expect(view).toBeHidden()
+    expect(guard.errors).toEqual([])
+  })
+
+  test('en feilside fra Drive i rammen: reserveveien under spilleren virker uten sidebytte', { tag: '@pr' }, async ({ page, context }) => {
+    const guard = watchForErrors(page)
+    const traffic = await serveVideoHost(context)
+    await createPresentation(page, 'Drive med feil')
+    await addVideoSlide(page, `https://drive.google.com/file/d/${DRIVE_IDS.blocked}/view`, { label: 'Sperret' })
+    await waitForSaved(page)
+    await page.getByTestId('filmstrip-thumb').nth(2).click()
+    await page.getByTestId('present').click()
+    const view = page.getByTestId('present-view')
+    await view.getByTestId('video-play').click()
+
+    // Drive viser sin feilside i rammen og sier ingenting til Slaids.
+    await expect(page.frameLocator('[data-testid="video-player-frame"]').locator('body')).toContainText('Du trenger tilgang')
+    const frameBox = await view.getByTestId('video-player-frame').boundingBox()
+    expect(frameBox!.width).toBeGreaterThanOrEqual(320)
+    expect(frameBox!.height).toBeGreaterThanOrEqual(300)
+    // Linjen står under rammen, ikke oppå den.
+    const bar = view.locator('.video-drive__bar')
+    const barBox = await bar.boundingBox()
+    expect(barBox!.y).toBeGreaterThanOrEqual(frameBox!.y + frameBox!.height - 1)
+    await expect(bar.getByTestId('video-drive-open')).toHaveAttribute(
+      'href',
+      `https://drive.google.com/file/d/${DRIVE_IDS.blocked}/view`,
+    )
+    await expect(bar.getByTestId('video-drive-open')).toHaveAttribute('rel', 'noopener noreferrer')
+
+    // «Lukk spilleren»: rammen er borte, plassholderen er tilbake, og det er fortsatt samme side.
+    const pageBefore = (await presentedPage(page)).index
+    await bar.getByTestId('video-drive-close').click()
+    await expect(view.locator('iframe')).toHaveCount(0)
+    await expect(view.getByTestId('video-placeholder')).toBeVisible()
+    await expect(view.getByTestId('video-open-source')).toContainText('Åpne i Google Drive')
+    expect((await presentedPage(page)).index).toBe(pageBefore)
+    expect(traffic.drive).toHaveLength(1)
+
+    await page.keyboard.press('Escape')
+    await expect(view).toBeHidden()
+    expect(guard.errors).toEqual([])
   })
 })

@@ -1,8 +1,8 @@
 /**
  * Hvor stor en boks faktisk er på skjermen, etter all skalering (§ 26.1, 1A.3).
  *
- * YouTube krever minst 200 × 200 CSS-piksler for en spiller, og Slaids bruker
- * samme grense for Vimeo, så kontrollene er brukbare. En videosone kan
+ * Hver spiller trenger en minste flate for å være brukbar (`MIN_PLAYER_SIZE` i
+ * `videoPlayers.ts`). En videosone kan
  * være stor i logiske enheter og likevel liten på en telefon, fordi sliden
  * skaleres ned – så det er den tegnede størrelsen som måles, ikke den logiske.
  *
@@ -21,13 +21,6 @@ export interface VisibleSize {
    * sin naturlige størrelse på skjermen, uansett skala.
    */
   unitsPerPixel: number
-}
-
-/** YouTubes minstekrav til avspillerens størrelse, i CSS-piksler – brukt for alle leverandører. */
-export const MIN_PLAYER_CSS_PX = 200
-
-export function holdsPlayer(size: VisibleSize | null): boolean {
-  return size !== null && size.width >= MIN_PLAYER_CSS_PX && size.height >= MIN_PLAYER_CSS_PX
 }
 
 export function useVisibleSize(ref: RefObject<HTMLElement | null>): VisibleSize | null {

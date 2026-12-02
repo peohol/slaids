@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { VideoMedia, VideoReference } from '../../domain/types'
+import type { HostVideoReference, VideoMedia } from '../../domain/types'
 import { videoMedia } from '../../domain/video'
 import type { PlayerCommand } from '../../video/protocol'
 import { VideoPlayerFrame } from './VideoPlayerFrame'
@@ -16,10 +16,12 @@ import { VideoPlayerFrame } from './VideoPlayerFrame'
 
 const ORIGIN = 'https://player.test'
 
-function media(source: VideoReference = { provider: 'youtube', videoId: 'M7lc1UVf-VE' }): VideoMedia {
+function media(
+  source: HostVideoReference = { provider: 'youtube', videoId: 'M7lc1UVf-VE' },
+): VideoMedia & { source: HostVideoReference } {
   const result = videoMedia(source, {}, 'Demo')
   if (!result.ok) throw new Error('ugyldig video')
-  return result.value
+  return { ...result.value, source }
 }
 
 let visibility: DocumentVisibilityState = 'visible'
@@ -59,7 +61,7 @@ function setVisibility(next: DocumentVisibilityState): void {
 }
 
 /** Monterer spilleren; rammen er ikke koblet til før `frameLoaded()`. */
-function mount(play = true, video: VideoMedia = media()) {
+function mount(play = true, video = media()) {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)

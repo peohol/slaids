@@ -12,7 +12,7 @@
 import { expect, test, type Page } from './fixtures'
 import { createPresentation, stage, waitForSaved } from './helpers'
 import { openPanel } from './compactHelpers'
-import { VIDEO_IDS, VIMEO_IDS, serveVideoHost } from './videoHost'
+import { DRIVE_IDS, VIDEO_IDS, VIMEO_IDS, serveVideoHost } from './videoHost'
 import { externalPlayerNoteText } from '../src/ui/video/VideoSurface'
 
 const EXTERNAL_PLAYER_NOTE = externalPlayerNoteText(['youtube'], false)
@@ -107,5 +107,42 @@ test('videoslide og videosone spilles uten å miste veien videre', async ({ page
 
   await page.getByTestId('present-exit').click()
   await expect(view).toBeHidden()
+  await expect(page.locator('iframe')).toHaveCount(0)
+})
+
+test('Google Drive-video spilles inne i Slaids bare utenfor telefon', async ({ page, context }, testInfo) => {
+  const traffic = await serveVideoHost(context)
+  await createPresentation(page, 'Drive på telefon')
+  await openPanel(page, 'slides')
+  await page.getByTestId('add-page-menu').click()
+  await page.getByTestId('add-video').click()
+  await fillVideoDialog(page, 'Fra Drive', `https://drive.google.com/file/d/${DRIVE_IDS.playable}/view`)
+  await waitForSaved(page)
+
+  await openPanel(page, 'slides')
+  await page.getByTestId('filmstrip-item').nth(2).getByTestId('filmstrip-thumb').click()
+  await page.getByTestId('present').click()
+  const view = page.getByTestId('present-view')
+  await expect(view.getByTestId('video-page')).toBeVisible()
+  // Knappene står i sliden, eller under den når sliden er for liten til Drives spiller.
+  const play = view.getByTestId('video-play').or(view.getByTestId('present-video-play'))
+  const open = view.getByTestId('video-open-source').or(view.getByTestId('present-video-open'))
+
+  if (testInfo.project.name.startsWith('phone')) {
+    // Telefon: Drive blokkerer rammen for innloggede seere, så bare «Åpne i Google Drive».
+    await expect(open).toContainText('Google Drive')
+    await expect(play).toHaveCount(0)
+    await expect(view.getByTestId('video-play-large')).toHaveCount(0)
+  } else {
+    // Et smalt vindu med mus er ingen telefon: Drives spiller kan vises.
+    await play.click()
+    await expect(page.getByTestId('video-player-frame')).toHaveAttribute('src', /drive\.google\.com\/file\/d\/.+\/preview/)
+    const box = await page.getByTestId('video-player-frame').boundingBox()
+    expect(box!.width).toBeGreaterThanOrEqual(320)
+    expect(box!.height).toBeGreaterThanOrEqual(300)
+  }
+  expect(traffic.youtube).toEqual([])
+
+  await page.getByTestId('present-exit').click()
   await expect(page.locator('iframe')).toHaveCount(0)
 })

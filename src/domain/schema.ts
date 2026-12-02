@@ -34,7 +34,7 @@ import { videoMediaRefusal } from './video'
 import type { ImageDepositStatus } from './imageDeposit'
 import type { LayoutNode, Presentation, RichNode } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 21
+export const CURRENT_SCHEMA_VERSION = 22
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 const axisSchema = z.union([z.literal('x'), z.literal('y')])
@@ -120,6 +120,8 @@ export const videoMediaSchema = z
       // medlem i unionen trenger ingen migrering: ingen eksisterende video
       // endrer form.
       z.object({ provider: z.literal('vimeo'), videoId: z.string(), hash: z.string().optional() }),
+      // En fil i Google Drive, med Drives delingsnøkkel for eldre filer (§ 26.1, etappe 3).
+      z.object({ provider: z.literal('google-drive'), fileId: z.string(), resourceKey: z.string().optional() }),
     ]),
     playback: z.object({
       startSeconds: z.number(),

@@ -1,7 +1,9 @@
 /**
  * Video: hele videoslides og video i en sone (IMPLEMENTATION_PLAN.md § 26.1,
- * 1A.4 og 1B). De samme operasjonene for YouTube og Vimeo: leverandøren finnes
- * ut fra lenken, og svaret sier hvilken det ble.
+ * 1A.4, 1B og 3). De samme operasjonene for YouTube, Vimeo og Google Drive:
+ * leverandøren finnes ut fra lenken, og svaret sier hvilken det ble. For
+ * Google Drive kan ikke start, slutt, automatisk start eller lyd av velges;
+ * `resolveVideoInput` avviser dem.
  *
  * En videoslide er en slide, så den flyttes, kopieres og slettes med de samme
  * operasjonene som alle andre slides, og den listes og inspiseres av
@@ -27,7 +29,10 @@ import { err, ok } from '../../domain/result'
 import type { Presentation, VideoMedia } from '../../domain/types'
 import {
   MAX_VIDEO_SECONDS,
+  PLAYBACK_OPTION_PROVIDERS,
   VIDEO_LABEL_MAX_LENGTH,
+  VIDEO_PROVIDERS,
+  providerList,
   resolveVideoInput,
   type VideoInput,
 } from '../../domain/video'
@@ -47,13 +52,20 @@ import { addedSlideId, placement, type SlidePlacement } from './slides'
  * Feltene, beskrevet én gang for alle tre operasjonene
  * ------------------------------------------------------------------ */
 
+/** «YouTube, Vimeo eller Google Drive». */
+const PROVIDERS = providerList(VIDEO_PROVIDERS, 'eller')
+
+/** Hvilke leverandører et avspillingsvalg gjelder for, og hva som skjer ellers. */
+const OPTION_ONLY = `Bare for ${providerList(PLAYBACK_OPTION_PROVIDERS, 'og')}; for andre leverandører avvises andre verdier enn standard med INVALID_VIDEO, og et bytte til en slik video setter valgene tilbake til standard.`
+
 const linkSchema = z
   .string()
   .describe(
-    'En vanlig delelenke til én video hos YouTube eller Vimeo; leverandøren finnes ut fra lenken. ' +
+    `En vanlig delelenke til én video hos ${PROVIDERS}; leverandøren finnes ut fra lenken. ` +
       'YouTube: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/…, youtube.com/live/… eller youtube.com/embed/…; et startpunkt (t= eller start=) og sluttpunkt (end=) i lenken brukes når tiden ikke er oppgitt uttrykkelig. ' +
       'Vimeo: vimeo.com/ID, vimeo.com/ID/NØKKEL for en unotert video, vimeo.com/channels/…/ID, vimeo.com/groups/…/videos/ID, vimeo.com/showcase/…/video/ID eller player.vimeo.com/video/ID?h=NØKKEL; delingsnøkkelen til en unotert video beholdes og lagres i presentasjonen, slik at alle som får presentasjonen kan lese den. Start og slutt leses fra fragmentet slik Vimeo deler dem (#t=1m30s, og for et utsnitt #t=1m30s&end=3m10s&share=copy). ' +
-      'Spillelister, kanaler, profiler, søk, direktesendinger og innebyggingskode avvises med INVALID_VIDEO.',
+      'Google Drive: drive.google.com/file/d/ID/view (også /preview, /edit og /u/N/), drive.google.com/open?id=ID, drive.google.com/uc?id=ID, docs.google.com/file/d/ID eller drive.usercontent.google.com/download?id=ID; en resourcekey= i lenken beholdes og lagres i presentasjonen. Filen må være delt med «Alle med linken». Start, slutt, automatisk start og lyd kan ikke velges for Google Drive, og videoen spilles inne i Slaids bare på større skjermer (på telefon åpnes den i Google Drive). ' +
+      'Spillelister, kanaler, profiler, søk, direktesendinger, Drive-mapper, Google-dokumenter og innebyggingskode avvises med INVALID_VIDEO.',
   )
 
 const secondsSchema = z.number().int().min(0).max(MAX_VIDEO_SECONDS)
@@ -70,18 +82,18 @@ const videoFields = {
     ),
   startSeconds: secondsSchema
     .optional()
-    .describe('Hvor avspillingen starter, i hele sekunder. Utelatt beholder starttiden, eller bruker lenkens.'),
+    .describe(`Hvor avspillingen starter, i hele sekunder. Utelatt beholder starttiden, eller bruker lenkens. ${OPTION_ONLY}`),
   endSeconds: secondsSchema
     .nullable()
     .optional()
     .describe(
-      'Hvor avspillingen stopper, i hele sekunder, og etter starttiden. `null` spiller til videoens slutt. Utelatt beholder sluttiden, eller bruker lenkens.',
+      `Hvor avspillingen stopper, i hele sekunder, og etter starttiden. \`null\` spiller til videoens slutt. Utelatt beholder sluttiden, eller bruker lenkens. ${OPTION_ONLY}`,
     ),
   autoplay: z
     .boolean()
     .optional()
-    .describe('Om videoen starter av seg selv når siden vises. Nettleseren kan likevel stoppe det.'),
-  muted: z.boolean().optional().describe('Om videoen starter uten lyd.'),
+    .describe(`Om videoen starter av seg selv når siden vises. Nettleseren kan likevel stoppe det. ${OPTION_ONLY}`),
+  muted: z.boolean().optional().describe(`Om videoen starter uten lyd. ${OPTION_ONLY}`),
 }
 
 /** Bare feltene `resolveVideoInput` skal se, uten operasjonens egne felt. */
@@ -116,7 +128,7 @@ function slideView(presentation: Presentation, slideId: string): VideoSlideView 
 export const addVideoSlideOperation = defineOperation({
   name: 'add_video_slide',
   summary:
-    'Legg til en videoslide: én video fra YouTube eller Vimeo som fyller hele sliden. Lenken leses som tekst og kontrolleres ikke mot leverandøren; en lenke som ikke peker på nøyaktig én video avvises med INVALID_VIDEO, og ingenting legges til. Kan ikke være første slide.',
+    `Legg til en videoslide: én video fra ${PROVIDERS} som fyller hele sliden. Lenken leses som tekst og kontrolleres ikke mot leverandøren; en lenke som ikke peker på nøyaktig én video avvises med INVALID_VIDEO, og ingenting legges til. Kan ikke være første slide.`,
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -197,7 +209,7 @@ export interface ZoneVideoView {
 export const setZoneVideoOperation = defineOperation({
   name: 'set_zone_video',
   summary:
-    'Sett eller endre videoen (YouTube eller Vimeo) i en sone. Virker på en tom sone, som da blir en videosone, og på en videosone, fylt eller ufylt. En sone med annet innhold avvises med TARGET_OCCUPIED – tøm den først med clear_zone, så havner innholdet i sandkassen. ' +
+    `Sett eller endre videoen (${PROVIDERS}) i en sone. Virker på en tom sone, som da blir en videosone, og på en videosone, fylt eller ufylt. En sone med annet innhold avvises med TARGET_OCCUPIED – tøm den først med clear_zone, så havner innholdet i sandkassen. ` +
     'Felt som utelates, beholder verdien sin; et tidspunkt i en ny lenke overstyrer aldri et tidspunkt som er oppgitt i samme kall. ' +
     'Sonen må være minst 200 × 200 i designflaten, og fit-reglene gjelder som for annet innhold. `remove: true` tar videoen ut og lar sonen stå som en ufylt videoplass.',
   mutates: true,

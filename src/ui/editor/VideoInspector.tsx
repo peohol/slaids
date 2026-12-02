@@ -1,5 +1,5 @@
 /**
- * Hva en video er satt til, og døren til å endre den (§ 26.1, 1A.2 og 1B).
+ * Hva en video er satt til, og døren til å endre den (§ 26.1, 1A.2, 1B og 3).
  *
  * Brukes både for en videoslide og for en videosone. Endringen gjøres i
  * videodialogen, så den blir én kommando som angres med Ctrl+Z.
@@ -10,10 +10,12 @@ import {
   VIDEO_PROVIDERS,
   VIDEO_PROVIDER_LABELS,
   formatTimecode,
+  hasPlaybackOptions,
   openAtProviderLabel,
   providerList,
   videoDisplayLabel,
   videoHasAccessKey,
+  videoLinkGrantsAccess,
   videoWatchUrl,
 } from '../../domain/video'
 import { Icon } from '../components/Icon'
@@ -23,8 +25,16 @@ import { InspectorHeader, InspectorPanel } from './InspectorParts'
 export function videoSummaryLines(video: VideoMedia): string[] {
   const { startSeconds, endSeconds, autoplay, muted } = video.playback
   const lines = [`${VIDEO_PROVIDER_LABELS[video.source.provider]}: ${videoDisplayLabel(video)}`]
-  if (videoHasAccessKey(video.source)) {
-    lines.push('Unotert video: delingsnøkkelen lagres og følger med når presentasjonen deles eller eksporteres')
+  if (videoLinkGrantsAccess(video.source)) {
+    lines.push(
+      videoHasAccessKey(video.source) && video.source.provider === 'vimeo'
+        ? 'Unotert video: delingsnøkkelen lagres og følger med når presentasjonen deles eller eksporteres'
+        : 'Lenken gir tilgang til filen: den lagres og følger med når presentasjonen deles eller eksporteres',
+    )
+  }
+  if (!hasPlaybackOptions(video.source.provider)) {
+    const name = VIDEO_PROVIDER_LABELS[video.source.provider]
+    lines.push(`Spilles med ${name}s egne kontroller, inne i Slaids bare på større skjermer; på telefon åpnes den i ${name}`)
   }
   if (startSeconds > 0 || endSeconds !== null) {
     lines.push(`Spilles fra ${formatTimecode(startSeconds)} til ${endSeconds !== null ? formatTimecode(endSeconds) : 'slutten'}`)

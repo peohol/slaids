@@ -10,7 +10,7 @@
  */
 
 import { err, ok, type Refusal, type Result } from './result'
-import type { VideoProvider, VideoReference } from './types'
+import type { HostVideoProvider, VideoProvider, VideoReference } from './types'
 
 /**
  * Det største tidspunktet som godtas, i sekunder: 99 timer. Langt over enhver
@@ -44,6 +44,8 @@ export interface VideoProviderRules<P extends VideoProvider> {
    * og hvis vert leverandøren eier. `segments` er stiens deler.
    */
   parse(url: URL, segments: string[]): Result<ParsedVideoLink>
+  /** Videoens id hos leverandøren (YouTubes og Vimeos video-id, Drives fil-id). */
+  id(source: SourceOf<P>): string
   /** Om en referanse med denne leverandøren har gyldige felt. */
   isValid(source: SourceOf<P>): boolean
   /** En kopi med bare feltene referansen har, så ukjente felt aldri lagres. */
@@ -54,10 +56,26 @@ export interface VideoProviderRules<P extends VideoProvider> {
    * presentasjonen, så forfatteren må få vite det.
    */
   hasAccessKey(source: SourceOf<P>): boolean
+  /**
+   * Om den lagrede lenken i seg selv gir tilgang til videoen for den som
+   * finner den: en unotert Vimeo-video med nøkkel, og enhver Drive-fil delt
+   * med «Alle med linken» (fil-id-en er nok). Da må forfatteren få vite at
+   * lenken følger med presentasjonen.
+   */
+  linkGrantsAccess(source: SourceOf<P>): boolean
   /** Den normaliserte lenken til videoen hos leverandøren, uten tider. */
   sourceUrl(source: SourceOf<P>): string
   /** Den samme lenken, med starttiden når den er satt. */
   watchUrl(source: SourceOf<P>, startSeconds: number): string
+  /**
+   * Hvordan videoen spilles av i Slaids. `api`: i den isolerte
+   * avspillingsverten, styrt gjennom leverandørens spiller-API, så start,
+   * slutt, automatisk start og lyd av kan velges. `embed`: leverandørens egen
+   * spiller i en ramme, som Slaids ikke kan styre; videoen har da alltid
+   * standardvalgene, og dialogen og agenten tilbyr dem ikke – Slaids viser
+   * aldri innstillinger den ikke kan håndheve.
+   */
+  player: P extends HostVideoProvider ? 'api' : 'embed'
 }
 
 export function invalidVideo(message: string, details?: Record<string, unknown>): Refusal {

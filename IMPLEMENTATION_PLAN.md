@@ -3830,7 +3830,9 @@ piksler er borte for godt.
 > beslutningsporter før produksjon (se «Etappe 2 – resultat» nedenfor og
 > `docs/GOOGLE_DRIVE_VIDEO.md` og `docs/GOOGLE_DRIVE_IMAGES.md`):
 > begrenset Drive-video er lovende, mens løsningen for Drive-bilder er åpen.
-> Produksjonsløsningen er ennå ikke bygget.
+> Drive-**video** er bygget i etappe 3 (se «Etappe 3 – Drive-video» nedenfor),
+> med Drives egen spiller bare på større skjermer. Drive-**bilder** er ennå
+> ikke bygget; løsningsvalget venter på de gjenstående kontrollene.
 > Denne delen beskriver mål, grenser og akseptansekriterier, ikke en ferdig
 > Drive-kontrakt.
 
@@ -4857,6 +4859,47 @@ for de funksjonene som introduseres, og rapportere om den installerte
 Slaids Dev MCP-pluginen må oppdateres. Personlig Google Drive-integrasjon
 med Google Picker og begrenset filtilgang kan vurderes senere som en
 egen oppgave.
+
+#### Etappe 3 – Drive-video (bygget)
+
+Bygget etter anbefalingen i `docs/GOOGLE_DRIVE_VIDEO.md`, justert etter
+Peders manuelle kontroll:
+
+- **Lenker og lagring:** Google Drive er tredje videoleverandør
+  (`src/domain/googleDrive.ts`). Det som lagres, er fil-id og eventuell
+  `resourcekey`; adressene bygges fra referansen. Skjemaversjon v22 (bare
+  versjonsnummeret, som v20 og v21).
+- **Bare støttede valg:** Drive har ikke noe spiller-API. Start, slutt,
+  automatisk start og lyd av avvises for Drive overalt – dialog, import,
+  delte dekk og REST/MCP – og dialogen skjuler dem med en forklaring. Et
+  bytte fra en YouTube- eller Vimeo-video til Drive setter valgene til
+  standard.
+- **Avspilling:** Drives egen spiller (`/preview`) i en ramme rett i Slaids
+  (`DriveVideoFrame.tsx`), med `sandbox="allow-scripts allow-same-origin"`,
+  `allow="fullscreen"` og uten avsender. Ikke gjennom avspillingsverten.
+- **Bare på større skjermer:** på telefon (berøring og en skjerm med korteste
+  side under 600 CSS-piksler) tilbys bare «Åpne i Google Drive», med en
+  forklaring (`ui/video/videoPlayers.ts`). Minste flate for Drives spiller er
+  320 × 300 CSS-piksler pluss Slaids' linje under den; ellers «Spill av
+  større» eller bare «Åpne i Google Drive».
+- **Samtykke og livssyklus:** egen tillatelse for «Google Drive» per seer,
+  som for YouTube og Vimeo. Rammen fjernes når sliden forlates, når en stor
+  visning åpnes og når fanen skjules (Slaids kan ikke pause Drive).
+- **REST/MCP:** de samme tre videoverktøyene; beskrivelsene nevner Drives
+  lenkeformer og at valgene ikke støttes. Slaids Dev-appen i ChatGPT bør få
+  verktøylisten oppfrisket etter utrulling (README).
+- **Reservevei:** Slaids får ingen feilmelding fra Drive. Derfor står
+  «Lukk spilleren» og «Åpne i Google Drive» i en egen linje under spilleren
+  (aldri oppå den); linjens høyde regnes med i minste flate (320 × 340).
+- **Delingsadvarsel:** dialogen sier for alle Drive-lenker, med eller uten
+  nøkkel, at lenken gir tilgang til filen og følger med presentasjonen, og at
+  Slaids ikke endrer delingen i Google Drive.
+- **Akseptanseporten:** ikke oppfylt i sin helhet; avviket og begrunnelsen
+  står i `docs/GOOGLE_DRIVE_VIDEO.md`, «Akseptanseporten for etappe 3». Ekte
+  avspilling i appen er prøvd i Chromium fra skymiljøet; Peder prøver den
+  beskyttede forhåndsvisningen før sammenslåing.
+- **Ikke gjort:** «Kontroller eksterne medier», Safari/iPhone-kontroll og
+  kontroll av en ekte `resourcekey`-fil og en stor fil.
 
 ---
 

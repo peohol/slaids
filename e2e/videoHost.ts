@@ -5,7 +5,8 @@
  * Playwright svarer for den med vertssiden og skriptene fra det samme bygget,
  * for `https://www.youtube.com/iframe_api` med en falsk YouTube-spiller, og for
  * `https://player.vimeo.com/api/player.js` med en falsk Vimeo-spiller. Begge
- * melder bare hendelser. Slik prøves hele kjeden – ramme, sandkasse, kanal,
+ * melder bare hendelser. Google Drives spillerside (`/file/d/ID/preview`)
+ * besvares med en falsk side, og alt annet hos Drive avbrytes. Slik prøves hele kjeden – ramme, sandkasse, kanal,
  * protokoll, feil og livssyklus – uten at noe når YouTube eller Vimeo.
  *
  * Det er ikke en prøve av ekte avspilling hos noen av dem, og testene påstår
@@ -33,6 +34,16 @@ export const VIDEO_IDS = {
   embedDenied: 'Embed150xyz',
   autoplayBlocked: 'BlockAuto01',
 } as const
+
+export const DRIVE_IDS = {
+  playable: '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu',
+  /** Svarer med en feilside slik Google viser den i rammen – uten noen hendelse til Slaids. */
+  blocked: '1BlockedDriveFileForE2eTesting0000',
+  resourceKey: '0-AbCdEfGhIjKlMnOpQrStUv',
+} as const
+
+/** Drives spillerside for én fil, slik `DriveVideoFrame` rammer den inn. */
+const DRIVE_PREVIEW_PAGES = /^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/preview(\?.*)?$/
 
 export const VIMEO_IDS = {
   playable: '76979871',
@@ -147,25 +158,29 @@ export interface VideoTraffic {
   youtube: Request[]
   /** Hver forespørsel til en Vimeo-vert, ekte eller falsk. */
   vimeo: Request[]
+  /** Hver forespørsel til en Google Drive-vert, ekte eller falsk. */
+  drive: Request[]
   /** Forespørslene etter vertssiden, med `Referer` slik hver av dem hadde den. */
   hostPages: Request[]
 }
 
 const YOUTUBE_HOSTS = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|ytimg\.com|googlevideo\.com)$/
 const VIMEO_HOSTS = /(^|\.)(vimeo\.com|vimeocdn\.com)$/
+const DRIVE_HOSTS = /^(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com)$/
 
 /**
  * Server avspillingsverten fra `distDir` og den falske API-klienten, og noter
  * hver forespørsel som ville ha gått til YouTube.
  */
 export async function serveVideoHost(context: BrowserContext, distDir = 'dist'): Promise<VideoTraffic> {
-  const traffic: VideoTraffic = { youtube: [], vimeo: [], hostPages: [] }
+  const traffic: VideoTraffic = { youtube: [], vimeo: [], drive: [], hostPages: [] }
   const root = normalize(distDir)
 
   context.on('request', (request) => {
     const host = new URL(request.url()).hostname
     if (YOUTUBE_HOSTS.test(host)) traffic.youtube.push(request)
     if (VIMEO_HOSTS.test(host)) traffic.vimeo.push(request)
+    if (DRIVE_HOSTS.test(host)) traffic.drive.push(request)
   })
 
   await context.route(`${VIDEO_PLAYER_E2E_ORIGIN}/**`, async (route) => {
@@ -207,6 +222,17 @@ export async function serveVideoHost(context: BrowserContext, distDir = 'dist'):
     route.fulfill({
       status: 200,
       body: '<!doctype html><title>Falsk Vimeo-spiller</title><p>Falsk Vimeo-spiller</p>',
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }),
+  )
+  // Google Drive: bare spillersiden besvares, med en falsk side; alt annet avbrytes.
+  await context.route(/https:\/\/(drive|docs|drive\.usercontent)\.google\.com\/.*/, (route) => route.abort())
+  await context.route(DRIVE_PREVIEW_PAGES, (route) =>
+    route.fulfill({
+      status: 200,
+      body: route.request().url().includes(DRIVE_IDS.blocked)
+        ? '<!doctype html><title>Feil</title><p>Falsk Drive-feilside: Du trenger tilgang</p>'
+        : '<!doctype html><title>Falsk Drive-spiller</title><p>Falsk Drive-spiller</p>',
       headers: { 'content-type': 'text/html; charset=utf-8' },
     }),
   )

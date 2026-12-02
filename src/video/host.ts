@@ -35,7 +35,7 @@
  * leverandørens egne kontroller.
  */
 
-import type { VideoProvider } from '../domain/types'
+import type { HostVideoProvider } from '../domain/types'
 import { vimeoPlayerUrl } from '../domain/video'
 import { playerHostAccepts } from './playerOrigin'
 import {
@@ -333,7 +333,7 @@ const vimeoAdapter: PlayerAdapter<VimeoNamespace> = {
   },
 }
 
-const ADAPTERS: { [P in VideoProvider]: PlayerAdapter<unknown> } = {
+const ADAPTERS: { [P in HostVideoProvider]: PlayerAdapter<unknown> } = {
   youtube: youtubeAdapter as PlayerAdapter<unknown>,
   vimeo: vimeoAdapter as PlayerAdapter<unknown>,
 }
@@ -375,7 +375,7 @@ export function installPlayerHost({
   let version: PlayerProtocolVersion = PLAYER_PROTOCOL_VERSION
   let current: Current | null = null
   /** API-klientene, lastet høyst én gang hver. */
-  const apis = new Map<VideoProvider, Promise<unknown>>()
+  const apis = new Map<HostVideoProvider, Promise<unknown>>()
   /** Øker for hver lasting, så en sen tilbakemelding fra en forrige video ignoreres. */
   let generation = 0
 
@@ -383,7 +383,7 @@ export function installPlayerHost({
   const visible = (): boolean => doc.visibilityState !== 'hidden'
 
   /** Leverandørens API-klient, lastet én gang. En feilet lasting kan prøves igjen. */
-  function loadApi(provider: VideoProvider): Promise<unknown> {
+  function loadApi(provider: HostVideoProvider): Promise<unknown> {
     const adapter = ADAPTERS[provider]
     const loaded = adapter.api(win)
     if (loaded) return Promise.resolve(loaded)

@@ -168,6 +168,12 @@ export const vimeoRules: VideoProviderRules<'vimeo'> = {
 
   hasAccessKey: (source) => source.hash !== undefined,
 
+  linkGrantsAccess: (source) => source.hash !== undefined,
+
+  player: 'api',
+
+  id: (source) => source.videoId,
+
   sourceUrl: (source) => vimeoPageUrl(source).toString(),
 
   watchUrl(source, startSeconds) {

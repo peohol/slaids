@@ -113,10 +113,10 @@ describe('Vimeo-lenker', () => {
 
   it.each([
     ['http://vimeo.com/' + ID, 'https'],
-    [`https://vimeo.com.evil.example/${ID}`, 'YouTube og Vimeo'],
-    [`https://evilvimeo.com/${ID}`, 'YouTube og Vimeo'],
-    [`https://vimeo.co/${ID}`, 'YouTube og Vimeo'],
-    [`https://api.vimeo.com/videos/${ID}`, 'YouTube og Vimeo'],
+    [`https://vimeo.com.evil.example/${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://evilvimeo.com/${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://vimeo.co/${ID}`, 'Slaids kan vise videoer fra'],
+    [`https://api.vimeo.com/videos/${ID}`, 'Slaids kan vise videoer fra'],
     [`https://vimeo.com:8443/${ID}`, 'port'],
     [`https://user@vimeo.com/${ID}`, 'brukernavn'],
     ['https://vimeo.com/', 'én bestemt video'],
@@ -210,13 +210,13 @@ describe('Vimeo-adresser og lagret referanse', () => {
 
 describe('dokumentversjonen for Vimeo', () => {
   it('v21 bærer Vimeo: et v20-dekk løftes uten å endre form, og en eldre Slaids avviser på versjonen', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(21)
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(21)
     const deck = createPresentation({ title: 'YouTube fra før' })
     const youtube = media({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 5 })
     const stored = JSON.parse(JSON.stringify({ ...deck, schemaVersion: 20, slides: [...deck.slides, createVideoSlide(youtube)] }))
     const migrated = migratePresentation(stored)
     if (!migrated.ok) throw new Error(migrated.error.message)
-    expect(migrated.value).toEqual({ ...stored, schemaVersion: 21 })
+    expect(migrated.value).toEqual({ ...stored, schemaVersion: CURRENT_SCHEMA_VERSION })
 
     // Slik en v20-klient møter et dekk lagret med Vimeo: en tydelig melding om
     // nyere format, ikke en feil i valideringen av videoen.

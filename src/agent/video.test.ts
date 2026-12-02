@@ -1,5 +1,5 @@
 /**
- * Video gjennom Agent Core (IMPLEMENTATION_PLAN.md § 26.1, 1A.4 og 1B).
+ * Video gjennom Agent Core (IMPLEMENTATION_PLAN.md § 26.1, 1A.4, 1B og 3).
  *
  * Alt går gjennom `runOperation`, som i `interactive.test.ts`: det er der en
  * agent kommer inn, med skjema og konvolutt. Påstandene er reglene, ikke ett
@@ -692,6 +692,116 @@ describe('Vimeo gjennom de samme operasjonene', () => {
       'https://vimeo.com/event/12345',
       `https://vimeo.com/${VIMEO_ID}/ikke-en-nokkel`,
       `https://vimeo.com.evil.example/${VIMEO_ID}`,
+    ]) {
+      const refused = await agentRefusal(context, 'add_video_slide', { presentationId: deck.presentationId, link })
+      expect(refused.code, link).toBe('INVALID_VIDEO')
+    }
+    const after = await storedPresentation(context, deck.presentationId)
+    expect(after.slides).toHaveLength(2)
+  })
+})
+
+describe('Google Drive gjennom de samme operasjonene', () => {
+  const FILE_ID = '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu'
+  const KEY = '0-AbCdEfGhIjKlMnOpQrStUv'
+  const VIEW = `https://drive.google.com/file/d/${FILE_ID}/view?resourcekey=${KEY}`
+  const DEFAULTS = { startSeconds: 0, endSeconds: null, autoplay: false, muted: false }
+
+  it('add_video_slide finner Drive ut fra lenken, beholder nøkkelen og leses likt tilbake', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const view = await agentOperation<VideoSlideView>(context, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: `https://drive.google.com/open?id=${FILE_ID}&resourcekey=${KEY}`,
+      label: 'Fra Drive',
+    })
+    const expected: InspectedVideo = { provider: 'google-drive', videoId: FILE_ID, link: VIEW, label: 'Fra Drive', ...DEFAULTS }
+    expect(view.video).toEqual(expected)
+    const stored = storedVideoSlide(await storedPresentation(context, deck.presentationId), view.slideId)
+    expect(stored.source).toEqual({ provider: 'google-drive', fileId: FILE_ID, resourceKey: KEY })
+    const inspected = await agentOperation<VideoSlideInspection>(context, 'inspect_slide', {
+      presentationId: deck.presentationId,
+      slideId: view.slideId,
+    })
+    expect(inspected.video).toEqual(expected)
+  })
+
+  it('set_video_slide bytter fra YouTube med valg til Drive: valgene blir standard, etiketten står', async () => {
+    const context = testAgentContext()
+    const { deck, view } = await deckWithVideo(context, { label: 'Klipp', autoplay: true, muted: true, endSeconds: 120 })
+    const changed = await agentOperation<VideoSlideView>(context, 'set_video_slide', {
+      presentationId: deck.presentationId,
+      slideId: view.slideId,
+      link: VIEW,
+    })
+    expect(changed.video).toEqual({ provider: 'google-drive', videoId: FILE_ID, link: VIEW, label: 'Klipp', ...DEFAULTS })
+  })
+
+  it('avviser avspillingsvalg for Drive uten å skrive noe, også i en sone', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const view = await agentOperation<VideoSlideView>(context, 'add_video_slide', {
+      presentationId: deck.presentationId,
+      link: VIEW,
+    })
+    const before = await storedPresentation(context, deck.presentationId)
+    for (const input of [{ startSeconds: 5 }, { endSeconds: 30 }, { autoplay: true }, { muted: true }]) {
+      const refused = await agentRefusal(context, 'set_video_slide', {
+        presentationId: deck.presentationId,
+        slideId: view.slideId,
+        ...input,
+      })
+      expect(refused.code, JSON.stringify(input)).toBe('INVALID_VIDEO')
+      const added = await agentRefusal(context, 'add_video_slide', { presentationId: deck.presentationId, link: VIEW, ...input })
+      expect(added.code, JSON.stringify(input)).toBe('INVALID_VIDEO')
+      const zone = await agentRefusal(context, 'set_zone_video', {
+        presentationId: deck.presentationId,
+        slideId: deck.slideId,
+        nodeId: deck.rootNodeId,
+        link: VIEW,
+        ...input,
+      })
+      expect(zone.code, JSON.stringify(input)).toBe('INVALID_VIDEO')
+    }
+    const after = await storedPresentation(context, deck.presentationId)
+    expect(after.updatedAt).toBe(before.updatedAt)
+    expect(after.slides).toEqual(before.slides)
+  })
+
+  it('set_zone_video setter en Drive-video i en tom sone, endrer etiketten og leses likt tilbake', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const written = await agentOperation<ZoneVideoView>(context, 'set_zone_video', {
+      presentationId: deck.presentationId,
+      expectedRevision: deck.revision,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      link: `https://drive.google.com/file/d/${FILE_ID}/preview`,
+    })
+    expect(written.video).toMatchObject({
+      provider: 'google-drive',
+      videoId: FILE_ID,
+      link: `https://drive.google.com/file/d/${FILE_ID}/view`,
+      ...DEFAULTS,
+    })
+    const relabelled = await agentOperation<ZoneVideoView>(context, 'set_zone_video', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      label: 'Ny etikett',
+    })
+    expect(relabelled.video).toMatchObject({ provider: 'google-drive', label: 'Ny etikett' })
+    const zone = await zoneOf(context, deck)
+    expect(zone).toMatchObject({ contentKind: 'video', video: relabelled.video })
+  })
+
+  it('avviser Drive-lenker som ikke er én fil, uten å skrive noe', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    for (const link of [
+      `https://drive.google.com/drive/folders/${FILE_ID}`,
+      `https://docs.google.com/document/d/${FILE_ID}/edit`,
+      `https://drive.google.com.evil.example/file/d/${FILE_ID}/view`,
     ]) {
       const refused = await agentRefusal(context, 'add_video_slide', { presentationId: deck.presentationId, link })
       expect(refused.code, link).toBe('INVALID_VIDEO')

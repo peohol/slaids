@@ -449,7 +449,7 @@ describe('.slaids backup', () => {
     expect(await target.getAsset(assetRef.id)).not.toBeNull()
   })
 
-  it('round-trips video slides and video zones from both providers as JSON alone (§ 26.1, 1A.4 og 1B)', async () => {
+  it('round-trips video slides and video zones from every provider as JSON alone (§ 26.1, 1A.4, 1B og 3)', async () => {
     const source = freshRepository()
     const youtube = videoMedia({ provider: 'youtube', videoId: 'M7lc1UVf-VE' }, { startSeconds: 5, autoplay: true }, 'Demo')
     // En unotert Vimeo-video: nøkkelen må følge med, ellers kan ingen spille den.
@@ -458,7 +458,13 @@ describe('.slaids backup', () => {
       { startSeconds: 90, endSeconds: 190, muted: true },
       'Klipp',
     )
-    if (!youtube.ok || !vimeo.ok) throw new Error('ugyldig video')
+    // En Drive-fil med delingsnøkkel: fil-id og nøkkel følger med, ingen avspillingsvalg.
+    const drive = videoMedia(
+      { provider: 'google-drive', fileId: '1ecsvqBpKI-YoILtv2bd0MmzQLj7ulyqu', resourceKey: '0-AbCdEfGhIjKlMnOpQrStUv' },
+      {},
+      'Fra Drive',
+    )
+    if (!youtube.ok || !vimeo.ok || !drive.ok) throw new Error('ugyldig video')
     const base = samplePresentation()
     const presentation: Presentation = {
       ...base,
@@ -468,6 +474,8 @@ describe('.slaids backup', () => {
         createVideoSlide(youtube.value),
         createVideoSlide(vimeo.value),
         { ...contentAt(base, 1), id: 'vimeo-sone', root: createLeaf(createVideo(vimeo.value)) },
+        createVideoSlide(drive.value),
+        { ...contentAt(base, 1), id: 'drive-sone', root: createLeaf(createVideo(drive.value)) },
       ],
     }
     await source.savePresentation(presentation)

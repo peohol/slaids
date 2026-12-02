@@ -727,6 +727,14 @@ const migrate19to20: MigrationFn = (data) => ({ ...data, schemaVersion: 20 })
 const migrate20to21: MigrationFn = (data) => ({ ...data, schemaVersion: 21 })
 
 /**
+ * v21 → v22: Google Drive som ny videoleverandør (§ 26.1, etappe 3).
+ *
+ * Som v20 → v21: ingen lagrede dekk endrer form, men en eldre Slaids avviser
+ * et dekk med Drive-video på versjonsnummeret i stedet for midt i valideringen.
+ */
+const migrate21to22: MigrationFn = (data) => ({ ...data, schemaVersion: 22 })
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -763,6 +771,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   18: migrate18to19,
   19: migrate19to20,
   20: migrate20to21,
+  21: migrate21to22,
 }
 
 /**
