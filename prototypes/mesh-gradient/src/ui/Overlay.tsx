@@ -13,13 +13,14 @@ import {
   gridLines,
   moveNode,
   oklchCss,
-  resolveHandles,
   setHandle,
   type HandleAxis,
   type MeshFrame,
   type Vec2,
 } from '../engine'
-import { GRIP_MARGIN, handleGrip, HIT_RADIUS } from './handleGrip'
+import { editTargets } from './editTargets'
+import { GRIP_MARGIN } from './handleGrip'
+import { NODE_CORE, pickTarget } from './hitTest'
 import { useCurrentDocument, useStore } from './store'
 
 type Drag =
@@ -45,18 +46,19 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
 
   const toPx = (p: Vec2) => ({ x: p.x * width, y: p.y * height })
   // Betjeningsflaten går GRIP_MARGIN utenfor fargeflaten på alle kanter (se handleGrip).
-  const toUnit = (event: React.PointerEvent): Vec2 => {
+  const toSurfacePx = (event: React.PointerEvent): Vec2 => {
     const rect = svgRef.current!.getBoundingClientRect()
-    return { x: (event.clientX - rect.left - GRIP_MARGIN) / width, y: (event.clientY - rect.top - GRIP_MARGIN) / height }
+    return { x: event.clientX - rect.left - GRIP_MARGIN, y: event.clientY - rect.top - GRIP_MARGIN }
+  }
+  const toUnit = (event: React.PointerEvent): Vec2 => {
+    const p = toSurfacePx(event)
+    return { x: p.x / width, y: p.y / height }
   }
 
   const mesh = doc.mesh
   const animated = mode === 'animated'
-  const basePositions = mesh.nodes.map((n) => n.position)
-  const baseHandles = resolveHandles(mesh, basePositions, mesh.nodes.map((n) => n.handles))
 
   const beginNode = (event: React.PointerEvent, index: number) => {
-    event.stopPropagation()
     select(index)
     const p = toUnit(event)
     const node = mesh.nodes[index].position
@@ -66,7 +68,6 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
 
   /** `end` er håndtakets faktiske ende; grepet kan ligge lenger ut (se `handleGrip`). */
   const beginHandle = (event: React.PointerEvent, index: number, axis: HandleAxis, sign: 1 | -1, end: Vec2) => {
-    event.stopPropagation()
     const p = toUnit(event)
     dragRef.current = { kind: 'handle', index, axis, sign, pointerId: event.pointerId, offset: { x: end.x - p.x, y: end.y - p.y } }
     svgRef.current?.setPointerCapture(event.pointerId)
@@ -74,7 +75,12 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
 
   const move = (event: React.PointerEvent) => {
     const drag = dragRef.current
-    if (!drag || drag.pointerId !== event.pointerId) return
+    if (!drag) {
+      // Pekeren viser om et trykk her vil gripe noe.
+      if (event.pointerType === 'mouse') svgRef.current?.classList.toggle('can-grab', pickTarget(toSurfacePx(event), targets) !== null)
+      return
+    }
+    if (drag.pointerId !== event.pointerId) return
     const p = toUnit(event)
     if (drag.kind === 'node') {
       updateMesh((m) => moveNode(m, drag.index, { x: p.x + drag.offset.x, y: p.y + drag.offset.y }))
@@ -94,29 +100,14 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
   const lines = gridLines(frame, frame.positions, frame.handles)
   const path = (pts: Vec2[]) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${(p.x * width).toFixed(1)},${(p.y * height).toFixed(1)}`).join('')
 
-  const handleItems: { axis: HandleAxis; sign: 1 | -1; end: Vec2; manual: boolean }[] = []
-  if (!animated && view.handles && selected !== null && selected < mesh.nodes.length) {
-    const row = Math.floor(selected / mesh.cols)
-    const col = selected % mesh.cols
-    const node = basePositions[selected]
-    const h = baseHandles[selected]
-    const add = (axis: HandleAxis, sign: 1 | -1, exists: boolean) => {
-      if (!exists) return
-      handleItems.push({ axis, sign, end: { x: node.x + h[axis].x * sign, y: node.y + h[axis].y * sign }, manual: mesh.nodes[selected].handles[axis] !== null })
-    }
-    add('u', 1, col < mesh.cols - 1)
-    add('u', -1, col > 0)
-    add('v', 1, row < mesh.rows - 1)
-    add('v', -1, row > 0)
+  // Alle trykk avgjøres samlet (se `pickTarget`): punktenes midte går foran, ellers nærmeste mål.
+  const { nodes: nodePx, grips, targets } = editTargets(mesh, selected, { nodes: view.nodes, handles: !animated && view.handles }, width, height)
+  const pointerDown = (event: React.PointerEvent) => {
+    const hit = pickTarget(toSurfacePx(event), targets)?.value
+    if (!hit) select(null)
+    else if (hit.kind === 'node') beginNode(event, hit.index)
+    else beginHandle(event, selected!, hit.grip.item.axis, hit.grip.item.sign, hit.grip.item.end)
   }
-
-  // Grepene i skjermkoordinater; korte håndtak gripes et stykke ut fra punktet.
-  const grips = handleItems.map((item) => {
-    const a = toPx(basePositions[selected!])
-    const b = toPx(item.end)
-    const axis = item.axis === 'u' ? { x: item.sign, y: 0 } : { x: 0, y: item.sign }
-    return { item, a, b, ...handleGrip(a, b, axis, width, height) }
-  })
 
   return (
     <svg
@@ -129,7 +120,7 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
-      onPointerDown={() => select(null)}
+      onPointerDown={pointerDown}
     >
       {view.grid &&
         lines.map((pts, i) => (
@@ -145,7 +136,7 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
           return <circle key={`live-${i}`} cx={q.x} cy={q.y} r={3} className="live-node" />
         })}
 
-      {grips.map(({ item, a, b, grip }) => {
+      {grips.map(({ item, node: a, end: b, grip }) => {
         const extended = Math.hypot(grip.x - b.x, grip.y - b.y) > 0.5
         return (
           <g key={`${item.axis}${item.sign}`} className={`handle${item.manual ? ' is-manual' : ''}`}>
@@ -159,30 +150,15 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
 
       {view.nodes &&
         mesh.nodes.map((node, i) => {
-          const q = toPx(node.position)
+          const q = nodePx[i]
           const isSelected = selected === i
           return (
             <g key={i} className={`node${isSelected ? ' is-selected' : ''}${animated ? ' is-base' : ''}`}>
-              <circle cx={q.x} cy={q.y} r={isSelected ? 10 : 8} className="node-ring" />
+              <circle cx={q.x} cy={q.y} r={isSelected ? NODE_CORE : 8} className="node-ring" />
               <circle cx={q.x} cy={q.y} r={isSelected ? 7 : 5.5} className="node-fill" style={{ fill: oklchCss(node.color) }} />
-              <circle cx={q.x} cy={q.y} r={HIT_RADIUS} className="hit" onPointerDown={(e) => beginNode(e, i)} />
             </g>
           )
         })}
-
-
-      {/* Håndtakenes treffsoner ligger over punktenes; grepet holder dem unna punktets midte. */}
-      {grips.map(({ item, grip, radius }) => (
-        <circle
-          key={`hit-${item.axis}${item.sign}`}
-          cx={grip.x}
-          cy={grip.y}
-          r={radius}
-          className="hit handle-hit"
-          onPointerDown={(e) => beginHandle(e, selected!, item.axis, item.sign, item.end)}
-          aria-label={`Håndtak ${item.axis === 'u' ? 'vannrett' : 'loddrett'}`}
-        />
-      ))}
     </svg>
   )
 })

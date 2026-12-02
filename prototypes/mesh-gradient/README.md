@@ -179,10 +179,20 @@ punkt litt før en flate klemmes helt flat, så animasjonen har rom.
 ## Redigering i forhåndsvisningen
 
 - **Håndtaksgrep:** et kort håndtak får grepet sitt minst 24 px ut fra
-  punktet (med en stiplet forlengelse), så det ikke dekker punktet. Rundt
+  punktet (med en stiplet forlengelse), så det ikke dekker punktet – eller
+  litt nærmere (ned til 16 px) når et nabopunkt ellers ligger i veien. Rundt
   flaten er det en fast arbeidsmarg (`GRIP_MARGIN`, 39 px), og grepet holdes
   innenfor den. Et grep kan derfor ligge litt utenfor selve flaten, men alltid
   innenfor marg og vindu, også i et tett 6 × 6-rutenett på mobil.
+- **Hva et trykk treffer** avgjøres samlet for alle punkter og håndtak
+  (`pickTarget`), ikke etter tegnerekkefølge: et trykk innenfor den synlige
+  midten av et punkt treffer alltid punktet, ellers treffer det nærmeste mål
+  som har trykket innenfor treffsonen sin. Håndtaksgrep som havner oppå et
+  annet punkt, flyttes langs håndtaket til et ledig sted. Ligger punkter
+  likevel oppå hverandre, kan de velges i panelet («Punkt»).
+- **Punktets egen fargevariasjon:** egenskaper punktet ikke overstyrer, viser
+  gradientens verdi merket «felles» – det er verdien motoren bruker
+  (`nodeVariation`). Flyttes skyvefeltet, overstyres bare den egenskapen.
 - **Valgt punkt** følger samme punkt når rutenettet endres og punktet finnes
   også etterpå (samme regel som for punktregler, `mapNode`). Ellers fjernes
   valget, så redigering aldri treffer et annet punkt enn det som var valgt.

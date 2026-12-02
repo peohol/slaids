@@ -27,7 +27,7 @@ import { CHECK_SEGMENTS, isGeometryValid, resolveHandles, type ResolvedHandles }
 import { softLimit, softOffset } from './math'
 import {
   boundaryOf,
-  overrideKey,
+  nodeVariation,
   type AnimationSettings,
   type ColorInterpolation,
   type MeshGradient,
@@ -287,11 +287,9 @@ function animatedColors(mesh: MeshGradient, animation: AnimationSettings, clock:
   return mesh.nodes.map((node, i) => {
     const row = Math.floor(i / mesh.cols)
     const col = i % mesh.cols
-    const override = animation.overrides[overrideKey(row, col)] ?? {}
-    if (override.locked) return { ...node.color }
-    const hueA = override.hue ?? settings.hue
-    const chromaA = override.chroma ?? settings.chroma
-    const lightA = override.lightness ?? settings.lightness
+    const variation = nodeVariation(animation, row, col)
+    if (variation.locked) return { ...node.color }
+    const { hue: hueA, chroma: chromaA, lightness: lightA } = variation.values
     const { x, y } = node.position
     const noise = (channel: number, amplitude: number) =>
       amplitude > 0 ? amplitude * channelNoise(seed, channel, i, x, y, clock, t, settings.correlation) : 0

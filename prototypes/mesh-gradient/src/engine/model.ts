@@ -144,6 +144,30 @@ export function overrideKey(row: number, col: number): string {
   return `${row}:${col}`
 }
 
+/** Fargeegenskapene et punkt kan overstyre (se `NodeColorOverride`). */
+export const OVERRIDE_FIELDS = ['hue', 'chroma', 'lightness'] as const
+export type OverrideField = (typeof OVERRIDE_FIELDS)[number]
+
+export interface NodeVariation {
+  locked: boolean
+  /** Variasjonen motoren faktisk bruker for punktet. */
+  values: Record<OverrideField, number>
+  /** Hvilke verdier som arves fra hele gradienten (ikke overstyrt). */
+  inherited: Record<OverrideField, boolean>
+}
+
+/** Punktets faktiske fargevariasjon: egne verdier der de finnes, ellers gradientens. */
+export function nodeVariation(animation: AnimationSettings, row: number, col: number): NodeVariation {
+  const override = animation.overrides[overrideKey(row, col)] ?? {}
+  const pick = <T,>(f: (field: OverrideField) => T) =>
+    Object.fromEntries(OVERRIDE_FIELDS.map((field) => [field, f(field)])) as Record<OverrideField, T>
+  return {
+    locked: override.locked === true,
+    values: pick((field) => override[field] ?? animation.color[field]),
+    inherited: pick((field) => override[field] === undefined),
+  }
+}
+
 type GridSize = { rows: number; cols: number }
 
 /**

@@ -180,12 +180,11 @@ select {
   stroke-width: 1;
 }
 
-.hit {
-  fill: transparent;
+.overlay.can-grab {
   cursor: grab;
 }
 
-.hit:active {
+.overlay.can-grab:active {
   cursor: grabbing;
 }
 
@@ -535,7 +534,8 @@ button.primary:hover:not(:disabled) {
 .text-input,
 .hex-input,
 .seed-input,
-.png-row input {
+.png-row input,
+.node-picker {
   min-height: 34px;
   padding: 4px 8px;
   border-radius: 6px;

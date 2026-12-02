@@ -12,12 +12,15 @@ import {
   MAX_LIGHTNESS_VARIATION,
   MAX_SPEED,
   listPresets,
+  OVERRIDE_FIELDS,
+  nodeVariation,
   overrideKey,
   resetGeometry,
   resetHandles,
   setNodeColor,
   type AnimationSettings,
   type NodeColorOverride,
+  type OverrideField,
 } from '../engine'
 import { ColorEditor } from './ColorEditor'
 import { Section, Segmented, Slider, Stepper, Toggle, degrees, percent, speedText } from './controls'
@@ -227,6 +230,24 @@ function SeedField({ seed, onChange }: { seed: number; onChange: (seed: number) 
   )
 }
 
+/** Punktvalg fra panelet: når punkter eller håndtak ligger oppå hverandre i forhåndsvisningen. */
+function NodePicker() {
+  const selected = useStore((s) => s.selected)
+  const select = useStore((s) => s.select)
+  const { rows, cols } = useCurrentDocument().mesh
+  return (
+    <label className="field">
+      <span>Punkt</span>
+      <select className="node-picker" value={selected ?? ''} onChange={(e) => select(e.target.value === '' ? null : Number(e.target.value))}>
+        <option value="">Ingen valgt</option>
+        {Array.from({ length: rows * cols }, (_, i) => (
+          <option key={i} value={i}>{`Rad ${Math.floor(i / cols) + 1}, kolonne ${(i % cols) + 1}`}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function SelectedSection() {
   const mode = useStore((s) => s.mode)
   const selected = useStore((s) => s.selected)
@@ -237,6 +258,7 @@ function SelectedSection() {
   if (selected === null || selected >= doc.mesh.nodes.length) {
     return (
       <Section title="Valgt punkt">
+        <NodePicker />
         <p className="field-hint">Trykk på et punkt i forhåndsvisningen for å endre fargen. Dra punktet for å flytte det{mode === 'static' ? ', og dra håndtakene for å endre krumningen' : ''}.</p>
       </Section>
     )
@@ -254,9 +276,13 @@ function SelectedSection() {
       else delete overrides[key]
       return { ...a, overrides }
     })
-  const custom = override?.hue !== undefined || override?.chroma !== undefined || override?.lightness !== undefined
+  const variation = doc.animation ? nodeVariation(doc.animation, row, col) : null
+  const custom = variation !== null && OVERRIDE_FIELDS.some((field) => !variation.inherited[field])
+  // Felter som ikke er overstyrt, viser gradientens verdi (det motoren bruker) og er merket som felles.
+  const variationLabel = (label: string, field: OverrideField) => (variation?.inherited[field] ? `${label} (felles)` : label)
   return (
-    <Section title={`Valgt punkt (rad ${row + 1}, kolonne ${col + 1})`}>
+    <Section title="Valgt punkt">
+      <NodePicker />
       <ColorEditor key={selected} color={node.color} gamut={gamut} onChange={(c) => updateMesh((m) => setNodeColor(m, selected, c))} />
       {mode === 'static' && (
         <div className="button-row">
@@ -273,20 +299,15 @@ function SelectedSection() {
             <Toggle
               label="Egen fargevariasjon"
               checked={custom}
-              onChange={(on) =>
-                setOverride(
-                  on
-                    ? { ...override, hue: doc.animation!.color.hue, chroma: doc.animation!.color.chroma, lightness: doc.animation!.color.lightness }
-                    : { locked: override?.locked },
-                )
-              }
+              onChange={(on) => setOverride(on ? { ...override, ...variation!.values } : { locked: override?.locked })}
+              hint={custom ? 'Verdier merket «felles» følger hele gradienten til du endrer dem.' : undefined}
             />
           )}
           {custom && !override?.locked && (
             <>
-              <Slider label="Fargetone" value={override?.hue ?? 0} min={0} max={MAX_HUE_VARIATION} step={1} format={degrees} onChange={(hue) => setOverride({ ...override, hue })} />
-              <Slider label="Fargestyrke" value={override?.chroma ?? 0} min={0} max={MAX_CHROMA_VARIATION} step={0.002} format={(v) => `±${v.toFixed(3).replace('.', ',')}`} onChange={(chroma) => setOverride({ ...override, chroma })} />
-              <Slider label="Lyshet" value={override?.lightness ?? 0} min={0} max={MAX_LIGHTNESS_VARIATION} step={0.005} format={(v) => `±${Math.round(v * 100)} %`} onChange={(lightness) => setOverride({ ...override, lightness })} />
+              <Slider label={variationLabel('Fargetone', 'hue')} value={variation!.values.hue} min={0} max={MAX_HUE_VARIATION} step={1} format={degrees} onChange={(hue) => setOverride({ ...override, hue })} />
+              <Slider label={variationLabel('Fargestyrke', 'chroma')} value={variation!.values.chroma} min={0} max={MAX_CHROMA_VARIATION} step={0.002} format={(v) => `±${v.toFixed(3).replace('.', ',')}`} onChange={(chroma) => setOverride({ ...override, chroma })} />
+              <Slider label={variationLabel('Lyshet', 'lightness')} value={variation!.values.lightness} min={0} max={MAX_LIGHTNESS_VARIATION} step={0.005} format={(v) => `±${Math.round(v * 100)} %`} onChange={(lightness) => setOverride({ ...override, lightness })} />
             </>
           )}
         </>
