@@ -12,7 +12,7 @@
  * kommer derfor med i PDF-en uten at denne filen endres.
  */
 
-import { meshFillPixels } from '../domain/meshRaster'
+import { meshFillPixels, tallyMeshImages } from '../domain/meshRaster'
 import {
   SERVER_PDF_LIMITS,
   deckPdfLoad,
@@ -59,7 +59,9 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       const pages = deckPages(presentation, { citationStyle: request.citationStyle })
       const assetIds = deckAssetIdsFor(pages, presentation.theme)
       const load = deckPdfLoad(presentation.assets ?? [], assetIds)
-      // Mesh-gradientenes stillbilder er bilder nettleseren også må dekode (§ 14.2).
+      // Mesh-gradientenes stillbilder er bilder nettleseren også må dekode
+      // (§ 14.2). Her den nedre grensen, én per definisjon; det nøyaktige
+      // tallet telles når dokumentet bygges.
       const meshPixels = meshFillPixels(presentation)
       const declared = exceededLimit(
         { pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels + meshPixels },
@@ -87,18 +89,23 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       // Filene får egne adresser i stedet for å bakes inn der de brukes, så
       // dokumentet er bare markup, og hver fil sendes nettleseren én gang.
       const { source, served } = servedAssets(assets.files)
-      const document = deckDocument({
-        presentation,
-        citationStyle: request.citationStyle,
-        includeReferencesInProgress: request.includeReferencesInProgress,
-        assets: source,
-        fonts,
-        pages,
-      })
+      const { value: document, pixels: meshImagePixels } = tallyMeshImages(() =>
+        deckDocument({
+          presentation,
+          citationStyle: request.citationStyle,
+          includeReferencesInProgress: request.includeReferencesInProgress,
+          assets: source,
+          fonts,
+          pages,
+        }),
+      )
       const files = [...assets.files.values()]
       const documentBytes =
         Buffer.byteLength(document.html) + files.reduce((sum, file) => sum + file.bytes.byteLength, 0)
-      const tooLarge = exceededLimit({ documentBytes }, limits)
+      // Hver variant av stillbildene dokumentet faktisk bruker (en bildetekst
+      // med gjennomsiktighet er et eget bilde), sammen med filene slik de er.
+      const imagePixels = meshImagePixels + files.reduce((sum, file) => sum + file.pixels, 0)
+      const tooLarge = exceededLimit({ documentBytes, imagePixels }, limits)
       if (tooLarge) return failure('PDF_TOO_LARGE', tooLarge)
       request.signal?.throwIfAborted()
 
@@ -108,7 +115,8 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         height: document.height,
         fontFamilies: document.fontFamilies,
         files: served,
-        maxImagePixels: limits.imagePixels - meshPixels,
+        // Nettleseren teller bildene og bakgrunnsbildene (stillbildene) selv.
+        maxImagePixels: limits.imagePixels,
         signal: request.signal,
       })
       const localFonts = previewLocalFonts(presentation.theme)

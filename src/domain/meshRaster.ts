@@ -16,6 +16,12 @@
  *   og byte.
  * - **Adressen** er en `blob:`-adresse i nettleseren (kort tekst i stilen,
  *   bildet ligger i minnet) og en `data:`-adresse ellers (statisk HTML).
+ * - **En utlevert adresse slutter aldri å virke mens den brukes.** Et bilde som
+ *   faller ut av hurtiglageret, legges til side i stedet for å frigis. Litt
+ *   senere – etter at siden er tegnet – frigis bare de adressene ingen flate
+ *   lenger viser (`retain`, i nettleseren et søk i dokumentet). Ber noen om
+ *   et bilde som er lagt til side, får de den samme adressen igjen. Minnet
+ *   holdes dermed til hurtiglagerets grenser pluss bildene som faktisk vises.
  */
 
 import { meshStillFrame, stableJson, BoundedCache, type MeshFill } from './meshFill'
@@ -49,11 +55,23 @@ interface RasterConfig {
   backend: MeshRasterBackend
   /** `blob` i nettleseren, `data` der bildet må stå i selve teksten (statisk HTML). */
   url: 'data' | 'blob'
-  /** PNG-komprimering: lite betyr raskt (et `blob:`-bilde ligger i minnet uansett). */
+  /**
+   * PNG-komprimering, 0–9. I nettleseren 0 (raskest; et `blob:`-bilde ligger i
+   * minnet uansett), ellers 1: en tredjedel av størrelsen på en brøkdel av
+   * tiden nivå 6 tar, og nesten like lite.
+   */
   level: number
+  /**
+   * Om en `blob:`-adresse som er lagt til side, fortsatt vises et sted. Uten
+   * den (Node, tester) frigis den ved neste opprydding.
+   */
+  retain: (url: string) => boolean
+  /** Kjører oppryddingen litt senere, etter at det som ble tegnet, er på plass. */
+  schedule: (task: () => void) => void
 }
 
 interface Entry {
+  key: string
   url: string
   bytes: number
 }
@@ -62,25 +80,81 @@ interface Entry {
 const MAX_ENTRIES = 48
 const MAX_BYTES = 96 * 1024 * 1024
 
-let config: RasterConfig = {
+/** Hvor lenge oppryddingen venter, så det som nettopp ble tegnet, rekker å komme på plass. */
+const SWEEP_DELAY_MS = 2000
+
+const DEFAULT_CONFIG: RasterConfig = {
   backend: softwareRasterBackend(MESH_RASTER_SIDE),
   url: 'data',
-  level: 6,
+  level: 1,
+  retain: () => false,
+  schedule: (task) => void setTimeout(task, SWEEP_DELAY_MS),
 }
+
+let config: RasterConfig = DEFAULT_CONFIG
+
+/** Bilder som har falt ut av hurtiglageret, men kanskje fortsatt vises. */
+const retired = new Map<string, Entry>()
+let sweepPending = false
 
 const images = new BoundedCache<Entry>({
   maxEntries: MAX_ENTRIES,
   maxWeight: MAX_BYTES,
   weight: (entry) => entry.bytes,
   onEvict: (entry) => {
-    if (entry.url.startsWith('blob:')) URL.revokeObjectURL(entry.url)
+    if (!entry.url.startsWith('blob:')) return
+    retired.set(entry.key, entry)
+    if (sweepPending) return
+    sweepPending = true
+    config.schedule(sweepMeshImages)
   },
 })
 
-/** Velg bakside og adresseform (nettleseren, ved oppstart). Tømmer hurtiglageret. */
+/**
+ * Frigi adressene som er lagt til side og ikke lenger vises. Kjøres av seg
+ * selv litt etter at noe har falt ut av hurtiglageret.
+ */
+export function sweepMeshImages(): void {
+  sweepPending = false
+  for (const [key, entry] of retired) {
+    if (config.retain(entry.url)) continue
+    retired.delete(key)
+    URL.revokeObjectURL(entry.url)
+  }
+}
+
+/**
+ * Velg bakside og adresseform (nettleseren, ved oppstart). Tømmer hurtiglageret
+ * og frigir alle adresser: kalles før noe er tegnet (og mellom tester).
+ */
 export function configureMeshRaster(next: Partial<RasterConfig>): void {
   images.clear()
-  config = { ...config, ...next }
+  config = { ...DEFAULT_CONFIG, ...config, ...next }
+  for (const entry of retired.values()) URL.revokeObjectURL(entry.url)
+  retired.clear()
+  sweepPending = false
+}
+
+/** Nøklene som er bedt om mens en opptelling pågår (`tallyMeshImages`). */
+let tally: Map<string, number> | null = null
+
+/**
+ * Kjør `render` og tell bildepunktene i de ulike stillbildene den ba om – hver
+ * variant (størrelse og dekkevne) for seg, slik nettleseren må dekode dem.
+ */
+export function tallyMeshImages<T>(render: () => T): { value: T; pixels: number } {
+  const outer = tally
+  const counted = new Map<string, number>()
+  tally = counted
+  try {
+    const value = render()
+    let pixels = 0
+    for (const size of counted.values()) pixels += size
+    return { value, pixels }
+  } finally {
+    tally = outer
+    if (outer) for (const [key, value] of counted) outer.set(key, value)
+  }
 }
 
 /** Bildets størrelse i piksler for gradientflatens proporsjoner. Objektets egne (`null`) tegnes kvadratisk og strekkes. */
@@ -109,7 +183,8 @@ export function meshImageUrl(fill: MeshFill, opacity = 1): string | null {
   const { width, height } = meshRasterSize(fill.aspectRatio, config.backend.maxSide)
   const alpha = Math.round(Math.max(0, Math.min(1, opacity)) * 255)
   const key = `${stableJson([fill.mesh, fill.animation])}|${width}x${height}|${alpha}`
-  const cached = images.get(key)
+  tally?.set(key, width * height)
+  const cached = images.get(key) ?? revive(key)
   if (cached) return cached.url
   try {
     const png = encodePng(pixelsFor(meshStillFrame(fill), width, height), width, height, {
@@ -120,7 +195,7 @@ export function meshImageUrl(fill: MeshFill, opacity = 1): string | null {
       config.url === 'blob'
         ? URL.createObjectURL(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' }))
         : `data:image/png;base64,${toBase64(png)}`
-    images.set(key, { url, bytes: png.length })
+    images.set(key, { key, url, bytes: png.length })
     return url
   } catch (error) {
     console.error('Mesh-gradienten kunne ikke tegnes:', error)
@@ -128,17 +203,27 @@ export function meshImageUrl(fill: MeshFill, opacity = 1): string | null {
   }
 }
 
-/** Hurtiglagerets omfang, for testene. */
-export function meshRasterCacheStats(): { entries: number; bytes: number } {
-  return { entries: images.size, bytes: images.weight }
+/** Et bilde som er lagt til side, tilbake i hurtiglageret med samme adresse. */
+function revive(key: string): Entry | undefined {
+  const entry = retired.get(key)
+  if (!entry) return undefined
+  retired.delete(key)
+  images.set(key, entry)
+  return entry
+}
+
+/** Hurtiglagerets omfang og bildene som er lagt til side, for testene. */
+export function meshRasterCacheStats(): { entries: number; bytes: number; retired: number } {
+  return { entries: images.size, bytes: images.weight, retired: retired.size }
 }
 
 /**
- * Bildepunktene stillbildene av mesh-gradientene i et dokument bruker på
- * serveren: hver ulik definisjon er ett bilde med serverens oppløsning. Telles
- * med i PDF-eksportens bildebudsjett (§ 33.2), siden nettleseren må dekode dem
- * som de andre bildene. Et fyll med gjennomsiktighet (en bildetekst) er et
- * eget bilde, men samme størrelse; det regnes ikke for seg.
+ * Bildepunktene stillbildene av mesh-gradientene i et dokument minst bruker på
+ * serveren: hver ulik definisjon ett bilde med serverens oppløsning. Det er en
+ * nedre grense, til PDF-eksportens tidlige kontroll (§ 33.2) før noe tungt
+ * gjøres: det samme fyllet med gjennomsiktighet (en bildetekst) er et eget
+ * bilde. Det nøyaktige tallet telles når dokumentet bygges (`tallyMeshImages`),
+ * og nettleseren teller bakgrunnsbildene igjen før utskrift.
  */
 export function meshFillPixels(document: unknown, maxSide = MESH_RASTER_SIDE): number {
   const seen = new Set<string>()

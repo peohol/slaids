@@ -21,7 +21,7 @@ import { normalizeGradient, rgbLuminance } from './gradient'
 import { builtInGradients, builtInMeshGradients, BUILT_IN_GRADIENTS, startingGradient, validateLibraryGradient } from './gradientLibrary'
 import { animatedFrame, clockAt, frameAt } from './mesh/animation'
 import { oklchToHex } from './mesh/color'
-import { createMesh, defaultAnimation, type MeshGradient } from './mesh/model'
+import { createMesh, defaultAnimation, type AnimationSettings, type MeshGradient } from './mesh/model'
 import { listPresets } from './mesh/presets'
 import { parseDocument, serializeDocument } from './mesh/serialize'
 import { renderSoftware } from './mesh/software'
@@ -139,6 +139,40 @@ describe('normalizeMeshFill', () => {
     expect(refusal({ ...base, aspectRatio: 0 })).toMatch(/proporsjoner/)
     expect(refusal({ ...base, mesh: null })).toMatch(/mesh/)
     expect(refusal(null)).toMatch(/objekt/)
+  })
+})
+
+describe('punktregler', () => {
+  const mesh = createMesh(3, 3, (r, c) => ({ l: 0.4 + 0.1 * r, c: 0.12, h: 40 * c + 20 * r }))
+  const animation = (overrides: AnimationSettings['overrides']) => ({
+    ...defaultAnimation(),
+    color: { ...defaultAnimation().color, hue: 90, chroma: 0.05, lightness: 0.15, speed: 1 },
+    overrides,
+  })
+
+  it('godtar bare nøklene motoren slår opp, uten innledende nuller eller andre skrivemåter', () => {
+    for (const key of ['01:0', '1:00', '00:0', '1:0 ', '+1:0', '1.0:0', '1:-0']) {
+      const result = normalizeMeshFill({ type: 'mesh', mesh, animation: animation({ [key]: { locked: true } }) })
+      expect(result.ok, key).toBe(false)
+      if (!result.ok) expect(result.message, key).toMatch(/rad:kolonne.*uten innledende nuller/)
+    }
+    // Det samme gjelder JSON fra editoren, som bruker den samme kontrollen.
+    const document = JSON.parse(serializeDocument({ ...listPresets()[0].document, mesh, animation: animation({}) }))
+    const misspelt = { ...document, animation: { ...document.animation, overrides: { '01:00': { locked: true } } } }
+    expect(parseDocument(JSON.stringify(misspelt)).ok).toBe(false)
+    expect(normalizeMeshFill({ type: 'mesh', mesh, animation: animation({ '0:0': {}, '2:1': { hue: 10 } }) }).ok).toBe(true)
+  })
+
+  it('en låst knute står stille i farge mens de andre endrer seg: regelen brukes, ikke bare lagres', () => {
+    const result = normalizeMeshFill({ type: 'mesh', mesh, animation: animation({ '1:0': { locked: true } }) })
+    if (!result.ok) throw new Error(result.message)
+    const { animation: settings } = result.value
+    const at = (t: number) => animatedFrame(result.value.mesh, settings!, clockAt(settings!, t)).colors
+    const [start, later] = [at(0), at(7.3)]
+    const locked = 1 * 3 + 0
+    expect(later[locked]).toEqual(start[locked])
+    const moved = start.filter((color, i) => i !== locked && JSON.stringify(color) !== JSON.stringify(later[i]))
+    expect(moved).toHaveLength(8)
   })
 })
 

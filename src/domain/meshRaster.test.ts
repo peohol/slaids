@@ -12,11 +12,19 @@ import {
   meshRasterCacheStats,
   meshRasterSize,
   softwareRasterBackend,
+  sweepMeshImages,
+  tallyMeshImages,
   type MeshRasterBackend,
 } from './meshRaster'
 
 afterEach(() => {
-  configureMeshRaster({ backend: softwareRasterBackend(MESH_RASTER_SIDE), url: 'data', level: 6 })
+  configureMeshRaster({
+    backend: softwareRasterBackend(MESH_RASTER_SIDE),
+    url: 'data',
+    level: 1,
+    retain: () => false,
+    schedule: (task) => void setTimeout(task, 0),
+  })
   vi.restoreAllMocks()
 })
 
@@ -91,7 +99,7 @@ describe('meshImageUrl', () => {
     expect(meshRasterCacheStats().entries).toBeLessThanOrEqual(48)
   })
 
-  it('gives every evicted blob address back to the browser', () => {
+  it('keeps every address that is still shown, and gives the rest back to the browser', () => {
     const created: string[] = []
     const revoked: string[] = []
     vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
@@ -99,12 +107,59 @@ describe('meshImageUrl', () => {
       return created[created.length - 1]
     })
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void revoked.push(url))
-    configureMeshRaster({ backend: softwareRasterBackend(8), url: 'blob', level: 0 })
-    for (let seed = 0; seed < 60; seed++) meshImageUrl(fillWith(seed))
+    const shown = new Set<string>()
+    const tasks: Array<() => void> = []
+    configureMeshRaster({
+      backend: softwareRasterBackend(8),
+      url: 'blob',
+      level: 0,
+      retain: (url) => shown.has(url),
+      schedule: (task) => void tasks.push(task),
+    })
+    const fills = Array.from({ length: 60 }, (_, seed) => fillWith(seed))
+    // Alle tegnes i én omgang, og ingen adresse frigis før oppryddingen.
+    const urls = fills.map((fill) => meshImageUrl(fill)!)
     expect(created).toHaveLength(60)
-    expect(revoked).toEqual(created.slice(0, 60 - meshRasterCacheStats().entries))
+    expect(revoked).toEqual([])
+    expect(tasks).toHaveLength(1)
+    const { entries } = meshRasterCacheStats()
+    expect(entries).toBeLessThanOrEqual(48)
+
+    // De ti første vises fortsatt; resten av dem som falt ut, frigis.
+    urls.slice(0, 10).forEach((url) => shown.add(url))
+    tasks.splice(0).forEach((task) => task())
+    expect(revoked).toEqual(urls.slice(10, 60 - entries))
+    expect(meshRasterCacheStats().retired).toBe(10)
+    // Et fyll som vises, gir den samme adressen igjen, uten ny tegning.
+    expect(meshImageUrl(fills[3])).toBe(urls[3])
+    expect(created).toHaveLength(60)
+
+    // Når ingenting vises lenger, frigis de som er lagt til side.
+    shown.clear()
+    sweepMeshImages()
+    expect(meshRasterCacheStats().retired).toBe(0)
+    expect(new Set(revoked).size).toBe(revoked.length)
+    // En ny innstilling gir tilbake alt.
     configureMeshRaster({ url: 'data' })
-    expect(revoked).toHaveLength(60)
+    expect(new Set(revoked)).toEqual(new Set(created))
+  })
+
+  it('counts each image a render asked for once, opaque and translucent separately', () => {
+    configureMeshRaster({ backend: softwareRasterBackend(16) })
+    const square = fillWith(1)
+    const wide = fillWith(2, 2)
+    const { value, pixels } = tallyMeshImages(() => {
+      meshImageUrl(square)
+      meshImageUrl(structuredClone(square))
+      meshImageUrl(square, 0.3)
+      meshImageUrl(wide)
+      return 'ferdig'
+    })
+    expect(value).toBe('ferdig')
+    expect(pixels).toBe(16 * 16 * 2 + 16 * 8)
+    // Også det som allerede lå i hurtiglageret, telles.
+    expect(tallyMeshImages(() => meshImageUrl(square)).pixels).toBe(16 * 16)
+    expect(tallyMeshImages(() => null).pixels).toBe(0)
   })
 
   it('falls back to the software renderer when the GPU fails', () => {

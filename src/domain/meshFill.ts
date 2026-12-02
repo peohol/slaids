@@ -73,6 +73,8 @@ const ISSUE_TEXT: Record<string, (issue: z.core.$ZodIssue) => string> = {
   too_small: (issue) => `må være minst ${(issue as { minimum?: unknown }).minimum}`,
   too_big: (issue) => `kan være høyst ${(issue as { maximum?: unknown }).maximum}`,
   invalid_type: (issue) => `må være ${expectedText((issue as { expected?: string }).expected)}`,
+  // En nøkkel i en tabell (punktreglene): meldingen fra nøkkelens egen kontroll.
+  invalid_key: (issue) => (issue as { issues?: readonly z.core.$ZodIssue[] }).issues?.[0]?.message ?? issue.message,
 }
 
 function expectedText(expected: string | undefined): string {

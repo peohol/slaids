@@ -3125,6 +3125,11 @@ dette stillbildet bare der den faktisk spilles.
   miniatyrene – deler ett bilde. Hurtiglageret er begrenset i antall og
   byte; i nettleseren er bildet en `blob:`-adresse, på serveren en
   `data:`-adresse (statisk HTML uten skript).
+- **En utlevert adresse virker så lenge den vises**: et bilde som faller ut
+  av hurtiglageret, legges til side og frigis først når ingen flate i
+  dokumentet viser det lenger (sjekket etter at siden er tegnet). Ber noen om
+  det igjen, får de samme adresse. Minnet er dermed hurtiglagerets grenser
+  pluss det som faktisk vises.
 - **Oppløsning**: lengste side 1024 px med WebGL og på serveren, 512 px med
   programvaretegneren i nettleseren. En mesh-gradient er glatt; skalert opp
   til skjermen er avviket fra en tegning i full oppløsning målt til i snitt
@@ -3140,7 +3145,9 @@ dette stillbildet bare der den faktisk spilles.
 - **Feil i tegningen** gir fyllets representative farge i stedet, aldri en
   tom side.
 - **PDF med søkbar tekst** får fyllet som et høyoppløselig bilde; teksten og
-  de andre vektorene forblir vektorer. Rastereksporten får bildet som en
+  de andre vektorene forblir vektorer. Bildebudsjettet teller hver variant
+  dokumentet faktisk bruker (et fyll med gjennomsiktighet er et eget bilde),
+  og nettleseren dekoder og teller bakgrunnsbildene før utskrift. Rastereksporten får bildet som en
   vanlig bakgrunn. `toPdfTensorPatches` beholdes i motoren for en senere ekte
   vektor-mesh (PDF-skyggelegging type 7), men er ikke en forutsetning.
 

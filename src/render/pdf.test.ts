@@ -19,6 +19,9 @@ import { deckPdfRenderer } from './pdf'
 import { encodePng } from './pdfParity'
 import { deckPages } from '../domain/pages'
 import { RenderBusyError, renderGate } from './gate'
+import { enableMeshFillsTrial } from '../domain/fill'
+import { builtInMeshGradients } from '../domain/gradientLibrary'
+import { MESH_RASTER_SIDE } from '../domain/meshRaster'
 import { slidePreviewRenderer } from './preview'
 import { PdfContentError, type PdfPrinter } from './rasterize'
 
@@ -78,7 +81,7 @@ async function deckWithImage(width: number, height: number, copies = 1) {
       return context.repository.getAsset(id)
     },
   }
-  return { presentation, reader, reads, context }
+  return { presentation, reader, reads, context, deck }
 }
 
 function render(limits: Partial<DeckPdfLimits>, print: PdfPrinter = vi.fn(async () => printedPdf)) {
@@ -224,6 +227,52 @@ describe('ressursbudsjettet for PDF', () => {
       ok: false,
       error: { code: 'PDF_ASSET_MISSING', message: 'Ett bilde i presentasjonen kunne ikke vises.' },
     })
+  })
+
+  it('teller hver variant av mesh-bildene: samme fyll heldekkende og i en bildetekst er to bilder', async () => {
+    enableMeshFillsTrial()
+    try {
+      const { reader, context, deck } = await deckWithImage(40, 30)
+      await agentOperation(context, 'set_image_caption', {
+        presentationId: deck.presentationId,
+        slideId: deck.slideId,
+        nodeId: deck.rootNodeId,
+        spans: [{ text: 'Bildetekst' }],
+        color: '#123456',
+      })
+      const mesh = builtInMeshGradients()[2].gradient
+      const stored = await storedPresentation(context, deck.presentationId)
+      // Forsiden heldekkende og bildeteksten (med gjennomsiktighet) med det samme fyllet.
+      const withMesh = (value: unknown): unknown => {
+        if (Array.isArray(value)) return value.map(withMesh)
+        if (typeof value !== 'object' || value === null) return value
+        const node = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, withMesh(inner)]))
+        if (node.caption && typeof node.caption === 'object') node.caption = { ...node.caption, color: mesh }
+        return node
+      }
+      const [front, ...rest] = withMesh(stored.slides) as Presentation['slides']
+      const presentation = { ...stored, slides: [{ ...front, backgroundColor: mesh }, ...rest] } as Presentation
+      const variant = MESH_RASTER_SIDE * MESH_RASTER_SIDE
+      const exact = 40 * 30 + 2 * variant
+
+      // Én over: den tidlige kontrollen (ett bilde per definisjon) slipper den
+      // gjennom, men det nøyaktige tallet avviser den før nettleseren får den.
+      const tooLarge = render({ imagePixels: exact - 1 })
+      expect(await tooLarge.render({ presentation, assets: reader })).toMatchObject({
+        ok: false,
+        error: { code: 'PDF_TOO_LARGE' },
+      })
+      expect(tooLarge.print).not.toHaveBeenCalled()
+
+      const fine = render({ imagePixels: exact })
+      expect(await fine.render({ presentation, assets: reader })).toMatchObject({ ok: true })
+      const request = vi.mocked(fine.print).mock.calls[0][0]
+      // Nettleseren får hele grensen og teller bakgrunnsbildene selv.
+      expect(request.maxImagePixels).toBe(exact)
+      expect(new Set(request.html.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g)).size).toBe(2)
+    } finally {
+      enableMeshFillsTrial(false)
+    }
   })
 
   it('teller rasterbilder inne i en SVG med i bildearealet, og beholder vanlige vektorfigurer', async () => {

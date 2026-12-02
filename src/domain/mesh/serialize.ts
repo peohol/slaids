@@ -77,7 +77,9 @@ export const animationSchema = z.object({
     .default(defaults.loop),
   overrides: z
     .record(
-      z.string().regex(/^\d+:\d+$/),
+      // Nøkkelen er nøyaktig den `overrideKey` lager, uten innledende nuller:
+      // en regel under «01:00» ville ellers blitt godtatt, men aldri brukt.
+      z.string().regex(/^(0|[1-9]\d*):(0|[1-9]\d*)$/, 'Et knutepunkt skrives «rad:kolonne» med hele tall uten innledende nuller, for eksempel «1:0»'),
       z.object({
         locked: z.boolean().optional(),
         hue: z.number().finite().min(0).max(MAX_HUE_VARIATION).optional(),

@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { stage, waitForSaved } from './helpers'
+import { decodePng } from '../src/render/png'
+import { backToLibrary, stage, waitForSaved } from './helpers'
+import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 
 /**
  * Mesh-gradienter som fyll (§ 14.2, etappe 1), prøvd i en ekte nettleser.
@@ -84,6 +86,35 @@ test.describe('mesh-gradienter', () => {
     await expect.poll(() => backgroundImage(shown)).toMatch(/^url\("blob:/)
     if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/presentasjon.png` })
     await page.keyboard.press('Escape')
+  })
+
+  test('den lokale PDF-eksporten har stillbildet, likt det som vises', { tag: '@pr' }, async ({ page }) => {
+    await routeExportFonts(page)
+    await newDeck(page, '/?mesh')
+    await chooseAuroraForFront(page)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('theme-done').click()
+    await waitForSaved(page)
+    // Forsiden på scenen, til sammenligning.
+    await page.getByTestId('filmstrip-item').first().click()
+    const slide = stage(page).locator('.slide').first()
+    await expect.poll(() => backgroundImage(slide)).toMatch(/^url\("blob:/)
+    const shown = decodePng(await slide.screenshot())
+    await backToLibrary(page)
+
+    const [front] = pdfImages(await downloadPdf(page, 'mesh.pdf'))
+    expect(front.width / front.height).toBeCloseTo(16 / 9, 2)
+    // Fire punkter nær hjørnene, unna tittelen: like på skjermen og i PDF-en, og ulike innbyrdes.
+    const corners = [[0.06, 0.08], [0.94, 0.08], [0.06, 0.92], [0.94, 0.92]] as const
+    const sample = (bitmap: typeof front, [x, y]: readonly [number, number]) =>
+      bitmap.at(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height)).slice(0, 3)
+    for (const corner of corners) {
+      const [pdf, screen] = [sample(front, corner), sample(shown, corner)]
+      pdf.forEach((value, channel) => expect(Math.abs(value - screen[channel]), JSON.stringify({ corner, pdf, screen })).toBeLessThanOrEqual(12))
+    }
+    const colors = corners.map((corner) => sample(front, corner))
+    const spread = Math.max(...colors.flatMap((a) => colors.map((b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0))))
+    expect(spread).toBeGreaterThan(60)
   })
 
   test.describe('på en telefon', () => {

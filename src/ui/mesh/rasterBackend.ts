@@ -64,3 +64,23 @@ export function webglRasterBackend(): MeshRasterBackend {
     },
   }
 }
+
+/** Stilene i dokumentet som nevner en `blob:`-adresse, lest én gang per opprydding. */
+let shownStyles: string | null = null
+
+/**
+ * Om en `blob:`-adresse vises et sted i dokumentet: i en stil eller en
+ * CSS-variabel på et element (slik `fillCss` brukes overalt – sliden,
+ * filmstripen, velgerne, PDF-eksportens sider). Brukes av hurtiglageret for
+ * stillbildene, så en adresse aldri frigis mens noe viser den.
+ */
+export function shownInDocument(url: string): boolean {
+  if (shownStyles === null) {
+    shownStyles = [...document.querySelectorAll('[style*="blob:"]')]
+      .map((element) => element.getAttribute('style') ?? '')
+      .join('\n')
+    // Gjelder resten av denne oppryddingen; neste leser dokumentet på nytt.
+    queueMicrotask(() => (shownStyles = null))
+  }
+  return shownStyles.includes(url)
+}
