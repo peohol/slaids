@@ -1402,16 +1402,20 @@ export class SupabaseSlaidsRepository
 
   /**
    * Eieren et bibliotekkall gjelder: den appen ba om (`expected`), kontrollert
-   * mot innloggingen lageret faktisk har nå. Brukes i spørringen, så et bytte
-   * etter kontrollen heller ikke kan treffe en annens rader: radreglene krever
-   * at eieren i raden er den som er innlogget.
+   * mot innloggingen lageret faktisk har nå – eller eieren det er låst til
+   * (servernøkkel). Brukes i spørringen, så et bytte etter kontrollen heller
+   * ikke kan treffe en annens rader: radreglene krever at eieren i raden er den
+   * som er innlogget. Uten en bestemt eier (`null`, som bare gjelder lagring
+   * uten konto) sendes ingenting: biblioteket velger aldri selv hvem det gjelder.
    */
   private async libraryOwner(expected: string | null): Promise<string> {
-    const active = await this.ownerId()
-    if (expected !== null && expected !== active) {
+    if (expected === null) {
+      throw new RepositoryError('Gradientbiblioteket vet ikke hvilken bruker det gjelder, og ble ikke endret.')
+    }
+    if (expected !== (await this.ownerId())) {
       throw new RepositoryError('Innloggingen er endret. Gradientbiblioteket ble ikke endret.')
     }
-    return active
+    return expected
   }
 
   async listGradients(expected: string | null): Promise<SavedGradient[]> {

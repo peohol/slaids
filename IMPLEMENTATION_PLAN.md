@@ -2902,12 +2902,17 @@ følger med.
 
 **Opphavet** – den egne gradienten «Lagre i «navn»» lagrer tilbake i – er bare
 det velgeren selv har bekreftet: et valg fra biblioteket eller en lagring i det
-(`fillOrigin.ts`). En endring i editoren fører det videre bare når den endrer
-et fyll opphavet selv har gitt; et fyll som kom en annen vei (kontekstmenyen,
-et annet valg), og alt som lages av det, har ikke opphavet. Angre tilbake til
-et fyll opphavet ga, gjør det gyldig igjen. En lagring som svarer etter at
-dialogen er lukket, eller etter at fyllet er endret, blir ikke opphav. Er
-gradientene ikke slått på, er velgeren bare paletten, uendret.
+(`fillOrigin.ts`). Lik verdi er ikke bevis: B fra kontekstmenyen, snudd til det
+samme som A, og to gradienter med samme definisjon, har ikke hverandres
+opphav. Velgeren følger derfor fyllobjektene i dokumentet, ikke verdiene: en
+endring i editoren fører opphavet videre bare når den endrer et fyll som kom
+fra det, og et angre eller gjør om kjennes igjen fordi det legger tilbake
+nettopp det fyllobjektet som var der. Alt annet – kontekstmenyen, en annen
+velger, et nytt objekt med lik verdi – gjør at fyllet ikke har opphavet, og da
+tilbys ingen overskriving. Et valg av det fyllet som alt gjelder, endrer ingenting
+og gir intet angresteg. En lagring som svarer etter at dialogen er lukket, eller
+etter at fyllet er endret eller valgt på nytt (også til lik verdi), blir ikke
+opphav. Er gradientene ikke slått på, er velgeren bare paletten, uendret.
 
 **Under et drag** i editoren vises utkastet på lerretet uten å lagres: et fyll
 i presentasjonen gjennom `showPreview` i editorlageret (scenen, filmstripens
@@ -2953,15 +2958,18 @@ panelet.
   aldri. I editoren (`state/gradientLibrary.ts`) hører listen til den
   innloggede brukeren: den tømmes ved hvert brukerbytte, og svar som er på vei
   for den forrige, kastes. Hvert kall til lageret har med seg brukeren det ble
-  bestilt for, og Supabase-lageret avviser det uten å sende noe hvis
-  innloggingen i mellomtiden er en annen – også før appen har fått beskjed om
+  bestilt for (`null` bare uten konto: Supabase-lageret avviser et kall uten
+  eier, også med servernøkkel), og Supabase-lageret avviser det uten å sende
+  noe hvis innloggingen i mellomtiden er en annen – også før appen har fått beskjed om
   byttet – og avgrenser spørringen til nettopp den brukeren. Endringer av én
   gradient sendes én om gangen, i rekkefølge, og en slettet gradient endres
   ikke mer, så et sent svar aldri gjenoppretter eller overskriver noe. Feiler
   en sletting, kommer gradienten tilbake i den nyeste utgaven lageret har
   bekreftet. I editoren: «Lagre i biblioteket …» i gradientdialogen, «Lagre
   i «navn»» når en egen gradient er valgt og endret, og «Ordne …» for nytt navn
-  og sletting. En ny gradient fra en eksisterende er å velge den, endre den og
+  og sletting (feltet viser og sammenligner med det siste navnet som er sendt
+  til lageret har svart, så et navn skrevet tilbake før svaret kommer, sendes
+  også). En ny gradient fra en eksisterende er å velge den, endre den og
   lagre den som ny.
 - **Et valg kopierer** definisjonen inn i presentasjonen. Ingen presentasjon
   peker på biblioteket, så en gradient som senere endres eller slettes der,

@@ -812,14 +812,14 @@ test.describe('gradienter der fargene velges', () => {
     await expect(second).toHaveText('Andre!')
   })
 
-  test('«Lagre i …» bare i gradienten fyllet kom fra: kontekstmenyen, angre og en annen korttype', { tag: '@pr' }, async ({ page }) => {
+  test('«Lagre i …» bare i gradienten fyllet kom fra: kontekstmenyen, lik verdi, angre og en annen korttype', { tag: '@pr' }, async ({ page }) => {
     await trialDeck(page, 'Opphav')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
     await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()
     const picker = inspectorPicker(page, 'Tittelfarge')
     const dialog = page.getByTestId('gradient-dialog')
-    const own = (scope: Locator) => scope.locator('[data-gradient-id]:not([data-gradient-id^="builtin:"])')
+    const own = (scope: Locator, name = 'Mitt nordlys') => scope.locator(`[data-gradient-id][aria-label="${name}"]`)
 
     // «Mitt nordlys» i biblioteket, og valgt derfra: opphavet er den.
     await picker.getByTestId('fill-mode-gradient').click()
@@ -847,6 +847,24 @@ test.describe('gradienter der fargene velges', () => {
     await undo(page)
     await dialog.getByTestId('gradient-reverse').click()
     await expect(dialog.getByTestId('gradient-save-origin')).toHaveText('Lagre i «Mitt nordlys»')
+
+    // Lik verdi er ikke opphav: «Snudd nordlys» fra kontekstmenyen, snudd tilbake
+    // så den er lik «Mitt nordlys», er en endring av «Snudd nordlys».
+    await dialog.getByTestId('gradient-save-new').click()
+    await dialog.getByTestId('gradient-save-name').fill('Snudd nordlys')
+    await dialog.getByTestId('gradient-save-submit').click()
+    await expect(dialog.getByTestId('gradient-save-new')).toBeVisible()
+    await dialog.getByTestId('gradient-dialog-done').click()
+    await own(picker).click()
+    await header.click({ button: 'right' })
+    await page.getByTestId('menu-card-color').click()
+    await own(page.getByTestId('menu-card-color-content'), 'Snudd nordlys').click()
+    await picker.getByTestId('fill-gradient-edit').click()
+    await dialog.getByTestId('gradient-reverse').click()
+    await expect(dialog.getByTestId('gradient-save-new')).toBeVisible()
+    await expect(dialog.getByTestId('gradient-save-origin')).toHaveCount(0)
+    await setField(page, 'gradient-angle', '30')
+    await expect(dialog.getByTestId('gradient-save-origin')).toHaveCount(0)
     await dialog.getByTestId('gradient-dialog-done').click()
 
     // En annen korttype er et annet fyll: opphavet følger ikke med, selv til den samme gradienten.

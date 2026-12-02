@@ -38,8 +38,12 @@ export interface GradientDialogProps {
   contrastWarning?: string
   /** Den egne gradienten i biblioteket som fyllet ble valgt fra, om noen. */
   origin: SavedGradient | null
-  /** En gradient er lagret i biblioteket, ny eller endret. */
-  onSaved: (entry: SavedGradient) => void
+  /**
+   * En lagring i biblioteket begynner. Det som kommer tilbake, får den lagrede
+   * gradienten, ny eller endret, når lageret har svart – med mindre dialogen
+   * er lukket innen da. Eieren avgjør selv om svaret ennå gjelder.
+   */
+  beginSave: () => (entry: SavedGradient) => void
 }
 
 export function GradientDialog({
@@ -52,7 +56,7 @@ export function GradientDialog({
   objectLabel,
   contrastWarning,
   origin,
-  onSaved,
+  beginSave,
 }: GradientDialogProps) {
   // Et utkast overlever aldri dialogen: lukkes den midt i et drag, er det borte.
   const previewRef = useRef(onPreview)
@@ -77,11 +81,12 @@ export function GradientDialog({
 
   const run = async (save: () => Promise<SavedGradient>, done: (entry: SavedGradient) => string) => {
     setPending(true)
+    const saved = beginSave()
     try {
       const entry = await save()
       notify.success(done(entry))
       if (!mounted.current) return
-      onSaved(entry)
+      saved(entry)
       setNaming(null)
     } catch (error) {
       notify.error(errorText(error, 'Gradienten kunne ikke lagres i biblioteket.'))

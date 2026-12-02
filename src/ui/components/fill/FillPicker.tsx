@@ -19,7 +19,7 @@ import { ContrastNote } from './ContrastNote'
 import { GradientDialog } from './GradientDialog'
 import { GradientLibraryDialog } from './GradientLibraryDialog'
 import { GradientSwatches } from './GradientSwatches'
-import { afterEdit, originFor, originOf, type FillOrigin } from './fillOrigin'
+import { afterEdit, observed, originFor, originOf, type FillOrigin } from './fillOrigin'
 
 export type FillMode = 'standard' | 'solid' | 'gradient'
 
@@ -83,14 +83,25 @@ function FillModes({
   const [managing, setManaging] = useState(false)
   // Den egne gradienten fyllet kom fra, så endringer kan lagres tilbake i den (`fillOrigin.ts`).
   const [origin, setOrigin] = useState<FillOrigin | null>(null)
+  // Hvert nytt fyllobjekt i dokumentet – også med lik verdi – sies fra om til opphavet.
+  const [lastObserved, setLastObserved] = useState(own)
+  if (lastObserved !== own) {
+    setLastObserved(own)
+    setOrigin((before) => observed(before, own))
+  }
   const saved = useGradientLibrary((state) => state.saved)
-  const originId = originFor(origin, own)
+  const originId = originFor(origin)
   const originEntry = originId === null ? null : (saved.find((entry) => entry.id === originId) ?? null)
-  // Fyllet slik det står nå, for et svar som kommer etter at det kan ha endret seg.
+  // Fyllet slik det står nå, og hvor mange ganger det er endret eller valgt
+  // her, for et svar som kommer etter at noe av det kan ha skjedd.
   const current = useRef(own)
+  const revision = useRef(0)
   useEffect(() => {
     current.current = own
   })
+  useEffect(() => {
+    revision.current += 1
+  }, [own])
 
   useEffect(() => ensureGradientLibrary(), [])
 
@@ -100,11 +111,14 @@ function FillModes({
   }
 
   const choose = (entry: LibraryGradient) => {
-    setOrigin(originOf(entry.id, entry.gradient))
-    onSelect(entry.gradient)
+    revision.current += 1
+    setOrigin(originOf(entry.id, entry.gradient, own))
+    // Det som alt gjelder, velges ikke på nytt: ingen endring, intet angresteg.
+    if (own === null || !sameFill(own, entry.gradient)) onSelect(entry.gradient)
   }
 
   const startNew = () => {
+    revision.current += 1
     setOrigin(null)
     onSelect(startingGradient(value))
     openEditor()
@@ -196,7 +210,8 @@ function FillModes({
             onOpenChange={setEditing}
             value={own}
             onChange={(gradient: Gradient) => {
-              setOrigin((before) => afterEdit(before, own, gradient))
+              revision.current += 1
+              setOrigin((before) => afterEdit(before, gradient))
               onSelect(gradient)
             }}
             onPreview={onPreview}
@@ -204,10 +219,14 @@ function FillModes({
             objectAspect={aspect}
             objectLabel={objectLabel}
             origin={originEntry}
-            // En lagring som svarer etter at fyllet er byttet ut, gjør ikke den
-            // lagrede gradienten til opphavet for det nye.
-            onSaved={(entry) => {
-              if (sameFill(entry.gradient, current.current)) setOrigin(originOf(entry.id, entry.gradient))
+            // En lagring som svarer etter at fyllet er endret eller valgt på
+            // nytt – også til noe med lik verdi – gjør ikke den lagrede
+            // gradienten til opphavet for det som gjelder da.
+            beginSave={() => {
+              const at = revision.current
+              return (entry) => {
+                if (revision.current === at) setOrigin(originOf(entry.id, entry.gradient, current.current))
+              }
             }}
           />
         )}

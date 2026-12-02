@@ -6,9 +6,9 @@
  * har sin egen kopi.
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { fillCss } from '../../../domain/fill'
-import { GRADIENT_NAME_MAX, type SavedGradient } from '../../../domain/gradientLibrary'
+import { GRADIENT_NAME_MAX, normalizeGradientName, type SavedGradient } from '../../../domain/gradientLibrary'
 import { deleteSavedGradient, updateSavedGradient, useGradientLibrary } from '../../../state/gradientLibrary'
 import { notify } from '../../../state/toast'
 import { ConfirmDialog } from '../ConfirmDialog'
@@ -79,18 +79,34 @@ export function GradientLibraryDialog({ open, onOpenChange }: { open: boolean; o
   )
 }
 
-/** Navnet, som lagres når feltet forlates eller Enter trykkes. */
+/**
+ * Navnet, som lagres når feltet forlates eller Enter trykkes.
+ *
+ * Det siste navnet som er sendt, er det feltet viser og sammenligner med til
+ * lageret har svart – ikke det lageret sist bekreftet. Ellers ville et navn
+ * skrevet tilbake før svaret kom, se uendret ut og aldri bli sendt, og raden
+ * ende på det første.
+ */
 function NameField({ entry }: { entry: SavedGradient }) {
   const [draft, setDraft] = useState<string | null>(null)
+  const [requested, setRequested] = useState<string | null>(null)
+  const latest = useRef(0)
 
   const commit = async () => {
     if (draft === null) return
     setDraft(null)
-    if (draft.trim() === entry.name) return
+    // Et tomt navn sendes som det er, så lageret sier fra om det.
+    const name = normalizeGradientName(draft) ?? draft
+    if (name === (requested ?? entry.name)) return
+    const request = ++latest.current
+    setRequested(name)
     try {
-      await updateSavedGradient(entry, { name: draft })
+      await updateSavedGradient(entry, { name })
     } catch (error) {
       notify.error(errorText(error, 'Navnet kunne ikke lagres.'))
+    } finally {
+      // Det siste ønsket er besvart: nå viser feltet det lageret har.
+      if (request === latest.current) setRequested(null)
     }
   }
 
@@ -98,7 +114,7 @@ function NameField({ entry }: { entry: SavedGradient }) {
     <input
       className="input gradient-library__name"
       aria-label="Navn"
-      value={draft ?? entry.name}
+      value={draft ?? requested ?? entry.name}
       maxLength={GRADIENT_NAME_MAX}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => void commit()}

@@ -5,7 +5,7 @@ import { enableGradientFillsTrial, type Fill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { BUILT_IN_GRADIENTS, type SavedGradient } from '../../../domain/gradientLibrary'
 import type * as Library from '../../../state/gradientLibrary'
-import { saveNewGradient, useGradientLibrary } from '../../../state/gradientLibrary'
+import { saveNewGradient, updateSavedGradient, useGradientLibrary } from '../../../state/gradientLibrary'
 import { FillPicker } from './FillPicker'
 
 // Lageret holdes: hver lagring svarer først når testen sier det.
@@ -13,6 +13,7 @@ vi.mock('../../../state/gradientLibrary', async (original) => ({
   ...(await original<typeof Library>()),
   ensureGradientLibrary: vi.fn(),
   saveNewGradient: vi.fn(),
+  updateSavedGradient: vi.fn(),
 }))
 
 const hav = BUILT_IN_GRADIENTS[0].gradient
@@ -34,6 +35,7 @@ afterEach(() => {
   root = null
   document.body.innerHTML = ''
   vi.mocked(saveNewGradient).mockReset()
+  vi.mocked(updateSavedGradient).mockReset()
 })
 
 /** En lagring som venter, og som svarer – med gradienten den ble bedt om å lagre – når `resolve` kalles. */
@@ -50,10 +52,14 @@ function heldSave(): (id: string) => Promise<void> {
   }
 }
 
-function render(): void {
-  useGradientLibrary.setState({ owner: null, status: 'ready', saved: [mine] })
+/** Fyllet slik dokumentet har det, og en vei til å endre det utenfra (kontekstmenyen, angre). */
+let document_: { value: Fill; set: (fill: Fill) => void } | null = null
+
+function render(saved: SavedGradient[] = [mine]): void {
+  useGradientLibrary.setState({ owner: null, status: 'ready', saved })
   function Owner() {
     const [value, setValue] = useState<Fill>('#ffffff')
+    document_ = { value, set: setValue }
     return <FillPicker target="test" value={value} onSelect={setValue} />
   }
   host = document.createElement('div')
@@ -61,6 +67,10 @@ function render(): void {
   root = createRoot(host)
   act(() => root!.render(<Owner />))
 }
+
+/** Endre fyllet utenfra, som kontekstmenyen eller angre gjør. */
+const setFromOutside = (fill: Fill) => act(() => document_!.set(fill))
+const current = () => document_!.value
 
 const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 const click = (element: HTMLElement | null) =>
@@ -77,15 +87,21 @@ function chooseMineAndEdit(): void {
   click(byTestId('fill-gradient-edit'))
 }
 
-function startSavingNew(name: string): void {
-  click(byTestId('gradient-save-new'))
-  const input = byTestId('gradient-save-name') as HTMLInputElement
+function type(input: HTMLInputElement, text: string): void {
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name)
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+}
+
+function startSavingNew(name: string): void {
+  click(byTestId('gradient-save-new'))
+  type(byTestId('gradient-save-name') as HTMLInputElement, name)
   act(() => (byTestId('gradient-save-form') as HTMLFormElement).requestSubmit())
 }
+
+/** Det samme fyllet som `fill`, som et annet objekt – slik et valg av en annen gradient med lik definisjon gir. */
+const sameValue = (fill: Fill): Fill => structuredClone(fill)
 
 describe('«Lagre i …» i fargevelgeren', () => {
   it('en lagring som svarer etter at fyllet er endret, tar ikke over opphavet', async () => {
@@ -114,5 +130,88 @@ describe('«Lagre i …» i fargevelgeren', () => {
     expect(saveOriginLabel()).toBe('Lagre i «Mitt hav»')
     click(byTestId('gradient-reverse'))
     expect(saveOriginLabel()).not.toBe('Lagre i «Kopi»')
+  })
+
+  it('lik verdi er ikke opphav: B fra kontekstmenyen, snudd til det samme som A, tilbyr aldri «Lagre i A»', () => {
+    render()
+    click(byTestId('fill-mode-gradient'))
+    click(document.querySelector(`[data-gradient-id="${mine.id}"]`))
+    // B fra kontekstmenyen er A snudd.
+    click(byTestId('fill-gradient-edit'))
+    click(byTestId('gradient-reverse'))
+    const b = sameValue(current())
+    click(byTestId('gradient-dialog-done'))
+    setFromOutside(sameValue(hav))
+    setFromOutside(b)
+    // B snudd i editoren er lik A – men en endring av B.
+    click(byTestId('fill-gradient-edit'))
+    click(byTestId('gradient-reverse'))
+    expect(saveOriginLabel()).toBeNull()
+    click(byTestId('gradient-reverse'))
+    expect(saveOriginLabel()).toBeNull()
+  })
+
+  it('to gradienter med samme definisjon: den andre fra kontekstmenyen får ikke den førstes «Lagre i …»', () => {
+    const twin = entry('tvilling', 'Tvilling', structuredClone(hav))
+    render([mine, twin])
+    click(byTestId('fill-mode-gradient'))
+    click(document.querySelector(`[data-gradient-id="${mine.id}"]`))
+    setFromOutside(twin.gradient)
+    click(byTestId('fill-gradient-edit'))
+    click(byTestId('gradient-reverse'))
+    expect(saveOriginLabel()).toBeNull()
+  })
+
+  it('angre tilbake til et fyll gradienten ga, gjør den til opphavet igjen', () => {
+    render()
+    chooseMineAndEdit()
+    const chosen = current()
+    click(byTestId('gradient-reverse'))
+    expect(saveOriginLabel()).toBe('Lagre i «Mitt hav»')
+    // Kontekstmenyen, så angre to ganger: nettopp det fyllet som var der.
+    setFromOutside(sameValue(hav))
+    expect(saveOriginLabel()).toBeNull()
+    setFromOutside(chosen)
+    click(byTestId('gradient-reverse'))
+    expect(saveOriginLabel()).toBe('Lagre i «Mitt hav»')
+  })
+
+  it('en lagring som svarer etter et nyere valg med lik verdi, tar ikke over', async () => {
+    render()
+    chooseMineAndEdit()
+    click(byTestId('gradient-reverse'))
+    const resolve = heldSave()
+    startSavingNew('Kopi')
+    // Et nytt valg av det samme fyllet, fra kontekstmenyen, mens lagringen er på vei.
+    setFromOutside(sameValue(current()))
+    await resolve('kopi')
+    click(byTestId('gradient-reverse'))
+    expect(saveOriginLabel()).not.toBe('Lagre i «Kopi»')
+  })
+})
+
+describe('nytt navn i biblioteket', () => {
+  it('to raske navneendringer: den siste gjelder, også tilbake til det første navnet før svaret kom', async () => {
+    let answer: () => void = () => undefined
+    vi.mocked(updateSavedGradient).mockImplementation(
+      (saved, change) =>
+        new Promise((done) => (answer = () => done({ ...saved, name: change.name ?? saved.name }))),
+    )
+    render()
+    click(byTestId('fill-mode-gradient'))
+    click(byTestId('gradient-library-manage'))
+    const field = () => byTestId('gradient-library-name') as HTMLInputElement
+    const enter = () =>
+      act(() => field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+
+    type(field(), 'Fjorden')
+    enter()
+    // Svaret er ikke kommet: feltet viser det som er sendt, ikke det gamle.
+    expect(field().value).toBe('Fjorden')
+    type(field(), 'Mitt hav')
+    enter()
+    expect(vi.mocked(updateSavedGradient).mock.calls.map(([, change]) => change.name)).toEqual(['Fjorden', 'Mitt hav'])
+    await act(async () => answer())
+    expect(field().value).toBe('Mitt hav')
   })
 })

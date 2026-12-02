@@ -319,10 +319,12 @@ export interface ThemeTemplateRepository {
  */
 export interface GradientLibraryRepository {
   /*
-   * Hvert kall sier hvilken bruker det gjelder (`owner`, `null` uten konto),
-   * slik appen så innloggingen da det ble bestilt. Lageret kontrollerer det mot
-   * innloggingen det faktisk har, og bruker den i spørringen: er brukeren byttet
-   * i mellomtiden, avvises kallet i stedet for å lagre hos en annen.
+   * Hvert kall sier hvilken bruker det gjelder (`owner`), slik appen så
+   * innloggingen da det ble bestilt. `null` betyr uten konto, og gjelder bare
+   * lagringen i nettleseren: med konto avvises et kall uten eier. Lageret
+   * kontrollerer eieren mot innloggingen det faktisk har, og bruker den i
+   * spørringen: er brukeren byttet i mellomtiden, avvises kallet i stedet for å
+   * lagre hos en annen.
    */
   /** Brukerens egne gradienter, eldste først. En rad som ikke kan leses, hoppes over. */
   listGradients(owner: string | null): Promise<SavedGradient[]>
