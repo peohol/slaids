@@ -58,8 +58,8 @@ describe('an uncoloured caption', () => {
     const content = createImage('asset-1')
     content.image.caption = createCaption('bottom')
     const markup = render(content)
-    // The tint is the accent's, mixed once where the accent is set (`pillTokenStyle`).
-    expect(markup).toContain('background:var(--slaids-caption-tint)')
+    // The tint is the accent heading pills read, on a translucent layer of its own.
+    expect(markup).toContain(`background:var(--slaids-heading-pill);opacity:${CAPTION_TINT_OPACITY}`)
     expect(markup).not.toContain(`--slaids-heading-pill:${ACCENT}`)
   })
 
@@ -69,7 +69,7 @@ describe('an uncoloured caption', () => {
     const markup = render(content)
     expect(markup).toContain(`--slaids-heading-pill:${HEADER_COLOR}`)
     expect(markup).toContain(`--slaids-heading-pill-text:${bestTextColor(HEADER_COLOR)}`)
-    expect(markup).toContain(`--slaids-caption-tint:${fillCss(HEADER_COLOR, { opacity: CAPTION_TINT_OPACITY })}`)
+    expect(markup).toContain('background:var(--slaids-heading-pill)')
   })
 
   it('follows the header to the section when the header itself has no colour', () => {
@@ -83,7 +83,7 @@ describe('an uncoloured caption', () => {
     const content = createTitledImageCard('asset-1', 'Fjord', HEADER_COLOR)
     content.image.caption = { ...createCaption('bottom'), color: '#112233' }
     const markup = render(content)
-    expect(markup).toContain('color-mix(in srgb, #112233')
+    expect(markup).toContain(`background:#112233;opacity:${CAPTION_TINT_OPACITY}`)
   })
 })
 
@@ -99,7 +99,8 @@ describe('a gradient (§ 14.1)', () => {
     content.image.caption = createCaption('bottom')
     const markup = render(content)
     expect(markup).toContain(`background:${fillCss(header)}`)
-    expect(markup).toContain(`--slaids-caption-tint:${fillCss(header, { opacity: CAPTION_TINT_OPACITY })}`)
+    expect(markup).toContain(`--slaids-heading-pill:${fillCss(header)}`)
+    expect(markup).toContain(`background:var(--slaids-heading-pill);opacity:${CAPTION_TINT_OPACITY}`)
     expect(markup).toContain(`color:${fillTextColor(header)}`)
   })
 
@@ -107,6 +108,6 @@ describe('a gradient (§ 14.1)', () => {
     const content = createImage('asset-1')
     content.image.caption = { ...createCaption('bottom'), color: header }
     const markup = render(content)
-    expect(markup).toContain(`background:${fillCss(header, { opacity: CAPTION_TINT_OPACITY })}`)
+    expect(markup).toContain(`background:${fillCss(header)};opacity:${CAPTION_TINT_OPACITY}`)
   })
 })

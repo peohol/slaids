@@ -21,7 +21,7 @@ import { bestTextColor } from '../../domain/color'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { fillCss, fillTextColor, sameFill, type Fill } from '../../domain/fill'
-import { BUILT_IN_GRADIENTS, type LibraryGradient } from '../../domain/gradientLibrary'
+import { builtInGradients, type LibraryGradient } from '../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../state/gradientLibrary'
 import { useContextMenu, type MenuAction, type MenuEntry, type MenuSwatches } from './contextMenu'
 import { focusIsLost } from './focusKeeping'
@@ -310,7 +310,7 @@ function Swatches({ entry }: { entry: MenuSwatches }) {
   useEffect(() => {
     if (entry.gradients) ensureGradientLibrary()
   }, [entry.gradients])
-  const gradients = entry.gradients ? [...BUILT_IN_GRADIENTS, ...saved] : []
+  const gradients = entry.gradients ? [...builtInGradients(), ...saved] : []
   return (
     <DropdownMenu.RadioGroup
       className="context-menu__swatches"

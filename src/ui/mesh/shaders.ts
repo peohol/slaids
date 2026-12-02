@@ -5,7 +5,7 @@
  * dithering mot synlige trappetrinn.
  */
 
-import { GAMUT_SEARCH_STEPS } from '../engine/color'
+import { GAMUT_SEARCH_STEPS } from '../../domain/mesh/color'
 
 export const VERTEX_SHADER = `#version 300 es
 in vec2 aPosition;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { advancePlayback, animatedFrame, clockAt, frameAt, frameToMesh, PLAYBACK_START, playbackClock, staticFrame, type MeshFrame } from './animation'
 import { hueDelta, MAX_CHROMA } from './color'
 import { boundaryIsExact, isGeometryValid } from './geometry'
@@ -8,6 +8,10 @@ import { createDocument, createMesh, defaultAnimation, MAX_CHROMA_VARIATION, MAX
 import { listPresets } from './presets'
 import { parseDocument, serializeDocument } from './serialize'
 import { randomColorMesh, randomlyEditedMesh } from './testUtils'
+
+// Egenskapstestene går gjennom tusenvis av bilder og redigeringer og tar et par
+// sekunder alene; i hele testkjøringen deler de maskinen med de andre filene.
+vi.setConfig({ testTimeout: 30_000 })
 
 function settings(patch: { motion?: Partial<AnimationSettings['motion']>; color?: Partial<AnimationSettings['color']>; seed?: number; loop?: AnimationSettings['loop'] } = {}): AnimationSettings {
   const base = defaultAnimation(patch.seed ?? 1)

@@ -168,8 +168,7 @@ export function gradientRefusal(gradient: Gradient): string | null {
     if (transitionWidth(gradient, i) === 0 && midpoint !== DEFAULT_TRANSITION_MIDPOINT)
       return 'En skarp overgang har midtpunkt 50 %.'
   }
-  if (gradient.aspectRatio !== null && !validAspectRatio(gradient.aspectRatio))
-    return `Gradientflatens proporsjoner må ligge mellom ${MIN_GRADIENT_ASPECT_RATIO} og ${MAX_GRADIENT_ASPECT_RATIO}.`
+  if (gradient.aspectRatio !== null && !validAspectRatio(gradient.aspectRatio)) return ASPECT_RATIO_MESSAGE
   if (gradient.type === 'linear') {
     if (!isFiniteNumber(gradient.angle) || gradient.angle < 0 || gradient.angle >= 360)
       return 'Vinkelen må ligge fra og med 0 til 360 grader.'
@@ -191,6 +190,24 @@ export function gradientRefusal(gradient: Gradient): string | null {
 
 function validAspectRatio(value: unknown): value is number {
   return isFiniteNumber(value) && value >= MIN_GRADIENT_ASPECT_RATIO && value <= MAX_GRADIENT_ASPECT_RATIO
+}
+
+export const ASPECT_RATIO_MESSAGE = `Gradientflatens proporsjoner må ligge mellom ${MIN_GRADIENT_ASPECT_RATIO} og ${MAX_GRADIENT_ASPECT_RATIO}.`
+
+/**
+ * Gradientflatens proporsjoner slik de lagres – `null` (objektets) eller et
+ * tall innenfor grensene med fire desimaler –, eller en melding. Felles for
+ * alle gradienttyper, også mesh (§ 14.2). Et utelatt felt er `null`.
+ */
+export function normalizeAspectRatio(value: unknown): { ok: true; value: number | null } | { ok: false; message: string } {
+  if (value === undefined || value === null) return { ok: true, value: null }
+  if (!validAspectRatio(value)) return { ok: false, message: ASPECT_RATIO_MESSAGE }
+  return { ok: true, value: round(value, ASPECT_DECIMALS) }
+}
+
+/** Om proporsjonene allerede står i sin ene lagrede form. */
+export function isCanonicalAspectRatio(value: unknown): boolean {
+  return value === null || (validAspectRatio(value) && canonical(value, ASPECT_DECIMALS))
 }
 
 /** Bredden på overgangen mellom farge `index` og den neste, i prosent av aksen. */
@@ -294,14 +311,9 @@ export function normalizeGradient(input: unknown): GradientResult {
     midpoints.push(transitionWidth({ stops }, i) === 0 ? DEFAULT_TRANSITION_MIDPOINT : midpoint)
   }
 
-  let aspectRatio: number | null = null
-  if (raw.aspectRatio !== undefined && raw.aspectRatio !== null) {
-    if (!validAspectRatio(raw.aspectRatio))
-      return refuse(
-        `Gradientflatens proporsjoner må ligge mellom ${MIN_GRADIENT_ASPECT_RATIO} og ${MAX_GRADIENT_ASPECT_RATIO}.`,
-      )
-    aspectRatio = round(raw.aspectRatio, ASPECT_DECIMALS)
-  }
+  const aspect = normalizeAspectRatio(raw.aspectRatio)
+  if (!aspect.ok) return refuse(aspect.message)
+  const aspectRatio = aspect.value
 
   const base = { stops, midpoints, aspectRatio }
   if (raw.type === 'linear') {
@@ -519,14 +531,27 @@ export function isUniformGradient(gradient: Gradient): boolean {
  * for ensfargede bakgrunner, så den ser ut og oppfører seg som den fargen.
  */
 export function gradientTextChoice(gradient: Gradient): GradientTextChoice {
-  if (isUniformGradient(gradient)) {
-    const color = gradient.stops[0].color
-    const text = bestTextColor(color)
-    const luminance = rgbLuminance(rgbOf(color))
-    const minContrast = text === WHITE ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05
-    return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST }
-  }
-  const { min, max } = gradientLuminanceRange(gradient)
+  if (isUniformGradient(gradient)) return solidTextChoice(gradient.stops[0].color)
+  return textChoiceForLuminance(gradientLuminanceRange(gradient))
+}
+
+/**
+ * En gradient med bare én farge ser ut og oppfører seg som den fargen: regelen
+ * for ensfargede bakgrunner (`bestTextColor`), med kontrasten den gir.
+ */
+export function solidTextChoice(color: string): GradientTextChoice {
+  const text = bestTextColor(color)
+  const luminance = rgbLuminance(rgbOf(color))
+  const minContrast = text === WHITE ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05
+  return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST }
+}
+
+/**
+ * Svart eller hvit tekst på en flate med luminans fra `min` til `max`: den som
+ * har høyest *laveste* kontrast. Felles regel for alle gradienttyper; hver type
+ * finner bare sitt eget spenn.
+ */
+export function textChoiceForLuminance({ min, max }: { min: number; max: number }): GradientTextChoice {
   const blackMin = (min + 0.05) / 0.05
   const whiteMin = 1.05 / (max + 0.05)
   const text = whiteMin > blackMin ? WHITE : BLACK

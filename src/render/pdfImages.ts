@@ -130,6 +130,10 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
  * hullet. En PDF skal ikke ha hull, så her kontrolleres alle bildene på nytt –
  * også etter at `compactImages` har skrevet dem om. Et tomt rasterbilde (null
  * piksler) regnes som feil, som i nettleserens egen PDF-eksport.
+ *
+ * Bakgrunnsbilder i CSS – stillbildene av mesh-gradientene (§ 14.2) – er med:
+ * de dekodes på samme måte og regnes med i bildearealet, hver ulik adresse
+ * én gang, også når samme bilde står både som `<img>` og som bakgrunn.
  */
 export async function requireImages(
   page: Page,
@@ -139,6 +143,27 @@ export async function requireImages(
   const report = await page.evaluate(async (served: ServedImages) => {
     const broken: string[] = []
     const pixels = new Map<string, number>()
+    // Rasterbildene i CSS-bakgrunner (ikke SVG, som er vektorer, eller gradienter).
+    const backgrounds = new Map<string, string>()
+    for (const element of document.querySelectorAll('*')) {
+      for (const [, source] of getComputedStyle(element).backgroundImage.matchAll(/url\("([^"]+)"\)/g)) {
+        if (!backgrounds.has(source)) backgrounds.set(source, element.closest('[data-zone-id]')?.getAttribute('data-zone-id') ?? 'bakgrunn')
+      }
+    }
+    await Promise.all(
+      [...backgrounds].map(async ([source, label]) => {
+        const mimeType = served[source]?.mimeType ?? /^data:([^;,]+)[;,]/.exec(source)?.[1]
+        if (mimeType === 'image/svg+xml') return
+        const image = new Image()
+        image.src = source
+        const decoded = await image.decode().then(() => true, () => false)
+        if (!decoded || image.naturalWidth === 0 || image.naturalHeight === 0) {
+          broken.push(label)
+          return
+        }
+        pixels.set(source, image.naturalWidth * image.naturalHeight)
+      }),
+    )
     await Promise.all(
       [...document.images].map(async (image) => {
         const source = image.currentSrc || image.src

@@ -22,7 +22,7 @@ import {
   type MeshGradient,
   type MeshGradientDocument,
   type TargetGamut,
-} from '../engine'
+} from '../../../../src/domain/mesh'
 
 export type Mode = 'static' | 'animated'
 

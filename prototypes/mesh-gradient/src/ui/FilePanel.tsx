@@ -3,8 +3,8 @@
  */
 
 import { useRef, useState } from 'react'
-import { GRID_LIMITS, MAX_NAME_LENGTH, parseDocument, serializeDocument, type MeshGradientDocument } from '../engine'
-import { exportPng, MAX_PNG_PIXELS } from '../render'
+import { GRID_LIMITS, MAX_NAME_LENGTH, parseDocument, serializeDocument, type MeshGradientDocument } from '../../../../src/domain/mesh'
+import { exportPng, MAX_PNG_PIXELS } from '../../../../src/ui/mesh'
 import { Section } from './controls'
 import { copyText, downloadBlob, downloadText, fileName, readFile } from './files'
 import { live } from './live'

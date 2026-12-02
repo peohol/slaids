@@ -94,4 +94,18 @@ describe('reservefontene på serveren', () => {
     expect(await installFallbackFonts(target, googleFonts())).toEqual([])
     expect(readdirSync(target)).toHaveLength(SERVER_FALLBACK_FONT_FAMILIES.length)
   })
+
+  it('gir fontene som feilet i fast rekkefølge, uansett hvilken henting som blir ferdig først', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const families = [...SERVER_FALLBACK_FONT_FAMILIES]
+    for (const slow of families) {
+      // Den ene fonten feiler sist, den andre straks.
+      const failing = vi.fn(async (input: RequestInfo | URL) => {
+        const family = new URL(String(input)).searchParams.get('family')?.replace(/\+/g, ' ')
+        if (family === slow) await new Promise((resolve) => setTimeout(resolve, 20))
+        throw new Error('nede')
+      }) as unknown as typeof globalThis.fetch
+      expect(await installFallbackFonts(directory(), failing)).toEqual(families)
+    }
+  })
 })

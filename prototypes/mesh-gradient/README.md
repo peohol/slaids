@@ -1,11 +1,10 @@
 # Prototype: mesh-gradienter
 
-**Prototype – ikke en del av Slaids ennå.** En selvstendig editor for ekte,
-geometriske mesh-gradienter (inspirert av SwiftUI `MeshGradient`), statiske og
-animerte. Formålet er å teste og eksperimentere før vi bestemmer om og hvordan
-den skal inn i appen. Hovedappens kode, avhengigheter, database, API og
-MCP er ikke endret (bare én linje i `eslint.config.js`, så byggresultatet
-`prototypes/*/dist` ikke lintes).
+**Utviklerverktøy for mesh-gradientene i Slaids (§ 14.2).** En selvstendig
+editor for ekte, geometriske mesh-gradienter (inspirert av SwiftUI
+`MeshGradient`), statiske og animerte. Den begynte som en prototype; nå ligger
+motoren og WebGL-tegneren i Slaids selv, og prototypen bruker de samme filene,
+så det finnes bare én motor.
 
 ## Kjøring
 
@@ -14,7 +13,7 @@ npm ci                              # i repoets rot (prototypen bruker rotens pa
 cd prototypes/mesh-gradient
 npm run dev                         # http://localhost:5180
 npm run build && npm run preview    # bygget utgave på http://localhost:4180
-npm test                            # motorens tester (kjøres også av `npm test` i roten)
+npm test                            # prototypens tester (motorens kjøres av `npm test` i roten)
 ```
 
 Bygget er en statisk side (`dist/`) uten tjener, og kan legges hvor som helst.
@@ -26,8 +25,10 @@ sørger for at prosjektet alltid bygges og aldri indekseres av søkemotorer.
 
 ## Oppbygning
 
+Motoren og tegneren ligger i Slaids, ikke i denne mappen:
+
 ```
-src/engine/   gradientmotoren – ren TypeScript, ingen DOM, ingen React
+../../src/domain/mesh/   gradientmotoren – ren TypeScript, ingen DOM, ingen React
   model.ts      definisjonen: rutenett, knutepunkter, animasjonsregler (JSON)
   color.ts      OKLCH/OKLab, fargerom (sRGB, Display P3), kartlegging inn i fargerommet
   geometry.ts   Bézier-flater, automatiske håndtak, trekantnett, gyldighetskontroll
@@ -39,8 +40,9 @@ src/engine/   gradientmotoren – ren TypeScript, ingen DOM, ingen React
   software.ts   programvaretegner (reserve, PNG uten GPU, tester)
   pdf.ts        forberedelse til PDF (tensorflater, type 7)
   presets.ts    forhåndsinnstillingene
-src/render/   WebGL 2-tegner og PNG-eksport (nettleser, men uavhengig av React)
-src/ui/       prototypens grensesnitt (React + zustand, som Slaids)
+  png.ts        PNG-koding uten lerret (stillbildet i Slaids)
+../../src/ui/mesh/       WebGL 2-tegner og PNG-eksport (nettleser, men uavhengig av React)
+src/ui/                  prototypens grensesnitt (React + zustand, som Slaids)
 ```
 
 Skillene kravene ber om, er rene funksjonskall:
@@ -213,25 +215,22 @@ punkt litt før en flate klemmes helt flat, så animasjonen har rom.
   reglene som ved åpning før det lagres, og navn holdes innenfor 200 tegn
   (også med « (fryst)»).
 
-## Integrasjon i Slaids senere
+## Integrasjon i Slaids
 
-- `src/engine/` kan flyttes inn (for eksempel til `src/domain/meshGradient/`)
-  uten endringer: ingen DOM, ingen React. JSON-definisjonen kan lagres som en
-  ny fylltype ved siden av dagens `Fill = string | Gradient` (§ 14.1), med
-  zod-skjemaet i `serialize.ts` som kontroll for REST og MCP.
-- `src/render/webgl.ts` kan tegne inn i et lerret bak en sone eller et
-  lysbilde. For mange samtidige gradienter (filmstripen) bør statiske
-  gradienter tegnes én gang til et bilde og hurtiglagres.
-- **PDF:** `toPdfTensorPatches(frame)` deler hver rute i eksakte delflater
-  med motorens hjørnefarger. En PDF-skriver kan skrive dem som
-  skyggelegging type 7 (vektor, skarp i alle størrelser). Enkeltbilder fra en
-  animasjon er bare `frameAt(definisjon, t)`. Serverens Chromium-utskrift
-  (§ PDF) kan alternativt bruke programvaretegneren eller WebGL.
-- Animasjon i presentasjonsmodus bør respektere `prefers-reduced-motion`.
+Planen og etappene står i `IMPLEMENTATION_PLAN.md`, § 14.2. Kort:
+
+- Motoren er flyttet uendret til `src/domain/mesh/`, tegneren til
+  `src/ui/mesh/`. Endringer i matematikken gjøres der, og gjelder både Slaids
+  og denne editoren.
+- I Slaids er en mesh-gradient en fjerde fylltype (`MeshFill` i
+  `src/domain/meshFill.ts`) som lagres som definisjonen, aldri som bilde.
+- Fyllet tegnes som ett stillbilde per definisjon (`src/domain/meshRaster.ts`):
+  i nettleseren med én delt WebGL-kontekst, ellers med programvaretegneren.
+- JSON fra denne editoren kan leses av Slaids (`meshFillFromDocument`).
 
 ## Tester
 
-`src/engine/*.test.ts` (kjøres med `npm test`): fargekonvertering og
+`src/domain/mesh/*.test.ts` i Slaids (kjøres med `npm test` i roten): fargekonvertering og
 fargerom, flategeometri (identitet, kontinuerlig deriverbarhet, ingen
 sprekker, kantregler), at redigering aldri gir ugyldig geometri, at
 programvaretegneren dekker hver piksel (også flis for flis), determinisme og

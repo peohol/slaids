@@ -10,7 +10,8 @@
  * står i `pdfImages.test.ts`.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as DocumentModule from './document'
 import { agentOperation, closeTestDatabases, newAgentDeck, storedPresentation, testAgentContext } from '../agent/testDeck'
 import type { PreviewAssetReader } from '../agent/preview'
 import { SERVER_PDF_LIMITS, deckPdfLoad, exceededLimit, type DeckPdfLimits } from '../export/deckPdf'
@@ -19,10 +20,24 @@ import { deckPdfRenderer } from './pdf'
 import { encodePng } from './pdfParity'
 import { deckPages } from '../domain/pages'
 import { RenderBusyError, renderGate } from './gate'
+import { enableMeshFillsTrial } from '../domain/fill'
+import { builtInMeshGradients } from '../domain/gradientLibrary'
+import { MESH_RASTER_SIDE } from '../domain/meshRaster'
+import type { MeshFill } from '../domain/meshFill'
 import { slidePreviewRenderer } from './preview'
 import { PdfContentError, type PdfPrinter } from './rasterize'
+import { deckDocument } from './document'
+
+// Dokumentet bygges som ellers; testene ser bare når – og om – det skjer.
+vi.mock('./document', async (importOriginal) => {
+  const actual = await importOriginal<typeof DocumentModule>()
+  return { ...actual, deckDocument: vi.fn(actual.deckDocument) }
+})
 
 afterEach(closeTestDatabases)
+beforeEach(() => {
+  vi.mocked(deckDocument).mockClear()
+})
 
 const noFonts = async () => ({ css: '', linkFamilies: [], families: [] })
 
@@ -78,8 +93,37 @@ async function deckWithImage(width: number, height: number, copies = 1) {
       return context.repository.getAsset(id)
     },
   }
-  return { presentation, reader, reads, context }
+  return { presentation, reader, reads, context, deck }
 }
+
+/** Det samme for hvert sted et fyll kan stå: hver bildetekst får `caption`. */
+function withCaptionColor(value: unknown, color: unknown): unknown {
+  if (Array.isArray(value)) return value.map((inner) => withCaptionColor(inner, color))
+  if (typeof value !== 'object' || value === null) return value
+  const node = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, withCaptionColor(inner, color)]))
+  if (node.caption && typeof node.caption === 'object') node.caption = { ...node.caption, color }
+  return node
+}
+
+/** Dekket med en bildetekst på bildet, i fargen `color` (`null`: aksentens). */
+async function deckWithCaption(color: unknown) {
+  const made = await deckWithImage(40, 30)
+  await agentOperation(made.context, 'set_image_caption', {
+    presentationId: made.deck.presentationId,
+    slideId: made.deck.slideId,
+    nodeId: made.deck.rootNodeId,
+    spans: [{ text: 'Bildetekst' }],
+  })
+  const stored = await storedPresentation(made.context, made.deck.presentationId)
+  return { ...made, presentation: { ...stored, slides: withCaptionColor(stored.slides, color) } as Presentation }
+}
+
+/** Stillbildene utskriften fikk som egne filer. */
+function meshFilesOf(print: PdfPrinter): string[] {
+  return [...(vi.mocked(print).mock.calls[0][0].files?.keys() ?? [])].filter((path) => path.startsWith('/mesh/'))
+}
+
+const MESH_VARIANT = MESH_RASTER_SIDE * MESH_RASTER_SIDE
 
 function render(limits: Partial<DeckPdfLimits>, print: PdfPrinter = vi.fn(async () => printedPdf)) {
   return {
@@ -192,9 +236,11 @@ describe('ressursbudsjettet for PDF', () => {
     expect(await busy.render({ presentation, assets: reader })).toMatchObject({ ok: false, error: { code: 'PDF_BUSY' } })
 
     const { render: renderPdf, print } = render({})
+    vi.mocked(deckDocument).mockClear()
     const outcome = await renderPdf({ presentation, assets: reader, signal: AbortSignal.abort() })
     expect(outcome).toMatchObject({ ok: false, error: { code: 'PDF_FAILED' } })
     expect(print).not.toHaveBeenCalled()
+    expect(deckDocument).not.toHaveBeenCalled()
 
     // Avbrutt mens filene hentes: ingen flere filer, ingen utskrift.
     const stop = new AbortController()
@@ -224,6 +270,128 @@ describe('ressursbudsjettet for PDF', () => {
       ok: false,
       error: { code: 'PDF_ASSET_MISSING', message: 'Ett bilde i presentasjonen kunne ikke vises.' },
     })
+  })
+
+  it('bygger ikke dokumentet for et dekk over sidegrensen, og bare én gang for et dekk uten mesh', async () => {
+    const { presentation, reader, reads } = await deckWithImage(40, 30, 3)
+    const tooMany = render({ pages: deckPages(presentation).length - 1 })
+    expect(await tooMany.render({ presentation, assets: reader })).toMatchObject({ ok: false, error: { code: 'PDF_TOO_LARGE' } })
+    expect(deckDocument).not.toHaveBeenCalled()
+    expect(reads).toEqual([])
+
+    // Uten mesh-gradienter er det ingen stillbilder å telle på forhånd.
+    expect(await render({}).render({ presentation, assets: reader })).toMatchObject({ ok: true })
+    expect(deckDocument).toHaveBeenCalledTimes(1)
+  })
+
+  it('et fyll som vises flere steder, er ett bilde, og sendes nettleseren én gang som egen fil', async () => {
+    enableMeshFillsTrial()
+    try {
+      const mesh = builtInMeshGradients()[2].gradient
+      const { presentation: stored, reader, reads } = await deckWithCaption(mesh)
+      // Forsiden og de to sidene etter den (arvet bakgrunn), og bildeteksten
+      // med det samme fyllet: bildeteksten legger det samme bildet
+      // halvgjennomsiktig over, i stedet for å trenge et eget.
+      const [front, ...rest] = stored.slides
+      const presentation = { ...stored, slides: [{ ...front, backgroundColor: mesh }, ...rest, ...rest.map((slide) => ({ ...slide, id: `${slide.id}-2` }))] } as Presentation
+      const exact = 40 * 30 + MESH_VARIANT
+
+      // Én over: avvist før nettleseren får den, og før filene leses.
+      const tooLarge = render({ imagePixels: exact - 1 })
+      expect(await tooLarge.render({ presentation, assets: reader })).toMatchObject({ ok: false, error: { code: 'PDF_TOO_LARGE' } })
+      expect(tooLarge.print).not.toHaveBeenCalled()
+      expect(reads).toEqual([])
+
+      vi.mocked(deckDocument).mockClear()
+      const fine = render({ imagePixels: exact })
+      const outcome = await fine.render({ presentation, assets: reader })
+      expect(outcome).toMatchObject({ ok: true })
+      // Prøvegjennomgangen og dokumentet: to ganger.
+      expect(deckDocument).toHaveBeenCalledTimes(2)
+      const request = vi.mocked(fine.print).mock.calls[0][0]
+      // Nettleseren får hele grensen og teller bakgrunnsbildene selv.
+      expect(request.maxImagePixels).toBe(exact)
+      expect(meshFilesOf(fine.print)).toEqual(['/mesh/1.png'])
+      const image = request.files!.get('/mesh/1.png')!
+      // Bare adressen står i dokumentet, på hver side som viser bildet.
+      expect(request.html).not.toContain('data:image/png')
+      expect(request.html.split('/mesh/1.png').length - 1).toBeGreaterThanOrEqual(3)
+      expect(Buffer.byteLength(request.html)).toBeLessThan(image.bytes.byteLength)
+      expect(outcome.ok && outcome.value.documentBytes).toBe(
+        Buffer.byteLength(request.html) + [...request.files!.values()].reduce((sum, file) => sum + file.bytes.byteLength, 0),
+      )
+    } finally {
+      enableMeshFillsTrial(false)
+    }
+  })
+
+  it('en aksent som bare står i en variabel, trekker ikke fra før nettleseren har dekodet den; en bildetekst med egen mesh gjør', async () => {
+    enableMeshFillsTrial()
+    try {
+      const [first, second, third] = builtInMeshGradients().map(({ gradient }) => gradient)
+      const accents = (stored: Presentation) => {
+        const [front, ...rest] = stored.slides
+        if (front.kind !== 'section') throw new Error('Forsiden er en inndeling')
+        // To inndelinger med hver sin aksent. Forsiden har ingen tekst og
+        // ingen fremdriftslinje, så dens aksent står bare i variabelen siden
+        // får. Den neste inndelingens aksent vises: i tittelpillen og i
+        // fremdriftslinjen på sidene etter den.
+        const next = { ...front, id: `${front.id}-2`, accentColor: second }
+        return {
+          ...stored,
+          slides: [{ ...front, title: front.subtitle, accentColor: first }, next, ...rest],
+        } as Presentation
+      }
+      const shownAccent = MESH_VARIANT
+
+      // Ingen bildetekst, og en bildetekst som leser aksenten: aksenten som vises, og filen.
+      for (const color of [undefined, null]) {
+        const { presentation, reader } = color === undefined ? await deckWithImage(40, 30) : await deckWithCaption(color)
+        const fine = render({ imagePixels: 40 * 30 + shownAccent })
+        expect(await fine.render({ presentation: accents(presentation), assets: reader })).toMatchObject({ ok: true })
+        // Begge bildene finnes for nettleseren, som teller dem den faktisk viser.
+        expect(meshFilesOf(fine.print)).toHaveLength(2)
+      }
+
+      // En bildetekst med sin egen mesh-gradient bruker den direkte: den telles.
+      const { presentation, reader, reads } = await deckWithCaption(third)
+      const exact = 40 * 30 + shownAccent + MESH_VARIANT
+      const tooLarge = render({ imagePixels: exact - 1 })
+      expect(await tooLarge.render({ presentation: accents(presentation), assets: reader })).toMatchObject({
+        ok: false,
+        error: { code: 'PDF_TOO_LARGE' },
+      })
+      expect(reads).toEqual([])
+      const fine = render({ imagePixels: exact })
+      expect(await fine.render({ presentation: accents(presentation), assets: reader })).toMatchObject({ ok: true })
+      expect(meshFilesOf(fine.print)).toHaveLength(3)
+    } finally {
+      enableMeshFillsTrial(false)
+    }
+  })
+
+  it('regner to fyll som gir det samme bildet, som ett, allerede i den tidlige kontrollen', async () => {
+    enableMeshFillsTrial()
+    try {
+      const { presentation: stored, reader } = await deckWithImage(40, 30)
+      const own = builtInMeshGradients()[1].gradient as MeshFill
+      // Objektets proporsjoner og kvadratisk: to definisjoner, ett kvadratisk bilde.
+      const square = { ...own, aspectRatio: 1 }
+      const [front, ...rest] = stored.slides
+      const presentation = {
+        ...stored,
+        slides: [{ ...front, backgroundColor: own }, { ...front, id: `${front.id}-2`, backgroundColor: square }, ...rest],
+      } as Presentation
+      const exact = 40 * 30 + MESH_VARIANT
+      const fine = render({ imagePixels: exact })
+      expect(await fine.render({ presentation, assets: reader })).toMatchObject({ ok: true })
+      expect(meshFilesOf(fine.print)).toEqual(['/mesh/1.png'])
+      const tooLarge = render({ imagePixels: exact - 1 })
+      expect(await tooLarge.render({ presentation, assets: reader })).toMatchObject({ ok: false, error: { code: 'PDF_TOO_LARGE' } })
+      expect(tooLarge.print).not.toHaveBeenCalled()
+    } finally {
+      enableMeshFillsTrial(false)
+    }
   })
 
   it('teller rasterbilder inne i en SVG med i bildearealet, og beholder vanlige vektorfigurer', async () => {
@@ -311,15 +479,18 @@ describe('PDF og forhåndsvisninger i samme instans', () => {
     const previewing = previewNow()
     await vi.waitFor(() => expect(reads).toHaveLength(1))
 
+    vi.mocked(deckDocument).mockClear()
     const exporting = pdf({ presentation, assets: reader })
     await new Promise((resolve) => setTimeout(resolve, 20))
-    // PDF-en venter på plass, og har ikke hentet noen fil.
+    // PDF-en venter på plass, og har verken hentet noen fil eller bygget dokumentet.
     expect(reads).toHaveLength(1)
+    expect(deckDocument).not.toHaveBeenCalled()
 
     drawing.resolve()
     expect(await previewing).toMatchObject({ ok: true })
     await printing.promise
     expect(reads).toHaveLength(2)
+    expect(deckDocument).toHaveBeenCalledTimes(1)
     void exporting
   })
 })

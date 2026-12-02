@@ -4,7 +4,7 @@
  * samme regler som import, så en ødelagt oppføring aldri lastes.
  */
 
-import { parseDocument, serializeDocument, type MeshGradientDocument } from '../engine'
+import { parseDocument, serializeDocument, type MeshGradientDocument } from '../../../../src/domain/mesh'
 
 const KEY = 'slaids-mesh-gradient-prototype:v1'
 

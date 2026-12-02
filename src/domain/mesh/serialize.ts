@@ -42,7 +42,7 @@ const nodeSchema = z.object({
 
 const gridSize = z.number().int().min(GRID_LIMITS.static.min).max(GRID_LIMITS.static.max)
 
-const meshSchema = z
+export const meshSchema = z
   .object({
     rows: gridSize,
     cols: gridSize,
@@ -53,7 +53,7 @@ const meshSchema = z
 
 const defaults = defaultAnimation()
 
-const animationSchema = z.object({
+export const animationSchema = z.object({
   seed: z.number().int().min(0).max(0xffffffff),
   motion: z.object({
     amplitudeX: unit.default(defaults.motion.amplitudeX),
@@ -77,7 +77,9 @@ const animationSchema = z.object({
     .default(defaults.loop),
   overrides: z
     .record(
-      z.string().regex(/^\d+:\d+$/),
+      // Nøkkelen er nøyaktig den `overrideKey` lager, uten innledende nuller:
+      // en regel under «01:00» ville ellers blitt godtatt, men aldri brukt.
+      z.string().regex(/^(0|[1-9]\d*):(0|[1-9]\d*)$/, 'Et knutepunkt skrives «rad:kolonne» med hele tall uten innledende nuller, for eksempel «1:0»'),
       z.object({
         locked: z.boolean().optional(),
         hue: z.number().finite().min(0).max(MAX_HUE_VARIATION).optional(),

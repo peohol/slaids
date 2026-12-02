@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { expect, familiesFrom, localFaceCss, test, type Page } from './fixtures'
+import { expect, test } from './fixtures'
+import { downloadPdf, routeExportFonts } from './pdfDownload'
 import {
   addContentToZone,
   addPage,
@@ -16,51 +16,8 @@ import {
 
 import { DRIVE_IDS, VIDEO_IDS, VIMEO_IDS, serveVideoHost } from './videoHost'
 
-const FONT_URL = 'https://fonts.gstatic.com/s/slaids-e2e.ttf'
 const COUNTER = readFileSync(new URL('./apps/counter-app.html', import.meta.url))
 const FIGURE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#1f6feb"/><circle cx="800" cy="450" r="240" fill="#ffdc64"/></svg>'
-
-/** Samme lokale testfont, men med en filadresse eksporten kan bygge inn. */
-async function routeExportFonts(page: Page): Promise<void> {
-  const fontCss = localFaceCss('Testfont')
-  const encoded = /base64,([^)]+)/.exec(fontCss)![1]
-  await page.route(FONT_URL, (route) =>
-    route.fulfill({
-      contentType: 'font/ttf',
-      headers: { 'access-control-allow-origin': '*' },
-      body: Buffer.from(encoded, 'base64'),
-    }),
-  )
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({
-      contentType: 'text/css',
-      headers: { 'access-control-allow-origin': '*' },
-      body: familiesFrom(route.request().url())
-        .map(localFaceCss)
-        .join('\n')
-        .replace(/url\(data:font\/ttf;base64,[^)]+\)/g, `url('${FONT_URL}')`),
-    }),
-  )
-}
-
-/** Les den faktisk nedlastede filen, ikke bare nettleserens filnavn. */
-async function downloadPdf(page: Page, fileName: string): Promise<string> {
-  const downloaded = page.waitForEvent('download')
-  await choosePresentationAction(page, 'export-presentation-pdf')
-  const file = await downloaded
-  expect(file.suggestedFilename()).toBe(fileName)
-  expect(await file.failure()).toBeNull()
-  await file.saveAs(test.info().outputPath(fileName))
-  const path = await file.path()
-  expect(path).not.toBeNull()
-  const bytes = await readFile(path!)
-  expect(bytes.byteLength).toBeGreaterThan(10_000)
-  const pdf = bytes.toString('latin1')
-  expect(pdf).toMatch(/^%PDF-1\./)
-  expect(pdf.trimEnd()).toMatch(/%%EOF$/)
-  await expect(toast(page, 'PDF lastet ned.')).toBeVisible()
-  return pdf
-}
 
 function expectPages(pdf: string, count: number): void {
   expect([...pdf.matchAll(/\/Type\s*\/Page\b/g)]).toHaveLength(count)

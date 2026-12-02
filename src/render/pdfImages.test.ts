@@ -122,6 +122,45 @@ describeWithBrowser('bildene i PDF-en', () => {
     }
   }, 60_000)
 
+  it('regner med bakgrunnsbildene i CSS (stillbildene av mesh-gradientene), hver ulik adresse én gang', async () => {
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    try {
+      // To varianter av samme bilde, som et heldekkende fyll og en bildetekst med gjennomsiktighet.
+      const [opaque, translucent] = await page.evaluate(() =>
+        [1, 0.5].map((alpha) => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 100
+          canvas.height = 50
+          const context = canvas.getContext('2d')!
+          context.fillStyle = `rgba(20, 90, 160, ${alpha})`
+          context.fillRect(0, 0, 100, 50)
+          return canvas.toDataURL('image/png')
+        }),
+      )
+      const svg = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>').toString('base64')}`
+      const documentWith = async (backgrounds: string[], images: string[] = []) => {
+        await page.setContent(
+          `<body>${backgrounds.map((src) => `<div style="width:50px;height:50px;background:url('${src}') center / cover, linear-gradient(red, blue)"></div>`).join('')}${images.map((src) => `<img src="${src}" style="width:50px">`).join('')}</body>`,
+        )
+      }
+
+      // Samme bakgrunn på flere flater, og det samme bildet som <img>, regnes én gang; SVG og gradienter ikke.
+      await documentWith([opaque, opaque, svg], [opaque])
+      await expect(requireImages(page, 5000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 4999)).rejects.toMatchObject({ code: 'PDF_TOO_LARGE' })
+      // To varianter er to bilder.
+      await documentWith([opaque, translucent])
+      await expect(requireImages(page, 10_000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 9999)).rejects.toMatchObject({ code: 'PDF_TOO_LARGE' })
+      // En bakgrunn som ikke kan dekodes, gir ingen PDF.
+      await documentWith([opaque, 'data:image/png;base64,iVBORw0KGgoAAAAA'])
+      await expect(requireImages(page)).rejects.toMatchObject({ code: 'PDF_ASSET_MISSING' })
+    } finally {
+      await page.close()
+    }
+  }, 60_000)
+
   it('skriver aldri ut et dokument med et bilde som ikke kan vises', async () => {
     const print = chromiumPdfPrinter({ browser: browserProvider })
     const request = (src: string) => ({

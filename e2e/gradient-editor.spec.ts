@@ -672,7 +672,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect(stage(page).locator('.image-caption .tiptap')).toBeFocused()
     await page.keyboard.type('En bildetekst')
     await expect(stage(page).locator('.image-caption')).toContainText('En bildetekst')
-    const caption = stage(page).locator('.image-caption')
+    const caption = stage(page).locator('.image-caption__tint')
     const picker = inspectorPicker(page, 'Bakgrunnsfarge for bildeteksten')
     await expect(picker.getByTestId('fill-mode-standard')).toHaveAttribute('aria-pressed', 'true')
     await picker.getByTestId('fill-mode-gradient').click()

@@ -4,10 +4,10 @@
  * i valgfri oppløsning.
  */
 
-import type { MeshFrame } from '../engine/animation'
-import type { TargetGamut } from '../engine/color'
-import { RENDER_SEGMENTS, tessellate } from '../engine/geometry'
-import { renderSoftware, tileRegions } from '../engine/software'
+import type { MeshFrame } from '../../domain/mesh/animation'
+import type { TargetGamut } from '../../domain/mesh/color'
+import { RENDER_SEGMENTS, tessellate } from '../../domain/mesh/geometry'
+import { renderSoftware, tileRegions } from '../../domain/mesh/software'
 import { WebGLMeshRenderer } from './webgl'
 
 export interface CanvasRenderer {

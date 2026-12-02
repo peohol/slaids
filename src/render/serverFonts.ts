@@ -45,15 +45,16 @@ export async function installFallbackFonts(
     console.warn(`slaids-render: kunne ikke lage fontmappen ${directory}`, error)
     return [...SERVER_FALLBACK_FONT_FAMILIES]
   }
-  const failed: string[] = []
-  await Promise.all(
-    SERVER_FALLBACK_FONT_FAMILIES.map(async (family) => {
+  // Svarene kommer i den rekkefølgen hentingene blir ferdige; de som feilet,
+  // gis tilbake i den faste rekkefølgen, så svaret ikke avhenger av tilfeldig tidsbruk.
+  const installed = await Promise.all(
+    SERVER_FALLBACK_FONT_FAMILIES.map(async (family): Promise<boolean> => {
       const target = join(directory, `slaids-${family.toLowerCase().replace(/\s+/g, '-')}.ttf`)
       // Skrives ferdig ved siden av og flyttes på plass i ett steg, så en fil
       // som ligger der, alltid er hel.
       const partial = `${target}.${process.pid}.${Date.now()}.part`
       try {
-        if ((await stat(target).catch(() => null))?.size) return
+        if ((await stat(target).catch(() => null))?.size) return true
         const css = await (await request(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}`, fetchImpl)).text()
         const url = /url\((https:\/\/[^)]+\.ttf)\)/.exec(css)?.[1]
         if (!url || !url.startsWith(FONT_FILE_ORIGIN)) throw new Error('fant ingen TrueType-fil')
@@ -61,14 +62,15 @@ export async function installFallbackFonts(
         if (bytes.byteLength === 0) throw new Error('fontfilen var tom')
         await writeFile(partial, bytes)
         await rename(partial, target)
+        return true
       } catch (error) {
         await rm(partial, { force: true }).catch(() => undefined)
         console.warn(`slaids-render: kunne ikke hente reservefonten ${family}`, error)
-        failed.push(family)
+        return false
       }
     }),
   )
-  return failed
+  return SERVER_FALLBACK_FONT_FAMILIES.filter((_, index) => !installed[index])
 }
 
 async function request(url: string, fetchImpl: typeof globalThis.fetch): Promise<Response> {

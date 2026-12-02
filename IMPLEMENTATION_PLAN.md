@@ -2578,7 +2578,7 @@ Forslag fra visjonen:
 
 Editorens rutenett grupperer fargene etter fargetone: hver rad har to fargetoner, hver fra mørkest til lysest (åtte ruter), og siste rad har svart, hvitt og en rute som åpner systemets fargevelger. Paletten er en måte å klikke en farge på, ikke en begrensning – enhver gyldig hex-farge kan velges.
 
-Hvert fyll- og bakgrunnsfelt kan også inneholde en gradient – se § 14.1. Reglene her gjelder heldekkende farger, og er uendret.
+Hvert fyll- og bakgrunnsfelt kan også inneholde en gradient – se § 14.1 og, for mesh-gradienter, § 14.2. Reglene her gjelder heldekkende farger, og er uendret.
 
 Tekst på bakgrunn velges mellom svart og hvitt ut fra bakgrunnens lyshet (HSL-lightness) alene: under 50 % gir hvit tekst, ellers svart. Alle palettfarger på samme lyshetstrinn får derfor samme tekstfarge – 20 % og 40 % hvit, 60 % og 80 % svart. Bare hvis det gir under 3:1 i kontrast – mulig for sterkt mettede farger utenfor paletten, som ren blå – brukes den andre.
 
@@ -2746,14 +2746,16 @@ forhåndsvisninger og begge PDF-eksportene – tegner fyll herfra.
   blandingskurven, med både like fargesteg og like posisjonssteg (`drawnStops`
   i `fill.ts`, felles for CSS og SVG). Verken CSS eller SVG kan tegne kurven
   selv, så CSS, SVG, PDF og kontrastberegningen bygger på den samme formelen.
-- **Halvgjennomsiktig fyll** (bildetekster, `CAPTION_TINT_OPACITY`): en farge
-  blir den samme `color-mix` som før, en gradient får samme dekkevne farge for
-  farge (CSS) eller som helhet (SVG). Bildetekstens øvrige egenskaper
-  (uskarphet, hvit tekst over foto) er uendret.
-- Den arvede aksenten deles ut som `--slaids-heading-pill` (fyllet),
-  `--slaids-heading-pill-text` (tekstfargen) og `--slaids-caption-tint`
-  (fyllet i bildetekstens dekkevne), satt sammen i `pillTokenStyle` – også der
-  en korttittel overstyrer den for sin egen bildetekst.
+- **Halvgjennomsiktig fyll** (bildetekster, `CAPTION_TINT_OPACITY`): fyllet
+  tegnes heldekkende i et eget lag i bildeteksten, og laget får dekkevnen –
+  for en farge og en gradient det samme som å blande dekkevnen inn i fyllet,
+  og en mesh-gradient (§ 14.2) bruker da det samme bildet som overskriftene.
+  Bildetekstens øvrige egenskaper (uskarphet, hvit tekst over foto) er
+  uendret.
+- Den arvede aksenten deles ut som `--slaids-heading-pill` (fyllet) og
+  `--slaids-heading-pill-text` (tekstfargen), satt sammen i `pillTokenStyle` –
+  også der en korttittel overstyrer den for sin egen bildetekst. En
+  bildetekst uten egen farge leser den samme `--slaids-heading-pill`.
 - **Rastereksporten** gir `html-to-image` bare en grunnfarge
   (`fillBaseColor`); gradienten tegnes av siden selv, så det blir verken
   dobbelt fyll eller tapt gradient. Serverens frosted-glass-utflating
@@ -3041,6 +3043,223 @@ gradienter brukes nøkternt og med samme betydning som en farge.
    agentvennlige tekstformatet (`agent/text.ts`) får gradientene med;
    verktøybeskrivelser og agentinstruksjoner oppdateres; bryteren slås på og
    skjemaversjonen økes; visuell kontroll av alle flater og begge PDF-eksporter.
+
+## 14.2\. Mesh-gradienter
+
+Status 2.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
+mesh-gradienter) er ferdig til gjennomgang og kan prøves lokalt med `?mesh`. Mesh-gradientene er **av i produksjon** til
+alle etappene er ferdige (se «Innføring»).
+
+En mesh-gradient er en **tredje gradienttype** ved siden av lineær og radiær
+(§ 14.1), ikke et eget system: samme felt, samme arv og overstyring, samme
+`null`, samme `fillCss`, samme tekstfargeregel, samme bibliotek og samme
+agentskjema – med en mesh-gren der det trengs. Den bygger på den godkjente,
+frittstående prototypen (`prototypes/mesh-gradient/`, PR #186), som beskriver
+matematikken, fargehåndteringen, animasjonsmodellen og de geometriske
+sikkerhetsmekanismene i sin `README.md`. Den beskrivelsen gjelder uendret;
+her står bare det integrasjonen legger til.
+
+### Én motor
+
+Prototypens motor flyttes uendret til `src/domain/mesh/` (ren TypeScript,
+ingen DOM): modell, OKLCH/OKLab og fargeromskartlegging, Bézier-flater og
+gyldighetskontroll, fargen i et punkt, støy og animasjon, redigering,
+JSON-lesing, programvaretegner, PDF-tensorflater og forhåndsinnstillingene.
+WebGL-tegneren flyttes til `src/ui/mesh/` (nettleser, men uavhengig av
+React). Prototypen beholdes som utviklings- og testverktøy og importerer begge
+derfra; den har ingen egen kopi. Prototypens motortester flyttes med.
+Matematikken og animasjonsmodellen endres ikke uten et konkret, dokumentert
+behov.
+
+### Datamodellen
+
+```ts
+type Fill = string | Gradient | MeshFill        // Gradient = lineær | radiær (§ 14.1)
+
+interface MeshFill {
+  type: 'mesh'
+  mesh: MeshGradient              // prototypens rutenett: rows, cols, nodes, interpolation
+  animation: AnimationSettings | null   // null = statisk; ellers prototypens regler
+  aspectRatio: number | null      // som § 14.1: null = objektets, 1 = kvadratisk
+}
+```
+
+- **Knutepunktene** har posisjon (0–1 på flaten), farge i OKLCH
+  (`{ l, c, h }`) og Bézier-håndtak (`null` = automatisk). Statisk og animert
+  er samme modell; animasjonen er et valgfritt felt.
+- **Grenser** som i prototypen: statisk 2 × 2 til 6 × 6, animert 2 × 2 til
+  3 × 3 knutepunkter. Proporsjonene har grensene fra § 14.1.
+- **Én skrivemåte** (`normalizeMeshFill`): tone i [0, 360), kantpunkter på
+  kanten, tall med høyst seks desimaler, manglende valgfrie felt med
+  prototypens standardverdier. `meshFillRefusal` krever nøyaktig denne formen
+  og gyldig geometri (`isMeshValid`) av alt som lagres; ugyldige verdier
+  avvises med en forståelig melding, de rettes aldri stilltiende. Den samme
+  kontrollen brukes av skjemaet, kommandoene, biblioteket, importen og
+  agentene.
+- **Prototypens JSON** (`format: "slaids-mesh-gradient"`, versjon 1) kan
+  importeres: `mesh` og `animation` blir et `MeshFill` med objektets
+  proporsjoner. Eksport gir det samme formatet, så definisjoner kan gå begge
+  veier.
+- Lagres som strukturerte data – aldri som bilde, CSS-streng eller video.
+  Avspillingstid er flyktig og lagres aldri.
+
+Koden som antok at et gradientobjekt har fargestopp (editoren, biblioteket,
+fargevelgeren, kontrasten, agentene), skiller på `type`: `isGradientFill`
+gjelder alle tre typene, `isStopGradient` lineær og radiær, `isMeshFill` mesh.
+
+### Rendringen: fortsatt én vei
+
+`fillCss(meshFill)` gir et ferdig tegnet **stillbilde** av gradienten som
+`background` – for en animert gradient bildet i t = 0. Alle flater
+(editoren, presentasjonsmodus, miniatyrer, temaforhåndsvisninger, delte
+presentasjoner, agentenes forhåndsvisninger og begge PDF-eksportene) får det
+derfra, så de kan ikke gli fra hverandre. Animasjonen (etappe 3) legges oppå
+dette stillbildet bare der den faktisk spilles.
+
+- **Bildet** tegnes av `meshRaster` (`src/domain/mesh/raster.ts`): i
+  nettleseren med **én delt WebGL 2-kontekst** for hele appen, ellers (server,
+  tester, nettlesere uten WebGL 2, eller hvis WebGL feiler) med
+  programvaretegneren. Begge tegner det samme trekantnettet med den samme
+  fargeformelen og dithering. Bildet er alltid sRGB, så skjerm og eksport
+  stemmer (*avvik fra prototypen*, som tegner i Display P3 når skjermen kan).
+- **Én gang per definisjon**: bildet hurtiglagres med definisjonen som nøkkel,
+  så like fyll – den arvede bakgrunnen på alle sidene i en inndeling, alle
+  miniatyrene – deler ett bilde. Hurtiglageret er begrenset i antall og
+  byte; i nettleseren er bildet en `blob:`-adresse, på serveren en
+  `data:`-adresse (statisk HTML uten skript). PDF-eksporten på serveren gir
+  i stedet hvert bilde én kort adresse og sender det som egen fil, som
+  bildene ellers, så et arvet fyll ikke skrives inn på nytt på hver side.
+- **En utlevert adresse virker så lenge den vises**: et bilde som faller ut
+  av hurtiglageret, legges til side og frigis først når ingen flate i
+  dokumentet viser det lenger (sjekket etter at siden er tegnet, og igjen
+  med jevne mellomrom så lenge noe er lagt til side). Ber noen om
+  det igjen, får de samme adresse. Minnet er dermed hurtiglagerets grenser
+  pluss det som faktisk vises.
+- **Oppløsning**: lengste side 1024 px med WebGL og på serveren, 512 px med
+  programvaretegneren i nettleseren. En mesh-gradient er glatt; skalert opp
+  til skjermen er avviket fra en tegning i full oppløsning målt til i snitt
+  under 0,2 av 255 nivåer (enkelte punkter med kraftig fargeromskartlegging
+  opp mot noen få nivåer).
+- **Proporsjoner** som § 14.1: objektets (`null`) tegnes som et kvadratisk
+  bilde strukket til objektet (`background-size: 100% 100%`) – posisjonene er
+  normaliserte, så det er nøyaktig regelen –, faste proporsjoner som et bilde
+  med de proporsjonene og `cover`, sentrert, overskuddet beskjæres.
+- **Gjennomsiktighet**: en bildetekst tegner fyllet heldekkende i et eget lag
+  som gjøres halvgjennomsiktig (som fremdriftslinjens spor), så den bruker
+  det samme bildet som overskriftene i stedet for en blekere kopi. Avrundede
+  hjørner og beskjæring følger av at det er en vanlig CSS-bakgrunn. Fyllet
+  påvirker aldri sonegeometri, tekstflyt eller innholdstilpasning.
+- **Feil i tegningen** gir fyllets representative farge i stedet, aldri en
+  tom side.
+- **PDF med søkbar tekst** får fyllet som et høyoppløselig bilde; teksten og
+  de andre vektorene forblir vektorer. Bildebudsjettet teller hvert bilde
+  dokumentet selv viser (to fyll som gir samme bilde, ett); et bilde som bare
+  står i en CSS-variabel (aksenten), telles ikke før nettleseren har vist at
+  det brukes. Rekkefølgen er de billige kontrollene først (sider og filene
+  dekket oppgir), så plassen i nettleseren (`gate.ts`), så – bare når dekket
+  har en mesh-gradient – en prøvegjennomgang som ikke tegner, før filene
+  leses, og til slutt dokumentet. Nettleseren dekoder og teller
+  bakgrunnsbildene den faktisk viser, før utskrift. Den lokale rastereksporten
+  dekoder også bakgrunnsbildene før hver side fotograferes, og stopper med
+  en forklaring hvis ett ikke kan vises. Rastereksporten får bildet som en
+  vanlig bakgrunn. `toPdfTensorPatches` beholdes i motoren for en senere ekte
+  vektor-mesh (PDF-skyggelegging type 7), men er ikke en forutsetning.
+
+### Tekstfarge og kontrast
+
+- **Statisk**: fargene på flaten er nøyaktig fargene i rutenettets
+  parameterområde (geometrien dekker flaten nøyaktig én gang), så kontrasten
+  vurderes mot hele den interpolerte flaten ved tett prøvetaking i
+  parameterområdet – med OKLab-blandingen og kartleggingen inn i sRGB, som
+  tegnes –, forfinet rundt den mørkeste og lyseste prøven. Svart eller hvit
+  velges etter høyest laveste kontrast, som for andre gradienter. Det er en
+  tett tilnærming, ikke en matematisk garanti.
+- **Animert** (etappe 3): tekstfargen er en funksjon av definisjonen alene og
+  skifter aldri under avspilling. Den velges mot et konservativt utvalg:
+  stillbilder over hele forløpet (eller løkken) og ytterpunktene der alle
+  knutepunkter samtidig har største avvik i lyshet og fargestyrke. Merket
+  sier ikke at kontrasten er garantert.
+- Representativ farge (`fillBaseColor`, snittet av stillbildet), skygge og
+  skillelinje utledes én gang per definisjon og endres aldri under
+  avspilling. Miniappene får som før én representativ farge (§ 14.1).
+- Kontrastmerket i redigeringsmodus er uendret og gjelder også mesh.
+
+### Editoren (etappe 2)
+
+Under «Gradient» velges **Lineær**, **Radiær** eller **Mesh**. Mesh-editoren
+er en romslig modal (ikke en popover) med prototypens funksjoner tilpasset
+Slaids' utseende: direkte flytting av knutepunkter og Bézier-håndtak,
+OKLCH-fargevalg (med merking og retting av farger utenfor sRGB), rader og
+kolonner, vis/skjul punkter, linjer og håndtak, myk og lineær blanding,
+tilbakestill geometrien, punktvalg i panelet, og alle prototypens mekanismer
+for tette rutenett og berøring (grepsavstand, arbeidsmarg, felles
+treffregel). Forhåndsvisningen har objektets proporsjoner og tegnes live med
+den delte WebGL-konteksten; det ferdige fyllet er det samme stillbildet som
+lerretet viser. Angre følger § 14.1: én ferdig endring – et helt drag – er
+ett angresteg, utkast vises uten å lagres, Escape eller avbrudd legger
+tilbake, og en endring utenfra (angre, gjør om) avbryter et pågående drag.
+
+### Animasjon (etappe 3)
+
+- **Én animator** for appen: én WebGL-kontekst, én `requestAnimationFrame`-
+  løkke. Hvert synlig animert fyll får et lerretslag bak innholdet i sitt
+  objekt; hver ulik definisjon tegnes én gang per bilde og kopieres til lagene
+  som viser den. Ingen React-tilstand eller dokumenttilstand endres per bilde.
+- **Bare det som vises**: den aktive sliden i presentasjonsmodus og scenen i
+  editoren. Miniatyrer, biblioteket og andre sekundære visninger viser
+  stillbildet. Skjult fane, sider utenfor skjermen og
+  `prefers-reduced-motion` gir stillbildet.
+- **Felles tidsbase** for presentasjonen, så like definisjoner er i fase, og
+  sider som arver samme animerte bakgrunn fra samme inndeling, går over uten
+  hopp. Tiden er flyktig.
+- **Tilpasset kvalitet**: lavere oppløsning (gradientene er glatte) og
+  bildefrekvens når mange fyll animeres samtidig; begrenset GPU-minne.
+- Editoren har egen avspillingskontroll; «Animer» gjør en statisk gradient
+  animert og «Frys» lagrer et stillbilde som statisk gradient, som i
+  prototypen.
+
+### Biblioteket
+
+Samme bibliotek og samme tabell (`slaids_gradients`, `jsonb`, ingen ny
+migrasjon): innebygde mesh-gradienter fra prototypens forhåndsinnstillinger,
+egne mesh-gradienter med navn, og import/eksport av definisjoner som JSON
+(etappe 2). Animerte merkes i prøven, men prøvene er stillbilder. Et valg
+kopierer definisjonen inn i presentasjonen, som før.
+
+### Agentene (etappe 4)
+
+`agentFillSchema` får mesh-varianten, med den samme `normalizeMeshFill`.
+Agentene kan lage, endre og lese tilbake hele definisjoner, også animerte;
+bibliotekverktøyene tar dem uten nye verktøy. Instruksjonene sier at
+animerte gradienter brukes nøkternt, særlig bak tekst. Endrede
+verktøyskjemaer listes i PR-en, så ChatGPT-tilkoblingen kan oppdateres.
+
+### Innføring
+
+Mesh-fyll slipper ikke inn før alle etappene er ferdige: `MESH_FILLS_RELEASED`
+i `fill.ts` holder dem ute av skjemaet, kommandoene, utklipp, importer og
+agentene, akkurat som gradientsperren i § 14.1. Til da kan de bare prøves i en
+nettleserfane med lokal lagring (`?mesh`), i en egen lokal database. Når de
+slås på, økes skjemaversjonen (24), så en eldre Slaids som møter et dokument
+med mesh, sier fra i stedet for å feile.
+
+Etappene, hver sin PR:
+
+1. **Fundament og statiske mesh-gradienter**: motoren flyttes, datamodell og
+   validering, stillbildet i `fillCss` med delt WebGL og hurtiglager,
+   kontrast, alle fyllfelt (via de innebygde mesh-gradientene i fargevelgeren,
+   bak sperren), begge PDF-eksportene, delte og forhåndsviste presentasjoner,
+   tester.
+2. **Editor og bibliotek**: mesh-editoren i modal, angre/gjør om og utkast,
+   egne mesh-gradienter, import og eksport av JSON.
+3. **Animasjon**: animator, presentasjonsmodus og kontinuitet, stillbilder i
+   sekundære visninger og eksport, stabil tekstfarge, ytelse med mange fyll.
+4. **Agentstøtte og sluttkontroll**: REST og MCP, dokumentasjon, helhetlig
+   regresjonstesting, sperren av og skjema 24.
+
+Etappe 3 og 4 slås ikke sammen: animasjonen er den største risikoen for
+ytelse og trenger en egen gjennomgang, og agentstøtten er liten når modellen
+står fast. Sperren gjør at ingen etappe viser noe uferdig i produksjon.
 
 ---
 

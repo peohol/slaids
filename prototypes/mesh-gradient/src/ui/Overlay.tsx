@@ -17,7 +17,7 @@ import {
   type HandleAxis,
   type MeshFrame,
   type Vec2,
-} from '../engine'
+} from '../../../../src/domain/mesh'
 import { editTargets } from './editTargets'
 import { GRIP_MARGIN } from './handleGrip'
 import { NODE_CORE, pickTarget } from './hitTest'

@@ -105,7 +105,10 @@ export async function exportPresentationPdf(
         )
       })
       // Bilder finnes synkront i første render; decode venter på selve pikslene.
+      // Bakgrunnsbildene (mesh-gradientenes stillbilder) kontrolleres på samme
+      // måte: html-to-image fortsetter stille uten et bilde den ikke kan hente.
       await Promise.all([...stage.querySelectorAll('img')].map(waitForImage))
+      await Promise.all(backgroundImageSources(stage).map(waitForBackground))
       await document.fonts.ready
       // Tilpasningen av soner og titler reagerer på bilder og fonter i neste
       // bildeframe. Den påfølgende framen gir React tid til å tegne svaret.
@@ -214,6 +217,23 @@ async function waitForImage(image: HTMLImageElement): Promise<void> {
   if (image.naturalWidth === 0 || image.naturalHeight === 0) {
     throw new Error('Et bilde er tomt. PDF-en ble ikke eksportert.')
   }
+}
+
+/** Adressene til rasterbildene i CSS-bakgrunnene under `root`, hver én gang. */
+function backgroundImageSources(root: HTMLElement): string[] {
+  const sources = new Set<string>()
+  for (const element of [root, ...root.querySelectorAll('*')]) {
+    for (const [, source] of getComputedStyle(element).backgroundImage.matchAll(/url\("([^"]+)"\)/g)) {
+      if (!source.startsWith('data:image/svg+xml')) sources.add(source)
+    }
+  }
+  return [...sources]
+}
+
+async function waitForBackground(source: string): Promise<void> {
+  const image = new Image()
+  image.src = source
+  await waitForImage(image)
 }
 
 function baseOf(fill: Fill | undefined): string | undefined {

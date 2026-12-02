@@ -25,6 +25,7 @@ import {
 } from '../../domain/gradientLibrary'
 import { normalizeGradient, type Gradient } from '../../domain/gradient'
 import { newSavedGradientId } from '../../domain/ids'
+import type { GradientFill } from '../../domain/fill'
 import { RepositoryNotFoundError } from '../../persistence/repository'
 import { agentGradientSchema } from '../fill'
 import { defineOperation } from '../operation'
@@ -41,7 +42,7 @@ export interface GradientView {
   /** Innebygd (fast, kan ikke endres) eller brukerens egen. */
   builtIn: boolean
   /** Definisjonen i sin lagrede form – den samme formen fargefeltene tar. */
-  gradient: Gradient
+  gradient: GradientFill
   updatedAt: string | null
 }
 
