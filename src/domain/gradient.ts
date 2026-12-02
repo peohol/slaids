@@ -115,6 +115,11 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/** Et tall som allerede står med den faste presisjonen, så hver verdi har én skrivemåte. */
+function canonical(value: number, decimals: number): boolean {
+  return round(value, decimals) === value
+}
+
 function inPercent(value: unknown): value is number {
   return isFiniteNumber(value) && value >= 0 && value <= 100
 }
@@ -124,7 +129,9 @@ function inPercent(value: unknown): value is number {
  *
  * Kravene er den normaliserte formen `normalizeGradient` alltid gir, så hver
  * gradient har én skrivemåte: første farge starter i 0, siste slutter i 100,
- * intervallene ligger i rekkefølge, og en skarp overgang har midtpunkt 50.
+ * intervallene ligger i rekkefølge, en skarp overgang har midtpunkt 50, og
+ * hvert tall står med den faste presisjonen (posisjoner, midtpunkter, vinkel
+ * og sentrum med to desimaler, proporsjonene med fire).
  */
 export function gradientRefusal(gradient: Gradient): string | null {
   const { stops, midpoints } = gradient
@@ -160,6 +167,16 @@ export function gradientRefusal(gradient: Gradient): string | null {
   } else if (!gradient.center || !inPercent(gradient.center.x) || !inPercent(gradient.center.y)) {
     return 'Sentrum må ligge mellom 0 og 100 % i begge retninger.'
   }
+  const positions = [
+    ...stops.flatMap((stop) => [stop.start, stop.end]),
+    ...midpoints,
+    ...(gradient.type === 'linear' ? [gradient.angle] : [gradient.center.x, gradient.center.y]),
+  ]
+  if (
+    !positions.every((value) => canonical(value, POSITION_DECIMALS)) ||
+    (gradient.aspectRatio !== null && !canonical(gradient.aspectRatio, ASPECT_DECIMALS))
+  )
+    return `Gradienttall står med ${POSITION_DECIMALS} desimaler, proporsjonene med ${ASPECT_DECIMALS}.`
   return null
 }
 
@@ -298,13 +315,14 @@ export function reverseGradient<G extends Gradient>(gradient: G): G {
 
 /**
  * Fargene fordelt jevnt: hvert intervall beholder bredden sin, og overgangene
- * mellom dem får lik bredde. Er intervallene til sammen bredere enn aksen,
- * blir de punkter med jevn avstand.
+ * mellom dem får lik bredde. Fyller intervallene aksen nøyaktig, blir alle
+ * overgangene skarpe; er de til sammen bredere enn aksen, blir de punkter med
+ * jevn avstand.
  */
 export function distributeGradientStops<G extends Gradient>(gradient: G): G {
   const widths = gradient.stops.map((stop) => stop.end - stop.start)
   const total = widths.reduce((sum, width) => sum + width, 0)
-  const keep = total < 100
+  const keep = total <= 100
   const gap = keep ? (100 - total) / (gradient.stops.length - 1) : 100 / (gradient.stops.length - 1)
   let cursor = 0
   const stops = gradient.stops.map((stop, i) => {

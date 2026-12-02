@@ -163,6 +163,25 @@ describe('gradientRefusal', () => {
     expect(gradientRefusal({ ...valid, midpoints: [] })).not.toBeNull()
     expect(gradientRefusal({ ...valid, angle: 360 } as Gradient)).not.toBeNull()
   })
+
+  it('accepts each number only with the fixed precision normalising gives it', () => {
+    const halves = gradient({ stops: [{ color: '#000', start: 0, end: 40 }, { color: '#fff', start: 60 }] })
+    expect(gradientRefusal({ ...halves, stops: [{ ...halves.stops[0], end: 12.345 }, halves.stops[1]] })).not.toBeNull()
+    expect(gradientRefusal({ ...halves, midpoints: [33.333] })).not.toBeNull()
+    expect(gradientRefusal({ ...halves, angle: 45.001 } as Gradient)).not.toBeNull()
+    expect(gradientRefusal({ ...halves, aspectRatio: 1.23456 })).not.toBeNull()
+    const radial = gradient({ type: 'radial', stops: [{ color: '#000' }, { color: '#fff' }] })
+    expect(gradientRefusal({ ...radial, center: { x: 10.005, y: 50 } } as Gradient)).not.toBeNull()
+    // Det normaliseringen skriver, er alltid godtatt.
+    const loose = gradient({
+      stops: [{ color: '#000', start: 0, end: 12.345 }, { color: '#fff', start: 60.001 }],
+      midpoints: [33.333],
+      angle: 45.001,
+      aspectRatio: 1.23456,
+    })
+    expect(gradientRefusal(loose)).toBeNull()
+    expect(loose.stops[0].end).toBe(12.35)
+  })
 })
 
 describe('gradientColorAt', () => {
@@ -259,6 +278,21 @@ describe('distributeGradientStops', () => {
     expect(even.stops.map((stop) => +(stop.end - stop.start).toFixed(2))).toEqual([10, 10, 5, 1])
     const gaps = even.stops.slice(1).map((stop, i) => stop.start - even.stops[i].end)
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(0.02)
+  })
+
+  it('keeps intervals that fill the axis exactly, as sharp transitions', () => {
+    const halves = gradient({
+      stops: [
+        { color: '#000', start: 0, end: 30 },
+        { color: '#fff', start: 40, end: 100 },
+      ],
+    })
+    const sharp = distributeGradientStops({ ...halves, stops: [{ ...halves.stops[0], end: 40 }, halves.stops[1]] })
+    expect(sharp.stops).toEqual([
+      { color: '#000000', start: 0, end: 40 },
+      { color: '#ffffff', start: 40, end: 100 },
+    ])
+    expect(sharp.midpoints).toEqual([50])
   })
 
   it('always gives a valid gradient', () => {

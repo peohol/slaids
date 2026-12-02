@@ -2670,7 +2670,8 @@ Redigering som rene funksjoner, felles for editoren og agentene:
 `reverseGradient` speiler farger, intervaller og midtpunkter (50:50-punktet
 havner speilet; blandingskurven er CSS-formelen, så den er en eksakt speiling
 bare når midtpunktet er 50), og `distributeGradientStops` fordeler fargene
-jevnt og beholder intervallenes bredde.
+jevnt og beholder intervallenes bredde (fyller de aksen nøyaktig, blir
+overgangene skarpe; er de til sammen bredere, blir de punkter).
 
 ### Geometrien
 
