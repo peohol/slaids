@@ -1282,9 +1282,24 @@ button.palette__swatch {
   min-width: 0;
 }
 
+/*
+ * Valgene deler bredden de får, så alle tre står helt inne også i et smalt
+ * egenskapspanel; ordene er korte nok til å få plass uten å kuttes.
+ */
 .fill-picker__modes {
-  align-self: flex-start;
-  max-width: 100%;
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.fill-picker__modes > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding-inline: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fill-picker__standard {

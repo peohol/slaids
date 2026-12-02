@@ -90,11 +90,9 @@ async function withLibrary<T>(
   }
 }
 
-const nameSchema = z
-  .string()
-  .min(1)
-  .max(GRADIENT_NAME_MAX)
-  .describe(`Navnet i biblioteket, høyst ${GRADIENT_NAME_MAX} tegn.`)
+// Grensen gjelder navnet slik det lagres, etter at mellomrom er ryddet
+// (`normalizeGradientName`), som i editoren – ikke råteksten.
+const nameSchema = z.string().describe(`Navnet i biblioteket, høyst ${GRADIENT_NAME_MAX} tegn.`)
 
 const gradientIdSchema = z.string().min(1).describe('Id-en til en egen gradient, fra list_gradients.')
 

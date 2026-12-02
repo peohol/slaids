@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { isGradient, type Fill } from '../domain/fill'
-import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
+import { BUILT_IN_GRADIENTS, GRADIENT_NAME_MAX } from '../domain/gradientLibrary'
 import type { SectionSlide, TitledCardContent } from '../domain/types'
 import { findLeaf } from '../domain/layout'
 import { DexieSlaidsRepository } from '../persistence/dexieRepository'
@@ -184,6 +184,16 @@ describe('gradientbiblioteket', () => {
       expect(error.message).toMatch(/innebygde/)
     }
     expect((await agentRefusal(context, 'save_gradient', { name: '   ', gradient: loose })).code).toBe('INVALID_INPUT')
+    expect(
+      (await agentRefusal(context, 'save_gradient', { name: 'x'.repeat(GRADIENT_NAME_MAX + 1), gradient: loose })).code,
+    ).toBe('INVALID_INPUT')
+    // Grensen gjelder navnet slik det lagres: mellomrom rundt teller ikke.
+    const padded = await agentOperation<{ gradient: GradientView }>(context, 'save_gradient', {
+      name: `  ${'x'.repeat(GRADIENT_NAME_MAX)}  `,
+      gradient: loose,
+    })
+    expect(padded.gradient.name).toBe('x'.repeat(GRADIENT_NAME_MAX))
+    await agentOperation(context, 'delete_gradient', { gradientId: padded.gradient.id })
     expect(
       (await agentRefusal(context, 'save_gradient', { name: 'Én farge', gradient: { type: 'linear', stops: [{ color: '#000' }] } }))
         .code,
