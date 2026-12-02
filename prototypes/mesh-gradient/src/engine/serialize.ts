@@ -1,0 +1,145 @@
+/**
+ * JSON-formatet for gradientdefinisjoner.
+ *
+ * Lesingen er streng på form og typer, men tilgivende der det er trygt: et
+ * kantpunkt som ligger litt utenfor kanten, trekkes inn på den, og manglende
+ * valgfrie felt får standardverdier. En definisjon som gir vrengt geometri,
+ * avvises.
+ */
+
+import { z } from 'zod'
+import { MAX_CHROMA, normalizeHue } from './color'
+import { isMeshValid } from './edit'
+import {
+  FORMAT_ID,
+  FORMAT_VERSION,
+  GRID_LIMITS,
+  LOOP_DURATION_LIMITS,
+  MAX_CHROMA_VARIATION,
+  MAX_HUE_VARIATION,
+  MAX_LIGHTNESS_VARIATION,
+  MAX_SPEED,
+  constrainPosition,
+  defaultAnimation,
+  type MeshGradientDocument,
+} from './model'
+
+const unit = z.number().finite().min(0).max(1)
+const vec2 = z.object({ x: z.number().finite(), y: z.number().finite() })
+
+const colorSchema = z.object({
+  l: unit,
+  c: z.number().finite().min(0).max(MAX_CHROMA),
+  h: z.number().finite(),
+})
+
+const nodeSchema = z.object({
+  position: z.object({ x: unit, y: unit }),
+  color: colorSchema,
+  handles: z.object({ u: vec2.nullable().default(null), v: vec2.nullable().default(null) }).default({ u: null, v: null }),
+})
+
+const gridSize = z.number().int().min(GRID_LIMITS.static.min).max(GRID_LIMITS.static.max)
+
+const meshSchema = z
+  .object({
+    rows: gridSize,
+    cols: gridSize,
+    nodes: z.array(nodeSchema),
+    interpolation: z.enum(['smooth', 'linear']).default('smooth'),
+  })
+  .refine((m) => m.nodes.length === m.rows * m.cols, { message: 'Antall knutepunkter stemmer ikke med rader × kolonner.' })
+
+const defaults = defaultAnimation()
+
+const animationSchema = z.object({
+  seed: z.number().int().min(0).max(0xffffffff),
+  motion: z.object({
+    amplitudeX: unit.default(defaults.motion.amplitudeX),
+    amplitudeY: unit.default(defaults.motion.amplitudeY),
+    speed: z.number().finite().min(0).max(MAX_SPEED).default(defaults.motion.speed),
+    correlation: unit.default(defaults.motion.correlation),
+    repulsion: unit.default(defaults.motion.repulsion),
+  }),
+  color: z.object({
+    hue: z.number().finite().min(0).max(MAX_HUE_VARIATION).default(defaults.color.hue),
+    chroma: z.number().finite().min(0).max(MAX_CHROMA_VARIATION).default(defaults.color.chroma),
+    lightness: z.number().finite().min(0).max(MAX_LIGHTNESS_VARIATION).default(defaults.color.lightness),
+    speed: z.number().finite().min(0).max(MAX_SPEED).default(defaults.color.speed),
+    correlation: unit.default(defaults.color.correlation),
+  }),
+  loop: z
+    .object({
+      enabled: z.boolean(),
+      duration: z.number().finite().min(LOOP_DURATION_LIMITS.min).max(LOOP_DURATION_LIMITS.max),
+    })
+    .default(defaults.loop),
+  overrides: z
+    .record(
+      z.string().regex(/^\d+:\d+$/),
+      z.object({
+        locked: z.boolean().optional(),
+        hue: z.number().finite().min(0).max(MAX_HUE_VARIATION).optional(),
+        chroma: z.number().finite().min(0).max(MAX_CHROMA_VARIATION).optional(),
+        lightness: z.number().finite().min(0).max(MAX_LIGHTNESS_VARIATION).optional(),
+      }),
+    )
+    .default({}),
+})
+
+const documentSchema = z.object({
+  format: z.literal(FORMAT_ID),
+  version: z.literal(FORMAT_VERSION),
+  name: z.string().max(200).default('Uten navn'),
+  mesh: meshSchema,
+  animation: animationSchema.nullable().default(null),
+})
+
+export type ParseResult = { ok: true; document: MeshGradientDocument } | { ok: false; error: string }
+
+/** Leser og kontrollerer en definisjon (som tekst eller allerede tolket JSON). */
+export function parseDocument(input: unknown): ParseResult {
+  let raw = input
+  if (typeof input === 'string') {
+    try {
+      raw = JSON.parse(input)
+    } catch {
+      return { ok: false, error: 'Teksten er ikke gyldig JSON.' }
+    }
+  }
+  const parsed = documentSchema.safeParse(raw)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    return { ok: false, error: `Ugyldig gradientdefinisjon (${issue.path.join('.') || 'rot'}): ${issue.message}` }
+  }
+  const data = parsed.data
+  const { mesh } = data
+  if (data.animation && (mesh.rows > GRID_LIMITS.animated.max || mesh.cols > GRID_LIMITS.animated.max)) {
+    return { ok: false, error: `En animert gradient kan ha høyst ${GRID_LIMITS.animated.max} × ${GRID_LIMITS.animated.max} punkter.` }
+  }
+  const document: MeshGradientDocument = {
+    format: FORMAT_ID,
+    version: FORMAT_VERSION,
+    name: data.name,
+    animation: data.animation,
+    mesh: {
+      rows: mesh.rows,
+      cols: mesh.cols,
+      interpolation: mesh.interpolation,
+      nodes: mesh.nodes.map((node, i) => ({
+        position: constrainPosition(mesh, Math.floor(i / mesh.cols), i % mesh.cols, node.position),
+        color: { ...node.color, h: normalizeHue(node.color.h) },
+        handles: node.handles,
+      })),
+    },
+  }
+  if (!isMeshValid(document.mesh)) {
+    return { ok: false, error: 'Geometrien i definisjonen har vrengte eller kryssende flater.' }
+  }
+  return { ok: true, document }
+}
+
+/** Definisjonen som lesbar JSON-tekst. Tall avrundes til seks desimaler. */
+export function serializeDocument(doc: MeshGradientDocument): string {
+  return JSON.stringify(doc, (_key, value: unknown) => (typeof value === 'number' && !Number.isInteger(value) ? Number(value.toFixed(6)) : value), 2)
+}

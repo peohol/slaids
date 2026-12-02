@@ -1,0 +1,13 @@
+{
+  "name": "slaids-mesh-gradient-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Selvstendig prototype for mesh-gradienter. Bruker pakkene i repoets rot; ingen egne avhengigheter.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run --root ../.. prototypes/mesh-gradient"
+  }
+}
