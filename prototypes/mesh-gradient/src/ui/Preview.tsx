@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { advancePlayback, animatedFrame, PLAYBACK_START, playbackClock, staticFrame, type MeshFrame, type PlaybackState } from '../engine'
 import { createCanvasRenderer, type CanvasRenderer } from '../render'
 import { live } from './live'
+import { GRIP_MARGIN } from './handleGrip'
 import { Overlay } from './Overlay'
 import { ASPECTS, useCurrentDocument, useStore } from './store'
 
@@ -194,7 +195,7 @@ export function Preview() {
   }, [mode, setPlaying])
 
   return (
-    <div className="preview-area" ref={areaRef} style={{ '--ratio': ratio ?? 16 / 9 } as React.CSSProperties}>
+    <div className="preview-area" ref={areaRef} style={{ '--ratio': ratio ?? 16 / 9, '--grip-margin': `${GRIP_MARGIN}px` } as React.CSSProperties}>
       <div
         className={`stage${fullscreen ? ' is-fullscreen' : ''}`}
         ref={stageRef}

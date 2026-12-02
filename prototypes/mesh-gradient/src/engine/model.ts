@@ -144,6 +144,24 @@ export function overrideKey(row: number, col: number): string {
   return `${row}:${col}`
 }
 
+type GridSize = { rows: number; cols: number }
+
+/**
+ * Hvor et punkt (rad, kolonne) havner når rutenettet endres fra `from` til
+ * `to`: samme sted på flaten, slik `resizeGrid` legger punktene. `null` når
+ * punktet ikke finnes i det nye rutenettet.
+ */
+export function mapNode(row: number, col: number, from: GridSize, to: GridSize): { row: number; col: number } | null {
+  const target = (index: number, oldCount: number, newCount: number) => {
+    if (!Number.isInteger(index) || index < 0 || index >= oldCount) return null
+    const position = (index * (newCount - 1)) / (oldCount - 1)
+    return Math.abs(position - Math.round(position)) < 1e-9 ? Math.round(position) : null
+  }
+  const r = target(row, from.rows, to.rows)
+  const c = target(col, from.cols, to.cols)
+  return r === null || c === null ? null : { row: r, col: c }
+}
+
 /**
  * Punktreglene etter at rutenettet er endret fra `from` til `to`. En regel
  * følger punktet sitt når punktet finnes også i det nye rutenettet (samme sted
@@ -153,23 +171,16 @@ export function overrideKey(row: number, col: number): string {
  */
 export function remapOverrides(
   overrides: AnimationSettings['overrides'],
-  from: { rows: number; cols: number },
-  to: { rows: number; cols: number },
+  from: GridSize,
+  to: GridSize,
 ): { overrides: AnimationSettings['overrides']; dropped: number } {
-  // Ny indeks for en gammel rad/kolonne, eller null hvis den ikke treffer et nytt punkt.
-  const target = (index: number, oldCount: number, newCount: number) => {
-    const position = (index * (newCount - 1)) / (oldCount - 1)
-    return Math.abs(position - Math.round(position)) < 1e-9 ? Math.round(position) : null
-  }
   const next: AnimationSettings['overrides'] = {}
   let dropped = 0
   for (const [key, rule] of Object.entries(overrides)) {
     const [row, col] = key.split(':').map(Number)
-    const valid = Number.isInteger(row) && Number.isInteger(col) && row >= 0 && col >= 0 && row < from.rows && col < from.cols
-    const r = valid ? target(row, from.rows, to.rows) : null
-    const c = valid ? target(col, from.cols, to.cols) : null
-    if (r === null || c === null) dropped++
-    else next[overrideKey(r, c)] = rule
+    const mapped = mapNode(row, col, from, to)
+    if (mapped) next[overrideKey(mapped.row, mapped.col)] = rule
+    else dropped++
   }
   return { overrides: next, dropped }
 }

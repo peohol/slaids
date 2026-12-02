@@ -19,7 +19,7 @@ import {
   type MeshFrame,
   type Vec2,
 } from '../engine'
-import { handleGrip, HIT_RADIUS } from './handleGrip'
+import { GRIP_MARGIN, handleGrip, HIT_RADIUS } from './handleGrip'
 import { useCurrentDocument, useStore } from './store'
 
 type Drag =
@@ -44,9 +44,10 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
   const dragRef = useRef<Drag | null>(null)
 
   const toPx = (p: Vec2) => ({ x: p.x * width, y: p.y * height })
+  // Betjeningsflaten går GRIP_MARGIN utenfor fargeflaten på alle kanter (se handleGrip).
   const toUnit = (event: React.PointerEvent): Vec2 => {
     const rect = svgRef.current!.getBoundingClientRect()
-    return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
+    return { x: (event.clientX - rect.left - GRIP_MARGIN) / width, y: (event.clientY - rect.top - GRIP_MARGIN) / height }
   }
 
   const mesh = doc.mesh
@@ -114,16 +115,17 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
     const a = toPx(basePositions[selected!])
     const b = toPx(item.end)
     const axis = item.axis === 'u' ? { x: item.sign, y: 0 } : { x: 0, y: item.sign }
-    return { item, a, b, ...handleGrip(a, b, axis) }
+    return { item, a, b, ...handleGrip(a, b, axis, width, height) }
   })
 
   return (
     <svg
       ref={svgRef}
       className="overlay"
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
+      width={width + 2 * GRIP_MARGIN}
+      height={height + 2 * GRIP_MARGIN}
+      viewBox={`${-GRIP_MARGIN} ${-GRIP_MARGIN} ${width + 2 * GRIP_MARGIN} ${height + 2 * GRIP_MARGIN}`}
+      style={{ inset: -GRIP_MARGIN }}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}

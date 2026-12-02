@@ -52,4 +52,23 @@ describe('punktregler og navn i grensesnittets tilstand', () => {
     expect(frozen.name.length).toBeLessThanOrEqual(MAX_NAME_LENGTH)
     expect(parseDocument(serializeDocument(frozen)).ok).toBe(true)
   })
+
+  it('lar det valgte punktet følge samme punkt når rutenettet endres, eller velger ingenting', () => {
+    const { resize, select } = useStore.getState()
+    useStore.setState({ mode: 'animated' })
+    // Midten av 3 × 3 finnes ikke i 3 × 2: ingenting skal være valgt (ikke nederste venstre hjørne).
+    select(4)
+    resize(3, 2)
+    expect(useStore.getState().selected).toBeNull()
+    // Øverste høyre hjørne er fortsatt øverste høyre hjørne.
+    resize(3, 3)
+    select(2)
+    resize(2, 2)
+    expect(useStore.getState().selected).toBe(1)
+    // Statisk: midten av 3 × 3 er midten av 5 × 5.
+    useStore.setState({ mode: 'static' })
+    useStore.getState().select(4)
+    useStore.getState().resize(5, 5)
+    expect(useStore.getState().selected).toBe(12)
+  })
 })

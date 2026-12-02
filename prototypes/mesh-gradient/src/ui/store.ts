@@ -13,6 +13,7 @@ import {
   defaultStaticDocument,
   documentName,
   frameToMesh,
+  mapNode,
   randomSeed,
   resizeDocument,
   resizeGrid,
@@ -96,11 +97,16 @@ export const useStore = create<State>((set, get) => ({
   setGamut: (gamut) => set({ gamut }),
   setMode: (mode) => set({ mode, selected: null }),
   setDocument: (doc, options) =>
-    set((s) => ({
-      docs: { ...s.docs, [s.mode]: doc },
-      selected: s.selected !== null && s.selected < doc.mesh.nodes.length ? s.selected : null,
-      clockEpoch: options?.resetClock ? s.clockEpoch + 1 : s.clockEpoch,
-    })),
+    set((s) => {
+      // Et valgt punkt beholdes bare når rutenettet har samme form (se `resize` for endret form).
+      const before = s.docs[s.mode].mesh
+      const sameGrid = before.rows === doc.mesh.rows && before.cols === doc.mesh.cols
+      return {
+        docs: { ...s.docs, [s.mode]: doc },
+        selected: sameGrid ? s.selected : null,
+        clockEpoch: options?.resetClock ? s.clockEpoch + 1 : s.clockEpoch,
+      }
+    }),
   updateMesh: (update) => {
     const doc = get().docs[get().mode]
     get().setDocument({ ...doc, mesh: update(doc.mesh) })
@@ -115,8 +121,13 @@ export const useStore = create<State>((set, get) => ({
     get().setDocument({ ...doc, name: documentName(name) })
   },
   resize: (rows, cols) => {
+    const before = get().docs[get().mode].mesh
+    const { selected } = get()
     const { document, dropped } = resizeDocument(get().docs[get().mode], rows, cols)
     get().setDocument(document)
+    // Det valgte punktet følger med etter samme regel som punktreglene, ellers velges ingenting.
+    const mapped = selected === null ? null : mapNode(Math.floor(selected / before.cols), selected % before.cols, before, document.mesh)
+    set({ selected: mapped ? mapped.row * document.mesh.cols + mapped.col : null })
     if (dropped > 0) {
       get().notify(
         dropped === 1

@@ -176,6 +176,17 @@ en fold mindre enn én trekant ville ikke blitt oppdaget (finnes ikke i
 praksis med 32 × 32 trekanter per rute). Ved redigering for hånd stopper et
 punkt litt før en flate klemmes helt flat, så animasjonen har rom.
 
+## Redigering i forhåndsvisningen
+
+- **Håndtaksgrep:** et kort håndtak får grepet sitt minst 24 px ut fra
+  punktet (med en stiplet forlengelse), så det ikke dekker punktet. Rundt
+  flaten er det en fast arbeidsmarg (`GRIP_MARGIN`, 39 px), og grepet holdes
+  innenfor den. Et grep kan derfor ligge litt utenfor selve flaten, men alltid
+  innenfor marg og vindu, også i et tett 6 × 6-rutenett på mobil.
+- **Valgt punkt** følger samme punkt når rutenettet endres og punktet finnes
+  også etterpå (samme regel som for punktregler, `mapNode`). Ellers fjernes
+  valget, så redigering aldri treffer et annet punkt enn det som var valgt.
+
 ## Lagring og eksport
 
 - JSON-formatet (`format: "slaids-mesh-gradient"`, `version: 1`) er hele

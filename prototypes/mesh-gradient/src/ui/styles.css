@@ -100,7 +100,8 @@ select {
   position: relative;
   display: grid;
   place-items: center;
-  padding: 20px;
+  /* Plass rundt fargeflaten til håndtak som gripes utenfor den (--grip-margin settes av forhåndsvisningen). */
+  padding: var(--grip-margin, 40px);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -109,7 +110,7 @@ select {
 .stage {
   position: relative;
   border-radius: 6px;
-  overflow: hidden;
+  /* Ikke klipp: betjeningsflaten (rutenettet oppå) går utenfor fargeflaten. */
   box-shadow: 0 8px 30px light-dark(rgba(20, 28, 40, 0.18), rgba(0, 0, 0, 0.5));
 }
 
@@ -122,6 +123,7 @@ select {
 
 .stage-canvas {
   display: block;
+  border-radius: inherit;
   width: 100%;
   height: 100%;
 }
@@ -671,8 +673,7 @@ button.primary:hover:not(:disabled) {
     top: 0;
     z-index: 2;
     /* Ikke høyere enn gradienten i valgt sideforhold trenger (--ratio settes av forhåndsvisningen). */
-    height: min(50vh, calc((100vw - 20px) / var(--ratio, 1.7778) + 20px));
-    padding: 10px;
+    height: min(50vh, calc((100vw - 2 * var(--grip-margin, 40px)) / var(--ratio, 1.7778) + 2 * var(--grip-margin, 40px)));
     background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
