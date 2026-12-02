@@ -146,11 +146,19 @@ describe('adding and removing colours', () => {
         ],
         midpoints: [midpoint],
       })
+    // Største avvik i en kanal langs overgangen: jevnt, og tett mot endene,
+    // der et skjevt midtpunkt gjør kurven bratt.
+    const shares = [
+      ...Array.from({ length: 1001 }, (_, i) => i / 1000),
+      ...Array.from({ length: 29 }, (_, i) => 10 ** -(1 + i / 4)).flatMap((near) => [near, 1 - near]),
+    ]
     const along = (a: Gradient, b: Gradient) => {
+      const from = a.stops[0].end
+      const to = a.stops[1].start
       let most = 0
-      for (let p = 0; p <= 100; p += 0.0025) {
-        const x = gradientColorAt(a, p)
-        const y = gradientColorAt(b, p)
+      for (const share of shares) {
+        const x = gradientColorAt(a, from + (to - from) * share)
+        const y = gradientColorAt(b, from + (to - from) * share)
         most = Math.max(most, Math.abs(x.r - y.r), Math.abs(x.g - y.g), Math.abs(x.b - y.b))
       }
       return most
