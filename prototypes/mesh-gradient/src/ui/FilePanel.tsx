@@ -4,15 +4,16 @@
 
 import { useRef, useState } from 'react'
 import { GRID_LIMITS, parseDocument, serializeDocument, type MeshGradientDocument } from '../engine'
-import { exportPng } from '../render'
+import { exportPng, MAX_PNG_PIXELS } from '../render'
 import { Section } from './controls'
 import { copyText, downloadBlob, downloadText, fileName, readFile } from './files'
 import { live } from './live'
 import { deleteSaved, listSaved, loadSaved, saveGradient, type SavedGradient } from './storage'
 import { ASPECTS, useCurrentDocument, useStore, type Mode } from './store'
 
-/** Største side i PNG-eksporten (16K); større bilder blir upraktisk store. */
+/** Største side i PNG-eksporten (16K); det samlede antallet piksler har sin egen grense. */
 const MAX_PNG_SIDE = 16384
+const MAX_PNG_MEGAPIXELS = Math.floor(MAX_PNG_PIXELS / 1e6)
 
 export function FilePanel() {
   const doc = useCurrentDocument()
@@ -61,6 +62,7 @@ export function FilePanel() {
     }
   }
 
+  const tooLarge = pngWidth * pngHeight > MAX_PNG_PIXELS
   const size = (value: string) => Math.max(16, Math.min(MAX_PNG_SIDE, Math.round(Number(value) || 0)))
 
   return (
@@ -172,10 +174,14 @@ export function FilePanel() {
         </button>
       </div>
       <div className="button-row">
-        <button type="button" className="primary" disabled={busy} onClick={() => void savePng()}>
+        <button type="button" className="primary" disabled={busy || tooLarge} onClick={() => void savePng()}>
           {busy ? 'Lager PNG …' : 'Last ned PNG'}
         </button>
-        {mode === 'animated' && <span className="meta">Bildet som vises akkurat nå.</span>}
+        {tooLarge ? (
+          <span className="meta">For stort: høyst {MAX_PNG_MEGAPIXELS} millioner piksler, for eksempel 8192 × 8192.</span>
+        ) : (
+          mode === 'animated' && <span className="meta">Bildet som vises akkurat nå.</span>
+        )}
       </div>
     </Section>
   )

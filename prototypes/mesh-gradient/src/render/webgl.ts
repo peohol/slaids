@@ -12,6 +12,7 @@ import { LMS_TO_TARGET, type Mat3, type TargetGamut } from '../engine/color'
 import type { MeshFrame } from '../engine/animation'
 import { RENDER_SEGMENTS, tessellate, type Tessellation } from '../engine/geometry'
 import { buildColorGrid } from '../engine/shading'
+import type { ImageRegion } from '../engine/software'
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders'
 
 export interface WebGLRendererOptions {
@@ -47,7 +48,7 @@ export class WebGLMeshRenderer {
   private readonly paramBuffer: WebGLBuffer
   private readonly indexBuffer: WebGLBuffer
   private readonly texture: WebGLTexture
-  private readonly uniforms: Record<'colors' | 'grid' | 'smooth' | 'lmsToRgb' | 'dither', WebGLUniformLocation | null>
+  private readonly uniforms: Record<'colors' | 'grid' | 'smooth' | 'lmsToRgb' | 'dither' | 'view' | 'pixelOffset', WebGLUniformLocation | null>
   private indexCount = 0
   private lastLayout = ''
 
@@ -85,6 +86,8 @@ export class WebGLMeshRenderer {
       smooth: gl.getUniformLocation(program, 'uSmooth'),
       lmsToRgb: gl.getUniformLocation(program, 'uLmsToRgb'),
       dither: gl.getUniformLocation(program, 'uDither'),
+      view: gl.getUniformLocation(program, 'uView'),
+      pixelOffset: gl.getUniformLocation(program, 'uPixelOffset'),
     }
 
     this.vao = gl.createVertexArray()
@@ -132,8 +135,15 @@ export class WebGLMeshRenderer {
     this.indexCount = tess.indices.length
   }
 
-  /** Tegner bildet i hele lerretet (lerretets egen pikselstørrelse). */
-  render(frame: MeshFrame, options: { dither?: boolean; tessellation?: Tessellation } = {}): void {
+  /**
+   * Tegner bildet i hele lerretet (lerretets egen pikselstørrelse). Med
+   * `region` tegnes bare det utsnittet av et større bilde, slik at store
+   * bilder kan lages flis for flis; lerretet har da utsnittets størrelse.
+   */
+  render(
+    frame: MeshFrame,
+    options: { dither?: boolean; tessellation?: Tessellation; region?: { image: { width: number; height: number }; area: ImageRegion } } = {},
+  ): void {
     const gl = this.gl
     if (gl.isContextLost()) return
     const tess = options.tessellation ?? tessellate(frame, frame.positions, frame.handles, RENDER_SEGMENTS)
@@ -165,12 +175,27 @@ export class WebGLMeshRenderer {
     gl.uniform1i(this.uniforms.smooth, frame.interpolation === 'smooth' ? 1 : 0)
     gl.uniformMatrix3fv(this.uniforms.lmsToRgb, false, columnMajor(LMS_TO_TARGET[this.gamut]))
     gl.uniform1f(this.uniforms.dither, options.dither === false ? 0 : 1)
+    const region = options.region
+    if (region) {
+      const { image, area } = region
+      gl.uniform4f(this.uniforms.view, area.x / image.width, area.y / image.height, area.width / image.width, area.height / image.height)
+      // gl_FragCoord teller nedenfra.
+      gl.uniform2f(this.uniforms.pixelOffset, area.x, image.height - area.y - area.height)
+    } else {
+      gl.uniform4f(this.uniforms.view, 0, 0, 1, 1)
+      gl.uniform2f(this.uniforms.pixelOffset, 0, 0)
+    }
     gl.bindVertexArray(this.vao)
     gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(null)
   }
 
-  dispose(): void {
+  /**
+   * Frigjør GPU-ressursene. `releaseContext` gir også fra seg konteksten; det
+   * skal ikke skje når en tapt kontekst nettopp er gjenopprettet og lerretet
+   * skal tegnes på nytt.
+   */
+  dispose(releaseContext = true): void {
     const gl = this.gl
     gl.deleteBuffer(this.positionBuffer)
     gl.deleteBuffer(this.paramBuffer)
@@ -178,6 +203,6 @@ export class WebGLMeshRenderer {
     gl.deleteTexture(this.texture)
     gl.deleteVertexArray(this.vao)
     gl.deleteProgram(this.program)
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    if (releaseContext) gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 }

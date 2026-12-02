@@ -36,7 +36,7 @@ src/engine/   gradientmotoren – ren TypeScript, ingen DOM, ingen React
   animation.ts  gradientens tilstand i tidspunkt t + geometriske sikkerhetsregler
   edit.ts       redigeringsoperasjoner som aldri gir ugyldig geometri
   serialize.ts  lesing og kontroll av JSON
-  software.ts   programvaretegner (reserve, store PNG-er, tester)
+  software.ts   programvaretegner (reserve, PNG uten GPU, tester)
   pdf.ts        forberedelse til PDF (tensorflater, type 7)
   presets.ts    forhåndsinnstillingene
 src/render/   WebGL 2-tegner og PNG-eksport (nettleser, men uavhengig av React)
@@ -133,7 +133,10 @@ zod, Vite, Vitest). Hele prototypen er om lag 100 kB gz, det meste React.
 - **Seed** lagres i definisjonen. «Nytt seed» endrer bare seedet.
 - **Under avspilling** integrerer forhåndsvisningen klokkene med gjeldende
   hastighet, så en hastighetsendring underveis ikke gir et hopp. Med
-  uendrede hastigheter er bildet nøyaktig `frameAt(definisjon, t)`.
+  uendrede hastigheter er bildet nøyaktig `frameAt(definisjon, t)`. I løkke
+  er frekvensene avledet av hastigheten, så der følger fasen den faktiske
+  tiden (`playbackClock`). Den hopper da bare når antallet hele omløp per
+  løkke for en bølge endres, det vil si ved noen få bestemte hastigheter.
 
 ## Geometriske sikkerhetsmekanismer
 
@@ -173,7 +176,9 @@ punkt litt før en flate klemmes helt flat, så animasjonen har rom.
   standardverdier og avviser vrengte flater med en forståelig melding.
 - Lokal lagring i nettleseren (localStorage), import/eksport som fil,
   kopiering og innliming via utklippstavlen, PNG i valgfri oppløsning (opp
-  til 16 384 px; GPU når den tillater størrelsen, ellers programvaretegneren).
+  til 16 384 px per side og 67 millioner piksler i alt). Bildet tegnes i
+  fliser på 2 048 px, med GPU-en når den finnes, ellers programvaretegneren,
+  så minnebruken under tegningen er liten uansett størrelse.
 
 ## Integrasjon i Slaids senere
 
@@ -196,8 +201,9 @@ punkt litt før en flate klemmes helt flat, så animasjonen har rom.
 `src/engine/*.test.ts` (kjøres med `npm test`): fargekonvertering og
 fargerom, flategeometri (identitet, kontinuerlig deriverbarhet, ingen
 sprekker, kantregler), at redigering aldri gir ugyldig geometri, at
-programvaretegneren dekker hver piksel, determinisme og
+programvaretegneren dekker hver piksel (også flis for flis), determinisme og
 bildefrekvensuavhengighet, at hver parameter styrer bare sin egenskap,
-grenser for avvik, korrelasjon, sømløs løkke (verdi og hastighet), frysing,
+grenser for avvik, korrelasjon, sømløs løkke (verdi og hastighet), ingen
+hopp ved hastighetsendring under avspilling, frysing,
 gyldig geometri over 1 500 bilder med tilfeldige seed, parametre og
 grunnrutenett, JSON fram og tilbake, og PDF-delflater.

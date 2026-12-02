@@ -58,6 +58,35 @@ export function clockAt(animation: AnimationSettings, t: number): AnimationClock
 }
 
 /**
+ * Avspilling der hastigheten kan endres underveis. Klokkene integreres
+ * (klokke += hastighet · dt), så en endret hastighet ikke får bildet til å
+ * hoppe. `time` er medgått tid i sekunder.
+ */
+export interface PlaybackState extends AnimationClock {
+  time: number
+}
+
+export const PLAYBACK_START: PlaybackState = { motion: 0, color: 0, time: 0 }
+
+export function advancePlayback(state: PlaybackState, animation: AnimationSettings, dt: number): PlaybackState {
+  return {
+    motion: state.motion + animation.motion.speed * dt,
+    color: state.color + animation.color.speed * dt,
+    time: state.time + dt,
+  }
+}
+
+/**
+ * Klokkene som skal tegnes. I løkke er frekvensene regnet ut fra hastigheten
+ * (hele omløp per løkke), så fasen er omløp · tid / varighet. Da må klokken være
+ * hastighet · tid; den integrerte klokken ville gitt et hopp i fasen ved hver
+ * hastighetsendring. Fasen endrer seg da bare når antallet omløp gjør det.
+ */
+export function playbackClock(state: PlaybackState, animation: AnimationSettings): AnimationClock {
+  return animation.loop.enabled ? clockAt(animation, state.time) : { motion: state.motion, color: state.color }
+}
+
+/**
  * Andel av det målte bevegelsesområdet (se `safeRadii`) et punkt får bruke.
  * Under halvparten, fordi naboene kan bevege seg mot hverandre samtidig.
  */

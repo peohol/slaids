@@ -3,7 +3,7 @@ import { animatedFrame, staticFrame } from './animation'
 import { oklchToOklab, oklchToSrgb8 } from './color'
 import { defaultAnimation } from './model'
 import { buildColorGrid, sampleColor } from './shading'
-import { renderSoftware } from './software'
+import { renderSoftware, tileRegions } from './software'
 import { randomColorMesh, randomlyEditedMesh } from './testUtils'
 
 describe('fargeblanding', () => {
@@ -61,6 +61,23 @@ describe('programvaretegning', () => {
     for (const t of [0, 3.3, 17, 101]) {
       const { uncovered } = renderSoftware(animatedFrame(mesh, animation, { motion: t, color: t }), 80, 45, { segments: 12 })
       expect(uncovered).toBe(0)
+    }
+  })
+
+  it('gir nøyaktig samme bilde flis for flis som i ett stykke', () => {
+    const frame = staticFrame(randomlyEditedMesh(4, 3, 21))
+    const [width, height] = [83, 57]
+    const whole = renderSoftware(frame, width, height, { dither: true }).pixels
+    const tiles = tileRegions(width, height, 20)
+    expect(tiles.reduce((sum, t) => sum + t.width * t.height, 0)).toBe(width * height)
+    for (const region of tiles) {
+      const { pixels, uncovered } = renderSoftware(frame, width, height, { dither: true, region })
+      expect(uncovered).toBe(0)
+      for (let y = 0; y < region.height; y++) {
+        const row = pixels.subarray(y * region.width * 4, (y + 1) * region.width * 4)
+        const start = ((region.y + y) * width + region.x) * 4
+        expect(Array.from(row)).toEqual(Array.from(whole.subarray(start, start + region.width * 4)))
+      }
     }
   })
 

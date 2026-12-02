@@ -6,14 +6,16 @@
 
 import type { MeshFrame } from '../engine/animation'
 import type { TargetGamut } from '../engine/color'
-import { renderSoftware } from '../engine/software'
+import { RENDER_SEGMENTS, tessellate } from '../engine/geometry'
+import { renderSoftware, tileRegions } from '../engine/software'
 import { WebGLMeshRenderer } from './webgl'
 
 export interface CanvasRenderer {
   readonly kind: 'webgl' | 'software'
   readonly gamut: TargetGamut
   render(frame: MeshFrame): void
-  dispose(): void
+  /** `releaseContext: false` når lerretets tapte kontekst nettopp er gjenopprettet. */
+  dispose(releaseContext?: boolean): void
 }
 
 /** Display P3 når skjermen kan vise det; ellers sRGB. */
@@ -58,8 +60,8 @@ class WebGLCanvasRenderer implements CanvasRenderer {
   render(frame: MeshFrame): void {
     this.inner.render(frame)
   }
-  dispose(): void {
-    this.inner.dispose()
+  dispose(releaseContext = true): void {
+    this.inner.dispose(releaseContext)
   }
 }
 
@@ -76,31 +78,46 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Kunne ikke lage PNG.'))), 'image/png'))
 }
 
+/** Største PNG-bilde i piksler (8192 × 8192). Større bilder får ikke plass i nettleserens minne. */
+export const MAX_PNG_PIXELS = 8192 * 8192
+/** Flisstørrelse ved eksport: holder minnebruken lav uansett bildestørrelse. */
+const EXPORT_TILE = 2048
+
 /**
  * Bildet som PNG i sRGB (som alle programmer forstår), i valgfri oppløsning.
- * Bruker GPU-en når størrelsen tillater det, ellers programvaretegneren i full
- * oppløsning.
+ * Bildet tegnes flis for flis, med GPU-en når den finnes, ellers med
+ * programvaretegneren, og settes sammen i ett lerret.
  */
 export async function exportPng(frame: MeshFrame, width: number, height: number): Promise<Blob> {
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  let renderer: WebGLMeshRenderer | null = null
+  if (width * height > MAX_PNG_PIXELS) throw new Error('Bildet er for stort.')
+  const output = document.createElement('canvas')
+  output.width = width
+  output.height = height
+  const ctx = output.getContext('2d')
+  if (!ctx) throw new Error('Kunne ikke lage bildet.')
+  const tileCanvas = document.createElement('canvas')
+  let gpu: WebGLMeshRenderer | null = null
   try {
-    renderer = new WebGLMeshRenderer(canvas, { gamut: 'srgb', preserveDrawingBuffer: true })
-    if (width <= renderer.maxSize && height <= renderer.maxSize) {
-      renderer.render(frame)
-      return await canvasToBlob(canvas)
-    }
+    gpu = new WebGLMeshRenderer(tileCanvas, { gamut: 'srgb', preserveDrawingBuffer: true })
   } catch (error) {
     console.warn('PNG via programvaretegning:', error)
-  } finally {
-    renderer?.dispose()
   }
-  const fallback = document.createElement('canvas')
-  fallback.width = width
-  fallback.height = height
-  const { pixels } = renderSoftware(frame, width, height, { dither: true })
-  fallback.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
-  return canvasToBlob(fallback)
+  try {
+    const tess = tessellate(frame, frame.positions, frame.handles, RENDER_SEGMENTS)
+    const image = { width, height }
+    for (const area of tileRegions(width, height, Math.min(EXPORT_TILE, gpu?.maxSize ?? EXPORT_TILE))) {
+      if (gpu && !gpu.isContextLost) {
+        tileCanvas.width = area.width
+        tileCanvas.height = area.height
+        gpu.render(frame, { tessellation: tess, region: { image, area } })
+        ctx.drawImage(tileCanvas, area.x, area.y)
+      } else {
+        const { pixels } = renderSoftware(frame, width, height, { dither: true, region: area })
+        ctx.putImageData(new ImageData(pixels, area.width, area.height), area.x, area.y)
+      }
+    }
+  } finally {
+    gpu?.dispose()
+  }
+  return canvasToBlob(output)
 }

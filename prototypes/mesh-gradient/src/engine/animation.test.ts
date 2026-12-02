@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { animatedFrame, clockAt, frameAt, frameToMesh, staticFrame, type MeshFrame } from './animation'
+import { advancePlayback, animatedFrame, clockAt, frameAt, frameToMesh, PLAYBACK_START, playbackClock, staticFrame, type MeshFrame } from './animation'
 import { hueDelta } from './color'
 import { boundaryIsExact, isGeometryValid } from './geometry'
 import { createRandom } from './math'
@@ -183,6 +183,26 @@ describe('sømløs løkke', () => {
       const va = at(mesh, animation, t + h).positions[4].x - a.positions[4].x
       const vb = at(mesh, animation, t + duration + h).positions[4].x - b.positions[4].x
       expect(vb).toBeCloseTo(va, 8)
+    }
+  })
+
+  it('hopper ikke når hastigheten endres under avspilling', () => {
+    // Bildet etter en hastighetsendring er nøyaktig det samme som før; bare
+    // forløpet videre går fortere. (I løkke gjelder det så lenge antallet hele
+    // omløp per løkke er uendret, som for en liten endring.)
+    const mesh = randomColorMesh(3, 3, 4)
+    for (const loop of [{ enabled: true, duration: 20 }, { enabled: false, duration: 20 }]) {
+      const before = settings({ loop, motion: { amplitudeX: 0.8, amplitudeY: 0.8, speed: 1 }, color: { hue: 60, speed: 1 } })
+      const after = { ...before, motion: { ...before.motion, speed: 1.002 }, color: { ...before.color, speed: 1.002 } }
+      let state = PLAYBACK_START
+      for (let k = 0; k < 3600; k++) state = advancePlayback(state, before, 1 / 60)
+      const a = animatedFrame(mesh, before, playbackClock(state, before))
+      const b = animatedFrame(mesh, after, playbackClock(state, after))
+      a.positions.forEach((p, i) => expect(Math.hypot(p.x - b.positions[i].x, p.y - b.positions[i].y)).toBeLessThan(1e-9))
+      a.colors.forEach((c, i) => {
+        expect(Math.abs(hueDelta(c.h, b.colors[i].h))).toBeLessThan(1e-6)
+        expect(Math.abs(c.c - b.colors[i].c)).toBeLessThan(1e-9)
+      })
     }
   })
 

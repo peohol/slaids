@@ -11,9 +11,12 @@ export const VERTEX_SHADER = `#version 300 es
 in vec2 aPosition;
 in vec2 aParam;
 out vec2 vParam;
+// Utsnittet som tegnes, i flatens koordinater: (x, y, bredde, høyde). Hele flaten er (0, 0, 1, 1).
+uniform vec4 uView;
 void main() {
   vParam = aParam;
-  gl_Position = vec4(aPosition.x * 2.0 - 1.0, 1.0 - aPosition.y * 2.0, 0.0, 1.0);
+  vec2 p = (aPosition - uView.xy) / uView.zw;
+  gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
 `
 
@@ -29,6 +32,8 @@ uniform ivec2 uGrid; // (cols, rows)
 uniform bool uSmooth;
 uniform mat3 uLmsToRgb;
 uniform float uDither;
+// Utsnittets plass i hele bildet, i piksler, så ditheringen ikke får skjøter mellom fliser.
+uniform vec2 uPixelOffset;
 
 const mat3 LAB_TO_LMS = mat3(
   1.0, 1.0, 1.0,
@@ -99,7 +104,7 @@ float hash(vec2 p) {
 void main() {
   vec3 rgb = encode(gamutMap(sampleLab(vParam)));
   // Triangulær dithering på ±1 trinn: fjerner trappetrinn i lange, rolige overganger.
-  vec2 p = gl_FragCoord.xy;
+  vec2 p = gl_FragCoord.xy + uPixelOffset;
   vec3 noise = vec3(
     hash(p) + hash(p + 17.13) - 1.0,
     hash(p + 41.7) + hash(p + 63.9) - 1.0,

@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { animatedFrame, staticFrame, type AnimationClock, type MeshFrame } from '../engine'
+import { advancePlayback, animatedFrame, PLAYBACK_START, playbackClock, staticFrame, type MeshFrame, type PlaybackState } from '../engine'
 import { createCanvasRenderer, type CanvasRenderer } from '../render'
 import { live } from './live'
 import { Overlay } from './Overlay'
@@ -45,49 +45,60 @@ export function Preview() {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<CanvasRenderer | null>(null)
-  const clockRef = useRef<AnimationClock>({ motion: 0, color: 0 })
+  const playbackRef = useRef<PlaybackState>(PLAYBACK_START)
   const docRef = useRef(doc)
   const [frame, setFrame] = useState<MeshFrame | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [rendererKind, setRendererKind] = useState<CanvasRenderer['kind'] | null>(null)
 
   const area = useElementSize(areaRef)
+  // I fullskjerm fyller flaten hele skjermen; da måles den selv.
+  const fullscreenSize = useElementSize(stageRef)
   const ratio = ASPECTS.find((a) => a.id === aspect)?.ratio ?? null
   const stage = (() => {
-    if (fullscreen || ratio === null) return area
+    if (fullscreen) return fullscreenSize
+    if (ratio === null) return area
     const width = Math.min(area.width, area.height * ratio)
     return { width: Math.floor(width), height: Math.floor(width / ratio) }
   })()
+
+  // Tegner bildet som hører til gradienten og klokken nå.
+  const draw = useCallback(() => {
+    const current = docRef.current
+    const next = current.animation
+      ? animatedFrame(current.mesh, current.animation, playbackClock(playbackRef.current, current.animation))
+      : staticFrame(current.mesh)
+    rendererRef.current?.render(next)
+    live.frame = next
+    setFrame(next)
+  }, [])
 
   // Lerretet og tegneren.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const make = () => {
-      rendererRef.current?.dispose()
       rendererRef.current = createCanvasRenderer(canvas)
       setRendererKind(rendererRef.current.kind)
       useStore.getState().setGamut(rendererRef.current.gamut)
     }
     make()
     const lost = (event: Event) => event.preventDefault()
+    // Den gjenopprettede konteksten skal brukes videre, så den gamle tegneren gir den ikke fra seg.
+    const restored = () => {
+      rendererRef.current?.dispose(false)
+      make()
+      draw()
+    }
     canvas.addEventListener('webglcontextlost', lost)
-    canvas.addEventListener('webglcontextrestored', make)
+    canvas.addEventListener('webglcontextrestored', restored)
     return () => {
       canvas.removeEventListener('webglcontextlost', lost)
-      canvas.removeEventListener('webglcontextrestored', make)
+      canvas.removeEventListener('webglcontextrestored', restored)
       rendererRef.current?.dispose()
       rendererRef.current = null
     }
-  }, [])
-
-  const draw = useCallback(() => {
-    const current = docRef.current
-    const next = current.animation ? animatedFrame(current.mesh, current.animation, clockRef.current) : staticFrame(current.mesh)
-    rendererRef.current?.render(next)
-    live.frame = next
-    setFrame(next)
-  }, [])
+  }, [draw])
 
   // Pikselstørrelse: CSS-størrelse × pikseltetthet, innenfor grensen.
   useEffect(() => {
@@ -102,7 +113,7 @@ export function Preview() {
 
   // Ny gradient eller nytt seed: klokken starter på nytt.
   useEffect(() => {
-    clockRef.current = { motion: 0, color: 0 }
+    playbackRef.current = PLAYBACK_START
     live.time = 0
   }, [clockEpoch])
 
@@ -122,11 +133,8 @@ export function Preview() {
       const animation = docRef.current.animation
       if (last !== null && animation) {
         const dt = Math.min(MAX_STEP_SECONDS, (now - last) / 1000)
-        clockRef.current = {
-          motion: clockRef.current.motion + animation.motion.speed * dt,
-          color: clockRef.current.color + animation.color.speed * dt,
-        }
-        live.time += dt
+        playbackRef.current = advancePlayback(playbackRef.current, animation, dt)
+        live.time = playbackRef.current.time
       }
       last = now
       draw()
