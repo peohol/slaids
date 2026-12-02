@@ -15,7 +15,10 @@
  *   inndeling, alle miniatyrene – deler ett bilde. Det er begrenset i antall
  *   og byte.
  * - **Adressen** er en `blob:`-adresse i nettleseren (kort tekst i stilen,
- *   bildet ligger i minnet) og en `data:`-adresse ellers (statisk HTML).
+ *   bildet ligger i minnet) og en `data:`-adresse ellers (statisk HTML). Et
+ *   dokument som leveres med egne filer (PDF-eksporten), får i stedet én
+ *   kort adresse per bilde og bildet som egen fil (`tallyMeshImages` med
+ *   `serve`), så et arvet fyll ikke skrives inn på nytt på hver side.
  * - **En utlevert adresse slutter aldri å virke mens den brukes.** Et bilde som
  *   faller ut av hurtiglageret, legges til side i stedet for å frigis. Litt
  *   senere – etter at siden er tegnet – frigis bare de adressene ingen flate
@@ -72,9 +75,24 @@ interface RasterConfig {
 
 interface Entry {
   key: string
-  url: string
+  /** Størrelsen til PNG-filen. */
   bytes: number
+  /** `blob:`-adressen, eller `data:`-adressen når noen har bedt om den. */
+  url?: string
+  /** Selve filen, der adressen er en `data:`-adresse: den lages først når den trengs. */
+  png?: Uint8Array
 }
+
+/** Et stillbilde som egen fil i et dokument (`tallyMeshImages` med `serve`). */
+export interface ServedMeshImage {
+  mimeType: 'image/png'
+  bytes: Uint8Array
+  /** Bildepunktene nettleseren dekoder. */
+  pixels: number
+}
+
+/** Adressene de egne filene får i dokumentet. */
+const SERVED_PREFIX = '/mesh/'
 
 /** Grensene for hurtiglageret: nok til en stor presentasjon, men aldri ubegrenset minne. */
 const MAX_ENTRIES = 48
@@ -102,7 +120,7 @@ const images = new BoundedCache<Entry>({
   maxWeight: MAX_BYTES,
   weight: (entry) => entry.bytes,
   onEvict: (entry) => {
-    if (!entry.url.startsWith('blob:')) return
+    if (!entry.url?.startsWith('blob:')) return
     retired.set(entry.key, entry)
     scheduleSweep()
   },
@@ -123,9 +141,9 @@ function scheduleSweep(): void {
 export function sweepMeshImages(): void {
   sweepPending = false
   for (const [key, entry] of retired) {
-    if (config.retain(entry.url)) continue
+    if (entry.url && config.retain(entry.url)) continue
     retired.delete(key)
-    URL.revokeObjectURL(entry.url)
+    revoke(entry)
   }
   if (retired.size > 0) scheduleSweep()
 }
@@ -137,31 +155,65 @@ export function sweepMeshImages(): void {
 export function configureMeshRaster(next: Partial<RasterConfig>): void {
   images.clear()
   config = { ...DEFAULT_CONFIG, ...config, ...next }
-  for (const entry of retired.values()) URL.revokeObjectURL(entry.url)
+  for (const entry of retired.values()) revoke(entry)
   retired.clear()
   sweepPending = false
 }
 
-/** Opptellingen som pågår (`tallyMeshImages`): nøklene som er bedt om, og om bildene skal tegnes. */
-let tally: { counted: Map<string, number>; draw: boolean } | null = null
+function revoke(entry: Entry): void {
+  if (entry.url) URL.revokeObjectURL(entry.url)
+}
+
+interface Tally {
+  /** Bildepunktene i hver variant dokumentet bruker selv, etter nøkkel. */
+  counted: Map<string, number>
+  draw: boolean
+  /** Bildene som egne filer, etter nøkkel, eller `null` når adressene skrives inn. */
+  served: Map<string, { path: string; file: ServedMeshImage }> | null
+}
+
+/** Opptellingen som pågår (`tallyMeshImages`). */
+let tally: Tally | null = null
+
+export interface MeshTallyOptions {
+  /**
+   * `false`: tegn ingenting. `meshImageUrl` gir `null` (fyllets representative
+   * farge), så en hel prøvegjennomgang av et dokument bare teller. Det er
+   * PDF-eksportens tidlige kontroll, før noe tungt gjøres.
+   */
+  draw?: boolean
+  /**
+   * Gi hvert bilde en kort adresse (`/mesh/1.png`) og bildet som egen fil i
+   * `files`, i stedet for å skrive det inn der det brukes. Samme bilde får
+   * samme adresse, så det sendes nettleseren én gang uansett hvor mange sider
+   * og variabler som viser det.
+   */
+  serve?: boolean
+}
 
 /**
- * Kjør `render` og tell bildepunktene i de ulike stillbildene den ba om – hver
- * variant (størrelse og dekkevne) for seg, slik nettleseren må dekode dem.
+ * Kjør `render` og tell bildepunktene i de ulike stillbildene den bruker –
+ * hver variant (størrelse og dekkevne) for seg, slik nettleseren må dekode dem.
  *
- * Med `draw: false` tegnes ingenting: `meshImageUrl` gir `null` (fyllets
- * representative farge), så en hel prøvegjennomgang av et dokument bare
- * teller. Det er PDF-eksportens tidlige kontroll, før noe tungt gjøres.
+ * Et bilde som bare settes i en CSS-variabel (`meshImageUrl` med `variable`),
+ * telles ikke: om noe faktisk viser det, avgjør stilarket, og det vet først
+ * nettleseren (`requireImages` teller bakgrunnene den dekoder). Tallet er
+ * dermed en nedre grense for det nettleseren må dekode.
  */
-export function tallyMeshImages<T>(render: () => T, options: { draw?: boolean } = {}): { value: T; pixels: number } {
+export function tallyMeshImages<T>(
+  render: () => T,
+  options: MeshTallyOptions = {},
+): { value: T; pixels: number; files: Map<string, ServedMeshImage> } {
   const outer = tally
   const counted = new Map<string, number>()
-  tally = { counted, draw: (options.draw ?? true) && (outer?.draw ?? true) }
+  const served = options.serve ? (outer?.served ?? new Map()) : (outer?.served ?? null)
+  tally = { counted, draw: (options.draw ?? true) && (outer?.draw ?? true), served }
   try {
     const value = render()
     let pixels = 0
     for (const size of counted.values()) pixels += size
-    return { value, pixels }
+    const files = new Map([...(served?.values() ?? [])].map(({ path, file }) => [path, file]))
+    return { value, pixels, files }
   } finally {
     tally = outer
     if (outer) for (const [key, value] of counted) outer.counted.set(key, value)
@@ -185,34 +237,60 @@ function pixelsFor(frame: MeshFrame, width: number, height: number): Uint8Array 
   }
 }
 
+export interface MeshImageOptions {
+  /** Dekkevnen 0–1 som bakes inn i bildet. */
+  opacity?: number
+  /**
+   * Adressen settes i en CSS-variabel som kanskje ingen leser. Bildet lages
+   * som vanlig, men telles ikke av `tallyMeshImages` (se der).
+   */
+  variable?: boolean
+}
+
 /**
- * Adressen til stillbildet av fyllet, med dekkevnen `opacity` (0–1) bakt inn,
- * eller `null` når det ikke lot seg tegne – da tegner `fillCss` fyllets
- * representative farge, så resten av sliden aldri forsvinner.
+ * Adressen til stillbildet av fyllet, eller `null` når det ikke lot seg tegne
+ * – da tegner `fillCss` fyllets representative farge, så resten av sliden
+ * aldri forsvinner.
  */
-export function meshImageUrl(fill: MeshFill, opacity = 1): string | null {
+export function meshImageUrl(fill: MeshFill, options: MeshImageOptions = {}): string | null {
   const { width, height } = meshRasterSize(fill.aspectRatio, config.backend.maxSide)
-  const alpha = Math.round(Math.max(0, Math.min(1, opacity)) * 255)
+  const alpha = Math.round(Math.max(0, Math.min(1, options.opacity ?? 1)) * 255)
   const key = `${stableJson([fill.mesh, fill.animation])}|${width}x${height}|${alpha}`
-  tally?.counted.set(key, width * height)
+  if (!options.variable) tally?.counted.set(key, width * height)
   if (tally?.draw === false) return null
-  const cached = images.get(key) ?? revive(key)
-  if (cached) return cached.url
+  const entry = images.get(key) ?? revive(key) ?? draw(key, fill, width, height, alpha)
+  if (!entry) return null
+  if (tally?.served && entry.png) return servedPath(tally.served, key, entry.png, width * height)
+  // Et `data:`-bilde får adressen sin første gang noen ber om den.
+  entry.url ??= `data:image/png;base64,${toBase64(entry.png!)}`
+  return entry.url
+}
+
+function draw(key: string, fill: MeshFill, width: number, height: number, alpha: number): Entry | undefined {
   try {
     const png = encodePng(pixelsFor(meshStillFrame(fill), width, height), width, height, {
       alpha,
       level: config.level,
     })
-    const url =
+    const entry: Entry =
       config.url === 'blob'
-        ? URL.createObjectURL(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' }))
-        : `data:image/png;base64,${toBase64(png)}`
-    images.set(key, { key, url, bytes: png.length })
-    return url
+        ? { key, bytes: png.length, url: URL.createObjectURL(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })) }
+        : { key, bytes: png.length, png }
+    images.set(key, entry)
+    return entry
   } catch (error) {
     console.error('Mesh-gradienten kunne ikke tegnes:', error)
-    return null
+    return undefined
   }
+}
+
+/** Adressen bildet har som egen fil i dokumentet: samme bilde, samme adresse. */
+function servedPath(served: NonNullable<Tally['served']>, key: string, bytes: Uint8Array, pixels: number): string {
+  const known = served.get(key)
+  if (known) return known.path
+  const path = `${SERVED_PREFIX}${served.size + 1}.png`
+  served.set(key, { path, file: { mimeType: 'image/png', bytes, pixels } })
+  return path
 }
 
 /** Et bilde som er lagt til side, tilbake i hurtiglageret med samme adresse. */

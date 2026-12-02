@@ -12,7 +12,8 @@
  * kommer derfor med i PDF-en uten at denne filen endres.
  */
 
-import { tallyMeshImages } from '../domain/meshRaster'
+import { mentionsMeshFill } from '../domain/meshFill'
+import { tallyMeshImages, type MeshTallyOptions } from '../domain/meshRaster'
 import {
   SERVER_PDF_LIMITS,
   deckPdfLoad,
@@ -30,7 +31,7 @@ import { deckDocument } from './document'
 import { RenderBusyError, type RenderGate } from './gate'
 import { googleFontLoader, previewFontFamilies, previewLocalFonts, type PreviewFontLoader, type PreviewFonts } from './fonts'
 import { nullAssetSource, type AssetUrlSource } from '../state/assetSource'
-import { PdfContentError, type PdfPrinter } from './rasterize'
+import { PdfContentError, type DocumentFile, type PdfPrinter } from './rasterize'
 
 export interface DeckPdfRendererOptions {
   /** Hvor temaets fonter kommer fra. Standard er å hente og mellomlagre dem. */
@@ -60,29 +61,38 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       const pages = deckPages(presentation, { citationStyle: request.citationStyle })
       const assetIds = deckAssetIdsFor(pages, presentation.theme)
       const load = deckPdfLoad(presentation.assets ?? [], assetIds)
-      const documentWith = (assets: AssetUrlSource, fonts?: PreviewFonts) =>
-        deckDocument({
-          presentation,
-          citationStyle: request.citationStyle,
-          includeReferencesInProgress: request.includeReferencesInProgress,
-          assets,
-          fonts,
-          pages,
-        })
-      // Mesh-gradientenes stillbilder er bilder nettleseren også må dekode
-      // (§ 14.2). Hvilke varianter dokumentet bruker, telles med en
-      // gjennomgang uten filer som ikke tegner noe: samme identitet som
-      // bildene får, og bare fyll som faktisk vises.
-      const meshPixels = tallyMeshImages(() => documentWith(nullAssetSource), { draw: false }).pixels
       const declared = exceededLimit(
-        { pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels + meshPixels },
+        { pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels },
         limits,
       )
       if (declared) return failure('PDF_TOO_LARGE', declared)
 
-      // Herfra er arbeidet tungt: plassen tas før første fil hentes.
+      // Herfra er arbeidet tungt: plassen tas før noe markup bygges eller
+      // første fil hentes (`gate.ts`).
       request.signal?.throwIfAborted()
       leave = await options.gate?.enter('pdf')
+      request.signal?.throwIfAborted()
+      const documentWith = (assets: AssetUrlSource, tally: MeshTallyOptions, fonts?: PreviewFonts) =>
+        tallyMeshImages(
+          () =>
+            deckDocument({
+              presentation,
+              citationStyle: request.citationStyle,
+              includeReferencesInProgress: request.includeReferencesInProgress,
+              assets,
+              fonts,
+              pages,
+            }),
+          tally,
+        )
+      // Mesh-gradientenes stillbilder er bilder nettleseren også må dekode
+      // (§ 14.2). Hvilke dokumentet selv viser, telles før filene leses, med en
+      // gjennomgang uten filer som ikke tegner noe – og bare når dekket har en
+      // mesh-gradient i det hele tatt.
+      const meshPixels = mentionsMeshFill(presentation) ? documentWith(nullAssetSource, { draw: false }).pixels : 0
+      const meshBudget = exceededLimit({ imagePixels: load.imagePixels + meshPixels }, limits)
+      if (meshBudget) return failure('PDF_TOO_LARGE', meshBudget)
+
       const assets = await loadDeckAssetFiles(pages, presentation.theme, request.assets, {
         maxBytes: limits.assetBytes,
         maxPixels: limits.imagePixels - meshPixels,
@@ -97,16 +107,20 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       request.signal?.throwIfAborted()
 
       const fonts = await loadFonts(previewFontFamilies(presentation.theme))
-      // Filene får egne adresser i stedet for å bakes inn der de brukes, så
-      // dokumentet er bare markup, og hver fil sendes nettleseren én gang.
+      // Filene – også stillbildene – får egne adresser i stedet for å bakes inn
+      // der de brukes, så dokumentet er bare markup, og hver fil sendes
+      // nettleseren én gang, uansett hvor mange sider som viser den.
       const { source, served } = servedAssets(assets.files)
-      const { value: document, pixels: meshImagePixels } = tallyMeshImages(() => documentWith(source, fonts))
-      const files = [...assets.files.values()]
-      const documentBytes =
-        Buffer.byteLength(document.html) + files.reduce((sum, file) => sum + file.bytes.byteLength, 0)
-      // Hver variant av stillbildene dokumentet faktisk bruker (en bildetekst
-      // med gjennomsiktighet er et eget bilde), sammen med filene slik de er.
-      const imagePixels = meshImagePixels + files.reduce((sum, file) => sum + file.pixels, 0)
+      const {
+        value: document,
+        pixels: meshImagePixels,
+        files: meshFiles,
+      } = documentWith(source, { serve: true }, fonts)
+      const files: DocumentFile[] = [...served.values(), ...meshFiles.values()]
+      const documentBytes = Buffer.byteLength(document.html) + files.reduce((sum, file) => sum + file.bytes.byteLength, 0)
+      // Stillbildene dokumentet selv viser, sammen med filene slik de er. Det
+      // nettleseren faktisk dekoder, teller den selv før utskriften.
+      const imagePixels = meshImagePixels + [...assets.files.values()].reduce((sum, file) => sum + file.pixels, 0)
       const tooLarge = exceededLimit({ documentBytes, imagePixels }, limits)
       if (tooLarge) return failure('PDF_TOO_LARGE', tooLarge)
       request.signal?.throwIfAborted()
@@ -116,7 +130,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         width: document.width,
         height: document.height,
         fontFamilies: document.fontFamilies,
-        files: served,
+        files: new Map<string, DocumentFile>([...served, ...meshFiles]),
         // Nettleseren teller bildene og bakgrunnsbildene (stillbildene) selv.
         maxImagePixels: limits.imagePixels,
         signal: request.signal,

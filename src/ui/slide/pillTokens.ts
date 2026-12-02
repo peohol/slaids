@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react'
-import { CAPTION_TINT_OPACITY } from '../../domain/constants'
 import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 
 /**
@@ -14,10 +13,10 @@ export function pillTokenStyle(pillColor: Fill): CSSProperties {
   return {
     /* En `background`-verdi, ikke nødvendigvis en farge: en gradient leses med
        `background: var(--slaids-heading-pill)` og tegnes i hvert objekts egen
-       boks. Bildetekstens halvgjennomsiktige utgave regnes ut her av samme
-       grunn – `color-mix` kan ikke blande en gradient. */
-    '--slaids-heading-pill': fillCss(pillColor),
+       boks. En bildetekst uten egen farge leser den samme verdien og legger
+       den halvgjennomsiktig over bildet (`CaptionBox`), så én verdi – og for
+       en mesh-gradient ett bilde – dekker begge. */
+    '--slaids-heading-pill': fillCss(pillColor, { variable: true }),
     '--slaids-heading-pill-text': fillTextColor(pillColor),
-    '--slaids-caption-tint': fillCss(pillColor, { opacity: CAPTION_TINT_OPACITY }),
   } as CSSProperties
 }

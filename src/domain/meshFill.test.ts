@@ -35,6 +35,7 @@ import {
   meshLuminanceRange,
   meshStillFrame,
   meshTextChoice,
+  mentionsMeshFill,
   normalizeMeshFill,
   stableJson,
   type MeshFill,
@@ -371,6 +372,13 @@ describe('a mesh gradient as a fill', () => {
     expect(isMeshFill(linear)).toBe(false)
     expect(isMeshFill('#123456')).toBe(false)
     expect(isStopGradient(null)).toBe(false)
+  })
+
+  it('is found wherever it stands in a deck, and only where there is one', () => {
+    expect(mentionsMeshFill({ slides: [{ zones: [{ caption: { color: fill } }] }] })).toBe(true)
+    expect(mentionsMeshFill([[null, 3, 'mesh', { accentColor: fill }]])).toBe(true)
+    expect(mentionsMeshFill({ slides: [{ accentColor: BUILT_IN_GRADIENTS[0].gradient, title: 'mesh' }] })).toBe(false)
+    expect(mentionsMeshFill(null)).toBe(false)
   })
 
   it('is kept out of everything until mesh gradients are switched on', () => {

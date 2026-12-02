@@ -338,6 +338,23 @@
   line-height: 1.3;
   /* The text is a click target even though the layer around it is not. */
   pointer-events: auto;
+  /* The tint below sits behind the text but inside the caption, also where
+     nothing else makes the caption a stacking context of its own. */
+  position: relative;
+  isolation: isolate;
+}
+
+/*
+ * The caption's colour, on a layer of its own so it can be made translucent
+ * whatever it is — a colour, a gradient or a mesh gradient's picture
+ * (`captionTint`). It rounds with the caption and never takes a click.
+ */
+.image-caption__tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 /*

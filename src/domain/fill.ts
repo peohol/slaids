@@ -267,8 +267,14 @@ export function fillBaseColor(fill: Fill): string {
  * ------------------------------------------------------------------ */
 
 export interface FillCssOptions {
-  /** Dekkevne 0–1, for fyll som skal være halvgjennomsiktige (bildetekster). */
+  /** Dekkevne 0–1, for fyll som skal være halvgjennomsiktige. */
   opacity?: number
+  /**
+   * Verdien settes i en CSS-variabel (`--slaids-heading-pill`) som bare det
+   * som faktisk leser den, tegner. Betyr noe bare for mesh-gradienter: bildet
+   * telles da ikke før nettleseren har vist at det brukes (`tallyMeshImages`).
+   */
+  variable?: boolean
 }
 
 /** Desimalene et tall i CSS skrives med: prosent av objektet, så langt under en piksel. */
@@ -510,7 +516,7 @@ function svgGradient(gradient: Gradient, aspectRatio: number, opacity: number): 
 export function fillCss(fill: Fill, options: FillCssOptions = {}): string {
   const opacity = options.opacity ?? 1
   if (!isGradientFill(fill)) return solidCss(fill, opacity)
-  if (fill.type === 'mesh') return meshCss(fill, opacity)
+  if (fill.type === 'mesh') return meshCss(fill, opacity, options.variable ?? false)
   return fill.aspectRatio === null ? cssGradient(fill, opacity) : svgGradient(fill, fill.aspectRatio, opacity)
 }
 
@@ -526,8 +532,8 @@ function solidCss(color: string, opacity: number): string {
  * beskjæres, som for de andre gradientene. Lar bildet seg ikke tegne, tegnes
  * fyllets representative farge, så sliden aldri står tom.
  */
-function meshCss(fill: MeshFill, opacity: number): string {
-  const url = meshImageUrl(fill, opacity)
+function meshCss(fill: MeshFill, opacity: number, variable: boolean): string {
+  const url = meshImageUrl(fill, { opacity, variable })
   if (!url) return solidCss(fillBaseColor(fill), opacity)
   const size = fill.aspectRatio === null ? '100% 100%' : 'cover'
   return `url("${url}") 50% 50% / ${size} no-repeat`

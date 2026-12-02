@@ -112,7 +112,7 @@ describe('mesh-gradientene i nettleseren', () => {
           h.configureMeshRaster({ backend, url: 'blob', level: 0, retain: h.shownInDocument })
           const out = []
           for (const fill of fills) {
-            for (const opacity of [1, 0.6]) out.push(await h.compareWithSoftware(h.meshImageUrl(fill as never, opacity)!, fill as never, opacity))
+            for (const opacity of [1, 0.6]) out.push(await h.compareWithSoftware(h.meshImageUrl(fill as never, { opacity })!, fill as never, opacity))
           }
           return { maxSide: backend.maxSide, rendered: backend.rendered, failed: backend.failed, out }
         }, fills)

@@ -56,16 +56,20 @@ const CAPTION_ALIGN: Record<CaptionPosition, string> = {
 /**
  * The tint behind a caption.
  *
- * A caption with no colour of its own reads the deck's — `--slaids-caption-tint`
- * is set beside `--slaids-heading-pill` from the same fill (`pillTokenStyle`),
- * already at the caption's opacity, which is what keeps "follows the cover"
- * true for captions the same way it is true for headings and card headers.
- * The value is worked out there rather than mixed here because `color-mix`
- * cannot mix a gradient; a solid colour comes out exactly as it always did.
- * A caption's own fill gets the same opacity, gradient or not (§ 14.1).
+ * A caption with no colour of its own reads the deck's — the same
+ * `--slaids-heading-pill` a heading pill reads (`pillTokenStyle`), which is
+ * what keeps "follows the cover" true for captions the same way it is true for
+ * headings and card headers. A caption's own fill is used the same way,
+ * gradient or not (§ 14.1).
+ *
+ * The fill is painted at full strength on a layer of its own and the layer is
+ * made translucent, as the progress bar's track is, rather than mixing the
+ * opacity into the fill: `color-mix` cannot mix a gradient, and a mesh
+ * gradient (§ 14.2) is a picture, so a caption then reuses the very picture the
+ * headings show instead of needing a fainter copy of it.
  */
 function captionTint(color: Fill | null): string {
-  return color === null ? 'var(--slaids-caption-tint)' : fillCss(color, { opacity: CAPTION_TINT_OPACITY })
+  return color === null ? 'var(--slaids-heading-pill)' : fillCss(color)
 }
 
 /**
@@ -103,7 +107,6 @@ export function CaptionBox({
         className="image-caption"
         data-caption-position={caption.position}
         style={{
-          background: captionTint(caption.color),
           backdropFilter: `blur(${CAPTION_BLUR_PX}px)`,
           WebkitBackdropFilter: `blur(${CAPTION_BLUR_PX}px)`,
           borderRadius: CAPTION_RADII[caption.position],
@@ -111,6 +114,11 @@ export function CaptionBox({
           padding: `${CAPTION_PADDING_Y_EM}em ${CAPTION_PADDING_X_EM}em`,
         } as CSSProperties}
       >
+        <div
+          className="image-caption__tint"
+          aria-hidden="true"
+          style={{ background: captionTint(caption.color), opacity: CAPTION_TINT_OPACITY }}
+        />
         {children}
       </div>
     </div>

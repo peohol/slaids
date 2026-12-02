@@ -2746,14 +2746,16 @@ forhåndsvisninger og begge PDF-eksportene – tegner fyll herfra.
   blandingskurven, med både like fargesteg og like posisjonssteg (`drawnStops`
   i `fill.ts`, felles for CSS og SVG). Verken CSS eller SVG kan tegne kurven
   selv, så CSS, SVG, PDF og kontrastberegningen bygger på den samme formelen.
-- **Halvgjennomsiktig fyll** (bildetekster, `CAPTION_TINT_OPACITY`): en farge
-  blir den samme `color-mix` som før, en gradient får samme dekkevne farge for
-  farge (CSS) eller som helhet (SVG). Bildetekstens øvrige egenskaper
-  (uskarphet, hvit tekst over foto) er uendret.
-- Den arvede aksenten deles ut som `--slaids-heading-pill` (fyllet),
-  `--slaids-heading-pill-text` (tekstfargen) og `--slaids-caption-tint`
-  (fyllet i bildetekstens dekkevne), satt sammen i `pillTokenStyle` – også der
-  en korttittel overstyrer den for sin egen bildetekst.
+- **Halvgjennomsiktig fyll** (bildetekster, `CAPTION_TINT_OPACITY`): fyllet
+  tegnes heldekkende i et eget lag i bildeteksten, og laget får dekkevnen –
+  for en farge og en gradient det samme som å blande dekkevnen inn i fyllet,
+  og en mesh-gradient (§ 14.2) bruker da det samme bildet som overskriftene.
+  Bildetekstens øvrige egenskaper (uskarphet, hvit tekst over foto) er
+  uendret.
+- Den arvede aksenten deles ut som `--slaids-heading-pill` (fyllet) og
+  `--slaids-heading-pill-text` (tekstfargen), satt sammen i `pillTokenStyle` –
+  også der en korttittel overstyrer den for sin egen bildetekst. En
+  bildetekst uten egen farge leser den samme `--slaids-heading-pill`.
 - **Rastereksporten** gir `html-to-image` bare en grunnfarge
   (`fillBaseColor`); gradienten tegnes av siden selv, så det blir verken
   dobbelt fyll eller tapt gradient. Serverens frosted-glass-utflating
@@ -3124,7 +3126,9 @@ dette stillbildet bare der den faktisk spilles.
   så like fyll – den arvede bakgrunnen på alle sidene i en inndeling, alle
   miniatyrene – deler ett bilde. Hurtiglageret er begrenset i antall og
   byte; i nettleseren er bildet en `blob:`-adresse, på serveren en
-  `data:`-adresse (statisk HTML uten skript).
+  `data:`-adresse (statisk HTML uten skript). PDF-eksporten på serveren gir
+  i stedet hvert bilde én kort adresse og sender det som egen fil, som
+  bildene ellers, så et arvet fyll ikke skrives inn på nytt på hver side.
 - **En utlevert adresse virker så lenge den vises**: et bilde som faller ut
   av hurtiglageret, legges til side og frigis først når ingen flate i
   dokumentet viser det lenger (sjekket etter at siden er tegnet, og igjen
@@ -3140,17 +3144,22 @@ dette stillbildet bare der den faktisk spilles.
   bilde strukket til objektet (`background-size: 100% 100%`) – posisjonene er
   normaliserte, så det er nøyaktig regelen –, faste proporsjoner som et bilde
   med de proporsjonene og `cover`, sentrert, overskuddet beskjæres.
-- **Gjennomsiktighet** (bildetekster) bakes inn i bildets alfakanal; avrundede
+- **Gjennomsiktighet**: en bildetekst tegner fyllet heldekkende i et eget lag
+  som gjøres halvgjennomsiktig (som fremdriftslinjens spor), så den bruker
+  det samme bildet som overskriftene i stedet for en blekere kopi. Avrundede
   hjørner og beskjæring følger av at det er en vanlig CSS-bakgrunn. Fyllet
   påvirker aldri sonegeometri, tekstflyt eller innholdstilpasning.
 - **Feil i tegningen** gir fyllets representative farge i stedet, aldri en
   tom side.
 - **PDF med søkbar tekst** får fyllet som et høyoppløselig bilde; teksten og
-  de andre vektorene forblir vektorer. Bildebudsjettet teller hver variant
-  dokumentet faktisk bruker (et fyll med gjennomsiktighet er et eget bilde,
-  to fyll som gir samme bilde, ett) – først med en prøvegjennomgang som ikke
-  tegner, før filene leses, så når dokumentet bygges – og nettleseren dekoder
-  og teller bakgrunnsbildene før utskrift. Den lokale rastereksporten
+  de andre vektorene forblir vektorer. Bildebudsjettet teller hvert bilde
+  dokumentet selv viser (to fyll som gir samme bilde, ett); et bilde som bare
+  står i en CSS-variabel (aksenten), telles ikke før nettleseren har vist at
+  det brukes. Rekkefølgen er de billige kontrollene først (sider og filene
+  dekket oppgir), så plassen i nettleseren (`gate.ts`), så – bare når dekket
+  har en mesh-gradient – en prøvegjennomgang som ikke tegner, før filene
+  leses, og til slutt dokumentet. Nettleseren dekoder og teller
+  bakgrunnsbildene den faktisk viser, før utskrift. Den lokale rastereksporten
   dekoder også bakgrunnsbildene før hver side fotograferes, og stopper med
   en forklaring hvis ett ikke kan vises. Rastereksporten får bildet som en
   vanlig bakgrunn. `toPdfTensorPatches` beholdes i motoren for en senere ekte

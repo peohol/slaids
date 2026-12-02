@@ -311,6 +311,23 @@ export function isValidMeshFill(value: unknown): value is MeshFill {
   )
 }
 
+/**
+ * Om en mesh-gradient står et sted i verdien (for eksempel en hel
+ * presentasjon), uansett hvor. Billig sammenlignet med å bygge noe av den, og
+ * heller for raus enn for streng: det som spør, slipper da å vite hvor fyll
+ * kan stå.
+ */
+export function mentionsMeshFill(value: unknown): boolean {
+  const pending: unknown[] = [value]
+  while (pending.length > 0) {
+    const next = pending.pop()
+    if (typeof next !== 'object' || next === null) continue
+    if ((next as { type?: unknown }).type === 'mesh') return true
+    for (const child of Object.values(next)) if (typeof child === 'object' && child !== null) pending.push(child)
+  }
+  return false
+}
+
 /** Om proporsjonene i et fyll står i sin lagrede form (brukt av skjemaet). */
 export const isCanonicalMeshAspect = isCanonicalAspectRatio
 

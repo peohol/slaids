@@ -92,7 +92,7 @@ describe('meshImageUrl', () => {
     expect(meshImageUrl(structuredClone(fill))).toBe(first)
     expect(render).toHaveBeenCalledTimes(1)
     // En annen dekkevne er et annet bilde.
-    expect(meshImageUrl(fill, 0.5)).not.toBe(first)
+    expect(meshImageUrl(fill, { opacity: 0.5 })).not.toBe(first)
     expect(render).toHaveBeenCalledTimes(2)
     for (let seed = 0; seed < 120; seed++) meshImageUrl(fillWith(seed + 10))
     expect(meshRasterCacheStats().entries).toBeLessThanOrEqual(48)
@@ -153,7 +153,7 @@ describe('meshImageUrl', () => {
     const { value, pixels } = tallyMeshImages(() => {
       meshImageUrl(square)
       meshImageUrl(structuredClone(square))
-      meshImageUrl(square, 0.3)
+      meshImageUrl(square, { opacity: 0.3 })
       meshImageUrl(wide)
       return 'ferdig'
     })
@@ -162,6 +162,41 @@ describe('meshImageUrl', () => {
     // Også det som allerede lå i hurtiglageret, telles.
     expect(tallyMeshImages(() => meshImageUrl(square)).pixels).toBe(16 * 16)
     expect(tallyMeshImages(() => null).pixels).toBe(0)
+  })
+
+  it('leaves an image only set in a CSS variable out of the count, until something uses it directly', () => {
+    configureMeshRaster({ backend: softwareRasterBackend(16) })
+    const accent = fillWith(3)
+    expect(tallyMeshImages(() => meshImageUrl(accent, { variable: true })).pixels).toBe(0)
+    // Ikke tegnet for ingenting: variabelen har et ekte bilde.
+    expect(meshImageUrl(accent, { variable: true })).toMatch(/^data:image\/png;base64,/)
+    expect(
+      tallyMeshImages(() => {
+        meshImageUrl(accent, { variable: true })
+        meshImageUrl(accent)
+      }).pixels,
+    ).toBe(16 * 16)
+    // En tørr gjennomgang teller likt, uten å tegne.
+    expect(tallyMeshImages(() => meshImageUrl(fillWith(4), { variable: true }), { draw: false })).toMatchObject({ value: null, pixels: 0 })
+  })
+
+  it('serves each image once, as a file of its own under a short address', () => {
+    configureMeshRaster({ backend: softwareRasterBackend(16) })
+    const [a, b] = [fillWith(5), fillWith(6, 2)]
+    const { value, pixels, files } = tallyMeshImages(
+      () => [meshImageUrl(a), meshImageUrl(structuredClone(a), { variable: true }), meshImageUrl(b, { variable: true }), meshImageUrl(a)],
+      { serve: true },
+    )
+    expect(value).toEqual(['/mesh/1.png', '/mesh/1.png', '/mesh/2.png', '/mesh/1.png'])
+    expect(pixels).toBe(16 * 16)
+    expect([...files.keys()]).toEqual(['/mesh/1.png', '/mesh/2.png'])
+    const image = decodePng(files.get('/mesh/2.png')!.bytes)
+    expect([image.width, image.height]).toEqual([16, 8])
+    expect(files.get('/mesh/2.png')).toMatchObject({ mimeType: 'image/png', pixels: 16 * 8 })
+    // Det samme bildet som en `data:`-adresse ville hatt.
+    expect(files.get('/mesh/1.png')!.bytes).toEqual(bytesOf(meshImageUrl(a)!))
+    // Utenfor gjennomgangen skrives adressen inn igjen.
+    expect(meshImageUrl(b)).toMatch(/^data:image\/png;base64,/)
   })
 
   it('falls back to the software renderer when the GPU fails', () => {
