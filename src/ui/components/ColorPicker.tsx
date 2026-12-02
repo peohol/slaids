@@ -18,7 +18,6 @@ import {
   openSystemColorPicker,
 } from './customColor'
 import { Icon } from './Icon'
-import { useFieldPopoverFocus } from './focusKeeping'
 
 /**
  * A value that follows something else until somebody picks a colour.
@@ -41,8 +40,11 @@ export function ColorSwatchGrid({
   onSelect,
   inherited,
 }: {
-  /** What is in force: a colour, or a gradient (which is none of the swatches). */
-  value: Fill
+  /**
+   * What is in force: a colour, or a gradient (which is none of the swatches).
+   * `null`: ingen av rutene skal merkes.
+   */
+  value: Fill | null
   onSelect: (color: string) => void
   inherited?: InheritedColor
 }) {
@@ -121,51 +123,6 @@ export function ColorSwatchGrid({
         </div>
       ))}
     </div>
-  )
-}
-
-export function ColorPickerButton({
-  value,
-  onChange,
-  label,
-  testId,
-  inherited,
-  keepFocus = false,
-  className = '',
-}: {
-  value: Fill
-  onChange: (color: string) => void
-  label: string
-  testId?: string
-  inherited?: InheritedColor
-  /**
-   * Leave the focus in the text field the colour is for, through the whole
-   * choice — pressing the trigger, picking, closing. See `focusKeeping`.
-   */
-  keepFocus?: boolean
-  className?: string
-}) {
-  const focus = useFieldPopoverFocus()
-  return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className={`btn color-trigger ${className}`.trim()}
-          aria-label={label}
-          data-testid={testId}
-          {...(keepFocus ? focus.trigger : null)}
-        >
-          <span className="color-trigger__chip" style={{ background: fillCss(value) }} />
-          <span className="color-trigger__label">{label}</span>
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content className="popover" sideOffset={6} {...(keepFocus ? focus.content : null)}>
-          <ColorSwatchGrid value={value} onSelect={onChange} inherited={inherited} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
   )
 }
 

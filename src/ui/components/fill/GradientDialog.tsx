@@ -1,0 +1,157 @@
+/**
+ * Gradienteditoren slik fargevelgeren åpner den (§ 14.1, etappe 3): den felles
+ * editoren for fyllet som velges, kontrastmerket, og lagring i brukerens eget
+ * bibliotek.
+ *
+ * Hver ferdige endring går rett til eieren (`onChange`), som gjør den til ett
+ * angresteg i presentasjonen – dialogen har ingen egen historikk, og Ctrl+Z
+ * angrer i dokumentet også her.
+ */
+
+import { useState, type FormEvent } from 'react'
+import { sameFill } from '../../../domain/fill'
+import type { Gradient } from '../../../domain/gradient'
+import { GRADIENT_NAME_MAX, type SavedGradient } from '../../../domain/gradientLibrary'
+import { saveNewGradient, updateSavedGradient } from '../../../state/gradientLibrary'
+import { useEditorStore } from '../../../state/store'
+import { notify } from '../../../state/toast'
+import { GradientEditor } from '../gradient/GradientEditor'
+import { Modal } from '../Modal'
+import { ContrastNote } from './ContrastNote'
+
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
+export interface GradientDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  value: Gradient
+  onChange: (gradient: Gradient) => void
+  /** Bredde/høyde for det som fylles. */
+  objectAspect: number
+  /** Hva som fylles: «Bakgrunnen», «Kortet» … */
+  objectLabel: string
+  /** Den egne gradienten i biblioteket som fyllet ble valgt fra, om noen. */
+  origin: SavedGradient | null
+  /** En gradient er lagret i biblioteket, ny eller endret. */
+  onSaved: (entry: SavedGradient) => void
+}
+
+export function GradientDialog({
+  open,
+  onOpenChange,
+  value,
+  onChange,
+  objectAspect,
+  objectLabel,
+  origin,
+  onSaved,
+}: GradientDialogProps) {
+  const [naming, setNaming] = useState<string | null>(null)
+  // Angre og gjør om i presentasjonen avbryter et drag i editoren.
+  const historyRequests = useEditorStore((state) => state.historyRequests)
+  const [pending, setPending] = useState(false)
+
+  const run = async (save: () => Promise<SavedGradient>, done: (entry: SavedGradient) => string) => {
+    setPending(true)
+    try {
+      const entry = await save()
+      onSaved(entry)
+      setNaming(null)
+      notify.success(done(entry))
+    } catch (error) {
+      notify.error(errorText(error, 'Gradienten kunne ikke lagres i biblioteket.'))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const saveNew = (event: FormEvent) => {
+    event.preventDefault()
+    if (naming === null || !naming.trim() || pending) return
+    void run(
+      () => saveNewGradient(naming, value),
+      (entry) => `«${entry.name}» er lagret i biblioteket.`,
+    )
+  }
+
+  const changed = origin !== null && !sameFill(origin.gradient, value)
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Gradient"
+      description={`${objectLabel}. Hver endring kan angres med Ctrl+Z.`}
+      width={560}
+      testId="gradient-dialog"
+      footer={
+        <button type="button" className="btn btn--primary" onClick={() => onOpenChange(false)} data-testid="gradient-dialog-done">
+          Ferdig
+        </button>
+      }
+    >
+      <GradientEditor
+        value={value}
+        onChange={onChange}
+        objectAspect={objectAspect}
+        objectLabel={objectLabel}
+        interruptions={historyRequests}
+      />
+      <ContrastNote fill={value} />
+      <section className="gradient-dialog__library" aria-label="Biblioteket">
+        {naming === null ? (
+          <div className="gradient-editor__actions">
+            <button type="button" className="btn btn--sm" onClick={() => setNaming('')} data-testid="gradient-save-new">
+              Lagre i biblioteket …
+            </button>
+            {changed && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={pending}
+                data-testid="gradient-save-origin"
+                onClick={() =>
+                  void run(
+                    () => updateSavedGradient(origin, { gradient: value }),
+                    (entry) => `Endringene er lagret i «${entry.name}».`,
+                  )
+                }
+              >
+                {`Lagre i «${origin.name}»`}
+              </button>
+            )}
+          </div>
+        ) : (
+          <form className="gradient-dialog__name" onSubmit={saveNew} data-testid="gradient-save-form">
+            <label className="field">
+              <span>Navn i biblioteket</span>
+              <input
+                className="input"
+                value={naming}
+                maxLength={GRADIENT_NAME_MAX}
+                autoFocus
+                onChange={(event) => setNaming(event.target.value)}
+                data-testid="gradient-save-name"
+              />
+            </label>
+            <div className="gradient-editor__actions">
+              <button type="button" className="btn btn--sm" onClick={() => setNaming(null)}>
+                Avbryt
+              </button>
+              <button
+                type="submit"
+                className="btn btn--sm btn--primary"
+                disabled={!naming.trim() || pending}
+                data-testid="gradient-save-submit"
+              >
+                Lagre
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+    </Modal>
+  )
+}

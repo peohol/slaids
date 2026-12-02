@@ -83,6 +83,14 @@ interface EditorStore {
 
   past: HistoryEntry[]
   future: HistoryEntry[]
+  /**
+   * Hvor mange angre og gjør om som er bedt om – talt når de bes om, ikke når
+   * de gjøres (et steg på en annen side venter mens den siden vises). En
+   * bevegelse som skriver en hel verdi når den slutter – et gradienthåndtak som
+   * dras – følger med på denne og slipper, så den aldri skriver dokumentet den
+   * begynte fra over steget brukeren ba om.
+   */
+  historyRequests: number
   lastLabel: string | null
   lastChangeAt: number
   coalesceStartedAt: number
@@ -208,6 +216,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   past: [],
   future: [],
+  historyRequests: 0,
   lastLabel: null,
   lastChangeAt: 0,
   coalesceStartedAt: 0,
@@ -477,6 +486,7 @@ function requestStep(set: SetState, get: GetState, direction: HistoryDirection):
   // The held change was computed from the document the user is stepping away
   // from, so the question about it goes now, not when the step lands.
   if (get().pendingDepositBreak) set({ pendingDepositBreak: null })
+  set({ historyRequests: get().historyRequests + 1 })
   historySteps.queued.push(direction)
   if (historySteps.timer === null) runSteps(set, get)
 }

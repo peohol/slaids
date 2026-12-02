@@ -59,6 +59,11 @@ export interface GradientEditorProps {
   objectAspect?: number
   /** Hva som fylles, for skjermlesere: «Bakgrunnen», «Tittelpanelet» … */
   objectLabel?: string
+  /**
+   * Et tall som endres hver gang verdien er i ferd med å endres utenfra (angre,
+   * gjør om); et drag som pågår, slippes da uten å lagre.
+   */
+  interruptions?: number
 }
 
 type AspectChoice = 'object' | 'square' | 'custom'
@@ -81,11 +86,12 @@ export function GradientEditor({
   onPreview,
   objectAspect = 16 / 9,
   objectLabel = 'Fyllet',
+  interruptions,
 }: GradientEditorProps) {
   // Hver endring – drag, tall og knapper – går gjennom `commit`, som ikke
   // sender noe når ingenting er endret (en grense som er nådd, samme farge,
   // en gradient som alt er jevnt fordelt): det er ikke et angresteg.
-  const { shown, begin, commit } = useGradientDrag(value, onChange, onPreview)
+  const { shown, begin, commit } = useGradientDrag(value, onChange, onPreview, interruptions)
   // «Legg til farge» der det ikke går uten å endre gradienten.
   const [addRefused, setAddRefused] = useState(false)
   const [selection, setSelection] = useState<GradientSelection>({ kind: 'stop', index: 0 })

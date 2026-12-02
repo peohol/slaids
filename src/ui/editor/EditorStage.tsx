@@ -88,6 +88,7 @@ import { ZoneFitBox } from '../slide/ZoneFitBox'
 import { ShrunkZoneMarker } from './ShrunkZoneMarker'
 import { canTypeIn, type StageTextEditing } from './stageFocus'
 import { FULL_SLIDE, NO_ZOOM, type StageZoom } from './stageView'
+import { ContrastBadge } from './ContrastBadge'
 import { StageSurface } from './StageSurface'
 import { ZoneOverlay, type ZoneAction } from './ZoneOverlay'
 import { ZoneDropZone } from './ZoneDropZone'
@@ -723,6 +724,7 @@ export function EditorStage({
 
   return (
     <StageSurface
+      badge={<ContrastBadge slideId={slide.id} />}
       base={focusRect ?? FULL_SLIDE}
       zoom={zoom}
       onZoomChange={onZoomChange}

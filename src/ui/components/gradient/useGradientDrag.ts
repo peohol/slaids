@@ -20,7 +20,8 @@
  * draget regner fra den lagrede gradienten, ikke fra den eieren ennå ikke har
  * gitt tilbake. Endres verdien utenfra mens et drag pågår – angre, gjør om,
  * en annen fane – avbrytes draget, så det aldri legger en gammel gradient
- * over en nyere.
+ * over en nyere. Et angre som venter mens siden det gjelder vises, avbryter
+ * det også: eieren teller dem (`interruptions`).
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
@@ -75,6 +76,7 @@ export function useGradientDrag(
   value: Gradient,
   onChange: (gradient: Gradient) => void,
   onPreview?: (gradient: Gradient | null) => void,
+  interruptions = 0,
 ): GradientDrag {
   const [draft, setDraft] = useState<Gradient | null>(null)
   const active = useRef<Active | null>(null)
@@ -121,6 +123,10 @@ export function useGradientDrag(
     const state = active.current
     if (state && !sameFill(value, state.base)) finish(false)
   }, [value, finish])
+
+  // Et angre eller gjør om er bedt om: verdien er i ferd med å endres utenfra,
+  // også før den er det (`interruptions`). Draget slippes uten å lagre.
+  useEffect(() => finish(false), [interruptions, finish])
 
   // Et drag som pågår når editoren forsvinner, slippes uten å lagre.
   useEffect(() => () => finish(false), [finish])

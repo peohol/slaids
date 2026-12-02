@@ -39,6 +39,7 @@ import {
 } from '../slide/SectionPageView'
 import { useSlideRender } from '../slide/SlideRenderContext'
 import { SlideProgressBar } from '../slide/SlideProgressBar'
+import { ContrastBadge } from './ContrastBadge'
 import { StageSurface } from './StageSurface'
 import { canTypeIn, type StageTextEditing } from './stageFocus'
 import type { StageZoom } from './stageView'
@@ -146,6 +147,7 @@ export function SectionStage({
   return (
     <StageSurface
       kind="section"
+      badge={<ContrastBadge slideId={section.id} />}
       base={focusRect ?? undefined}
       zoom={zoom}
       onZoomChange={onZoomChange}

@@ -18,7 +18,7 @@
 import { setSectionAccentColor, setSectionBackgroundColor } from '../../domain/commands'
 import { useEditorStore } from '../../state/store'
 import type { SectionSlide } from '../../domain/types'
-import { ColorSwatchGrid } from '../components/ColorPicker'
+import { FillPicker, PILL_ASPECT } from '../components/fill/FillPicker'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 
 export function SectionInspector({ section }: { section: SectionSlide }) {
@@ -39,7 +39,9 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
 
       <section className="inspector__section">
         <h2 className="inspector__heading">Aksentfarge</h2>
-        <ColorSwatchGrid
+        <FillPicker
+          objectLabel="Aksenten"
+          objectAspect={() => PILL_ASPECT}
           value={section.accentColor}
           onSelect={(color) =>
             run('section-accent', (current) =>
@@ -56,7 +58,8 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
 
       <section className="inspector__section">
         <h2 className="inspector__heading">Bakgrunnsfarge</h2>
-        <ColorSwatchGrid
+        <FillPicker
+          objectLabel="Bakgrunnen"
           value={section.backgroundColor}
           onSelect={(color) =>
             run('section-background', (current) =>

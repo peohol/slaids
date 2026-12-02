@@ -31,7 +31,9 @@ import { Icon } from '../components/Icon'
 import { MenuButton } from '../components/MenuButton'
 import { Tooltip } from '../components/Tooltip'
 import { unavailable } from '../components/unavailable'
-import { ColorPickerButton } from '../components/ColorPicker'
+import { isGradientFill, parseFill } from '../../domain/fill'
+import { FillPickerButton } from '../components/fill/FillPickerButton'
+import { PILL_ASPECT } from '../components/fill/FillPicker'
 import type { MenuAction } from '../components/contextMenu'
 import { keepFocus } from '../components/focusKeeping'
 import { pressedButton } from '../components/pressed'
@@ -339,13 +341,12 @@ function WhereTheCaretIs({
    * picking Standard again clears the attribute rather than writing today's
    * colour into the document — which is what keeps it following tomorrow.
    */
-  const picked: unknown = editor.getAttributes('heading').color
-  const explicitColor = typeof picked === 'string' ? picked : null
+  const explicitColor = parseFill(editor.getAttributes('heading').color)
 
   return (
     <Group label="Der markøren står" testId="caret-tools">
       {inAccent && (
-        <ColorPickerButton
+        <FillPickerButton
           label="Aksentfarge"
           className="btn--sm"
           value={explicitColor ?? accent.color}
@@ -357,7 +358,13 @@ function WhereTheCaretIs({
             active: explicitColor === null,
             onSelect: () => editor.chain().focus().updateAttributes('heading', { color: null }).run(),
           }}
-          onChange={(color) => editor.chain().focus().updateAttributes('heading', { color }).run()}
+          objectAspect={() => PILL_ASPECT}
+          // Ikke fokus tilbake til teksten for hver endring i gradienteditoren:
+          // den har fokus selv, og teksten får det igjen når den lukkes.
+          onSelect={(color) => {
+            const chain = editor.chain()
+            ;(isGradientFill(color) ? chain : chain.focus()).updateAttributes('heading', { color }).run()
+          }}
         />
       )}
       {inTable && (

@@ -7,7 +7,9 @@
  * slettes der, endrer ingenting som alt er laget.
  */
 
-import { normalizeGradient, type Gradient, type GradientInput } from './gradient'
+import { BLACK, WHITE, hexToRgb, isDarkColor } from './color'
+import type { Fill } from './fill'
+import { mixRgb, normalizeGradient, rgbToHex, type Gradient, type GradientInput } from './gradient'
 
 /** En gradient i biblioteket. */
 export interface LibraryGradient {
@@ -114,4 +116,25 @@ export function validateLibraryGradient(input: LibraryGradient): LibraryGradient
   const gradient = normalizeGradient(input.gradient)
   if (typeof input.id !== 'string' || input.id.length === 0 || !name || !gradient.ok) return null
   return { id: input.id, name, gradient: gradient.value }
+}
+
+/** Hvor langt den andre fargen i en ny gradient ligger fra den første, mot hvit eller svart. */
+const STARTING_SHADE = 0.35
+
+/**
+ * Gradienten «Ny gradient» begynner med: en kopi når fyllet alt er en
+ * gradient, ellers fargen ovenfra, og nedover den samme fargen et hakk mørkere
+ * (på en mørk farge) eller lysere (på en lys): bort fra tekstfargen, så
+ * teksten beholder sin farge og kontrasten bare blir bedre.
+ */
+export function startingGradient(fill: Fill): Gradient {
+  if (typeof fill !== 'string') return fill
+  const from = hexToRgb(fill) ?? hexToRgb(BLACK)!
+  const toward = hexToRgb(isDarkColor(fill) ? BLACK : WHITE)!
+  const result = normalizeGradient({
+    type: 'linear',
+    stops: [{ color: rgbToHex(from) }, { color: rgbToHex(mixRgb(from, toward, STARTING_SHADE)) }],
+  })
+  if (!result.ok) throw new Error(result.message)
+  return result.value
 }

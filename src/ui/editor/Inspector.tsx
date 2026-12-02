@@ -34,7 +34,7 @@ import { sectionGoverning } from '../../domain/presentation'
 import { INHERITS_FROM_SECTION, inheritedPill, standardLabel } from './colorInheritance'
 import { useEditorStore } from '../../state/store'
 import type { Axis, ContentSlide, ZoneContentKind } from '../../domain/types'
-import { ColorSwatchGrid } from '../components/ColorPicker'
+import { FillPicker, measuredAspect } from '../components/fill/FillPicker'
 import { CopyTextButton } from '../components/CopyTextButton'
 import { MenuButton } from '../components/MenuButton'
 import { formatBytes, formatPixels } from '../format'
@@ -257,7 +257,11 @@ export function Inspector({
               <h3 className="inspector__subheading">
                 {coloured.kind === 'untitled-card' ? 'Kortfarge' : 'Tittelfarge'}
               </h3>
-              <ColorSwatchGrid
+              <FillPicker
+                objectLabel={coloured.kind === 'untitled-card' ? 'Kortet' : 'Korttittelen'}
+                objectAspect={measuredAspect(
+                  `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"]${coloured.kind === 'untitled-card' ? '' : ' .card-header'}`,
+                )}
                 value={
                   coloured.kind === 'untitled-card'
                     ? coloured.backgroundColor
@@ -410,7 +414,12 @@ export function Inspector({
               {panel.caption && (
                 <>
                   <h3 className="inspector__subheading">Bakgrunnsfarge for bildeteksten</h3>
-                  <ColorSwatchGrid
+                  <FillPicker
+                    objectLabel="Bildeteksten"
+                    objectAspect={measuredAspect(
+                      `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"] .image-caption`,
+                      4,
+                    )}
                     value={panel.caption.color ?? captionInherits.color}
                     onSelect={(color) =>
                       run('caption-color', (current) =>

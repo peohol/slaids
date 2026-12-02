@@ -20,7 +20,8 @@ import { notify } from '../../state/toast'
 import { useEditorStore } from '../../state/store'
 import { ensureWebFonts } from '../fonts'
 import { Modal } from '../components/Modal'
-import { ColorPickerButton } from '../components/ColorPicker'
+import { FillPickerButton } from '../components/fill/FillPickerButton'
+import { PILL_ASPECT } from '../components/fill/FillPicker'
 import { ThemePreview } from './ThemePreview'
 import { ThemeLogoSettings } from './ThemeLogoSettings'
 import { ThemeTemplates } from './ThemeTemplates'
@@ -220,21 +221,22 @@ export function ThemeModal({
       <div className="field">
         <label id="theme-front-colors-label">Forsidens farger</label>
         <div className="theme-modal__colors" role="group" aria-labelledby="theme-front-colors-label">
-          <ColorPickerButton
+          <FillPickerButton
             value={front.backgroundColor}
             label="Bakgrunnsfarge"
             testId="theme-front-background"
-            onChange={(color) =>
+            onSelect={(color) =>
               run('section-background', (current) =>
                 setSectionBackgroundColor(current, current.slides[0].id, color),
               )
             }
           />
-          <ColorPickerButton
+          <FillPickerButton
             value={front.accentColor}
             label="Aksentfarge"
             testId="theme-front-accent"
-            onChange={(color) =>
+            objectAspect={() => PILL_ASPECT}
+            onSelect={(color) =>
               run('section-accent', (current) =>
                 setSectionAccentColor(current, current.slides[0].id, color),
               )
