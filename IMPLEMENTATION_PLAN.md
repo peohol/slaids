@@ -2645,8 +2645,15 @@ type Gradient = (
   intervallene og kan ikke motsi dem. Å flytte en overgang er å flytte de to
   kantene like mye; bredde 0 er en skarp fargegrense.
 - **Midtpunktet** er hvor i overgangen fargene er blandet 50:50, i prosent av
-  overgangen. Blandingen følger CSS-formelen for et interpolasjonsmidtpunkt,
-  `t^(ln 0,5 / ln h)`; 50 er jevn blanding.
+  overgangen; 50 er jevn blanding. Blandingen følger kurven
+  `w(t) = (1 − h)·t / ((1 − h)·t + h·(1 − t))`, som går gjennom (0, 0),
+  (h, ½) og (1, 1), er glatt og stigende, og er symmetrisk under speiling:
+  `1 − w(1 − t; h) = w(t; 1 − h)`. En overgang lest baklengs er altså den samme
+  kurven med speilet midtpunkt. CSS' interpolasjonsmidtpunkt
+  (`t^(ln 0,5 / ln h)`) er ikke symmetrisk – svart→hvit med midtpunkt 10 % er
+  ca. 207/255 midt i overgangen, men den reverserte med 90 % ca. 252/255 på
+  samme sted – så det brukes ikke; kurven skrives ut som mellomstopp
+  (se Rendringen).
 - **Én skrivemåte** (`normalizeGradient`): første farge starter i 0 og siste
   slutter i 100 (før og etter er det bare den fargen uansett), intervallene
   ligger i rekkefølge uten overlapp, en skarp overgang har midtpunkt 50, farger
@@ -2656,7 +2663,10 @@ type Gradient = (
 - **Det som mangler, får en entydig standard**: farger uten posisjon fordeles
   jevnt mellom naboene som har en (0 og 100 i endene), midtpunktene er 50,
   vinkelen 180 (ovenfra og ned, som CSS), sentrum 50 % 50 %, flaten objektets.
-  Ugyldige verdier avvises; de rettes aldri stilltiende.
+  Bare et utelatt felt får standarden: `null` eller en verdi av feil type er
+  ugyldig (unntatt `aspectRatio: null`, som betyr objektets proporsjoner), og en
+  farge med `position` kan ikke samtidig ha en `start` eller `end` som sier noe
+  annet. Ugyldige verdier avvises; de rettes aldri stilltiende.
 - **Grenser mot misbruk**, ikke designregler: 2–64 farger, proporsjoner
   0,01–100.
 - **Fargeinterpolasjonen er sRGB** – i rendringen og i kontrastberegningen –
@@ -2667,11 +2677,13 @@ Gradienter lagres aldri som bilder eller som CSS-strenger, og et API skal aldri
 måtte sende CSS for å beskrive en.
 
 Redigering som rene funksjoner, felles for editoren og agentene:
-`reverseGradient` speiler farger, intervaller og midtpunkter (50:50-punktet
-havner speilet; blandingskurven er CSS-formelen, så den er en eksakt speiling
-bare når midtpunktet er 50), og `distributeGradientStops` fordeler fargene
-jevnt og beholder intervallenes bredde (fyller de aksen nøyaktig, blir
-overgangene skarpe; er de til sammen bredere, blir de punkter).
+`reverseGradient` speiler farger, intervaller og midtpunkter, og fordi
+blandingskurven er symmetrisk, har den reverserte gradienten i hvert punkt `p`
+nøyaktig fargen originalen har i `100 − p`. `distributeGradientStops` fordeler
+fargene jevnt og beholder intervallenes bredde (fyller de aksen nøyaktig, blir
+overgangene skarpe; er de til sammen bredere, blir de punkter). Den regner i
+hele enheter av den lagrede presisjonen, så avrunding i flyttall aldri kan gjøre
+intervaller som akkurat fyller aksen, for brede.
 
 ### Geometrien
 
@@ -2717,13 +2729,14 @@ miniatyrene, temaforhåndsvisningene, delte presentasjoner, agentenes
 forhåndsvisninger og begge PDF-eksportene – tegner fyll herfra.
 
 - **Objektets proporsjoner**: en ekte CSS-gradient (`linear-gradient`,
-  `radial-gradient` med prosentradier), med intervaller som doble posisjoner og
-  midtpunkter som CSS-interpolasjonsmidtpunkter.
+  `radial-gradient` med prosentradier), med intervaller som doble posisjoner.
 - **Egne proporsjoner**: et SVG-bilde med flatens proporsjoner (`viewBox`, uten
   egen størrelse) og `background-size: cover`. En CSS-gradient har ingen egne
-  proporsjoner og kan ikke dekke på denne måten. SVG kjenner ikke
-  interpolasjonsmidtpunkter, så et forskjøvet midtpunkt skrives som mellomstopp
-  langs den samme kurven, med både like fargesteg og like posisjonssteg.
+  proporsjoner og kan ikke dekke på denne måten.
+- **Et forskjøvet midtpunkt** tegnes i begge som mellomstopp langs
+  blandingskurven, med både like fargesteg og like posisjonssteg (`drawnStops`
+  i `fill.ts`, felles for CSS og SVG). Verken CSS eller SVG kan tegne kurven
+  selv, så CSS, SVG, PDF og kontrastberegningen bygger på den samme formelen.
 - **Halvgjennomsiktig fyll** (bildetekster, `CAPTION_TINT_OPACITY`): en farge
   blir den samme `color-mix` som før, en gradient får samme dekkevne farge for
   farge (CSS) eller som helhet (SVG). Bildetekstens øvrige egenskaper
@@ -2794,10 +2807,13 @@ Etappene er en arbeidsdeling, ikke en tillatelse til å vise uferdige gradienter
 i produksjon. `GRADIENT_FILLS_ENABLED` (i `fill.ts`) er av til alt som leser og
 skriver fyll håndterer gradienter. Så lenge den er av, slipper verken lagrede
 dokumenter, temamaler eller utklipp (`storedFill` i skjemaet) eller kommandoene
-(`normalizeFill`) inn en gradient. (Fargeattributtet på en overskrift i rik
-tekst ligger i løse attributter som skjemaet ikke ser inn i; der leser
-rendringen bare en gyldig gradient, via `parseFill`, og editoren kan ennå ikke
-skrive en.) Når den slås på, økes skjemaversjonen, slik
+(`normalizeFill`) inn en gradient. Det gjelder også fargen på en overskrift i
+rik tekst: attributtene er ellers løse, men skjemaet for en tekstnode godtar
+der bare en farge eller ingen (`headingColorSchema`), så et dokument, en import
+eller et utklipp med en gradient der avvises, og innlimt HTML
+(`parseFillAttribute`) leser ikke en gradient. Rendringen kan fortsatt tegne en
+gradient som sendes rett inn, så tester kan prøve den. Når den slås på, økes
+skjemaversjonen, slik
 at en eldre fane som åpner et dokument med gradient, sier fra i stedet for å
 feile.
 

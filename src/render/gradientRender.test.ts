@@ -34,10 +34,11 @@ afterAll(async () => {
 
 const TIMEOUT_MS = 120_000
 /**
- * 8-biters avrunding, at en piksel dekker et lite område av aksen, og at
- * Chromium selv tegner et CSS-interpolasjonsmidtpunkt med en tilnærming.
+ * 8-biters avrunding, at en piksel dekker et lite område av aksen der kurven
+ * kan være bratt, og at et forskjøvet midtpunkt tegnes som rette linjer mellom
+ * tette mellomstopp.
  */
-const TOLERANCE = 8
+const TOLERANCE = 6
 
 function gradient(input: GradientInput): Gradient {
   const result = normalizeGradient(input)

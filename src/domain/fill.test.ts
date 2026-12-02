@@ -19,8 +19,10 @@ import {
 } from './fill'
 import { gradientColorAt, gradientTextChoice, normalizeGradient, type Gradient, type GradientInput } from './gradient'
 import { interactiveThemeTokens } from './interactiveStyle'
+import { createTitledCard } from './content'
 import { createPresentation, defaultTheme } from './presentation'
-import { fillSchema, presentationSchema } from './schema'
+import { fillSchema, presentationSchema, richDocSchema, validateClipboardPayload } from './schema'
+import type { RichDoc } from './types'
 
 function gradient(input: Partial<GradientInput> & Pick<GradientInput, 'stops'>): Gradient {
   const result = normalizeGradient({ type: 'linear', ...input })
@@ -55,8 +57,26 @@ describe('fillCss', () => {
     )
   })
 
-  it('writes intervals as double positions and a shifted midpoint as a CSS hint', () => {
-    expect(fillCss(twoTone)).toBe('linear-gradient(90deg, #000000 0% 20%, 25%, #ffffff 40% 100%)')
+  it('writes intervals as double positions, and a shifted midpoint as stops along its curve', () => {
+    const css = fillCss(twoTone)
+    expect(css.startsWith('linear-gradient(90deg, #000000 0% 20%, ')).toBe(true)
+    expect(css.endsWith(', #ffffff 40% 100%)')).toBe(true)
+    const stops = [...css.matchAll(/(#[0-9a-f]{6}) ([\d.]+)%(?! [\d.]+%)/g)].map((m) => ({
+      color: m[1],
+      position: Number(m[2]),
+    }))
+    expect(stops.length).toBeGreaterThan(23)
+    // Hvert mellomstopp har fargen domenet gir i sin posisjon, og 50:50 står i midtpunktet.
+    for (const stop of stops) {
+      const expected = gradientColorAt(twoTone, stop.position)
+      expect(Math.abs(parseInt(stop.color.slice(1, 3), 16) - expected.r)).toBeLessThanOrEqual(1)
+    }
+    expect(stops.find((stop) => stop.position === 25)?.color).toBe('#808080')
+    // CSS og SVG tegner de samme stoppene.
+    const svg = svgOf(fillCss({ ...twoTone, aspectRatio: 2 }))
+    const svgColors = [...svg.matchAll(/stop-color="([^"]+)"/g)].map((m) => m[1])
+    expect(svgColors.slice(2, -2)).toEqual(stops.map((stop) => stop.color))
+
     const even = { ...twoTone, midpoints: [50] }
     expect(fillCss(even)).toBe('linear-gradient(90deg, #000000 0% 20%, #ffffff 40% 100%)')
     const sharp = gradient({ stops: [{ color: '#000', start: 0, end: 50 }, { color: '#fff', start: 50, end: 100 }] })
@@ -71,9 +91,12 @@ describe('fillCss', () => {
   })
 
   it('makes a gradient translucent colour by colour', () => {
-    expect(fillCss(twoTone, { opacity: 0.3 })).toBe(
-      'linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0% 20%, 25%, rgba(255, 255, 255, 0.3) 40% 100%)',
+    expect(fillCss({ ...twoTone, midpoints: [50] }, { opacity: 0.3 })).toBe(
+      'linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0% 20%, rgba(255, 255, 255, 0.3) 40% 100%)',
     )
+    const shifted = fillCss(twoTone, { opacity: 0.3 })
+    expect(shifted).not.toMatch(/#[0-9a-f]{6}/)
+    expect([...shifted.matchAll(/rgba\([^)]*, 0\.3\)/g)].length).toBeGreaterThan(23)
   })
 
   it('draws a surface of its own proportions as an image that covers the object', () => {
@@ -155,7 +178,9 @@ describe('reading and writing a fill', () => {
   })
 
   it('carries a gradient through an HTML attribute unchanged', () => {
-    expect(parseFillAttribute(fillAttribute(twoTone))).toEqual(twoTone)
+    expect(parseFillAttribute(fillAttribute(twoTone), { allowGradients: true })).toEqual(twoTone)
+    // Før gradientene er på, kan ikke innlimt HTML bære en gradient inn.
+    expect(parseFillAttribute(fillAttribute(twoTone))).toBe(GRADIENT_FILLS_ENABLED ? twoTone : null)
     expect(parseFillAttribute(fillAttribute('#123456'))).toBe('#123456')
     expect(parseFillAttribute('{not json')).toBeNull()
     expect(parseFillAttribute(null)).toBeNull()
@@ -197,6 +222,30 @@ describe('schema', () => {
     const front = { ...deck.slides[0], backgroundColor: twoTone as Fill }
     const withGradient = { ...deck, slides: [front, ...deck.slides.slice(1)] }
     expect(presentationSchema.safeParse(withGradient).success).toBe(GRADIENT_FILLS_ENABLED)
+  })
+
+  /** Et utklipp med ett kort hvis tekst er en overskrift med `color`. */
+  function clipboardWithHeading(color: unknown) {
+    const card = createTitledCard('Kort')
+    const doc: RichDoc = {
+      type: 'doc',
+      content: [{ type: 'heading', attrs: { level: 1, color }, content: [{ type: 'text', text: 'Hei' }] }],
+    }
+    const content = { ...card, body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc }] } }
+    return { format: 'application/x-slaids-content', version: 1, content, assets: [] }
+  }
+
+  it('keeps a gradient out of a heading in a pasted or imported document until gradients are on', () => {
+    expect(validateClipboardPayload(clipboardWithHeading(twoTone)).ok).toBe(GRADIENT_FILLS_ENABLED)
+    // Det som alltid har virket, virker fortsatt: en valgt farge, eller ingen.
+    for (const color of ['#33475b', '#ABC', null]) expect(validateClipboardPayload(clipboardWithHeading(color)).ok).toBe(true)
+    expect(validateClipboardPayload(clipboardWithHeading({ type: 'linear' })).ok).toBe(false)
+    expect(validateClipboardPayload(clipboardWithHeading(12)).ok).toBe(false)
+
+    // Den samme regelen gjelder hvert tekstfelt i et lagret eller importert dokument.
+    const doc = (color: unknown) => clipboardWithHeading(color).content.body.subfields[0].doc
+    expect(richDocSchema.safeParse(doc('#33475b')).success).toBe(true)
+    expect(richDocSchema.safeParse(doc(twoTone)).success).toBe(GRADIENT_FILLS_ENABLED)
   })
 })
 

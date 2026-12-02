@@ -138,8 +138,46 @@ describe('normalizeGradient', () => {
       { type: 'linear', stops: two, aspectRatio: 0 },
       { type: 'linear', stops: two, aspectRatio: 1000 },
       { type: 'radial', stops: two, center: { x: 120, y: 50 } },
+      // Feil type er ugyldig, ikke «utelatt»: bare det som mangler, får en standardverdi.
+      { type: 'linear', stops: two, angle: null },
+      { type: 'linear', stops: two, angle: '90' },
+      { type: 'linear', stops: two, midpoints: null },
+      { type: 'linear', stops: two, midpoints: [null] },
+      { type: 'linear', stops: two, aspectRatio: '1' },
+      { type: 'radial', stops: two, center: 'ugyldig' },
+      { type: 'radial', stops: two, center: null },
+      { type: 'radial', stops: two, center: [50, 50] },
+      { type: 'radial', stops: two, center: { x: null, y: 50 } },
+      { type: 'radial', stops: two, center: { x: 50, y: '50' } },
+      { type: 'linear', stops: [{ color: '#000', start: null }, { color: '#fff' }] },
+      { type: 'linear', stops: [{ color: '#000', position: '10' }, { color: '#fff' }] },
+      // Et punkt og et intervall som sier noe annet.
+      { type: 'linear', stops: [{ color: '#000', position: 10, start: 5 }, { color: '#fff' }] },
+      { type: 'linear', stops: [{ color: '#000', position: 10, end: 20 }, { color: '#fff' }] },
     ]
     for (const input of refused) expect(normalizeGradient(input).ok, JSON.stringify(input)).toBe(false)
+  })
+
+  it('takes a default only for what is left out, and accepts a point that agrees with itself', () => {
+    const two = [{ color: '#000' }, { color: '#fff' }]
+    expect(normalizeGradient({ type: 'linear', stops: two })).toMatchObject({ ok: true, value: { angle: 180 } })
+    expect(normalizeGradient({ type: 'radial', stops: two, center: {} })).toMatchObject({
+      ok: true,
+      value: { center: { x: 50, y: 50 } },
+    })
+    expect(normalizeGradient({ type: 'radial', stops: two, center: { y: 20 } })).toMatchObject({
+      ok: true,
+      value: { center: { x: 50, y: 20 } },
+    })
+    expect(normalizeGradient({ type: 'linear', stops: two, aspectRatio: null })).toMatchObject({
+      ok: true,
+      value: { aspectRatio: null },
+    })
+    const point = normalizeGradient({
+      type: 'linear',
+      stops: [{ color: '#000', position: 10, start: 10, end: 10 }, { color: '#fff' }],
+    })
+    expect(point.ok).toBe(true)
   })
 
   it('always gives a valid gradient, and normalising it again changes nothing', () => {
@@ -213,13 +251,24 @@ describe('gradientColorAt', () => {
     expect(gradientColorAt(g, 50.001).r).toBe(255)
   })
 
-  it('uses the CSS formula for a midpoint, and its inverse undoes it', () => {
-    for (const midpoint of [3, 20, 50, 80, 97]) {
-      for (let t = 0; t <= 1; t += 0.05) {
+  it('follows one smooth, rising curve whose inverse undoes it, and is a straight line at 50', () => {
+    for (const midpoint of [0.01, 3, 20, 50, 80, 97, 99.99]) {
+      let previous = -1
+      for (let t = 0; t <= 1.000001; t += 0.05) {
         const weight = transitionWeight(t, midpoint)
-        const h = midpoint / 100
-        expect(weight).toBeCloseTo(h === 0.5 ? t : t ** (Math.log(0.5) / Math.log(h)), 12)
+        expect(weight).toBeGreaterThan(previous)
+        previous = weight
+        if (midpoint === 50) expect(weight).toBeCloseTo(t, 12)
         expect(transitionPositionForWeight(weight, midpoint)).toBeCloseTo(t, 9)
+      }
+      expect(transitionWeight(midpoint / 100, midpoint)).toBeCloseTo(0.5, 12)
+    }
+  })
+
+  it('reads the same backwards with the midpoint mirrored', () => {
+    for (const midpoint of [1, 10, 33.33, 50, 72.5, 99]) {
+      for (let t = 0; t <= 1; t += 0.01) {
+        expect(1 - transitionWeight(1 - t, midpoint)).toBeCloseTo(transitionWeight(t, 100 - midpoint), 12)
       }
     }
   })
@@ -239,25 +288,28 @@ describe('reverseGradient', () => {
         if (k > 0) expect(reversed.stops[n - 1 - k].end).toBeCloseTo(100 - stop.start, 9)
         if (k < n - 1) expect(reversed.stops[n - 1 - k].start).toBeCloseTo(100 - stop.end, 9)
       })
-      // 50:50-punktet i hver overgang havner speilet.
-      g.midpoints.forEach((midpoint, k) => {
-        const width = g.stops[k + 1].start - g.stops[k].end
-        if (width === 0) return
-        const at = g.stops[k].end + (width * midpoint) / 100
-        expect(sameRgb(gradientColorAt(g, at), gradientColorAt(reversed, 100 - at), 1e-6)).toBe(true)
-      })
     }
   })
 
-  it('is an exact mirror image when the transitions mix evenly', () => {
+  it('mirrors the whole colour course, also with shifted midpoints', () => {
     const random = makeRandom(12)
     for (let i = 0; i < 100; i++) {
       const g = randomGradient(random)
-      const even = { ...g, midpoints: g.midpoints.map(() => DEFAULT_TRANSITION_MIDPOINT) }
-      const reversed = reverseGradient(even)
-      for (let p = 0.5; p < 100; p += 1) {
-        expect(sameRgb(gradientColorAt(even, p), gradientColorAt(reversed, 100 - p), 1e-6)).toBe(true)
+      const reversed = reverseGradient(g)
+      for (let p = 0.25; p < 100; p += 0.5) {
+        // I selve kanten av et intervall bestemmer bare hvilken side som teller.
+        if (g.stops.some((stop) => Math.abs(stop.start - p) < 1e-9 || Math.abs(stop.end - p) < 1e-9)) continue
+        expect(sameRgb(gradientColorAt(g, p), gradientColorAt(reversed, 100 - p), 1e-6)).toBe(true)
       }
+    }
+  })
+
+  it('draws black→white with midpoint 10 and its reverse as mirror images', () => {
+    const g = gradient({ stops: [{ color: '#000000' }, { color: '#ffffff' }], midpoints: [10] })
+    const reversed = reverseGradient(g)
+    expect(reversed.midpoints).toEqual([90])
+    for (const p of [5, 10, 25, 50, 75, 90, 95]) {
+      expect(gradientColorAt(reversed, 100 - p).r).toBeCloseTo(gradientColorAt(g, p).r, 9)
     }
   })
 })
@@ -278,6 +330,28 @@ describe('distributeGradientStops', () => {
     expect(even.stops.map((stop) => +(stop.end - stop.start).toFixed(2))).toEqual([10, 10, 5, 1])
     const gaps = even.stops.slice(1).map((stop, i) => stop.start - even.stops[i].end)
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(0.02)
+  })
+
+  it('keeps decimal intervals that fill the axis, even where floating-point sums overshoot', () => {
+    // 2,09 + 32,14 + 65,77 er 100,00000000000001 i flyttall.
+    const three = gradient({
+      stops: [
+        { color: '#000', start: 0, end: 2.09 },
+        { color: '#888', start: 2.09, end: 34.23 },
+        { color: '#fff', start: 34.23, end: 100 },
+      ],
+    })
+    const even = distributeGradientStops(three)
+    expect(even.stops).toEqual(three.stops)
+    expect(gradientRefusal(even)).toBeNull()
+    const random = makeRandom(21)
+    for (let i = 0; i < 200; i++) {
+      const cuts = [0, ...Array.from({ length: 4 }, () => Math.round(random() * 10000) / 100).sort((a, b) => a - b), 100]
+      const touching = gradient({
+        stops: cuts.slice(0, -1).map((start, k) => ({ color: '#123456', start, end: cuts[k + 1] })),
+      })
+      expect(distributeGradientStops(touching).stops).toEqual(touching.stops)
+    }
   })
 
   it('keeps intervals that fill the axis exactly, as sharp transitions', () => {

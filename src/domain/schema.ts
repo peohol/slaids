@@ -82,14 +82,30 @@ const richMarkSchema = z.object({
   attrs: z.record(z.string(), z.unknown()).optional(),
 })
 
+/**
+ * Fargen en overskrift (en pille) har valgt: en farge som før, eller – først
+ * når gradientene er slått på overalt – en gradient. Attributtene er ellers
+ * løse, så denne ene regelen er det som holder gradienter ute av lagrede
+ * dokumenter, utklipp og importer til da.
+ */
+const headingColorSchema = z.union(
+  GRADIENT_FILLS_ENABLED ? [z.null(), z.string(), gradientSchema] : [z.null(), z.string()],
+)
+
 export const richNodeSchema: z.ZodType<RichNode> = z.lazy(() =>
-  z.object({
-    type: z.string(),
-    attrs: z.record(z.string(), z.unknown()).optional(),
-    content: z.array(richNodeSchema).optional(),
-    marks: z.array(richMarkSchema).optional(),
-    text: z.string().optional(),
-  }),
+  z
+    .object({
+      type: z.string(),
+      attrs: z.record(z.string(), z.unknown()).optional(),
+      content: z.array(richNodeSchema).optional(),
+      marks: z.array(richMarkSchema).optional(),
+      text: z.string().optional(),
+    })
+    .superRefine((node, context) => {
+      if (node.type !== 'heading' || node.attrs?.color === undefined) return
+      if (!headingColorSchema.safeParse(node.attrs.color).success)
+        context.addIssue({ code: 'custom', message: 'Overskriftsfargen må være en farge.', path: ['attrs', 'color'] })
+    }),
 )
 
 export const richDocSchema = z.object({

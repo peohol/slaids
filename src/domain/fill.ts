@@ -111,10 +111,18 @@ export function fillAttribute(fill: Fill): string {
   return isGradientFill(fill) ? JSON.stringify(fill) : fill
 }
 
-/** Det omvendte av `fillAttribute`. Ugyldig JSON eller en ugyldig gradient er «ikke valgt». */
-export function parseFillAttribute(value: string | null): Fill | null {
+/**
+ * Det omvendte av `fillAttribute`. Ugyldig JSON eller en ugyldig gradient er
+ * «ikke valgt», og det er en gradient også før gradientene er slått på – så
+ * innlimt HTML ikke kan bære en gradient inn i et dokument.
+ */
+export function parseFillAttribute(
+  value: string | null,
+  { allowGradients = GRADIENT_FILLS_ENABLED }: NormalizeFillOptions = {},
+): Fill | null {
   if (!value) return null
   if (!value.startsWith('{')) return value
+  if (!allowGradients) return null
   try {
     return parseFill(JSON.parse(value))
   } catch {
@@ -215,41 +223,7 @@ function rgbaOf(hex: string, opacity: number): string {
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${fmt(opacity)})`
 }
 
-/**
- * Fargestoppene som CSS: intervaller med to posisjoner, og et
- * interpolasjonsmidtpunkt bare der overgangen har bredde og midtpunktet ikke
- * er jevn blanding. Hex-farger blandes i sRGB i CSS, som i resten av modellen.
- */
-function cssStops(gradient: Gradient, opacity: number): string {
-  const parts: string[] = []
-  gradient.stops.forEach((stop, i) => {
-    const color = rgbaOf(stop.color, opacity)
-    parts.push(
-      stop.start === stop.end ? `${color} ${fmt(stop.start)}%` : `${color} ${fmt(stop.start)}% ${fmt(stop.end)}%`,
-    )
-    if (i < gradient.stops.length - 1) {
-      const width = transitionWidth(gradient, i)
-      const midpoint = gradient.midpoints[i]
-      if (width > 0 && midpoint !== DEFAULT_TRANSITION_MIDPOINT) {
-        parts.push(`${fmt(stop.end + (width * midpoint) / 100)}%`)
-      }
-    }
-  })
-  return parts.join(', ')
-}
-
-/**
- * Objektets egne proporsjoner: en ekte CSS-gradient. Den trenger ikke vite hvor
- * stort objektet er – CSS legger gradientlinjen og ellipsen på boksen selv.
- */
-function cssGradient(gradient: Gradient, opacity: number): string {
-  const stops = cssStops(gradient, opacity)
-  if (gradient.type === 'linear') return `linear-gradient(${fmt(gradient.angle)}deg, ${stops})`
-  const extent = fmt(radialExtent(gradient.center) * 100)
-  return `radial-gradient(${extent}% ${extent}% at ${fmt(gradient.center.x)}% ${fmt(gradient.center.y)}%, ${stops})`
-}
-
-/** Hvor mange like steg i farge og i posisjon et midtpunkt tegnes med der det må skrives ut. */
+/** Hvor mange like steg i farge og i posisjon et forskjøvet midtpunkt tegnes med. */
 const MIDPOINT_STEPS = 24
 
 /**
@@ -266,18 +240,25 @@ function midpointSteps(midpoint: number): number[] {
   return [...steps].sort((a, b) => a - b)
 }
 
+/** Ett tegnet fargestopp: en farge fra `start` til `end` (like for et punkt), i prosent av aksen. */
+interface DrawnStop {
+  color: string
+  start: number
+  end: number
+}
+
 /**
- * Stoppene som SVG, for gradientflater med egne proporsjoner. SVG kjenner ikke
- * interpolasjonsmidtpunkter, så en overgang med forskjøvet midtpunkt skrives
- * som en rekke mellomstopp langs den samme kurven CSS bruker, med like store
- * fargesteg. Fargene er de samme som `gradientColorAt` gir.
+ * Stoppene slik både CSS og SVG tegner dem: hver farges intervall, og der en
+ * overgang har et forskjøvet midtpunkt, mellomstopp langs overgangskurven
+ * (`transitionWeight`). Verken CSS eller SVG kan tegne den kurven selv – CSS'
+ * interpolasjonsmidtpunkt er en annen kurve, og SVG har ingen – så den skrives
+ * ut her, ett sted, og blir lik i begge. Mellom to stopp blandes i sRGB, som i
+ * resten av modellen.
  */
-function svgStops(gradient: Gradient): string {
-  const stop = (offset: number, color: string) => `<stop offset="${fmt(offset / 100)}" stop-color="${color}"/>`
-  const parts: string[] = []
+function drawnStops(gradient: Gradient): DrawnStop[] {
+  const drawn: DrawnStop[] = []
   gradient.stops.forEach((current, i) => {
-    parts.push(stop(current.start, current.color))
-    if (current.end !== current.start) parts.push(stop(current.end, current.color))
+    drawn.push({ color: current.color, start: current.start, end: current.end })
     if (i === gradient.stops.length - 1) return
     const width = transitionWidth(gradient, i)
     const midpoint = gradient.midpoints[i]
@@ -285,10 +266,40 @@ function svgStops(gradient: Gradient): string {
     const from = hexToRgb(current.color) as Rgb
     const to = hexToRgb(gradient.stops[i + 1].color) as Rgb
     for (const t of midpointSteps(midpoint)) {
-      parts.push(stop(current.end + t * width, rgbToHex(mixRgb(from, to, transitionWeight(t, midpoint)))))
+      const position = current.end + t * width
+      drawn.push({ color: rgbToHex(mixRgb(from, to, transitionWeight(t, midpoint))), start: position, end: position })
     }
   })
-  return parts.join('')
+  return drawn
+}
+
+/** Fargestoppene som CSS: et intervall med to posisjoner, et punkt med én. */
+function cssStops(gradient: Gradient, opacity: number): string {
+  return drawnStops(gradient)
+    .map(({ color, start, end }) => {
+      const paint = rgbaOf(color, opacity)
+      return start === end ? `${paint} ${fmt(start)}%` : `${paint} ${fmt(start)}% ${fmt(end)}%`
+    })
+    .join(', ')
+}
+
+/**
+ * Objektets egne proporsjoner: en ekte CSS-gradient. Den trenger ikke vite hvor
+ * stort objektet er – CSS legger gradientlinjen og ellipsen på boksen selv.
+ */
+function cssGradient(gradient: Gradient, opacity: number): string {
+  const stops = cssStops(gradient, opacity)
+  if (gradient.type === 'linear') return `linear-gradient(${fmt(gradient.angle)}deg, ${stops})`
+  const extent = fmt(radialExtent(gradient.center) * 100)
+  return `radial-gradient(${extent}% ${extent}% at ${fmt(gradient.center.x)}% ${fmt(gradient.center.y)}%, ${stops})`
+}
+
+/** Stoppene som SVG, for gradientflater med egne proporsjoner: de samme som i CSS. */
+function svgStops(gradient: Gradient): string {
+  const stop = (offset: number, color: string) => `<stop offset="${fmt(offset / 100)}" stop-color="${color}"/>`
+  return drawnStops(gradient)
+    .map(({ color, start, end }) => (start === end ? stop(start, color) : stop(start, color) + stop(end, color)))
+    .join('')
 }
 
 /** Den lengste siden i SVG-flatens koordinatsystem; bare presisjon, ikke størrelse. */

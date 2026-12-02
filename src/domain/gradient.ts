@@ -20,8 +20,9 @@
  *    men følger av intervallene, så de kan ikke motsi dem. Bredde 0 er en skarp
  *    fargegrense.
  *  - **Overgangens midtpunkt** (`midpoints[i]`) er hvor i overgangen fargene er
- *    blandet 50:50, i prosent av overgangen. 50 er jevn blanding; samme
- *    formel som CSS bruker for et interpolasjonsmidtpunkt.
+ *    blandet 50:50, i prosent av overgangen. 50 er jevn blanding. Kurven er
+ *    symmetrisk under speiling, så en reversert gradient er nøyaktig det
+ *    speilvendte fargeforløpet (se `transitionWeight`).
  *  - **Fargene blandes i sRGB**, både når gradienten tegnes og når kontrasten
  *    regnes ut, så de to bygger på samme forutsetning.
  */
@@ -51,6 +52,8 @@ const POSITION_DECIMALS = 2
 const ASPECT_DECIMALS = 4
 /** Det minste et midtpunkt kan ligge fra kanten av overgangen etter avrunding. */
 const MIDPOINT_MARGIN = 10 ** -POSITION_DECIMALS
+/** Hvor mange hele enheter én prosent er ved den lagrede presisjonen. */
+const POSITION_UNIT = 10 ** POSITION_DECIMALS
 
 /** Én farge og intervallet der den er ensfarget, i prosent av aksen. */
 export interface GradientStop {
@@ -226,6 +229,10 @@ function placeStops(stops: GradientInput['stops']): Array<{ start: number; end: 
 /**
  * En løs definisjon som den ene normaliserte formen, eller hvorfor den ikke kan
  * bli det. Ugyldige verdier avvises; de rettes aldri stilltiende til noe annet.
+ * Bare et felt som er utelatt, får standardverdien – `null` eller en verdi av
+ * feil type er ugyldig (unntatt `aspectRatio: null`, som betyr objektets
+ * proporsjoner). Felt som ikke gjelder typen (sentrum for en lineær, vinkel for
+ * en radiær), leses ikke.
  */
 export function normalizeGradient(input: unknown): GradientResult {
   const refuse = (message: string): GradientResult => ({ ok: false, message })
@@ -246,6 +253,12 @@ export function normalizeGradient(input: unknown): GradientResult {
       if (stop[key] !== undefined && !inPercent(stop[key]))
         return refuse('Fargeintervallene må ligge mellom 0 og 100 %.')
     }
+    if (
+      stop.position !== undefined &&
+      ((stop.start !== undefined && stop.start !== stop.position) ||
+        (stop.end !== undefined && stop.end !== stop.position))
+    )
+      return refuse('En farge med «position» er et punkt; «start» og «end» kan da ikke si noe annet.')
     colors.push(color)
   }
   const placed = placeStops(raw.stops)
@@ -267,7 +280,7 @@ export function normalizeGradient(input: unknown): GradientResult {
     return refuse('Oppgi ett overgangsmidtpunkt per fargepar, eller ingen.')
   const midpoints: number[] = []
   for (let i = 0; i < stops.length - 1; i++) {
-    const given = raw.midpoints?.[i] ?? DEFAULT_TRANSITION_MIDPOINT
+    const given = raw.midpoints === undefined ? DEFAULT_TRANSITION_MIDPOINT : raw.midpoints[i]
     if (!isFiniteNumber(given) || given <= 0 || given >= 100)
       return refuse('Et overgangsmidtpunkt må ligge mellom 0 og 100 %.')
     // Avrundingen skal ikke kunne gjøre et gyldig midtpunkt til et ugyldig.
@@ -286,13 +299,15 @@ export function normalizeGradient(input: unknown): GradientResult {
 
   const base = { stops, midpoints, aspectRatio }
   if (raw.type === 'linear') {
-    const angle = raw.angle ?? DEFAULT_GRADIENT_ANGLE
+    const angle = raw.angle === undefined ? DEFAULT_GRADIENT_ANGLE : raw.angle
     if (!isFiniteNumber(angle)) return refuse('Vinkelen må være et tall.')
     const normalized = roundPosition(((angle % 360) + 360) % 360)
     return { ok: true, value: { type: 'linear', angle: normalized === 360 ? 0 : normalized, ...base } }
   }
-  const x = raw.center?.x ?? DEFAULT_GRADIENT_CENTER.x
-  const y = raw.center?.y ?? DEFAULT_GRADIENT_CENTER.y
+  if (raw.center !== undefined && (typeof raw.center !== 'object' || raw.center === null || Array.isArray(raw.center)))
+    return refuse('Sentrum må være et objekt med x og y i prosent.')
+  const x = raw.center?.x === undefined ? DEFAULT_GRADIENT_CENTER.x : raw.center.x
+  const y = raw.center?.y === undefined ? DEFAULT_GRADIENT_CENTER.y : raw.center.y
   if (!inPercent(x) || !inPercent(y)) return refuse('Sentrum må ligge mellom 0 og 100 % i begge retninger.')
   return { ok: true, value: { type: 'radial', center: { x: roundPosition(x), y: roundPosition(y) }, ...base } }
 }
@@ -303,7 +318,9 @@ export function normalizeGradient(input: unknown): GradientResult {
 
 /**
  * Hele gradienten speilet langs aksen: fargene i motsatt rekkefølge, hvert
- * intervall speilet, og hvert midtpunkt speilet i sin overgang.
+ * intervall speilet, og hvert midtpunkt speilet i sin overgang. Fordi
+ * overgangskurven er symmetrisk under speiling, har den reverserte gradienten
+ * i hvert punkt `p` nøyaktig fargen originalen har i `100 − p`.
  */
 export function reverseGradient<G extends Gradient>(gradient: G): G {
   const stops = [...gradient.stops]
@@ -320,19 +337,22 @@ export function reverseGradient<G extends Gradient>(gradient: G): G {
  * jevn avstand.
  */
 export function distributeGradientStops<G extends Gradient>(gradient: G): G {
-  const widths = gradient.stops.map((stop) => stop.end - stop.start)
+  // Regnet i hele enheter av den lagrede presisjonen, så avrunding i flyttall
+  // aldri kan gjøre intervaller som akkurat fyller aksen, for brede.
+  const axis = 100 * POSITION_UNIT
+  const widths = gradient.stops.map((stop) => Math.round(stop.end * POSITION_UNIT) - Math.round(stop.start * POSITION_UNIT))
   const total = widths.reduce((sum, width) => sum + width, 0)
-  const keep = total <= 100
-  const gap = keep ? (100 - total) / (gradient.stops.length - 1) : 100 / (gradient.stops.length - 1)
+  const keep = total <= axis
+  const room = keep ? axis - total : axis
+  const transitions = gradient.stops.length - 1
   let cursor = 0
   const stops = gradient.stops.map((stop, i) => {
     const width = keep ? widths[i] : 0
-    const placed = { color: stop.color, start: roundPosition(cursor), end: roundPosition(cursor + width) }
-    cursor += width + gap
+    const placed = { color: stop.color, start: cursor / POSITION_UNIT, end: (cursor + width) / POSITION_UNIT }
+    // Overgangene deler resten; der den ikke går opp, får de én enhet i forskjell.
+    cursor += width + Math.round(((i + 1) * room) / transitions) - Math.round((i * room) / transitions)
     return placed
   })
-  stops[0].start = 0
-  stops[stops.length - 1].end = 100
   const midpoints = gradient.midpoints.map((midpoint, i) =>
     stops[i + 1].start - stops[i].end === 0 ? DEFAULT_TRANSITION_MIDPOINT : midpoint,
   )
@@ -355,24 +375,28 @@ function rgbOf(hex: string): Rgb {
 
 /**
  * Hvor langt mot neste farge en overgang har kommet, gitt hvor langt i den man
- * er (`t`, 0–1) og midtpunktet (0–100). Samme formel som CSS bruker for et
- * interpolasjonsmidtpunkt: `t^(ln 0,5 / ln h)`.
+ * er (`t`, 0–1) og midtpunktet (0–100, `h` som brøk):
+ *
+ *     w(t) = (1 − h)·t / ((1 − h)·t + h·(1 − t))
+ *
+ * Kurven går gjennom (0, 0), (h, ½) og (1, 1), er glatt og stigende, og er
+ * rett linje når h = ½. Den er valgt fordi den er symmetrisk under speiling:
+ * 1 − w(1 − t; h) = w(t; 1 − h). En overgang lest baklengs er altså den samme
+ * kurven med speilet midtpunkt, så «reverser» speiler hele fargeforløpet, ikke
+ * bare 50:50-punktet. (CSS' interpolasjonsmidtpunkt, `t^(ln ½ / ln h)`, har
+ * ikke den egenskapen; derfor skrives et forskjøvet midtpunkt som
+ * mellomstopp langs denne kurven, i CSS som i SVG – se `fill.ts`.)
  */
 export function transitionWeight(t: number, midpoint: number): number {
   if (t <= 0) return 0
   if (t >= 1) return 1
   const h = midpoint / 100
-  if (h === 0.5) return t
-  return t ** (Math.log(0.5) / Math.log(h))
+  return ((1 - h) * t) / ((1 - h) * t + h * (1 - t))
 }
 
-/** Den omvendte: hvor i overgangen blandingen har nådd vekten `weight`. */
+/** Den omvendte: hvor i overgangen blandingen har nådd vekten `weight` – den samme kurven med speilet midtpunkt. */
 export function transitionPositionForWeight(weight: number, midpoint: number): number {
-  if (weight <= 0) return 0
-  if (weight >= 1) return 1
-  const h = midpoint / 100
-  if (h === 0.5) return weight
-  return weight ** (Math.log(h) / Math.log(0.5))
+  return transitionWeight(weight, 100 - midpoint)
 }
 
 export function mixRgb(a: Rgb, b: Rgb, weight: number): Rgb {
