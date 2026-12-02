@@ -62,7 +62,9 @@ import {
 } from './repository'
 import {
   parseSavedGradient,
+  validateGradientChange,
   validateLibraryGradient,
+  type GradientChange,
   type LibraryGradient,
   type SavedGradient,
 } from '../domain/gradientLibrary'
@@ -94,6 +96,14 @@ const fromGradientRow = (row: SavedGradientRow): SavedGradient | null =>
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   })
+
+const GRADIENT_COLUMNS = 'id, name, gradient, created_at, updated_at'
+
+function readBackGradient(row: unknown): SavedGradient {
+  const saved = row ? fromGradientRow(row as SavedGradientRow) : null
+  if (!saved) throw new RepositoryError('Gradienten ble lagret, men kunne ikke leses tilbake.')
+  return saved
+}
 
 /** En rad i `slaids_theme_templates`, slik den hentes. */
 interface ThemeTemplateRow {
@@ -1393,7 +1403,7 @@ export class SupabaseSlaidsRepository
   async listGradients(): Promise<SavedGradient[]> {
     const { data, error } = await this.client
       .from(GRADIENTS_TABLE)
-      .select('id, name, gradient, created_at, updated_at')
+      .select(GRADIENT_COLUMNS)
       .eq('owner_id', await this.ownerId())
       .order('created_at')
     if (error) fail('Kunne ikke hente gradientene', error)
@@ -1403,31 +1413,51 @@ export class SupabaseSlaidsRepository
   }
 
   /**
-   * Én `upsert` på eierens egen rad. Radens eier står i raden og i regelen
-   * for innsetting og endring, så en annens gradient med samme id avvises av
-   * databasen i stedet for å bli overskrevet.
+   * En ny rad, og aldri en annens: en ren `insert`. En id som finnes fra før –
+   * også hos en annen eier, og også med servernøkkel uten radregler – er en
+   * kollisjon som avvises, ikke en rad som tas over (se `saveOwnedRow`).
    */
-  async saveGradient(input: LibraryGradient): Promise<SavedGradient> {
+  async createGradient(input: LibraryGradient): Promise<SavedGradient> {
     const valid = validateLibraryGradient(input)
     if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    const now = new Date().toISOString()
     const { data, error } = await this.client
       .from(GRADIENTS_TABLE)
-      .upsert(
-        {
-          id: valid.id,
-          owner_id: await this.ownerId(),
-          name: valid.name,
-          gradient: valid.gradient,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' },
-      )
-      .select('id, name, gradient, created_at, updated_at')
+      .insert({
+        id: valid.id,
+        owner_id: await this.ownerId(),
+        name: valid.name,
+        gradient: valid.gradient,
+        created_at: now,
+        updated_at: now,
+      })
+      .select(GRADIENT_COLUMNS)
       .single()
+    if (error?.code === UNIQUE_VIOLATION) {
+      throw new RepositoryConflictError(`Gradienten «${valid.id}» finnes fra før. Bruk en annen id.`, error)
+    }
     if (error) fail('Kunne ikke lagre gradienten', error)
-    const saved = fromGradientRow(data as SavedGradientRow)
-    if (!saved) throw new RepositoryError('Gradienten ble lagret, men kunne ikke leses tilbake.')
-    return saved
+    return readBackGradient(data)
+  }
+
+  /**
+   * En endring av eierens egen rad, avgrenset til eieren også når radreglene
+   * ikke gjelder, og bare av feltene som endres. Oppretter aldri: en slettet
+   * eller en annens gradient gir `RepositoryNotFoundError`.
+   */
+  async updateGradient(id: string, change: GradientChange): Promise<SavedGradient> {
+    const valid = validateGradientChange(change)
+    if (!valid) throw new RepositoryError('Endringen av gradienten er ugyldig og kan ikke lagres.')
+    const { data, error } = await this.client
+      .from(GRADIENTS_TABLE)
+      .update({ ...valid, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('owner_id', await this.ownerId())
+      .select(GRADIENT_COLUMNS)
+    if (error) fail('Kunne ikke lagre gradienten', error)
+    const [row] = (data ?? []) as unknown[]
+    if (!row) throw new RepositoryNotFoundError('Gradienten finnes ikke lenger i biblioteket.')
+    return readBackGradient(row)
   }
 
   async deleteGradient(id: string): Promise<void> {

@@ -8,7 +8,7 @@
  * angrer i dokumentet også her.
  */
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { sameFill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { GRADIENT_NAME_MAX, type SavedGradient } from '../../../domain/gradientLibrary'
@@ -28,6 +28,8 @@ export interface GradientDialogProps {
   onOpenChange: (open: boolean) => void
   value: Gradient
   onChange: (gradient: Gradient) => void
+  /** Utkastet under et drag, og `null` når det er over – også når dialogen lukkes midt i et. */
+  onPreview?: (gradient: Gradient | null) => void
   /** Bredde/høyde for det som fylles. */
   objectAspect: number
   /** Hva som fylles: «Bakgrunnen», «Kortet» … */
@@ -43,11 +45,18 @@ export function GradientDialog({
   onOpenChange,
   value,
   onChange,
+  onPreview,
   objectAspect,
   objectLabel,
   origin,
   onSaved,
 }: GradientDialogProps) {
+  // Et utkast overlever aldri dialogen: lukkes den midt i et drag, er det borte.
+  const previewRef = useRef(onPreview)
+  useEffect(() => {
+    previewRef.current = onPreview
+  })
+  useEffect(() => () => previewRef.current?.(null), [])
   const [naming, setNaming] = useState<string | null>(null)
   // Angre og gjør om i presentasjonen avbryter et drag i editoren.
   const historyRequests = useEditorStore((state) => state.historyRequests)
@@ -95,6 +104,7 @@ export function GradientDialog({
       <GradientEditor
         value={value}
         onChange={onChange}
+        onPreview={onPreview}
         objectAspect={objectAspect}
         objectLabel={objectLabel}
         interruptions={historyRequests}

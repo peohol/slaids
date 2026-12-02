@@ -2893,8 +2893,24 @@ tekstverktøylinjen (overskriftens aksent). Den har tre valg:
   ferdige endring i dialogen er ett angresteg i presentasjonen.
 
 Valget som vises, følger fyllet som er i bruk; et valg av fane som ikke er
-brukt ennå, gjelder til fyllet endres. Er gradientene ikke slått på, er
+brukt ennå, gjelder til fyllet endres – av et valg, et angre eller
+kontekstmenyen. Velgeren hører til ett mål (`target`: én inndelings bakgrunn,
+én korttittel, én overskrift i ett felt): for et annet mål begynner den på
+nytt, så verken fanen, en åpen editor eller hvilken gradient i biblioteket
+fyllet kom fra, følger med. «Lagre i «navn»» tilbys bare så lenge fyllet er et
+velgeren selv har sendt fra den gradienten. Er gradientene ikke slått på, er
 velgeren bare paletten, uendret.
+
+**Under et drag** i editoren vises utkastet på lerretet uten å lagres: et fyll
+i presentasjonen gjennom `showPreview` i editorlageret (scenen, miniatyrene og
+temaeditorens forhåndsvisning tegner det, alt som endrer, ser det lagrede), en
+overskrift som et dekor på overskriften i tekstfeltet. Escape, angre eller en
+lukket dialog tar utkastet bort. Editoren har proporsjonene til det som fylles,
+målt når den åpnes – også overskriften markøren står i.
+
+**En overskrift** får fargen gjennom tekstfeltet, men et fargevalg er ikke
+skriving: hvert valg og hver ferdige endring i editoren er sitt eget angresteg
+(`separateNextChange`), aldri slått sammen med teksten før eller etter.
 
 **Kontekstmenyene** har den samme paletten og, når gradientene er på,
 biblioteket som en rad fargeprøver etter fargene. En gradient redigeres i
@@ -2909,7 +2925,14 @@ panelet.
   (`GradientLibraryRepository`): i nettleseren i tabellen `gradients`
   (IndexedDB), med konto i `public.slaids_gradients` med samme tilgangsregel som
   temamalene – bare eieren, og bare en aktiv bruker, kan se, lagre, endre og
-  slette (RLS). I editoren: «Lagre i biblioteket …» i gradientdialogen, «Lagre
+  slette (RLS). Å lagre en ny er en ren innsetting (en id som finnes, også hos
+  en annen eier, avvises), å endre er en oppdatering av bare feltene som
+  endres, avgrenset til eieren også uten radregler (servernøkkel), og oppretter
+  aldri. I editoren (`state/gradientLibrary.ts`) hører listen til den
+  innloggede brukeren: den tømmes ved hvert brukerbytte, og svar som er på vei
+  for den forrige, kastes. Endringer av én gradient sendes én om gangen, i
+  rekkefølge, og en slettet gradient endres ikke mer, så et sent svar aldri
+  gjenoppretter eller overskriver noe. I editoren: «Lagre i biblioteket …» i gradientdialogen, «Lagre
   i «navn»» når en egen gradient er valgt og endret, og «Ordne …» for nytt navn
   og sletting. En ny gradient fra en eksisterende er å velge den, endre den og
   lagre den som ny.

@@ -11,7 +11,7 @@ import type { UserSettings } from '../domain/userSettings'
 import type { AutocorrectRule } from '../domain/autocorrect'
 import type { SharedPresentationSnapshot } from '../domain/sharing'
 import type { ThemeTemplate } from '../domain/themeTemplate'
-import type { LibraryGradient, SavedGradient } from '../domain/gradientLibrary'
+import type { GradientChange, LibraryGradient, SavedGradient } from '../domain/gradientLibrary'
 import type {
   AssetRef,
   Folder,
@@ -321,10 +321,15 @@ export interface GradientLibraryRepository {
   /** Brukerens egne gradienter, eldste først. En rad som ikke kan leses, hoppes over. */
   listGradients(): Promise<SavedGradient[]>
   /**
-   * Lagre en gradient: en ny når `id` ikke finnes, ellers erstattes navnet og
-   * definisjonen i brukerens egen. En annens gradient berøres ikke, og kallet feiler.
+   * Lagre en ny gradient. Finnes id-en fra før – hos brukeren selv eller en
+   * annen – endres ingenting, og kallet feiler (`RepositoryConflictError`).
    */
-  saveGradient(gradient: LibraryGradient): Promise<SavedGradient>
+  createGradient(gradient: LibraryGradient): Promise<SavedGradient>
+  /**
+   * Endre en egen gradient: bare feltene i `change`. Oppretter aldri: er den
+   * slettet, eller er den en annens, feiler kallet (`RepositoryNotFoundError`).
+   */
+  updateGradient(id: string, change: GradientChange): Promise<SavedGradient>
   /** Slett en egen gradient. En annens berøres ikke. */
   deleteGradient(id: string): Promise<void>
 }

@@ -150,12 +150,32 @@ export function parseFillAttribute(
   }
 }
 
-/** Om to fyll er det samme fyllet. */
+/**
+ * Om to fyll er det samme fyllet. Rekkefølgen på nøklene teller ikke: en
+ * gradient som har vært gjennom et lager (JSONB), kan komme tilbake med
+ * nøklene i en annen rekkefølge, og er like fullt den samme.
+ */
 export function sameFill(a: Fill | null, b: Fill | null): boolean {
   if (a === b) return true
   if (a === null || b === null) return false
   if (typeof a === 'string' || typeof b === 'string') return false
-  return JSON.stringify(a) === JSON.stringify(b)
+  return sameJson(a, b)
+}
+
+/** Lik som JSON: nøkkelrekkefølge teller ikke, og et felt som er `undefined`, er det samme som et som mangler. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) {
+    const other = b as unknown[]
+    return a.length === other.length && a.every((entry, index) => sameJson(entry, other[index]))
+  }
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = (record: Record<string, unknown>) => Object.keys(record).filter((key) => record[key] !== undefined)
+  const leftKeys = keys(left)
+  return leftKeys.length === keys(right).length && leftKeys.every((key) => sameJson(left[key], right[key]))
 }
 
 /* ------------------------------------------------------------------ *

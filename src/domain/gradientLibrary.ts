@@ -118,6 +118,31 @@ export function validateLibraryGradient(input: LibraryGradient): LibraryGradient
   return { id: input.id, name, gradient: gradient.value }
 }
 
+/** En endring av en egen gradient: bare feltene som er med, endres. */
+export interface GradientChange {
+  name?: string
+  gradient?: Gradient
+}
+
+/**
+ * En endring slik den lagres – bare feltene som er med, hver i sin ene form –
+ * eller `null` når den er tom eller et felt ikke holder.
+ */
+export function validateGradientChange(change: GradientChange): GradientChange | null {
+  const out: GradientChange = {}
+  if (change.name !== undefined) {
+    const name = normalizeGradientName(change.name)
+    if (!name) return null
+    out.name = name
+  }
+  if (change.gradient !== undefined) {
+    const gradient = normalizeGradient(change.gradient)
+    if (!gradient.ok) return null
+    out.gradient = gradient.value
+  }
+  return out.name === undefined && out.gradient === undefined ? null : out
+}
+
 /** Hvor langt den andre fargen i en ny gradient ligger fra den første, mot hvit eller svart. */
 const STARTING_SHADE = 0.35
 

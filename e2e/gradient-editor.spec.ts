@@ -1,5 +1,15 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { chooseFromToolbarMenu } from './helpers'
+import {
+  addContentToZone,
+  addPage,
+  backToLibrary,
+  caretInto,
+  chooseFromToolbarMenu,
+  createFromLibrary,
+  stage,
+  waitForSaved,
+  zoneRects,
+} from './helpers'
 
 /**
  * Gradienter i fargevelgeren (§ 14.1, etappe 2 og 3), prøvd i en ekte
@@ -397,14 +407,39 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('fill-picker')).toHaveCount(0)
   })
 
-  test('prøven lagrer for seg, så en vanlig fane aldri ser prøvens presentasjoner', { tag: '@pr' }, async ({ page, context }) => {
-    await newDeck(page)
-    await page.getByTestId('theme-done').click()
-    // En ny fane uten bryteren: appens vanlige bibliotek, uten prøvens presentasjon.
+  test('prøven lagrer for seg: et vanlig dekk er urørt, og prøvens dekk kan åpnes igjen', { tag: '@pr' }, async ({ page, context }) => {
+    // Et vanlig dekk først, i en vanlig fane.
     const ordinary = await context.newPage()
     await ordinary.goto('/')
-    await expect(ordinary.getByTestId('presentation-grid')).toBeVisible()
+    await createFromLibrary(ordinary, 'Vanlig')
+    await backToLibrary(ordinary)
+
+    // Prøven ser det ikke, og dens eget dekk får en gradient.
+    await page.goto('/?gradienter')
+    await expect(page.getByTestId('presentation-grid')).toBeVisible()
+    await expect(page.getByTestId('presentation-grid')).not.toContainText('Vanlig')
+    await page.getByTestId('new-presentation').click()
+    await page.getByTestId('presentation-title-input').fill('Gradienter')
+    await page.getByTestId('create-presentation').click()
+    await page.getByTestId('theme-front-background').click()
+    await page.locator('.popover').getByTestId('fill-mode-gradient').click()
+    await page.locator('.popover [data-gradient-id="builtin:hav"]').click()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('theme-done').click()
+    await waitForSaved(page)
+
+    // Den vanlige fanen: det vanlige dekket åpnes som før, prøvens finnes ikke.
+    await ordinary.reload()
     await expect(ordinary.getByTestId('presentation-grid')).not.toContainText('Gradienter')
+    await ordinary.getByTestId('presentation-card').filter({ hasText: 'Vanlig' }).click()
+    await expect(ordinary.getByTestId('stage-slide')).toBeVisible()
+
+    // Prøvens dekk åpnes igjen etter en omlasting, med gradienten.
+    await page.reload()
+    await expect(page.getByTestId('stage-slide')).toBeVisible()
+    await backToLibrary(page)
+    await expect(page.getByTestId('presentation-grid')).toContainText('Gradienter')
+    await expect(page.getByTestId('presentation-grid')).not.toContainText('Vanlig')
   })
 
   test.describe('på en telefon', () => {
@@ -495,5 +530,240 @@ test.describe('gradienteditoren', () => {
     await page.keyboard.press('Escape')
     await page.getByTestId('theme-done').click()
     await page.screenshot({ path: `${SCREENSHOTS}/editor-med-gradient.png` })
+  })
+})
+
+/* ------------------------------------------------------------------ *
+ * Der fargene faktisk velges
+ * ------------------------------------------------------------------ */
+
+/** Et nytt dekk med gradientene slått på, temaeditoren lukket. */
+async function trialDeck(page: Page, title: string): Promise<void> {
+  await page.goto('/?gradienter')
+  await createFromLibrary(page, title)
+  await expect(stage(page)).toBeVisible()
+}
+
+/** Filmstripens side nummer `index`, forsiden medregnet. */
+async function selectPage(page: Page, index: number): Promise<void> {
+  await page.getByTestId('filmstrip-item').nth(index).getByTestId('filmstrip-thumb').click()
+}
+
+const backgroundImage = (target: Locator) => () =>
+  target.evaluate((element) => getComputedStyle(element).backgroundImage)
+
+/** Fyllvelgeren i inspektørens del med denne overskriften. */
+const inspectorPicker = (page: Page, heading: string) =>
+  page.getByTestId('inspector').locator('section').filter({ hasText: heading }).getByTestId('fill-picker')
+
+/** Et drag som holdes: tar tak og flytter, uten å slippe. */
+async function holdDrag(page: Page, handle: Locator, dx: number): Promise<void> {
+  const from = await centreOf(handle)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 6; i++) await page.mouse.move(from.x + (dx * i) / 6, from.y)
+}
+
+test.describe('gradienter der fargene velges', () => {
+  test('inndelingene: valget, fanen og opphavet følger aldri med til en annen inndeling', { tag: '@pr' }, async ({ page }) => {
+    await trialDeck(page, 'Inndelinger')
+    await addPage(page, 'section')
+    await page.getByTestId('section-title-input').fill('Del to')
+    await page.getByTestId('create-section').click()
+    await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
+    const sectionIndex = 2
+    await selectPage(page, sectionIndex)
+    const picker = inspectorPicker(page, 'Bakgrunnsfarge')
+    const slide = stage(page).locator('.slide').first()
+
+    // En gradient fra biblioteket på inndelingen, lagret som egen.
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:hav"]').click()
+    await expect.poll(backgroundImage(slide)).toContain('linear-gradient')
+    await picker.getByTestId('fill-gradient-edit').click()
+    const dialog = page.getByTestId('gradient-dialog')
+    await dialog.getByTestId('gradient-save-new').click()
+    await dialog.getByTestId('gradient-save-name').fill('Min hav')
+    await dialog.getByTestId('gradient-save-submit').click()
+    await expect(dialog.getByTestId('gradient-save-new')).toBeVisible()
+    await dialog.getByTestId('gradient-dialog-done').click()
+
+    // Forsiden: en annen velger. Ensfarget, som den er, og ingen «Lagre i Min hav».
+    await selectPage(page, 0)
+    await expect(picker.getByTestId('fill-mode-solid')).toHaveAttribute('aria-pressed', 'true')
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:skog"]').click()
+    await picker.getByTestId('fill-gradient-edit').click()
+    await dialog.getByTestId('gradient-reverse').click()
+    await expect(dialog.getByTestId('gradient-save-new')).toBeVisible()
+    await expect(dialog.getByTestId('gradient-save-origin')).toHaveCount(0)
+    await dialog.getByTestId('gradient-dialog-done').click()
+    await expect(dialog).toHaveCount(0)
+
+    // En fane som bare er valgt, gjelder til fyllet endres – også av et angre.
+    await picker.getByTestId('fill-mode-solid').click()
+    await expect(picker.getByTestId('palette')).toBeVisible()
+    await undo(page)
+    await expect(picker.getByTestId('fill-mode-gradient')).toHaveAttribute('aria-pressed', 'true')
+    await expect(picker.locator('[data-gradient-id="builtin:skog"]')).toHaveAttribute('aria-pressed', 'true')
+
+    // Inndelingen har fortsatt sin egen.
+    await selectPage(page, sectionIndex)
+    await expect(picker.getByTestId('fill-mode-gradient')).toHaveAttribute('aria-pressed', 'true')
+    await expect(picker.getByRole('group', { name: 'Mine gradienter' }).getByRole('button')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  test('utkastet vises på sliden mens det dras, og lagres først når det slippes', { tag: '@pr' }, async ({ page }) => {
+    await trialDeck(page, 'Utkast')
+    await selectPage(page, 0)
+    const picker = inspectorPicker(page, 'Bakgrunnsfarge')
+    const slide = stage(page).locator('.slide').first()
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:skumring"]').click()
+    await picker.getByTestId('fill-gradient-edit').click()
+    const before = await backgroundImage(slide)()
+
+    await holdDrag(page, page.getByTestId('gradient-stop-1'), 120)
+    await expect.poll(backgroundImage(slide)).not.toBe(before)
+    const during = await backgroundImage(slide)()
+    // Escape legger utkastet bort: ingenting er lagret.
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect.poll(backgroundImage(slide)).toBe(before)
+
+    await holdDrag(page, page.getByTestId('gradient-stop-1'), 120)
+    await expect.poll(backgroundImage(slide)).toBe(during)
+    await page.mouse.up()
+    await expect.poll(backgroundImage(slide)).toBe(during)
+    // Ett angresteg for draget, og utkastet før det var aldri et.
+    await undo(page)
+    await expect.poll(backgroundImage(slide)).toBe(before)
+  })
+
+  test('en korttittel: Standard, gradient, angre og kontekstmenyen', { tag: '@pr' }, async ({ page }) => {
+    await trialDeck(page, 'Kort')
+    const [zone] = await zoneRects(page)
+    await addContentToZone(page, zone.id, 'titled-card')
+    await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()
+    const header = stage(page).locator('.card-header')
+    const picker = inspectorPicker(page, 'Tittelfarge')
+
+    await expect(picker.getByTestId('fill-mode-standard')).toHaveAttribute('aria-pressed', 'true')
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:hav"]').click()
+    await expect.poll(backgroundImage(header)).toContain('linear-gradient')
+    await expect(picker.getByTestId('fill-mode-gradient')).toHaveAttribute('aria-pressed', 'true')
+
+    // Angre: tilbake til Standard, og fanen følger med.
+    await undo(page)
+    await expect.poll(backgroundImage(header)).toBe('none')
+    await expect(picker.getByTestId('fill-mode-standard')).toHaveAttribute('aria-pressed', 'true')
+
+    // Kontekstmenyen har gradientene på en egen rad.
+    await header.click({ button: 'right' })
+    await page.getByTestId('menu-card-color').click()
+    await page.getByTestId('menu-card-color-content').locator('[data-gradient-id="builtin:skog"]').click()
+    await expect.poll(backgroundImage(header)).toContain('linear-gradient')
+    await expect(picker.locator('[data-gradient-id="builtin:skog"]')).toHaveAttribute('aria-pressed', 'true')
+
+    // Standard igjen fra velgeren.
+    await picker.getByTestId('fill-mode-standard').click()
+    await expect.poll(backgroundImage(header)).toBe('none')
+  })
+
+  test('en bildetekst får gradient fra inspektøren', { tag: '@pr' }, async ({ page }) => {
+    await trialDeck(page, 'Bildetekst')
+    await page.getByTestId('empty-zone-image').click()
+    await page.getByTestId('image-input').setInputFiles({
+      name: 'bånd.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200"><rect width="800" height="200" fill="#4070d0"/></svg>',
+      ),
+    })
+    const picture = stage(page).locator('.image-panel')
+    await expect(stage(page).locator('img.image-panel__img')).toBeVisible()
+    await picture.click({ button: 'right' })
+    await page.getByTestId('menu-caption').click()
+    await page.getByTestId('menu-caption-bottom').click()
+    await expect(stage(page).locator('.image-caption .tiptap')).toBeFocused()
+    await page.keyboard.type('En bildetekst')
+    await expect(stage(page).locator('.image-caption')).toContainText('En bildetekst')
+    const caption = stage(page).locator('.image-caption')
+    const picker = inspectorPicker(page, 'Bakgrunnsfarge for bildeteksten')
+    await expect(picker.getByTestId('fill-mode-standard')).toHaveAttribute('aria-pressed', 'true')
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:sand"]').click()
+    await expect.poll(backgroundImage(caption)).toContain('gradient')
+    await picker.getByTestId('fill-mode-standard').click()
+    await expect.poll(backgroundImage(caption)).toBe('none')
+  })
+
+  test('en overskrift: hvert valg er ett angresteg, også rett etter skriving, og aldri på feil overskrift', { tag: '@pr' }, async ({ page }) => {
+    await trialDeck(page, 'Overskrifter')
+    const [zone] = await zoneRects(page)
+    await addContentToZone(page, zone.id, 'untitled-card')
+    const body = stage(page).locator('.subfield .tiptap').first()
+    await caretInto(body)
+    await page.keyboard.type('Første')
+    await page.getByTestId('format-heading').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Andre')
+    await page.getByTestId('format-heading').click()
+    const headings = stage(page).locator('.subfield h1')
+    await expect(headings).toHaveCount(2)
+    const second = headings.nth(1)
+
+    // To raske valg rett etter skriving: to angresteg, ingen slått sammen med teksten.
+    await page.getByTestId('heading-color').click()
+    const popover = page.locator('.popover')
+    await popover.getByTestId('fill-mode-gradient').click()
+    await popover.locator('[data-gradient-id="builtin:hav"]').click()
+    await expect(second).toHaveAttribute('data-color', /linear/)
+    const hav = await second.getAttribute('data-color')
+    await popover.locator('[data-gradient-id="builtin:skog"]').click()
+    await expect(second).not.toHaveAttribute('data-color', hav!)
+    const skog = await second.getAttribute('data-color')
+
+    // Editoren har overskriftens egne proporsjoner, og utkastet vises på den.
+    await popover.getByTestId('fill-gradient-edit').click()
+    const box = await second.boundingBox()
+    const aspect = await page
+      .getByTestId('gradient-preview')
+      .evaluate((element) => Number((element as HTMLElement).style.getPropertyValue('--gradient-aspect')))
+    expect(aspect).toBeCloseTo(box!.width / box!.height, 1)
+    const painted = backgroundImage(second)
+    const shownBefore = await painted()
+    await holdDrag(page, page.getByTestId('gradient-stop-0'), 100)
+    await expect.poll(painted).not.toBe(shownBefore)
+    await expect(second).toHaveAttribute('data-color', skog!)
+    await page.mouse.up()
+    await expect(second).not.toHaveAttribute('data-color', skog!)
+
+    // Angre i dialogen: draget, så Skog – og den første overskriften er aldri rørt.
+    await undo(page)
+    await expect(second).toHaveAttribute('data-color', skog!)
+    await expect(headings.first()).not.toHaveAttribute('data-color')
+    await page.getByTestId('gradient-dialog-done').click()
+    await page.keyboard.press('Escape')
+
+    // Skriving etter valget er sitt eget steg.
+    await caretInto(second)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' mer')
+    await expect(second).toHaveText('Andre mer')
+    await undo(page)
+    await expect(second).toHaveText('Andre')
+    await expect(second).toHaveAttribute('data-color', skog!)
+    await undo(page)
+    await expect(second).toHaveAttribute('data-color', hav!)
+    await undo(page)
+    await expect(second).not.toHaveAttribute('data-color')
+    await expect(second).toHaveText('Andre')
+    await expect(headings.first()).not.toHaveAttribute('data-color')
   })
 })

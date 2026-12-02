@@ -19,10 +19,10 @@ import { setSectionAccentColor, setSectionBackgroundColor } from '../../domain/c
 import { useEditorStore } from '../../state/store'
 import type { SectionSlide } from '../../domain/types'
 import { FillPicker, PILL_ASPECT } from '../components/fill/FillPicker'
+import { presentationFill } from '../components/fill/presentationFill'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 
 export function SectionInspector({ section }: { section: SectionSlide }) {
-  const run = useEditorStore((state) => state.run)
   const isFront = useEditorStore((state) => state.presentation?.slides[0]?.id === section.id)
 
   return (
@@ -40,14 +40,11 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
       <section className="inspector__section">
         <h2 className="inspector__heading">Aksentfarge</h2>
         <FillPicker
+          target={`accent:${section.id}`}
           objectLabel="Aksenten"
           objectAspect={() => PILL_ASPECT}
           value={section.accentColor}
-          onSelect={(color) =>
-            run('section-accent', (current) =>
-              setSectionAccentColor(current, section.id, color),
-            )
-          }
+          {...presentationFill('section-accent', (current, color) => setSectionAccentColor(current, section.id, color))}
         />
         <p className="hint">
           Fargen på pillene her, og standardfargen for overskrifter, kortheadere og
@@ -59,13 +56,12 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
       <section className="inspector__section">
         <h2 className="inspector__heading">Bakgrunnsfarge</h2>
         <FillPicker
+          target={`background:${section.id}`}
           objectLabel="Bakgrunnen"
           value={section.backgroundColor}
-          onSelect={(color) =>
-            run('section-background', (current) =>
-              setSectionBackgroundColor(current, section.id, color),
-            )
-          }
+          {...presentationFill('section-background', (current, color) =>
+            setSectionBackgroundColor(current, section.id, color),
+          )}
         />
         <p className="hint">
           Bakgrunnen på denne siden og på slidene fram til neste inndeling.

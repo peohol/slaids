@@ -1486,15 +1486,18 @@ describe('DexieSlaidsRepository – temamaler', () => {
 describe('gradientbiblioteket i nettleseren', () => {
   const gradient = BUILT_IN_GRADIENTS[0].gradient
 
-  it('lagrer, endrer, lister og sletter egne gradienter', async () => {
+  it('oppretter, endrer bare feltene som endres, lister og sletter', async () => {
     const repository = freshRepository()
-    const first = await repository.saveGradient({ id: 'g1', name: ' Havet mitt ', gradient })
+    const first = await repository.createGradient({ id: 'g1', name: ' Havet mitt ', gradient })
     expect(first).toMatchObject({ id: 'g1', name: 'Havet mitt', gradient })
-    await repository.saveGradient({ id: 'g2', name: 'Annen', gradient: BUILT_IN_GRADIENTS[1].gradient })
+    await repository.createGradient({ id: 'g2', name: 'Annen', gradient: BUILT_IN_GRADIENTS[1].gradient })
 
-    // Nytt navn og ny definisjon på den samme; når den ble laget, står.
-    const renamed = await repository.saveGradient({ id: 'g1', name: 'Fjorden', gradient: BUILT_IN_GRADIENTS[2].gradient })
-    expect(renamed.createdAt).toBe(first.createdAt)
+    // Nytt navn: definisjonen og når den ble laget, står.
+    const renamed = await repository.updateGradient('g1', { name: 'Fjorden' })
+    expect(renamed).toMatchObject({ name: 'Fjorden', gradient, createdAt: first.createdAt })
+    // Ny definisjon: navnet står.
+    const changed = await repository.updateGradient('g1', { gradient: BUILT_IN_GRADIENTS[2].gradient })
+    expect(changed).toMatchObject({ name: 'Fjorden', gradient: BUILT_IN_GRADIENTS[2].gradient })
     expect((await repository.listGradients()).map((entry) => [entry.id, entry.name])).toEqual([
       ['g1', 'Fjorden'],
       ['g2', 'Annen'],
@@ -1504,19 +1507,36 @@ describe('gradientbiblioteket i nettleseren', () => {
     expect((await repository.listGradients()).map((entry) => entry.id)).toEqual(['g2'])
   })
 
+  it('oppretter aldri over en som finnes, og endrer aldri en som er slettet', async () => {
+    const repository = freshRepository()
+    await repository.createGradient({ id: 'g1', name: 'Først', gradient })
+    await expect(repository.createGradient({ id: 'g1', name: 'Over', gradient })).rejects.toBeInstanceOf(
+      RepositoryConflictError,
+    )
+    expect((await repository.listGradients()).map((entry) => entry.name)).toEqual(['Først'])
+
+    await repository.deleteGradient('g1')
+    // En sen endring etter slettingen gjenoppretter den ikke.
+    await expect(repository.updateGradient('g1', { name: 'Igjen' })).rejects.toBeInstanceOf(RepositoryNotFoundError)
+    expect(await repository.listGradients()).toEqual([])
+  })
+
   it('avviser en gradient uten navn eller med en ugyldig definisjon', async () => {
     const repository = freshRepository()
-    await expect(repository.saveGradient({ id: 'g1', name: '  ', gradient })).rejects.toThrow(/ugyldig/)
+    await expect(repository.createGradient({ id: 'g1', name: '  ', gradient })).rejects.toThrow(/ugyldig/)
     await expect(
-      repository.saveGradient({ id: 'g1', name: 'Feil', gradient: { ...gradient, stops: [] } }),
+      repository.createGradient({ id: 'g1', name: 'Feil', gradient: { ...gradient, stops: [] } }),
     ).rejects.toThrow(/ugyldig/)
     expect(await repository.listGradients()).toEqual([])
+    await repository.createGradient({ id: 'g1', name: 'God', gradient })
+    await expect(repository.updateGradient('g1', {})).rejects.toThrow(/ugyldig/)
+    await expect(repository.updateGradient('g1', { name: ' ' })).rejects.toThrow(/ugyldig/)
   })
 
   it('hopper over en rad som ikke kan leses, og tar ikke resten med seg', async () => {
     const database = freshDatabase()
     const repository = new DexieSlaidsRepository(database)
-    await repository.saveGradient({ id: 'g1', name: 'God', gradient })
+    await repository.createGradient({ id: 'g1', name: 'God', gradient })
     await database.gradients.put({ id: 'g0', name: 'Ødelagt', gradient: { stops: 'nei' }, createdAt: '2000', updatedAt: '2000' })
     expect((await repository.listGradients()).map((entry) => entry.id)).toEqual(['g1'])
   })

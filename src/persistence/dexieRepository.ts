@@ -18,7 +18,9 @@ import { validateLayoutTemplate } from '../domain/schema'
 import { parseThemeTemplateContent, type ThemeTemplate } from '../domain/themeTemplate'
 import {
   parseSavedGradient,
+  validateGradientChange,
   validateLibraryGradient,
+  type GradientChange,
   type LibraryGradient,
   type SavedGradient,
 } from '../domain/gradientLibrary'
@@ -548,13 +550,31 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
     return records.map(parseSavedGradient).filter((entry): entry is SavedGradient => entry !== null)
   }
 
-  async saveGradient(input: LibraryGradient): Promise<SavedGradient> {
+  async createGradient(input: LibraryGradient): Promise<SavedGradient> {
     const valid = validateLibraryGradient(input)
     if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    const now = new Date().toISOString()
+    const saved: SavedGradient = { ...valid, createdAt: now, updatedAt: now }
+    try {
+      // `add`, ikke `put`: en id som finnes fra før, overskrives aldri.
+      await this.database.gradients.add(saved)
+    } catch (error) {
+      if ((error as { name?: string }).name === 'ConstraintError') {
+        throw new RepositoryConflictError(`Gradienten «${valid.id}» finnes fra før. Bruk en annen id.`, error)
+      }
+      throw error
+    }
+    return saved
+  }
+
+  async updateGradient(id: string, change: GradientChange): Promise<SavedGradient> {
+    const valid = validateGradientChange(change)
+    if (!valid) throw new RepositoryError('Endringen av gradienten er ugyldig og kan ikke lagres.')
     return this.database.transaction('rw', this.database.gradients, async () => {
-      const now = new Date().toISOString()
-      const existing = await this.database.gradients.get(valid.id)
-      const saved: SavedGradient = { ...valid, createdAt: existing?.createdAt ?? now, updatedAt: now }
+      const existing = await this.database.gradients.get(id)
+      const current = existing ? parseSavedGradient(existing) : null
+      if (!current) throw new RepositoryNotFoundError('Gradienten finnes ikke lenger i biblioteket.')
+      const saved: SavedGradient = { ...current, ...valid, updatedAt: new Date().toISOString() }
       await this.database.gradients.put(saved)
       return saved
     })

@@ -194,6 +194,17 @@ describe('reading and writing a fill', () => {
     expect(sameFill('#000000', null)).toBe(false)
   })
 
+  it('ignores key order, as a stored copy may come back with its keys reordered', () => {
+    const reordered = JSON.parse(
+      JSON.stringify(twoTone, Object.keys(twoTone).reverse().concat('color', 'start', 'end')),
+    ) as Gradient
+    const shuffled = Object.fromEntries(Object.entries(twoTone).reverse()) as unknown as Gradient
+    expect(Object.keys(shuffled)).not.toEqual(Object.keys(twoTone))
+    expect(sameFill(twoTone, shuffled)).toBe(true)
+    expect(sameFill(twoTone, reordered)).toBe(true)
+    expect(sameFill(twoTone, { ...shuffled, stops: [...twoTone.stops].reverse() })).toBe(false)
+  })
+
   it('normalises a colour as before, and lets a gradient in only when gradients are on', () => {
     expect(normalizeFill('#ABC')).toEqual({ ok: true, value: '#aabbcc' })
     expect(normalizeFill('blå', 'Ugyldig farge.')).toMatchObject({ ok: false, error: { message: 'Ugyldig farge.' } })

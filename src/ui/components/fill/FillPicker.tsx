@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { fillCss, gradientFillsEnabled, isGradientFill, type Fill } from '../../../domain/fill'
+import { fillCss, gradientFillsEnabled, isGradientFill, sameFill, type Fill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { BUILT_IN_GRADIENTS, startingGradient, type LibraryGradient } from '../../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../../state/gradientLibrary'
@@ -29,9 +29,17 @@ const MODE_LABELS: Record<FillMode, string> = {
 }
 
 export interface FillPickerProps {
+  /**
+   * Hva som fylles, som en nøkkel: «inndeling s1, bakgrunn». Velgeren begynner
+   * på nytt for et annet mål – valgt fane, åpen editor og hvilken gradient i
+   * biblioteket fyllet kom fra følger aldri med til et annet fyll.
+   */
+  target: string
   /** Fyllet som er i bruk – også det arvede, når «Standard» er valget. */
   value: Fill
   onSelect: (fill: Fill) => void
+  /** Utkastet mens en gradient dras i editoren, og `null` når det er over: vises, men lagres ikke. */
+  onPreview?: (fill: Fill | null) => void
   inherited?: InheritedColor
   /** Bredde/høyde for det som fylles, når editoren åpnes. Standard 16:9. */
   objectAspect?: () => number
@@ -43,22 +51,42 @@ export function FillPicker(props: FillPickerProps) {
   if (!gradientFillsEnabled()) {
     return <ColorSwatchGrid value={props.value} onSelect={props.onSelect} inherited={props.inherited} />
   }
-  return <FillModes {...props} />
+  return <FillModes key={props.target} {...props} />
 }
 
-function FillModes({ value, onSelect, inherited, objectAspect, objectLabel = 'Fyllet' }: FillPickerProps) {
-  const inForce: FillMode = inherited?.active ? 'standard' : isGradientFill(value) ? 'gradient' : 'solid'
-  // Et valg av fane som ikke er brukt ennå, gjelder til fyllet endres.
-  const [viewing, setViewing] = useState<{ mode: FillMode; from: FillMode } | null>(null)
-  const mode = viewing && viewing.from === inForce ? viewing.mode : inForce
+/** Hvor mange fyll velgeren husker at den selv har sendt, for å kjenne igjen et angre. */
+const SENT_MEMORY = 200
+
+function FillModes({ value, onSelect, onPreview, inherited, objectAspect, objectLabel = 'Fyllet' }: FillPickerProps) {
+  const own = inherited?.active ? null : value
+  const inForce: FillMode = own === null ? 'standard' : isGradientFill(own) ? 'gradient' : 'solid'
+  // Et valg av fane som ikke er brukt ennå, gjelder til fyllet endres – av
+  // hva som helst: et valg her, angre, kontekstmenyen. Også når det senere
+  // endres tilbake: fanen viser da det som gjelder.
+  const [viewing, setViewing] = useState<FillMode | null>(null)
+  const [seen, setSeen] = useState<Fill | null>(own)
+  if (!sameFill(seen, own)) {
+    setSeen(own)
+    setViewing(null)
+  }
+  const mode = viewing ?? inForce
   const [editing, setEditing] = useState(false)
   const [aspect, setAspect] = useState(16 / 9)
   const [managing, setManaging] = useState(false)
-  // Den egne gradienten fyllet sist ble valgt fra, så endringer kan lagres tilbake i den.
-  const [originId, setOriginId] = useState<string | null>(null)
+  /*
+   * Den egne gradienten fyllet ble valgt fra, så endringer kan lagres tilbake i
+   * den – men bare så lenge fyllet er et denne velgeren selv har sendt fra den
+   * (valget, eller en endring i editoren etterpå, også når den er angret til).
+   * Er fyllet byttet ut på en annen måte, er gradienten ikke lenger opphavet.
+   */
+  const [origin, setOrigin] = useState<{ id: string; sent: Fill[] } | null>(null)
   const saved = useGradientLibrary((state) => state.saved)
-  const origin = saved.find((entry) => entry.id === originId) ?? null
-  const own = inherited?.active ? null : value
+  const originEntry =
+    origin && origin.sent.some((fill) => sameFill(fill, own))
+      ? (saved.find((entry) => entry.id === origin.id) ?? null)
+      : null
+  const remember = (fill: Fill) =>
+    setOrigin((current) => current && { ...current, sent: [...current.sent.slice(1 - SENT_MEMORY), fill] })
 
   useEffect(() => ensureGradientLibrary(), [])
 
@@ -68,12 +96,12 @@ function FillModes({ value, onSelect, inherited, objectAspect, objectLabel = 'Fy
   }
 
   const choose = (entry: LibraryGradient) => {
-    setOriginId(entry.id)
+    setOrigin({ id: entry.id, sent: [entry.gradient] })
     onSelect(entry.gradient)
   }
 
   const startNew = () => {
-    setOriginId(null)
+    setOrigin(null)
     onSelect(startingGradient(value))
     openEditor()
   }
@@ -94,7 +122,7 @@ function FillModes({ value, onSelect, inherited, objectAspect, objectLabel = 'Fy
               if (entry === 'standard') {
                 setViewing(null)
                 if (!inherited?.active) inherited?.onSelect()
-              } else setViewing({ mode: entry, from: inForce })
+              } else setViewing(entry)
             }}
           >
             {MODE_LABELS[entry]}
@@ -163,11 +191,15 @@ function FillModes({ value, onSelect, inherited, objectAspect, objectLabel = 'Fy
             open
             onOpenChange={setEditing}
             value={own}
-            onChange={(gradient: Gradient) => onSelect(gradient)}
+            onChange={(gradient: Gradient) => {
+              remember(gradient)
+              onSelect(gradient)
+            }}
+            onPreview={onPreview}
             objectAspect={aspect}
             objectLabel={objectLabel}
-            origin={origin}
-            onSaved={(entry) => setOriginId(entry.id)}
+            origin={originEntry}
+            onSaved={(entry) => setOrigin({ id: entry.id, sent: [entry.gradient] })}
           />
         )}
         {managing && <GradientLibraryDialog open onOpenChange={setManaging} />}
@@ -176,8 +208,14 @@ function FillModes({ value, onSelect, inherited, objectAspect, objectLabel = 'Fy
   )
 }
 
-/** Omtrent proporsjonene til en overskriftspille, som aksenten fyller. */
+/** Omtrent proporsjonene til en overskriftspille, når den ikke kan måles. */
 export const PILL_ASPECT = 5
+
+/** Bredde/høyde for et element på skjermen, eller `fallback` når det ikke er der. */
+export function elementAspect(element: Element | null, fallback = 16 / 9): number {
+  const box = element?.getBoundingClientRect()
+  return box && box.width > 0 && box.height > 0 ? box.width / box.height : fallback
+}
 
 /**
  * Proporsjonene til det første elementet `selector` finner, målt når editoren
@@ -185,8 +223,5 @@ export const PILL_ASPECT = 5
  * objektet har de samme proporsjonene, også miniatyren.
  */
 export function measuredAspect(selector: string, fallback = 16 / 9): () => number {
-  return () => {
-    const box = document.querySelector(selector)?.getBoundingClientRect()
-    return box && box.width > 0 && box.height > 0 ? box.width / box.height : fallback
-  }
+  return () => elementAspect(document.querySelector(selector), fallback)
 }

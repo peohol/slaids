@@ -23,6 +23,7 @@ import { describeIncompleteConfig, readSupabaseConfigState } from '../supabase/c
 import { resetRepositoryCaches } from '../persistence/activeRepository'
 import { readUserAccess, type SlaidsRole } from '../persistence/slaidsUsers'
 import { resetAutocorrect } from './autocorrect'
+import { setGradientLibraryOwner } from './gradientLibrary'
 import { resetUserSettings } from './userSettings'
 import { clearAssetCache } from './assets'
 import { lastOpenPresentationKey, writePref } from './prefs'
@@ -122,6 +123,9 @@ export const useSessionStore = create<SessionState>((set, get) => {
     // "reopen what was last open" preference on every reload.
     if (previous !== null && previous !== userId) clearUserScopedState(previous)
     const changed = previous !== userId
+    // Det private biblioteket følger innloggingen selv, ikke brukerinnstillingene
+    // som lastes senere: det er tømt før noe for den nye brukeren vises.
+    setGradientLibraryOwner(userId)
     set({
       status: userId ? 'signed-in' : 'signed-out',
       userId,

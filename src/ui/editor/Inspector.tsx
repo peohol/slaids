@@ -35,6 +35,7 @@ import { INHERITS_FROM_SECTION, inheritedPill, standardLabel } from './colorInhe
 import { useEditorStore } from '../../state/store'
 import type { Axis, ContentSlide, ZoneContentKind } from '../../domain/types'
 import { FillPicker, measuredAspect } from '../components/fill/FillPicker'
+import { presentationFill } from '../components/fill/presentationFill'
 import { CopyTextButton } from '../components/CopyTextButton'
 import { MenuButton } from '../components/MenuButton'
 import { formatBytes, formatPixels } from '../format'
@@ -258,6 +259,7 @@ export function Inspector({
                 {coloured.kind === 'untitled-card' ? 'Kortfarge' : 'Tittelfarge'}
               </h3>
               <FillPicker
+                target={`card:${slide.id}:${selectedNodeId}`}
                 objectLabel={coloured.kind === 'untitled-card' ? 'Kortet' : 'Korttittelen'}
                 objectAspect={measuredAspect(
                   `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"]${coloured.kind === 'untitled-card' ? '' : ' .card-header'}`,
@@ -267,11 +269,9 @@ export function Inspector({
                     ? coloured.backgroundColor
                     : (coloured.headerColor ?? pillColor)
                 }
-                onSelect={(color) =>
-                  run('card-color', (current) =>
-                    setCardColor(current, { slideId: slide.id, nodeId: selectedNodeId, color }),
-                  )
-                }
+                {...presentationFill('card-color', (current, color) =>
+                  setCardColor(current, { slideId: slide.id, nodeId: selectedNodeId, color }),
+                )}
                 inherited={
                   coloured.kind === 'untitled-card'
                     ? undefined
@@ -415,21 +415,16 @@ export function Inspector({
                 <>
                   <h3 className="inspector__subheading">Bakgrunnsfarge for bildeteksten</h3>
                   <FillPicker
+                    target={`caption:${slide.id}:${selectedNodeId}`}
                     objectLabel="Bildeteksten"
                     objectAspect={measuredAspect(
                       `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"] .image-caption`,
                       4,
                     )}
                     value={panel.caption.color ?? captionInherits.color}
-                    onSelect={(color) =>
-                      run('caption-color', (current) =>
-                        setImageCaption(current, {
-                          slideId: slide.id,
-                          nodeId: selectedNodeId,
-                          color,
-                        }),
-                      )
-                    }
+                    {...presentationFill('caption-color', (current, color) =>
+                      setImageCaption(current, { slideId: slide.id, nodeId: selectedNodeId, color }),
+                    )}
                     inherited={{
                       color: captionInherits.color,
                       label: standardLabel(captionInherits.from),

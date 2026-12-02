@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { BUILT_IN_GRADIENTS, type LibraryGradient, type SavedGradient } from '../domain/gradientLibrary'
-import type { GradientLibraryRepository } from '../persistence/repository'
+import { BUILT_IN_GRADIENTS, type GradientChange, type LibraryGradient, type SavedGradient } from '../domain/gradientLibrary'
+import { RepositoryNotFoundError, type GradientLibraryRepository } from '../persistence/repository'
 import {
   deleteSavedGradient,
   ensureGradientLibrary,
   saveNewGradient,
+  setGradientLibraryOwner,
   updateSavedGradient,
   useGradientLibrary,
 } from './gradientLibrary'
@@ -12,19 +13,34 @@ import {
 const HAV = BUILT_IN_GRADIENTS[0].gradient
 const SKOG = BUILT_IN_GRADIENTS[2].gradient
 
+const row = (id: string, name: string, gradient = HAV): SavedGradient => ({
+  id,
+  name,
+  gradient,
+  createdAt: 'a',
+  updatedAt: 'a',
+})
+
 /** Et lager i minnet som teller kallene. */
 function memoryRepository(start: SavedGradient[] = []) {
-  const rows = new Map(start.map((row) => [row.id, row]))
+  const rows = new Map(start.map((entry) => [entry.id, entry]))
   const calls = { list: 0 }
   const repository: GradientLibraryRepository = {
     listGradients: async () => {
       calls.list += 1
       return [...rows.values()]
     },
-    saveGradient: async (entry: LibraryGradient) => {
+    createGradient: async (entry: LibraryGradient) => {
       const now = new Date().toISOString()
-      const saved = { ...entry, createdAt: rows.get(entry.id)?.createdAt ?? now, updatedAt: now }
+      const saved = { ...entry, createdAt: now, updatedAt: now }
       rows.set(entry.id, saved)
+      return saved
+    },
+    updateGradient: async (id: string, change: GradientChange) => {
+      const existing = rows.get(id)
+      if (!existing) throw new RepositoryNotFoundError('borte')
+      const saved = { ...existing, ...change, updatedAt: new Date().toISOString() }
+      rows.set(id, saved)
       return saved
     },
     deleteGradient: async (id) => {
@@ -34,15 +50,73 @@ function memoryRepository(start: SavedGradient[] = []) {
   return { repository, rows, calls }
 }
 
+interface Pending {
+  what: string
+  resolve: () => void
+  reject: (error: Error) => void
+}
+
+/**
+ * Et lager der hvert kall venter til testen slipper det, så svar kan komme
+ * sent og i en annen rekkefølge enn kallene. Under ligger lageret i minnet.
+ */
+function delayedRepository(start: SavedGradient[] = []) {
+  const memory = memoryRepository(start)
+  const pending: Pending[] = []
+  const sent: string[] = []
+  const hold =
+    <A extends unknown[], T>(what: (...args: A) => string, call: (...args: A) => Promise<T>, readNow = false) =>
+    (...args: A): Promise<T> => {
+      const label = what(...args)
+      sent.push(label)
+      // En lesing ser lageret slik det er når den kommer fram; en skriving
+      // virker først når svaret slippes.
+      const early = readNow ? call(...args) : null
+      return new Promise<T>((resolve, reject) => {
+        pending.push({
+          what: label,
+          resolve: () => void (early ?? call(...args)).then(resolve, reject),
+          reject,
+        })
+      })
+    }
+  const repository: GradientLibraryRepository = {
+    listGradients: hold(() => 'list', memory.repository.listGradients, true),
+    createGradient: hold((entry) => `create ${entry.name}`, memory.repository.createGradient),
+    updateGradient: hold(
+      (id, change) => `update ${id} ${change.name ?? ''}${change.gradient ? 'gradient' : ''}`.trim(),
+      memory.repository.updateGradient,
+    ),
+    deleteGradient: hold((id) => `delete ${id}`, memory.repository.deleteGradient),
+  }
+  /** Slipp svaret på det første ventende kallet som passer. */
+  const release = async (what: string, error?: Error) => {
+    const index = pending.findIndex((entry) => entry.what === what)
+    if (index < 0) throw new Error(`Ingen ventende «${what}». Venter: ${pending.map((entry) => entry.what).join(', ')}`)
+    const [entry] = pending.splice(index, 1)
+    if (error) entry.reject(error)
+    else entry.resolve()
+    await settled()
+  }
+  return { repository, rows: memory.rows, sent, release }
+}
+
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+/** Et løfte testen sjekker senere: et avslag før det er ikke «ubehandlet». */
+const later = <T,>(promise: Promise<T>): Promise<T> => {
+  promise.catch(() => undefined)
+  return promise
+}
+const names = () => useGradientLibrary.getState().saved.map((entry) => entry.name)
 
 beforeEach(() => {
-  useGradientLibrary.setState({ owner: null, status: 'idle', saved: [] })
+  setGradientLibraryOwner('nullstill')
+  setGradientLibraryOwner('a')
 })
 
 describe('gradientbiblioteket i editoren', () => {
   it('henter brukerens egne én gang', async () => {
-    const own: SavedGradient = { id: 'g1', name: 'Min', gradient: HAV, createdAt: 'a', updatedAt: 'a' }
+    const own = row('g1', 'Min')
     const { repository, calls } = memoryRepository([own])
     ensureGradientLibrary(repository)
     ensureGradientLibrary(repository)
@@ -64,7 +138,7 @@ describe('gradientbiblioteket i editoren', () => {
     expect(useGradientLibrary.getState().status).toBe('ready')
   })
 
-  it('lagrer, endrer navn og definisjon, og sletter', async () => {
+  it('lagrer, endrer bare feltet som endres, og sletter', async () => {
     const { repository, rows } = memoryRepository()
     const saved = await saveNewGradient('  Min   hav ', HAV, repository)
     expect(saved.name).toBe('Min hav')
@@ -72,7 +146,8 @@ describe('gradientbiblioteket i editoren', () => {
 
     const renamed = await updateSavedGradient(saved, { name: 'Dyphav' }, repository)
     expect(renamed).toMatchObject({ id: saved.id, name: 'Dyphav', gradient: HAV })
-    const changed = await updateSavedGradient(renamed, { gradient: SKOG }, repository)
+    // Et gammelt objekt som utgangspunkt endrer likevel bare definisjonen: navnet står.
+    const changed = await updateSavedGradient(saved, { gradient: SKOG }, repository)
     expect(changed).toMatchObject({ id: saved.id, name: 'Dyphav', gradient: SKOG })
     expect(useGradientLibrary.getState().saved).toEqual([changed])
 
@@ -85,5 +160,129 @@ describe('gradientbiblioteket i editoren', () => {
     const { repository, rows } = memoryRepository()
     await expect(saveNewGradient('   ', HAV, repository)).rejects.toThrow('Gradienten må ha et navn.')
     expect(rows.size).toBe(0)
+  })
+})
+
+describe('gradientbiblioteket og brukerbytte', () => {
+  it('tømmes ved bytte, og en sen liste for den forrige brukeren kastes', async () => {
+    const forA = delayedRepository([row('a1', 'As gradient')])
+    ensureGradientLibrary(forA.repository)
+    setGradientLibraryOwner('b')
+    expect(useGradientLibrary.getState()).toMatchObject({ owner: 'b', status: 'idle', saved: [] })
+
+    const forB = memoryRepository([row('b1', 'Bs gradient')])
+    ensureGradientLibrary(forB.repository)
+    await settled()
+    await forA.release('list')
+    expect(names()).toEqual(['Bs gradient'])
+  })
+
+  it('en sen lagring for den forrige brukeren havner ikke hos den neste', async () => {
+    const delayed = delayedRepository()
+    ensureGradientLibrary(memoryRepository().repository)
+    await settled()
+    const saving = later(saveNewGradient('Til A', HAV, delayed.repository))
+    setGradientLibraryOwner('b')
+    ensureGradientLibrary(memoryRepository().repository)
+    await settled()
+    await delayed.release('create Til A')
+    await expect(saving).rejects.toThrow('Brukeren er byttet')
+    expect(useGradientLibrary.getState().saved).toEqual([])
+  })
+
+  it('en endring som står i kø ved bytte, sendes aldri', async () => {
+    const delayed = delayedRepository([row('g1', 'Første')])
+    const entry = row('g1', 'Første')
+    const first = later(updateSavedGradient(entry, { name: 'Andre' }, delayed.repository))
+    const second = later(updateSavedGradient(entry, { name: 'Tredje' }, delayed.repository))
+    setGradientLibraryOwner('b')
+    await delayed.release('update g1 Andre')
+    await expect(first).rejects.toThrow('Brukeren er byttet')
+    await expect(second).rejects.toThrow('Brukeren er byttet')
+    expect(delayed.sent).toEqual(['update g1 Andre'])
+    expect(delayed.rows.get('g1')?.name).toBe('Andre')
+  })
+})
+
+describe('gradientbiblioteket og sene svar', () => {
+  it('en sen liste overskriver ikke det som er lagret og slettet i mellomtiden', async () => {
+    const delayed = delayedRepository([row('g1', 'Gammelt navn'), row('g2', 'Skal slettes')])
+    ensureGradientLibrary(delayed.repository)
+    // Listen er bedt om, men ikke kommet. I mellomtiden: nytt navn, ny og slettet.
+    const renaming = updateSavedGradient(row('g1', 'Gammelt navn'), { name: 'Nytt navn' }, delayed.repository)
+    const creating = saveNewGradient('Ny', SKOG, delayed.repository)
+    const deleting = deleteSavedGradient(row('g2', 'Skal slettes'), delayed.repository)
+    await delayed.release('update g1 Nytt navn')
+    await delayed.release('create Ny')
+    await delayed.release('delete g2')
+    await Promise.all([renaming, creating, deleting])
+    // Listen ble lest av lageret før endringene: den gamle tilstanden.
+    await delayed.release('list')
+    expect(names()).toEqual(['Nytt navn', 'Ny'])
+  })
+
+  it('en endring som svarer etter listen, gjelder over listen', async () => {
+    const delayed = delayedRepository([row('g1', 'Gammelt navn')])
+    ensureGradientLibrary(delayed.repository)
+    const renaming = updateSavedGradient(row('g1', 'Gammelt navn'), { name: 'Nytt navn' }, delayed.repository)
+    await delayed.release('list')
+    expect(names()).toEqual(['Gammelt navn'])
+    await delayed.release('update g1 Nytt navn')
+    await renaming
+    expect(names()).toEqual(['Nytt navn'])
+  })
+
+  it('to navneendringer sendes i rekkefølge, så den siste gjelder', async () => {
+    const delayed = delayedRepository([row('g1', 'Start')])
+    ensureGradientLibrary(memoryRepository([row('g1', 'Start')]).repository)
+    await settled()
+    const entry = row('g1', 'Start')
+    const first = updateSavedGradient(entry, { name: 'Første' }, delayed.repository)
+    const second = updateSavedGradient(entry, { name: 'Andre' }, delayed.repository)
+    await settled()
+    // Den andre er ikke sendt før den første har svart.
+    expect(delayed.sent).toEqual(['update g1 Første'])
+    await delayed.release('update g1 Første')
+    await delayed.release('update g1 Andre')
+    await Promise.all([first, second])
+    expect(delayed.rows.get('g1')?.name).toBe('Andre')
+    expect(names()).toEqual(['Andre'])
+  })
+
+  it('sletting rett etter en navneendring gjenoppretter ikke gradienten', async () => {
+    const delayed = delayedRepository([row('g1', 'Start')])
+    ensureGradientLibrary(memoryRepository([row('g1', 'Start')]).repository)
+    await settled()
+    const entry = row('g1', 'Start')
+    const renaming = updateSavedGradient(entry, { name: 'Nytt' }, delayed.repository)
+    const deleting = deleteSavedGradient(entry, delayed.repository)
+    const lateChange = later(updateSavedGradient(entry, { gradient: SKOG }, delayed.repository))
+    // Borte fra listen med en gang.
+    expect(names()).toEqual([])
+    await settled()
+    expect(delayed.sent).toEqual(['update g1 Nytt'])
+    await delayed.release('update g1 Nytt')
+    await renaming
+    expect(names()).toEqual([])
+    await delayed.release('delete g1')
+    await deleting
+    await expect(lateChange).rejects.toBeInstanceOf(RepositoryNotFoundError)
+    expect(delayed.sent).toEqual(['update g1 Nytt', 'delete g1'])
+    expect(delayed.rows.has('g1')).toBe(false)
+    expect(names()).toEqual([])
+  })
+
+  it('en sletting som feiler, gir gradienten tilbake', async () => {
+    const delayed = delayedRepository([row('g1', 'Start')])
+    ensureGradientLibrary(memoryRepository([row('g1', 'Start')]).repository)
+    await settled()
+    const deleting = later(deleteSavedGradient(row('g1', 'Start'), delayed.repository))
+    expect(names()).toEqual([])
+    await delayed.release('delete g1', new Error('nede'))
+    await expect(deleting).rejects.toThrow('nede')
+    expect(names()).toEqual(['Start'])
+    // Og den kan endres igjen.
+    await updateSavedGradient(row('g1', 'Start'), { name: 'Igjen' }, memoryRepository([row('g1', 'Start')]).repository)
+    expect(names()).toEqual(['Igjen'])
   })
 })
