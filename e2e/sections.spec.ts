@@ -229,6 +229,7 @@ test.describe('seksjonsfarger', () => {
     // En overskrift som *får* en egen farge slutter å følge seksjonen.
     await stage(page).locator('.rd-heading').first().click()
     await page.getByTestId('heading-color').click()
+    await page.locator('.popover').getByTestId('fill-mode-solid').click()
     await page.locator('.popover [data-color="#804d4d"]').click()
     await page.keyboard.press('Escape')
     await expect(headingPillColor(page)).resolves.toBe('rgb(128, 77, 77)')
@@ -242,7 +243,7 @@ test.describe('seksjonsfarger', () => {
     // …og «Standard» gir den tilbake til seksjonen.
     await stage(page).locator('.rd-heading').first().click()
     await page.getByTestId('heading-color').click()
-    await page.getByTestId('palette-inherited').click()
+    await page.locator('.popover').getByTestId('fill-mode-standard').click()
     await page.keyboard.press('Escape')
     await expect(headingPillColor(page)).resolves.toBe('rgb(77, 128, 102)')
 

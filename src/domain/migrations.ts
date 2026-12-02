@@ -735,6 +735,16 @@ const migrate20to21: MigrationFn = (data) => ({ ...data, schemaVersion: 21 })
 const migrate21to22: MigrationFn = (data) => ({ ...data, schemaVersion: 22 })
 
 /**
+ * v22 → v23: fargegradienter (§ 14.1, etappe 4).
+ *
+ * Ingen lagrede dekk endrer form – en hex-farge er fortsatt et gyldig fyll –
+ * men et fyll kan nå være en gradient. En eldre Slaids avviser et dekk med
+ * gradient på versjonsnummeret, med en melding som sier det, i stedet for å
+ * snuble i et fyll den ikke kjenner midt i valideringen.
+ */
+const migrate22to23: MigrationFn = (data) => ({ ...data, schemaVersion: 23 })
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -772,6 +782,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   19: migrate19to20,
   20: migrate20to21,
   21: migrate21to22,
+  22: migrate22to23,
 }
 
 /**

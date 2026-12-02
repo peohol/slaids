@@ -219,8 +219,10 @@ test.describe('colour of an accent', () => {
       await page.getByTestId('format-heading').click()
 
       await page.getByTestId('heading-color').click()
-      await expect(page.locator('.popover').getByTestId('palette-inherited')).toHaveText(`Standard (${from})`)
+      // Uten egen farge står velgeren på Standard, og sier hvor den kommer fra.
+      await expect(page.locator('.popover').getByTestId('fill-standard')).toHaveText(`Standard (${from})`)
       await expect(page.locator('.popover')).not.toContainText('forsiden')
+      await page.locator('.popover').getByTestId('fill-mode-solid').click()
       await page.locator('.popover [data-color="#804d4d"]').click()
       await page.keyboard.press('Escape')
       await expect(page.locator('.popover')).toHaveCount(0)

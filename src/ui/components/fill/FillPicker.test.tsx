@@ -1,7 +1,7 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { enableGradientFillsTrial, type Fill } from '../../../domain/fill'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Fill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { BUILT_IN_GRADIENTS, type SavedGradient } from '../../../domain/gradientLibrary'
 import type * as Library from '../../../state/gradientLibrary'
@@ -25,8 +25,6 @@ const mine = entry('mine', 'Mitt hav', hav)
 
 let host: HTMLDivElement | null = null
 let root: Root | null = null
-
-beforeAll(() => enableGradientFillsTrial())
 
 afterEach(() => {
   act(() => root?.unmount())

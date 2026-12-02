@@ -475,6 +475,14 @@ Like roller bør ha en gjenkjennelig visuell grammatikk, men det betyr ikke at a
 
 Typografi, kortform, spacing og hierarki bør være mer konsistente enn selve fargene.
 
+Gradienter følger de samme reglene. Hvert fargefelt tar en hex-farge eller en
+full gradientdefinisjon, og en gradient bør brukes nøkternt: på forsiden, en
+inndelingsbakgrunn eller én fremhevet flate – ikke på hvert kort – og med samme
+uttrykk gjennom hele dekket. `list_gradients` gir de innebygde og brukerens egne,
+i den formen fargefeltene tar. Tekstfargen over en gradient utledes av
+kontrasten over hele flaten, så fargene i en gradient bør være omtrent like lyse
+eller like mørke.
+
 ## 9. Kilder går gjennom referansesystemet
 
 Når en faktapåstand støttes av en ekstern kilde, registrer kilden i Slaids sitt innebygde referansesystem og la tekstblokken bruke en citation som peker på den. Slaids sine avledede referansesider genererer selve kildelisten – agenten skriver aldri et nummer eller en bibliografi for hånd.

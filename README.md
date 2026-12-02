@@ -682,7 +682,8 @@ museklikk eller databasetilgang:
 | `set_theme`, `set_presentation_title`                                  | typografien og navnet på hele dekket          |
 | `set_theme_logo`                                                       | logoen i temaet: fil, plassering og ønsket høyde, eller `null` for å fjerne den |
 | `list_theme_templates`, `apply_theme_template`                         | temamalene brukeren ser, og én brukt på et dekk i ett steg med logoen kopiert inn |
-| `add_section`, `set_section`, `set_section_colors`                     | seksjonene, og fargene delene av dekket arver |
+| `add_section`, `set_section`, `set_section_colors`                     | seksjonene, og fargene delene av dekket arver – hver farge en hex-farge eller en gradient |
+| `list_gradients`, `save_gradient`, `update_gradient`, `delete_gradient` | gradientbiblioteket: de innebygde og brukerens egne, i den formen fargefeltene tar |
 | `add_reference`, `update_reference`, `delete_reference`                | referansene citations peker på                |
 | `delete_unused_references`                                             | rydder bort referanser ingenting siterer      |
 | `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri         |

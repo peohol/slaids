@@ -473,9 +473,7 @@ function gradientOf(input: unknown): Gradient {
 /**
  * Testdekket med gradienter i hvert fyllfelt: begge typer, alle tre
  * proporsjonsvalg, intervaller, skarpe overganger og forskjøvne midtpunkter.
- * Settes rett i dokumentet, forbi skjemaet, fordi lagrede dokumenter ennå
- * ikke slipper gradienter inn (`gradientFillsEnabled`); rendringen skal
- * håndtere dem uansett.
+ * Settes rett i dokumentet, i den lagrede formen.
  */
 function withGradients(presentation: Presentation): Presentation {
   const backgrounds = [

@@ -441,7 +441,16 @@ export function createDeck(
   input: CreatePresentationInput,
   options: StructuralOptions = {},
 ): Result<Presentation> {
-  const presentation = createPresentation(input)
+  // Forsidens farger er like strenge som når en inndeling får farger senere:
+  // én normalisert form, eller en forklaring.
+  const accent = input.accentColor === undefined ? ok(undefined) : normalizeFill(input.accentColor, 'Ugyldig farge.')
+  if (!accent.ok) return accent
+  const background =
+    input.backgroundColor === undefined
+      ? ok(undefined)
+      : normalizeFill(input.backgroundColor, 'Ugyldig bakgrunnsfarge.')
+  if (!background.ok) return background
+  const presentation = createPresentation({ ...input, accentColor: accent.value, backgroundColor: background.value })
   const front = presentation.slides[0]
   for (const [key, overflow] of sectionOverflow(front, fitContextFor(presentation, options.citationStyle), options)) {
     if (overflow <= FIT_TOLERANCE) continue

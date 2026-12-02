@@ -2482,7 +2482,14 @@ describe('seksjoner', () => {
       presentationId: deck.presentationId,
       slideId: deck.slides[0].slideId,
       accentColor: 'blå',
-    })).code).toBe('INVALID_ARGUMENT')
+    })).code).toBe('INVALID_INPUT')
+    // Det som alltid har virket, virker fortsatt: kort form, store bokstaver, mellomrom rundt.
+    const short = await ok<SectionView>(context, 'set_section_colors', {
+      presentationId: deck.presentationId,
+      slideId: deck.slides[0].slideId,
+      accentColor: ' #ABC ',
+    })
+    expect(short.accentColor).toBe('#aabbcc')
   })
 
   it('arver fargene fra forrige seksjon når en ny legges til', async () => {

@@ -16,6 +16,7 @@
 
 import { geometryForDeck } from '../../domain/logo'
 import { z } from 'zod'
+import { agentFillSchema } from '../fill'
 import {
   IMAGE_BRIEF_RULE,
   IMAGE_PLAN_RULE,
@@ -368,16 +369,12 @@ export const createPresentationOperation = defineOperation({
       .optional()
       .describe('Overskriften på forsiden. Utelatt bruker presentasjonens egen tittel.'),
     frontSubtitle: z.string().max(400).optional().describe('Underoverskriften på forsiden.'),
-    accentColor: z
-      .string()
-      .optional()
-      .describe(
-        'Hex-farge for piller og overskrifter uten egen farge, fra forsiden og fram til neste inndeling.',
-      ),
-    backgroundColor: z
-      .string()
-      .optional()
-      .describe('Hex-farge for sidene, fra forsiden og fram til neste inndeling.'),
+    accentColor: agentFillSchema(
+      'Hex-farge eller gradient for piller og overskrifter uten egen farge, fra forsiden og fram til neste inndeling.',
+    ).optional(),
+    backgroundColor: agentFillSchema(
+      'Hex-farge eller gradient for sidene, fra forsiden og fram til neste inndeling.',
+    ).optional(),
   }),
   async run(context, input): Promise<AgentResult<PresentationView>> {
     // A named folder has to be one the library actually has, for the same reason
