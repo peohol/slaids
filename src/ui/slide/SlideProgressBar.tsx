@@ -28,6 +28,7 @@ import {
   PROGRESS_TRANSITION_MS,
 } from '../../domain/constants'
 import { useSectionColorsFor, useSlideRender } from './SlideRenderContext'
+import { fillCss } from '../../domain/fill'
 
 /**
  * The fill, in per cent of the slide.
@@ -72,13 +73,13 @@ export function SlideProgressBar({ pageId }: { pageId: string }) {
     >
       <div
         className="slide-progress__track"
-        style={{ background: accent, opacity: PROGRESS_TRACK_OPACITY }}
+        style={{ background: fillCss(accent), opacity: PROGRESS_TRACK_OPACITY }}
       />
       <div
         className="slide-progress__fill"
         data-testid="slide-progress-fill"
         style={{
-          background: accent,
+          background: fillCss(accent),
           width: `${filled * 100}%`,
           borderRadius: fillRadius(filled),
           transitionDuration: `${PROGRESS_TRANSITION_MS}ms`,

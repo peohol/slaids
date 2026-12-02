@@ -46,7 +46,7 @@ import {
 import { contentSlide, geometryFor, rectForNode } from './internal'
 import { touch, withSlide } from '../presentation'
 import { err, ok, type Refusal, type Result } from '../result'
-import { normalizeHex } from '../color'
+import { normalizeFill, type Fill } from '../fill'
 import { hasAsset } from './assets'
 import { guardFit } from './fitGuard'
 import type { StructuralOptions } from './types'
@@ -241,7 +241,7 @@ export function setImageCaption(
   input: {
     position?: CaptionPosition
     doc?: RichDoc
-    color?: string | null
+    color?: Fill | null
     remove?: boolean
   } & ZoneContentTarget,
 ): Result<Presentation> {
@@ -265,9 +265,11 @@ export function setImageCaption(
 
       let color = panel.caption?.color ?? null
       if (input.color !== undefined) {
-        color = input.color === null ? null : normalizeHex(input.color)
-        if (input.color !== null && color === null) {
-          return err('INVALID_ARGUMENT', 'Ugyldig fargeverdi.')
+        if (input.color === null) color = null
+        else {
+          const fill = normalizeFill(input.color)
+          if (!fill.ok) return fill
+          color = fill.value
         }
       }
 
@@ -442,10 +444,14 @@ export function setBodyWeights(
  */
 export function setCardColor(
   presentation: Presentation,
-  input: { color: string | null } & ZoneContentTarget,
+  input: { color: Fill | null } & ZoneContentTarget,
 ): Result<Presentation> {
-  const color = input.color === null ? null : normalizeHex(input.color)
-  if (input.color !== null && !color) return err('INVALID_ARGUMENT', 'Ugyldig fargeverdi.')
+  let color: Fill | null = null
+  if (input.color !== null) {
+    const fill = normalizeFill(input.color)
+    if (!fill.ok) return fill
+    color = fill.value
+  }
   return updateZoneContent(presentation, input, (content) => {
     if (content.kind === 'untitled-card') {
       if (color === null) return err('INVALID_CONTENT', 'Kort uten tittel har ingen arvet farge.')

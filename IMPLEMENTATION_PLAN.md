@@ -2578,6 +2578,8 @@ Forslag fra visjonen:
 
 Editorens rutenett grupperer fargene etter fargetone: hver rad har to fargetoner, hver fra mørkest til lysest (åtte ruter), og siste rad har svart, hvitt og en rute som åpner systemets fargevelger. Paletten er en måte å klikke en farge på, ikke en begrensning – enhver gyldig hex-farge kan velges.
 
+Hvert fyll- og bakgrunnsfelt kan også inneholde en gradient – se § 14.1. Reglene her gjelder heldekkende farger, og er uendret.
+
 Tekst på bakgrunn velges mellom svart og hvitt ut fra bakgrunnens lyshet (HSL-lightness) alene: under 50 % gir hvit tekst, ellers svart. Alle palettfarger på samme lyshetstrinn får derfor samme tekstfarge – 20 % og 40 % hvit, 60 % og 80 % svart. Bare hvis det gir under 3:1 i kontrast – mulig for sterkt mettede farger utenfor paletten, som ren blå – brukes den andre.
 
 Tekstskygge kan brukes dekorativt på mørke bakgrunner, men skal ikke være forutsetningen for lesbarhet.
@@ -2586,6 +2588,242 @@ Standardfargen for de pilleformede overskriftene i innholdet er ikke en konstant
 i paletten, men **seksjonens aksentfarge** – se §8.5. En overskrift uten valgt
 farge lagrer ingen farge og følger den; en overskrift som har fått en farge,
 beholder den.
+
+---
+
+## 14.1\. Fargegradienter
+
+Status 2.12.2026: etappe 1 (fundamentet) er bygget. Gradienter kan ennå ikke
+lagres eller velges i produksjon – se «Innføring i etapper».
+
+En gradient er et **likeverdig alternativ til en heldekkende farge** i hvert
+brukerdefinerbare fyll- og bakgrunnsfelt i en presentasjon. Den er en utvidelse
+av fargesystemet over, ikke et eget system: samme felt, samme arv, samme
+`null`, samme rendringsvei og samme tekstfargeregel – med en gradientgren der
+det trengs.
+
+### Hvilke felt
+
+Et **fyll** (`Fill` i `src/domain/fill.ts`) er enten en hex-streng – nøyaktig
+det feltet alltid har inneholdt – eller et gradientobjekt. Det gjelder:
+
+- seksjonens `accentColor` og `backgroundColor` (og dermed sidebakgrunnen og alt
+  som arver aksenten);
+- `untitled-card.backgroundColor`;
+- `headerColor` på `titled-card` og `titled-image-card`;
+- bildetekstens `color`;
+- fargen på en overskriftspille i rik tekst (`color`-attributtet på `heading`);
+- temamalens forsidefarger (`front`).
+
+`null` betyr fortsatt «ikke valgt – arv», og er ikke et fyll. Appens egne
+farger (grensesnittet, idékategoriene) er ikke presentasjonsfyll og berøres
+ikke.
+
+**Bakoverkompatibilitet uten migrering.** En lagret hex-farge er et gyldig fyll
+og tegnes byte for byte som før (`fillCss(hex) === hex`), så ingen eksisterende
+presentasjon eller temamal endrer utseende, og ingen data skrives om.
+
+### Datamodellen
+
+```ts
+type Fill = string | Gradient
+
+type Gradient = (
+  | { type: 'linear'; angle: number }                  // 0 ≤ angle < 360
+  | { type: 'radial'; center: { x: number; y: number } } // prosent av objektet
+) & {
+  stops: { color: string; start: number; end: number }[] // 2–64, #rrggbb
+  midpoints: number[]          // ett per nabopar, 0 < m < 100
+  aspectRatio: number | null   // gradientflatens bredde/høyde; null = objektets
+}
+```
+
+- **Aksen** går fra 0 til 100 %. Hver farge er ensfarget i intervallet
+  `start`–`end`; `start === end` er et vanlig fargepunkt.
+- **Overgangen** mellom to naboer går fra den førstes `end` til den nestes
+  `start`. Bredde og plassering er derfor ikke egne felt – de følger av
+  intervallene og kan ikke motsi dem. Å flytte en overgang er å flytte de to
+  kantene like mye; bredde 0 er en skarp fargegrense.
+- **Midtpunktet** er hvor i overgangen fargene er blandet 50:50, i prosent av
+  overgangen. Blandingen følger CSS-formelen for et interpolasjonsmidtpunkt,
+  `t^(ln 0,5 / ln h)`; 50 er jevn blanding.
+- **Én skrivemåte** (`normalizeGradient`): første farge starter i 0 og siste
+  slutter i 100 (før og etter er det bare den fargen uansett), intervallene
+  ligger i rekkefølge uten overlapp, en skarp overgang har midtpunkt 50, farger
+  er `#rrggbb` med små bokstaver, vinkelen ligger i [0, 360), og tall lagres med
+  to desimaler (proporsjoner med fire). `gradientRefusal` krever nøyaktig denne
+  formen av alt som lagres.
+- **Det som mangler, får en entydig standard**: farger uten posisjon fordeles
+  jevnt mellom naboene som har en (0 og 100 i endene), midtpunktene er 50,
+  vinkelen 180 (ovenfra og ned, som CSS), sentrum 50 % 50 %, flaten objektets.
+  Ugyldige verdier avvises; de rettes aldri stilltiende.
+- **Grenser mot misbruk**, ikke designregler: 2–64 farger, proporsjoner
+  0,01–100.
+- **Fargeinterpolasjonen er sRGB** – i rendringen og i kontrastberegningen –
+  så de bygger på samme forutsetning. Den lagres ikke; en senere metode blir et
+  nytt, valgfritt felt.
+
+Gradienter lagres aldri som bilder eller som CSS-strenger, og et API skal aldri
+måtte sende CSS for å beskrive en.
+
+Redigering som rene funksjoner, felles for editoren og agentene:
+`reverseGradient` speiler farger, intervaller og midtpunkter (50:50-punktet
+havner speilet; blandingskurven er CSS-formelen, så den er en eksakt speiling
+bare når midtpunktet er 50), og `distributeGradientStops` fordeler fargene
+jevnt og beholder intervallenes bredde.
+
+### Geometrien
+
+`gradientPositionAt` er den fullstendige definisjonen av hvor på aksen et punkt
+i objektet ligger.
+
+- **Gradientflaten** har proporsjonene `aspectRatio` – objektets egne (`null`),
+  kvadratisk (`1`) eller egendefinerte – og skaleres proporsjonalt til den
+  dekker hele objektet, som `object-fit: cover`. Overskuddet beskjæres; flaten
+  strekkes aldri.
+- **Lineær**: gradientlinjen følger CSS-konvensjonen på flaten (0° opp, 90° mot
+  høyre, gjennom midten, så lang at hjørnene får 0 og 100 %). Flaten er
+  sentrert over objektet.
+- **Radiær**: ellipsen har alltid flatens proporsjoner (kvadratisk flate gir en
+  sirkel, også med flyttet sentrum – CSS' `farthest-corner` ville endret
+  proporsjonene). Den er akkurat stor nok til at 100 % når det hjørnet av
+  flaten som ligger lengst fra sentrum, målt i flatens egne andeler
+  (`radialExtent`). Sentrum angis i prosent av **objektets synlige flate**, og
+  flaten legges slik at sentrum står på samme relative sted i flaten som i
+  objektet.
+
+  *Avvik fra oppdraget, begrunnet:* oppdraget sier at flaten skal være
+  sentrert over objektet. For en radiær gradient med flyttet sentrum og egne
+  proporsjoner er den i stedet forskjøvet så langt sentrum er flyttet (med
+  sentrum i 50 % 50 % er den sentrert). Grunnen er at et fyll må kunne tegnes
+  uten å kjenne objektets størrelse: piller, bildetekster og overskrifter er så
+  store som teksten sin, og serverens PDF og forhåndsvisninger er statisk HTML
+  uten skript. Omregningen mellom objektets og flatens koordinater er da ren
+  CSS (`background-position`). Resultatet har det som betyr noe for brukeren:
+  sentrum der det ble satt, riktige proporsjoner, dekket objekt.
+- **Hvert objekt tegner fyllet i sine egne mål.** En arvet gradient er ikke én
+  flate på tvers av objektene, og en endring av objektets størrelse krever
+  ingenting.
+- Fyllet følger objektets avrundede hjørner og øvrige beskjæring, og påvirker
+  aldri sonegeometri, tekstombryting eller innholdstilpasning.
+
+### Rendringen: én vei
+
+`fillCss(fill, { opacity })` gir verdien til CSS-egenskapen `background`, også
+når den sendes gjennom en egendefinert egenskap (`--slaids-heading-pill`) og
+leses med `background: var(...)`. Hver flate – editoren, presentasjonsmodus,
+miniatyrene, temaforhåndsvisningene, delte presentasjoner, agentenes
+forhåndsvisninger og begge PDF-eksportene – tegner fyll herfra.
+
+- **Objektets proporsjoner**: en ekte CSS-gradient (`linear-gradient`,
+  `radial-gradient` med prosentradier), med intervaller som doble posisjoner og
+  midtpunkter som CSS-interpolasjonsmidtpunkter.
+- **Egne proporsjoner**: et SVG-bilde med flatens proporsjoner (`viewBox`, uten
+  egen størrelse) og `background-size: cover`. En CSS-gradient har ingen egne
+  proporsjoner og kan ikke dekke på denne måten. SVG kjenner ikke
+  interpolasjonsmidtpunkter, så et forskjøvet midtpunkt skrives som mellomstopp
+  langs den samme kurven, med både like fargesteg og like posisjonssteg.
+- **Halvgjennomsiktig fyll** (bildetekster, `CAPTION_TINT_OPACITY`): en farge
+  blir den samme `color-mix` som før, en gradient får samme dekkevne farge for
+  farge (CSS) eller som helhet (SVG). Bildetekstens øvrige egenskaper
+  (uskarphet, hvit tekst over foto) er uendret.
+- Den arvede aksenten deles ut som `--slaids-heading-pill` (fyllet),
+  `--slaids-heading-pill-text` (tekstfargen) og `--slaids-caption-tint`
+  (fyllet i bildetekstens dekkevne), satt sammen i `pillTokenStyle` – også der
+  en korttittel overstyrer den for sin egen bildetekst.
+- **Rastereksporten** gir `html-to-image` bare en grunnfarge
+  (`fillBaseColor`); gradienten tegnes av siden selv, så det blir verken
+  dobbelt fyll eller tapt gradient. Serverens frosted-glass-utflating
+  (`flattenBackdropFilters`) beholder en bildeteksts gradientlag.
+- **Serverens PDF** skriver begge varianter som vektorer (PDF-skyggelegging),
+  ikke bilder; teksten forblir søkbar. Kontrollert i `pdfParity.test.ts` med et
+  testdekk som har gradienter i hvert fyllfelt.
+- `gradientRender.test.ts` tegner mange gradienter i mange boksformer i
+  Chromium og krever at hver prøvepiksel har fargen domenet sier.
+
+**Miniapper** får variablene sine (`--slaids-background`, `--slaids-accent` …)
+som farger, fordi de er publisert som farger og brukes som det. En seksjon med
+gradient gir appen én representativ farge – snittet langs aksen
+(`fillBaseColor`) – og teksten velges mot den fargen appen faktisk tegner.
+*Avvik:* appens egen bakgrunn er da ensfarget. Å gi appene gradienten krever en
+ny versjon av den publiserte kontrakten (§ 8.7) og vurderes for seg.
+
+### Tekstfarge og kontrast
+
+- **Heldekkende farger: uendret** (`bestTextColor`).
+- **Gradienter**: laveste og høyeste luminans i hele gradienten regnes ut,
+  interpolerte farger medregnet (`gradientLuminanceRange`). Høyeste ligger i en
+  av fargene; laveste kan ligge inne i en overgang (rødt og grønt blandet i sRGB
+  er mørkere enn begge) og finnes deterministisk med jevne prøver og gyllent
+  snitt. Midtpunktet endrer ikke spennet – det flytter bare hvor blandingene
+  havner – og en skarp overgang tegner ingen blandinger. Svart eller hvit velges
+  etter **høyest laveste kontrast** (`gradientTextChoice`). En gradient med bare
+  én farge følger regelen for heldekkende farger.
+- Kontrasten vurderes konservativt mot hele aksen, også deler som er beskåret
+  bort på et gitt objekt.
+- Når ingen av dem når `MIN_TEXT_CONTRAST`, sier `fillContrast` det
+  (`sufficient: false`). Editoren skal markere det diskret i redigeringsmodus,
+  med en forklaring om at deler av teksten kan bli vanskelige å lese (etappe
+  3). Det blokkerer aldri redigering eller presentasjon, endrer aldri
+  gradienten, legger aldri en bakgrunn bak teksten og vises aldri i
+  presentasjonsmodus eller PDF.
+- Tekstskygge (`fillTextShadow`) og skillelinjefarge (`fillDividerColor`)
+  utledes av den valgte tekstfargen, slik de alltid har gjort.
+
+### Arv og overstyring
+
+Arveprinsippene i § 8.5 og § 14 er uendret: en seksjons aksent og bakgrunn kan
+være gradienter og arves av sidene fram til neste seksjon; det som i dag arver
+aksenten (overskriftspiller, korttitler, bildetekster), arver en gradient på
+samme måte, og en bildetekst i et kort med tittel arver korttittelens fyll. Et
+objekt kan overstyre med en farge eller en gradient, og «Standard» fjerner
+overstyringen (`null`).
+
+### Validering og kommandoer
+
+`fillSchema` er skjemaet for et fyll; `normalizeFill` er den ene kontrollen for
+mennesker, kommandoer og agent-API (hex normaliseres som før, gradienter via
+`normalizeGradient`). Fargekommandoene (`setSectionAccentColor`,
+`setSectionBackgroundColor`, `setCardColor`, `setImageCaption`, `addSection`)
+tar et `Fill`.
+
+### Innføring i etapper
+
+Etappene er en arbeidsdeling, ikke en tillatelse til å vise uferdige gradienter
+i produksjon. `GRADIENT_FILLS_ENABLED` (i `fill.ts`) er av til alt som leser og
+skriver fyll håndterer gradienter. Så lenge den er av, slipper verken lagrede
+dokumenter, temamaler eller utklipp (`storedFill` i skjemaet) eller kommandoene
+(`normalizeFill`) inn en gradient. (Fargeattributtet på en overskrift i rik
+tekst ligger i løse attributter som skjemaet ikke ser inn i; der leser
+rendringen bare en gyldig gradient, via `parseFill`, og editoren kan ennå ikke
+skrive en.) Når den slås på, økes skjemaversjonen, slik
+at en eldre fane som åpner et dokument med gradient, sier fra i stedet for å
+feile.
+
+1. **Fundament** (bygget): denne spesifikasjonen, datamodell og validering,
+   geometri, felles rendring på alle flater, kontrast, arv, tester.
+2. **Gradienteditor**: felles editor med gradientstripe, flyttbare farger,
+   intervallkanter, midtpunkter og hele overganger; numeriske felt; legg til,
+   fjern, ordne, fordel jevnt, reverser; type, vinkel (tall og visuell
+   kontroll), sentrum (tall, dra i forhåndsvisningen, «Sentrer»), proporsjoner;
+   kontinuerlig forhåndsvisning i objektets proporsjoner; én draoperasjon er
+   én angrebar endring; mobil og berøring. Enkeltfargene velges med dagens
+   palett og systemets fargevelger.
+3. **Full integrasjon**: fargevelgeren får «Standard / Ensfarget / Gradient»
+   uten at den som bare vil ha en farge, møter gradientinnstillingene; alle
+   fargeprøver (også den arvede) viser gradienter; temaeditoren,
+   egenskapspanelet, tekstverktøylinjen og kontekstmenyene bruker de samme
+   komponentene; kontrastmerket i editoren; innebygd bibliotek (nøkterne
+   gradienter som Hav, Skifer, Skog, Sand, Nordlys, Skumring, Is, Grafitt,
+   Lavendel) og personlig bibliotek per bruker med samme tilgangskontroll som
+   temamalene. Et valg fra biblioteket kopierer definisjonen inn i
+   presentasjonen.
+4. **Agentstøtte og sluttkontroll**: Agent Core, REST og MCP leser og skriver
+   fulle gradientdefinisjoner (seksjoner, overstyringer, temamaler, biblioteket)
+   med samme `normalizeFill`; eksisterende hex-kall virker som før; det
+   agentvennlige tekstformatet (`agent/text.ts`) får gradientene med;
+   verktøybeskrivelser og agentinstruksjoner oppdateres; bryteren slås på og
+   skjemaversjonen økes; visuell kontroll av alle flater og begge PDF-eksporter.
 
 ---
 

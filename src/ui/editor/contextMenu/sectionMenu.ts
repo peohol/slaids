@@ -9,6 +9,7 @@
 
 import { setSectionAccentColor, setSectionBackgroundColor } from '../../../domain/commands'
 import type { Result } from '../../../domain/result'
+import type { Fill } from '../../../domain/fill'
 import type { Presentation, SectionSlide } from '../../../domain/types'
 import { SEPARATOR } from '../../components/contextMenu'
 import type { FieldTarget } from './contentTarget'
@@ -35,7 +36,7 @@ export function sectionMenu(input: SectionMenuInput, handlers: TextMenuHandlers,
   const color = (
     id: string,
     label: string,
-    value: string,
+    value: Fill,
     set: (presentation: Presentation, slideId: string, color: string) => Result<Presentation>,
   ) =>
     colorSubmenu(id, label, value, null, (picked) => {

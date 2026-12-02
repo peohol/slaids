@@ -23,7 +23,10 @@ import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometr
 import { themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
-import { bestTextColor, textShadowFor } from '../../domain/color'
+import { fillCss, fillTextColor, fillTextShadow, type Fill } from '../../domain/fill'
+import { pillTokenStyle } from './pillTokens'
+
+export { pillTokenStyle }
 import type { ContentSlide, LeafNode, PresentationTheme, Rect } from '../../domain/types'
 import {
   PageColorsProvider,
@@ -38,21 +41,6 @@ import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
 
 /**
- * The governing section's accent, as the two custom properties a pill reads.
- *
- * A heading that was never given a colour stores none, so what it is painted
- * with is decided here rather than in the document — which is exactly what lets
- * one change on a section repaint every such heading in its part of the deck at
- * once, with no edit to any slide and nothing for undo to walk back through.
- */
-export function pillTokenStyle(pillColor: string): React.CSSProperties {
-  return {
-    '--slaids-heading-pill': pillColor,
-    '--slaids-heading-pill-text': bestTextColor(pillColor),
-  } as React.CSSProperties
-}
-
-/**
  * Typography and spacing tokens exposed to CSS.
  *
  * `constants.ts` holds the base values and `metrics.ts` scales them by the
@@ -61,7 +49,7 @@ export function pillTokenStyle(pillColor: string): React.CSSProperties {
  */
 export function slideTokenStyle(
   theme: PresentationTheme,
-  pillColor: string = DEFAULT_PILL_COLOR,
+  pillColor: Fill = DEFAULT_PILL_COLOR,
 ): React.CSSProperties {
   const tokens = themeMetrics(theme)
   return {
@@ -111,7 +99,7 @@ export function SlideView({
   const options = { ...useSlideGeometryOptions(), ...geometryOptions }
   const geometry = computeSlideGeometry(slide, options)
   const leaves = collectLeaves(slide.root)
-  const titleColor = bestTextColor(colors.background)
+  const titleColor = fillTextColor(colors.background)
 
   return (
     <PageColorsProvider colors={colors}>
@@ -121,7 +109,7 @@ export function SlideView({
       style={{
         width: SLIDE_WIDTH,
         height: SLIDE_HEIGHT,
-        background: colors.background,
+        background: fillCss(colors.background),
         ...slideTokenStyle(theme, colors.accent),
       }}
     >
@@ -137,7 +125,7 @@ export function SlideView({
               color: titleColor,
               fontFamily: theme.headingFontFamily,
               lineHeight: TITLE_LINE_HEIGHT,
-              textShadow: textShadowFor(colors.background),
+              textShadow: fillTextShadow(colors.background),
             }}
           >
             {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />}

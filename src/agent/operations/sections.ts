@@ -32,6 +32,7 @@ import type { Presentation, SectionSlide } from '../../domain/types'
 import { defineOperation, expectedRevisionSchema, presentationIdSchema, slideIdSchema } from '../operation'
 import { applySteps, mutatePresentation, structuralOptions } from '../presentation'
 import type { AgentResult } from '../types'
+import type { Fill } from '../../domain/fill'
 
 const sectionLineSchema = z.string().max(400)
 
@@ -42,9 +43,9 @@ export interface SectionView {
   title: string
   subtitle: string
   /** Pills, card headers and headings with no colour of their own, up to the next section. */
-  accentColor: string
+  accentColor: Fill
   /** The page colour for this slide and every one after it, up to the next section. */
-  backgroundColor: string
+  backgroundColor: Fill
 }
 
 export function sectionView(presentation: Presentation, section: SectionSlide): SectionView {

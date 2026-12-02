@@ -15,7 +15,7 @@
  * refused on load, leaving the presentation permanently unopenable.
  */
 
-import { normalizeHex } from '../color'
+import { normalizeFill, sameFill, type Fill } from '../fill'
 import { findSectionSlide, withSlide } from '../presentation'
 import { err, ok, type Result } from '../result'
 import type { Presentation, SectionSlide, TitleDoc } from '../types'
@@ -67,14 +67,14 @@ export function setSectionSubtitle(
 export function setSectionAccentColor(
   presentation: Presentation,
   slideId: string,
-  color: string,
+  color: Fill,
 ): Result<Presentation> {
   const found = section(presentation, slideId)
   if (!found.ok) return found
-  const normalized = normalizeHex(color)
-  if (!normalized) return err('INVALID_ARGUMENT', 'Ugyldig farge.')
-  if (normalized === found.value.accentColor) return ok(presentation)
-  return ok(withSlide(presentation, { ...found.value, accentColor: normalized }))
+  const normalized = normalizeFill(color, 'Ugyldig farge.')
+  if (!normalized.ok) return normalized
+  if (sameFill(normalized.value, found.value.accentColor)) return ok(presentation)
+  return ok(withSlide(presentation, { ...found.value, accentColor: normalized.value }))
 }
 
 /**
@@ -87,12 +87,12 @@ export function setSectionAccentColor(
 export function setSectionBackgroundColor(
   presentation: Presentation,
   slideId: string,
-  color: string,
+  color: Fill,
 ): Result<Presentation> {
   const found = section(presentation, slideId)
   if (!found.ok) return found
-  const normalized = normalizeHex(color)
-  if (!normalized) return err('INVALID_ARGUMENT', 'Ugyldig bakgrunnsfarge.')
-  if (normalized === found.value.backgroundColor) return ok(presentation)
-  return ok(withSlide(presentation, { ...found.value, backgroundColor: normalized }))
+  const normalized = normalizeFill(color, 'Ugyldig bakgrunnsfarge.')
+  if (!normalized.ok) return normalized
+  if (sameFill(normalized.value, found.value.backgroundColor)) return ok(presentation)
+  return ok(withSlide(presentation, { ...found.value, backgroundColor: normalized.value }))
 }

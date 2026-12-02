@@ -16,6 +16,7 @@ import { ACCENT_NODE, walkRichNodes } from '../richdoc'
 import { findLeaf } from '../layout'
 import { contentAt } from '../testDecks'
 import type { RichDoc, ZoneContent } from '../types'
+import type { Fill } from '../fill'
 import { resetContentColors, setZoneContent } from './index'
 
 const PICKED = '#a64d79'
@@ -49,8 +50,8 @@ function paint(content: ZoneContent, color: string | null): ZoneContent {
 }
 
 /** Every colour the content still carries that somebody chose. */
-function pickedColors(content: ZoneContent): string[] {
-  const colors: string[] = []
+function pickedColors(content: ZoneContent): Fill[] {
+  const colors: Fill[] = []
   if (content.kind === 'untitled-card' && content.backgroundColor !== DEFAULT_CARD_BACKGROUND) {
     colors.push(content.backgroundColor)
   }

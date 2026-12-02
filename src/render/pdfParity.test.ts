@@ -57,6 +57,7 @@ import { previewDocument } from './document'
 import { loadPreviewAssets } from './assets'
 import { googleFontLoader, previewFontFamilies } from './fonts'
 import type { CitationStyle } from '../domain/references'
+import { normalizeGradient, type Gradient } from '../domain/gradient'
 
 afterEach(closeTestDatabases)
 
@@ -114,6 +115,26 @@ describe('PDF-eksporten', () => {
         expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
         // Og sammenligningen ser faktisk forskjeller: to ulike sider er ulike.
         expect(report.mismatchProbe?.regions.length).toBeGreaterThan(0)
+      }
+    },
+    TIMEOUT_MS,
+  )
+
+  it(
+    'tegner gradienter som vektorer, likt i PDF-en og presentasjonen (§ 14.1)',
+    async () => {
+      const context = testAgentContext()
+      const presentation = withGradients(await buildSampleDeck(context))
+      const report = await checkDeck('gradienter', presentation, context.repository, 'author-year')
+
+      // Gradientene gjør ingen side til et bilde, og teksten er fortsatt tekst.
+      expect(report.structure.pageCount).toBe(report.pages.length)
+      expect(report.structure.images.some(isWholePageImage)).toBe(false)
+      expect(report.structure.textObjects).toBeGreaterThan(report.pages.length)
+      if (report.text) expect(report.text).toContain('Søkbar tekst i PDF-en')
+      if (report.diffs) {
+        const failing = report.diffs.filter((diff) => diff.beyondOnePixel > 0)
+        expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
       }
     },
     TIMEOUT_MS,
@@ -442,6 +463,72 @@ function presentationAssetRef(presentation: Presentation, id: string): AssetRef 
 /* ------------------------------------------------------------------ *
  * Testdekket
  * ------------------------------------------------------------------ */
+
+function gradientOf(input: unknown): Gradient {
+  const result = normalizeGradient(input)
+  if (!result.ok) throw new Error(result.message)
+  return result.value
+}
+
+/**
+ * Testdekket med gradienter i hvert fyllfelt: begge typer, alle tre
+ * proporsjonsvalg, intervaller, skarpe overganger og forskjøvne midtpunkter.
+ * Settes rett i dokumentet, forbi skjemaet, fordi lagrede dokumenter ennå
+ * ikke slipper gradienter inn (`GRADIENT_FILLS_ENABLED`); rendringen skal
+ * håndtere dem uansett.
+ */
+function withGradients(presentation: Presentation): Presentation {
+  const backgrounds = [
+    gradientOf({
+      type: 'linear',
+      angle: 135,
+      stops: [{ color: '#0f2027' }, { color: '#1e3a8a', start: 40, end: 50 }, { color: '#0e7490' }],
+      midpoints: [30, 70],
+    }),
+    gradientOf({ type: 'radial', center: { x: 20, y: 80 }, aspectRatio: 1, stops: [{ color: '#4c1d95' }, { color: '#0b1120' }] }),
+  ]
+  const accent = gradientOf({
+    type: 'radial',
+    center: { x: 30, y: 40 },
+    aspectRatio: 1,
+    stops: [
+      { color: '#ea580c', start: 0, end: 10 },
+      { color: '#7c2d12', start: 60, end: 100 },
+    ],
+    midpoints: [35],
+  })
+  const card = gradientOf({
+    type: 'linear',
+    angle: 20,
+    aspectRatio: 3,
+    stops: [
+      { color: '#f0f9ff', start: 0, end: 30 },
+      { color: '#e0f2fe', start: 30, end: 55 },
+      { color: '#bae6fd', start: 80, end: 100 },
+    ],
+    midpoints: [50, 20],
+  })
+  const header = gradientOf({ type: 'linear', angle: 90, aspectRatio: 0.5, stops: [{ color: '#14532d' }, { color: '#166534' }] })
+  const caption = gradientOf({ type: 'radial', stops: [{ color: '#1d4ed8' }, { color: '#312e81' }] })
+  const heading = gradientOf({ type: 'linear', angle: 0, stops: [{ color: '#581c87' }, { color: '#3b0764' }] })
+  let sections = 0
+  let headers = 0
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (typeof value !== 'object' || value === null) return value
+    const node = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, walk(inner)])) as Record<string, unknown>
+    if (node.kind === 'section') {
+      node.backgroundColor = backgrounds[sections++ % backgrounds.length]
+      node.accentColor = accent
+    }
+    if (node.kind === 'untitled-card') node.backgroundColor = card
+    if ((node.kind === 'titled-card' || node.kind === 'titled-image-card') && headers++ % 2 === 0) node.headerColor = header
+    if (node.caption && typeof node.caption === 'object') node.caption = { ...(node.caption as object), color: caption }
+    if (node.type === 'heading' && headers % 2 === 0) node.attrs = { ...(node.attrs as object), color: heading }
+    return node
+  }
+  return walk(presentation) as Presentation
+}
 
 const text = (value: string, marks: { bold?: boolean; italic?: boolean } = {}) => ({ text: value, ...marks })
 

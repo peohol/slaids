@@ -12,7 +12,7 @@ import TextAlign, { type TextAlignOptions } from '@tiptap/extension-text-align'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 import { Placeholder } from '@tiptap/extensions'
-import { bestTextColor } from '../../domain/color'
+import { fillAttribute, fillCss, fillTextColor, parseFill, parseFillAttribute } from '../../domain/fill'
 import { DEFAULT_TEXT_ALIGN } from '../../domain/constants'
 import { ACCENT_NODE, alignableBlockOf, drawnAlign, IMAGE_NODE, type DocField } from '../../domain/richdoc'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -210,14 +210,14 @@ const SlaidsHeading = Heading.extend({
       ...this.parent?.(),
       color: {
         default: null,
-        parseHTML: (element) => element.getAttribute('data-color'),
+        parseHTML: (element) => parseFillAttribute(element.getAttribute('data-color')),
         renderHTML: (attributes) => {
-          const color = typeof attributes.color === 'string' ? attributes.color : null
+          const color = parseFill(attributes.color)
           if (!color) return { class: 'rd-heading' }
           return {
-            'data-color': color,
+            'data-color': fillAttribute(color),
             class: 'rd-heading',
-            style: `background:${color};color:${bestTextColor(color)}`,
+            style: `background:${fillCss(color)};color:${fillTextColor(color)}`,
           }
         },
       },

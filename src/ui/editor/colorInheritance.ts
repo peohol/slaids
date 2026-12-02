@@ -14,13 +14,14 @@
 
 import { hasCardTitle } from '../../domain/content'
 import type { ZoneContent } from '../../domain/types'
+import type { Fill } from '../../domain/fill'
 
 export const INHERITS_FROM_SECTION = 'fra gjeldende inndeling'
 export const INHERITS_FROM_CARD_TITLE = 'fra korttittelen'
 
 export interface InheritedPill {
   /** What a pill with no colour of its own is painted with here, right now. */
-  color: string
+  color: Fill
   /** Where that colour comes from, in the words the «Standard» choice uses. */
   from: string
 }
@@ -31,7 +32,7 @@ export function pillSource(content: ZoneContent | null | undefined): string {
 }
 
 /** The same, with the colour it resolves to, given the accent of the section the slide is in. */
-export function inheritedPill(content: ZoneContent | null | undefined, sectionAccent: string): InheritedPill {
+export function inheritedPill(content: ZoneContent | null | undefined, sectionAccent: Fill): InheritedPill {
   return {
     color: content && hasCardTitle(content) ? (content.headerColor ?? sectionAccent) : sectionAccent,
     from: pillSource(content),

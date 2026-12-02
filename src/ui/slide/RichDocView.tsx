@@ -8,7 +8,7 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { citationLabel } from '../../domain/references'
-import { bestTextColor } from '../../domain/color'
+import { fillCss, fillTextColor, parseFill } from '../../domain/fill'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
 import { useSlideRender } from './SlideRenderContext'
@@ -135,12 +135,12 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
      * given a colour keeps it.
      */
     case 'heading': {
-      const color = typeof node.attrs?.color === 'string' ? node.attrs.color : null
+      const color = parseFill(node.attrs?.color)
       return (
         <h1
           className="rd-heading"
           style={{
-            ...(color ? { background: color, color: bestTextColor(color) } : null),
+            ...(color ? { background: fillCss(color), color: fillTextColor(color) } : null),
             ...alignStyle(node, field),
           }}
         >

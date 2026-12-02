@@ -15,7 +15,8 @@ import {
 } from '../../domain/constants'
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
 import { cardShadow, themeMetrics, type ThemeMetrics } from '../../domain/metrics'
-import { bestTextColor, dividerColorFor, textShadowFor, WHITE } from '../../domain/color'
+import { WHITE } from '../../domain/color'
+import { fillCss, fillDividerColor, fillTextColor, fillTextShadow } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
 import type {
   TextAlign,
@@ -29,6 +30,7 @@ import type {
   ZoneContent,
 } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
+import { pillTokenStyle } from './pillTokens'
 
 export interface ZoneContentFrameProps {
   content: ZoneContent
@@ -271,16 +273,16 @@ export function ZoneContentFrame({
     // A container is a card without the card: same subfields, same dividers,
     // but drawn on the slide background, so the divider follows the text colour
     // the background dictates rather than a card's own palette.
-    const color = bestTextColor(colors.background)
+    const color = fillTextColor(colors.background)
     return (
       <div
         className="zone-content zone-content--container"
         data-content-kind="container"
-        style={{ color, textShadow: textShadowFor(colors.background) }}
+        style={{ color, textShadow: fillTextShadow(colors.background) }}
       >
         <SubfieldStack
           body={content.body}
-          dividerColor={dividerColorFor(colors.background)}
+          dividerColor={fillDividerColor(colors.background)}
           gap={tokens.subfieldGap}
           renderField={renderField}
           renderDivider={renderDivider}
@@ -320,18 +322,18 @@ export function ZoneContentFrame({
   }
 
   if (content.kind === 'untitled-card') {
-    const color = bestTextColor(content.backgroundColor)
+    const color = fillTextColor(content.backgroundColor)
     return (
       <div
         className="zone-content zone-content--card"
         data-content-kind="untitled-card"
         style={{
-          background: content.backgroundColor,
+          background: fillCss(content.backgroundColor),
           color,
           borderRadius: CARD_RADIUS,
           boxShadow: cardShadow(theme),
           padding: tokens.cardPadding,
-          textShadow: textShadowFor(content.backgroundColor),
+          textShadow: fillTextShadow(content.backgroundColor),
         }}
       >
         <SubfieldStack
@@ -354,7 +356,7 @@ export function ZoneContentFrame({
   const titled = content
   const isImage = titled.kind === 'titled-image-card'
   const headerColor = titled.headerColor ?? colors.accent
-  const headerText = bestTextColor(headerColor)
+  const headerText = fillTextColor(headerColor)
   const look = titledCardStyles(tokens, cardShadow(theme), titleAlign(titled.title), isImage)
   return (
     /*
@@ -386,8 +388,7 @@ export function ZoneContentFrame({
          * its own, while still falling back to the section when it doesn't,
          * because `headerColor` already carries that fallback.
          */
-        '--slaids-heading-pill': headerColor,
-        '--slaids-heading-pill-text': headerText,
+        ...pillTokenStyle(headerColor),
       } as CSSProperties}
     >
       <div
@@ -397,9 +398,9 @@ export function ZoneContentFrame({
         data-fit-part={CARD_TITLE_PART}
         style={{
           ...look.header,
-          background: headerColor,
+          background: fillCss(headerColor),
           color: headerText,
-          textShadow: textShadowFor(headerColor),
+          textShadow: fillTextShadow(headerColor),
           fontFamily: theme.headingFontFamily,
         }}
       >

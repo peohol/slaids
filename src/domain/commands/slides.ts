@@ -45,6 +45,7 @@ import {
 } from '../presentation'
 import type { CreatePresentationInput } from '../presentation'
 import { titleDoc } from '../richdoc'
+import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
 import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
 
@@ -222,8 +223,8 @@ export interface AddSectionInput extends StructuralOptions {
   title?: string
   subtitle?: string
   /** Both default to the previous section's — see above. */
-  accentColor?: string
-  backgroundColor?: string
+  accentColor?: Fill
+  backgroundColor?: Fill
 }
 
 export function addSection(
@@ -236,11 +237,19 @@ export function addSection(
   const inherited = index === 0
     ? presentation.slides[0]
     : sectionGoverning(presentation, presentation.slides[index - 1].id)
+  // Oppgitte farger kontrolleres; de arvede er allerede lagret og gyldige.
+  const accent = input.accentColor === undefined ? ok(inherited.accentColor) : normalizeFill(input.accentColor, 'Ugyldig farge.')
+  if (!accent.ok) return accent
+  const background =
+    input.backgroundColor === undefined
+      ? ok(inherited.backgroundColor)
+      : normalizeFill(input.backgroundColor, 'Ugyldig bakgrunnsfarge.')
+  if (!background.ok) return background
   const section = createSection({
     title: input.title,
     subtitle: input.subtitle,
-    accentColor: input.accentColor ?? inherited.accentColor,
-    backgroundColor: input.backgroundColor ?? inherited.backgroundColor,
+    accentColor: accent.value,
+    backgroundColor: background.value,
   })
 
   const slides = [...presentation.slides]

@@ -32,11 +32,49 @@ import { quantizeStoredRatios } from './ratios'
 import { interactiveBudgetRefusal, storedInteractiveRefusal } from './interactive'
 import { videoMediaRefusal } from './video'
 import type { ImageDepositStatus } from './imageDeposit'
+import { GRADIENT_FILLS_ENABLED, type Fill } from './fill'
+import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradient'
 import type { LayoutNode, Presentation, RichNode } from './types'
 
 export const CURRENT_SCHEMA_VERSION = 22
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
+
+const percent = z.number().finite().min(0).max(100)
+
+/**
+ * En gradient (§ 14.1). Formen står her; om verdiene henger sammen – rekkefølge,
+ * én skrivemåte, ett midtpunkt per fargepar – spørres `gradientRefusal` om, den
+ * samme regelen normaliseringen for mennesker og agenter følger.
+ */
+const gradientStopSchema = z.object({
+  color: z.string(),
+  start: percent,
+  end: percent,
+})
+const gradientBaseShape = {
+  stops: z.array(gradientStopSchema).min(MIN_GRADIENT_STOPS).max(MAX_GRADIENT_STOPS),
+  midpoints: z.array(z.number().finite()).max(MAX_GRADIENT_STOPS - 1),
+  aspectRatio: z.number().finite().nullable(),
+}
+export const gradientSchema = z
+  .discriminatedUnion('type', [
+    z.object({ type: z.literal('linear'), angle: z.number().finite(), ...gradientBaseShape }),
+    z.object({ type: z.literal('radial'), center: z.object({ x: percent, y: percent }), ...gradientBaseShape }),
+  ])
+  .superRefine((gradient, context) => {
+    const refusal = gradientRefusal(gradient)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal })
+  })
+
+/** Et fyll: en hex-farge eller en gradient. */
+export const fillSchema = z.union([hexColor, gradientSchema])
+
+/**
+ * Fyll slik lagrede dokumenter godtar dem. Bare hex-farger til gradientene er
+ * slått på overalt (`GRADIENT_FILLS_ENABLED`).
+ */
+const storedFill: z.ZodType<Fill> = GRADIENT_FILLS_ENABLED ? fillSchema : hexColor
 const axisSchema = z.union([z.literal('x'), z.literal('y')])
 
 const richMarkSchema = z.object({
@@ -82,7 +120,7 @@ export const captionPositionSchema = z.enum(['top', 'middle', 'bottom'])
 export const imageCaptionSchema = z.object({
   doc: richDocSchema,
   position: captionPositionSchema,
-  color: hexColor.nullable(),
+  color: storedFill.nullable(),
 })
 
 /**
@@ -154,13 +192,13 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
   z.object({
     id: z.string().min(1),
     kind: z.literal('untitled-card'),
-    backgroundColor: hexColor,
+    backgroundColor: storedFill,
     body: cardBodySchema,
   }),
   z.object({
     id: z.string().min(1),
     kind: z.literal('titled-card'),
-    headerColor: hexColor.nullable(),
+    headerColor: storedFill.nullable(),
     title: richDocSchema,
     body: cardBodySchema,
   }),
@@ -172,7 +210,7 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
   z.object({
     id: z.string().min(1),
     kind: z.literal('titled-image-card'),
-    headerColor: hexColor.nullable(),
+    headerColor: storedFill.nullable(),
     title: richDocSchema,
     image: imagePanelSchema,
   }),
@@ -226,8 +264,8 @@ export const sectionSlideSchema = z.object({
   kind: z.literal('section'),
   title: richDocSchema,
   subtitle: richDocSchema,
-  accentColor: hexColor,
-  backgroundColor: hexColor,
+  accentColor: storedFill,
+  backgroundColor: storedFill,
 })
 
 /**
@@ -448,7 +486,7 @@ export const layoutTemplateSchema = z.object({
  */
 export const themeTemplateContentSchema = z.object({
   theme: themeSchema.omit({ logo: true }),
-  front: z.object({ backgroundColor: hexColor, accentColor: hexColor }),
+  front: z.object({ backgroundColor: storedFill, accentColor: storedFill }),
   logo: z
     .object({
       file: assetRefSchema.omit({ id: true }),

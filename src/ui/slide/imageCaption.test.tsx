@@ -12,6 +12,9 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { bestTextColor } from '../../domain/color'
+import { CAPTION_TINT_OPACITY } from '../../domain/constants'
+import { fillCss, fillTextColor } from '../../domain/fill'
+import { normalizeGradient } from '../../domain/gradient'
 import { createCaption, createImage, createTitledImageCard } from '../../domain/content'
 import { createPresentation } from '../../domain/presentation'
 import type { ZoneContent } from '../../domain/types'
@@ -55,7 +58,8 @@ describe('an uncoloured caption', () => {
     const content = createImage('asset-1')
     content.image.caption = createCaption('bottom')
     const markup = render(content)
-    expect(markup).toContain('color-mix(in srgb, var(--slaids-heading-pill)')
+    // The tint is the accent's, mixed once where the accent is set (`pillTokenStyle`).
+    expect(markup).toContain('background:var(--slaids-caption-tint)')
     expect(markup).not.toContain(`--slaids-heading-pill:${ACCENT}`)
   })
 
@@ -65,6 +69,7 @@ describe('an uncoloured caption', () => {
     const markup = render(content)
     expect(markup).toContain(`--slaids-heading-pill:${HEADER_COLOR}`)
     expect(markup).toContain(`--slaids-heading-pill-text:${bestTextColor(HEADER_COLOR)}`)
+    expect(markup).toContain(`--slaids-caption-tint:${fillCss(HEADER_COLOR, { opacity: CAPTION_TINT_OPACITY })}`)
   })
 
   it('follows the header to the section when the header itself has no colour', () => {
@@ -79,5 +84,29 @@ describe('an uncoloured caption', () => {
     content.image.caption = { ...createCaption('bottom'), color: '#112233' }
     const markup = render(content)
     expect(markup).toContain('color-mix(in srgb, #112233')
+  })
+})
+
+describe('a gradient (§ 14.1)', () => {
+  const header = (() => {
+    const result = normalizeGradient({ type: 'linear', angle: 90, stops: [{ color: '#203040' }, { color: '#a64d79' }] })
+    if (!result.ok) throw new Error(result.message)
+    return result.value
+  })()
+
+  it('paints a header in its own box, and hands its caption the same gradient, translucent', () => {
+    const content = createTitledImageCard('asset-1', 'Fjord', header)
+    content.image.caption = createCaption('bottom')
+    const markup = render(content)
+    expect(markup).toContain(`background:${fillCss(header)}`)
+    expect(markup).toContain(`--slaids-caption-tint:${fillCss(header, { opacity: CAPTION_TINT_OPACITY })}`)
+    expect(markup).toContain(`color:${fillTextColor(header)}`)
+  })
+
+  it('keeps a caption’s own gradient at the caption’s opacity', () => {
+    const content = createImage('asset-1')
+    content.image.caption = { ...createCaption('bottom'), color: header }
+    const markup = render(content)
+    expect(markup).toContain(`background:${fillCss(header, { opacity: CAPTION_TINT_OPACITY })}`)
   })
 })

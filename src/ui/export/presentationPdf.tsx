@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { deckAssetIds } from '../../domain/commands/assets'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
+import { fillBaseColor, type Fill } from '../../domain/fill'
 import { webFontFaces, webFontsFor } from '../../domain/fonts'
 import { deckLogoLayout } from '../../domain/logo'
 import { deckPages, deckProgress, deckSectionColors, pageSlide, type DeckPage } from '../../domain/pages'
@@ -119,7 +120,9 @@ export async function exportPresentationPdf(
         fontEmbedCSS: [fonts.css, exactFontSizes(stage)].filter(Boolean).join('\n'),
         // Alle bilder er allerede hentet gjennom brukerens repository. En
         // manglende fil avvises før rasteriseringen, aldri som et tomt felt.
-        backgroundColor: colors.get(page.id)?.background,
+        // Bare grunnfargen under siden: en gradient tegnes av siden selv, så
+        // den får ikke et ekstra fyll over seg (§ 14.1).
+        backgroundColor: baseOf(colors.get(page.id)?.background),
       })
       try {
         if (index > 0) pdf.addPage([SLIDE_WIDTH, SLIDE_HEIGHT], 'landscape')
@@ -211,4 +214,8 @@ async function waitForImage(image: HTMLImageElement): Promise<void> {
   if (image.naturalWidth === 0 || image.naturalHeight === 0) {
     throw new Error('Et bilde er tomt. PDF-en ble ikke eksportert.')
   }
+}
+
+function baseOf(fill: Fill | undefined): string | undefined {
+  return fill === undefined ? undefined : fillBaseColor(fill)
 }

@@ -49,6 +49,7 @@ import { defineOperation, expectedRevisionSchema, presentationIdSchema } from '.
 import { mutatePresentation, storageFailure, structuralOptions } from '../presentation'
 import { agentErr, agentOk, type AgentContext, type AgentResult } from '../types'
 import { themeView, type ThemeView } from './theme'
+import type { Fill } from '../../domain/fill'
 
 /* ------------------------------------------------------------------ *
  * Malen, slik en agent leser den
@@ -71,7 +72,7 @@ export interface ThemeTemplateView {
   /** Temainnstillingene, i samme form som `get_presentation` gir dem. */
   theme: Omit<ThemeView, 'logo'>
   /** Forsidens bakgrunns- og aksentfarge, som malen setter på første inndeling. */
-  front: { backgroundColor: string; accentColor: string }
+  front: { backgroundColor: Fill; accentColor: Fill }
   /** Logoen malen har med seg, eller `null`. Den kopieres inn når malen brukes. */
   logo: {
     name: string

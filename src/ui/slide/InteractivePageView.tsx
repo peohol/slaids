@@ -27,7 +27,8 @@ import {
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
-import { bestTextColor, textShadowFor } from '../../domain/color'
+import { bestTextColor } from '../../domain/color'
+import { fillCss, fillTextColor, fillTextShadow } from '../../domain/fill'
 import { cardShadow, geometryForTheme, themeMetrics } from '../../domain/metrics'
 import type { InteractiveSlide } from '../../domain/types'
 import {
@@ -59,8 +60,8 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
   const activation = useInteractiveActivation()
   const metrics = themeMetrics(theme)
   const gap = geometryForTheme(theme).gap
-  const foreground = bestTextColor(colors.background)
-  const shadow = textShadowFor(colors.background)
+  const foreground = fillTextColor(colors.background)
+  const shadow = fillTextShadow(colors.background)
   const buttonStyle: React.CSSProperties = {
     width: PLAY_SIZE,
     height: PLAY_SIZE,
@@ -79,7 +80,7 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
         style={{
           width: SLIDE_WIDTH,
           height: SLIDE_HEIGHT,
-          background: colors.background,
+          background: fillCss(colors.background),
           gap,
           // The page has no zone tree for the geometry engine to reserve the
           // indicator's strip in, so the column is kept clear of it here — the

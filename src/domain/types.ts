@@ -8,6 +8,7 @@
  *  - a split has 2..10 children and all weights are finite and > 0
  */
 
+import type { Fill } from './fill'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
 import type { PlannedImage } from './imagePlan'
@@ -143,7 +144,7 @@ export type CaptionPosition = 'top' | 'middle' | 'bottom'
 export interface ImageCaption {
   doc: TitleDoc
   position: CaptionPosition
-  color: string | null
+  color: Fill | null
 }
 
 /**
@@ -202,7 +203,7 @@ export interface NegativeSpaceContent {
 export interface UntitledCardContent {
   id: string
   kind: 'untitled-card'
-  backgroundColor: string
+  backgroundColor: Fill
   body: CardBody
 }
 
@@ -215,7 +216,7 @@ export interface TitledCardContent {
    * colour does. A card that *was* given a colour keeps it regardless of what
    * the section does later.
    */
-  headerColor: string | null
+  headerColor: Fill | null
   title: TitleDoc
   body: CardBody
 }
@@ -239,7 +240,7 @@ export interface ImageContent {
 export interface TitledImageCardContent {
   id: string
   kind: 'titled-image-card'
-  headerColor: string | null
+  headerColor: Fill | null
   title: TitleDoc
   image: ImagePanel
 }
@@ -417,9 +418,9 @@ export interface SectionSlide {
   title: TitleDoc
   subtitle: TitleDoc
   /** Pills, card headers and headings that carry no colour of their own. */
-  accentColor: string
+  accentColor: Fill
   /** The page colour for this section and every slide that follows it. */
-  backgroundColor: string
+  backgroundColor: Fill
 }
 
 /**

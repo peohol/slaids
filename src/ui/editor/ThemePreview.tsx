@@ -21,6 +21,7 @@ import { createSlide } from '../../domain/presentation'
 import { ACCENT_NODE } from '../../domain/richdoc'
 import type { CardBody, ContentSlide, PresentationTheme, RichNode } from '../../domain/types'
 import type { DeckLogoLayout } from '../../domain/logo'
+import type { Fill } from '../../domain/fill'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
 import { SlideView } from '../slide/SlideView'
 import { BoundedPreview } from './BoundedPreview'
@@ -82,8 +83,8 @@ export function ThemePreview({
 }: {
   theme: PresentationTheme
   /** Forsidens farger: det leseren møter først. */
-  background: string
-  accent: string
+  background: Fill
+  accent: Fill
   /** Dekkets logo, i den størrelsen og på den plassen den har på dekkets slides. */
   logo?: DeckLogoLayout | null
 }) {

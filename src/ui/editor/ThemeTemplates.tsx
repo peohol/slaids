@@ -18,6 +18,7 @@ import {
   type ThemeTemplateVisibility,
 } from '../../domain/themeTemplate'
 import type { Presentation } from '../../domain/types'
+import { fillBaseColor, fillCss } from '../../domain/fill'
 import { themeTemplates } from '../../persistence/activeRepository'
 import { notify } from '../../state/toast'
 import { useUserSettings } from '../../state/userSettings'
@@ -354,9 +355,12 @@ function TemplateSwatch({ template }: { template: ThemeTemplate }) {
   const { theme, front } = template.content
   const logoUrl = useTemplateLogoUrl(template)
   return (
-    <span className="theme-template__swatch" style={{ background: front.backgroundColor }} aria-hidden="true">
-      <span className="theme-template__accent" style={{ background: front.accentColor }} />
-      <span className="theme-template__sample" style={{ fontFamily: theme.headingFontFamily, color: front.accentColor }}>
+    <span className="theme-template__swatch" style={{ background: fillCss(front.backgroundColor) }} aria-hidden="true">
+      <span className="theme-template__accent" style={{ background: fillCss(front.accentColor) }} />
+      <span
+        className="theme-template__sample"
+        style={{ fontFamily: theme.headingFontFamily, color: fillBaseColor(front.accentColor) }}
+      >
         Aa
       </span>
       {logoUrl && <img className="theme-template__logo" src={logoUrl} alt="" draggable={false} />}
