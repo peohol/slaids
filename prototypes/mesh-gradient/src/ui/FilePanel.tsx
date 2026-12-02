@@ -3,7 +3,7 @@
  */
 
 import { useRef, useState } from 'react'
-import { GRID_LIMITS, parseDocument, serializeDocument, type MeshGradientDocument } from '../engine'
+import { GRID_LIMITS, MAX_NAME_LENGTH, parseDocument, serializeDocument, type MeshGradientDocument } from '../engine'
 import { exportPng, MAX_PNG_PIXELS } from '../render'
 import { Section } from './controls'
 import { copyText, downloadBlob, downloadText, fileName, readFile } from './files'
@@ -71,17 +71,22 @@ export function FilePanel() {
         <label className="field-head" htmlFor="doc-name">
           <span>Navn</span>
         </label>
-        <input id="doc-name" className="text-input" value={doc.name} onChange={(e) => rename(e.target.value)} maxLength={200} />
+        <input id="doc-name" className="text-input" value={doc.name} onChange={(e) => rename(e.target.value)} maxLength={MAX_NAME_LENGTH} />
       </div>
       <div className="button-row">
         <button
           type="button"
           className="primary"
           onClick={() => {
-            if (saveGradient(doc)) {
-              setSaved(listSaved())
-              notify(`«${doc.name}» er lagret i denne nettleseren.`)
-            } else notify('Nettleseren tillot ikke lagring her.', 'error')
+            const result = saveGradient(doc)
+            if (!result.ok) return notify(result.error, 'error')
+            setSaved(listSaved())
+            const kind = doc.animation ? 'animerte' : 'statiske'
+            notify(
+              result.replaced
+                ? `Den lagrede ${kind} «${doc.name}» er erstattet.`
+                : `Den ${kind} «${doc.name}» er lagret i denne nettleseren.`,
+            )
           }}
         >
           Lagre i nettleseren

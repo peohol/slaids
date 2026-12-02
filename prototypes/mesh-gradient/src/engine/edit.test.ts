@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { staticFrame } from './animation'
-import { isMeshValid, moveNode, resetGeometry, resetHandles, resizeGrid, setHandle, setNodeColor } from './edit'
+import { isMeshValid, moveNode, resetGeometry, resetHandles, resizeDocument, resizeGrid, setHandle, setNodeColor } from './edit'
 import { evaluatePatch, patchControlPoints } from './geometry'
 import { createRandom } from './math'
 import { MAX_CHROMA } from './color'
-import { createDocument, createMesh, regularPosition } from './model'
+import { createDocument, createMesh, defaultAnimation, overrideKey, regularPosition, remapOverrides } from './model'
 import { parseDocument, serializeDocument } from './serialize'
 import { buildColorGrid, sampleColor } from './shading'
 import { randomColorMesh, randomlyEditedMesh } from './testUtils'
@@ -118,5 +118,31 @@ describe('endret rutenett', () => {
         reopens(next)
       }
     }
+  })
+})
+
+describe('punktregler ved endret rutenett', () => {
+  it('følger punktet når det finnes etterpå, og faller bort ellers', () => {
+    const rules = { [overrideKey(1, 1)]: { locked: true }, [overrideKey(0, 2)]: { hue: 30 }, [overrideKey(5, 5)]: { hue: 1 } }
+    // 3 × 3 → 5 × 5: midten blir (2, 2), hjørnet (0, 4); regelen for et punkt som aldri fantes, fjernes.
+    expect(remapOverrides(rules, { rows: 3, cols: 3 }, { rows: 5, cols: 5 })).toEqual({
+      overrides: { [overrideKey(2, 2)]: { locked: true }, [overrideKey(0, 4)]: { hue: 30 } },
+      dropped: 1,
+    })
+    // 3 × 3 → 2 × 2: midten finnes ikke lenger.
+    expect(remapOverrides(rules, { rows: 3, cols: 3 }, { rows: 2, cols: 2 })).toEqual({
+      overrides: { [overrideKey(0, 1)]: { hue: 30 } },
+      dropped: 2,
+    })
+  })
+
+  it('endrer rutenett og punktregler sammen i en hel definisjon', () => {
+    const animation = { ...defaultAnimation(3), overrides: { [overrideKey(1, 1)]: { locked: true } } }
+    const doc = createDocument('x', randomColorMesh(3, 3, 2), animation)
+    const { document, dropped } = resizeDocument(doc, 2, 3)
+    expect(document.mesh.rows).toBe(2)
+    expect(document.animation!.overrides).toEqual({})
+    expect(dropped).toBe(1)
+    expect(resizeDocument({ ...doc, animation: null }, 2, 2).dropped).toBe(0)
   })
 })

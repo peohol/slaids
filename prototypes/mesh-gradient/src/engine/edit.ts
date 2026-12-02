@@ -17,7 +17,16 @@ import {
   constrainHandle,
 } from './geometry'
 import { buildColorGrid, sampleColor } from './shading'
-import { constrainPosition, createMesh, regularPosition, type MeshGradient, type MeshNode, type Vec2 } from './model'
+import {
+  constrainPosition,
+  createMesh,
+  regularPosition,
+  remapOverrides,
+  type MeshGradient,
+  type MeshGradientDocument,
+  type MeshNode,
+  type Vec2,
+} from './model'
 
 export type HandleAxis = 'u' | 'v'
 
@@ -131,4 +140,16 @@ export function resizeGrid(mesh: MeshGradient, rows: number, cols: number): Mesh
   const next: MeshGradient = { rows, cols, nodes: sampled, interpolation: mesh.interpolation }
   if (isMeshValid(next)) return next
   return { ...createMesh(rows, cols, (r, c) => sampled[r * cols + c].color), interpolation: mesh.interpolation }
+}
+
+/**
+ * Endrer rutenettet i en hel definisjon. Punktreglene i animasjonen følger med
+ * der punktet finnes også etterpå (se `remapOverrides`); `dropped` er antallet
+ * regler som falt bort.
+ */
+export function resizeDocument(doc: MeshGradientDocument, rows: number, cols: number): { document: MeshGradientDocument; dropped: number } {
+  const mesh = resizeGrid(doc.mesh, rows, cols)
+  if (!doc.animation) return { document: { ...doc, mesh }, dropped: 0 }
+  const { overrides, dropped } = remapOverrides(doc.animation.overrides, doc.mesh, mesh)
+  return { document: { ...doc, mesh, animation: { ...doc.animation, overrides } }, dropped }
 }

@@ -103,6 +103,13 @@ export interface AnimationSettings {
 
 export const FORMAT_ID = 'slaids-mesh-gradient'
 export const FORMAT_VERSION = 1
+/** Lengste navn en definisjon kan ha. */
+export const MAX_NAME_LENGTH = 200
+
+/** Et navn innenfor grensen, med et eventuelt tillegg (f.eks. « (fryst)») som alltid får plass. */
+export function documentName(base: string, suffix = ''): string {
+  return base.slice(0, Math.max(0, MAX_NAME_LENGTH - suffix.length)) + suffix.slice(0, MAX_NAME_LENGTH)
+}
 
 /** En komplett, lagringsbar gradientdefinisjon. `animation: null` er en statisk gradient. */
 export interface MeshGradientDocument {
@@ -135,6 +142,36 @@ export function nodeIndex(mesh: { cols: number }, row: number, col: number): num
 
 export function overrideKey(row: number, col: number): string {
   return `${row}:${col}`
+}
+
+/**
+ * Punktreglene etter at rutenettet er endret fra `from` til `to`. En regel
+ * følger punktet sitt når punktet finnes også i det nye rutenettet (samme sted
+ * på flaten, slik `resizeGrid` legger punktene); ellers faller den bort.
+ * Regler for punkter som ikke finnes, fjernes alltid, så de ikke dukker opp
+ * igjen ved en senere utvidelse.
+ */
+export function remapOverrides(
+  overrides: AnimationSettings['overrides'],
+  from: { rows: number; cols: number },
+  to: { rows: number; cols: number },
+): { overrides: AnimationSettings['overrides']; dropped: number } {
+  // Ny indeks for en gammel rad/kolonne, eller null hvis den ikke treffer et nytt punkt.
+  const target = (index: number, oldCount: number, newCount: number) => {
+    const position = (index * (newCount - 1)) / (oldCount - 1)
+    return Math.abs(position - Math.round(position)) < 1e-9 ? Math.round(position) : null
+  }
+  const next: AnimationSettings['overrides'] = {}
+  let dropped = 0
+  for (const [key, rule] of Object.entries(overrides)) {
+    const [row, col] = key.split(':').map(Number)
+    const valid = Number.isInteger(row) && Number.isInteger(col) && row >= 0 && col >= 0 && row < from.rows && col < from.cols
+    const r = valid ? target(row, from.rows, to.rows) : null
+    const c = valid ? target(col, from.cols, to.cols) : null
+    if (r === null || c === null) dropped++
+    else next[overrideKey(r, c)] = rule
+  }
+  return { overrides: next, dropped }
 }
 
 /** Hvilke kanter av flaten et knutepunkt ligger på. Kantpunkter kan bare gli langs kanten. */

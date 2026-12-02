@@ -15,7 +15,6 @@ import {
   overrideKey,
   resetGeometry,
   resetHandles,
-  resizeGrid,
   setNodeColor,
   type AnimationSettings,
   type NodeColorOverride,
@@ -59,6 +58,7 @@ function GridSection() {
   const mode = useStore((s) => s.mode)
   const doc = useCurrentDocument()
   const updateMesh = useStore((s) => s.updateMesh)
+  const resize = useStore((s) => s.resize)
   const view = useStore((s) => s.view)
   const setView = useStore((s) => s.setView)
   const animateStatic = useStore((s) => s.animateStatic)
@@ -67,8 +67,8 @@ function GridSection() {
   return (
     <Section title="Rutenett">
       <div className="stepper-row">
-        <Stepper label="Rader" value={mesh.rows} min={limits.min} max={limits.max} onChange={(rows) => updateMesh((m) => resizeGrid(m, rows, m.cols))} />
-        <Stepper label="Kolonner" value={mesh.cols} min={limits.min} max={limits.max} onChange={(cols) => updateMesh((m) => resizeGrid(m, m.rows, cols))} />
+        <Stepper label="Rader" value={mesh.rows} min={limits.min} max={limits.max} onChange={(rows) => resize(rows, mesh.cols)} />
+        <Stepper label="Kolonner" value={mesh.cols} min={limits.min} max={limits.max} onChange={(cols) => resize(mesh.rows, cols)} />
       </div>
       <div className="toggle-row">
         <Toggle label="Linjer" checked={view.grid} onChange={(grid) => setView({ grid })} />

@@ -19,11 +19,12 @@ import {
   type MeshFrame,
   type Vec2,
 } from '../engine'
+import { handleGrip, HIT_RADIUS } from './handleGrip'
 import { useCurrentDocument, useStore } from './store'
 
 type Drag =
   | { kind: 'node'; index: number; pointerId: number; offset: Vec2 }
-  | { kind: 'handle'; index: number; axis: HandleAxis; sign: 1 | -1; pointerId: number }
+  | { kind: 'handle'; index: number; axis: HandleAxis; sign: 1 | -1; pointerId: number; offset: Vec2 }
 
 interface Props {
   frame: MeshFrame
@@ -31,18 +32,6 @@ interface Props {
   height: number
 }
 
-/** Treffsone for punkter og håndtak, i CSS-piksler (god for fingre). */
-const HIT_RADIUS = 18
-/** Minste treffsone for et håndtak: dekker den synlige firkanten. */
-const MIN_HANDLE_HIT = 8
-
-/**
- * Et håndtaks treffsone ligger over punktenes. Er håndtaket kort, krymper den,
- * så punktet fortsatt kan gripes på motsatt side og i midten.
- */
-function handleHitRadius(length: number): number {
-  return Math.min(HIT_RADIUS, Math.max(MIN_HANDLE_HIT, length * 0.6))
-}
 
 export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
   const doc = useCurrentDocument()
@@ -74,9 +63,11 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
     svgRef.current?.setPointerCapture(event.pointerId)
   }
 
-  const beginHandle = (event: React.PointerEvent, index: number, axis: HandleAxis, sign: 1 | -1) => {
+  /** `end` er håndtakets faktiske ende; grepet kan ligge lenger ut (se `handleGrip`). */
+  const beginHandle = (event: React.PointerEvent, index: number, axis: HandleAxis, sign: 1 | -1, end: Vec2) => {
     event.stopPropagation()
-    dragRef.current = { kind: 'handle', index, axis, sign, pointerId: event.pointerId }
+    const p = toUnit(event)
+    dragRef.current = { kind: 'handle', index, axis, sign, pointerId: event.pointerId, offset: { x: end.x - p.x, y: end.y - p.y } }
     svgRef.current?.setPointerCapture(event.pointerId)
   }
 
@@ -89,7 +80,8 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
     } else {
       updateMesh((m) => {
         const node = m.nodes[drag.index].position
-        return setHandle(m, drag.index, drag.axis, { x: (p.x - node.x) * drag.sign, y: (p.y - node.y) * drag.sign })
+        const end = { x: p.x + drag.offset.x, y: p.y + drag.offset.y }
+        return setHandle(m, drag.index, drag.axis, { x: (end.x - node.x) * drag.sign, y: (end.y - node.y) * drag.sign })
       })
     }
   }
@@ -117,6 +109,14 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
     add('v', -1, row > 0)
   }
 
+  // Grepene i skjermkoordinater; korte håndtak gripes et stykke ut fra punktet.
+  const grips = handleItems.map((item) => {
+    const a = toPx(basePositions[selected!])
+    const b = toPx(item.end)
+    const axis = item.axis === 'u' ? { x: item.sign, y: 0 } : { x: 0, y: item.sign }
+    return { item, a, b, ...handleGrip(a, b, axis) }
+  })
+
   return (
     <svg
       ref={svgRef}
@@ -143,13 +143,14 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
           return <circle key={`live-${i}`} cx={q.x} cy={q.y} r={3} className="live-node" />
         })}
 
-      {handleItems.map((item) => {
-        const a = toPx(basePositions[selected!])
-        const b = toPx(item.end)
+      {grips.map(({ item, a, b, grip }) => {
+        const extended = Math.hypot(grip.x - b.x, grip.y - b.y) > 0.5
         return (
           <g key={`${item.axis}${item.sign}`} className={`handle${item.manual ? ' is-manual' : ''}`}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="handle-line" />
-            <rect x={b.x - 5} y={b.y - 5} width={10} height={10} rx={2} className="handle-knob" />
+            {/* Et kort håndtak får en tynn forlengelse ut til grepet. */}
+            {extended && <line x1={b.x} y1={b.y} x2={grip.x} y2={grip.y} className="handle-lead" />}
+            <rect x={grip.x - 5} y={grip.y - 5} width={10} height={10} rx={2} className="handle-knob" />
           </g>
         )
       })}
@@ -168,22 +169,18 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
         })}
 
 
-      {/* Håndtakenes treffsoner ligger over punktenes, så de kan gripes også når de er korte. */}
-      {handleItems.map((item) => {
-        const a = toPx(basePositions[selected!])
-        const b = toPx(item.end)
-        return (
-          <circle
-            key={`hit-${item.axis}${item.sign}`}
-            cx={b.x}
-            cy={b.y}
-            r={handleHitRadius(Math.hypot(b.x - a.x, b.y - a.y))}
-            className="hit handle-hit"
-            onPointerDown={(e) => beginHandle(e, selected!, item.axis, item.sign)}
-            aria-label={`Håndtak ${item.axis === 'u' ? 'vannrett' : 'loddrett'}`}
-          />
-        )
-      })}
+      {/* Håndtakenes treffsoner ligger over punktenes; grepet holder dem unna punktets midte. */}
+      {grips.map(({ item, grip, radius }) => (
+        <circle
+          key={`hit-${item.axis}${item.sign}`}
+          cx={grip.x}
+          cy={grip.y}
+          r={radius}
+          className="hit handle-hit"
+          onPointerDown={(e) => beginHandle(e, selected!, item.axis, item.sign, item.end)}
+          aria-label={`Håndtak ${item.axis === 'u' ? 'vannrett' : 'loddrett'}`}
+        />
+      ))}
     </svg>
   )
 })

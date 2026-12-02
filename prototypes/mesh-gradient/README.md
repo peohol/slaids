@@ -132,6 +132,10 @@ zod, Vite, Vitest). Hele prototypen er om lag 100 kB gz, det meste React.
   Forløpet er da nøyaktig periodisk, med samme verdi *og* hastighet i
   overgangen.
 - **Seed** lagres i definisjonen. «Nytt seed» endrer bare seedet.
+- **Punktregler** (låst farge, egen variasjon) følger punktet når rutenettet
+  endres og punktet finnes også etterpå (f.eks. hjørner, og midten ved 3 → 5).
+  Ellers fjernes de med beskjed. «Animer denne …» beholder innstillingene for
+  hele gradienten, men ikke punktreglene, fordi rutenettet er nytt.
 - **Under avspilling** integrerer forhåndsvisningen klokkene med gjeldende
   hastighet, så en hastighetsendring underveis ikke gir et hopp. Med
   uendrede hastigheter er bildet nøyaktig `frameAt(definisjon, t)`. I løkke
@@ -182,6 +186,11 @@ punkt litt før en flate klemmes helt flat, så animasjonen har rom.
   til 16 384 px per side og 67 millioner piksler i alt). Bildet tegnes i
   fliser på 2 048 px, med GPU-en når den finnes, ellers programvaretegneren,
   så minnebruken under tegningen er liten uansett størrelse.
+- En lagret gradient identifiseres av navn og type, så en statisk og en
+  animert variant med samme navn kan finnes samtidig; lagring med samme navn
+  og type erstatter den forrige, med beskjed. Alt kontrolleres med de samme
+  reglene som ved åpning før det lagres, og navn holdes innenfor 200 tegn
+  (også med « (fryst)»).
 
 ## Integrasjon i Slaids senere
 

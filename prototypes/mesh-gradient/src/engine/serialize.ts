@@ -18,6 +18,7 @@ import {
   MAX_CHROMA_VARIATION,
   MAX_HUE_VARIATION,
   MAX_LIGHTNESS_VARIATION,
+  MAX_NAME_LENGTH,
   MAX_SPEED,
   constrainPosition,
   defaultAnimation,
@@ -90,7 +91,7 @@ const animationSchema = z.object({
 const documentSchema = z.object({
   format: z.literal(FORMAT_ID),
   version: z.literal(FORMAT_VERSION),
-  name: z.string().max(200).default('Uten navn'),
+  name: z.string().max(MAX_NAME_LENGTH).default('Uten navn'),
   mesh: meshSchema,
   animation: animationSchema.nullable().default(null),
 })

@@ -11,8 +11,10 @@ import {
   defaultAnimatedDocument,
   defaultAnimation,
   defaultStaticDocument,
+  documentName,
   frameToMesh,
   randomSeed,
+  resizeDocument,
   resizeGrid,
   type AnimationSettings,
   type MeshFrame,
@@ -64,6 +66,8 @@ interface State {
   updateMesh(update: (mesh: MeshGradient) => MeshGradient): void
   updateAnimation(update: (animation: AnimationSettings) => AnimationSettings): void
   rename(name: string): void
+  /** Endrer antall rader og kolonner; punktregler som ikke kan følge med, fjernes med beskjed. */
+  resize(rows: number, cols: number): void
   select(index: number | null): void
   setView(view: Partial<ViewOptions>): void
   setPlaying(playing: boolean): void
@@ -108,7 +112,18 @@ export const useStore = create<State>((set, get) => ({
   },
   rename: (name) => {
     const doc = get().docs[get().mode]
-    get().setDocument({ ...doc, name })
+    get().setDocument({ ...doc, name: documentName(name) })
+  },
+  resize: (rows, cols) => {
+    const { document, dropped } = resizeDocument(get().docs[get().mode], rows, cols)
+    get().setDocument(document)
+    if (dropped > 0) {
+      get().notify(
+        dropped === 1
+          ? 'Ett punkt med egne fargeregler finnes ikke lenger, så regelen er fjernet.'
+          : `${dropped} punkter med egne fargeregler finnes ikke lenger, så reglene er fjernet.`,
+      )
+    }
   },
   select: (selected) => set({ selected }),
   setView: (view) => set((s) => ({ view: { ...s.view, ...view } })),
@@ -128,7 +143,13 @@ export const useStore = create<State>((set, get) => ({
       mesh = resizeGrid(mesh, Math.min(max, mesh.rows), Math.min(max, mesh.cols))
       notify(`Animasjon bruker høyst ${max} × ${max} punkter, så rutenettet er forenklet.`)
     }
-    const animation = docs.animated.animation ?? defaultAnimation(randomSeed())
+    // Innstillingene for hele gradienten beholdes. Punktreglene hørte til en
+    // annen grunnstruktur, så de tas ikke med.
+    const previous = docs.animated.animation ?? defaultAnimation(randomSeed())
+    const animation = { ...previous, overrides: {} }
+    if (Object.keys(previous.overrides).length > 0) {
+      notify('Punktreglene fra forrige animasjon er ikke tatt med, fordi rutenettet er nytt.')
+    }
     set((s) => ({
       mode: 'animated',
       selected: null,
@@ -145,7 +166,7 @@ export const useStore = create<State>((set, get) => ({
       mode: 'static',
       selected: null,
       playing: false,
-      docs: { ...s.docs, static: { ...cloneDocument(animated), name: `${animated.name} (fryst)`, mesh, animation: null } },
+      docs: { ...s.docs, static: { ...cloneDocument(animated), name: documentName(animated.name, ' (fryst)'), mesh, animation: null } },
     }))
     get().notify('Bildet er overført til statisk modus. Der kan du redigere det videre.')
   },
