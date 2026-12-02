@@ -117,4 +117,68 @@ describe('gradientene i nettleseren', () => {
     },
     TIMEOUT_MS,
   )
+
+  /*
+   * En smal overgang på en svært beskåret flate: med proporsjoner 0,01 blir
+   * flaten 100 ganger så høy som siden er bred, og 0,02 % av aksen er titalls
+   * synlige piksler. Her må hver posisjon i tegningen beholde presisjonen sin –
+   * ellers faller mellomstoppene sammen, og overgangen blir en skarp kant.
+   * Prøvd for et forskjøvet midtpunkt og for de ytterste som er lov.
+   */
+  it(
+    'tegner en smal overgang på en svært beskåret flate jevnt, også med ytterste midtpunkter',
+    async () => {
+      opened ??= await browserProvider()
+      const page = await opened.newPage()
+      const box = { width: 1600, height: 900 }
+      try {
+        await page.setViewport({ ...box, deviceScaleFactor: 1 })
+        // Lineær: overgangen midt på den 160 000 piksler høye flaten. Radiær: en
+        // ring nær sentrum av en ellipse som er langt større enn siden.
+        const narrow = [
+          { type: 'linear', angle: 180, edges: [49.99, 50.01] },
+          { type: 'radial', center: { x: 50, y: 50 }, edges: [0.29, 0.31] },
+        ] as const
+        const cases = narrow.flatMap((shape) => [10, 50, 0.01, 99.99].map((midpoint) => ({ shape, midpoint })))
+        for (const { shape, midpoint } of cases) {
+          const [from, to] = shape.edges
+          const g = gradient({
+            ...shape,
+            stops: [
+              { color: '#000000', start: 0, end: from },
+              { color: '#ffffff', start: to, end: 100 },
+            ],
+            midpoints: [midpoint],
+            aspectRatio: 0.01,
+          })
+          await page.setContent(
+            `<body style="margin:0"><div style="width:${box.width}px;height:${box.height}px;background:${fillCss(g).replace(/"/g, '&quot;')}"></div></body>`,
+          )
+          const shot = decodePng((await page.screenshot({ type: 'png', clip: { x: 0, y: 0, ...box } })) as Uint8Array)
+          const x = box.width / 2
+          let inside = 0
+          for (let y = 0; y < box.height; y++) {
+            const position = gradientPositionAt(g, box.width, box.height, x + 0.5, y + 0.5)
+            if (position <= from || position >= to) continue
+            inside++
+            // En piksel dekker et stykke av aksen; fargen skal ligge innenfor det domenet gir over det
+            // stykket. Halvannen piksel, fordi en hundre ganger forstørret flate kan legge en kurve en
+            // brøkdel av en piksel forskjøvet.
+            const footprint = [-0.25, 0, 0.25, 0.5, 0.75, 1, 1.25].map(
+              (f) => gradientColorAt(g, gradientPositionAt(g, box.width, box.height, x + 0.5, y + f)).r,
+            )
+            const actual = shot.at(x, y)[0]
+            const label = JSON.stringify({ type: g.type, midpoint, y, position, footprint, actual })
+            expect(actual, label).toBeGreaterThanOrEqual(Math.min(...footprint) - TOLERANCE)
+            expect(actual, label).toBeLessThanOrEqual(Math.max(...footprint) + TOLERANCE)
+          }
+          // Overgangen er synlig over mange piksler, ikke en kant.
+          expect(inside, g.type).toBeGreaterThan(15)
+        }
+      } finally {
+        await page.close()
+      }
+    },
+    TIMEOUT_MS,
+  )
 })

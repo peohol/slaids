@@ -213,8 +213,19 @@ export interface FillCssOptions {
   opacity?: number
 }
 
-function fmt(value: number): string {
-  return String(Math.round(value * 10000) / 10000)
+/** Desimalene et tall i CSS skrives med: prosent av objektet, så langt under en piksel. */
+const CSS_DECIMALS = 4
+/**
+ * Desimalene et tall i SVG-flaten skrives med. Flaten kan være mange ganger
+ * større enn objektet (proporsjoner ned til 0,01 beskjæres til objektet), så
+ * en hundredels prosent av aksen kan være flere titalls synlige piksler; med
+ * åtte desimaler blir en smal overgang aldri en skarp kant av avrunding.
+ */
+const SVG_DECIMALS = 8
+
+function fmt(value: number, decimals = CSS_DECIMALS): string {
+  const factor = 10 ** decimals
+  return String(Math.round(value * factor) / factor)
 }
 
 function rgbaOf(hex: string, opacity: number): string {
@@ -234,53 +245,59 @@ const MIDPOINT_STEPS = 24
 function midpointSteps(midpoint: number): number[] {
   const steps = new Set<number>()
   for (let i = 1; i < MIDPOINT_STEPS; i++) {
-    steps.add(Math.round((i / MIDPOINT_STEPS) * 1e6) / 1e6)
-    steps.add(Math.round(transitionPositionForWeight(i / MIDPOINT_STEPS, midpoint) * 1e6) / 1e6)
+    steps.add(Math.round((i / MIDPOINT_STEPS) * 1e9) / 1e9)
+    steps.add(Math.round(transitionPositionForWeight(i / MIDPOINT_STEPS, midpoint) * 1e9) / 1e9)
   }
   return [...steps].sort((a, b) => a - b)
 }
 
-/** Ett tegnet fargestopp: en farge fra `start` til `end` (like for et punkt), i prosent av aksen. */
-interface DrawnStop {
+/** Et fargestopp i en overgang: `t` er 0 ved den førstes slutt og 1 ved den nestes start. */
+interface TransitionStop {
+  t: number
   color: string
-  start: number
-  end: number
 }
 
 /**
- * Stoppene slik både CSS og SVG tegner dem: hver farges intervall, og der en
- * overgang har et forskjøvet midtpunkt, mellomstopp langs overgangskurven
+ * Overgangen etter farge `index` slik både CSS og SVG tegner den: fargene i
+ * endene, og der midtpunktet er forskjøvet, mellomstopp langs overgangskurven
  * (`transitionWeight`). Verken CSS eller SVG kan tegne den kurven selv – CSS'
  * interpolasjonsmidtpunkt er en annen kurve, og SVG har ingen – så den skrives
  * ut her, ett sted, og blir lik i begge. Mellom to stopp blandes i sRGB, som i
  * resten av modellen.
  */
-function drawnStops(gradient: Gradient): DrawnStop[] {
-  const drawn: DrawnStop[] = []
-  gradient.stops.forEach((current, i) => {
-    drawn.push({ color: current.color, start: current.start, end: current.end })
-    if (i === gradient.stops.length - 1) return
-    const width = transitionWidth(gradient, i)
-    const midpoint = gradient.midpoints[i]
-    if (width === 0 || midpoint === DEFAULT_TRANSITION_MIDPOINT) return
-    const from = hexToRgb(current.color) as Rgb
-    const to = hexToRgb(gradient.stops[i + 1].color) as Rgb
-    for (const t of midpointSteps(midpoint)) {
-      const position = current.end + t * width
-      drawn.push({ color: rgbToHex(mixRgb(from, to, transitionWeight(t, midpoint))), start: position, end: position })
-    }
-  })
-  return drawn
+function transitionStops(gradient: Gradient, index: number): TransitionStop[] {
+  const from = gradient.stops[index].color
+  const to = gradient.stops[index + 1].color
+  const midpoint = gradient.midpoints[index]
+  const ends = [
+    { t: 0, color: from },
+    { t: 1, color: to },
+  ]
+  if (transitionWidth(gradient, index) === 0 || midpoint === DEFAULT_TRANSITION_MIDPOINT) return ends
+  const a = hexToRgb(from) as Rgb
+  const b = hexToRgb(to) as Rgb
+  const inner = midpointSteps(midpoint).map((t) => ({ t, color: rgbToHex(mixRgb(a, b, transitionWeight(t, midpoint))) }))
+  return [ends[0], ...inner, ends[1]]
 }
 
-/** Fargestoppene som CSS: et intervall med to posisjoner, et punkt med én. */
+/**
+ * Fargestoppene som CSS: hver farges intervall med to posisjoner (ett punkt
+ * med én), og mellomstoppene i overgangene mellom dem.
+ */
 function cssStops(gradient: Gradient, opacity: number): string {
-  return drawnStops(gradient)
-    .map(({ color, start, end }) => {
-      const paint = rgbaOf(color, opacity)
-      return start === end ? `${paint} ${fmt(start)}%` : `${paint} ${fmt(start)}% ${fmt(end)}%`
-    })
-    .join(', ')
+  const parts: string[] = []
+  gradient.stops.forEach((stop, i) => {
+    const paint = rgbaOf(stop.color, opacity)
+    parts.push(
+      stop.start === stop.end ? `${paint} ${fmt(stop.start)}%` : `${paint} ${fmt(stop.start)}% ${fmt(stop.end)}%`,
+    )
+    if (i === gradient.stops.length - 1) return
+    const width = transitionWidth(gradient, i)
+    for (const inner of transitionStops(gradient, i).slice(1, -1)) {
+      parts.push(`${rgbaOf(inner.color, opacity)} ${fmt(stop.end + inner.t * width)}%`)
+    }
+  })
+  return parts.join(', ')
 }
 
 /**
@@ -294,16 +311,98 @@ function cssGradient(gradient: Gradient, opacity: number): string {
   return `radial-gradient(${extent}% ${extent}% at ${fmt(gradient.center.x)}% ${fmt(gradient.center.y)}%, ${stops})`
 }
 
-/** Stoppene som SVG, for gradientflater med egne proporsjoner: de samme som i CSS. */
-function svgStops(gradient: Gradient): string {
-  const stop = (offset: number, color: string) => `<stop offset="${fmt(offset / 100)}" stop-color="${color}"/>`
-  return drawnStops(gradient)
-    .map(({ color, start, end }) => (start === end ? stop(start, color) : stop(start, color) + stop(end, color)))
+const svgFmt = (value: number) => fmt(value, SVG_DECIMALS)
+
+/** Stoppene i én overgang som SVG; endene fylles ut med endefargene (`pad`). */
+function svgTransitionStops(gradient: Gradient, index: number): string {
+  return transitionStops(gradient, index)
+    .map(({ t, color }) => `<stop offset="${svgFmt(t)}" stop-color="${color}"/>`)
     .join('')
 }
 
 /** Den lengste siden i SVG-flatens koordinatsystem; bare presisjon, ikke størrelse. */
 const SVG_UNIT = 1000
+
+/**
+ * Gradienten i SVG-flaten som lag, én overgang per lag, hver med en gradient
+ * som bare strekker seg over sin egen overgang.
+ *
+ * Hvorfor ikke én gradient over hele aksen: nettleseren (Skia) regner to stopp
+ * som ligger nærmere enn 1/4096 av gradientens lengde, som én skarp kant. En
+ * flate med proporsjoner ned til 0,01 kan være hundre ganger større enn
+ * objektet den dekker, og da ville en smal, synlig overgang blitt en kant. Med
+ * én gradient per overgang er det overgangens egen bredde som teller.
+ *
+ * Lineær: i et koordinatsystem langs gradientlinjen (x langs aksen) dekker
+ * hvert lag alt fra overgangens start og utover; foran sin overgang har det
+ * den første fargen, bak den den neste (`pad`), og neste lag legges over fra
+ * sin overgang. Radiær: i ellipsens koordinatsystem (en sirkel er 100 %)
+ * dekker hvert lag alt innenfor der den neste fargen slutter, fra den ytterste
+ * overgangen og innover; innenfor overgangen har det den første fargen (`fr`),
+ * utenfor den den neste, og et innenforliggende lag legges over. Begge deler gir i hvert punkt fargen
+ * `gradientColorAt` gir.
+ */
+function svgLayers(gradient: Gradient, width: number, height: number): { definitions: string; shapes: string } {
+  const definitions: string[] = []
+  const shapes: string[] = []
+  const { stops } = gradient
+  const last = stops.length - 1
+  if (gradient.type === 'linear') {
+    const line = linearGradientLine(gradient.angle, width, height)
+    const dx = line.x2 - line.x1
+    const dy = line.y2 - line.y1
+    const length = Math.hypot(dx, dy)
+    // Langt nok på tvers og forbi endene til å dekke hele flaten uansett vinkel.
+    const reach = Math.hypot(width, height)
+    const band = (from: number, fill: string) =>
+      `<rect x="${svgFmt(from)}" y="${svgFmt(-reach)}" width="${svgFmt(length + reach - from)}" ` +
+      `height="${svgFmt(2 * reach)}" fill="${fill}"/>`
+    shapes.push(band(-reach, stops[0].color))
+    for (let i = 0; i < last; i++) {
+      const from = (stops[i].end / 100) * length
+      const to = (stops[i + 1].start / 100) * length
+      if (to === from) {
+        shapes.push(band(from, stops[i + 1].color))
+        continue
+      }
+      definitions.push(
+        `<linearGradient id="g${i}" gradientUnits="userSpaceOnUse" x1="${svgFmt(from)}" y1="0" ` +
+          `x2="${svgFmt(to)}" y2="0">${svgTransitionStops(gradient, i)}</linearGradient>`,
+      )
+      shapes.push(band(from, `url(#g${i})`))
+    }
+    const frame = `translate(${svgFmt(line.x1)} ${svgFmt(line.y1)}) rotate(${svgFmt((Math.atan2(dy, dx) * 180) / Math.PI)})`
+    return { definitions: definitions.join(''), shapes: `<g transform="${frame}">${shapes.join('')}</g>` }
+  }
+  const extent = radialExtent(gradient.center)
+  const cx = (gradient.center.x / 100) * width
+  const cy = (gradient.center.y / 100) * height
+  const base = `<rect width="${svgFmt(width)}" height="${svgFmt(height)}" fill="${stops[last].color}"/>`
+  // Ellipsen (100 %) har radius SVG_UNIT i lagenes koordinatsystem, så radiene
+  // aldri blir så små at nettleseren regner med avrundede småtall.
+  for (let i = last - 1; i >= 0; i--) {
+    const inner = (stops[i].end / 100) * SVG_UNIT
+    const outer = (stops[i + 1].start / 100) * SVG_UNIT
+    // Laget kan gå ut til der neste farge slutter, for der har det den fargen
+    // uansett. Da ligger kanten (som nettleseren tegner som en mangekant, unøyaktig
+    // i spissen av en svært smal ellipse) der fargen ikke skifter.
+    const edge = (stops[i + 1].end / 100) * SVG_UNIT
+    if (edge === 0) continue
+    if (outer === inner) {
+      shapes.push(`<circle r="${svgFmt(outer)}" fill="${stops[i].color}"/>`)
+      continue
+    }
+    definitions.push(
+      `<radialGradient id="g${i}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${svgFmt(outer)}" ` +
+        `fr="${svgFmt(inner)}">${svgTransitionStops(gradient, i)}</radialGradient>`,
+    )
+    shapes.push(`<circle r="${svgFmt(edge)}" fill="url(#g${i})"/>`)
+  }
+  const frame =
+    `translate(${svgFmt(cx)} ${svgFmt(cy)}) ` +
+    `scale(${svgFmt((extent * width) / SVG_UNIT)} ${svgFmt((extent * height) / SVG_UNIT)})`
+  return { definitions: definitions.join(''), shapes: `${base}<g transform="${frame}">${shapes.join('')}</g>` }
+}
 
 /**
  * En gradientflate med egne proporsjoner, som et SVG-bilde med de
@@ -320,38 +419,25 @@ const SVG_UNIT = 1000
 function svgGradient(gradient: Gradient, aspectRatio: number, opacity: number): string {
   const width = SVG_UNIT * aspectRatio
   const height = SVG_UNIT
-  let definition: string
-  let position: string
-  if (gradient.type === 'linear') {
-    const line = linearGradientLine(gradient.angle, width, height)
-    definition =
-      `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${fmt(line.x1)}" y1="${fmt(line.y1)}" ` +
-      `x2="${fmt(line.x2)}" y2="${fmt(line.y2)}">${svgStops(gradient)}</linearGradient>`
-    position = '50% 50%'
-  } else {
-    const extent = radialExtent(gradient.center)
-    const cx = (gradient.center.x / 100) * width
-    const cy = (gradient.center.y / 100) * height
-    definition =
-      `<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" ` +
-      `gradientTransform="translate(${fmt(cx)} ${fmt(cy)}) scale(${fmt(extent * width)} ${fmt(extent * height)})">` +
-      `${svgStops(gradient)}</radialGradient>`
-    /*
-     * `background-position: x% y%` legger punktet x % y % i bildet over
-     * punktet x % y % i objektet. Sentrum står derfor på samme relative sted i
-     * flaten og i objektet – det stedet brukeren valgte i objektets synlige
-     * flate – uten at objektets størrelse trengs. Med sentrum i 50 % 50 % er
-     * flaten sentrert.
-     */
-    position = `${fmt(gradient.center.x)}% ${fmt(gradient.center.y)}%`
-  }
-  const paint = opacity < 1 ? ` fill-opacity="${fmt(opacity)}"` : ''
+  const { definitions, shapes } = svgLayers(gradient, width, height)
+  /*
+   * For en radiær legger `background-position: x% y%` punktet x % y % i bildet
+   * over punktet x % y % i objektet. Sentrum står derfor på samme relative sted
+   * i flaten og i objektet – det stedet brukeren valgte i objektets synlige
+   * flate – uten at objektets størrelse trengs. Med sentrum i 50 % 50 % er
+   * flaten sentrert, som den lineære alltid er.
+   */
+  const position =
+    gradient.type === 'radial' ? `${svgFmt(gradient.center.x)}% ${svgFmt(gradient.center.y)}%` : '50% 50%'
+  // Lagene dekker hverandre, så gjennomsiktighet gjelder dem samlet.
+  const group = opacity < 1 ? ` opacity="${svgFmt(opacity)}"` : ''
   // Uten bredde og høyde, og uten `preserveAspectRatio="none"`: da har bildet
   // proporsjonene fra `viewBox` og ingen egen størrelse, og `cover` skalerer
   // det proporsjonalt. Med `none` ville nettleseren strukket det til boksen.
+  // Alt utenfor flaten klippes av `viewBox`.
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(width)} ${fmt(height)}">` +
-    `<defs>${definition}</defs><rect width="${fmt(width)}" height="${fmt(height)}" fill="url(#g)"${paint}/></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgFmt(width)} ${svgFmt(height)}">` +
+    `<defs>${definitions}</defs><g${group}>${shapes}</g></svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${position} / cover no-repeat`
 }
 

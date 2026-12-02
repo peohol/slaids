@@ -72,10 +72,10 @@ describe('fillCss', () => {
       expect(Math.abs(parseInt(stop.color.slice(1, 3), 16) - expected.r)).toBeLessThanOrEqual(1)
     }
     expect(stops.find((stop) => stop.position === 25)?.color).toBe('#808080')
-    // CSS og SVG tegner de samme stoppene.
+    // CSS og SVG tegner de samme mellomstoppene.
     const svg = svgOf(fillCss({ ...twoTone, aspectRatio: 2 }))
     const svgColors = [...svg.matchAll(/stop-color="([^"]+)"/g)].map((m) => m[1])
-    expect(svgColors.slice(2, -2)).toEqual(stops.map((stop) => stop.color))
+    expect(svgColors.slice(1, -1)).toEqual(stops.map((stop) => stop.color))
 
     const even = { ...twoTone, midpoints: [50] }
     expect(fillCss(even)).toBe('linear-gradient(90deg, #000000 0% 20%, #ffffff 40% 100%)')
@@ -121,17 +121,18 @@ describe('fillCss', () => {
     if (!radial.ok) throw new Error(radial.message)
     const css = fillCss(radial.value)
     expect(css).toMatch(/\) 20% 70% \/ cover no-repeat$/)
-    expect(svgOf(css)).toContain('gradientTransform="translate(200 700)')
+    expect(svgOf(css)).toContain('transform="translate(200 700)')
   })
 
-  it('writes a shifted midpoint in SVG as stops on the same curve', () => {
+  it('writes a shifted midpoint in SVG as stops on the same curve, across its own transition', () => {
     const svg = svgOf(fillCss({ ...twoTone, aspectRatio: 2 }))
+    // Overgangens egen gradient går fra den førstes slutt (20 %) til den nestes start (40 %).
     const stops = [...svg.matchAll(/<stop offset="([^"]+)" stop-color="([^"]+)"\/>/g)].map((m) => ({
-      offset: Number(m[1]) * 100,
+      offset: 20 + Number(m[1]) * 20,
       color: m[2],
     }))
-    // Fire stopp for de to intervallene, og mellomstopp langs kurven.
-    expect(stops.length).toBeGreaterThan(4 + 23)
+    // Endefargene og mellomstopp langs kurven.
+    expect(stops.length).toBeGreaterThan(2 + 23)
     // Samme farge som domenet gir i stoppets posisjon (posisjonen er avrundet i SVG-en).
     for (const stop of stops) {
       const expected = gradientColorAt(twoTone, stop.offset)
@@ -145,7 +146,7 @@ describe('fillCss', () => {
   })
 
   it('makes an SVG surface translucent as a whole', () => {
-    expect(svgOf(fillCss({ ...twoTone, aspectRatio: 1 }, { opacity: 0.3 }))).toContain('fill-opacity="0.3"')
+    expect(svgOf(fillCss({ ...twoTone, aspectRatio: 1 }, { opacity: 0.3 }))).toContain('<g opacity="0.3">')
   })
 })
 

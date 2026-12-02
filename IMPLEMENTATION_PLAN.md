@@ -2732,7 +2732,15 @@ forhåndsvisninger og begge PDF-eksportene – tegner fyll herfra.
   `radial-gradient` med prosentradier), med intervaller som doble posisjoner.
 - **Egne proporsjoner**: et SVG-bilde med flatens proporsjoner (`viewBox`, uten
   egen størrelse) og `background-size: cover`. En CSS-gradient har ingen egne
-  proporsjoner og kan ikke dekke på denne måten.
+  proporsjoner og kan ikke dekke på denne måten. Bildet tegnes som lag, ett per
+  overgang, hver med en gradient som bare spenner over sin egen overgang
+  (lineær: et bånd langs aksen fra overgangen og utover; radiær: en ellipse med
+  `fr` og `r` i overgangens kanter, fra den ytterste og innover). Nettleseren
+  (Skia) slår sammen stopp som ligger nærmere enn 1/4096 av gradientens lengde
+  til en skarp kant, og en flate med proporsjoner ned til 0,01 kan være hundre
+  ganger større enn objektet; med én gradient over hele aksen ville en smal,
+  synlig overgang blitt en kant. Tall i SVG-en skrives med åtte desimaler.
+  Gjennomsiktighet gjelder lagene samlet (`opacity` på gruppen).
 - **Et forskjøvet midtpunkt** tegnes i begge som mellomstopp langs
   blandingskurven, med både like fargesteg og like posisjonssteg (`drawnStops`
   i `fill.ts`, felles for CSS og SVG). Verken CSS eller SVG kan tegne kurven
