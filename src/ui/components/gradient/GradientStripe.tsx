@@ -94,6 +94,11 @@ export function GradientStripe({
     return { kind: from.kind, index: next }
   }
 
+  /**
+   * Et drag langs stripen. `compute` får gradienten draget begynner fra – som
+   * kan være nyere enn denne renderen, når et skrevet tall nettopp ble lagret –
+   * og skal lese alt den trenger fra den, ikke fra renderen.
+   */
   const drag = (event: ReactPointerEvent<Element>, at: GradientSelection, compute: (base: Gradient, delta: number) => Gradient) => {
     const wasSelected = selection.kind === at.kind && selection.index === at.index
     onSelect(at)
@@ -156,7 +161,9 @@ export function GradientStripe({
                 data-testid={`gradient-edge-${index}-${side === 'end' ? 'from' : 'to'}`}
                 data-gradient-target={`transition:${index}`}
                 onPointerDown={(event) =>
-                  drag(event, at, (base, delta) => moveStopEdge(base, owner, side, position + delta))
+                  drag(event, at, (base, delta) =>
+                    moveStopEdge(base, owner, side, base.stops[owner][side] + delta),
+                  )
                 }
                 onKeyDown={(event) =>
                   keys(event, at, (delta) => moveStopEdge(gradient, owner, side, position + delta))
@@ -208,11 +215,14 @@ export function GradientStripe({
                   aria-valuetext={formatPercent(midpoints[index])}
                   data-testid={`gradient-midpoint-${index}`}
                   data-gradient-target={`transition:${index}`}
-                  onPointerDown={(event) => {
-                    const start = midpoints[index]
-                    // Midtpunktet er i prosent av overgangen, ikke av aksen.
-                    drag(event, at, (base, delta) => setMidpoint(base, index, start + (delta * 100) / width))
-                  }}
+                  onPointerDown={(event) =>
+                    // Midtpunktet er i prosent av overgangen, ikke av aksen. En
+                    // overgang som er blitt skarp, har ikke noe midtpunkt å flytte.
+                    drag(event, at, (base, delta) => {
+                      const span = transitionWidth(base, index)
+                      return span > 0 ? setMidpoint(base, index, base.midpoints[index] + (delta * 100) / span) : base
+                    })
+                  }
                   onKeyDown={(event) =>
                     keys(event, at, (delta) => setMidpoint(gradient, index, midpoints[index] + delta))
                   }

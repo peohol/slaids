@@ -213,6 +213,34 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('gradient-stop-end')).toHaveValue('55')
   })
 
+  test('et drag av en kant eller et midtpunkt regner fra tallet som nettopp ble skrevet', { tag: '@pr' }, async ({ page }) => {
+    await openTrial(page)
+    await page.getByTestId('gradient-transition-0').click()
+    const edge = page.getByTestId('gradient-edge-0-from')
+    const pixelsPerPercent = (await page.getByTestId('gradient-stripe-bar').boundingBox())!.width / 100
+
+    // «Fra» 25, ikke lagret – og så dras den samme kanten 5 prosentpoeng.
+    await page.getByTestId('gradient-transition-from').fill('25')
+    await mouseDrag(page, edge, 5 * pixelsPerPercent)
+    expect(await valueOf(edge)).toBeCloseTo(30, 0)
+    await expect(steps(page)).toHaveText('2 angresteg')
+
+    // Midtpunkt 20, ikke lagret – og så dras midtpunktet.
+    const midpoint = page.getByTestId('gradient-midpoint-0')
+    await page.getByTestId('gradient-transition-midpoint').fill('20')
+    await mouseDrag(page, midpoint, 3 * pixelsPerPercent)
+    // 3 prosentpoeng av aksen i en overgang fra 30 til 55 er 12 % av overgangen.
+    expect(await valueOf(midpoint)).toBeCloseTo(32, 0)
+
+    // Overgangen gjøres smalere (til 45) før midtpunktet dras: draget regner med den nye bredden.
+    await page.getByTestId('gradient-transition-to').fill('45')
+    const before = await valueOf(midpoint)
+    await mouseDrag(page, midpoint, 3 * pixelsPerPercent)
+    // 3 prosentpoeng av en overgang fra 30 til 45 er 20 % av den.
+    expect((await valueOf(midpoint)) - before).toBeCloseTo(20, 0)
+    await expect(steps(page)).toHaveText('6 angresteg')
+  })
+
   test('angre midt i et drag avbryter draget', { tag: '@pr' }, async ({ page }) => {
     await openTrial(page)
     const middle = page.getByTestId('gradient-stop-1')
