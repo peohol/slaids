@@ -1,0 +1,212 @@
+/**
+ * Ett drag i gradienteditoren – et håndtak på stripen, sentrum i
+ * forhåndsvisningen, vinkelhjulet – som én endring.
+ *
+ * Mens pekeren er nede er gradienten et utkast: den tegnes overalt i
+ * editoren (og hos den som har bedt om forhåndsvisning) uten å være lagret.
+ * Hvert trinn regnes ut på nytt fra gradienten slik den var da draget begynte
+ * og hvor pekeren er nå (`compute`), så å dra fram og tilbake aldri samler opp
+ * avrundinger. Først når pekeren slippes, får eieren den nye gradienten – én
+ * gang, og bare om noe faktisk er endret. Det er det som gjør ett drag til ett
+ * angresteg. Escape, eller at nettleseren avbryter pekeren, legger alt tilbake.
+ *
+ * Det samme gjelder mus, penn og berøring: alt er pekerhendelser, og
+ * håndtakene har `touch-action: none`, så et drag på en telefon flytter
+ * håndtaket i stedet for å rulle siden.
+ *
+ * Alle endringer i editoren går gjennom `commit` her, ikke bare dragene. Det
+ * er slik et drag vet hva det skal begynne fra: et tall som var skrevet i et
+ * felt, lagres i det øyeblikket draget begynner (feltet mister fokus), og
+ * draget regner fra den lagrede gradienten, ikke fra den eieren ennå ikke har
+ * gitt tilbake. Endres verdien utenfra mens et drag pågår – angre, gjør om,
+ * en annen fane – avbrytes draget, så det aldri legger en gammel gradient
+ * over en nyere.
+ */
+
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { sameFill } from '../../../domain/fill'
+import type { Gradient } from '../../../domain/gradient'
+import { claimEscape } from './claimEscape'
+
+/** Hvor pekeren er, og hvor langt den er flyttet siden draget begynte, i skjermpiksler. */
+export interface DragPointer {
+  x: number
+  y: number
+  dx: number
+  dy: number
+  shift: boolean
+}
+
+export type DragCompute = (base: Gradient, pointer: DragPointer) => Gradient
+
+export interface DragOptions {
+  /** Regn ut gradienten for selve trykket også, ikke bare for bevegelsene etter. */
+  applyAtStart?: boolean
+  /** Et trykk som verken flyttet pekeren eller endret noe. */
+  onTap?: (point: { x: number; y: number }) => void
+}
+
+export type BeginDrag = (event: ReactPointerEvent<Element>, compute: DragCompute, options?: DragOptions) => void
+
+export interface GradientDrag {
+  /** Gradienten slik den skal vises nå: utkastet under et drag, ellers verdien. */
+  shown: Gradient
+  dragging: boolean
+  /** Start et drag fra et trykk. */
+  begin: BeginDrag
+  /** Én ferdig endring som ikke er et drag; ingenting skjer om den ikke endrer noe. */
+  commit: (gradient: Gradient) => void
+}
+
+/** Så langt pekeren kan flytte seg (i piksler) og likevel være et trykk. */
+const TAP_SLOP = 4
+
+interface Active {
+  base: Gradient
+  startX: number
+  startY: number
+  compute: DragCompute
+  latest: Gradient
+  onTap?: (point: { x: number; y: number }) => void
+  detach: () => void
+}
+
+export function useGradientDrag(
+  value: Gradient,
+  onChange: (gradient: Gradient) => void,
+  onPreview?: (gradient: Gradient | null) => void,
+): GradientDrag {
+  const [draft, setDraft] = useState<Gradient | null>(null)
+  const active = useRef<Active | null>(null)
+  // Lest av lytterne, som lever lenger enn renderen som laget dem.
+  const latest = useRef({ onChange, onPreview })
+  useEffect(() => {
+    latest.current = { onChange, onPreview }
+  })
+
+  /** Verdien slik eieren sist ga den. */
+  const latestValue = useRef(value)
+  /**
+   * Den siste endringen som er sendt til eieren og ennå ikke har kommet
+   * tilbake som `value`. Et drag som begynner i mellomtiden, regner fra den.
+   */
+  const sent = useRef<Gradient | null>(null)
+
+  const commit = useCallback((next: Gradient) => {
+    const current = sent.current ?? latestValue.current
+    if (sameFill(next, current)) return
+    sent.current = next
+    latest.current.onChange(next)
+  }, [])
+
+  const finish = useCallback(
+    (save: boolean, tap?: { x: number; y: number }) => {
+      const state = active.current
+      if (!state) return
+      active.current = null
+      state.detach()
+      setDraft(null)
+      latest.current.onPreview?.(null)
+      if (!save) return
+      if (!sameFill(state.latest, state.base)) commit(state.latest)
+      else if (tap && Math.hypot(tap.x - state.startX, tap.y - state.startY) <= TAP_SLOP) state.onTap?.(tap)
+    },
+    [commit],
+  )
+
+  // En ny verdi som ikke er den draget begynte fra, er endret utenfra: draget avbrytes.
+  useEffect(() => {
+    latestValue.current = value
+    sent.current = null
+    const state = active.current
+    if (state && !sameFill(value, state.base)) finish(false)
+  }, [value, finish])
+
+  // Et drag som pågår når editoren forsvinner, slippes uten å lagre.
+  useEffect(() => () => finish(false), [finish])
+
+  const begin = useCallback<BeginDrag>(
+    (event, compute, options = {}) => {
+      if (active.current || (event.pointerType === 'mouse' && event.button !== 0)) return
+      // Et tall som er skrevet og ikke lagret, lagres nå – på det det ble
+      // skrevet for – før noe annet blir valgt eller dratt.
+      const typing = document.activeElement
+      if (typing instanceof HTMLInputElement) typing.blur()
+      event.preventDefault()
+      event.stopPropagation()
+      const target = event.currentTarget as Element
+      target.setPointerCapture?.(event.pointerId)
+      const pointerId = event.pointerId
+      const base = sent.current ?? latestValue.current
+      const step = (clientX: number, clientY: number, shift: boolean) => {
+        const state = active.current
+        if (!state) return
+        const next = state.compute(state.base, {
+          x: clientX,
+          y: clientY,
+          dx: clientX - state.startX,
+          dy: clientY - state.startY,
+          shift,
+        })
+        if (sameFill(next, state.latest)) return
+        state.latest = next
+        setDraft(next)
+        latest.current.onPreview?.(next)
+      }
+      const move = (moved: PointerEvent) => {
+        if (moved.pointerId === pointerId) step(moved.clientX, moved.clientY, moved.shiftKey)
+      }
+      const up = (released: PointerEvent) => {
+        if (released.pointerId === pointerId) finish(true, { x: released.clientX, y: released.clientY })
+      }
+      // Avbrutt av nettleseren, eller håndtaket mistet pekeren før den ble sluppet.
+      const cancel = (cancelled: PointerEvent) => {
+        if (cancelled.pointerId === pointerId) finish(false)
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up)
+      window.addEventListener('pointercancel', cancel)
+      target.addEventListener('lostpointercapture', cancel as EventListener)
+      // Escape tilhører draget, ikke dialogen editoren står i.
+      const releaseEscape = claimEscape(() => {
+        finish(false)
+        return true
+      })
+      active.current = {
+        base,
+        startX: event.clientX,
+        startY: event.clientY,
+        compute,
+        latest: base,
+        onTap: options.onTap,
+        detach: () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', cancel)
+          target.removeEventListener('lostpointercapture', cancel as EventListener)
+          releaseEscape()
+        },
+      }
+      if (options.applyAtStart) step(event.clientX, event.clientY, event.shiftKey)
+    },
+    [finish],
+  )
+
+  return { shown: draft ?? value, dragging: draft !== null, begin, commit }
+}
+
+/**
+ * Hvor langt en piltast flytter et håndtak: ett trinn, ti med Shift og et
+ * tidels med Alt. `null` for en tast som ikke flytter. Opp og høyre øker.
+ */
+export function arrowStep(event: { key: string; shiftKey: boolean; altKey: boolean }, unit = 1): number | null {
+  const direction =
+    event.key === 'ArrowRight' || event.key === 'ArrowUp'
+      ? 1
+      : event.key === 'ArrowLeft' || event.key === 'ArrowDown'
+        ? -1
+        : 0
+  if (direction === 0) return null
+  const size = event.shiftKey ? unit * 10 : event.altKey ? unit / 10 : unit
+  return direction * size
+}

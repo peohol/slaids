@@ -887,6 +887,299 @@ textarea {
 }
 
 /* ----------------------------------------------------------------- *
+ * Gradienteditoren (§ 14.1)
+ *
+ * Forhåndsvisningen, stripen med tre spor (overganger, selve stripen,
+ * farger) og feltene. Håndtakene har `touch-action: none`, så et drag på en
+ * telefon flytter håndtaket i stedet for å rulle siden, og de vokser mot et
+ * helt berøringsmål når pekeren er en finger.
+ * ----------------------------------------------------------------- */
+
+.gradient-editor {
+  --gradient-handle: 18px;
+  --gradient-track: 26px;
+  /* Feltet over kantene der en hel overgang tas tak i. */
+  --gradient-lane: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+:root[data-coarse='true'] .gradient-editor {
+  --gradient-handle: 28px;
+  --gradient-track: 36px;
+  --gradient-lane: 20px;
+}
+
+.gradient-preview {
+  display: flex;
+  justify-content: center;
+}
+
+.gradient-preview__surface {
+  position: relative;
+  /* Objektets proporsjoner, så høy som 220 px tillater og aldri bredere enn plassen. */
+  width: min(100%, calc(220px * var(--gradient-aspect)));
+  aspect-ratio: var(--gradient-aspect);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--chrome-swatch-edge);
+  touch-action: none;
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.gradient-preview__center {
+  position: absolute;
+  width: var(--gradient-handle);
+  height: var(--gradient-handle);
+  margin: calc(var(--gradient-handle) / -2) 0 0 calc(var(--gradient-handle) / -2);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+}
+
+/* Pilen står i midten og peker dit gradienten går. */
+.gradient-preview__direction {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2px;
+  height: 34%;
+  margin-left: -1px;
+  transform-origin: 50% 100%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.gradient-stripe {
+  display: flex;
+  flex-direction: column;
+  padding: 0 calc(var(--gradient-handle) / 2);
+}
+
+.gradient-stripe__track {
+  position: relative;
+  height: var(--gradient-track);
+}
+
+.gradient-stripe__track--transitions {
+  height: calc(var(--gradient-track) + var(--gradient-lane));
+}
+
+/* Det valgte ligger øverst, så et drag der flere håndtak ligger oppå hverandre tar det. */
+.gradient-stripe__transition-group--selected > *,
+.gradient-stripe__stop--selected {
+  z-index: 2;
+}
+
+.gradient-stripe__bar {
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid var(--chrome-swatch-edge);
+}
+
+.gradient-stripe__transition,
+.gradient-stripe__edge,
+.gradient-stripe__midpoint,
+.gradient-stripe__stop {
+  position: absolute;
+  touch-action: none;
+}
+
+/* Hele feltet tar imot pekeren; streken i midten er det som synes. */
+.gradient-stripe__transition {
+  top: 0;
+  height: var(--gradient-lane);
+  cursor: grab;
+}
+
+.gradient-stripe__transition::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 4px) 0;
+  border-radius: 4px;
+  background: var(--chrome-border-strong);
+}
+
+.gradient-stripe__transition--selected::after {
+  background: var(--chrome-accent);
+}
+
+.gradient-stripe__edge {
+  bottom: 0;
+  width: 10px;
+  height: calc(var(--gradient-track) - 4px);
+  cursor: ew-resize;
+}
+
+.gradient-stripe__edge::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--chrome-text-dim);
+}
+
+.gradient-stripe__edge--left {
+  translate: -100% 0;
+}
+
+.gradient-stripe__edge--left::after {
+  right: 0;
+}
+
+.gradient-stripe__edge--right::after {
+  left: 0;
+}
+
+.gradient-stripe__midpoint {
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  translate: -50% 0;
+  rotate: 45deg;
+  border: 2px solid var(--chrome-bg-raised);
+  background: var(--chrome-text);
+  cursor: ew-resize;
+}
+
+.gradient-stripe__track--stops {
+  margin-top: 2px;
+}
+
+.gradient-stripe__interval {
+  position: absolute;
+  top: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--chrome-text-dim);
+}
+
+.gradient-stripe__stop {
+  top: 6px;
+  width: var(--gradient-handle);
+  height: var(--gradient-handle);
+  translate: -50% 0;
+  border-radius: 4px;
+  border: 2px solid var(--chrome-bg-raised);
+  box-shadow: 0 0 0 1px var(--chrome-border-control);
+  cursor: grab;
+}
+
+.gradient-stripe__stop--selected {
+  box-shadow: 0 0 0 2px var(--chrome-accent);
+}
+
+.gradient-stripe__transition:focus-visible,
+.gradient-stripe__edge:focus-visible,
+.gradient-stripe__midpoint:focus-visible,
+.gradient-stripe__stop:focus-visible,
+.gradient-preview__center:focus-visible,
+.gradient-dial:focus-visible {
+  outline: none;
+  box-shadow: var(--chrome-focus-ring);
+}
+
+.gradient-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gradient-editor__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.gradient-editor__panel > legend {
+  padding: 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--chrome-text-dim);
+}
+
+/* Forrige og neste farge eller overgang, øverst til høyre i panelet. */
+.gradient-editor__stepper {
+  display: flex;
+  gap: 4px;
+  align-self: flex-end;
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.gradient-editor__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.gradient-number {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gradient-number__label {
+  font-size: var(--text-xs);
+  color: var(--chrome-text-dim);
+}
+
+.gradient-number__box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gradient-number__input {
+  width: 76px;
+}
+
+.gradient-number__unit {
+  font-size: var(--text-sm);
+  color: var(--chrome-text-dim);
+}
+
+.gradient-dial {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--chrome-border-control);
+  background: var(--chrome-bg-inset);
+  touch-action: none;
+  cursor: grab;
+}
+
+:root[data-coarse='true'] .gradient-dial {
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+
+.gradient-dial__hand {
+  position: absolute;
+  left: calc(50% - 1.5px);
+  top: 4px;
+  width: 3px;
+  height: calc(50% - 4px);
+  border-radius: 2px;
+  background: var(--chrome-accent);
+  transform-origin: 50% 100%;
+}
+
+/* ----------------------------------------------------------------- *
  * Palette
  * ----------------------------------------------------------------- */
 

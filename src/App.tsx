@@ -11,6 +11,11 @@ import { useSessionStore } from './state/session'
 import { loadAutocorrect } from './state/autocorrect'
 import { loadUserSettings } from './state/userSettings'
 import { repository } from './persistence/activeRepository'
+import {
+  GradientEditorTrial,
+  gradientTrialRequested,
+  withoutGradientTrial,
+} from './ui/components/gradient/GradientEditorTrial'
 
 function Workspace({ userId }: { userId: string | null }) {
   const lastOpenKey = lastOpenPresentationKey(userId)
@@ -43,6 +48,17 @@ function Workspace({ userId }: { userId: string | null }) {
     setThemeOnOpen(false)
     setOpenId(null)
   }, [lastOpenKey])
+
+  // Prøven av gradienteditoren (§ 14.1, etappe 2), til den er i fargevelgeren.
+  // Den vises alene: ingen presentasjon er åpen bak den, så ingen tast eller
+  // handling i prøven kan nå en ekte presentasjon. Lukkes den, er det vanlige
+  // tilbake, uten prøven i adressen.
+  const [gradientTrial, setGradientTrial] = useState(() => gradientTrialRequested(window.location.search))
+  const closeGradientTrial = useCallback(() => {
+    window.history.replaceState(window.history.state, '', withoutGradientTrial(window.location.href))
+    setGradientTrial(false)
+  }, [])
+  if (gradientTrial) return <GradientEditorTrial open onOpenChange={(next) => !next && closeGradientTrial()} />
 
   return openId ? (
     <EditorView presentationId={openId} onClose={close} openThemeOnLoad={themeOnOpen} />

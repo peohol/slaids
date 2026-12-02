@@ -2593,8 +2593,9 @@ beholder den.
 
 ## 14.1\. Fargegradienter
 
-Status 2.12.2026: etappe 1 (fundamentet) er bygget. Gradienter kan ennå ikke
-lagres eller velges i produksjon – se «Innføring i etapper».
+Status 2.12.2026: etappe 1 (fundamentet) og etappe 2 (gradienteditoren) er
+bygget. Gradienter kan ennå ikke lagres eller velges i produksjon – se
+«Innføring i etapper». Editoren kan prøves på prøvesiden `?gradienteditor`.
 
 En gradient er et **likeverdig alternativ til en heldekkende farge** i hvert
 brukerdefinerbare fyll- og bakgrunnsfelt i en presentasjon. Den er en utvidelse
@@ -2809,6 +2810,72 @@ mennesker, kommandoer og agent-API (hex normaliseres som før, gradienter via
 `setSectionBackgroundColor`, `setCardColor`, `setImageCaption`, `addSection`)
 tar et `Fill`.
 
+### Editoren
+
+Én kontrollert komponent, `GradientEditor` (`src/ui/components/gradient/`),
+brukes overalt der en gradient redigeres. Den får en gradient (`value`) og
+objektets proporsjoner, og melder fra med `onChange` **én gang per fullført
+endring** – et helt drag, et lagret tall eller et knappetrykk – så vertens
+angrehistorikk får ett steg for hvert. Underveis i et drag melder den et utkast
+med `onPreview` (og `null` når draget er over), så verten kan vise endringen på
+lerretet uten å lagre den. Escape eller en avbrutt peker legger draget tilbake.
+
+Alle endringer er rene funksjoner i `src/domain/gradientEdit.ts` og går gjennom
+`normalizeGradient`, så editoren kan aldri lage en gradient som skjemaet
+avviser; en endring som ikke lar seg gjøre, gir den opprinnelige gradienten
+tilbake, og en endring som ikke endrer noe, er ikke et angresteg. Et drag
+regnes alltid ut fra gradienten slik den var da draget begynte, ikke trinn for
+trinn. Et tall som er skrevet og ikke lagret, lagres på det det ble skrevet
+for i det et drag eller et nytt valg begynner, og draget regner fra det; et
+tall følger aldri med til en annen farge eller overgang. Endres verdien
+utenfra mens et drag pågår (angre, gjør om), avbrytes draget, så det aldri
+legger en eldre gradient over en nyere.
+
+- **Stripen** har tre spor. Øverst overgangene: et felt for hele overgangen,
+  og under det de to kantene og midtpunktet (en rombe), som kan dras hver for
+  seg – feltet ligger for seg, så også en skarp eller svært smal overgang kan
+  flyttes som en helhet. I midten gradienten selv; dobbeltklikk legger til en
+  farge der. Nederst fargene: et håndtak per farge, som flytter fargen med
+  hele intervallet sitt. Første farges håndtak står ved slutten av
+  intervallet, siste farges ved starten, de andre midt i.
+- **Håndtak oppå hverandre** (to farger på samme sted, smale overganger tett i
+  tett): det valgte ligger alltid øverst, så et drag tar det, og et nytt trykk
+  uten å dra på samme sted velger det neste som ligger der. Panelet har i
+  tillegg «forrige» og «neste».
+- **Tallfelt** for valgt farge (fra, til) og valgt overgang (fra, til,
+  midtpunkt), vinkel, sentrum og egne proporsjoner. Feltene tar desimalkomma,
+  lagrer ved Enter eller når fokus går, og piltastene endrer ett trinn; Escape
+  forkaster det som er skrevet (og lukker ikke dialogen rundt). En kant som
+  skrives forbi den andre kanten, stopper der, akkurat som når den dras – den
+  andre kanten ligger fast.
+- **Knapper**: legg til (midt i den bredeste overgangen, eller midt i det
+  bredeste intervallet når alle overgangene er skarpe), fjern (minst to farger blir igjen, og naboene møtes med
+  midtpunkt 50), flytt fram og bak (bytter bare fargene, posisjonene står),
+  fordel jevnt og reverser. En ny farge i en overgang får den blandede fargen
+  og midtpunkter som bevarer kurven. Den legges der den kan lagres (med to
+  desimaler); har overgangen ikke et slikt punkt inni seg, deles fargens
+  intervall ved kanten i stedet. Er midtpunktet så skjevt at kurven ikke kan
+  deles uten å endres, legges ingen farge til, og editoren sier hvorfor.
+- **Type** byttes uten å miste vinkel eller sentrum: editoren husker begge.
+  **Vinkelen** settes med tall, med et lite hjul eller ved å dra i
+  forhåndsvisningen (Shift låser til 15 grader). **Sentrum** dras i
+  forhåndsvisningen, settes med tall eller sentreres med «Sentrer».
+  **Proporsjoner**: objektets egne, kvadrat eller egne tall.
+- **Forhåndsvisningen** er objektets proporsjoner og tegnes med `fillCss`, den
+  samme rendringen som presentasjonen.
+- **Tastatur**: hvert håndtak er en `slider`. Piltastene flytter 1, med Shift
+  10, med Alt 0,1; Delete fjerner en farge.
+- **Berøring**: alt bruker pekerhendelser med `touch-action: none` på
+  håndtakene, og på en grov peker blir håndtakene større.
+- Enkeltfargene velges med dagens palett (`ColorSwatchGrid`), som også har
+  systemets fargevelger.
+
+Til editoren er bygget inn i fargevelgeren (etappe 3), kan den prøves på
+**prøvesiden** `?gradienteditor`: en dialog med en gradient som bare finnes på
+siden, et valg av hva den fyller og en egen angrehistorikk. Den vises alene,
+uten noen presentasjon bak seg, så ingen tast eller handling i prøven når en
+ekte presentasjon. Prøvesiden fjernes i etappe 3.
+
 ### Innføring i etapper
 
 Etappene er en arbeidsdeling, ikke en tillatelse til å vise uferdige gradienter
@@ -2827,7 +2894,7 @@ feile.
 
 1. **Fundament** (bygget): denne spesifikasjonen, datamodell og validering,
    geometri, felles rendring på alle flater, kontrast, arv, tester.
-2. **Gradienteditor**: felles editor med gradientstripe, flyttbare farger,
+2. **Gradienteditor** (bygget): felles editor med gradientstripe, flyttbare farger,
    intervallkanter, midtpunkter og hele overganger; numeriske felt; legg til,
    fjern, ordne, fordel jevnt, reverser; type, vinkel (tall og visuell
    kontroll), sentrum (tall, dra i forhåndsvisningen, «Sentrer»), proporsjoner;

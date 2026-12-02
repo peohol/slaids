@@ -114,6 +114,12 @@ function round(value: number, decimals: number): number {
 
 const roundPosition = (value: number) => round(value, POSITION_DECIMALS)
 
+/** En posisjon (eller et midtpunkt) slik den lagres: med det antallet desimaler skjemaet tar. */
+export const roundGradientPosition = roundPosition
+
+/** Det minste steget mellom to lagrede posisjoner. */
+export const GRADIENT_POSITION_STEP = 10 ** -POSITION_DECIMALS
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
