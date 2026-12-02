@@ -1241,22 +1241,29 @@ describe('SupabaseSlaidsRepository – to eiere, én tabell', () => {
     const { repository, tables, fake } = pinned({ [GRADIENTS_TABLE]: [theirs] })
 
     await expect(
-      repository.createGradient({ id: 'g_delt', name: 'Vår nå', gradient: BUILT_IN_GRADIENTS[1].gradient }),
+      repository.createGradient(null, { id: 'g_delt', name: 'Vår nå', gradient: BUILT_IN_GRADIENTS[1].gradient }),
     ).rejects.toBeInstanceOf(RepositoryConflictError)
-    await expect(repository.updateGradient('g_delt', { name: 'Vår nå' })).rejects.toBeInstanceOf(
+    await expect(repository.updateGradient(null, 'g_delt', { name: 'Vår nå' })).rejects.toBeInstanceOf(
       RepositoryNotFoundError,
     )
-    await repository.deleteGradient('g_delt')
-    expect(await repository.listGradients()).toEqual([])
+    await repository.deleteGradient(null, 'g_delt')
+    expect(await repository.listGradients(null)).toEqual([])
 
     // Deres rad, som den var, og fortsatt deres. Ingen upsert ble sendt.
     expect(tables[GRADIENTS_TABLE]).toEqual([theirs])
     expect(fake.queries.some((record) => record.op === 'upsert')).toBe(false)
 
+    // Bestilt for den andre eieren: avvist før noe sendes, også med servernøkkel.
+    const sent = fake.queries.length
+    await expect(repository.createGradient(THEIRS, { id: 'g_ny', name: 'Ny', gradient: BUILT_IN_GRADIENTS[1].gradient })).rejects.toThrow(
+      /Innloggingen er endret/,
+    )
+    expect(fake.queries).toHaveLength(sent)
+
     // Våre egne går som før, og leses tilbake som våre.
-    const ours = await repository.createGradient({ id: 'g_vår', name: 'Vår', gradient: BUILT_IN_GRADIENTS[1].gradient })
+    const ours = await repository.createGradient(null, { id: 'g_vår', name: 'Vår', gradient: BUILT_IN_GRADIENTS[1].gradient })
     expect(ours.name).toBe('Vår')
-    expect((await repository.updateGradient('g_vår', { name: 'Vår, omdøpt' })).name).toBe('Vår, omdøpt')
+    expect((await repository.updateGradient(null, 'g_vår', { name: 'Vår, omdøpt' })).name).toBe('Vår, omdøpt')
     expect(tables[GRADIENTS_TABLE].find((entry) => entry.id === 'g_vår')).toMatchObject({ owner_id: OURS })
   })
 
@@ -1664,14 +1671,14 @@ describe('gradientbiblioteket i Supabase', () => {
     const { repository, fake } = repositoryFor({
       resolve: () => ({ data: [row(), row({ id: 'g_bad', gradient: { stops: 'nei' } })] }),
     })
-    expect((await repository.listGradients()).map((entry) => entry.id)).toEqual(['g1'])
+    expect((await repository.listGradients(null)).map((entry) => entry.id)).toEqual(['g1'])
     expect(fake.queries[0].table).toBe(GRADIENTS_TABLE)
     expect(filterValue(fake.queries[0], 'owner_id')).toBe(TEST_OWNER_ID)
   })
 
   it('oppretter med en ren innsetting på eierens rad, med navnet ryddet', async () => {
     const { repository, fake } = repositoryFor({ resolve: () => ({ data: row({ name: 'Havet' }) }) })
-    const saved = await repository.createGradient({ id: 'g1', name: '  Havet ', gradient })
+    const saved = await repository.createGradient(null, { id: 'g1', name: '  Havet ', gradient })
     expect(saved).toMatchObject({ id: 'g1', name: 'Havet', gradient })
     const insert = fake.queries.at(-1)!
     expect(insert.op).toBe('insert')
@@ -1680,7 +1687,7 @@ describe('gradientbiblioteket i Supabase', () => {
 
   it('endrer bare feltet som endres, og bare på eierens rad', async () => {
     const { repository, fake } = repositoryFor({ resolve: () => ({ data: [row({ name: 'Fjorden' })] }) })
-    const saved = await repository.updateGradient('g1', { name: ' Fjorden ' })
+    const saved = await repository.updateGradient(null, 'g1', { name: ' Fjorden ' })
     expect(saved.name).toBe('Fjorden')
     const update = fake.queries.at(-1)!
     expect(update.op).toBe('update')
@@ -1691,16 +1698,32 @@ describe('gradientbiblioteket i Supabase', () => {
 
   it('en endring av en gradient som ikke finnes, oppretter den ikke', async () => {
     const { repository, fake } = repositoryFor({ resolve: () => ({ data: [] }) })
-    await expect(repository.updateGradient('g1', { name: 'Borte' })).rejects.toBeInstanceOf(RepositoryNotFoundError)
+    await expect(repository.updateGradient(null, 'g1', { name: 'Borte' })).rejects.toBeInstanceOf(RepositoryNotFoundError)
     expect(fake.queries.map((record) => record.op)).toEqual(['update'])
+  })
+
+  it('avviser hvert kall bestilt for en annen bruker enn den innloggingen nå har, uten å sende noe', async () => {
+    // Appen ba om det for A, men SDK-en har alt byttet til denne økten.
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: [row()] }) })
+    const before = 'aaaaaaaa-0000-4000-8000-000000000000'
+    await expect(repository.listGradients(before)).rejects.toThrow(/Innloggingen er endret/)
+    await expect(repository.createGradient(before, { id: 'g9', name: 'Fra A', gradient })).rejects.toThrow(
+      /Innloggingen er endret/,
+    )
+    await expect(repository.updateGradient(before, 'g1', { name: 'Fra A' })).rejects.toThrow(/Innloggingen er endret/)
+    await expect(repository.deleteGradient(before, 'g1')).rejects.toThrow(/Innloggingen er endret/)
+    expect(fake.queries).toHaveLength(0)
+    // Den riktige eieren går, og står i spørringen.
+    await repository.listGradients(TEST_OWNER_ID)
+    expect(filterValue(fake.queries.at(-1)!, 'owner_id')).toBe(TEST_OWNER_ID)
   })
 
   it('sender ingenting for en ugyldig gradient, og sletter bare egne', async () => {
     const { repository, fake } = repositoryFor({ resolve: () => ({ data: null }) })
-    await expect(repository.createGradient({ id: 'g1', name: '', gradient })).rejects.toThrow(/ugyldig/)
-    await expect(repository.updateGradient('g1', {})).rejects.toThrow(/ugyldig/)
+    await expect(repository.createGradient(null, { id: 'g1', name: '', gradient })).rejects.toThrow(/ugyldig/)
+    await expect(repository.updateGradient(null, 'g1', {})).rejects.toThrow(/ugyldig/)
     expect(fake.queries).toHaveLength(0)
-    await repository.deleteGradient('g1')
+    await repository.deleteGradient(null, 'g1')
     const removal = fake.queries.at(-1)!
     expect(removal.op).toBe('delete')
     expect(filterValue(removal, 'owner_id')).toBe(TEST_OWNER_ID)

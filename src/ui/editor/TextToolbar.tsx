@@ -31,7 +31,7 @@ import { Icon } from '../components/Icon'
 import { MenuButton } from '../components/MenuButton'
 import { Tooltip } from '../components/Tooltip'
 import { unavailable } from '../components/unavailable'
-import { isGradientFill, parseFill, type Fill } from '../../domain/fill'
+import { isGradientFill, type Fill } from '../../domain/fill'
 import { FillPickerButton } from '../components/fill/FillPickerButton'
 import { elementAspect, PILL_ASPECT } from '../components/fill/FillPicker'
 import type { MenuAction } from '../components/contextMenu'
@@ -42,7 +42,7 @@ import { inheritedPill, standardLabel, type InheritedPill } from './colorInherit
 import { isZoneTextField } from './textTarget'
 import { inlineImageEntries, tableEntries, textEntry } from './contextMenu/textMenu'
 import { SymbolPickerButton } from './SymbolPicker'
-import { previewHeadingFill } from './headingPreview'
+import { headingFillAt, previewHeadingFill, setHeadingFillAt } from './headingPreview'
 import {
   FIELD_TITLES,
   TEXT_GROUPS,
@@ -346,21 +346,21 @@ function WhereTheCaretIs({
    * picking Standard again clears the attribute rather than writing today's
    * colour into the document — which is what keeps it following tomorrow.
    */
-  const explicitColor = parseFill(editor.getAttributes('heading').color)
   const heading = inAccent ? headingAtCaret(editor) : null
+  const explicitColor = heading ? headingFillAt(editor, heading.pos) : null
 
   /*
-   * Et fargevalg på en overskrift er ikke skriving, selv om det når
-   * dokumentet gjennom tekstfeltet: hvert valg og hver ferdige endring i
-   * gradienteditoren er sitt eget angresteg, aldri slått sammen med teksten
-   * rundt (`separateNextChange`).
+   * Velgeren gjelder overskriften markøren står i, og bare den – også når
+   * utvalget går over flere (`setHeadingFillAt`). Et fargevalg er ikke
+   * skriving, selv om det når dokumentet gjennom tekstfeltet: hvert valg og
+   * hver ferdige endring i gradienteditoren er sitt eget angresteg, aldri slått
+   * sammen med teksten rundt (`separateNextChange`).
    */
-  const setHeadingColor = (color: Fill | null) => {
+  const setHeadingColor = (pos: number, color: Fill | null) => {
     useEditorStore.getState().separateNextChange()
-    const chain = editor.chain()
     // Ikke fokus tilbake til teksten for hver endring i gradienteditoren: den
     // har fokus selv, og teksten får det igjen når den lukkes.
-    ;(color !== null && isGradientFill(color) ? chain : chain.focus()).updateAttributes('heading', { color }).run()
+    setHeadingFillAt(editor, pos, color, color === null || !isGradientFill(color))
   }
 
   return (
@@ -379,10 +379,10 @@ function WhereTheCaretIs({
             color: accent.color,
             label: standardLabel(accent.from),
             active: explicitColor === null,
-            onSelect: () => setHeadingColor(null),
+            onSelect: () => setHeadingColor(heading.pos, null),
           }}
-          objectAspect={() => elementAspect(headingAtCaret(editor)?.element ?? null, PILL_ASPECT)}
-          onSelect={setHeadingColor}
+          objectAspect={() => elementAspect(headingElement(editor, heading.pos), PILL_ASPECT)}
+          onSelect={(color) => setHeadingColor(heading.pos, color)}
           onPreview={(fill) => previewHeadingFill(editor, heading.pos, fill)}
         />
       )}
@@ -415,14 +415,17 @@ function WhereTheCaretIs({
   )
 }
 
-/** Overskriften markøren står i: posisjonen i dokumentet og elementet på skjermen. */
-function headingAtCaret(editor: Editor): { pos: number; element: HTMLElement | null } | null {
+/** Overskriften markøren står i – den første, når utvalget går over flere –, ved posisjonen i dokumentet. */
+function headingAtCaret(editor: Editor): { pos: number } | null {
   const { $from } = editor.state.selection
   for (let depth = $from.depth; depth > 0; depth -= 1) {
-    if ($from.node(depth).type.name !== 'heading') continue
-    const pos = $from.before(depth)
-    const dom = editor.view.nodeDOM(pos)
-    return { pos, element: dom instanceof HTMLElement ? dom : null }
+    if ($from.node(depth).type.name === 'heading') return { pos: $from.before(depth) }
   }
   return null
+}
+
+/** Overskriften på `pos` slik den står på skjermen, når den er der. */
+function headingElement(editor: Editor, pos: number): HTMLElement | null {
+  const dom = editor.view.nodeDOM(pos)
+  return dom instanceof HTMLElement ? dom : null
 }

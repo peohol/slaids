@@ -318,20 +318,26 @@ export interface ThemeTemplateRepository {
  * Ingen presentasjon peker hit – et valg fra biblioteket er en kopi.
  */
 export interface GradientLibraryRepository {
+  /*
+   * Hvert kall sier hvilken bruker det gjelder (`owner`, `null` uten konto),
+   * slik appen så innloggingen da det ble bestilt. Lageret kontrollerer det mot
+   * innloggingen det faktisk har, og bruker den i spørringen: er brukeren byttet
+   * i mellomtiden, avvises kallet i stedet for å lagre hos en annen.
+   */
   /** Brukerens egne gradienter, eldste først. En rad som ikke kan leses, hoppes over. */
-  listGradients(): Promise<SavedGradient[]>
+  listGradients(owner: string | null): Promise<SavedGradient[]>
   /**
    * Lagre en ny gradient. Finnes id-en fra før – hos brukeren selv eller en
    * annen – endres ingenting, og kallet feiler (`RepositoryConflictError`).
    */
-  createGradient(gradient: LibraryGradient): Promise<SavedGradient>
+  createGradient(owner: string | null, gradient: LibraryGradient): Promise<SavedGradient>
   /**
    * Endre en egen gradient: bare feltene i `change`. Oppretter aldri: er den
    * slettet, eller er den en annens, feiler kallet (`RepositoryNotFoundError`).
    */
-  updateGradient(id: string, change: GradientChange): Promise<SavedGradient>
+  updateGradient(owner: string | null, id: string, change: GradientChange): Promise<SavedGradient>
   /** Slett en egen gradient. En annens berøres ikke. */
-  deleteGradient(id: string): Promise<void>
+  deleteGradient(owner: string | null, id: string): Promise<void>
 }
 
 /**

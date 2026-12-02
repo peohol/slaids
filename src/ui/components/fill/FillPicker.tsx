@@ -8,7 +8,7 @@
  * paletten – nøyaktig som før.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fillCss, gradientFillsEnabled, isGradientFill, sameFill, type Fill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { BUILT_IN_GRADIENTS, startingGradient, type LibraryGradient } from '../../../domain/gradientLibrary'
@@ -19,6 +19,7 @@ import { ContrastNote } from './ContrastNote'
 import { GradientDialog } from './GradientDialog'
 import { GradientLibraryDialog } from './GradientLibraryDialog'
 import { GradientSwatches } from './GradientSwatches'
+import { afterEdit, originFor, originOf, type FillOrigin } from './fillOrigin'
 
 export type FillMode = 'standard' | 'solid' | 'gradient'
 
@@ -56,9 +57,6 @@ export function FillPicker(props: FillPickerProps) {
   return <FillModes key={props.target} {...props} />
 }
 
-/** Hvor mange fyll velgeren husker at den selv har sendt, for å kjenne igjen et angre. */
-const SENT_MEMORY = 200
-
 function FillModes({
   value,
   onSelect,
@@ -83,20 +81,16 @@ function FillModes({
   const [editing, setEditing] = useState(false)
   const [aspect, setAspect] = useState(16 / 9)
   const [managing, setManaging] = useState(false)
-  /*
-   * Den egne gradienten fyllet ble valgt fra, så endringer kan lagres tilbake i
-   * den – men bare så lenge fyllet er et denne velgeren selv har sendt fra den
-   * (valget, eller en endring i editoren etterpå, også når den er angret til).
-   * Er fyllet byttet ut på en annen måte, er gradienten ikke lenger opphavet.
-   */
-  const [origin, setOrigin] = useState<{ id: string; sent: Fill[] } | null>(null)
+  // Den egne gradienten fyllet kom fra, så endringer kan lagres tilbake i den (`fillOrigin.ts`).
+  const [origin, setOrigin] = useState<FillOrigin | null>(null)
   const saved = useGradientLibrary((state) => state.saved)
-  const originEntry =
-    origin && origin.sent.some((fill) => sameFill(fill, own))
-      ? (saved.find((entry) => entry.id === origin.id) ?? null)
-      : null
-  const remember = (fill: Fill) =>
-    setOrigin((current) => current && { ...current, sent: [...current.sent.slice(1 - SENT_MEMORY), fill] })
+  const originId = originFor(origin, own)
+  const originEntry = originId === null ? null : (saved.find((entry) => entry.id === originId) ?? null)
+  // Fyllet slik det står nå, for et svar som kommer etter at det kan ha endret seg.
+  const current = useRef(own)
+  useEffect(() => {
+    current.current = own
+  })
 
   useEffect(() => ensureGradientLibrary(), [])
 
@@ -106,7 +100,7 @@ function FillModes({
   }
 
   const choose = (entry: LibraryGradient) => {
-    setOrigin({ id: entry.id, sent: [entry.gradient] })
+    setOrigin(originOf(entry.id, entry.gradient))
     onSelect(entry.gradient)
   }
 
@@ -202,7 +196,7 @@ function FillModes({
             onOpenChange={setEditing}
             value={own}
             onChange={(gradient: Gradient) => {
-              remember(gradient)
+              setOrigin((before) => afterEdit(before, own, gradient))
               onSelect(gradient)
             }}
             onPreview={onPreview}
@@ -210,7 +204,11 @@ function FillModes({
             objectAspect={aspect}
             objectLabel={objectLabel}
             origin={originEntry}
-            onSaved={(entry) => setOrigin({ id: entry.id, sent: [entry.gradient] })}
+            // En lagring som svarer etter at fyllet er byttet ut, gjør ikke den
+            // lagrede gradienten til opphavet for det nye.
+            onSaved={(entry) => {
+              if (sameFill(entry.gradient, current.current)) setOrigin(originOf(entry.id, entry.gradient))
+            }}
           />
         )}
         {managing && <GradientLibraryDialog open onOpenChange={setManaging} />}
@@ -229,10 +227,26 @@ export function elementAspect(element: Element | null, fallback = 16 / 9): numbe
 }
 
 /**
- * Proporsjonene til det første elementet `selector` finner, målt når editoren
- * åpnes – eller `fallback` når det ikke er på skjermen. Ethvert eksemplar av
- * objektet har de samme proporsjonene, også miniatyren.
+ * Proporsjonene til objektet, målt når editoren åpnes: det første av
+ * `selectors` som er på skjermen – eller `fallback` når ingen er det. Ethvert
+ * eksemplar av objektet har de samme proporsjonene, også miniatyren; den
+ * første er den som ses best.
  */
-export function measuredAspect(selector: string, fallback = 16 / 9): () => number {
-  return () => elementAspect(document.querySelector(selector), fallback)
+export function measuredAspect(selectors: string | readonly string[], fallback = 16 / 9): () => number {
+  const candidates = typeof selectors === 'string' ? [selectors] : selectors
+  return () => {
+    for (const selector of candidates) {
+      const aspect = elementAspect(document.querySelector(selector), 0)
+      if (aspect > 0) return aspect
+    }
+    return fallback
+  }
+}
+
+/** Tittelpillen på inndelingen som vises på scenen. */
+export const SECTION_PILL_ON_STAGE = '[data-testid="stage-slide"] [data-section-line="title"]'
+
+/** Tittelpillen på inndelingen `slideId` i filmstripen. */
+export function sectionPillInStrip(slideId: string): string {
+  return `[data-testid="filmstrip-item"][data-slide-id="${CSS.escape(slideId)}"] [data-section-line="title"]`
 }

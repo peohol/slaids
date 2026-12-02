@@ -25,6 +25,7 @@ import { BUILT_IN_GRADIENTS, type LibraryGradient } from '../../domain/gradientL
 import { ensureGradientLibrary, useGradientLibrary } from '../../state/gradientLibrary'
 import { useContextMenu, type MenuAction, type MenuEntry, type MenuSwatches } from './contextMenu'
 import { focusIsLost } from './focusKeeping'
+import { useInsideViewportX } from './insideViewport'
 import {
   CUSTOM_COLOR_LABEL,
   CUSTOM_COLOR_WHEEL,
@@ -69,6 +70,24 @@ function afterClose(run: () => void): () => void {
   }
 }
 
+/** En undermeny ved siden av sin meny – og innenfor vinduet, også på en smal skjerm (`insideViewport.ts`). */
+function SubmenuContent({ testId, children }: { testId: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useInsideViewportX(ref, VIEWPORT_MARGIN)
+  return (
+    <DropdownMenu.SubContent
+      ref={ref}
+      className="context-menu"
+      sideOffset={2}
+      alignOffset={-5}
+      collisionPadding={VIEWPORT_MARGIN}
+      data-testid={testId}
+    >
+      {children}
+    </DropdownMenu.SubContent>
+  )
+}
+
 function Entries({
   entries,
   onConfirm,
@@ -100,15 +119,9 @@ function Entries({
                   </span>
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.SubContent
-                    className="context-menu"
-                    sideOffset={2}
-                    alignOffset={-5}
-                    collisionPadding={VIEWPORT_MARGIN}
-                    data-testid={`menu-${entry.id}-content`}
-                  >
+                  <SubmenuContent testId={`menu-${entry.id}-content`}>
                     <Entries entries={entry.entries} onConfirm={onConfirm} />
-                  </DropdownMenu.SubContent>
+                  </SubmenuContent>
                 </DropdownMenu.Portal>
               </DropdownMenu.Sub>
             )

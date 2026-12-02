@@ -260,7 +260,7 @@ export function Inspector({
                 {coloured.kind === 'untitled-card' ? 'Kortfarge' : 'Tittelfarge'}
               </h3>
               <FillPicker
-                target={`card:${slide.id}:${selectedNodeId}`}
+                target={`${coloured.kind === 'untitled-card' ? 'card' : 'card-title'}:${slide.id}:${selectedNodeId}`}
                 objectLabel={coloured.kind === 'untitled-card' ? 'Kortet' : 'Korttittelen'}
                 objectAspect={measuredAspect(
                   `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"]${coloured.kind === 'untitled-card' ? '' : ' .card-header'}`,

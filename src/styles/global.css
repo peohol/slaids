@@ -1402,7 +1402,24 @@ button.palette__swatch {
   box-shadow: 0 0 0 2px var(--chrome-accent);
 }
 
+/*
+ * Gradientene brytes over flere rader i bredden paletten har gitt menyen –
+ * raden er selv null bred, og legger aldri noe til – og ruller når de er
+ * mange, så menyen aldri vokser ut av skjermen.
+ */
+.context-menu__swatch-row--gradients {
+  flex-wrap: wrap;
+  width: 0;
+  min-width: 100%;
+  max-height: 128px;
+  overflow-y: auto;
+  /* Plass til markeringen rundt en rute, som ellers klippes av rullingen. */
+  padding: 2px;
+  margin: -2px;
+}
+
 .context-menu__swatch--gradient {
+  flex: 0 0 auto;
   width: 30px;
 }
 

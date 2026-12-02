@@ -44,9 +44,11 @@ let session = 0
 let listing = 0
 /** Hva som er lagret eller slettet mens en henting var på vei, og som den ikke kan vite om. */
 let newerThanListing = new Map<string, SavedGradient | null>()
+/** Den nyeste bekreftede utgaven av hver gradient – også en som er skjult fordi den er bedt slettet. */
+let confirmed = new Map<string, SavedGradient>()
 /** Den siste endringen som er satt i kø for hver gradient. */
 let rowQueues = new Map<string, Promise<unknown>>()
-/** Gradienter som er slettet, eller er i kø for å bli det, i denne økten. */
+/** Gradienter som er bedt slettet i denne økten: skjult, og de endres ikke mer. */
 let deleted = new Set<string>()
 
 const SESSION_ENDED = 'Brukeren er byttet; endringen ble ikke lagret.'
@@ -57,6 +59,7 @@ export function setGradientLibraryOwner(owner: string | null): void {
   session += 1
   listing += 1
   newerThanListing = new Map()
+  confirmed = new Map()
   rowQueues = new Map()
   deleted = new Set()
   useGradientLibrary.setState({ owner, status: 'idle', saved: [] })
@@ -77,11 +80,17 @@ function replaced(saved: SavedGradient[], id: string, entry: SavedGradient | nul
   return next
 }
 
-/** Et svar på en lagring eller sletting: inn i listen, og husket for en henting som er på vei. */
+/**
+ * Et bekreftet svar fra lageret: den nyeste utgaven av raden (`null`: borte).
+ * Huskes for en henting som er på vei, og vises – med mindre gradienten er
+ * bedt slettet, da den bare huskes til slettingen er avgjort.
+ */
 function settle(from: number, id: string, entry: SavedGradient | null): void {
   if (from !== session) return
+  if (entry === null) confirmed.delete(id)
+  else confirmed.set(id, entry)
   if (useGradientLibrary.getState().status === 'loading') newerThanListing.set(id, entry)
-  applyInSession(from, (saved) => replaced(saved, id, entry))
+  if (entry === null || !deleted.has(id)) applyInSession(from, (saved) => replaced(saved, id, entry))
 }
 
 /**
@@ -89,19 +98,20 @@ function settle(from: number, id: string, entry: SavedGradient | null): void {
  * brukeren eller er på vei. Feiler hentingen, prøves det igjen neste gang.
  */
 export function ensureGradientLibrary(repository: GradientLibraryRepository = gradientLibrary): void {
-  const { status } = useGradientLibrary.getState()
+  const { status, owner } = useGradientLibrary.getState()
   if (status === 'ready' || status === 'loading') return
   const from = session
   const request = ++listing
   newerThanListing = new Map()
   useGradientLibrary.setState({ status: 'loading' })
-  repository.listGradients().then(
+  repository.listGradients(owner).then(
     (listed) => {
       if (from !== session || request !== listing) return
       let saved = listed
       for (const [id, entry] of newerThanListing) saved = replaced(saved, id, entry)
-      for (const id of deleted) saved = replaced(saved, id, null)
       newerThanListing = new Map()
+      for (const entry of saved) if (!confirmed.has(entry.id)) confirmed.set(entry.id, entry)
+      for (const id of deleted) saved = replaced(saved, id, null)
       useGradientLibrary.setState({ status: 'ready', saved })
     },
     () => {
@@ -112,15 +122,20 @@ export function ensureGradientLibrary(repository: GradientLibraryRepository = gr
 
 /**
  * Kjør en endring av én gradient etter alle tidligere endringer av den, i
- * økten den ble bedt om i. Er økten over, eller gradienten slettet, når den
- * står for tur, sendes den aldri.
+ * økten den ble bedt om i og for brukeren den ble bedt om for. Er økten over,
+ * eller gradienten slettet, når den står for tur, sendes den aldri.
  */
-function inRowOrder<T>(id: string, run: () => Promise<T>, allowDeleted = false): Promise<T> {
+function inRowOrder<T>(
+  id: string,
+  run: (owner: string | null) => Promise<T>,
+  allowDeleted = false,
+): Promise<T> {
   const from = session
+  const owner = useGradientLibrary.getState().owner
   const start = async (): Promise<T> => {
     if (from !== session) throw new RepositoryError(SESSION_ENDED)
     if (!allowDeleted && deleted.has(id)) throw new RepositoryNotFoundError('Gradienten er slettet fra biblioteket.')
-    return run()
+    return run(owner)
   }
   const previous = rowQueues.get(id)
   // Står ingenting foran i køen, sendes endringen med en gang.
@@ -148,7 +163,7 @@ export async function saveNewGradient(
 ): Promise<SavedGradient> {
   const from = session
   const entry = { id: newSavedGradientId(), name: requiredName(name), gradient }
-  const saved = await inRowOrder(entry.id, () => repository.createGradient(entry))
+  const saved = await inRowOrder(entry.id, (owner) => repository.createGradient(owner, entry))
   if (from !== session) throw new RepositoryError(SESSION_ENDED)
   settle(from, saved.id, saved)
   return saved
@@ -168,17 +183,16 @@ export async function updateSavedGradient(
     ...(change.name === undefined ? {} : { name: requiredName(change.name) }),
     ...(change.gradient === undefined ? {} : { gradient: change.gradient }),
   }
-  const saved = await inRowOrder(entry.id, () => repository.updateGradient(entry.id, valid))
+  const saved = await inRowOrder(entry.id, (owner) => repository.updateGradient(owner, entry.id, valid))
   if (from !== session) throw new RepositoryError(SESSION_ENDED)
-  // Slettet mens svaret var på vei: slettingen gjelder.
-  if (!deleted.has(saved.id)) settle(from, saved.id, saved)
+  settle(from, saved.id, saved)
   return saved
 }
 
 /**
  * Slett en egen gradient fra biblioteket. Den er borte fra listen med en gang,
  * og endringer av den som ennå står i kø, sendes ikke. Feiler slettingen,
- * kommer den tilbake.
+ * kommer den tilbake – i den nyeste utgaven lageret har bekreftet.
  */
 export async function deleteSavedGradient(
   entry: SavedGradient,
@@ -188,11 +202,11 @@ export async function deleteSavedGradient(
   deleted.add(entry.id)
   applyInSession(from, (saved) => replaced(saved, entry.id, null))
   try {
-    await inRowOrder(entry.id, () => repository.deleteGradient(entry.id), true)
+    await inRowOrder(entry.id, (owner) => repository.deleteGradient(owner, entry.id), true)
   } catch (error) {
     if (from === session) {
       deleted.delete(entry.id)
-      applyInSession(from, (saved) => (saved.some((candidate) => candidate.id === entry.id) ? saved : [...saved, entry]))
+      settle(from, entry.id, confirmed.get(entry.id) ?? entry)
     }
     throw error
   }

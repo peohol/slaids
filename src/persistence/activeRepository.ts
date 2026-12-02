@@ -284,8 +284,8 @@ export const themeTemplates: ThemeTemplateRepository = {
 }
 
 export const gradientLibrary: GradientLibraryRepository = {
-  listGradients: () => onGradientLibrary((repo) => repo.listGradients()),
-  createGradient: (gradient) => onGradientLibrary((repo) => repo.createGradient(gradient)),
-  updateGradient: (id, change) => onGradientLibrary((repo) => repo.updateGradient(id, change)),
-  deleteGradient: (id) => onGradientLibrary((repo) => repo.deleteGradient(id)),
+  listGradients: (owner) => onGradientLibrary((repo) => repo.listGradients(owner)),
+  createGradient: (owner, gradient) => onGradientLibrary((repo) => repo.createGradient(owner, gradient)),
+  updateGradient: (owner, id, change) => onGradientLibrary((repo) => repo.updateGradient(owner, id, change)),
+  deleteGradient: (owner, id) => onGradientLibrary((repo) => repo.deleteGradient(owner, id)),
 }

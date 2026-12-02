@@ -2895,25 +2895,47 @@ tekstverktøylinjen (overskriftens aksent). Den har tre valg:
 Valget som vises, følger fyllet som er i bruk; et valg av fane som ikke er
 brukt ennå, gjelder til fyllet endres – av et valg, et angre eller
 kontekstmenyen. Velgeren hører til ett mål (`target`: én inndelings bakgrunn,
-én korttittel, én overskrift i ett felt): for et annet mål begynner den på
-nytt, så verken fanen, en åpen editor eller hvilken gradient i biblioteket
-fyllet kom fra, følger med. «Lagre i «navn»» tilbys bare så lenge fyllet er et
-velgeren selv har sendt fra den gradienten. Er gradientene ikke slått på, er
-velgeren bare paletten, uendret.
+ett korts bakgrunn eller én korttittel – også når kortet bytter type –, én
+overskrift i ett felt): for et annet mål begynner den på nytt, så verken
+fanen, en åpen editor eller hvilken gradient i biblioteket fyllet kom fra,
+følger med.
+
+**Opphavet** – den egne gradienten «Lagre i «navn»» lagrer tilbake i – er bare
+det velgeren selv har bekreftet: et valg fra biblioteket eller en lagring i det
+(`fillOrigin.ts`). En endring i editoren fører det videre bare når den endrer
+et fyll opphavet selv har gitt; et fyll som kom en annen vei (kontekstmenyen,
+et annet valg), og alt som lages av det, har ikke opphavet. Angre tilbake til
+et fyll opphavet ga, gjør det gyldig igjen. En lagring som svarer etter at
+dialogen er lukket, eller etter at fyllet er endret, blir ikke opphav. Er
+gradientene ikke slått på, er velgeren bare paletten, uendret.
 
 **Under et drag** i editoren vises utkastet på lerretet uten å lagres: et fyll
-i presentasjonen gjennom `showPreview` i editorlageret (scenen, miniatyrene og
-temaeditorens forhåndsvisning tegner det, alt som endrer, ser det lagrede), en
-overskrift som et dekor på overskriften i tekstfeltet. Escape, angre eller en
-lukket dialog tar utkastet bort. Editoren har proporsjonene til det som fylles,
-målt når den åpnes – også overskriften markøren står i.
+i presentasjonen gjennom `showPreview` i editorlageret (scenen, filmstripens
+miniatyrer og temaeditorens forhåndsvisning tegner det; inspektørene, menyene
+og alt som endrer, ser det lagrede), en overskrift som et dekor på overskriften
+i tekstfeltet. Escape, angre eller en lukket dialog tar utkastet bort.
+
+Editoren har **proporsjonene** til det som fylles, målt når den åpnes
+(`measuredAspect`): sonen, korttittelen, bildeteksten og overskriften markøren
+står i. En inndelings aksent farger mest av alt inndelingens tittelpille, så
+det er den som måles – på scenen når inndelingen vises der, ellers i
+filmstripen; i temaeditoren forsidens pille i filmstripen, siden scenen kan vise
+en annen side. Overskrifter og kortheadere senere i inndelingen arver aksenten,
+men pillen er den som representerer den. Er objektet ikke på skjermen, brukes
+en vanlig pilles proporsjoner (5:1).
 
 **En overskrift** får fargen gjennom tekstfeltet, men et fargevalg er ikke
 skriving: hvert valg og hver ferdige endring i editoren er sitt eget angresteg
 (`separateNextChange`), aldri slått sammen med teksten før eller etter.
+Velgeren i verktøylinjen gjelder overskriften markøren står i – den første når
+utvalget går over flere – og bare den, både utkastet og det som lagres
+(`setHeadingFillAt`). Kontekstmenyen gjelder utvalget, som andre tekstvalg der.
 
 **Kontekstmenyene** har den samme paletten og, når gradientene er på,
-biblioteket som en rad fargeprøver etter fargene. En gradient redigeres i
+biblioteket som fargeprøver etter fargene: de brytes over flere rader i
+palettens bredde og ruller når de er mange, så menyen aldri blir bredere eller
+høyere av dem. En undermeny som ikke får plass ved siden av menyen den kom fra
+(en smal skjerm), flyttes sidelengs inn i vinduet. En gradient redigeres i
 panelet.
 
 ### Biblioteket
@@ -2930,9 +2952,14 @@ panelet.
   endres, avgrenset til eieren også uten radregler (servernøkkel), og oppretter
   aldri. I editoren (`state/gradientLibrary.ts`) hører listen til den
   innloggede brukeren: den tømmes ved hvert brukerbytte, og svar som er på vei
-  for den forrige, kastes. Endringer av én gradient sendes én om gangen, i
-  rekkefølge, og en slettet gradient endres ikke mer, så et sent svar aldri
-  gjenoppretter eller overskriver noe. I editoren: «Lagre i biblioteket …» i gradientdialogen, «Lagre
+  for den forrige, kastes. Hvert kall til lageret har med seg brukeren det ble
+  bestilt for, og Supabase-lageret avviser det uten å sende noe hvis
+  innloggingen i mellomtiden er en annen – også før appen har fått beskjed om
+  byttet – og avgrenser spørringen til nettopp den brukeren. Endringer av én
+  gradient sendes én om gangen, i rekkefølge, og en slettet gradient endres
+  ikke mer, så et sent svar aldri gjenoppretter eller overskriver noe. Feiler
+  en sletting, kommer gradienten tilbake i den nyeste utgaven lageret har
+  bekreftet. I editoren: «Lagre i biblioteket …» i gradientdialogen, «Lagre
   i «navn»» når en egen gradient er valgt og endret, og «Ordne …» for nytt navn
   og sletting. En ny gradient fra en eksisterende er å velge den, endre den og
   lagre den som ny.

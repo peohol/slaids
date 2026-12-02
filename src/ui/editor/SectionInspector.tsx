@@ -18,7 +18,7 @@
 import { setSectionAccentColor, setSectionBackgroundColor } from '../../domain/commands'
 import { useEditorStore } from '../../state/store'
 import type { SectionSlide } from '../../domain/types'
-import { FillPicker, PILL_ASPECT } from '../components/fill/FillPicker'
+import { FillPicker, measuredAspect, PILL_ASPECT, SECTION_PILL_ON_STAGE, sectionPillInStrip } from '../components/fill/FillPicker'
 import { presentationFill } from '../components/fill/presentationFill'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 
@@ -42,7 +42,9 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
         <FillPicker
           target={`accent:${section.id}`}
           objectLabel="Aksenten"
-          objectAspect={() => PILL_ASPECT}
+          // Aksenten er mest av alt inndelingens tittelpille: på scenen, der
+          // inndelingen vises nå, ellers i filmstripen.
+          objectAspect={measuredAspect([SECTION_PILL_ON_STAGE, sectionPillInStrip(section.id)], PILL_ASPECT)}
           value={section.accentColor}
           {...presentationFill('section-accent', (current, color) => setSectionAccentColor(current, section.id, color))}
         />

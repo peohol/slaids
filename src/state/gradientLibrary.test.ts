@@ -24,26 +24,30 @@ const row = (id: string, name: string, gradient = HAV): SavedGradient => ({
 /** Et lager i minnet som teller kallene. */
 function memoryRepository(start: SavedGradient[] = []) {
   const rows = new Map(start.map((entry) => [entry.id, entry]))
-  const calls = { list: 0 }
+  const calls = { list: 0, owners: [] as (string | null)[] }
   const repository: GradientLibraryRepository = {
-    listGradients: async () => {
+    listGradients: async (owner) => {
       calls.list += 1
+      calls.owners.push(owner)
       return [...rows.values()]
     },
-    createGradient: async (entry: LibraryGradient) => {
+    createGradient: async (owner, entry: LibraryGradient) => {
+      calls.owners.push(owner)
       const now = new Date().toISOString()
       const saved = { ...entry, createdAt: now, updatedAt: now }
       rows.set(entry.id, saved)
       return saved
     },
-    updateGradient: async (id: string, change: GradientChange) => {
+    updateGradient: async (owner, id: string, change: GradientChange) => {
+      calls.owners.push(owner)
       const existing = rows.get(id)
       if (!existing) throw new RepositoryNotFoundError('borte')
       const saved = { ...existing, ...change, updatedAt: new Date().toISOString() }
       rows.set(id, saved)
       return saved
     },
-    deleteGradient: async (id) => {
+    deleteGradient: async (owner, id) => {
+      calls.owners.push(owner)
       rows.delete(id)
     },
   }
@@ -64,11 +68,14 @@ function delayedRepository(start: SavedGradient[] = []) {
   const memory = memoryRepository(start)
   const pending: Pending[] = []
   const sent: string[] = []
+  /** Hvilken bruker hvert kall ble sendt for. */
+  const owners: (string | null)[] = []
   const hold =
     <A extends unknown[], T>(what: (...args: A) => string, call: (...args: A) => Promise<T>, readNow = false) =>
     (...args: A): Promise<T> => {
       const label = what(...args)
       sent.push(label)
+      owners.push(args[0] as string | null)
       // En lesing ser lageret slik det er når den kommer fram; en skriving
       // virker først når svaret slippes.
       const early = readNow ? call(...args) : null
@@ -81,13 +88,13 @@ function delayedRepository(start: SavedGradient[] = []) {
       })
     }
   const repository: GradientLibraryRepository = {
-    listGradients: hold(() => 'list', memory.repository.listGradients, true),
-    createGradient: hold((entry) => `create ${entry.name}`, memory.repository.createGradient),
+    listGradients: hold((_owner) => 'list', memory.repository.listGradients, true),
+    createGradient: hold((_owner, entry) => `create ${entry.name}`, memory.repository.createGradient),
     updateGradient: hold(
-      (id, change) => `update ${id} ${change.name ?? ''}${change.gradient ? 'gradient' : ''}`.trim(),
+      (_owner, id, change) => `update ${id} ${change.name ?? ''}${change.gradient ? 'gradient' : ''}`.trim(),
       memory.repository.updateGradient,
     ),
-    deleteGradient: hold((id) => `delete ${id}`, memory.repository.deleteGradient),
+    deleteGradient: hold((_owner, id) => `delete ${id}`, memory.repository.deleteGradient),
   }
   /** Slipp svaret på det første ventende kallet som passer. */
   const release = async (what: string, error?: Error) => {
@@ -98,7 +105,7 @@ function delayedRepository(start: SavedGradient[] = []) {
     else entry.resolve()
     await settled()
   }
-  return { repository, rows: memory.rows, sent, release }
+  return { repository, rows: memory.rows, owners, sent, release }
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -128,7 +135,7 @@ describe('gradientbiblioteket i editoren', () => {
 
   it('prøver igjen neste gang når hentingen feilet', async () => {
     const { repository, calls } = memoryRepository()
-    const failing = { ...repository, listGradients: async () => Promise.reject(new Error('nede')) }
+    const failing = { ...repository, listGradients: async (_owner: string | null) => Promise.reject(new Error('nede')) }
     ensureGradientLibrary(failing)
     await settled()
     expect(useGradientLibrary.getState().status).toBe('failed')
@@ -204,6 +211,29 @@ describe('gradientbiblioteket og brukerbytte', () => {
   })
 })
 
+describe('gradientbiblioteket og eieren', () => {
+  it('ber lageret om hver operasjon for brukeren som var logget inn da den ble bestilt', async () => {
+    const delayed = delayedRepository([row('g1', 'Start')])
+    ensureGradientLibrary(delayed.repository)
+    const renaming = later(updateSavedGradient(row('g1', 'Start'), { name: 'A1' }, delayed.repository))
+    // Står i kø bak navneendringen, bestilt mens A var logget inn.
+    const deleting = later(deleteSavedGradient(row('g1', 'Start'), delayed.repository))
+    const creating = later(saveNewGradient('Ny', HAV, delayed.repository))
+    // Listen, navneendringen og den nye – slettingen venter i kø.
+    expect(delayed.owners).toEqual(['a', 'a', 'a'])
+    setGradientLibraryOwner('b')
+    await delayed.release('update g1 A1')
+    await delayed.release('create Ny')
+    await expect(deleting).rejects.toThrow('Brukeren er byttet')
+    await expect(renaming).rejects.toThrow('Brukeren er byttet')
+    await expect(creating).rejects.toThrow('Brukeren er byttet')
+    expect(useGradientLibrary.getState().saved).toEqual([])
+    // Slettingen i kø ble aldri sendt – heller ikke for B.
+    expect(delayed.owners).toEqual(['a', 'a', 'a'])
+    expect(delayed.sent).not.toContain('delete g1')
+  })
+})
+
 describe('gradientbiblioteket og sene svar', () => {
   it('en sen liste overskriver ikke det som er lagret og slettet i mellomtiden', async () => {
     const delayed = delayedRepository([row('g1', 'Gammelt navn'), row('g2', 'Skal slettes')])
@@ -270,6 +300,23 @@ describe('gradientbiblioteket og sene svar', () => {
     expect(delayed.sent).toEqual(['update g1 Nytt', 'delete g1'])
     expect(delayed.rows.has('g1')).toBe(false)
     expect(names()).toEqual([])
+  })
+
+  it('en sletting som feiler etter en vellykket endring, gir tilbake den endrede', async () => {
+    const delayed = delayedRepository([row('g1', 'Start')])
+    ensureGradientLibrary(delayed.repository)
+    const entry = row('g1', 'Start')
+    const renaming = updateSavedGradient(entry, { name: 'Nytt' }, delayed.repository)
+    const deleting = later(deleteSavedGradient(entry, delayed.repository))
+    await delayed.release('update g1 Nytt')
+    await renaming
+    expect(names()).toEqual([])
+    await delayed.release('delete g1', new Error('nede'))
+    await expect(deleting).rejects.toThrow('nede')
+    expect(names()).toEqual(['Nytt'])
+    // Listen ble lest før alt dette, og kommer sist: den gamle utgaven overtar ikke.
+    await delayed.release('list')
+    expect(names()).toEqual(['Nytt'])
   })
 
   it('en sletting som feiler, gir gradienten tilbake', async () => {

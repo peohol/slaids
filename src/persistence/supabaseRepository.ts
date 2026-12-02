@@ -1400,11 +1400,26 @@ export class SupabaseSlaidsRepository
     await this.removeThemeTemplateLogos(paths)
   }
 
-  async listGradients(): Promise<SavedGradient[]> {
+  /**
+   * Eieren et bibliotekkall gjelder: den appen ba om (`expected`), kontrollert
+   * mot innloggingen lageret faktisk har nå. Brukes i spørringen, så et bytte
+   * etter kontrollen heller ikke kan treffe en annens rader: radreglene krever
+   * at eieren i raden er den som er innlogget.
+   */
+  private async libraryOwner(expected: string | null): Promise<string> {
+    const active = await this.ownerId()
+    if (expected !== null && expected !== active) {
+      throw new RepositoryError('Innloggingen er endret. Gradientbiblioteket ble ikke endret.')
+    }
+    return active
+  }
+
+  async listGradients(expected: string | null): Promise<SavedGradient[]> {
+    const owner = await this.libraryOwner(expected)
     const { data, error } = await this.client
       .from(GRADIENTS_TABLE)
       .select(GRADIENT_COLUMNS)
-      .eq('owner_id', await this.ownerId())
+      .eq('owner_id', owner)
       .order('created_at')
     if (error) fail('Kunne ikke hente gradientene', error)
     return ((data ?? []) as SavedGradientRow[])
@@ -1417,15 +1432,16 @@ export class SupabaseSlaidsRepository
    * også hos en annen eier, og også med servernøkkel uten radregler – er en
    * kollisjon som avvises, ikke en rad som tas over (se `saveOwnedRow`).
    */
-  async createGradient(input: LibraryGradient): Promise<SavedGradient> {
+  async createGradient(expected: string | null, input: LibraryGradient): Promise<SavedGradient> {
     const valid = validateLibraryGradient(input)
     if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    const owner = await this.libraryOwner(expected)
     const now = new Date().toISOString()
     const { data, error } = await this.client
       .from(GRADIENTS_TABLE)
       .insert({
         id: valid.id,
-        owner_id: await this.ownerId(),
+        owner_id: owner,
         name: valid.name,
         gradient: valid.gradient,
         created_at: now,
@@ -1445,14 +1461,15 @@ export class SupabaseSlaidsRepository
    * ikke gjelder, og bare av feltene som endres. Oppretter aldri: en slettet
    * eller en annens gradient gir `RepositoryNotFoundError`.
    */
-  async updateGradient(id: string, change: GradientChange): Promise<SavedGradient> {
+  async updateGradient(expected: string | null, id: string, change: GradientChange): Promise<SavedGradient> {
     const valid = validateGradientChange(change)
     if (!valid) throw new RepositoryError('Endringen av gradienten er ugyldig og kan ikke lagres.')
+    const owner = await this.libraryOwner(expected)
     const { data, error } = await this.client
       .from(GRADIENTS_TABLE)
       .update({ ...valid, updated_at: new Date().toISOString() })
       .eq('id', id)
-      .eq('owner_id', await this.ownerId())
+      .eq('owner_id', owner)
       .select(GRADIENT_COLUMNS)
     if (error) fail('Kunne ikke lagre gradienten', error)
     const [row] = (data ?? []) as unknown[]
@@ -1460,8 +1477,9 @@ export class SupabaseSlaidsRepository
     return readBackGradient(row)
   }
 
-  async deleteGradient(id: string): Promise<void> {
-    const { error } = await this.client.from(GRADIENTS_TABLE).delete().eq('id', id).eq('owner_id', await this.ownerId())
+  async deleteGradient(expected: string | null, id: string): Promise<void> {
+    const owner = await this.libraryOwner(expected)
+    const { error } = await this.client.from(GRADIENTS_TABLE).delete().eq('id', id).eq('owner_id', owner)
     if (error) fail('Kunne ikke slette gradienten', error)
   }
 

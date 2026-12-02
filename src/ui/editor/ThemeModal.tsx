@@ -22,7 +22,7 @@ import { ensureWebFonts } from '../fonts'
 import { Modal } from '../components/Modal'
 import { presentationFill } from '../components/fill/presentationFill'
 import { FillPickerButton } from '../components/fill/FillPickerButton'
-import { PILL_ASPECT } from '../components/fill/FillPicker'
+import { measuredAspect, PILL_ASPECT, sectionPillInStrip } from '../components/fill/FillPicker'
 import { ThemePreview } from './ThemePreview'
 import { ThemeLogoSettings } from './ThemeLogoSettings'
 import { ThemeTemplates } from './ThemeTemplates'
@@ -239,7 +239,8 @@ export function ThemeModal({
             value={front.accentColor}
             label="Aksentfarge"
             testId="theme-front-accent"
-            objectAspect={() => PILL_ASPECT}
+            // Forsidens tittelpille i filmstripen: scenen kan vise en annen side.
+            objectAspect={measuredAspect(sectionPillInStrip(front.id), PILL_ASPECT)}
             {...presentationFill('section-accent', (current, color) =>
               setSectionAccentColor(current, current.slides[0].id, color),
             )}

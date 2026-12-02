@@ -65,17 +65,28 @@ export function GradientDialog({
   const historyRequests = useEditorStore((state) => state.historyRequests)
   const [pending, setPending] = useState(false)
 
+  // En lagring som svarer etter at dialogen er lukket, gjelder ikke lenger det
+  // som redigeres der: biblioteket har den, men den blir ikke noe opphav.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
   const run = async (save: () => Promise<SavedGradient>, done: (entry: SavedGradient) => string) => {
     setPending(true)
     try {
       const entry = await save()
+      notify.success(done(entry))
+      if (!mounted.current) return
       onSaved(entry)
       setNaming(null)
-      notify.success(done(entry))
     } catch (error) {
       notify.error(errorText(error, 'Gradienten kunne ikke lagres i biblioteket.'))
     } finally {
-      setPending(false)
+      if (mounted.current) setPending(false)
     }
   }
 

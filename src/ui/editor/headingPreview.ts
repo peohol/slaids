@@ -1,15 +1,21 @@
 /**
- * Et utkast av en overskrifts farge, vist uten å endre dokumentet (§ 14.1): en
- * gradient mens den dras i editoren. Et dekor på overskriften, ikke en
- * endring – ingen angresteg, ingen lagring, og tekstfeltet sender ingenting
- * videre. Dekoret følger overskriften om teksten foran endres, og er borte når
- * utkastet tas bort, eller overskriften er det.
+ * Fargen på én bestemt overskrift (§ 14.1), og et utkast av den.
+ *
+ * Fargevelgeren i verktøylinjen hører til overskriften markøren står i – også
+ * når utvalget går over flere – så både utkastet og det som lagres, gjelder
+ * den ene, identifisert ved posisjonen.
+ *
+ * Utkastet er en gradient mens den dras i editoren, vist uten å endre
+ * dokumentet: et dekor på overskriften, ikke en endring – ingen angresteg,
+ * ingen lagring, og tekstfeltet sender ingenting videre. Dekoret følger
+ * overskriften om teksten foran endres, og er borte når utkastet tas bort,
+ * eller overskriften er det.
  */
 
 import type { Editor } from '@tiptap/react'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
+import { fillCss, fillTextColor, parseFill, type Fill } from '../../domain/fill'
 
 interface HeadingPreview {
   pos: number
@@ -42,6 +48,33 @@ export const headingPreviewPlugin = (): Plugin<HeadingPreview | null> =>
       },
     },
   })
+
+/** Overskriften som begynner på `pos`, eller `null` når det ikke er en der. */
+function headingAt(editor: Editor, pos: number) {
+  const node = editor.state.doc.nodeAt(pos)
+  return node?.type.name === 'heading' ? node : null
+}
+
+/** Fargen overskriften på `pos` har fått selv, eller `null` når den følger sin standard. */
+export function headingFillAt(editor: Editor, pos: number): Fill | null {
+  return parseFill(headingAt(editor, pos)?.attrs.color)
+}
+
+/**
+ * Gi overskriften på `pos` – bare den – fargen `fill` (`null`: standard). Med
+ * `focus` får teksten fokus igjen; gradienteditoren har det selv mens den er åpen.
+ */
+export function setHeadingFillAt(editor: Editor, pos: number, fill: Fill | null, focus: boolean): boolean {
+  const node = headingAt(editor, pos)
+  if (!node) return false
+  const chain = editor.chain()
+  return (focus ? chain.focus() : chain)
+    .command(({ tr }) => {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, color: fill })
+      return true
+    })
+    .run()
+}
 
 /** Vis `fill` på overskriften som begynner på `pos`, eller ta utkastet bort (`null`). */
 export function previewHeadingFill(editor: Editor, pos: number, fill: Fill | null): void {

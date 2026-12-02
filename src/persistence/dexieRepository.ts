@@ -545,12 +545,13 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
     )
   }
 
-  async listGradients(): Promise<SavedGradient[]> {
+  // Uten konto er det bare én bruker i nettleseren: `owner` er alltid `null` her.
+  async listGradients(_owner: string | null): Promise<SavedGradient[]> {
     const records = await this.database.gradients.orderBy('createdAt').toArray()
     return records.map(parseSavedGradient).filter((entry): entry is SavedGradient => entry !== null)
   }
 
-  async createGradient(input: LibraryGradient): Promise<SavedGradient> {
+  async createGradient(_owner: string | null, input: LibraryGradient): Promise<SavedGradient> {
     const valid = validateLibraryGradient(input)
     if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
     const now = new Date().toISOString()
@@ -567,7 +568,7 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
     return saved
   }
 
-  async updateGradient(id: string, change: GradientChange): Promise<SavedGradient> {
+  async updateGradient(_owner: string | null, id: string, change: GradientChange): Promise<SavedGradient> {
     const valid = validateGradientChange(change)
     if (!valid) throw new RepositoryError('Endringen av gradienten er ugyldig og kan ikke lagres.')
     return this.database.transaction('rw', this.database.gradients, async () => {
@@ -580,7 +581,7 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
     })
   }
 
-  async deleteGradient(id: string): Promise<void> {
+  async deleteGradient(_owner: string | null, id: string): Promise<void> {
     await this.database.gradients.delete(id)
   }
 
