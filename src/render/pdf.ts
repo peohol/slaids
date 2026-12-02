@@ -12,7 +12,7 @@
  * kommer derfor med i PDF-en uten at denne filen endres.
  */
 
-import { meshFillPixels, tallyMeshImages } from '../domain/meshRaster'
+import { tallyMeshImages } from '../domain/meshRaster'
 import {
   SERVER_PDF_LIMITS,
   deckPdfLoad,
@@ -28,7 +28,8 @@ import { AssetBudgetExceededError, deckAssetIdsFor, loadDeckAssetFiles, servedAs
 import { PreviewBrowserUnavailableError, chromiumPdfPrinter, type ChromiumPdfPrinterOptions } from './chromium'
 import { deckDocument } from './document'
 import { RenderBusyError, type RenderGate } from './gate'
-import { googleFontLoader, previewFontFamilies, previewLocalFonts, type PreviewFontLoader } from './fonts'
+import { googleFontLoader, previewFontFamilies, previewLocalFonts, type PreviewFontLoader, type PreviewFonts } from './fonts'
+import { nullAssetSource, type AssetUrlSource } from '../state/assetSource'
 import { PdfContentError, type PdfPrinter } from './rasterize'
 
 export interface DeckPdfRendererOptions {
@@ -59,10 +60,20 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       const pages = deckPages(presentation, { citationStyle: request.citationStyle })
       const assetIds = deckAssetIdsFor(pages, presentation.theme)
       const load = deckPdfLoad(presentation.assets ?? [], assetIds)
+      const documentWith = (assets: AssetUrlSource, fonts?: PreviewFonts) =>
+        deckDocument({
+          presentation,
+          citationStyle: request.citationStyle,
+          includeReferencesInProgress: request.includeReferencesInProgress,
+          assets,
+          fonts,
+          pages,
+        })
       // Mesh-gradientenes stillbilder er bilder nettleseren også må dekode
-      // (§ 14.2). Her den nedre grensen, én per definisjon; det nøyaktige
-      // tallet telles når dokumentet bygges.
-      const meshPixels = meshFillPixels(presentation)
+      // (§ 14.2). Hvilke varianter dokumentet bruker, telles med en
+      // gjennomgang uten filer som ikke tegner noe: samme identitet som
+      // bildene får, og bare fyll som faktisk vises.
+      const meshPixels = tallyMeshImages(() => documentWith(nullAssetSource), { draw: false }).pixels
       const declared = exceededLimit(
         { pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels + meshPixels },
         limits,
@@ -89,16 +100,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       // Filene får egne adresser i stedet for å bakes inn der de brukes, så
       // dokumentet er bare markup, og hver fil sendes nettleseren én gang.
       const { source, served } = servedAssets(assets.files)
-      const { value: document, pixels: meshImagePixels } = tallyMeshImages(() =>
-        deckDocument({
-          presentation,
-          citationStyle: request.citationStyle,
-          includeReferencesInProgress: request.includeReferencesInProgress,
-          assets: source,
-          fonts,
-          pages,
-        }),
-      )
+      const { value: document, pixels: meshImagePixels } = tallyMeshImages(() => documentWith(source, fonts))
       const files = [...assets.files.values()]
       const documentBytes =
         Buffer.byteLength(document.html) + files.reduce((sum, file) => sum + file.bytes.byteLength, 0)

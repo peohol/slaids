@@ -57,9 +57,13 @@ export function webglRasterBackend(): MeshRasterBackend {
       if (!gpu || !canvas) return software.render(frame, width, height)
       canvas.width = width
       canvas.height = height
+      gpu.takeErrors()
       gpu.render(frame, { dither: true })
       const pixels = gpu.readPixels()
       if (gpu.isContextLost || pixels.length !== width * height * 4) throw new Error('WebGL-konteksten gikk tapt.')
+      // En feil underveis betyr at pikslene ikke kan stoles på; programvaretegneren tar over.
+      const errors = gpu.takeErrors()
+      if (errors.length > 0) throw new Error(`WebGL-feil under tegningen: ${errors.join(', ')}.`)
       return pixels
     },
   }

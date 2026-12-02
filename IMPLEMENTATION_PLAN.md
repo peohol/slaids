@@ -3127,7 +3127,8 @@ dette stillbildet bare der den faktisk spilles.
   `data:`-adresse (statisk HTML uten skript).
 - **En utlevert adresse virker så lenge den vises**: et bilde som faller ut
   av hurtiglageret, legges til side og frigis først når ingen flate i
-  dokumentet viser det lenger (sjekket etter at siden er tegnet). Ber noen om
+  dokumentet viser det lenger (sjekket etter at siden er tegnet, og igjen
+  med jevne mellomrom så lenge noe er lagt til side). Ber noen om
   det igjen, får de samme adresse. Minnet er dermed hurtiglagerets grenser
   pluss det som faktisk vises.
 - **Oppløsning**: lengste side 1024 px med WebGL og på serveren, 512 px med
@@ -3146,8 +3147,12 @@ dette stillbildet bare der den faktisk spilles.
   tom side.
 - **PDF med søkbar tekst** får fyllet som et høyoppløselig bilde; teksten og
   de andre vektorene forblir vektorer. Bildebudsjettet teller hver variant
-  dokumentet faktisk bruker (et fyll med gjennomsiktighet er et eget bilde),
-  og nettleseren dekoder og teller bakgrunnsbildene før utskrift. Rastereksporten får bildet som en
+  dokumentet faktisk bruker (et fyll med gjennomsiktighet er et eget bilde,
+  to fyll som gir samme bilde, ett) – først med en prøvegjennomgang som ikke
+  tegner, før filene leses, så når dokumentet bygges – og nettleseren dekoder
+  og teller bakgrunnsbildene før utskrift. Den lokale rastereksporten
+  dekoder også bakgrunnsbildene før hver side fotograferes, og stopper med
+  en forklaring hvis ett ikke kan vises. Rastereksporten får bildet som en
   vanlig bakgrunn. `toPdfTensorPatches` beholdes i motoren for en senere ekte
   vektor-mesh (PDF-skyggelegging type 7), men er ikke en forutsetning.
 

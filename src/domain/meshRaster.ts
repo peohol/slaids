@@ -104,15 +104,21 @@ const images = new BoundedCache<Entry>({
   onEvict: (entry) => {
     if (!entry.url.startsWith('blob:')) return
     retired.set(entry.key, entry)
-    if (sweepPending) return
-    sweepPending = true
-    config.schedule(sweepMeshImages)
+    scheduleSweep()
   },
 })
 
+function scheduleSweep(): void {
+  if (sweepPending) return
+  sweepPending = true
+  config.schedule(sweepMeshImages)
+}
+
 /**
  * Frigi adressene som er lagt til side og ikke lenger vises. Kjøres av seg
- * selv litt etter at noe har falt ut av hurtiglageret.
+ * selv litt etter at noe har falt ut av hurtiglageret, og igjen så lenge noe
+ * av det som er lagt til side, fortsatt vises – så det frigis også når flaten
+ * som viste det, lukkes senere.
  */
 export function sweepMeshImages(): void {
   sweepPending = false
@@ -121,6 +127,7 @@ export function sweepMeshImages(): void {
     retired.delete(key)
     URL.revokeObjectURL(entry.url)
   }
+  if (retired.size > 0) scheduleSweep()
 }
 
 /**
@@ -135,17 +142,21 @@ export function configureMeshRaster(next: Partial<RasterConfig>): void {
   sweepPending = false
 }
 
-/** Nøklene som er bedt om mens en opptelling pågår (`tallyMeshImages`). */
-let tally: Map<string, number> | null = null
+/** Opptellingen som pågår (`tallyMeshImages`): nøklene som er bedt om, og om bildene skal tegnes. */
+let tally: { counted: Map<string, number>; draw: boolean } | null = null
 
 /**
  * Kjør `render` og tell bildepunktene i de ulike stillbildene den ba om – hver
  * variant (størrelse og dekkevne) for seg, slik nettleseren må dekode dem.
+ *
+ * Med `draw: false` tegnes ingenting: `meshImageUrl` gir `null` (fyllets
+ * representative farge), så en hel prøvegjennomgang av et dokument bare
+ * teller. Det er PDF-eksportens tidlige kontroll, før noe tungt gjøres.
  */
-export function tallyMeshImages<T>(render: () => T): { value: T; pixels: number } {
+export function tallyMeshImages<T>(render: () => T, options: { draw?: boolean } = {}): { value: T; pixels: number } {
   const outer = tally
   const counted = new Map<string, number>()
-  tally = counted
+  tally = { counted, draw: (options.draw ?? true) && (outer?.draw ?? true) }
   try {
     const value = render()
     let pixels = 0
@@ -153,7 +164,7 @@ export function tallyMeshImages<T>(render: () => T): { value: T; pixels: number 
     return { value, pixels }
   } finally {
     tally = outer
-    if (outer) for (const [key, value] of counted) outer.set(key, value)
+    if (outer) for (const [key, value] of counted) outer.counted.set(key, value)
   }
 }
 
@@ -183,7 +194,8 @@ export function meshImageUrl(fill: MeshFill, opacity = 1): string | null {
   const { width, height } = meshRasterSize(fill.aspectRatio, config.backend.maxSide)
   const alpha = Math.round(Math.max(0, Math.min(1, opacity)) * 255)
   const key = `${stableJson([fill.mesh, fill.animation])}|${width}x${height}|${alpha}`
-  tally?.set(key, width * height)
+  tally?.counted.set(key, width * height)
+  if (tally?.draw === false) return null
   const cached = images.get(key) ?? revive(key)
   if (cached) return cached.url
   try {
@@ -215,38 +227,4 @@ function revive(key: string): Entry | undefined {
 /** Hurtiglagerets omfang og bildene som er lagt til side, for testene. */
 export function meshRasterCacheStats(): { entries: number; bytes: number; retired: number } {
   return { entries: images.size, bytes: images.weight, retired: retired.size }
-}
-
-/**
- * Bildepunktene stillbildene av mesh-gradientene i et dokument minst bruker på
- * serveren: hver ulik definisjon ett bilde med serverens oppløsning. Det er en
- * nedre grense, til PDF-eksportens tidlige kontroll (§ 33.2) før noe tungt
- * gjøres: det samme fyllet med gjennomsiktighet (en bildetekst) er et eget
- * bilde. Det nøyaktige tallet telles når dokumentet bygges (`tallyMeshImages`),
- * og nettleseren teller bakgrunnsbildene igjen før utskrift.
- */
-export function meshFillPixels(document: unknown, maxSide = MESH_RASTER_SIDE): number {
-  const seen = new Set<string>()
-  let pixels = 0
-  const walk = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const entry of value) walk(entry)
-      return
-    }
-    if (typeof value !== 'object' || value === null) return
-    const record = value as Record<string, unknown>
-    if (record.type === 'mesh' && typeof record.mesh === 'object' && record.mesh !== null) {
-      const key = stableJson(record)
-      if (!seen.has(key)) {
-        seen.add(key)
-        const aspect = typeof record.aspectRatio === 'number' ? record.aspectRatio : null
-        const { width, height } = meshRasterSize(aspect, maxSide)
-        pixels += width * height
-      }
-      return
-    }
-    for (const entry of Object.values(record)) walk(entry)
-  }
-  walk(document)
-  return pixels
 }

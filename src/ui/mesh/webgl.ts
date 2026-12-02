@@ -194,6 +194,18 @@ export class WebGLMeshRenderer {
    * Bildet som RGBA-piksler, radvis ovenfra (WebGL leser nedenfra). Kalles
    * rett etter `render`, før nettleseren rekker å vise eller tømme bildet.
    */
+  /**
+   * WebGL-feilene siden sist (og nullstill dem). En feil som ikke mister
+   * konteksten, kan gi en buffer med riktig lengde, men feil piksler.
+   */
+  takeErrors(): number[] {
+    const gl = this.gl
+    const errors: number[] = []
+    // getError gir én feil om gangen; noen få er nok til å tømme den.
+    for (let error = gl.getError(); error !== gl.NO_ERROR && errors.length < 8; error = gl.getError()) errors.push(error)
+    return errors
+  }
+
   readPixels(): Uint8Array {
     const gl = this.gl
     const width = gl.drawingBufferWidth

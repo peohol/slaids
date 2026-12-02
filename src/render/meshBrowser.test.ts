@@ -84,6 +84,22 @@ function asymmetric(seed: number, aspectRatio: number | null): MeshFill {
 }
 
 describe('mesh-gradientene i nettleseren', () => {
+  /** Programvaretegneren gir nøyaktig sin egen tegning; GPU-en noen få nivåer fra den. */
+  const expectSoftware = (result: { max: number; alphaOff: number }) => {
+    expect(result.max, JSON.stringify(result)).toBe(0)
+    expect(result.alphaOff, JSON.stringify(result)).toBe(0)
+  }
+  const expectGpu = (result: { max: number; mean: number; flippedMean: number; alphaOff: number }) => {
+    const label = JSON.stringify(result)
+    // Samme farger: dithering og GPU-ens flyttall gir noen få nivåer i enkeltpiksler.
+    expect(result.max, label).toBeLessThanOrEqual(8)
+    expect(result.mean, label).toBeLessThan(1.5)
+    // Riktig vei opp: speilet ville avveket langt mer.
+    expect(result.flippedMean, label).toBeGreaterThan(10 * Math.max(result.mean, 0.5))
+    // Dekkevnen er bakt inn i hver piksel.
+    expect(result.alphaOff, label).toBe(0)
+  }
+
   it(
     'GPU-kjeden gir det samme bildet som programvaretegneren, i flere proporsjoner og med dekkevne',
     async () => {
@@ -92,62 +108,68 @@ describe('mesh-gradientene i nettleseren', () => {
         const fills = [asymmetric(3, null), asymmetric(5, 16 / 9), asymmetric(8, 0.4)]
         const results = await page.evaluate(async (fills) => {
           const h = (window as unknown as HarnessWindow).meshHarness
-          const backend = h.webglRasterBackend()
+          const backend = h.counted(h.webglRasterBackend())
           h.configureMeshRaster({ backend, url: 'blob', level: 0, retain: h.shownInDocument })
           const out = []
           for (const fill of fills) {
-            for (const opacity of [1, 0.6]) {
-              const url = h.meshImageUrl(fill as never, opacity)!
-              const bitmap = await createImageBitmap(await (await fetch(url)).blob(), {
-                premultiplyAlpha: 'none',
-                colorSpaceConversion: 'none',
-              })
-              const { width, height } = bitmap
-              const canvas = new OffscreenCanvas(width, height)
-              const context = canvas.getContext('2d', { colorSpace: 'srgb' })!
-              context.drawImage(bitmap, 0, 0)
-              const actual = context.getImageData(0, 0, width, height).data
-              const expected = h.renderSoftware(h.meshStillFrame(fill as never), width, height, { dither: true }).pixels
-              let max = 0
-              let sum = 0
-              let flipped = 0
-              let alphaOff = 0
-              const alpha = Math.round(opacity * 255)
-              for (let y = 0; y < height; y++) {
-                for (let x = 0; x < width; x++) {
-                  const i = (y * width + x) * 4
-                  const mirror = ((height - 1 - y) * width + x) * 4
-                  for (let c = 0; c < 3; c++) {
-                    const difference = Math.abs(actual[i + c] - expected[i + c])
-                    max = Math.max(max, difference)
-                    sum += difference
-                    flipped += Math.abs(actual[i + c] - expected[mirror + c])
-                  }
-                  if (actual[i + 3] !== alpha) alphaOff++
-                }
-              }
-              const channels = width * height * 3
-              out.push({ width, height, opacity, max, mean: sum / channels, flippedMean: flipped / channels, alphaOff })
-            }
+            for (const opacity of [1, 0.6]) out.push(await h.compareWithSoftware(h.meshImageUrl(fill as never, opacity)!, fill as never, opacity))
           }
-          return { maxSide: backend.maxSide, out }
+          return { maxSide: backend.maxSide, rendered: backend.rendered, failed: backend.failed, out }
         }, fills)
 
-        // Tegnet med WebGL, i full oppløsning.
-        expect(results.maxSide).toBe(1024)
+        // Hvert bilde er tegnet og lest av GPU-en – ingen gikk til reserven – i full oppløsning.
+        expect([results.maxSide, results.rendered, results.failed]).toEqual([1024, 6, 0])
         expect(results.out.map(({ width, height }) => [width, height])).toEqual([
           [1024, 1024], [1024, 1024], [1024, 576], [1024, 576], [410, 1024], [410, 1024],
         ])
-        for (const result of results.out) {
-          const label = JSON.stringify(result)
-          // Samme farger: dithering og GPU-ens flyttall gir noen få nivåer i enkeltpiksler.
-          expect(result.max, label).toBeLessThanOrEqual(8)
-          expect(result.mean, label).toBeLessThan(1.5)
-          // Riktig vei opp: speilet ville avveket langt mer.
-          expect(result.flippedMean, label).toBeGreaterThan(10 * Math.max(result.mean, 0.5))
-          // Dekkevnen er bakt inn i hver piksel.
-          expect(result.alphaOff, label).toBe(0)
-        }
+        results.out.forEach(expectGpu)
+      } finally {
+        await page.close()
+      }
+    },
+    TIMEOUT_MS,
+  )
+
+  it(
+    'en WebGL-feil som ikke mister konteksten, gir programvaretegningen i stedet for ugyldige piksler',
+    async () => {
+      const page = await harnessPage()
+      try {
+        const fills = [asymmetric(11, 1.5), asymmetric(12, 1.5)]
+        const results = await page.evaluate(async (fills) => {
+          const h = (window as unknown as HarnessWindow).meshHarness
+          const prototype = WebGL2RenderingContext.prototype
+          const { readPixels, getError } = prototype
+          let pending = 0
+          // Én fremprovosert feil rett etter at pikslene er lest, som en driver kunne gitt.
+          prototype.readPixels = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+            ;(readPixels as (...args: unknown[]) => void).apply(this, args)
+            if (pending === 0 && failing) pending = this.INVALID_OPERATION
+          } as typeof readPixels
+          prototype.getError = function (this: WebGL2RenderingContext) {
+            const error = pending
+            pending = 0
+            return error || getError.call(this)
+          }
+          let failing = true
+          const warn = console.warn
+          let warnings = 0
+          console.warn = () => void warnings++
+          const backend = h.counted(h.webglRasterBackend())
+          h.configureMeshRaster({ backend, url: 'blob', level: 0 })
+          const broken = await h.compareWithSoftware(h.meshImageUrl(fills[0] as never)!, fills[0] as never)
+          failing = false
+          const healthy = await h.compareWithSoftware(h.meshImageUrl(fills[1] as never)!, fills[1] as never)
+          Object.assign(prototype, { readPixels, getError })
+          console.warn = warn
+          return { broken, healthy, rendered: backend.rendered, failed: backend.failed, warnings }
+        }, fills)
+
+        // Den første gikk til programvaretegneren, i samme størrelse; den neste tegnet GPU-en igjen.
+        expect([results.failed, results.rendered, results.warnings]).toEqual([1, 1, 1])
+        expect([results.broken.width, results.broken.height]).toEqual([1024, 683])
+        expectSoftware(results.broken)
+        expectGpu(results.healthy)
       } finally {
         await page.close()
       }
@@ -163,14 +185,8 @@ describe('mesh-gradientene i nettleseren', () => {
         const fills = Array.from({ length: 6 }, (_, i) => asymmetric(20 + i, 2))
         const results = await page.evaluate(async (fills) => {
           const h = (window as unknown as HarnessWindow).meshHarness
-          const sizeOf = async (url: string | null) => {
-            if (!url) return null
-            const bitmap = await createImageBitmap(await (await fetch(url)).blob())
-            return [bitmap.width, bitmap.height]
-          }
           const original = HTMLCanvasElement.prototype.getContext
           const contexts: WebGL2RenderingContext[] = []
-          const out: { missing: unknown; lost: unknown[]; maxSides: number[] } = { missing: null, lost: [], maxSides: [] }
 
           // Uten WebGL 2: programvaretegneren, i lavere oppløsning, og fortsatt et bilde.
           HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -178,7 +194,7 @@ describe('mesh-gradientene i nettleseren', () => {
           } as typeof original
           const without = h.webglRasterBackend()
           h.configureMeshRaster({ backend: without, url: 'blob', level: 0 })
-          out.missing = { maxSide: without.maxSide, size: await sizeOf(h.meshImageUrl(fills[0] as never)) }
+          const missing = { maxSide: without.maxSide, image: await h.compareWithSoftware(h.meshImageUrl(fills[0] as never)!, fills[0] as never) }
 
           // Konteksten mistes gang på gang: tegneren lager en ny, og gir til slutt opp for programvaretegneren.
           HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -186,22 +202,30 @@ describe('mesh-gradientene i nettleseren', () => {
             if (type === 'webgl2' && context) contexts.push(context as WebGL2RenderingContext)
             return context
           } as typeof original
-          const losing = h.webglRasterBackend()
+          const losing = h.counted(h.webglRasterBackend())
           h.configureMeshRaster({ backend: losing, url: 'blob', level: 0 })
+          const lost = []
+          const maxSides = []
           for (const fill of fills.slice(1)) {
-            out.maxSides.push(losing.maxSide)
-            out.lost.push(await sizeOf(h.meshImageUrl(fill as never)))
+            maxSides.push(losing.maxSide)
+            lost.push(await h.compareWithSoftware(h.meshImageUrl(fill as never)!, fill as never))
             contexts.at(-1)?.getExtension('WEBGL_lose_context')?.loseContext()
           }
-          out.maxSides.push(losing.maxSide)
+          maxSides.push(losing.maxSide)
           HTMLCanvasElement.prototype.getContext = original
-          return out
+          return { missing, lost, maxSides, failed: losing.failed }
         }, fills)
 
-        expect(results.missing).toEqual({ maxSide: 512, size: [512, 256] })
+        expect(results.missing.maxSide).toBe(512)
+        expect([results.missing.image.width, results.missing.image.height]).toEqual([512, 256])
+        expectSoftware(results.missing.image)
         // Fire kontekster (den første og tre nye) tegner i full oppløsning; så tar reserven over for godt.
-        expect(results.lost).toEqual([[1024, 512], [1024, 512], [1024, 512], [1024, 512], [512, 256]])
         expect(results.maxSides).toEqual([1024, 1024, 1024, 1024, 512, 512])
+        expect(results.lost.map(({ width, height }) => [width, height])).toEqual([[1024, 512], [1024, 512], [1024, 512], [1024, 512], [512, 256]])
+        results.lost.slice(0, 4).forEach(expectGpu)
+        expectSoftware(results.lost[4])
+        // En tapt kontekst oppdages før tegningen, så ingen tegning feilet underveis.
+        expect(results.failed).toBe(0)
       } finally {
         await page.close()
       }
@@ -210,7 +234,7 @@ describe('mesh-gradientene i nettleseren', () => {
   )
 
   it(
-    'en adresse som vises, virker og kan fotograferes også når hurtiglageret går over begge grensene',
+    'en adresse som vises, virker og kan fotograferes også når hurtiglageret går over begge grensene, og frigis av seg selv når den ikke vises lenger',
     async () => {
       const page = await harnessPage()
       try {
@@ -218,14 +242,9 @@ describe('mesh-gradientene i nettleseren', () => {
         const fills = Array.from({ length: 60 }, (_, i) => asymmetric(100 + i, null))
         const results = await page.evaluate(async (fills) => {
           const h = (window as unknown as HarnessWindow).meshHarness
-          const tasks: Array<() => void> = []
-          h.configureMeshRaster({
-            backend: h.webglRasterBackend(),
-            url: 'blob',
-            level: 0,
-            retain: h.shownInDocument,
-            schedule: (task) => void tasks.push(task),
-          })
+          // Appens egen opprydding, med sin egen planlegging: ingen kall til den herfra.
+          h.configureMeshRaster({ backend: h.webglRasterBackend(), url: 'blob', level: 0, retain: h.shownInDocument })
+          const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
           const loads = async (url: string) => {
             try {
               const bitmap = await createImageBitmap(await (await fetch(url)).blob())
@@ -244,11 +263,11 @@ describe('mesh-gradientene i nettleseren', () => {
           }
           document.body.append(container)
           const afterRender = h.meshRasterCacheStats()
-          // Oppryddingen kjører etter at flatene er satt inn.
-          tasks.splice(0).forEach((task) => task())
-          const whileShown = { stats: h.meshRasterCacheStats(), loading: await Promise.all(urls.map(loads)) }
           // Det samme fyllet igjen gir den samme adressen, ikke et nytt bilde.
           const sameAgain = h.meshImageUrl(fills[0] as never) === urls[0]
+          // Den første oppryddingen kjører mens flatene vises. Etter den slår ingen opp i hurtiglageret.
+          await wait(2500)
+          const whileShown = { stats: h.meshRasterCacheStats(), loading: await Promise.all(urls.map(loads)) }
 
           // Fotografert slik den lokale PDF-eksporten gjør det.
           const first = container.firstElementChild as HTMLElement
@@ -257,9 +276,9 @@ describe('mesh-gradientene i nettleseren', () => {
           const colors = new Set<number>()
           for (let i = 0; i < pixels.length; i += 4) colors.add((pixels[i] >> 3) * 1024 + (pixels[i + 1] >> 3) * 32 + (pixels[i + 2] >> 3))
 
-          // Når ingen viser dem lenger, frigis de som er lagt til side.
+          // Flatene lukkes uten flere oppslag: neste opprydding frigir det som er lagt til side.
           container.remove()
-          h.sweepMeshImages()
+          await wait(4500)
           const afterRemoval = { stats: h.meshRasterCacheStats(), loading: await Promise.all(urls.map(loads)) }
           return { afterRender, whileShown, sameAgain, photographedColors: colors.size, afterRemoval }
         }, fills)

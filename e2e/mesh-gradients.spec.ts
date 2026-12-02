@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures'
 import { decodePng } from '../src/render/png'
-import { backToLibrary, stage, waitForSaved } from './helpers'
+import { backToLibrary, choosePresentationAction, stage, toast, waitForSaved } from './helpers'
 import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 
 /**
@@ -115,6 +115,30 @@ test.describe('mesh-gradienter', () => {
     const colors = corners.map((corner) => sample(front, corner))
     const spread = Math.max(...colors.flatMap((a) => colors.map((b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0))))
     expect(spread).toBeGreaterThan(60)
+  })
+
+  test('den lokale PDF-eksporten stopper med en forklaring når et stillbilde ikke kan leses', { tag: '@pr' }, async ({ page }) => {
+    await routeExportFonts(page)
+    await newDeck(page, '/?mesh')
+    await chooseAuroraForFront(page)
+    await page.keyboard.press('Escape')
+    await page.getByTestId('theme-done').click()
+    await waitForSaved(page)
+    const slide = stage(page).locator('.slide').first()
+    await expect.poll(() => backgroundImage(slide)).toMatch(/^url\("blob:/)
+    const shown = await page.evaluate(() =>
+      [...document.querySelectorAll('[style*="blob:"]')].flatMap((element) => [...(element.getAttribute('style') ?? '').matchAll(/blob:[^"')]+/g)].map(([url]) => url)),
+    )
+    expect(shown.length).toBeGreaterThan(0)
+    await backToLibrary(page)
+    // Bildene ødelegges bak hurtiglagerets rygg: adressene finnes, men kan ikke leses.
+    await page.evaluate((urls) => urls.forEach((url) => URL.revokeObjectURL(url)), shown)
+    let downloads = 0
+    page.on('download', () => void (downloads += 1))
+    await choosePresentationAction(page, 'export-presentation-pdf')
+    await expect(toast(page, 'Et bilde kunne ikke tegnes. PDF-en ble ikke eksportert.')).toBeVisible()
+    await expect(page.getByTestId('pdf-export-status')).toHaveCount(0)
+    expect(downloads).toBe(0)
   })
 
   test.describe('på en telefon', () => {

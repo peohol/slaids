@@ -12,7 +12,6 @@ import {
   meshRasterCacheStats,
   meshRasterSize,
   softwareRasterBackend,
-  sweepMeshImages,
   tallyMeshImages,
   type MeshRasterBackend,
 } from './meshRaster'
@@ -134,10 +133,13 @@ describe('meshImageUrl', () => {
     expect(meshImageUrl(fills[3])).toBe(urls[3])
     expect(created).toHaveLength(60)
 
-    // Når ingenting vises lenger, frigis de som er lagt til side.
+    // Så lenge noe som er lagt til side vises, planlegges en ny opprydding;
+    // når ingenting vises lenger, frigir den resten – uten flere oppslag.
+    expect(tasks).toHaveLength(1)
     shown.clear()
-    sweepMeshImages()
+    tasks.splice(0).forEach((task) => task())
     expect(meshRasterCacheStats().retired).toBe(0)
+    expect(tasks).toHaveLength(0)
     expect(new Set(revoked).size).toBe(revoked.length)
     // En ny innstilling gir tilbake alt.
     configureMeshRaster({ url: 'data' })

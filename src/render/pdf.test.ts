@@ -22,6 +22,7 @@ import { RenderBusyError, renderGate } from './gate'
 import { enableMeshFillsTrial } from '../domain/fill'
 import { builtInMeshGradients } from '../domain/gradientLibrary'
 import { MESH_RASTER_SIDE } from '../domain/meshRaster'
+import type { MeshFill } from '../domain/meshFill'
 import { slidePreviewRenderer } from './preview'
 import { PdfContentError, type PdfPrinter } from './rasterize'
 
@@ -232,7 +233,7 @@ describe('ressursbudsjettet for PDF', () => {
   it('teller hver variant av mesh-bildene: samme fyll heldekkende og i en bildetekst er to bilder', async () => {
     enableMeshFillsTrial()
     try {
-      const { reader, context, deck } = await deckWithImage(40, 30)
+      const { reader, reads, context, deck } = await deckWithImage(40, 30)
       await agentOperation(context, 'set_image_caption', {
         presentationId: deck.presentationId,
         slideId: deck.slideId,
@@ -255,14 +256,14 @@ describe('ressursbudsjettet for PDF', () => {
       const variant = MESH_RASTER_SIDE * MESH_RASTER_SIDE
       const exact = 40 * 30 + 2 * variant
 
-      // Én over: den tidlige kontrollen (ett bilde per definisjon) slipper den
-      // gjennom, men det nøyaktige tallet avviser den før nettleseren får den.
+      // Én over: avvist før nettleseren får den, og før filene leses.
       const tooLarge = render({ imagePixels: exact - 1 })
       expect(await tooLarge.render({ presentation, assets: reader })).toMatchObject({
         ok: false,
         error: { code: 'PDF_TOO_LARGE' },
       })
       expect(tooLarge.print).not.toHaveBeenCalled()
+      expect(reads).toEqual([])
 
       const fine = render({ imagePixels: exact })
       expect(await fine.render({ presentation, assets: reader })).toMatchObject({ ok: true })
@@ -270,6 +271,31 @@ describe('ressursbudsjettet for PDF', () => {
       // Nettleseren får hele grensen og teller bakgrunnsbildene selv.
       expect(request.maxImagePixels).toBe(exact)
       expect(new Set(request.html.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g)).size).toBe(2)
+    } finally {
+      enableMeshFillsTrial(false)
+    }
+  })
+
+  it('regner to fyll som gir det samme bildet, som ett, allerede i den tidlige kontrollen', async () => {
+    enableMeshFillsTrial()
+    try {
+      const { presentation: stored, reader } = await deckWithImage(40, 30)
+      const own = builtInMeshGradients()[1].gradient as MeshFill
+      // Objektets proporsjoner og kvadratisk: to definisjoner, ett kvadratisk bilde.
+      const square = { ...own, aspectRatio: 1 }
+      const [front, ...rest] = stored.slides
+      const presentation = {
+        ...stored,
+        slides: [{ ...front, backgroundColor: own }, { ...front, id: `${front.id}-2`, backgroundColor: square }, ...rest],
+      } as Presentation
+      const exact = 40 * 30 + MESH_RASTER_SIDE * MESH_RASTER_SIDE
+      const fine = render({ imagePixels: exact })
+      expect(await fine.render({ presentation, assets: reader })).toMatchObject({ ok: true })
+      const request = vi.mocked(fine.print).mock.calls[0][0]
+      expect(new Set(request.html.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g)).size).toBe(1)
+      const tooLarge = render({ imagePixels: exact - 1 })
+      expect(await tooLarge.render({ presentation, assets: reader })).toMatchObject({ ok: false, error: { code: 'PDF_TOO_LARGE' } })
+      expect(tooLarge.print).not.toHaveBeenCalled()
     } finally {
       enableMeshFillsTrial(false)
     }
