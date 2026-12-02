@@ -12,6 +12,7 @@
  * kommer derfor med i PDF-en uten at denne filen endres.
  */
 
+import { meshFillPixels } from '../domain/meshRaster'
 import {
   SERVER_PDF_LIMITS,
   deckPdfLoad,
@@ -58,7 +59,12 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       const pages = deckPages(presentation, { citationStyle: request.citationStyle })
       const assetIds = deckAssetIdsFor(pages, presentation.theme)
       const load = deckPdfLoad(presentation.assets ?? [], assetIds)
-      const declared = exceededLimit({ pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels }, limits)
+      // Mesh-gradientenes stillbilder er bilder nettleseren også må dekode (§ 14.2).
+      const meshPixels = meshFillPixels(presentation)
+      const declared = exceededLimit(
+        { pages: pages.length, assetBytes: load.assetBytes, imagePixels: load.imagePixels + meshPixels },
+        limits,
+      )
       if (declared) return failure('PDF_TOO_LARGE', declared)
 
       // Herfra er arbeidet tungt: plassen tas før første fil hentes.
@@ -66,7 +72,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       leave = await options.gate?.enter('pdf')
       const assets = await loadDeckAssetFiles(pages, presentation.theme, request.assets, {
         maxBytes: limits.assetBytes,
-        maxPixels: limits.imagePixels,
+        maxPixels: limits.imagePixels - meshPixels,
         signal: request.signal,
       })
       if (assets.warnings.length > 0) {
@@ -102,7 +108,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         height: document.height,
         fontFamilies: document.fontFamilies,
         files: served,
-        maxImagePixels: limits.imagePixels,
+        maxImagePixels: limits.imagePixels - meshPixels,
         signal: request.signal,
       })
       const localFonts = previewLocalFonts(presentation.theme)

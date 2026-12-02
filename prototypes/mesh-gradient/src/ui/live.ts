@@ -4,7 +4,7 @@
  * fullskjerm). Bevisst utenfor React-tilstanden: det endrer seg i hvert bilde.
  */
 
-import type { MeshFrame } from '../engine'
+import type { MeshFrame } from '../../../../src/domain/mesh'
 
 export const live: {
   frame: MeshFrame | null

@@ -9,9 +9,14 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { fillCss, isGradientFill, sameFill, type Fill } from '../../../domain/fill'
+import { fillCss, isGradientFill, isStopGradient, meshFillsEnabled, sameFill, type Fill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
-import { BUILT_IN_GRADIENTS, startingGradient, type LibraryGradient } from '../../../domain/gradientLibrary'
+import {
+  BUILT_IN_GRADIENTS,
+  builtInMeshGradients,
+  startingGradient,
+  type LibraryGradient,
+} from '../../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../../state/gradientLibrary'
 import { ColorSwatchGrid } from '../ColorPicker'
 import { Icon } from '../Icon'
@@ -176,9 +181,12 @@ function FillModes({
             {own !== null && isGradientFill(own) ? (
               <>
                 <span className="fill-picker__chip" style={{ background: fillCss(own) }} />
-                <button type="button" className="btn btn--sm" onClick={openEditor} data-testid="fill-gradient-edit">
-                  <Icon name="edit" /> Rediger …
-                </button>
+                {/* Mesh-gradientene får sin egen editor i neste etappe (§ 14.2). */}
+                {isStopGradient(own) && (
+                  <button type="button" className="btn btn--sm" onClick={openEditor} data-testid="fill-gradient-edit">
+                    <Icon name="edit" /> Rediger …
+                  </button>
+                )}
               </>
             ) : (
               <button type="button" className="btn btn--sm" onClick={startNew} data-testid="fill-gradient-new">
@@ -189,6 +197,17 @@ function FillModes({
           <ContrastNote fill={own !== null && isGradientFill(own) ? own : null} text={contrastWarning} />
           <h4 className="fill-picker__heading">Innebygde</h4>
           <GradientSwatches entries={BUILT_IN_GRADIENTS} value={own} label="Innebygde gradienter" onSelect={choose} />
+          {meshFillsEnabled() && (
+            <>
+              <h4 className="fill-picker__heading">Mesh</h4>
+              <GradientSwatches
+                entries={builtInMeshGradients()}
+                value={own}
+                label="Innebygde mesh-gradienter"
+                onSelect={choose}
+              />
+            </>
+          )}
           <div className="fill-picker__heading-row">
             <h4 className="fill-picker__heading">Mine</h4>
             {saved.length > 0 && (
@@ -217,7 +236,7 @@ function FillModes({
         få det.
       */}
       <div className="fill-picker__dialogs" onMouseDown={(event) => event.stopPropagation()}>
-        {editing && own !== null && isGradientFill(own) && (
+        {editing && isStopGradient(own) && (
           <GradientDialog
             open
             onOpenChange={setEditing}

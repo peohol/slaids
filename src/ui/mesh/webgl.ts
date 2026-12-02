@@ -8,11 +8,11 @@
  * glatt uansett hvor fint nettet er delt opp, og ingen trekantkanter synes.
  */
 
-import { LMS_TO_TARGET, type Mat3, type TargetGamut } from '../engine/color'
-import type { MeshFrame } from '../engine/animation'
-import { RENDER_SEGMENTS, tessellate, type Tessellation } from '../engine/geometry'
-import { buildColorGrid } from '../engine/shading'
-import type { ImageRegion } from '../engine/software'
+import { LMS_TO_TARGET, type Mat3, type TargetGamut } from '../../domain/mesh/color'
+import type { MeshFrame } from '../../domain/mesh/animation'
+import { RENDER_SEGMENTS, tessellate, type Tessellation } from '../../domain/mesh/geometry'
+import { buildColorGrid } from '../../domain/mesh/shading'
+import type { ImageRegion } from '../../domain/mesh/software'
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders'
 
 export interface WebGLRendererOptions {
@@ -188,6 +188,22 @@ export class WebGLMeshRenderer {
     gl.bindVertexArray(this.vao)
     gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(null)
+  }
+
+  /**
+   * Bildet som RGBA-piksler, radvis ovenfra (WebGL leser nedenfra). Kalles
+   * rett etter `render`, før nettleseren rekker å vise eller tømme bildet.
+   */
+  readPixels(): Uint8Array {
+    const gl = this.gl
+    const width = gl.drawingBufferWidth
+    const height = gl.drawingBufferHeight
+    const bottomUp = new Uint8Array(width * height * 4)
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bottomUp)
+    const rows = new Uint8Array(bottomUp.length)
+    const stride = width * 4
+    for (let y = 0; y < height; y++) rows.set(bottomUp.subarray((height - 1 - y) * stride, (height - y) * stride), y * stride)
+    return rows
   }
 
   /**

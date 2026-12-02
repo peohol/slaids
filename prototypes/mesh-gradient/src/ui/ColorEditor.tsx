@@ -16,7 +16,7 @@ import {
   oklchToHex,
   type Oklch,
   type TargetGamut,
-} from '../engine'
+} from '../../../../src/domain/mesh'
 import { Slider } from './controls'
 
 const steps = (n: number, at: (t: number) => Oklch) =>

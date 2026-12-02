@@ -1,5 +1,6 @@
 /**
- * Fyll: en heldekkende farge eller en gradient (IMPLEMENTATION_PLAN.md § 14.1).
+ * Fyll: en heldekkende farge eller en gradient (IMPLEMENTATION_PLAN.md § 14.1,
+ * mesh-gradienter i § 14.2).
  *
  * Et fyll er det et brukerdefinert farge- eller bakgrunnsfelt i en presentasjon
  * kan inneholde. En hex-streng er det den alltid har vært, så hvert dokument
@@ -32,16 +33,75 @@ import {
   type GradientTextChoice,
   type Rgb,
 } from './gradient'
+import {
+  isValidMeshFill,
+  meshAverageColor,
+  meshTextChoice,
+  normalizeMeshFill,
+  type MeshFill,
+} from './meshFill'
+import { meshImageUrl } from './meshRaster'
 
-export type Fill = string | Gradient
+/**
+ * Et fyll: en hex-farge, en lineær eller radiær gradient (`Gradient`, § 14.1)
+ * eller en mesh-gradient (`MeshFill`, § 14.2).
+ */
+export type Fill = string | Gradient | MeshFill
 
-export function isGradientFill(fill: Fill): fill is Gradient {
+/** En gradient av hvilken som helst type – alt et fyll kan være utenom en farge. */
+export type GradientFill = Gradient | MeshFill
+
+/**
+ * Sperren for mesh-gradienter. Så lenge den står av, slipper ingen
+ * mesh-gradient inn – verken i lagrede dokumenter, temamaler, utklipp,
+ * importer, kommandoene eller agent-API-et (`normalizeFill`, `parseFill` og
+ * skjemaet spør her) –, så ingen kan lagres i produksjon før alle etappene er
+ * ferdige (§ 14.2, «Innføring»). Når den slås på, økes skjemaversjonen.
+ */
+const MESH_FILLS_RELEASED = false
+
+let meshTrial = false
+
+/**
+ * Om mesh-gradienter godtas nå. Før de er sluppet er svaret ja bare i en prøve
+ * i én nettleserfane med lokal lagring (`enableMeshFillsTrial`), så de kan
+ * prøves helt ut uten å nå en konto, en server eller en annen fane.
+ */
+export function meshFillsEnabled(): boolean {
+  return MESH_FILLS_RELEASED || meshTrial
+}
+
+/**
+ * Slå på mesh-gradienter i denne fanen før de er sluppet. Bare for lokal
+ * lagring (`state/meshTrial.ts`) og testene: appen kaller den ikke når den
+ * lagrer i Supabase, og serveren aldri.
+ */
+export function enableMeshFillsTrial(enabled = true): void {
+  meshTrial = enabled
+}
+
+/** Om fyllet er en gradient av noen type (ikke en farge). */
+export function isGradientFill(fill: Fill): fill is GradientFill {
   return typeof fill !== 'string'
 }
 
-/** Om en ukjent verdi er en gyldig, normalisert gradient. Kaster aldri. */
-export function isGradient(value: unknown): value is Gradient {
+/** Om fyllet er en lineær eller radiær gradient – en med fargestopp. */
+export function isStopGradient(fill: Fill | null): fill is Gradient {
+  return typeof fill === 'object' && fill !== null && fill.type !== 'mesh'
+}
+
+/** Om fyllet er en mesh-gradient. */
+export function isMeshFill(fill: Fill | null): fill is MeshFill {
+  return typeof fill === 'object' && fill !== null && fill.type === 'mesh'
+}
+
+/**
+ * Om en ukjent verdi er en gyldig, normalisert gradient av noen type. En
+ * mesh-gradient bare når de er slått på (`meshFillsEnabled`). Kaster aldri.
+ */
+export function isGradient(value: unknown): value is GradientFill {
   if (typeof value !== 'object' || value === null) return false
+  if ((value as { type?: unknown }).type === 'mesh') return meshFillsEnabled() && isValidMeshFill(value)
   const candidate = value as Partial<Gradient>
   if (!Array.isArray(candidate.stops) || !Array.isArray(candidate.midpoints)) return false
   if (!candidate.stops.every((stop) => typeof stop === 'object' && stop !== null)) return false
@@ -61,6 +121,9 @@ export function parseFill(value: unknown): Fill | null {
   return isGradient(value) ? value : null
 }
 
+/** Meldingen når en mesh-gradient avvises fordi de ikke er slått på ennå. */
+export const MESH_NOT_YET = 'Mesh-gradienter kan ikke brukes ennå.'
+
 /**
  * Et fyll fra et menneske eller en agent, i sin ene normaliserte form: en
  * hex-farge med små bokstaver og seks sifre, eller en normalisert gradient.
@@ -75,6 +138,11 @@ export function normalizeFill(input: unknown, invalidColor = 'Ugyldig fargeverdi
     return hex ? ok(hex) : err('INVALID_ARGUMENT', invalidColor)
   }
   if (typeof input !== 'object' || input === null) return err('INVALID_ARGUMENT', invalidColor)
+  if ((input as { type?: unknown }).type === 'mesh') {
+    if (!meshFillsEnabled()) return err('INVALID_ARGUMENT', MESH_NOT_YET)
+    const mesh = normalizeMeshFill(input)
+    return mesh.ok ? ok(mesh.value) : err('INVALID_ARGUMENT', mesh.message)
+  }
   const gradient = normalizeGradient(input)
   return gradient.ok ? ok(gradient.value) : err('INVALID_ARGUMENT', gradient.message)
 }
@@ -131,12 +199,12 @@ function sameJson(a: unknown, b: unknown): boolean {
  * Tekst på et fyll
  * ------------------------------------------------------------------ */
 
-const choices = new WeakMap<Gradient, GradientTextChoice>()
+const choices = new WeakMap<GradientFill, GradientTextChoice>()
 
-function cachedChoice(gradient: Gradient): GradientTextChoice {
+function cachedChoice(gradient: GradientFill): GradientTextChoice {
   let choice = choices.get(gradient)
   if (!choice) {
-    choice = gradientTextChoice(gradient)
+    choice = gradient.type === 'mesh' ? meshTextChoice(gradient) : gradientTextChoice(gradient)
     choices.set(gradient, choice)
   }
   return choice
@@ -190,7 +258,8 @@ export function fillDividerColor(fill: Fill): string {
  * gradienten – se `gradientAverageColor`.
  */
 export function fillBaseColor(fill: Fill): string {
-  return isGradientFill(fill) ? gradientAverageColor(fill) : fill
+  if (!isGradientFill(fill)) return fill
+  return fill.type === 'mesh' ? meshAverageColor(fill) : gradientAverageColor(fill)
 }
 
 /* ------------------------------------------------------------------ *
@@ -440,8 +509,26 @@ function svgGradient(gradient: Gradient, aspectRatio: number, opacity: number): 
  */
 export function fillCss(fill: Fill, options: FillCssOptions = {}): string {
   const opacity = options.opacity ?? 1
-  if (!isGradientFill(fill)) {
-    return opacity >= 1 ? fill : `color-mix(in srgb, ${fill} ${Math.round(opacity * 100)}%, transparent)`
-  }
+  if (!isGradientFill(fill)) return solidCss(fill, opacity)
+  if (fill.type === 'mesh') return meshCss(fill, opacity)
   return fill.aspectRatio === null ? cssGradient(fill, opacity) : svgGradient(fill, fill.aspectRatio, opacity)
+}
+
+function solidCss(color: string, opacity: number): string {
+  return opacity >= 1 ? color : `color-mix(in srgb, ${color} ${Math.round(opacity * 100)}%, transparent)`
+}
+
+/**
+ * En mesh-gradient: stillbildet (§ 14.2) som bakgrunnsbilde. Med objektets
+ * proporsjoner strekkes det kvadratiske bildet til objektet – posisjonene i
+ * definisjonen er normaliserte, så det er nøyaktig gradientflaten –, med egne
+ * proporsjoner dekker det objektet (`cover`), sentrert, og overskuddet
+ * beskjæres, som for de andre gradientene. Lar bildet seg ikke tegne, tegnes
+ * fyllets representative farge, så sliden aldri står tom.
+ */
+function meshCss(fill: MeshFill, opacity: number): string {
+  const url = meshImageUrl(fill, opacity)
+  if (!url) return solidCss(fillBaseColor(fill), opacity)
+  const size = fill.aspectRatio === null ? '100% 100%' : 'cover'
+  return `url("${url}") 50% 50% / ${size} no-repeat`
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { animatedFrame, clockAt, MAX_NAME_LENGTH, overrideKey, parseDocument, serializeDocument } from '../engine'
+import { animatedFrame, clockAt, MAX_NAME_LENGTH, overrideKey, parseDocument, serializeDocument } from '../../../../src/domain/mesh'
 import { useStore } from './store'
 
 const initial = useStore.getState()

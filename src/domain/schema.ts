@@ -33,6 +33,8 @@ import { interactiveBudgetRefusal, storedInteractiveRefusal } from './interactiv
 import { videoMediaRefusal } from './video'
 import type { ImageDepositStatus } from './imageDeposit'
 import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradient'
+import { MESH_NOT_YET, meshFillsEnabled, type Fill } from './fill'
+import { meshFillRefusal, type MeshFill } from './meshFill'
 import type { LayoutNode, Presentation, RichNode } from './types'
 
 export const CURRENT_SCHEMA_VERSION = 23
@@ -66,8 +68,29 @@ export const gradientSchema = z
     if (refusal) context.addIssue({ code: 'custom', message: refusal })
   })
 
-/** Et fyll: en hex-farge eller en gradient. */
-export const fillSchema = z.union([hexColor, gradientSchema])
+/**
+ * En mesh-gradient (§ 14.2). Hele kontrollen – formen, grensene, den ene
+ * skrivemåten og geometrien – er `meshFillRefusal`, den samme som
+ * normaliseringen for mennesker, biblioteket og agentene følger. Ukjente felt
+ * slipper ikke gjennom: de er ikke en del av den lagrede formen.
+ */
+export const meshFillSchema = z
+  .looseObject({ type: z.literal('mesh') })
+  .superRefine((fill, context) => {
+    const refusal = meshFillRefusal(fill)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal })
+  }) as unknown as z.ZodType<MeshFill>
+
+const MESH_NOT_YET_ISSUE = { message: MESH_NOT_YET }
+
+/** En mesh-gradient slipper bare gjennom når de er slått på (`meshFillsEnabled`). Spurt ved hver lesing. */
+const meshAllowed = (value: unknown) =>
+  typeof value !== 'object' || value === null || (value as { type?: unknown }).type !== 'mesh' || meshFillsEnabled()
+
+/** Et fyll: en hex-farge, en gradient eller – når de er slått på – en mesh-gradient. */
+export const fillSchema: z.ZodType<Fill> = z
+  .union([hexColor, gradientSchema, meshFillSchema])
+  .refine(meshAllowed, MESH_NOT_YET_ISSUE)
 
 const axisSchema = z.union([z.literal('x'), z.literal('y')])
 
@@ -80,7 +103,7 @@ const richMarkSchema = z.object({
  * Fargen en overskrift (en pille) har valgt: ingen, en farge eller en
  * gradient. Attributtene er ellers løse, så en gradient der må være gyldig.
  */
-const headingColorSchema = z.union([z.null(), z.string(), gradientSchema])
+const headingColorSchema = z.union([z.null(), z.string(), gradientSchema, meshFillSchema]).refine(meshAllowed, MESH_NOT_YET_ISSUE)
 
 export const richNodeSchema: z.ZodType<RichNode> = z.lazy(() =>
   z

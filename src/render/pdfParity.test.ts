@@ -58,6 +58,11 @@ import { loadPreviewAssets } from './assets'
 import { googleFontLoader, previewFontFamilies } from './fonts'
 import type { CitationStyle } from '../domain/references'
 import { normalizeGradient, type Gradient } from '../domain/gradient'
+import { enableMeshFillsTrial } from '../domain/fill'
+import { builtInMeshGradients } from '../domain/gradientLibrary'
+import { listPresets } from '../domain/mesh/presets'
+import { randomlyEditedMesh } from '../domain/mesh/testUtils'
+import { normalizeMeshFill, type MeshFill } from '../domain/meshFill'
 
 afterEach(closeTestDatabases)
 
@@ -135,6 +140,30 @@ describe('PDF-eksporten', () => {
       if (report.diffs) {
         const failing = report.diffs.filter((diff) => diff.beyondOnePixel > 0)
         expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
+      }
+    },
+    TIMEOUT_MS,
+  )
+
+  it(
+    'tegner mesh-gradienter som bilder bak teksten, likt i PDF-en og presentasjonen (§ 14.2)',
+    async () => {
+      enableMeshFillsTrial()
+      try {
+        const context = testAgentContext()
+        const presentation = withMeshes(await buildSampleDeck(context))
+        const report = await checkDeck('mesh', presentation, context.repository, 'author-year')
+        // Fyllet er et bilde, men teksten er fortsatt tekst og resten vektorer.
+        expect(report.structure.pageCount).toBe(report.pages.length)
+        expect(report.structure.textObjects).toBeGreaterThan(report.pages.length)
+        expect(report.structure.pathPaints).toBeGreaterThan(report.pages.length)
+        if (report.text) expect(report.text).toContain('Søkbar tekst i PDF-en')
+        if (report.diffs) {
+          const failing = report.diffs.filter((diff) => diff.beyondOnePixel > 0)
+          expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
+        }
+      } finally {
+        enableMeshFillsTrial(false)
       }
     },
     TIMEOUT_MS,
@@ -509,6 +538,44 @@ function withGradients(presentation: Presentation): Presentation {
   const header = gradientOf({ type: 'linear', angle: 90, aspectRatio: 0.5, stops: [{ color: '#14532d' }, { color: '#166534' }] })
   const caption = gradientOf({ type: 'radial', stops: [{ color: '#1d4ed8' }, { color: '#312e81' }] })
   const heading = gradientOf({ type: 'linear', angle: 0, stops: [{ color: '#581c87' }, { color: '#3b0764' }] })
+  let sections = 0
+  let headers = 0
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (typeof value !== 'object' || value === null) return value
+    const node = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, walk(inner)])) as Record<string, unknown>
+    if (node.kind === 'section') {
+      node.backgroundColor = backgrounds[sections++ % backgrounds.length]
+      node.accentColor = accent
+    }
+    if (node.kind === 'untitled-card') node.backgroundColor = card
+    if ((node.kind === 'titled-card' || node.kind === 'titled-image-card') && headers++ % 2 === 0) node.headerColor = header
+    if (node.caption && typeof node.caption === 'object') node.caption = { ...(node.caption as object), color: caption }
+    if (node.type === 'heading' && headers % 2 === 0) node.attrs = { ...(node.attrs as object), color: heading }
+    return node
+  }
+  return walk(presentation) as Presentation
+}
+
+/**
+ * Testdekket med mesh-gradienter i hvert fyllfelt: alle tre proporsjonsvalg,
+ * statiske og animerte (som stillbilde), jevne og dratte rutenett, myk og
+ * lineær blanding, og gjennomsiktighet i bildetekstene.
+ */
+function withMeshes(presentation: Presentation): Presentation {
+  const presets = builtInMeshGradients().map((entry) => entry.gradient as MeshFill)
+  const mesh = (input: unknown) => {
+    const result = normalizeMeshFill(input)
+    if (!result.ok) throw new Error(result.message)
+    return result.value
+  }
+  const animated = listPresets().find((entry) => entry.id === 'aurora')!.document
+  const backgrounds = [presets[3], mesh({ ...presets[1], aspectRatio: 1 })]
+  const accent = mesh({ type: 'mesh', mesh: animated.mesh, animation: animated.animation, aspectRatio: 5 })
+  const card = mesh({ ...presets[0], aspectRatio: 3 })
+  const header = mesh({ ...presets[5], mesh: { ...presets[5].mesh, interpolation: 'linear' } })
+  const caption = presets[4]
+  const heading = mesh({ type: 'mesh', mesh: randomlyEditedMesh(4, 4, 9), aspectRatio: 0.5 })
   let sections = 0
   let headers = 0
   const walk = (value: unknown): unknown => {

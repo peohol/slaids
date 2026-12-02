@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createDocument, defaultAnimation, defaultStaticDocument, MAX_NAME_LENGTH } from '../engine'
+import { createDocument, defaultAnimation, defaultStaticDocument, MAX_NAME_LENGTH } from '../../../../src/domain/mesh'
 import { listSaved, loadSaved, saveGradient } from './storage'
 
 describe('lagring i nettleseren', () => {

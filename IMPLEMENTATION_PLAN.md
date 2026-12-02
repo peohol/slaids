@@ -3045,7 +3045,7 @@ gradienter brukes nøkternt og med samme betydning som en farge.
 ## 14.2\. Mesh-gradienter
 
 Status 2.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
-mesh-gradienter) er under arbeid. Mesh-gradientene er **av i produksjon** til
+mesh-gradienter) er ferdig til gjennomgang og kan prøves lokalt med `?mesh`. Mesh-gradientene er **av i produksjon** til
 alle etappene er ferdige (se «Innføring»).
 
 En mesh-gradient er en **tredje gradienttype** ved siden av lineær og radiær

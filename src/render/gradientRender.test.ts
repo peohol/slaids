@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Gradientene slik nettleseren faktisk tegner dem (§ 14.1).
+ * Gradientene slik nettleseren faktisk tegner dem (§ 14.1, mesh i § 14.2).
  *
  * `fill.ts` gjør en gradientdefinisjon til CSS uten å kjenne objektets
  * størrelse – en ekte CSS-gradient for objektets egne proporsjoner, et SVG-bilde
@@ -23,6 +23,10 @@ import {
   type Gradient,
   type GradientInput,
 } from '../domain/gradient'
+import { builtInMeshGradients } from '../domain/gradientLibrary'
+import { renderSoftware } from '../domain/mesh/software'
+import { randomlyEditedMesh } from '../domain/mesh/testUtils'
+import { meshStillFrame, normalizeMeshFill, type MeshFill } from '../domain/meshFill'
 import { sharedBrowser } from './chromium'
 import { decodePng } from './png'
 
@@ -175,6 +179,116 @@ describe('gradientene i nettleseren', () => {
           // Overgangen er synlig over mange piksler, ikke en kant.
           expect(inside, g.type).toBeGreaterThan(15)
         }
+      } finally {
+        await page.close()
+      }
+    },
+    TIMEOUT_MS,
+  )
+})
+
+/* ------------------------------------------------------------------ *
+ * Mesh-gradienter (§ 14.2)
+ * ------------------------------------------------------------------ */
+
+/**
+ * En mesh-gradient tegnes som et ferdig stillbilde med `cover` eller strukket
+ * til objektet. Hver piksel skal ha fargen motorens egen tegning av flaten gir
+ * på det stedet: flaten tegnet direkte i full størrelse, lagt over objektet
+ * etter den samme regelen (sentrert, dekker, beskjæres). Avviket er
+ * oppskaleringen av et glatt bilde og ditheringen.
+ */
+const MESH_TOLERANCE = 8
+const MESH_MEAN_TOLERANCE = 1.5
+
+function meshOf(input: unknown): MeshFill {
+  const result = normalizeMeshFill(input)
+  if (!result.ok) throw new Error(result.message)
+  return result.value
+}
+
+describe('mesh-gradientene i nettleseren', () => {
+  it(
+    'har fargen motoren gir i hvert prøvepunkt, for alle proporsjoner og med gjennomsiktighet',
+    async () => {
+      const [pastell, , , aurora] = builtInMeshGradients().map((entry) => entry.gradient as MeshFill)
+      const edited = meshOf({ type: 'mesh', mesh: randomlyEditedMesh(5, 6, 4) })
+      const fills = [
+        pastell,
+        meshOf({ ...aurora, aspectRatio: 1 }),
+        meshOf({ ...edited, aspectRatio: 2.5 }),
+        meshOf({ ...edited, aspectRatio: 0.4 }),
+        meshOf({ ...aurora, mesh: { ...aurora.mesh, interpolation: 'linear' } }),
+      ]
+      opened ??= await browserProvider()
+      const page = await opened.newPage()
+      try {
+        await page.setViewport({ width: 700, height: 460, deviceScaleFactor: 1 })
+        let checked = 0
+        for (const fill of fills) {
+          for (const box of BOXES) {
+            for (const opacity of [1, 0.6]) {
+              await page.setContent(
+                `<body style="margin:0;background:#ffffff"><div style="width:${box.width}px;height:${box.height}px;background:${fillCss(fill, { opacity }).replace(/"/g, '&quot;')}"></div></body>`,
+              )
+              const shot = decodePng((await page.screenshot({ type: 'png', clip: { x: 0, y: 0, ...box } })) as Uint8Array)
+              const surface =
+                fill.aspectRatio === null
+                  ? { width: box.width, height: box.height }
+                  : {
+                      width: Math.max(box.width, box.height * fill.aspectRatio),
+                      height: Math.max(box.width, box.height * fill.aspectRatio) / fill.aspectRatio,
+                    }
+              const w = Math.round(surface.width)
+              const h = Math.round(surface.height)
+              const { pixels } = renderSoftware(meshStillFrame(fill), w, h)
+              const offset = { x: (w - box.width) / 2, y: (h - box.height) / 2 }
+              let total = 0
+              let count = 0
+              for (let ix = 0; ix < 9; ix++) {
+                for (let iy = 0; iy < 9; iy++) {
+                  const x = Math.floor(((ix + 0.5) / 9) * box.width)
+                  const y = Math.floor(((iy + 0.5) / 9) * box.height)
+                  const sx = Math.min(w - 1, Math.max(0, Math.floor(x + offset.x)))
+                  const sy = Math.min(h - 1, Math.max(0, Math.floor(y + offset.y)))
+                  const actual = shot.at(x, y)
+                  for (let c = 0; c < 3; c++) {
+                    // Over hvitt: fargen blandet med hvitt etter dekkevnen.
+                    const expected = pixels[(sy * w + sx) * 4 + c] * opacity + 255 * (1 - opacity)
+                    const label = JSON.stringify({ aspect: fill.aspectRatio, box, opacity, x, y, c, expected, actual: actual[c] })
+                    expect(Math.abs(actual[c] - expected), label).toBeLessThanOrEqual(MESH_TOLERANCE)
+                    total += Math.abs(actual[c] - expected)
+                    count++
+                  }
+                  checked++
+                }
+              }
+              expect(total / count).toBeLessThanOrEqual(MESH_MEAN_TOLERANCE)
+            }
+          }
+        }
+        expect(checked).toBe(fills.length * BOXES.length * 2 * 81)
+      } finally {
+        await page.close()
+      }
+    },
+    TIMEOUT_MS,
+  )
+
+  it(
+    'følger objektets avrundede hjørner',
+    async () => {
+      const fill = builtInMeshGradients()[3].gradient as MeshFill
+      opened ??= await browserProvider()
+      const page = await opened.newPage()
+      try {
+        await page.setViewport({ width: 300, height: 200, deviceScaleFactor: 1 })
+        await page.setContent(
+          `<body style="margin:0;background:#ffffff"><div style="width:300px;height:200px;border-radius:60px;background:${fillCss(fill).replace(/"/g, '&quot;')}"></div></body>`,
+        )
+        const shot = decodePng((await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: 300, height: 200 } })) as Uint8Array)
+        expect(shot.at(2, 2).slice(0, 3)).toEqual([255, 255, 255])
+        expect(shot.at(150, 100).slice(0, 3)).not.toEqual([255, 255, 255])
       } finally {
         await page.close()
       }

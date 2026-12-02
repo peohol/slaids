@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isOklchInGamut, oklchToHex, type Oklch } from '../engine'
+import { isOklchInGamut, oklchToHex, type Oklch } from '../../../../src/domain/mesh'
 import { ColorEditor } from './ColorEditor'
 
 let host: HTMLDivElement | null = null

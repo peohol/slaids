@@ -42,7 +42,7 @@ const nodeSchema = z.object({
 
 const gridSize = z.number().int().min(GRID_LIMITS.static.min).max(GRID_LIMITS.static.max)
 
-const meshSchema = z
+export const meshSchema = z
   .object({
     rows: gridSize,
     cols: gridSize,
@@ -53,7 +53,7 @@ const meshSchema = z
 
 const defaults = defaultAnimation()
 
-const animationSchema = z.object({
+export const animationSchema = z.object({
   seed: z.number().int().min(0).max(0xffffffff),
   motion: z.object({
     amplitudeX: unit.default(defaults.motion.amplitudeX),

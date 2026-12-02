@@ -21,7 +21,7 @@ import {
   type AnimationSettings,
   type NodeColorOverride,
   type OverrideField,
-} from '../engine'
+} from '../../../../src/domain/mesh'
 import { ColorEditor } from './ColorEditor'
 import { Section, Segmented, Slider, Stepper, Toggle, degrees, percent, speedText } from './controls'
 import { FilePanel } from './FilePanel'

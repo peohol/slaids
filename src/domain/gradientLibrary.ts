@@ -8,13 +8,21 @@
  */
 
 import { BLACK, WHITE, hexToRgb, isDarkColor } from './color'
-import type { Fill } from './fill'
+import { fillBaseColor, isStopGradient, meshFillsEnabled, normalizeFill, type Fill, type GradientFill } from './fill'
 import { mixRgb, normalizeGradient, rgbToHex, type Gradient, type GradientInput } from './gradient'
+import { frameAt, frameToMesh } from './mesh/animation'
+import { listPresets } from './mesh/presets'
+import { normalizeMeshFill } from './meshFill'
 
-/** En gradient i biblioteket. */
+/** En gradient i biblioteket: lineær, radiær eller mesh (§ 14.2). */
 export interface LibraryGradient {
   id: string
   name: string
+  gradient: GradientFill
+}
+
+/** En lineær eller radiær gradient i biblioteket. */
+export interface StopLibraryGradient extends LibraryGradient {
   gradient: Gradient
 }
 
@@ -26,7 +34,7 @@ export interface SavedGradient extends LibraryGradient {
 
 export const GRADIENT_NAME_MAX = 80
 
-function builtIn(id: string, name: string, input: GradientInput): LibraryGradient {
+function builtIn(id: string, name: string, input: GradientInput): StopLibraryGradient {
   const result = normalizeGradient(input)
   if (!result.ok) throw new Error(`Den innebygde gradienten «${name}» er ugyldig: ${result.message}`)
   return { id: `builtin:${id}`, name, gradient: result.value }
@@ -36,7 +44,7 @@ function builtIn(id: string, name: string, input: GradientInput): LibraryGradien
  * De innebygde: nøkterne, med god kontrast mot enten svart eller hvit tekst
  * over hele flaten, så de passer i faglige presentasjoner.
  */
-export const BUILT_IN_GRADIENTS: readonly LibraryGradient[] = [
+export const BUILT_IN_GRADIENTS: readonly StopLibraryGradient[] = [
   builtIn('hav', 'Hav', {
     type: 'linear',
     angle: 160,
@@ -84,6 +92,59 @@ export const BUILT_IN_GRADIENTS: readonly LibraryGradient[] = [
   }),
 ]
 
+/**
+ * De innebygde mesh-gradientene (§ 14.2): prototypens forhåndsinnstillinger som
+ * statiske gradienter, med formen de har i animasjonens første bilde – så de
+ * viser hva en mesh kan, og ikke bare et jevnt rutenett. Navnene sier hva de
+ * er, ikke hvordan de beveger seg.
+ */
+const MESH_PRESETS: readonly { preset: string; id: string; name: string }[] = [
+  { preset: 'nesten-statisk', id: 'pastell', name: 'Pastell' },
+  { preset: 'rolig-flyt', id: 'hav-og-himmel', name: 'Hav og himmel' },
+  { preset: 'organisk', id: 'mose', name: 'Mose' },
+  { preset: 'aurora', id: 'aurora', name: 'Aurora' },
+  { preset: 'monokrom', id: 'blaatt', name: 'Blått' },
+  { preset: 'kun-geometri', id: 'solnedgang', name: 'Solnedgang' },
+]
+
+let meshBuiltIns: readonly LibraryGradient[] | null = null
+
+/** De innebygde mesh-gradientene, laget første gang de trengs. */
+export function builtInMeshGradients(): readonly LibraryGradient[] {
+  meshBuiltIns ??= MESH_PRESETS.map(({ preset, id, name }) => {
+    const document = listPresets().find((entry) => entry.id === preset)?.document
+    if (!document) throw new Error(`Forhåndsinnstillingen «${preset}» finnes ikke.`)
+    const result = normalizeMeshFill({
+      type: 'mesh',
+      mesh: frameToMesh(frameAt(document, 0), document.mesh),
+      animation: null,
+      aspectRatio: null,
+    })
+    if (!result.ok) throw new Error(`Den innebygde mesh-gradienten «${name}» er ugyldig: ${result.message}`)
+    return { id: `builtin:mesh-${id}`, name, gradient: result.value }
+  })
+  return meshBuiltIns
+}
+
+/** Alle innebygde gradientene som kan brukes nå: mesh-gradientene bare når de er slått på. */
+export function builtInGradients(): readonly LibraryGradient[] {
+  return meshFillsEnabled() ? [...BUILT_IN_GRADIENTS, ...builtInMeshGradients()] : BUILT_IN_GRADIENTS
+}
+
+/**
+ * En gradient for biblioteket i sin ene form, med de samme reglene som et fyll
+ * (`normalizeFill`): lineær, radiær, eller mesh når de er slått på. En farge er
+ * ikke en gradient.
+ */
+export function normalizeLibraryFill(value: unknown): { ok: true; value: GradientFill } | { ok: false; message: string } {
+  if (typeof value !== 'object' || value === null) return { ok: false, message: 'En gradient må være et objekt.' }
+  const result = normalizeFill(value)
+  if (!result.ok) return { ok: false, message: result.error.message }
+  return typeof result.value === 'string'
+    ? { ok: false, message: 'En gradient må være et objekt.' }
+    : { ok: true, value: result.value }
+}
+
 /** Et navn slik det lagres, eller `null` når det er tomt eller for langt. */
 export function normalizeGradientName(name: unknown): string | null {
   if (typeof name !== 'string') return null
@@ -104,7 +165,7 @@ export function parseSavedGradient(raw: {
   updatedAt: unknown
 }): SavedGradient | null {
   const name = normalizeGradientName(raw.name)
-  const gradient = normalizeGradient(raw.gradient)
+  const gradient = normalizeLibraryFill(raw.gradient)
   if (typeof raw.id !== 'string' || raw.id.length === 0 || !name || !gradient.ok) return null
   if (typeof raw.createdAt !== 'string' || typeof raw.updatedAt !== 'string') return null
   return { id: raw.id, name, gradient: gradient.value, createdAt: raw.createdAt, updatedAt: raw.updatedAt }
@@ -113,7 +174,7 @@ export function parseSavedGradient(raw: {
 /** En gradient som skal lagres, i sin ene form – eller `null` når navnet eller definisjonen ikke holder. */
 export function validateLibraryGradient(input: LibraryGradient): LibraryGradient | null {
   const name = normalizeGradientName(input.name)
-  const gradient = normalizeGradient(input.gradient)
+  const gradient = normalizeLibraryFill(input.gradient)
   if (typeof input.id !== 'string' || input.id.length === 0 || !name || !gradient.ok) return null
   return { id: input.id, name, gradient: gradient.value }
 }
@@ -121,7 +182,7 @@ export function validateLibraryGradient(input: LibraryGradient): LibraryGradient
 /** En endring av en egen gradient: bare feltene som er med, endres. */
 export interface GradientChange {
   name?: string
-  gradient?: Gradient
+  gradient?: GradientFill
 }
 
 /**
@@ -136,7 +197,7 @@ export function validateGradientChange(change: GradientChange): GradientChange |
     out.name = name
   }
   if (change.gradient !== undefined) {
-    const gradient = normalizeGradient(change.gradient)
+    const gradient = normalizeLibraryFill(change.gradient)
     if (!gradient.ok) return null
     out.gradient = gradient.value
   }
@@ -147,15 +208,17 @@ export function validateGradientChange(change: GradientChange): GradientChange |
 const STARTING_SHADE = 0.35
 
 /**
- * Gradienten «Ny gradient» begynner med: en kopi når fyllet alt er en
+ * Gradienten «Ny gradient» begynner med: en kopi når fyllet alt er en lineær eller radiær
  * gradient, ellers fargen ovenfra, og nedover den samme fargen et hakk mørkere
  * (på en mørk farge) eller lysere (på en lys): bort fra tekstfargen, så
  * teksten beholder sin farge og kontrasten bare blir bedre.
  */
 export function startingGradient(fill: Fill): Gradient {
-  if (typeof fill !== 'string') return fill
-  const from = hexToRgb(fill) ?? hexToRgb(BLACK)!
-  const toward = hexToRgb(isDarkColor(fill) ? BLACK : WHITE)!
+  if (isStopGradient(fill)) return fill
+  // En mesh-gradient har ingen fargestopp: den nye begynner fra snittfargen.
+  const color = fillBaseColor(fill)
+  const from = hexToRgb(color) ?? hexToRgb(BLACK)!
+  const toward = hexToRgb(isDarkColor(color) ? BLACK : WHITE)!
   const result = normalizeGradient({
     type: 'linear',
     stops: [{ color: rgbToHex(from) }, { color: rgbToHex(mixRgb(from, toward, STARTING_SHADE)) }],
