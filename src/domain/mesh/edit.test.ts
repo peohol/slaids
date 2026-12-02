@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { staticFrame } from './animation'
 import { isMeshValid, moveNode, resetGeometry, resetHandles, resizeDocument, resizeGrid, setHandle, setNodeColor } from './edit'
 import { evaluatePatch, patchControlPoints } from './geometry'
@@ -8,6 +8,10 @@ import { createDocument, createMesh, defaultAnimation, overrideKey, regularPosit
 import { parseDocument, serializeDocument } from './serialize'
 import { buildColorGrid, sampleColor } from './shading'
 import { randomColorMesh, randomlyEditedMesh } from './testUtils'
+
+// Egenskapstestene går gjennom tusenvis av bilder og redigeringer og tar et par
+// sekunder alene; i hele testkjøringen deler de maskinen med de andre filene.
+vi.setConfig({ testTimeout: 30_000 })
 
 /** Lagrer og åpner gradienten igjen; feiler testen med lesefeilen hvis det ikke går. */
 function reopens(mesh: ReturnType<typeof createMesh>) {

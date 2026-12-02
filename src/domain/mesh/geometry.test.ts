@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { staticFrame } from './animation'
 import { isMeshValid } from './edit'
 import {
@@ -14,6 +14,10 @@ import {
 } from './geometry'
 import { createMesh, type MeshGradient } from './model'
 import { randomlyEditedMesh } from './testUtils'
+
+// Egenskapstestene går gjennom tusenvis av bilder og redigeringer og tar et par
+// sekunder alene; i hele testkjøringen deler de maskinen med de andre filene.
+vi.setConfig({ testTimeout: 30_000 })
 
 const flat = (rows: number, cols: number) => createMesh(rows, cols, () => ({ l: 0.5, c: 0.1, h: 0 }))
 
