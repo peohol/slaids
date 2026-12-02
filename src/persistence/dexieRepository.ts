@@ -16,6 +16,14 @@ import { migratePresentation } from '../domain/migrations'
 import { presentationRevision } from '../domain/revision'
 import { validateLayoutTemplate } from '../domain/schema'
 import { parseThemeTemplateContent, type ThemeTemplate } from '../domain/themeTemplate'
+import {
+  parseSavedGradient,
+  validateGradientChange,
+  validateLibraryGradient,
+  type GradientChange,
+  type LibraryGradient,
+  type SavedGradient,
+} from '../domain/gradientLibrary'
 import { documentByteSize, summarize } from '../domain/presentation'
 import type {
   AssetRef,
@@ -35,6 +43,7 @@ import {
   type SlaidsRepository,
   type StoredAsset,
   type ThemeTemplateRepository,
+  type GradientLibraryRepository,
 } from './repository'
 
 /** The `settings` key the autoerstatt list is stored under. */
@@ -48,7 +57,7 @@ export function trashedMessage(id: string): string {
   return `Presentasjonen «${id}» ligger i søppelkassen. Gjenopprett den fra biblioteket for å åpne den.`
 }
 
-export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRepository {
+export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRepository, GradientLibraryRepository {
   /**
    * The presentation ids this repository has seen as rows.
    *
@@ -534,6 +543,46 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
         }
       },
     )
+  }
+
+  // Uten konto er det bare én bruker i nettleseren: `owner` er alltid `null` her.
+  async listGradients(_owner: string | null): Promise<SavedGradient[]> {
+    const records = await this.database.gradients.orderBy('createdAt').toArray()
+    return records.map(parseSavedGradient).filter((entry): entry is SavedGradient => entry !== null)
+  }
+
+  async createGradient(_owner: string | null, input: LibraryGradient): Promise<SavedGradient> {
+    const valid = validateLibraryGradient(input)
+    if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    const now = new Date().toISOString()
+    const saved: SavedGradient = { ...valid, createdAt: now, updatedAt: now }
+    try {
+      // `add`, ikke `put`: en id som finnes fra før, overskrives aldri.
+      await this.database.gradients.add(saved)
+    } catch (error) {
+      if ((error as { name?: string }).name === 'ConstraintError') {
+        throw new RepositoryConflictError(`Gradienten «${valid.id}» finnes fra før. Bruk en annen id.`, error)
+      }
+      throw error
+    }
+    return saved
+  }
+
+  async updateGradient(_owner: string | null, id: string, change: GradientChange): Promise<SavedGradient> {
+    const valid = validateGradientChange(change)
+    if (!valid) throw new RepositoryError('Endringen av gradienten er ugyldig og kan ikke lagres.')
+    return this.database.transaction('rw', this.database.gradients, async () => {
+      const existing = await this.database.gradients.get(id)
+      const current = existing ? parseSavedGradient(existing) : null
+      if (!current) throw new RepositoryNotFoundError('Gradienten finnes ikke lenger i biblioteket.')
+      const saved: SavedGradient = { ...current, ...valid, updatedAt: new Date().toISOString() }
+      await this.database.gradients.put(saved)
+      return saved
+    })
+  }
+
+  async deleteGradient(_owner: string | null, id: string): Promise<void> {
+    await this.database.gradients.delete(id)
   }
 
 }

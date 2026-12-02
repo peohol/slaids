@@ -942,6 +942,45 @@
   font-size: 12px;
 }
 
+/*
+ * Kontrastmerket (§ 14.1): diskret, i hjørnet av scenen og aldri over slidens
+ * egen tekst. Bare i redigeringen.
+ */
+.contrast-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--chrome-warning);
+  border-radius: 999px;
+  background: var(--chrome-bg-raised);
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.contrast-badge > .icon {
+  color: var(--chrome-warning);
+}
+
+.contrast-badge__detail {
+  max-width: 280px;
+  font-size: 13px;
+}
+
+.contrast-badge__detail p {
+  margin: 0 0 6px;
+}
+
+.contrast-badge__detail p:last-child {
+  margin-bottom: 0;
+}
+
 .filmstrip__item--derived {
   opacity: 0.9;
   border-style: dashed;

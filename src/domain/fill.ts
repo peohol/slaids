@@ -44,7 +44,27 @@ export type Fill = string | Gradient
  * inn, så ingen gradient kan lagres i produksjon før alt er klart
  * (§ 14.1, «Innføring i etapper»). Når den slås på, økes skjemaversjonen.
  */
-export const GRADIENT_FILLS_ENABLED = false
+const GRADIENT_FILLS_RELEASED = false
+
+let gradientTrial = false
+
+/**
+ * Om gradienter godtas nå. Før de er sluppet (etappe 4) er svaret ja bare i
+ * en prøve i én nettleserfane med lokal lagring (`enableGradientFillsTrial`),
+ * så editoren og fargevelgerne kan prøves helt ut uten at en gradient kan nå
+ * en konto, en server eller en annen fane.
+ */
+export function gradientFillsEnabled(): boolean {
+  return GRADIENT_FILLS_RELEASED || gradientTrial
+}
+
+/**
+ * Slå på gradienter i denne fanen før de er sluppet. Bare for lokal lagring:
+ * appen kaller den ikke når den lagrer i Supabase, og serveren aldri.
+ */
+export function enableGradientFillsTrial(): void {
+  gradientTrial = true
+}
 
 export function isGradientFill(fill: Fill): fill is Gradient {
   return typeof fill !== 'string'
@@ -73,7 +93,7 @@ export function parseFill(value: unknown): Fill | null {
 }
 
 export interface NormalizeFillOptions {
-  /** Om en gradient godtas. Standard: `GRADIENT_FILLS_ENABLED`. */
+  /** Om en gradient godtas. Standard: `gradientFillsEnabled()`. */
   allowGradients?: boolean
 }
 
@@ -95,7 +115,7 @@ export function normalizeFill(
     return hex ? ok(hex) : err('INVALID_ARGUMENT', invalidColor)
   }
   if (typeof input !== 'object' || input === null) return err('INVALID_ARGUMENT', invalidColor)
-  if (!(options.allowGradients ?? GRADIENT_FILLS_ENABLED)) {
+  if (!(options.allowGradients ?? gradientFillsEnabled())) {
     return err('INVALID_ARGUMENT', 'Gradienter kan ikke brukes ennå. Velg en hex-farge.')
   }
   const gradient = normalizeGradient(input)
@@ -118,7 +138,7 @@ export function fillAttribute(fill: Fill): string {
  */
 export function parseFillAttribute(
   value: string | null,
-  { allowGradients = GRADIENT_FILLS_ENABLED }: NormalizeFillOptions = {},
+  { allowGradients = gradientFillsEnabled() }: NormalizeFillOptions = {},
 ): Fill | null {
   if (!value) return null
   if (!value.startsWith('{')) return value
@@ -130,12 +150,32 @@ export function parseFillAttribute(
   }
 }
 
-/** Om to fyll er det samme fyllet. */
+/**
+ * Om to fyll er det samme fyllet. Rekkefølgen på nøklene teller ikke: en
+ * gradient som har vært gjennom et lager (JSONB), kan komme tilbake med
+ * nøklene i en annen rekkefølge, og er like fullt den samme.
+ */
 export function sameFill(a: Fill | null, b: Fill | null): boolean {
   if (a === b) return true
   if (a === null || b === null) return false
   if (typeof a === 'string' || typeof b === 'string') return false
-  return JSON.stringify(a) === JSON.stringify(b)
+  return sameJson(a, b)
+}
+
+/** Lik som JSON: nøkkelrekkefølge teller ikke, og et felt som er `undefined`, er det samme som et som mangler. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) {
+    const other = b as unknown[]
+    return a.length === other.length && a.every((entry, index) => sameJson(entry, other[index]))
+  }
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = (record: Record<string, unknown>) => Object.keys(record).filter((key) => record[key] !== undefined)
+  const leftKeys = keys(left)
+  return leftKeys.length === keys(right).length && leftKeys.every((key) => sameJson(left[key], right[key]))
 }
 
 /* ------------------------------------------------------------------ *

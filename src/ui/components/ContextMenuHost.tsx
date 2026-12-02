@@ -20,8 +20,12 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { bestTextColor } from '../../domain/color'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
-import { useContextMenu, type MenuAction, type MenuEntry } from './contextMenu'
+import { fillCss, fillTextColor, sameFill, type Fill } from '../../domain/fill'
+import { BUILT_IN_GRADIENTS, type LibraryGradient } from '../../domain/gradientLibrary'
+import { ensureGradientLibrary, useGradientLibrary } from '../../state/gradientLibrary'
+import { useContextMenu, type MenuAction, type MenuEntry, type MenuSwatches } from './contextMenu'
 import { focusIsLost } from './focusKeeping'
+import { useInsideViewportX } from './insideViewport'
 import {
   CUSTOM_COLOR_LABEL,
   CUSTOM_COLOR_WHEEL,
@@ -32,6 +36,25 @@ import {
 
 /** Space kept between a menu and the edge of the window. */
 const VIEWPORT_MARGIN = 8
+
+/** En gradients verdi i radiogruppen: id-en i biblioteket, så den aldri kan forveksles med en hex-farge. */
+const GRADIENT_SWATCH = 'gradient:'
+
+/** Fargeprøven som er fyllet i bruk, eller ingen. */
+function swatchValue(entry: MenuSwatches, gradients: readonly LibraryGradient[]): string {
+  if (entry.value === null) return ''
+  if (typeof entry.value === 'string') return entry.value
+  const value = entry.value
+  const match = gradients.find((gradient) => sameFill(gradient.gradient, value))
+  return match ? GRADIENT_SWATCH + match.id : ''
+}
+
+/** Fyllet en verdi i radiogruppen står for. */
+function swatchFill(picked: string, gradients: readonly LibraryGradient[]): Fill | null {
+  if (!picked.startsWith(GRADIENT_SWATCH)) return picked || null
+  const id = picked.slice(GRADIENT_SWATCH.length)
+  return gradients.find((gradient) => gradient.id === id)?.gradient ?? null
+}
 
 /**
  * Run a chosen entry once the menu has gone.
@@ -45,6 +68,24 @@ function afterClose(run: () => void): () => void {
   return () => {
     window.setTimeout(run, 0)
   }
+}
+
+/** En undermeny ved siden av sin meny – og innenfor vinduet, også på en smal skjerm (`insideViewport.ts`). */
+function SubmenuContent({ testId, children }: { testId: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useInsideViewportX(ref, VIEWPORT_MARGIN)
+  return (
+    <DropdownMenu.SubContent
+      ref={ref}
+      className="context-menu"
+      sideOffset={2}
+      alignOffset={-5}
+      collisionPadding={VIEWPORT_MARGIN}
+      data-testid={testId}
+    >
+      {children}
+    </DropdownMenu.SubContent>
+  )
 }
 
 function Entries({
@@ -62,55 +103,7 @@ function Entries({
           case 'separator':
             return <DropdownMenu.Separator key={`separator-${index}`} className="context-menu__separator" />
           case 'swatches':
-            return (
-              <DropdownMenu.RadioGroup
-                key={entry.id}
-                className="context-menu__swatches"
-                value={entry.value ?? ''}
-                aria-label={entry.label}
-                onValueChange={(color) => afterClose(() => entry.onSelect(color))()}
-              >
-                {entry.rows.map((row, rowIndex) => (
-                  <div className="context-menu__swatch-row" key={rowIndex}>
-                    {row.map((color) => (
-                      <DropdownMenu.RadioItem
-                        key={color}
-                        value={color}
-                        className="context-menu__swatch"
-                        style={{ background: color }}
-                        aria-label={color}
-                        textValue={color}
-                        data-color={color}
-                      >
-                        <DropdownMenu.ItemIndicator
-                          className="context-menu__swatch-check"
-                          style={{ color: bestTextColor(color) }}
-                        >
-                          <Icon name="check" size={13} />
-                        </DropdownMenu.ItemIndicator>
-                      </DropdownMenu.RadioItem>
-                    ))}
-                    {rowIndex === entry.rows.length - 1 && (
-                      <DropdownMenu.Item
-                        className="context-menu__swatch"
-                        style={{ background: CUSTOM_COLOR_WHEEL }}
-                        aria-label={CUSTOM_COLOR_LABEL}
-                        title={CUSTOM_COLOR_LABEL}
-                        textValue={CUSTOM_COLOR_LABEL}
-                        data-testid="menu-custom-color"
-                        onSelect={(event) => {
-                          // Where the swatch was, measured before the menu goes.
-                          const anchor = (event.target as Element).getBoundingClientRect()
-                          afterClose(() => openSystemColorPicker(anchor, entry.value, entry.onSelect))()
-                        }}
-                      >
-                        <CustomColorMark color={isCustomColor(entry.value) ? entry.value : null} />
-                      </DropdownMenu.Item>
-                    )}
-                  </div>
-                ))}
-              </DropdownMenu.RadioGroup>
-            )
+            return <Swatches key={entry.id} entry={entry} />
           case 'submenu':
             return (
               <DropdownMenu.Sub key={entry.id}>
@@ -126,15 +119,9 @@ function Entries({
                   </span>
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.SubContent
-                    className="context-menu"
-                    sideOffset={2}
-                    alignOffset={-5}
-                    collisionPadding={VIEWPORT_MARGIN}
-                    data-testid={`menu-${entry.id}-content`}
-                  >
+                  <SubmenuContent testId={`menu-${entry.id}-content`}>
                     <Entries entries={entry.entries} onConfirm={onConfirm} />
-                  </DropdownMenu.SubContent>
+                  </SubmenuContent>
                 </DropdownMenu.Portal>
               </DropdownMenu.Sub>
             )
@@ -310,5 +297,95 @@ export function ContextMenuHost({ skipConfirmations = false }: { skipConfirmatio
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
     </>
+  )
+}
+
+/**
+ * Et fargerutenett i menyen: paletten, og gradientbiblioteket når menyen ber
+ * om det. Biblioteket leses levende, så brukerens egne gradienter kommer til
+ * syne også om de hentes mens menyen er åpen.
+ */
+function Swatches({ entry }: { entry: MenuSwatches }) {
+  const saved = useGradientLibrary((state) => state.saved)
+  useEffect(() => {
+    if (entry.gradients) ensureGradientLibrary()
+  }, [entry.gradients])
+  const gradients = entry.gradients ? [...BUILT_IN_GRADIENTS, ...saved] : []
+  return (
+    <DropdownMenu.RadioGroup
+      className="context-menu__swatches"
+      value={swatchValue(entry, gradients)}
+      aria-label={entry.label}
+      onValueChange={(picked) => {
+        const fill = swatchFill(picked, gradients)
+        if (fill !== null) afterClose(() => entry.onSelect(fill))()
+      }}
+    >
+      {entry.rows.map((row, rowIndex) => (
+        <div className="context-menu__swatch-row" key={rowIndex}>
+          {row.map((color) => (
+            <DropdownMenu.RadioItem
+              key={color}
+              value={color}
+              className="context-menu__swatch"
+              style={{ background: color }}
+              aria-label={color}
+              textValue={color}
+              data-color={color}
+            >
+              <DropdownMenu.ItemIndicator
+                className="context-menu__swatch-check"
+                style={{ color: bestTextColor(color) }}
+              >
+                <Icon name="check" size={13} />
+              </DropdownMenu.ItemIndicator>
+            </DropdownMenu.RadioItem>
+          ))}
+          {rowIndex === entry.rows.length - 1 && (
+            <DropdownMenu.Item
+              className="context-menu__swatch"
+              style={{ background: CUSTOM_COLOR_WHEEL }}
+              aria-label={CUSTOM_COLOR_LABEL}
+              title={CUSTOM_COLOR_LABEL}
+              textValue={CUSTOM_COLOR_LABEL}
+              data-testid="menu-custom-color"
+              onSelect={(event) => {
+                // Where the swatch was, measured before the menu goes.
+                const anchor = (event.target as Element).getBoundingClientRect()
+                const solid = typeof entry.value === 'string' ? entry.value : null
+                afterClose(() => openSystemColorPicker(anchor, solid, entry.onSelect))()
+              }}
+            >
+              <CustomColorMark
+                color={typeof entry.value === 'string' && isCustomColor(entry.value) ? entry.value : null}
+              />
+            </DropdownMenu.Item>
+          )}
+        </div>
+      ))}
+      {gradients.length > 0 && (
+        <div className="context-menu__swatch-row context-menu__swatch-row--gradients" role="none">
+          {gradients.map((gradient) => (
+            <DropdownMenu.RadioItem
+              key={gradient.id}
+              value={GRADIENT_SWATCH + gradient.id}
+              className="context-menu__swatch context-menu__swatch--gradient"
+              style={{ background: fillCss(gradient.gradient) }}
+              aria-label={gradient.name}
+              title={gradient.name}
+              textValue={gradient.name}
+              data-gradient-id={gradient.id}
+            >
+              <DropdownMenu.ItemIndicator
+                className="context-menu__swatch-check"
+                style={{ color: fillTextColor(gradient.gradient) }}
+              >
+                <Icon name="check" size={13} />
+              </DropdownMenu.ItemIndicator>
+            </DropdownMenu.RadioItem>
+          ))}
+        </div>
+      )}
+    </DropdownMenu.RadioGroup>
   )
 }

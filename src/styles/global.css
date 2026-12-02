@@ -1306,6 +1306,186 @@ button.palette__swatch {
 }
 
 /* ----------------------------------------------------------------- *
+ * Fill picker: «Standard / Ensfarget / Gradient» (§ 14.1)
+ * ----------------------------------------------------------------- */
+
+.fill-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fill-picker__modes {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.fill-picker__standard {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.fill-picker__gradients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fill-picker__current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fill-picker__chip {
+  width: 36px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--chrome-swatch-edge);
+  flex: none;
+}
+
+.fill-picker__heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.fill-picker__heading {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chrome-text-dim);
+}
+
+.fill-picker__dialogs {
+  display: contents;
+}
+
+/*
+ * En popover ligger over alle dialoger, så den velgeren står i, ville dekket
+ * editoren den åpnet. Den trer til side mens editoren er åpen, og er der igjen,
+ * med fokus tilbake på knappen, når editoren lukkes.
+ */
+.popover:has(> .fill-picker[data-dialog-open]) {
+  visibility: hidden;
+}
+
+/* Biblioteket som fargeprøver: litt bredere enn høye, som de fleste fyll. */
+.gradient-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+  gap: 4px;
+}
+
+.gradient-swatch {
+  aspect-ratio: 3 / 2;
+  border-radius: 5px;
+  border: 1px solid var(--chrome-swatch-edge);
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-coarse='true'] .gradient-swatches {
+  grid-template-columns: repeat(auto-fill, minmax(var(--touch-target), 1fr));
+}
+
+.gradient-swatch--active {
+  border-color: var(--chrome-text);
+  box-shadow: 0 0 0 2px var(--chrome-accent);
+}
+
+/*
+ * Gradientene brytes over flere rader i bredden paletten har gitt menyen –
+ * raden er selv null bred, og legger aldri noe til – og ruller når de er
+ * mange, så menyen aldri vokser ut av skjermen.
+ */
+.context-menu__swatch-row--gradients {
+  flex-wrap: wrap;
+  width: 0;
+  min-width: 100%;
+  max-height: 128px;
+  overflow-y: auto;
+  /* Plass til markeringen rundt en rute, som ellers klippes av rullingen. */
+  padding: 2px;
+  margin: -2px;
+}
+
+.context-menu__swatch--gradient {
+  flex: 0 0 auto;
+  width: 30px;
+}
+
+/* Diskret, og bare i redigeringen: det sier fra, det stopper aldri noe. */
+.contrast-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--chrome-warning-soft);
+  color: var(--chrome-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.contrast-note > .icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--chrome-warning);
+}
+
+.gradient-dialog__library {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--chrome-border);
+}
+
+.gradient-dialog__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gradient-library {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gradient-library__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gradient-library__swatch {
+  width: 48px;
+  height: 30px;
+  border-radius: 5px;
+  border: 1px solid var(--chrome-swatch-edge);
+  flex: none;
+}
+
+.gradient-library__name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ----------------------------------------------------------------- *
  * Sign-in (Supabase mode only)
  * ----------------------------------------------------------------- */
 

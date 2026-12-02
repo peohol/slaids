@@ -36,6 +36,7 @@ export const newThemeTemplateLogoVersion = () => randomToken(16)
 export const newFolderId = () => createId('fl')
 export const newIdeaId = () => createId('i')
 export const newIdeaCategoryId = () => createId('ic')
+export const newSavedGradientId = () => createId('g')
 
 /**
  * A share token.

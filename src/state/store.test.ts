@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HISTORY_REVEAL_DELAY_MS, useEditorStore } from './store'
+import { HISTORY_REVEAL_DELAY_MS, shownPresentation, useEditorStore } from './store'
 import { useToasts } from './toast'
 import { createInteractiveSlide, createPresentation } from '../domain/presentation'
 import { createLeaf, createSplit, findNode } from '../domain/layout'
@@ -112,6 +112,40 @@ describe('run', () => {
     }
     expect(useEditorStore.getState().past).toHaveLength(1)
     expect(useEditorStore.getState().presentation?.title).toBe('T4')
+  })
+
+  it('keeps a separated change in a text field as its own step, on both sides', () => {
+    useEditorStore.getState().setPresentation(seed())
+    const type = (title: string) =>
+      useEditorStore.getState().run('typing:a:b', (presentation) => ok({ ...presentation, title }))
+    type('skriv')
+    // Et valg som når dokumentet gjennom tekstfeltet (en gradient på en overskrift).
+    useEditorStore.getState().separateNextChange()
+    type('gradient 1')
+    useEditorStore.getState().separateNextChange()
+    type('gradient 2')
+    // Skriving rett etter blir heller ikke en del av valget.
+    type('skriv igjen')
+    type('skriv igjen mer')
+    expect(useEditorStore.getState().past).toHaveLength(4)
+    useEditorStore.getState().undo()
+    expect(useEditorStore.getState().presentation?.title).toBe('gradient 2')
+    useEditorStore.getState().undo()
+    expect(useEditorStore.getState().presentation?.title).toBe('gradient 1')
+  })
+
+  it('shows a preview without changing the document, and drops it once the document moves on', () => {
+    useEditorStore.getState().setPresentation(seed())
+    const before = useEditorStore.getState().presentation
+    useEditorStore.getState().showPreview((presentation) => ok({ ...presentation, title: 'Utkast' }))
+    expect(shownPresentation(useEditorStore.getState())?.title).toBe('Utkast')
+    expect(useEditorStore.getState().presentation).toBe(before)
+    expect(useEditorStore.getState().past).toHaveLength(0)
+
+    useEditorStore.getState().run('rename', (presentation) => ok({ ...presentation, title: 'Lagret' }))
+    expect(shownPresentation(useEditorStore.getState())?.title).toBe('Lagret')
+    useEditorStore.getState().showPreview(null)
+    expect(useEditorStore.getState().preview).toBeNull()
   })
 
   it('does not coalesce structural changes', () => {

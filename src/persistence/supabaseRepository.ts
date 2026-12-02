@@ -58,7 +58,16 @@ import {
   type SlaidsRepository,
   type StoredAsset,
   type ThemeTemplateRepository,
+  type GradientLibraryRepository,
 } from './repository'
+import {
+  parseSavedGradient,
+  validateGradientChange,
+  validateLibraryGradient,
+  type GradientChange,
+  type LibraryGradient,
+  type SavedGradient,
+} from '../domain/gradientLibrary'
 
 export const PRESENTATIONS_TABLE = 'slaids_presentations'
 export const FOLDERS_TABLE = 'slaids_folders'
@@ -68,6 +77,33 @@ export const USER_SETTINGS_TABLE = 'slaids_user_settings'
 export const ASSETS_BUCKET = 'slaids-assets'
 export const THEME_TEMPLATES_TABLE = 'slaids_theme_templates'
 export const THEME_TEMPLATES_BUCKET = 'slaids-theme-templates'
+export const GRADIENTS_TABLE = 'slaids_gradients'
+
+/** En rad i `slaids_gradients`, slik den hentes. */
+interface SavedGradientRow {
+  id: string
+  name: string
+  gradient: unknown
+  created_at: string
+  updated_at: string
+}
+
+const fromGradientRow = (row: SavedGradientRow): SavedGradient | null =>
+  parseSavedGradient({
+    id: row.id,
+    name: row.name,
+    gradient: row.gradient,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  })
+
+const GRADIENT_COLUMNS = 'id, name, gradient, created_at, updated_at'
+
+function readBackGradient(row: unknown): SavedGradient {
+  const saved = row ? fromGradientRow(row as SavedGradientRow) : null
+  if (!saved) throw new RepositoryError('Gradienten ble lagret, men kunne ikke leses tilbake.')
+  return saved
+}
 
 /** En rad i `slaids_theme_templates`, slik den hentes. */
 interface ThemeTemplateRow {
@@ -214,7 +250,12 @@ function readingKey(id: string, revision: string): string {
 }
 
 export class SupabaseSlaidsRepository
-  implements SlaidsRepository, SharingRepository, FolderSharingRepository, ThemeTemplateRepository
+  implements
+    SlaidsRepository,
+    SharingRepository,
+    FolderSharingRepository,
+    ThemeTemplateRepository,
+    GradientLibraryRepository
 {
   /**
    * The `version` each presentation was last seen at. Every update is written
@@ -1357,6 +1398,93 @@ export class SupabaseSlaidsRepository
       .map((row) => row.logo_path)
       .filter((path): path is string => Boolean(path))
     await this.removeThemeTemplateLogos(paths)
+  }
+
+  /**
+   * Eieren et bibliotekkall gjelder: den appen ba om (`expected`), kontrollert
+   * mot innloggingen lageret faktisk har nå – eller eieren det er låst til
+   * (servernøkkel). Brukes i spørringen, så et bytte etter kontrollen heller
+   * ikke kan treffe en annens rader: radreglene krever at eieren i raden er den
+   * som er innlogget. Uten en bestemt eier (`null`, som bare gjelder lagring
+   * uten konto) sendes ingenting: biblioteket velger aldri selv hvem det gjelder.
+   */
+  private async libraryOwner(expected: string | null): Promise<string> {
+    if (expected === null) {
+      throw new RepositoryError('Gradientbiblioteket vet ikke hvilken bruker det gjelder, og ble ikke endret.')
+    }
+    if (expected !== (await this.ownerId())) {
+      throw new RepositoryError('Innloggingen er endret. Gradientbiblioteket ble ikke endret.')
+    }
+    return expected
+  }
+
+  async listGradients(expected: string | null): Promise<SavedGradient[]> {
+    const owner = await this.libraryOwner(expected)
+    const { data, error } = await this.client
+      .from(GRADIENTS_TABLE)
+      .select(GRADIENT_COLUMNS)
+      .eq('owner_id', owner)
+      .order('created_at')
+    if (error) fail('Kunne ikke hente gradientene', error)
+    return ((data ?? []) as SavedGradientRow[])
+      .map(fromGradientRow)
+      .filter((entry): entry is SavedGradient => entry !== null)
+  }
+
+  /**
+   * En ny rad, og aldri en annens: en ren `insert`. En id som finnes fra før –
+   * også hos en annen eier, og også med servernøkkel uten radregler – er en
+   * kollisjon som avvises, ikke en rad som tas over (se `saveOwnedRow`).
+   */
+  async createGradient(expected: string | null, input: LibraryGradient): Promise<SavedGradient> {
+    const valid = validateLibraryGradient(input)
+    if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    const owner = await this.libraryOwner(expected)
+    const now = new Date().toISOString()
+    const { data, error } = await this.client
+      .from(GRADIENTS_TABLE)
+      .insert({
+        id: valid.id,
+        owner_id: owner,
+        name: valid.name,
+        gradient: valid.gradient,
+        created_at: now,
+        updated_at: now,
+      })
+      .select(GRADIENT_COLUMNS)
+      .single()
+    if (error?.code === UNIQUE_VIOLATION) {
+      throw new RepositoryConflictError(`Gradienten «${valid.id}» finnes fra før. Bruk en annen id.`, error)
+    }
+    if (error) fail('Kunne ikke lagre gradienten', error)
+    return readBackGradient(data)
+  }
+
+  /**
+   * En endring av eierens egen rad, avgrenset til eieren også når radreglene
+   * ikke gjelder, og bare av feltene som endres. Oppretter aldri: en slettet
+   * eller en annens gradient gir `RepositoryNotFoundError`.
+   */
+  async updateGradient(expected: string | null, id: string, change: GradientChange): Promise<SavedGradient> {
+    const valid = validateGradientChange(change)
+    if (!valid) throw new RepositoryError('Endringen av gradienten er ugyldig og kan ikke lagres.')
+    const owner = await this.libraryOwner(expected)
+    const { data, error } = await this.client
+      .from(GRADIENTS_TABLE)
+      .update({ ...valid, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('owner_id', owner)
+      .select(GRADIENT_COLUMNS)
+    if (error) fail('Kunne ikke lagre gradienten', error)
+    const [row] = (data ?? []) as unknown[]
+    if (!row) throw new RepositoryNotFoundError('Gradienten finnes ikke lenger i biblioteket.')
+    return readBackGradient(row)
+  }
+
+  async deleteGradient(expected: string | null, id: string): Promise<void> {
+    const owner = await this.libraryOwner(expected)
+    const { error } = await this.client.from(GRADIENTS_TABLE).delete().eq('id', id).eq('owner_id', owner)
+    if (error) fail('Kunne ikke slette gradienten', error)
   }
 
   /**

@@ -18,11 +18,11 @@
 import { setSectionAccentColor, setSectionBackgroundColor } from '../../domain/commands'
 import { useEditorStore } from '../../state/store'
 import type { SectionSlide } from '../../domain/types'
-import { ColorSwatchGrid } from '../components/ColorPicker'
+import { FillPicker, measuredAspect, PILL_ASPECT, SECTION_PILL_ON_STAGE, sectionPillInStrip } from '../components/fill/FillPicker'
+import { presentationFill } from '../components/fill/presentationFill'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 
 export function SectionInspector({ section }: { section: SectionSlide }) {
-  const run = useEditorStore((state) => state.run)
   const isFront = useEditorStore((state) => state.presentation?.slides[0]?.id === section.id)
 
   return (
@@ -39,13 +39,14 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
 
       <section className="inspector__section">
         <h2 className="inspector__heading">Aksentfarge</h2>
-        <ColorSwatchGrid
+        <FillPicker
+          target={`accent:${section.id}`}
+          objectLabel="Aksenten"
+          // Aksenten er mest av alt inndelingens tittelpille: på scenen, der
+          // inndelingen vises nå, ellers i filmstripen.
+          objectAspect={measuredAspect([SECTION_PILL_ON_STAGE, sectionPillInStrip(section.id)], PILL_ASPECT)}
           value={section.accentColor}
-          onSelect={(color) =>
-            run('section-accent', (current) =>
-              setSectionAccentColor(current, section.id, color),
-            )
-          }
+          {...presentationFill('section-accent', (current, color) => setSectionAccentColor(current, section.id, color))}
         />
         <p className="hint">
           Fargen på pillene her, og standardfargen for overskrifter, kortheadere og
@@ -56,13 +57,13 @@ export function SectionInspector({ section }: { section: SectionSlide }) {
 
       <section className="inspector__section">
         <h2 className="inspector__heading">Bakgrunnsfarge</h2>
-        <ColorSwatchGrid
+        <FillPicker
+          target={`background:${section.id}`}
+          objectLabel="Bakgrunnen"
           value={section.backgroundColor}
-          onSelect={(color) =>
-            run('section-background', (current) =>
-              setSectionBackgroundColor(current, section.id, color),
-            )
-          }
+          {...presentationFill('section-background', (current, color) =>
+            setSectionBackgroundColor(current, section.id, color),
+          )}
         />
         <p className="hint">
           Bakgrunnen på denne siden og på slidene fram til neste inndeling.

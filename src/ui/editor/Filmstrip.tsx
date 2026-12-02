@@ -19,7 +19,7 @@ import { deleteSlide, duplicateSlide, moveSlide } from '../../domain/commands'
 import { describeError } from '../../domain/result'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
 import { authoredPage, type DeckPage } from '../../domain/pages'
-import { useEditorStore } from '../../state/store'
+import { useEditorStore, useShownPresentation } from '../../state/store'
 import { notify } from '../../state/toast'
 import type { Presentation, Slide } from '../../domain/types'
 import { DeckPageView } from '../slide/DeckPageView'
@@ -216,6 +216,7 @@ function Thumb({ width, children }: { width: number; children: React.ReactNode }
  */
 function SlideThumb({
   slide,
+  drawn,
   index,
   active,
   width,
@@ -224,6 +225,8 @@ function SlideThumb({
   insert,
 }: {
   slide: Slide
+  /** Sliden slik den tegnes: den samme, eller et utkast av den mens et fyll dras (`useShownPresentation`). */
+  drawn: Slide
   index: number
   active: boolean
   /** How wide the thumbnail is drawn — a column on the desktop, the overview's
@@ -334,8 +337,8 @@ function SlideThumb({
             {...(frontPage ? {} : attributes)}
           >
             <Thumb width={width}>
-              {slide.kind === 'content' ? (
-                <SlideView slide={slide}>
+              {drawn.kind === 'content' ? (
+                <SlideView slide={drawn}>
                   {/* A thumbnail shows the page, indicator and all — see `DeckPageView`. */}
                   <SlideProgressBar pageId={slide.id} />
                 </SlideView>
@@ -344,7 +347,7 @@ function SlideThumb({
                    the audience sees, indicator and all. Nothing here has an
                    activation, so the cover's button is drawn inert — a thumbnail
                    can show a miniapp and can never start one. */
-                <DeckPageView page={authoredPage(slide)} />
+                <DeckPageView page={authoredPage(drawn)} />
               )}
             </Thumb>
           </button>
@@ -435,6 +438,16 @@ export function Filmstrip({
   const box = useContainerBox(listRef)
   const layout = overview ? stripLayout(box) : { columns: 1, width: THUMB_WIDTH }
   const currentSlideId = useEditorStore((state) => state.currentSlideId)
+  /*
+   * Et utkast – et fyll som dras i gradienteditoren – tegnes i miniatyrene
+   * også, men bare tegnes: menyene, dragene og kommandoene har dokumentet slik
+   * det er lagret.
+   */
+  const shown = useShownPresentation()
+  const drafts = useMemo(
+    () => (shown && shown !== presentation ? new Map(shown.slides.map((slide) => [slide.id, slide])) : null),
+    [shown, presentation],
+  )
   const followActivePage = useCentredActivePage(listRef, viewingDerivedId ?? currentSlideId, layout)
   const selectSlide = useEditorStore((state) => state.selectSlide)
   const selectAuthored = (slideId: string): void => {
@@ -596,6 +609,7 @@ export function Filmstrip({
               <SlideThumb
                 key={slide.id}
                 slide={slide}
+                drawn={drafts?.get(slide.id) ?? slide}
                 index={index}
                 active={slide.id === currentSlideId && viewingDerivedId === null}
                 width={layout.width}

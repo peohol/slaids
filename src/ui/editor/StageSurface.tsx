@@ -88,6 +88,8 @@ export interface StageSurfaceProps {
   onContextMenu?: (event: React.MouseEvent) => void
   /** A line under the stage saying what this page is and where it came from. */
   note?: ReactNode
+  /** Et merke i hjørnet av scenen om siden som redigeres: kontrastmerket. */
+  badge?: ReactNode
   /** The page itself, at 1600 × 900. The scale is passed for the few that need it. */
   children: (scale: number) => ReactNode
 }
@@ -132,6 +134,7 @@ export function StageSurface({
   onDropCapture,
   onContextMenu,
   note,
+  badge,
   children,
 }: StageSurfaceProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -281,6 +284,7 @@ export function StageSurface({
           {note}
         </p>
       )}
+      {badge}
     </div>
   )
 }
