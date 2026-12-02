@@ -11,6 +11,7 @@ import type { UserSettings } from '../domain/userSettings'
 import type { AutocorrectRule } from '../domain/autocorrect'
 import type { SharedPresentationSnapshot } from '../domain/sharing'
 import type { ThemeTemplate } from '../domain/themeTemplate'
+import type { LibraryGradient, SavedGradient } from '../domain/gradientLibrary'
 import type {
   AssetRef,
   Folder,
@@ -307,6 +308,25 @@ export interface ThemeTemplateRepository {
    * malen noens standard for nye presentasjoner, er det valget tomt etterpå.
    */
   deleteThemeTemplate(id: string): Promise<void>
+}
+
+/**
+ * Brukerens egne gradienter (§ 14.1, gradientbiblioteket), med samme
+ * tilgangsregel som temamalene: bare eieren ser, endrer og sletter dem.
+ *
+ * Et eget grensesnitt, som temamalene: agentenes lager trenger det ikke ennå.
+ * Ingen presentasjon peker hit – et valg fra biblioteket er en kopi.
+ */
+export interface GradientLibraryRepository {
+  /** Brukerens egne gradienter, eldste først. En rad som ikke kan leses, hoppes over. */
+  listGradients(): Promise<SavedGradient[]>
+  /**
+   * Lagre en gradient: en ny når `id` ikke finnes, ellers erstattes navnet og
+   * definisjonen i brukerens egen. En annens gradient berøres ikke, og kallet feiler.
+   */
+  saveGradient(gradient: LibraryGradient): Promise<SavedGradient>
+  /** Slett en egen gradient. En annens berøres ikke. */
+  deleteGradient(id: string): Promise<void>
 }
 
 /**

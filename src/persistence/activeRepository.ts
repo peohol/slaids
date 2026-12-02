@@ -33,6 +33,7 @@ import type {
   SlaidsRepository,
   StoredAsset,
   ThemeTemplateRepository,
+  GradientLibraryRepository,
 } from './repository'
 import type { AutocorrectRule } from '../domain/autocorrect'
 import type { SharedPresentationSnapshot } from '../domain/sharing'
@@ -138,6 +139,18 @@ export function resolveThemeTemplates(): ThemeTemplateRepository {
   throw new Error('Temamaler er ikke tilgjengelige her.')
 }
 
+export function resolveGradientLibrary(): GradientLibraryRepository {
+  const active = resolveRepository()
+  if (isGradientLibraryRepository(active)) return active
+  throw new Error('Gradientbiblioteket er ikke tilgjengelig her.')
+}
+
+function isGradientLibraryRepository(
+  candidate: SlaidsRepository,
+): candidate is SlaidsRepository & GradientLibraryRepository {
+  return typeof (candidate as Partial<GradientLibraryRepository>).listGradients === 'function'
+}
+
 function isThemeTemplateRepository(
   candidate: SlaidsRepository,
 ): candidate is SlaidsRepository & ThemeTemplateRepository {
@@ -176,6 +189,8 @@ const onFolderSharing = <T>(call: (repository: FolderSharingRepository) => Promi
   via(resolveFolderSharing, call)
 const onThemeTemplates = <T>(call: (repository: ThemeTemplateRepository) => Promise<T>): Promise<T> =>
   via(resolveThemeTemplates, call)
+const onGradientLibrary = <T>(call: (repository: GradientLibraryRepository) => Promise<T>): Promise<T> =>
+  via(resolveGradientLibrary, call)
 
 export const repository: SlaidsRepository = {
   listPresentations: (): Promise<PresentationSummary[]> => on((repo) => repo.listPresentations()),
@@ -252,4 +267,10 @@ export const themeTemplates: ThemeTemplateRepository = {
   updateThemeTemplate: (template, logo) => onThemeTemplates((repo) => repo.updateThemeTemplate(template, logo)),
   getThemeTemplateLogo: (id) => onThemeTemplates((repo) => repo.getThemeTemplateLogo(id)),
   deleteThemeTemplate: (id) => onThemeTemplates((repo) => repo.deleteThemeTemplate(id)),
+}
+
+export const gradientLibrary: GradientLibraryRepository = {
+  listGradients: () => onGradientLibrary((repo) => repo.listGradients()),
+  saveGradient: (gradient) => onGradientLibrary((repo) => repo.saveGradient(gradient)),
+  deleteGradient: (id) => onGradientLibrary((repo) => repo.deleteGradient(id)),
 }

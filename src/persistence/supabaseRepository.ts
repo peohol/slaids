@@ -58,7 +58,14 @@ import {
   type SlaidsRepository,
   type StoredAsset,
   type ThemeTemplateRepository,
+  type GradientLibraryRepository,
 } from './repository'
+import {
+  parseSavedGradient,
+  validateLibraryGradient,
+  type LibraryGradient,
+  type SavedGradient,
+} from '../domain/gradientLibrary'
 
 export const PRESENTATIONS_TABLE = 'slaids_presentations'
 export const FOLDERS_TABLE = 'slaids_folders'
@@ -68,6 +75,25 @@ export const USER_SETTINGS_TABLE = 'slaids_user_settings'
 export const ASSETS_BUCKET = 'slaids-assets'
 export const THEME_TEMPLATES_TABLE = 'slaids_theme_templates'
 export const THEME_TEMPLATES_BUCKET = 'slaids-theme-templates'
+export const GRADIENTS_TABLE = 'slaids_gradients'
+
+/** En rad i `slaids_gradients`, slik den hentes. */
+interface SavedGradientRow {
+  id: string
+  name: string
+  gradient: unknown
+  created_at: string
+  updated_at: string
+}
+
+const fromGradientRow = (row: SavedGradientRow): SavedGradient | null =>
+  parseSavedGradient({
+    id: row.id,
+    name: row.name,
+    gradient: row.gradient,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  })
 
 /** En rad i `slaids_theme_templates`, slik den hentes. */
 interface ThemeTemplateRow {
@@ -214,7 +240,12 @@ function readingKey(id: string, revision: string): string {
 }
 
 export class SupabaseSlaidsRepository
-  implements SlaidsRepository, SharingRepository, FolderSharingRepository, ThemeTemplateRepository
+  implements
+    SlaidsRepository,
+    SharingRepository,
+    FolderSharingRepository,
+    ThemeTemplateRepository,
+    GradientLibraryRepository
 {
   /**
    * The `version` each presentation was last seen at. Every update is written
@@ -1357,6 +1388,51 @@ export class SupabaseSlaidsRepository
       .map((row) => row.logo_path)
       .filter((path): path is string => Boolean(path))
     await this.removeThemeTemplateLogos(paths)
+  }
+
+  async listGradients(): Promise<SavedGradient[]> {
+    const { data, error } = await this.client
+      .from(GRADIENTS_TABLE)
+      .select('id, name, gradient, created_at, updated_at')
+      .eq('owner_id', await this.ownerId())
+      .order('created_at')
+    if (error) fail('Kunne ikke hente gradientene', error)
+    return ((data ?? []) as SavedGradientRow[])
+      .map(fromGradientRow)
+      .filter((entry): entry is SavedGradient => entry !== null)
+  }
+
+  /**
+   * Én `upsert` på eierens egen rad. Radens eier står i raden og i regelen
+   * for innsetting og endring, så en annens gradient med samme id avvises av
+   * databasen i stedet for å bli overskrevet.
+   */
+  async saveGradient(input: LibraryGradient): Promise<SavedGradient> {
+    const valid = validateLibraryGradient(input)
+    if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    const { data, error } = await this.client
+      .from(GRADIENTS_TABLE)
+      .upsert(
+        {
+          id: valid.id,
+          owner_id: await this.ownerId(),
+          name: valid.name,
+          gradient: valid.gradient,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' },
+      )
+      .select('id, name, gradient, created_at, updated_at')
+      .single()
+    if (error) fail('Kunne ikke lagre gradienten', error)
+    const saved = fromGradientRow(data as SavedGradientRow)
+    if (!saved) throw new RepositoryError('Gradienten ble lagret, men kunne ikke leses tilbake.')
+    return saved
+  }
+
+  async deleteGradient(id: string): Promise<void> {
+    const { error } = await this.client.from(GRADIENTS_TABLE).delete().eq('id', id).eq('owner_id', await this.ownerId())
+    if (error) fail('Kunne ikke slette gradienten', error)
   }
 
   /**

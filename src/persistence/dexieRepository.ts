@@ -16,6 +16,12 @@ import { migratePresentation } from '../domain/migrations'
 import { presentationRevision } from '../domain/revision'
 import { validateLayoutTemplate } from '../domain/schema'
 import { parseThemeTemplateContent, type ThemeTemplate } from '../domain/themeTemplate'
+import {
+  parseSavedGradient,
+  validateLibraryGradient,
+  type LibraryGradient,
+  type SavedGradient,
+} from '../domain/gradientLibrary'
 import { documentByteSize, summarize } from '../domain/presentation'
 import type {
   AssetRef,
@@ -35,6 +41,7 @@ import {
   type SlaidsRepository,
   type StoredAsset,
   type ThemeTemplateRepository,
+  type GradientLibraryRepository,
 } from './repository'
 
 /** The `settings` key the autoerstatt list is stored under. */
@@ -48,7 +55,7 @@ export function trashedMessage(id: string): string {
   return `Presentasjonen «${id}» ligger i søppelkassen. Gjenopprett den fra biblioteket for å åpne den.`
 }
 
-export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRepository {
+export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRepository, GradientLibraryRepository {
   /**
    * The presentation ids this repository has seen as rows.
    *
@@ -534,6 +541,27 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
         }
       },
     )
+  }
+
+  async listGradients(): Promise<SavedGradient[]> {
+    const records = await this.database.gradients.orderBy('createdAt').toArray()
+    return records.map(parseSavedGradient).filter((entry): entry is SavedGradient => entry !== null)
+  }
+
+  async saveGradient(input: LibraryGradient): Promise<SavedGradient> {
+    const valid = validateLibraryGradient(input)
+    if (!valid) throw new RepositoryError('Gradienten er ugyldig og kan ikke lagres.')
+    return this.database.transaction('rw', this.database.gradients, async () => {
+      const now = new Date().toISOString()
+      const existing = await this.database.gradients.get(valid.id)
+      const saved: SavedGradient = { ...valid, createdAt: existing?.createdAt ?? now, updatedAt: now }
+      await this.database.gradients.put(saved)
+      return saved
+    })
+  }
+
+  async deleteGradient(id: string): Promise<void> {
+    await this.database.gradients.delete(id)
   }
 
 }

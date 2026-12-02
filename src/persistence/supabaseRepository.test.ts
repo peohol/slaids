@@ -11,6 +11,7 @@ import {
   ASSETS_TABLE,
   DELETE_FOLDER_FUNCTION,
   FOLDERS_TABLE,
+  GRADIENTS_TABLE,
   PRESENTATIONS_TABLE,
   SupabaseSlaidsRepository,
   TEMPLATES_TABLE,
@@ -19,6 +20,7 @@ import {
   USER_SETTINGS_TABLE,
 } from './supabaseRepository'
 import { themeTemplateContent } from '../domain/themeTemplate'
+import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 import { DEFAULT_AUTOCORRECT_RULES } from '../domain/autocorrect'
 import {
   TEST_OWNER_ID,
@@ -1613,5 +1615,46 @@ describe('SupabaseSlaidsRepository – søppelkassen', () => {
     await expect(repository.restorePresentation('borte')).rejects.toBeInstanceOf(
       RepositoryNotFoundError,
     )
+  })
+})
+
+describe('gradientbiblioteket i Supabase', () => {
+  const gradient = BUILT_IN_GRADIENTS[0].gradient
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    id: 'g1',
+    name: 'Havet',
+    gradient,
+    created_at: '2026-12-02T10:00:00Z',
+    updated_at: '2026-12-02T10:00:00Z',
+    ...overrides,
+  })
+
+  it('lister bare eierens egne, og hopper over en rad som ikke kan leses', async () => {
+    const { repository, fake } = repositoryFor({
+      resolve: () => ({ data: [row(), row({ id: 'g_bad', gradient: { stops: 'nei' } })] }),
+    })
+    expect((await repository.listGradients()).map((entry) => entry.id)).toEqual(['g1'])
+    expect(fake.queries[0].table).toBe(GRADIENTS_TABLE)
+    expect(filterValue(fake.queries[0], 'owner_id')).toBe(TEST_OWNER_ID)
+  })
+
+  it('lagrer på eierens egen rad, med navnet ryddet og definisjonen normalisert', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: row({ name: 'Havet' }) }) })
+    const saved = await repository.saveGradient({ id: 'g1', name: '  Havet ', gradient })
+    expect(saved).toMatchObject({ id: 'g1', name: 'Havet', gradient })
+    const upsert = fake.queries.at(-1)!
+    expect(upsert.op).toBe('upsert')
+    expect(upsert.values).toMatchObject({ id: 'g1', owner_id: TEST_OWNER_ID, name: 'Havet', gradient })
+  })
+
+  it('sender ingenting for en ugyldig gradient, og sletter bare egne', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: null }) })
+    await expect(repository.saveGradient({ id: 'g1', name: '', gradient })).rejects.toThrow(/ugyldig/)
+    expect(fake.queries).toHaveLength(0)
+    await repository.deleteGradient('g1')
+    const removal = fake.queries.at(-1)!
+    expect(removal.op).toBe('delete')
+    expect(filterValue(removal, 'owner_id')).toBe(TEST_OWNER_ID)
+    expect(filterValue(removal, 'id')).toBe('g1')
   })
 })

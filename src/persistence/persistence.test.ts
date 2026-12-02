@@ -24,6 +24,7 @@ import { containerWithDoc, createImage, createUntitledCard, createVideo } from '
 import { videoMedia } from '../domain/video'
 import { registerAsset, setThemeLogo, unknownAssetIds, usedAssetIds } from '../domain/commands'
 import { themeTemplateContent } from '../domain/themeTemplate'
+import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 import { newAssetId, newTemplateId } from '../domain/ids'
 import { decodeBase64, realImageBase64 } from '../domain/testImages'
 import { bytesToBlob } from './blob'
@@ -1479,5 +1480,44 @@ describe('DexieSlaidsRepository – temamaler', () => {
     expect(await repository.listThemeTemplates()).toEqual([])
     expect(await repository.getThemeTemplateLogo('tt_1')).toBeNull()
     expect((await repository.getUserSettings(null)).defaultThemeTemplateId).toBeNull()
+  })
+})
+
+describe('gradientbiblioteket i nettleseren', () => {
+  const gradient = BUILT_IN_GRADIENTS[0].gradient
+
+  it('lagrer, endrer, lister og sletter egne gradienter', async () => {
+    const repository = freshRepository()
+    const first = await repository.saveGradient({ id: 'g1', name: ' Havet mitt ', gradient })
+    expect(first).toMatchObject({ id: 'g1', name: 'Havet mitt', gradient })
+    await repository.saveGradient({ id: 'g2', name: 'Annen', gradient: BUILT_IN_GRADIENTS[1].gradient })
+
+    // Nytt navn og ny definisjon på den samme; når den ble laget, står.
+    const renamed = await repository.saveGradient({ id: 'g1', name: 'Fjorden', gradient: BUILT_IN_GRADIENTS[2].gradient })
+    expect(renamed.createdAt).toBe(first.createdAt)
+    expect((await repository.listGradients()).map((entry) => [entry.id, entry.name])).toEqual([
+      ['g1', 'Fjorden'],
+      ['g2', 'Annen'],
+    ])
+
+    await repository.deleteGradient('g1')
+    expect((await repository.listGradients()).map((entry) => entry.id)).toEqual(['g2'])
+  })
+
+  it('avviser en gradient uten navn eller med en ugyldig definisjon', async () => {
+    const repository = freshRepository()
+    await expect(repository.saveGradient({ id: 'g1', name: '  ', gradient })).rejects.toThrow(/ugyldig/)
+    await expect(
+      repository.saveGradient({ id: 'g1', name: 'Feil', gradient: { ...gradient, stops: [] } }),
+    ).rejects.toThrow(/ugyldig/)
+    expect(await repository.listGradients()).toEqual([])
+  })
+
+  it('hopper over en rad som ikke kan leses, og tar ikke resten med seg', async () => {
+    const database = freshDatabase()
+    const repository = new DexieSlaidsRepository(database)
+    await repository.saveGradient({ id: 'g1', name: 'God', gradient })
+    await database.gradients.put({ id: 'g0', name: 'Ødelagt', gradient: { stops: 'nei' }, createdAt: '2000', updatedAt: '2000' })
+    expect((await repository.listGradients()).map((entry) => entry.id)).toEqual(['g1'])
   })
 })
