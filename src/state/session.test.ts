@@ -8,6 +8,8 @@ import { authSessionStorage } from '../supabase/authStorage'
 import { stopSessionWatcher, useSessionStore } from './session'
 import { useToasts } from './toast'
 import { useEditorStore } from './store'
+import { useGradientLibrary } from './gradientLibrary'
+import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 
 const URL_KEY = 'VITE_SUPABASE_URL'
 const KEY_KEY = 'VITE_SUPABASE_PUBLISHABLE_KEY'
@@ -466,8 +468,15 @@ describe('utlogging', () => {
     await useSessionStore.getState().start()
     useEditorStore.getState().setPresentation(createPresentation({ title: 'Hemmelig' }))
     writePref(lastOpenPresentationKey(USER.id), 'p1')
+    // Biblioteket hører til den innloggede brukeren, fra innloggingen av.
+    expect(useGradientLibrary.getState().owner).toBe(USER.id)
+    useGradientLibrary.setState({
+      status: 'ready',
+      saved: [{ id: 'g1', name: 'Privat', gradient: BUILT_IN_GRADIENTS[0].gradient, createdAt: 'a', updatedAt: 'a' }],
+    })
 
     await useSessionStore.getState().signOut()
+    expect(useGradientLibrary.getState()).toMatchObject({ owner: null, status: 'idle', saved: [] })
 
     // auth-js fjerner den lagrede sesjonen også når revoke-kallet feiler. Å bli
     // stående som innlogget ville satt storen i strid med SDK-en, og reloaden

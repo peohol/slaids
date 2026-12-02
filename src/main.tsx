@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Root } from './Root'
 import { applyAppearance, useAppearance } from './state/appearance'
+import { startGradientTrial } from './state/gradientTrial'
 import { WorkspaceProvider } from './ui/workspace/WorkspaceContext'
 import { isPlayerOriginPage } from './video/playerOrigin'
 import './styles/global.css'
@@ -14,6 +15,8 @@ if (!container) throw new Error('Fant ikke #root')
 
 // Before the first render, so a chosen appearance is in force from the start.
 applyAppearance(useAppearance.getState().appearance)
+// Gradientene før de er sluppet: bare med lokal lagring, før noe dokument leses.
+startGradientTrial(window.location.search)
 
 /*
  * Avspillingsvertens origin er bare for `video-player.html` (§ 26.1, 1A.0).

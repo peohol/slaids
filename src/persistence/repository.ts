@@ -11,6 +11,7 @@ import type { UserSettings } from '../domain/userSettings'
 import type { AutocorrectRule } from '../domain/autocorrect'
 import type { SharedPresentationSnapshot } from '../domain/sharing'
 import type { ThemeTemplate } from '../domain/themeTemplate'
+import type { GradientChange, LibraryGradient, SavedGradient } from '../domain/gradientLibrary'
 import type {
   AssetRef,
   Folder,
@@ -307,6 +308,38 @@ export interface ThemeTemplateRepository {
    * malen noens standard for nye presentasjoner, er det valget tomt etterpå.
    */
   deleteThemeTemplate(id: string): Promise<void>
+}
+
+/**
+ * Brukerens egne gradienter (§ 14.1, gradientbiblioteket), med samme
+ * tilgangsregel som temamalene: bare eieren ser, endrer og sletter dem.
+ *
+ * Et eget grensesnitt, som temamalene: agentenes lager trenger det ikke ennå.
+ * Ingen presentasjon peker hit – et valg fra biblioteket er en kopi.
+ */
+export interface GradientLibraryRepository {
+  /*
+   * Hvert kall sier hvilken bruker det gjelder (`owner`), slik appen så
+   * innloggingen da det ble bestilt. `null` betyr uten konto, og gjelder bare
+   * lagringen i nettleseren: med konto avvises et kall uten eier. Lageret
+   * kontrollerer eieren mot innloggingen det faktisk har, og bruker den i
+   * spørringen: er brukeren byttet i mellomtiden, avvises kallet i stedet for å
+   * lagre hos en annen.
+   */
+  /** Brukerens egne gradienter, eldste først. En rad som ikke kan leses, hoppes over. */
+  listGradients(owner: string | null): Promise<SavedGradient[]>
+  /**
+   * Lagre en ny gradient. Finnes id-en fra før – hos brukeren selv eller en
+   * annen – endres ingenting, og kallet feiler (`RepositoryConflictError`).
+   */
+  createGradient(owner: string | null, gradient: LibraryGradient): Promise<SavedGradient>
+  /**
+   * Endre en egen gradient: bare feltene i `change`. Oppretter aldri: er den
+   * slettet, eller er den en annens, feiler kallet (`RepositoryNotFoundError`).
+   */
+  updateGradient(owner: string | null, id: string, change: GradientChange): Promise<SavedGradient>
+  /** Slett en egen gradient. En annens berøres ikke. */
+  deleteGradient(owner: string | null, id: string): Promise<void>
 }
 
 /**

@@ -17,10 +17,12 @@ import { FONT_SCALE_PRESETS, SPACING_PRESETS, type ThemeScalePreset } from '../.
 import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 import type { PresentationTheme } from '../../domain/types'
 import { notify } from '../../state/toast'
-import { useEditorStore } from '../../state/store'
+import { useEditorStore, useShownPresentation } from '../../state/store'
 import { ensureWebFonts } from '../fonts'
 import { Modal } from '../components/Modal'
-import { ColorPickerButton } from '../components/ColorPicker'
+import { presentationFill } from '../components/fill/presentationFill'
+import { FillPickerButton } from '../components/fill/FillPickerButton'
+import { measuredAspect, PILL_ASPECT, sectionPillInStrip } from '../components/fill/FillPicker'
 import { ThemePreview } from './ThemePreview'
 import { ThemeLogoSettings } from './ThemeLogoSettings'
 import { ThemeTemplates } from './ThemeTemplates'
@@ -99,6 +101,8 @@ export function ThemeModal({
   onOpenChange: (open: boolean) => void
 }) {
   const presentation = useEditorStore((state) => state.presentation)
+  // Forhåndsvisningen viser et utkast, om et er i gang (en gradient som dras).
+  const shown = useShownPresentation()
   const run = useEditorStore((state) => state.run)
   /** Which field is waiting for its font to become measurable. */
   const [loading, setLoading] = useState<'heading' | 'body' | null>(null)
@@ -113,8 +117,9 @@ export function ThemeModal({
   // Dekket har ikke én bakgrunn, så forhåndsvisningene står på den leseren møter
   // først: forsidens.
   const front = presentation.slides[0]
-  const previewBackground = front.backgroundColor
-  const previewAccent = front.accentColor
+  const shownFront = shown?.slides[0] ?? front
+  const previewBackground = shownFront.backgroundColor
+  const previewAccent = shownFront.accentColor
 
   /**
    * Alt i temadialogen er en persons valg: tekst som ikke lenger får plass i
@@ -220,25 +225,25 @@ export function ThemeModal({
       <div className="field">
         <label id="theme-front-colors-label">Forsidens farger</label>
         <div className="theme-modal__colors" role="group" aria-labelledby="theme-front-colors-label">
-          <ColorPickerButton
+          <FillPickerButton
+            target={`background:${front.id}`}
             value={front.backgroundColor}
             label="Bakgrunnsfarge"
             testId="theme-front-background"
-            onChange={(color) =>
-              run('section-background', (current) =>
-                setSectionBackgroundColor(current, current.slides[0].id, color),
-              )
-            }
+            {...presentationFill('section-background', (current, color) =>
+              setSectionBackgroundColor(current, current.slides[0].id, color),
+            )}
           />
-          <ColorPickerButton
+          <FillPickerButton
+            target={`accent:${front.id}`}
             value={front.accentColor}
             label="Aksentfarge"
             testId="theme-front-accent"
-            onChange={(color) =>
-              run('section-accent', (current) =>
-                setSectionAccentColor(current, current.slides[0].id, color),
-              )
-            }
+            // Forsidens tittelpille i filmstripen: scenen kan vise en annen side.
+            objectAspect={measuredAspect(sectionPillInStrip(front.id), PILL_ASPECT)}
+            {...presentationFill('section-accent', (current, color) =>
+              setSectionAccentColor(current, current.slides[0].id, color),
+            )}
           />
         </div>
         <p className="hint">

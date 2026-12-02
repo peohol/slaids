@@ -82,7 +82,7 @@ import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { readPref, writePref } from '../../state/prefs'
 import { hasStructuralClipboard } from '../../state/clipboard'
 import { useSharingStore, useShareUrl } from '../../state/sharing'
-import { useEditorStore, type ActiveField } from '../../state/store'
+import { useEditorStore, useShownPresentation, type ActiveField } from '../../state/store'
 import { notify } from '../../state/toast'
 import { ensureWebFonts, webFontsReady } from '../fonts'
 import { copyZoneToClipboard, cutZoneToClipboard, pasteClipboardIntoZone } from './zoneClipboard'
@@ -252,6 +252,12 @@ export function EditorView({
   openThemeOnLoad?: boolean
 }) {
   const presentation = useEditorStore((state) => state.presentation)
+  /**
+   * Dokumentet slik lerretet tegner det: med et utkast, om et er i gang (en
+   * gradient som dras). Bare scenen og fargene sidene tegnes i, leser det –
+   * inspektøren og alt som endrer, ser dokumentet slik det er lagret.
+   */
+  const shown = useShownPresentation()
   const loading = useEditorStore((state) => state.loading)
   const loadError = useEditorStore((state) => state.loadError)
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId)
@@ -618,7 +624,16 @@ export function EditorView({
    * renderer under the provider reads it instead of counting backwards for
    * itself.
    */
-  const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
+  const shownPages = useMemo(
+    () => (shown && shown !== presentation ? deckPages(shown, { shareUrl, citationStyle }) : pages),
+    [shown, presentation, pages, shareUrl, citationStyle],
+  )
+  const sectionColors = useMemo(() => deckSectionColors(shownPages), [shownPages])
+  /** Den viste siden slik scenen tegner den, med utkastet – eller siden selv. */
+  const shownSlide = useMemo(
+    () => (shown === presentation ? slide : (shown?.slides.find((entry) => entry.id === slide?.id) ?? slide)),
+    [shown, presentation, slide],
+  )
   const logo = presentation ? deckLogoLayout(presentation) : null
 
   /**
@@ -2122,7 +2137,7 @@ export function EditorView({
   ) : section ? (
     <LogoDragScope>
       <SectionStage
-        section={section}
+        section={shownSlide?.kind === 'section' ? shownSlide : section}
         {...stageFocusProps}
         {...stageZoomProps}
         onContextMenu={handleSectionMenu}
@@ -2140,7 +2155,7 @@ export function EditorView({
   ) : contentSlide ? (
     <LogoDragScope>
       <EditorStage
-        slide={contentSlide}
+        slide={shownSlide?.kind === 'content' ? shownSlide : contentSlide}
         actions={zoneActions}
         onAddContent={addContentTo}
         onPickImage={(nodeId) => {

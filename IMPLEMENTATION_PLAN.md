@@ -2593,9 +2593,11 @@ beholder den.
 
 ## 14.1\. Fargegradienter
 
-Status 2.12.2026: etappe 1 (fundamentet) og etappe 2 (gradienteditoren) er
-bygget. Gradienter kan ennå ikke lagres eller velges i produksjon – se
-«Innføring i etapper». Editoren kan prøves på prøvesiden `?gradienteditor`.
+Status 2.12.2026: etappe 1 (fundamentet), etappe 2 (gradienteditoren) og
+etappe 3 (fargevelgeren, biblioteket og kontrastmerket) er bygget. Gradienter
+kan ennå ikke lagres eller velges i produksjon – se «Innføring i etapper». Alt
+kan prøves i en fane med lokal lagring ved å legge `?gradienter` til
+adressen.
 
 En gradient er et **likeverdig alternativ til en heldekkende farge** i hvert
 brukerdefinerbare fyll- og bakgrunnsfelt i en presentasjon. Den er en utvidelse
@@ -2870,17 +2872,130 @@ legger en eldre gradient over en nyere.
 - Enkeltfargene velges med dagens palett (`ColorSwatchGrid`), som også har
   systemets fargevelger.
 
-Til editoren er bygget inn i fargevelgeren (etappe 3), kan den prøves på
-**prøvesiden** `?gradienteditor`: en dialog med en gradient som bare finnes på
-siden, et valg av hva den fyller og en egen angrehistorikk. Den vises alene,
-uten noen presentasjon bak seg, så ingen tast eller handling i prøven når en
-ekte presentasjon. Prøvesiden fjernes i etappe 3.
+Endres verdien fordi noen har bedt om angre eller gjør om, avbrytes et drag
+straks – også før steget er gjort, mens editoren viser siden det gjelder
+(`historyRequests` i editorens lager, gitt til editoren som `interruptions`).
+
+### Fargevelgeren
+
+`FillPicker` (`src/ui/components/fill/`) er velgeren for hvert fyll: i
+egenskapspanelet (kort, korttittel, bildetekst, inndelingens aksent og
+bakgrunn), i temaeditoren (forsidens farger, gjennom `FillPickerButton`) og i
+tekstverktøylinjen (overskriftens aksent). Den har tre valg:
+
+- **Standard** (bare der fyllet kan arve): fjerner det valgte fyllet (`null`), og
+  viser hva det arver – en farge eller en gradient.
+- **Ensfarget**: paletten og systemets fargevelger, akkurat som før. Den som
+  bare vil ha en farge, møter aldri gradientinnstillingene.
+- **Gradient**: biblioteket som fargeprøver, «Ny gradient» (fra fargen som er
+  i bruk, et hakk mørkere eller lysere bort fra tekstfargen, så kontrasten
+  holder) og «Rediger …», som åpner den felles editoren i en dialog. Hver
+  ferdige endring i dialogen er ett angresteg i presentasjonen.
+
+Valget som vises, følger fyllet som er i bruk; et valg av fane som ikke er
+brukt ennå, gjelder til fyllet endres – av et valg, et angre eller
+kontekstmenyen. Velgeren hører til ett mål (`target`: én inndelings bakgrunn,
+ett korts bakgrunn eller én korttittel – også når kortet bytter type –, én
+overskrift i ett felt): for et annet mål begynner den på nytt, så verken
+fanen, en åpen editor eller hvilken gradient i biblioteket fyllet kom fra,
+følger med.
+
+**Opphavet** – den egne gradienten «Lagre i «navn»» lagrer tilbake i – er bare
+det velgeren selv har bekreftet: et valg fra biblioteket eller en lagring i det
+(`fillOrigin.ts`). Lik verdi er ikke bevis: B fra kontekstmenyen, snudd til det
+samme som A, og to gradienter med samme definisjon, har ikke hverandres
+opphav. Velgeren følger derfor fyllobjektene i dokumentet, ikke verdiene: en
+endring i editoren fører opphavet videre bare når den endrer et fyll som kom
+fra det, og et angre eller gjør om kjennes igjen fordi det legger tilbake
+nettopp det fyllobjektet som var der. Alt annet – kontekstmenyen, en annen
+velger, et nytt objekt med lik verdi – gjør at fyllet ikke har opphavet, og da
+tilbys ingen overskriving. Et valg av det fyllet som alt gjelder, endrer ingenting
+og gir intet angresteg. En lagring som svarer etter at dialogen er lukket, eller
+etter at fyllet er endret eller valgt på nytt (også til lik verdi), blir ikke
+opphav. Er gradientene ikke slått på, er velgeren bare paletten, uendret.
+
+**Under et drag** i editoren vises utkastet på lerretet uten å lagres: et fyll
+i presentasjonen gjennom `showPreview` i editorlageret (scenen, filmstripens
+miniatyrer og temaeditorens forhåndsvisning tegner det; inspektørene, menyene
+og alt som endrer, ser det lagrede), en overskrift som et dekor på overskriften
+i tekstfeltet. Escape, angre eller en lukket dialog tar utkastet bort.
+
+Editoren har **proporsjonene** til det som fylles, målt når den åpnes
+(`measuredAspect`): sonen, korttittelen, bildeteksten og overskriften markøren
+står i. En inndelings aksent farger mest av alt inndelingens tittelpille, så
+det er den som måles – på scenen når inndelingen vises der, ellers i
+filmstripen; i temaeditoren forsidens pille i filmstripen, siden scenen kan vise
+en annen side. Overskrifter og kortheadere senere i inndelingen arver aksenten,
+men pillen er den som representerer den. Er objektet ikke på skjermen, brukes
+en vanlig pilles proporsjoner (5:1).
+
+**En overskrift** får fargen gjennom tekstfeltet, men et fargevalg er ikke
+skriving: hvert valg og hver ferdige endring i editoren er sitt eget angresteg
+(`separateNextChange`), aldri slått sammen med teksten før eller etter.
+Velgeren i verktøylinjen gjelder overskriften markøren står i – den første når
+utvalget går over flere – og bare den, både utkastet og det som lagres
+(`setHeadingFillAt`). Kontekstmenyen gjelder utvalget, som andre tekstvalg der.
+
+**Kontekstmenyene** har den samme paletten og, når gradientene er på,
+biblioteket som fargeprøver etter fargene: de brytes over flere rader i
+palettens bredde og ruller når de er mange, så menyen aldri blir bredere eller
+høyere av dem. En undermeny som ikke får plass ved siden av menyen den kom fra
+(en smal skjerm), flyttes sidelengs inn i vinduet. En gradient redigeres i
+panelet.
+
+### Biblioteket
+
+- **Innebygd** (`BUILT_IN_GRADIENTS` i `src/domain/gradientLibrary.ts`): Hav,
+  Skifer, Skog, Sand, Nordlys, Skumring, Is, Grafitt og Lavendel – nøkterne,
+  med nok kontrast mot svart eller hvit tekst over hele flaten (testet).
+- **Personlig**: hver bruker lagrer egne gradienter med navn
+  (`GradientLibraryRepository`): i nettleseren i tabellen `gradients`
+  (IndexedDB), med konto i `public.slaids_gradients` med samme tilgangsregel som
+  temamalene – bare eieren, og bare en aktiv bruker, kan se, lagre, endre og
+  slette (RLS). Å lagre en ny er en ren innsetting (en id som finnes, også hos
+  en annen eier, avvises), å endre er en oppdatering av bare feltene som
+  endres, avgrenset til eieren også uten radregler (servernøkkel), og oppretter
+  aldri. I editoren (`state/gradientLibrary.ts`) hører listen til den
+  innloggede brukeren: den tømmes ved hvert brukerbytte, og svar som er på vei
+  for den forrige, kastes. Hvert kall til lageret har med seg brukeren det ble
+  bestilt for (`null` bare uten konto: Supabase-lageret avviser et kall uten
+  eier, også med servernøkkel), og Supabase-lageret avviser det uten å sende
+  noe hvis innloggingen i mellomtiden er en annen – også før appen har fått beskjed om
+  byttet – og avgrenser spørringen til nettopp den brukeren. Endringer av én
+  gradient sendes én om gangen, i rekkefølge, og en slettet gradient endres
+  ikke mer, så et sent svar aldri gjenoppretter eller overskriver noe. Feiler
+  en sletting, kommer gradienten tilbake i den nyeste utgaven lageret har
+  bekreftet. I editoren: «Lagre i biblioteket …» i gradientdialogen, «Lagre
+  i «navn»» når en egen gradient er valgt og endret, og «Ordne …» for nytt navn
+  og sletting (feltet viser og sammenligner med det siste navnet som er sendt
+  til lageret har svart, så et navn skrevet tilbake før svaret kommer, sendes
+  også). En ny gradient fra en eksisterende er å velge den, endre den og
+  lagre den som ny.
+- **Et valg kopierer** definisjonen inn i presentasjonen. Ingen presentasjon
+  peker på biblioteket, så en gradient som senere endres eller slettes der,
+  endrer ingenting som alt er laget.
+
+### Kontrastmerket
+
+Når et fyll på sliden er en gradient som verken svart eller hvit tekst når
+`MIN_TEXT_CONTRAST` mot (`fillWarnings`: bakgrunnen, aksenten på en
+inndeling, kort, korttitler, overskriftspiller og bildetekster, med fargen som
+faktisk tegnes, egen eller arvet), viser scenen et lite merke, «Lav kontrast»,
+i hjørnet. Bildeteksten tegnes som før – hvit tekst med skygge over bildet,
+bak en halvgjennomsiktig utgave av fyllet – og vurderes med den samme regelen,
+men forklaringen sier hva det betyr der: hvit tekst kan bli vanskelig å lese
+der gradienten er lys, særlig over et lyst bilde. Et trykk
+forklarer at deler av teksten kan bli vanskelige å lese, og hva det gjelder.
+Gradientdialogen og velgeren viser den samme forklaringen for fyllet som
+velges. Merket er bare i redigeringen – aldri i presentasjonsmodus, en delt
+visning eller PDF – og stopper, endrer eller legger aldri noe bak teksten.
 
 ### Innføring i etapper
 
 Etappene er en arbeidsdeling, ikke en tillatelse til å vise uferdige gradienter
-i produksjon. `GRADIENT_FILLS_ENABLED` (i `fill.ts`) er av til alt som leser og
-skriver fyll håndterer gradienter. Så lenge den er av, slipper verken lagrede
+i produksjon. `GRADIENT_FILLS_RELEASED` (i `fill.ts`) er av til alt som leser
+og skriver fyll håndterer gradienter, og `gradientFillsEnabled()` er svaret alle
+spør. Så lenge den er av, slipper verken lagrede
 dokumenter, temamaler eller utklipp (`storedFill` i skjemaet) eller kommandoene
 (`normalizeFill`) inn en gradient. Det gjelder også fargen på en overskrift i
 rik tekst: attributtene er ellers løse, men skjemaet for en tekstnode godtar
@@ -2892,6 +3007,14 @@ skjemaversjonen, slik
 at en eldre fane som åpner et dokument med gradient, sier fra i stedet for å
 feile.
 
+**Prøven** før de er sluppet: `?gradienter` i adressen slår gradientene på i
+den fanen (`startGradientTrial`, husket i fanen til den lukkes) – og bare når
+appen lagrer lokalt i nettleseren. Med en konto skjer ingenting, så en gradient
+kan ikke nå en server, en annen enhet eller en annen fane før etappe 4. Prøven
+lagrer i sin egen database (`slaids-gradienter`) og husker sin egen sist åpne
+presentasjon, så en vanlig fane – som avviser gradienter – aldri møter et
+dokument fra prøven.
+
 1. **Fundament** (bygget): denne spesifikasjonen, datamodell og validering,
    geometri, felles rendring på alle flater, kontrast, arv, tester.
 2. **Gradienteditor** (bygget): felles editor med gradientstripe, flyttbare farger,
@@ -2901,7 +3024,7 @@ feile.
    kontinuerlig forhåndsvisning i objektets proporsjoner; én draoperasjon er
    én angrebar endring; mobil og berøring. Enkeltfargene velges med dagens
    palett og systemets fargevelger.
-3. **Full integrasjon**: fargevelgeren får «Standard / Ensfarget / Gradient»
+3. **Full integrasjon** (bygget): fargevelgeren får «Standard / Ensfarget / Gradient»
    uten at den som bare vil ha en farge, møter gradientinnstillingene; alle
    fargeprøver (også den arvede) viser gradienter; temaeditoren,
    egenskapspanelet, tekstverktøylinjen og kontekstmenyene bruker de samme
@@ -5951,6 +6074,7 @@ eller slettes) av alle aktive brukere:
 | `slaids_assets`         | hele `AssetRef` som `ref jsonb` + `object_path` i Storage  |
 | `slaids_user_settings`  | én rad per bruker (`owner_id` er nøkkelen): brukerens egne innstillinger, nå `autocorrect jsonb` (§ «Autoerstatning mens man skriver») og `default_theme_template_id` (§ 15.4) |
 | `slaids_theme_templates` | temamaler (§ 15.4): innholdet som `template jsonb`, `visibility` (`private`/`shared`) og `logo_path` i Storage. Den eneste tabellen der andre aktive brukere kan lese rader: de delte malene |
+| `slaids_gradients`      | brukerens egne gradienter (§ 14.1, biblioteket): `name` og definisjonen som `gradient jsonb`. Bare eieren; migrasjonen er `20261202120000_slaids_gradients.sql` |
 
 Slides, soner og referanser normaliseres **ikke** ut i egne tabeller. Dokumentet
 er domenemodellen Slaids allerede validerer og migrerer; en oppsplitting ville

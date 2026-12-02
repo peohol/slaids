@@ -83,6 +83,14 @@ interface EditorStore {
 
   past: HistoryEntry[]
   future: HistoryEntry[]
+  /**
+   * Hvor mange angre og gjør om som er bedt om – talt når de bes om, ikke når
+   * de gjøres (et steg på en annen side venter mens den siden vises). En
+   * bevegelse som skriver en hel verdi når den slutter – et gradienthåndtak som
+   * dras – følger med på denne og slipper, så den aldri skriver dokumentet den
+   * begynte fra over steget brukeren ba om.
+   */
+  historyRequests: number
   lastLabel: string | null
   lastChangeAt: number
   coalesceStartedAt: number
@@ -115,6 +123,17 @@ interface EditorStore {
   confirmDepositBreak: () => void
   /** Throw the held change away. The deck is exactly as it was. */
   cancelDepositBreak: () => void
+
+  /**
+   * Et utkast som vises på lerretet uten å lagres – en gradient mens den dras
+   * i editoren (§ 14.1). Det er ikke en endring: ingen historikk, ingen
+   * lagring, og det gjelder bare så lenge dokumentet det ble regnet fra, er
+   * det som står (`base`). En hvilken som helst endring, angre eller ny
+   * presentasjon gjør det dermed foreldet av seg selv. Se `useShownPresentation`.
+   */
+  preview: { base: Presentation; presentation: Presentation } | null
+  /** Vis et utkast (kommandoen brukt på dokumentet slik det står), eller ta det bort (`null`). */
+  showPreview: (command: ((presentation: Presentation) => Result<Presentation>) | null) => void
 
   setPresentation: (presentation: Presentation | null) => void
   setLoading: (loading: boolean) => void
@@ -175,6 +194,14 @@ interface EditorStore {
    * kommer senere, blir et eget steg som vanlig.
    */
   joinNextChange: () => void
+  /**
+   * Gjør den neste endringen til et eget angresteg, også når den kommer
+   * gjennom tekstfeltets vanlige vei (`typing:`), og la ikke skriving rett
+   * etter slå seg sammen med den. For et valg i et tekstfelt som ikke er
+   * skriving – en gradient på en overskrift. Gjelder bare endringer i samme
+   * synkrone kjøring, som `joinNextChange`.
+   */
+  separateNextChange: () => void
   canUndo: () => boolean
   canRedo: () => boolean
 
@@ -208,6 +235,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   past: [],
   future: [],
+  historyRequests: 0,
   lastLabel: null,
   lastChangeAt: 0,
   coalesceStartedAt: 0,
@@ -216,6 +244,13 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   saveStatus: 'saved',
   lastSavedAt: null,
+
+  preview: null,
+  showPreview: (command) => {
+    const base = get().presentation
+    const result = command && base ? command(base) : null
+    set({ preview: base && result?.ok ? { base, presentation: result.value } : null })
+  },
 
   setPresentation: (presentation) => {
     // A deck opens where the work is. The front page is page one and sits first
@@ -236,6 +271,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       // A question about the deck that is being put away is not a question
       // about the one being opened.
       pendingDepositBreak: null,
+      preview: null,
     })
   },
 
@@ -358,13 +394,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   undo: () => requestStep(set, get, 'undo'),
   redo: () => requestStep(set, get, 'redo'),
   settleHistory: () => settleSteps(set, get),
-  joinNextChange: () => {
-    if (joinNext) return
-    joinNext = true
-    queueMicrotask(() => {
-      joinNext = false
-    })
-  },
+  joinNextChange: () => markNextChange('join'),
+  separateNextChange: () => markNextChange('separate'),
 
   canUndo: () => get().past.length > 0,
   canRedo: () => get().future.length > 0,
@@ -477,6 +508,7 @@ function requestStep(set: SetState, get: GetState, direction: HistoryDirection):
   // The held change was computed from the document the user is stepping away
   // from, so the question about it goes now, not when the step lands.
   if (get().pendingDepositBreak) set({ pendingDepositBreak: null })
+  set({ historyRequests: get().historyRequests + 1 })
   historySteps.queued.push(direction)
   if (historySteps.timer === null) runSteps(set, get)
 }
@@ -557,8 +589,17 @@ function applyStep(set: SetState, state: EditorStore, direction: HistoryDirectio
   })
 }
 
-/** Se `joinNextChange`. */
-let joinNext = false
+/** Se `joinNextChange` og `separateNextChange`. */
+let nextChange: 'join' | 'separate' | null = null
+
+function markNextChange(mode: 'join' | 'separate'): void {
+  const queued = nextChange !== null
+  nextChange = mode
+  if (queued) return
+  queueMicrotask(() => {
+    nextChange = null
+  })
+}
 
 function commit(
   set: SetState,
@@ -573,11 +614,13 @@ function commit(
    * would wipe out a whole paragraph, or edits to two different fields would
    * collapse into each other.
    */
-  const joined = joinNext && state.past.length > 0
-  joinNext = false
+  const joined = nextChange === 'join' && state.past.length > 0
+  const separate = nextChange === 'separate'
+  nextChange = null
   const coalesce =
     joined ||
-    (state.lastLabel === label &&
+    (!separate &&
+      state.lastLabel === label &&
       label.startsWith('typing:') &&
       now - state.lastChangeAt < COALESCE_IDLE_MS &&
       now - state.coalesceStartedAt < COALESCE_RUN_MS &&
@@ -589,7 +632,8 @@ function commit(
       ? state.past
       : clampHistory([...state.past, { presentation: state.presentation as Presentation, label, at: now }]),
     future: [],
-    lastLabel: label,
+    // Et eget steg skal heller ikke få neste skriving slått sammen med seg.
+    lastLabel: separate ? null : label,
     lastChangeAt: now,
     coalesceStartedAt: coalesce ? state.coalesceStartedAt : now,
     saveStatus: 'dirty',
@@ -682,3 +726,15 @@ function reconcileSelection(
   }
   return patch
 }
+
+/**
+ * Dokumentet slik det skal vises: utkastet når et er i gang og fortsatt
+ * gjelder, ellers dokumentet selv. Bare for å tegne – en kommando regner
+ * alltid fra det lagrede (`run` får det som `current`).
+ */
+export function shownPresentation(state: Pick<EditorStore, 'presentation' | 'preview'>): Presentation | null {
+  const { presentation, preview } = state
+  return preview && presentation && preview.base === presentation ? preview.presentation : presentation
+}
+
+export const useShownPresentation = (): Presentation | null => useEditorStore(shownPresentation)

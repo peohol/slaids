@@ -238,3 +238,47 @@ describe('deling av mapper', () => {
     }
   })
 })
+
+/**
+ * Brukernes egne gradienter (§ 14.1): private, med samme regel som temamalene –
+ * bare eieren, og bare en aktiv Slaids-bruker, ser, legger til, endrer og
+ * sletter. Ingen delt synlighet, ingenting til anon.
+ */
+describe('gradientbiblioteket', () => {
+  const migration = migrationNamed('slaids_gradients')
+  const sql = migration ? statementsIn(migration) : ''
+
+  it('finnes som en migrasjon som kan kjøres på nytt', () => {
+    expect(migration).not.toBe('')
+    expect(sql).toMatch(/create\s+table\s+if\s+not\s+exists\s+public\.slaids_gradients/i)
+    expect(sql).toMatch(/alter\s+table\s+public\.slaids_gradients\s+enable\s+row\s+level\s+security/i)
+    for (const created of sql.match(/create\s+(?:table|index|policy)\s+(?:if\s+not\s+exists\s+)?(\S+)/gi) ?? []) {
+      expect(created).toMatch(/slaids_/i)
+    }
+  })
+
+  it('lar bare eieren, som aktiv bruker, gjøre noe med en rad', () => {
+    const policies = sql.match(/create\s+policy[\s\S]*?;/gi) ?? []
+    expect(policies.map((policy) => policy.match(/for\s+(\w+)/i)?.[1]?.toLowerCase()).sort()).toEqual([
+      'delete',
+      'insert',
+      'select',
+      'update',
+    ])
+    for (const policy of policies) {
+      expect(policy).toMatch(/to\s+authenticated/i)
+      const clauses = policy.match(/(?:using|with\s+check)\s*\(([\s\S]*?)\)\s*(?:with|;)/gi) ?? []
+      expect(clauses.length).toBeGreaterThan(0)
+      for (const clause of clauses) {
+        expect(clause).toMatch(/auth\.uid\(\)\)\s*=\s*owner_id/i)
+        expect(clause).toMatch(/slaids_is_active_user\(\)/i)
+        expect(clause).not.toMatch(/visibility|shared|or\s/i)
+      }
+    }
+  })
+
+  it('gir anon ingenting', () => {
+    expect(sql).toMatch(/revoke\s+all\s+on\s+table\s+public\.slaids_gradients\s+from\s+anon/i)
+    expect(sql).not.toMatch(/grant[^;]*\bto\s+anon/i)
+  })
+})

@@ -37,7 +37,7 @@ export function sectionMenu(input: SectionMenuInput, handlers: TextMenuHandlers,
     id: string,
     label: string,
     value: Fill,
-    set: (presentation: Presentation, slideId: string, color: string) => Result<Presentation>,
+    set: (presentation: Presentation, slideId: string, color: Fill) => Result<Presentation>,
   ) =>
     colorSubmenu(id, label, value, null, (picked) => {
       if (picked) commit(id, (presentation) => set(presentation, section.id, picked))

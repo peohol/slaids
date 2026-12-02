@@ -31,7 +31,9 @@ import { Icon } from '../components/Icon'
 import { MenuButton } from '../components/MenuButton'
 import { Tooltip } from '../components/Tooltip'
 import { unavailable } from '../components/unavailable'
-import { ColorPickerButton } from '../components/ColorPicker'
+import { isGradientFill, type Fill } from '../../domain/fill'
+import { FillPickerButton } from '../components/fill/FillPickerButton'
+import { elementAspect, PILL_ASPECT } from '../components/fill/FillPicker'
 import type { MenuAction } from '../components/contextMenu'
 import { keepFocus } from '../components/focusKeeping'
 import { pressedButton } from '../components/pressed'
@@ -40,6 +42,7 @@ import { inheritedPill, standardLabel, type InheritedPill } from './colorInherit
 import { isZoneTextField } from './textTarget'
 import { inlineImageEntries, tableEntries, textEntry } from './contextMenu/textMenu'
 import { SymbolPickerButton } from './SymbolPicker'
+import { headingFillAt, previewHeadingFill, setHeadingFillAt } from './headingPreview'
 import {
   FIELD_TITLES,
   TEXT_GROUPS,
@@ -294,6 +297,7 @@ function TextToolbarBar({ onInsertReference, onOptimizeImage }: TextToolbarProps
       </Group>
       <WhereTheCaretIs
         editor={editor}
+        field={`${slide?.id ?? ''}:${nodeId}:${subfieldId ?? ''}`}
         accent={inheritedPill(slide ? findLeaf(slide.root, nodeId)?.content : null, sectionAccent)}
         onOptimizeImage={onOptimizeImage}
       />
@@ -320,10 +324,13 @@ function verticalEntries(current: VerticalAlign, set: (align: VerticalAlign) => 
  */
 function WhereTheCaretIs({
   editor,
+  field,
   accent,
   onOptimizeImage,
 }: {
   editor: Editor
+  /** Feltet verktøylinjen gjelder, så overskriftens fargevelger hører til én overskrift i ett felt. */
+  field: string
   accent: InheritedPill
   onOptimizeImage: (assetId: string) => void
 }) {
@@ -339,13 +346,30 @@ function WhereTheCaretIs({
    * picking Standard again clears the attribute rather than writing today's
    * colour into the document — which is what keeps it following tomorrow.
    */
-  const picked: unknown = editor.getAttributes('heading').color
-  const explicitColor = typeof picked === 'string' ? picked : null
+  const heading = inAccent ? headingAtCaret(editor) : null
+  const explicitColor = heading ? headingFillAt(editor, heading.pos) : null
+
+  /*
+   * Velgeren gjelder overskriften markøren står i, og bare den – også når
+   * utvalget går over flere (`setHeadingFillAt`). Et fargevalg er ikke
+   * skriving, selv om det når dokumentet gjennom tekstfeltet: hvert valg og
+   * hver ferdige endring i gradienteditoren er sitt eget angresteg, aldri slått
+   * sammen med teksten rundt (`separateNextChange`).
+   */
+  const setHeadingColor = (pos: number, color: Fill | null) => {
+    useEditorStore.getState().separateNextChange()
+    // Ikke fokus tilbake til teksten for hver endring i gradienteditoren: den
+    // har fokus selv, og teksten får det igjen når den lukkes.
+    setHeadingFillAt(editor, pos, color, color === null || !isGradientFill(color))
+  }
 
   return (
     <Group label="Der markøren står" testId="caret-tools">
-      {inAccent && (
-        <ColorPickerButton
+      {inAccent && heading && (
+        <FillPickerButton
+          // Én velger per overskrift: står markøren i en annen, begynner den på nytt.
+          key={`${field}:${heading.pos}`}
+          target={`${field}:${heading.pos}`}
           label="Aksentfarge"
           className="btn--sm"
           value={explicitColor ?? accent.color}
@@ -355,9 +379,11 @@ function WhereTheCaretIs({
             color: accent.color,
             label: standardLabel(accent.from),
             active: explicitColor === null,
-            onSelect: () => editor.chain().focus().updateAttributes('heading', { color: null }).run(),
+            onSelect: () => setHeadingColor(heading.pos, null),
           }}
-          onChange={(color) => editor.chain().focus().updateAttributes('heading', { color }).run()}
+          objectAspect={() => elementAspect(headingElement(editor, heading.pos), PILL_ASPECT)}
+          onSelect={(color) => setHeadingColor(heading.pos, color)}
+          onPreview={(fill) => previewHeadingFill(editor, heading.pos, fill)}
         />
       )}
       {inTable && (
@@ -387,4 +413,19 @@ function WhereTheCaretIs({
       )}
     </Group>
   )
+}
+
+/** Overskriften markøren står i – den første, når utvalget går over flere –, ved posisjonen i dokumentet. */
+function headingAtCaret(editor: Editor): { pos: number } | null {
+  const { $from } = editor.state.selection
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    if ($from.node(depth).type.name === 'heading') return { pos: $from.before(depth) }
+  }
+  return null
+}
+
+/** Overskriften på `pos` slik den står på skjermen, når den er der. */
+function headingElement(editor: Editor, pos: number): HTMLElement | null {
+  const dom = editor.view.nodeDOM(pos)
+  return dom instanceof HTMLElement ? dom : null
 }

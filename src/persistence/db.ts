@@ -72,6 +72,15 @@ export interface ThemeTemplateLogoRecord {
   blob: Blob
 }
 
+/** En egen gradient i biblioteket (§ 14.1). `gradient` kontrolleres av den som leser den. */
+export interface SavedGradientRecord {
+  id: string
+  name: string
+  gradient: unknown
+  createdAt: string
+  updatedAt: string
+}
+
 export class SlaidsDatabase extends Dexie {
   presentations!: Table<PresentationRecord, string>
   assets!: Table<AssetRecord, string>
@@ -80,6 +89,7 @@ export class SlaidsDatabase extends Dexie {
   settings!: Table<SettingRecord, string>
   themeTemplates!: Table<ThemeTemplateRecord, string>
   themeTemplateLogos!: Table<ThemeTemplateLogoRecord, string>
+  gradients!: Table<SavedGradientRecord, string>
 
   constructor(name = 'slaids') {
     super(name)
@@ -91,6 +101,7 @@ export class SlaidsDatabase extends Dexie {
     })
     this.version(2).stores({ settings: 'key' })
     this.version(3).stores({ themeTemplates: 'id, createdAt', themeTemplateLogos: 'templateId' })
+    this.version(4).stores({ gradients: 'id, createdAt' })
   }
 }
 

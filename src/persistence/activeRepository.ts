@@ -24,6 +24,7 @@
 import { SupabaseConfigurationError, readSupabaseConfigState } from '../supabase/config'
 import { getSupabaseClient } from '../supabase/client'
 import { DexieSlaidsRepository } from './dexieRepository'
+import { SlaidsDatabase } from './db'
 import { SupabaseSlaidsRepository } from './supabaseRepository'
 import type {
   FolderSharingRepository,
@@ -33,6 +34,7 @@ import type {
   SlaidsRepository,
   StoredAsset,
   ThemeTemplateRepository,
+  GradientLibraryRepository,
 } from './repository'
 import type { AutocorrectRule } from '../domain/autocorrect'
 import type { SharedPresentationSnapshot } from '../domain/sharing'
@@ -54,6 +56,8 @@ export function storageMode(): StorageMode {
 }
 
 let dexieInstance: DexieSlaidsRepository | null = null
+/** Den lokale databasen, når det skal være en annen enn appens vanlige. */
+let localDatabase: SlaidsDatabase | null = null
 let supabaseInstance: SupabaseSlaidsRepository | null = null
 let override: SlaidsRepository | null = null
 let sharingOverride: SharingRepository | null = null
@@ -69,8 +73,19 @@ export function resolveRepository(): SlaidsRepository {
     supabaseInstance ??= new SupabaseSlaidsRepository(getSupabaseClient)
     return supabaseInstance
   }
-  dexieInstance ??= new DexieSlaidsRepository()
+  dexieInstance ??= new DexieSlaidsRepository(localDatabase ?? undefined)
   return dexieInstance
+}
+
+/**
+ * Lagre lokalt i en egen database, adskilt fra appens vanlige, for resten av
+ * fanens levetid. For en prøve (`?gradienter`): det den lagrer, skal aldri
+ * kunne åpnes av en vanlig fane som ikke kan lese det. Må kalles før lageret
+ * er tatt i bruk.
+ */
+export function separateLocalDatabase(name: string): void {
+  if (dexieInstance) throw new Error('Det lokale lageret er alt i bruk.')
+  localDatabase = new SlaidsDatabase(name)
 }
 
 /** Test seam: pin the active repository, or pass `null` to go back to the mode. */
@@ -138,6 +153,18 @@ export function resolveThemeTemplates(): ThemeTemplateRepository {
   throw new Error('Temamaler er ikke tilgjengelige her.')
 }
 
+export function resolveGradientLibrary(): GradientLibraryRepository {
+  const active = resolveRepository()
+  if (isGradientLibraryRepository(active)) return active
+  throw new Error('Gradientbiblioteket er ikke tilgjengelig her.')
+}
+
+function isGradientLibraryRepository(
+  candidate: SlaidsRepository,
+): candidate is SlaidsRepository & GradientLibraryRepository {
+  return typeof (candidate as Partial<GradientLibraryRepository>).listGradients === 'function'
+}
+
 function isThemeTemplateRepository(
   candidate: SlaidsRepository,
 ): candidate is SlaidsRepository & ThemeTemplateRepository {
@@ -176,6 +203,8 @@ const onFolderSharing = <T>(call: (repository: FolderSharingRepository) => Promi
   via(resolveFolderSharing, call)
 const onThemeTemplates = <T>(call: (repository: ThemeTemplateRepository) => Promise<T>): Promise<T> =>
   via(resolveThemeTemplates, call)
+const onGradientLibrary = <T>(call: (repository: GradientLibraryRepository) => Promise<T>): Promise<T> =>
+  via(resolveGradientLibrary, call)
 
 export const repository: SlaidsRepository = {
   listPresentations: (): Promise<PresentationSummary[]> => on((repo) => repo.listPresentations()),
@@ -252,4 +281,11 @@ export const themeTemplates: ThemeTemplateRepository = {
   updateThemeTemplate: (template, logo) => onThemeTemplates((repo) => repo.updateThemeTemplate(template, logo)),
   getThemeTemplateLogo: (id) => onThemeTemplates((repo) => repo.getThemeTemplateLogo(id)),
   deleteThemeTemplate: (id) => onThemeTemplates((repo) => repo.deleteThemeTemplate(id)),
+}
+
+export const gradientLibrary: GradientLibraryRepository = {
+  listGradients: (owner) => onGradientLibrary((repo) => repo.listGradients(owner)),
+  createGradient: (owner, gradient) => onGradientLibrary((repo) => repo.createGradient(owner, gradient)),
+  updateGradient: (owner, id, change) => onGradientLibrary((repo) => repo.updateGradient(owner, id, change)),
+  deleteGradient: (owner, id) => onGradientLibrary((repo) => repo.deleteGradient(owner, id)),
 }

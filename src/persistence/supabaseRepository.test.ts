@@ -11,6 +11,7 @@ import {
   ASSETS_TABLE,
   DELETE_FOLDER_FUNCTION,
   FOLDERS_TABLE,
+  GRADIENTS_TABLE,
   PRESENTATIONS_TABLE,
   SupabaseSlaidsRepository,
   TEMPLATES_TABLE,
@@ -19,6 +20,7 @@ import {
   USER_SETTINGS_TABLE,
 } from './supabaseRepository'
 import { themeTemplateContent } from '../domain/themeTemplate'
+import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 import { DEFAULT_AUTOCORRECT_RULES } from '../domain/autocorrect'
 import {
   TEST_OWNER_ID,
@@ -1227,6 +1229,45 @@ describe('SupabaseSlaidsRepository – to eiere, én tabell', () => {
     expect(removed.flatMap((call) => call.paths)).not.toContain(`${THEIRS}/p_deres/a_delt`)
   })
 
+  it('kan ikke overta, endre eller slette den andre eierens gradient', async () => {
+    const theirs: Row = {
+      id: 'g_delt',
+      owner_id: THEIRS,
+      name: 'Deres',
+      gradient: BUILT_IN_GRADIENTS[0].gradient,
+      created_at: EARLIER,
+      updated_at: EARLIER,
+    }
+    const { repository, tables, fake } = pinned({ [GRADIENTS_TABLE]: [theirs] })
+
+    await expect(
+      repository.createGradient(OURS, { id: 'g_delt', name: 'Vår nå', gradient: BUILT_IN_GRADIENTS[1].gradient }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    await expect(repository.updateGradient(OURS, 'g_delt', { name: 'Vår nå' })).rejects.toBeInstanceOf(
+      RepositoryNotFoundError,
+    )
+    await repository.deleteGradient(OURS, 'g_delt')
+    expect(await repository.listGradients(OURS)).toEqual([])
+
+    // Deres rad, som den var, og fortsatt deres. Ingen upsert ble sendt.
+    expect(tables[GRADIENTS_TABLE]).toEqual([theirs])
+    expect(fake.queries.some((record) => record.op === 'upsert')).toBe(false)
+
+    // Bestilt for den andre eieren, eller uten eier: avvist før noe sendes, også med servernøkkel.
+    const sent = fake.queries.length
+    await expect(repository.createGradient(THEIRS, { id: 'g_ny', name: 'Ny', gradient: BUILT_IN_GRADIENTS[1].gradient })).rejects.toThrow(
+      /Innloggingen er endret/,
+    )
+    await expect(repository.listGradients(null)).rejects.toThrow(/vet ikke hvilken bruker/)
+    expect(fake.queries).toHaveLength(sent)
+
+    // Våre egne går som før, og leses tilbake som våre.
+    const ours = await repository.createGradient(OURS, { id: 'g_vår', name: 'Vår', gradient: BUILT_IN_GRADIENTS[1].gradient })
+    expect(ours.name).toBe('Vår')
+    expect((await repository.updateGradient(OURS, 'g_vår', { name: 'Vår, omdøpt' })).name).toBe('Vår, omdøpt')
+    expect(tables[GRADIENTS_TABLE].find((entry) => entry.id === 'g_vår')).toMatchObject({ owner_id: OURS })
+  })
+
   /* ---------------------------------------------------------------- *
    * Writing: our own rows still work
    * ---------------------------------------------------------------- */
@@ -1613,5 +1654,90 @@ describe('SupabaseSlaidsRepository – søppelkassen', () => {
     await expect(repository.restorePresentation('borte')).rejects.toBeInstanceOf(
       RepositoryNotFoundError,
     )
+  })
+})
+
+describe('gradientbiblioteket i Supabase', () => {
+  const gradient = BUILT_IN_GRADIENTS[0].gradient
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    id: 'g1',
+    name: 'Havet',
+    gradient,
+    created_at: '2026-12-02T10:00:00Z',
+    updated_at: '2026-12-02T10:00:00Z',
+    ...overrides,
+  })
+
+  it('lister bare eierens egne, og hopper over en rad som ikke kan leses', async () => {
+    const { repository, fake } = repositoryFor({
+      resolve: () => ({ data: [row(), row({ id: 'g_bad', gradient: { stops: 'nei' } })] }),
+    })
+    expect((await repository.listGradients(TEST_OWNER_ID)).map((entry) => entry.id)).toEqual(['g1'])
+    expect(fake.queries[0].table).toBe(GRADIENTS_TABLE)
+    expect(filterValue(fake.queries[0], 'owner_id')).toBe(TEST_OWNER_ID)
+  })
+
+  it('oppretter med en ren innsetting på eierens rad, med navnet ryddet', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: row({ name: 'Havet' }) }) })
+    const saved = await repository.createGradient(TEST_OWNER_ID, { id: 'g1', name: '  Havet ', gradient })
+    expect(saved).toMatchObject({ id: 'g1', name: 'Havet', gradient })
+    const insert = fake.queries.at(-1)!
+    expect(insert.op).toBe('insert')
+    expect(insert.values).toMatchObject({ id: 'g1', owner_id: TEST_OWNER_ID, name: 'Havet', gradient })
+  })
+
+  it('endrer bare feltet som endres, og bare på eierens rad', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: [row({ name: 'Fjorden' })] }) })
+    const saved = await repository.updateGradient(TEST_OWNER_ID, 'g1', { name: ' Fjorden ' })
+    expect(saved.name).toBe('Fjorden')
+    const update = fake.queries.at(-1)!
+    expect(update.op).toBe('update')
+    expect(Object.keys(update.values as object).sort()).toEqual(['name', 'updated_at'])
+    expect(filterValue(update, 'id')).toBe('g1')
+    expect(filterValue(update, 'owner_id')).toBe(TEST_OWNER_ID)
+  })
+
+  it('en endring av en gradient som ikke finnes, oppretter den ikke', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: [] }) })
+    await expect(repository.updateGradient(TEST_OWNER_ID, 'g1', { name: 'Borte' })).rejects.toBeInstanceOf(RepositoryNotFoundError)
+    expect(fake.queries.map((record) => record.op)).toEqual(['update'])
+  })
+
+  it('avviser hvert kall bestilt for en annen bruker enn den innloggingen nå har, uten å sende noe', async () => {
+    // Appen ba om det for A, men SDK-en har alt byttet til denne økten.
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: [row()] }) })
+    const before = 'aaaaaaaa-0000-4000-8000-000000000000'
+    await expect(repository.listGradients(before)).rejects.toThrow(/Innloggingen er endret/)
+    await expect(repository.createGradient(before, { id: 'g9', name: 'Fra A', gradient })).rejects.toThrow(
+      /Innloggingen er endret/,
+    )
+    await expect(repository.updateGradient(before, 'g1', { name: 'Fra A' })).rejects.toThrow(/Innloggingen er endret/)
+    await expect(repository.deleteGradient(before, 'g1')).rejects.toThrow(/Innloggingen er endret/)
+    expect(fake.queries).toHaveLength(0)
+    // Den riktige eieren går, og står i spørringen.
+    await repository.listGradients(TEST_OWNER_ID)
+    expect(filterValue(fake.queries.at(-1)!, 'owner_id')).toBe(TEST_OWNER_ID)
+  })
+
+  it('sender ingenting uten en bestemt eier, selv med en aktiv økt', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: [row()] }) })
+    const refused = /vet ikke hvilken bruker/
+    await expect(repository.listGradients(null)).rejects.toThrow(refused)
+    await expect(repository.createGradient(null, { id: 'g9', name: 'Uten eier', gradient })).rejects.toThrow(refused)
+    await expect(repository.updateGradient(null, 'g1', { name: 'Uten eier' })).rejects.toThrow(refused)
+    await expect(repository.deleteGradient(null, 'g1')).rejects.toThrow(refused)
+    expect(fake.queries).toHaveLength(0)
+  })
+
+  it('sender ingenting for en ugyldig gradient, og sletter bare egne', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: null }) })
+    await expect(repository.createGradient(TEST_OWNER_ID, { id: 'g1', name: '', gradient })).rejects.toThrow(/ugyldig/)
+    await expect(repository.updateGradient(TEST_OWNER_ID, 'g1', {})).rejects.toThrow(/ugyldig/)
+    expect(fake.queries).toHaveLength(0)
+    await repository.deleteGradient(TEST_OWNER_ID, 'g1')
+    const removal = fake.queries.at(-1)!
+    expect(removal.op).toBe('delete')
+    expect(filterValue(removal, 'owner_id')).toBe(TEST_OWNER_ID)
+    expect(filterValue(removal, 'id')).toBe('g1')
   })
 })

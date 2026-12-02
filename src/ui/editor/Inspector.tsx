@@ -34,7 +34,9 @@ import { sectionGoverning } from '../../domain/presentation'
 import { INHERITS_FROM_SECTION, inheritedPill, standardLabel } from './colorInheritance'
 import { useEditorStore } from '../../state/store'
 import type { Axis, ContentSlide, ZoneContentKind } from '../../domain/types'
-import { ColorSwatchGrid } from '../components/ColorPicker'
+import { FillPicker, measuredAspect } from '../components/fill/FillPicker'
+import { presentationFill } from '../components/fill/presentationFill'
+import { CAPTION_CONTRAST_WARNING } from '../../domain/fillWarnings'
 import { CopyTextButton } from '../components/CopyTextButton'
 import { MenuButton } from '../components/MenuButton'
 import { formatBytes, formatPixels } from '../format'
@@ -257,17 +259,20 @@ export function Inspector({
               <h3 className="inspector__subheading">
                 {coloured.kind === 'untitled-card' ? 'Kortfarge' : 'Tittelfarge'}
               </h3>
-              <ColorSwatchGrid
+              <FillPicker
+                target={`${coloured.kind === 'untitled-card' ? 'card' : 'card-title'}:${slide.id}:${selectedNodeId}`}
+                objectLabel={coloured.kind === 'untitled-card' ? 'Kortet' : 'Korttittelen'}
+                objectAspect={measuredAspect(
+                  `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"]${coloured.kind === 'untitled-card' ? '' : ' .card-header'}`,
+                )}
                 value={
                   coloured.kind === 'untitled-card'
                     ? coloured.backgroundColor
                     : (coloured.headerColor ?? pillColor)
                 }
-                onSelect={(color) =>
-                  run('card-color', (current) =>
-                    setCardColor(current, { slideId: slide.id, nodeId: selectedNodeId, color }),
-                  )
-                }
+                {...presentationFill('card-color', (current, color) =>
+                  setCardColor(current, { slideId: slide.id, nodeId: selectedNodeId, color }),
+                )}
                 inherited={
                   coloured.kind === 'untitled-card'
                     ? undefined
@@ -410,17 +415,18 @@ export function Inspector({
               {panel.caption && (
                 <>
                   <h3 className="inspector__subheading">Bakgrunnsfarge for bildeteksten</h3>
-                  <ColorSwatchGrid
+                  <FillPicker
+                    target={`caption:${slide.id}:${selectedNodeId}`}
+                    objectLabel="Bildeteksten"
+                    contrastWarning={CAPTION_CONTRAST_WARNING}
+                    objectAspect={measuredAspect(
+                      `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"] .image-caption`,
+                      4,
+                    )}
                     value={panel.caption.color ?? captionInherits.color}
-                    onSelect={(color) =>
-                      run('caption-color', (current) =>
-                        setImageCaption(current, {
-                          slideId: slide.id,
-                          nodeId: selectedNodeId,
-                          color,
-                        }),
-                      )
-                    }
+                    {...presentationFill('caption-color', (current, color) =>
+                      setImageCaption(current, { slideId: slide.id, nodeId: selectedNodeId, color }),
+                    )}
                     inherited={{
                       color: captionInherits.color,
                       label: standardLabel(captionInherits.from),

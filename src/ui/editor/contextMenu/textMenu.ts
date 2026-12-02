@@ -8,7 +8,7 @@
 
 import type { Editor } from '@tiptap/react'
 import { PALETTE } from '../../../domain/color'
-import type { Fill } from '../../../domain/fill'
+import { gradientFillsEnabled, parseFill, type Fill } from '../../../domain/fill'
 import { SEPARATOR, type MenuAction, type MenuEntry } from '../../components/contextMenu'
 import {
   TEXT_ACTION_UNAVAILABLE,
@@ -26,6 +26,7 @@ import {
   type TextAction,
 } from '../textActions'
 import { standardLabel } from '../colorInheritance'
+import { useEditorStore } from '../../../state/store'
 import type { FieldTarget } from './contentTarget'
 
 export interface TextMenuHandlers {
@@ -57,15 +58,16 @@ export function textEntry(action: TextAction): MenuAction {
 }
 
 /**
- * A colour choice: «Standard», when there is a colour to inherit instead —
- * `inherited` says from where — and the palette.
+ * Et fargevalg: «Standard», når det er en farge å arve i stedet – `inherited`
+ * sier hvorfra – paletten, og gradientbiblioteket når gradientene er på
+ * (§ 14.1). En gradient redigeres i egenskapspanelet.
  */
 export function colorSubmenu(
   id: string,
   label: string,
   value: Fill | null,
   inherited: string | null,
-  onSelect: (color: string | null) => void,
+  onSelect: (fill: Fill | null) => void,
 ): MenuEntry {
   return {
     kind: 'submenu',
@@ -84,8 +86,7 @@ export function colorSubmenu(
             } satisfies MenuAction,
           ]
         : []),
-      // En gradient er ingen av rutene (§ 14.1).
-      { kind: 'swatches', id: `${id}-swatches`, label, rows: PALETTE, value: typeof value === 'string' ? value : null, onSelect },
+      { kind: 'swatches', id: `${id}-swatches`, label, rows: PALETTE, gradients: gradientFillsEnabled(), value, onSelect },
     ],
   }
 }
@@ -162,9 +163,11 @@ export function textEntries(
     alignment,
     ...(accent && accentInherits
       ? [
-          colorSubmenu('accent-color', 'Aksentfarge', typeof pickedAccent === 'string' ? pickedAccent : null, accentInherits, (color) =>
-            start().updateAttributes('heading', { color }).run(),
-          ),
+          colorSubmenu('accent-color', 'Aksentfarge', parseFill(pickedAccent), accentInherits, (color) => {
+            // Et fargevalg er ikke skriving: sitt eget angresteg (se `separateNextChange`).
+            useEditorStore.getState().separateNextChange()
+            start().updateAttributes('heading', { color }).run()
+          }),
         ]
       : []),
     SEPARATOR,
