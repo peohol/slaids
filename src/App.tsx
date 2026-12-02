@@ -11,6 +11,7 @@ import { useSessionStore } from './state/session'
 import { loadAutocorrect } from './state/autocorrect'
 import { loadUserSettings } from './state/userSettings'
 import { repository } from './persistence/activeRepository'
+import { GradientEditorTrial, gradientTrialRequested } from './ui/components/gradient/GradientEditorTrial'
 
 function Workspace({ userId }: { userId: string | null }) {
   const lastOpenKey = lastOpenPresentationKey(userId)
@@ -44,10 +45,18 @@ function Workspace({ userId }: { userId: string | null }) {
     setOpenId(null)
   }, [lastOpenKey])
 
-  return openId ? (
-    <EditorView presentationId={openId} onClose={close} openThemeOnLoad={themeOnOpen} />
-  ) : (
-    <LibraryView onOpen={open} />
+  // Prøven av gradienteditoren (§ 14.1, etappe 2), til den er i fargevelgeren.
+  const [gradientTrial, setGradientTrial] = useState(() => gradientTrialRequested(window.location.search))
+
+  return (
+    <>
+      {openId ? (
+        <EditorView presentationId={openId} onClose={close} openThemeOnLoad={themeOnOpen} />
+      ) : (
+        <LibraryView onOpen={open} />
+      )}
+      {gradientTrial && <GradientEditorTrial open onOpenChange={setGradientTrial} />}
+    </>
   )
 }
 
