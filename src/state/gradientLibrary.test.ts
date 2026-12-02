@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { BUILT_IN_GRADIENTS, type LibraryGradient, type SavedGradient } from '../domain/gradientLibrary'
 import type { GradientLibraryRepository } from '../persistence/repository'
 import {
-  availableGradients,
   deleteSavedGradient,
   ensureGradientLibrary,
   saveNewGradient,
@@ -42,7 +41,7 @@ beforeEach(() => {
 })
 
 describe('gradientbiblioteket i editoren', () => {
-  it('henter brukerens egne én gang, og viser dem etter de innebygde', async () => {
+  it('henter brukerens egne én gang', async () => {
     const own: SavedGradient = { id: 'g1', name: 'Min', gradient: HAV, createdAt: 'a', updatedAt: 'a' }
     const { repository, calls } = memoryRepository([own])
     ensureGradientLibrary(repository)
@@ -51,7 +50,6 @@ describe('gradientbiblioteket i editoren', () => {
     ensureGradientLibrary(repository)
     expect(calls.list).toBe(1)
     expect(useGradientLibrary.getState()).toMatchObject({ status: 'ready', saved: [own] })
-    expect(availableGradients().map((entry) => entry.id)).toEqual([...BUILT_IN_GRADIENTS.map((entry) => entry.id), 'g1'])
   })
 
   it('prøver igjen neste gang når hentingen feilet', async () => {

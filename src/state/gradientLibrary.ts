@@ -8,12 +8,7 @@
  */
 
 import { create } from 'zustand'
-import {
-  BUILT_IN_GRADIENTS,
-  normalizeGradientName,
-  type LibraryGradient,
-  type SavedGradient,
-} from '../domain/gradientLibrary'
+import { normalizeGradientName, type SavedGradient } from '../domain/gradientLibrary'
 import type { Gradient } from '../domain/gradient'
 import { newSavedGradientId } from '../domain/ids'
 import { gradientLibrary } from '../persistence/activeRepository'
@@ -57,15 +52,6 @@ export function ensureGradientLibrary(repository: GradientLibraryRepository = gr
       if (request === generation) useGradientLibrary.setState({ status: 'failed' })
     },
   )
-}
-
-/**
- * Alle gradientene som kan velges nå: de innebygde først, så brukerens egne –
- * og de egne hentes, om de ikke er det alt, til neste gang.
- */
-export function availableGradients(): LibraryGradient[] {
-  ensureGradientLibrary()
-  return [...BUILT_IN_GRADIENTS, ...useGradientLibrary.getState().saved]
 }
 
 function requiredName(name: string): string {

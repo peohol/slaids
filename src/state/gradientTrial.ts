@@ -5,14 +5,22 @@
  * appen lagrer lokalt i nettleseren. Med en konto (Supabase) skjer ingenting:
  * en gradient skal ikke kunne nå et ekte dokument, en annen enhet eller
  * serveren før alle deler håndterer den. Valget huskes i fanen, så en
- * omlasting beholder det. Fjernes når gradientene slås på overalt.
+ * omlasting beholder det, og prøven lagrer i sin egen database, adskilt fra
+ * dokumentene en vanlig fane åpner. Fjernes når gradientene slås på overalt.
  */
 
 import { enableGradientFillsTrial } from '../domain/fill'
-import { storageMode } from '../persistence/activeRepository'
+import { separateLocalDatabase, storageMode } from '../persistence/activeRepository'
+import { scopeDocumentPrefs } from './prefs'
 
 export const GRADIENT_TRIAL_PARAM = 'gradienter'
 const REMEMBERED = 'slaids:gradienter'
+/**
+ * Prøvens egen database. Presentasjoner og bibliotek med gradienter lagres
+ * der og ikke i appens vanlige, så en vanlig fane – som avviser gradienter –
+ * aldri møter et dokument den ikke kan åpne.
+ */
+export const GRADIENT_TRIAL_DATABASE = 'slaids-gradienter'
 
 function remembered(): boolean {
   try {
@@ -36,6 +44,8 @@ export function startGradientTrial(search: string): boolean {
   const asked = new URLSearchParams(search).has(GRADIENT_TRIAL_PARAM)
   if (!asked && !remembered()) return false
   if (asked) remember()
+  separateLocalDatabase(GRADIENT_TRIAL_DATABASE)
+  scopeDocumentPrefs(GRADIENT_TRIAL_DATABASE)
   enableGradientFillsTrial()
   return true
 }

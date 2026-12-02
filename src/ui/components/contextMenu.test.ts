@@ -46,7 +46,7 @@ describe('tidyMenu', () => {
 
   it('leaves out a colour grid without colours', () => {
     const entries: MenuEntry[] = [
-      { kind: 'swatches', id: 'colors', label: 'Farger', rows: [[]], gradients: [], value: null, onSelect: () => undefined },
+      { kind: 'swatches', id: 'colors', label: 'Farger', rows: [[]], gradients: false, value: null, onSelect: () => undefined },
       action('a'),
     ]
     expect(ids(tidyMenu(entries))).toEqual(['a'])

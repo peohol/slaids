@@ -2948,7 +2948,10 @@ feile.
 **Prøven** før de er sluppet: `?gradienter` i adressen slår gradientene på i
 den fanen (`startGradientTrial`, husket i fanen til den lukkes) – og bare når
 appen lagrer lokalt i nettleseren. Med en konto skjer ingenting, så en gradient
-kan ikke nå en server, en annen enhet eller en annen fane før etappe 4.
+kan ikke nå en server, en annen enhet eller en annen fane før etappe 4. Prøven
+lagrer i sin egen database (`slaids-gradienter`) og husker sin egen sist åpne
+presentasjon, så en vanlig fane – som avviser gradienter – aldri møter et
+dokument fra prøven.
 
 1. **Fundament** (bygget): denne spesifikasjonen, datamodell og validering,
    geometri, felles rendring på alle flater, kontrast, arv, tester.

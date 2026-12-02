@@ -397,6 +397,16 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('fill-picker')).toHaveCount(0)
   })
 
+  test('prøven lagrer for seg, så en vanlig fane aldri ser prøvens presentasjoner', { tag: '@pr' }, async ({ page, context }) => {
+    await newDeck(page)
+    await page.getByTestId('theme-done').click()
+    // En ny fane uten bryteren: appens vanlige bibliotek, uten prøvens presentasjon.
+    const ordinary = await context.newPage()
+    await ordinary.goto('/')
+    await expect(ordinary.getByTestId('presentation-grid')).toBeVisible()
+    await expect(ordinary.getByTestId('presentation-grid')).not.toContainText('Gradienter')
+  })
+
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 

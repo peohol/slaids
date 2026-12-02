@@ -15,7 +15,6 @@
 
 import { create } from 'zustand'
 import type { Fill } from '../../domain/fill'
-import type { LibraryGradient } from '../../domain/gradientLibrary'
 import type { IconName, IconTone } from './Icon'
 
 interface EntryBase {
@@ -73,8 +72,11 @@ export interface MenuSwatches {
   id: string
   label: string
   rows: readonly (readonly string[])[]
-  /** Gradientene i biblioteket (§ 14.1), etter fargene; tom så lenge gradientene er av. */
-  gradients: readonly LibraryGradient[]
+  /**
+   * Om gradientbiblioteket (§ 14.1) tilbys etter fargene. Menyen viser det
+   * slik det er når den tegnes – også om brukerens egne kommer mens den er åpen.
+   */
+  gradients: boolean
   /** Fyllet som er i bruk, eller `null` når ingen er valgt. */
   value: Fill | null
   onSelect: (fill: Fill) => void
@@ -108,7 +110,7 @@ export function tidyMenu(entries: readonly MenuEntry[]): MenuEntry[] {
       if (nested.length > 0) kept.push({ ...entry, entries: nested })
       continue
     }
-    if (entry.kind === 'swatches' && entry.rows.every((row) => row.length === 0) && entry.gradients.length === 0) continue
+    if (entry.kind === 'swatches' && entry.rows.every((row) => row.length === 0) && !entry.gradients) continue
     if (entry.kind === 'action' && entry.danger) destructive.push(entry)
     else kept.push(entry)
   }
