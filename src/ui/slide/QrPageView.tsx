@@ -18,7 +18,7 @@ import {
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
-import { bestTextColor, textShadowFor } from '../../domain/color'
+import { fillCss, fillTextColor, fillTextShadow } from '../../domain/fill'
 import { geometryForTheme, themeMetrics } from '../../domain/metrics'
 import { QR_PAGE_ID } from '../../domain/pages'
 import { useSectionColorsFor, useSlideRender } from './SlideRenderContext'
@@ -34,7 +34,7 @@ export function QrPageView({ url }: { url: string }) {
   const colors = useSectionColorsFor(QR_PAGE_ID)
   const metrics = themeMetrics(theme)
   const gap = geometryForTheme(theme).gap
-  const foreground = bestTextColor(colors.background)
+  const foreground = fillTextColor(colors.background)
 
   return (
     <div
@@ -43,7 +43,7 @@ export function QrPageView({ url }: { url: string }) {
       style={{
         width: SLIDE_WIDTH,
         height: SLIDE_HEIGHT,
-        background: colors.background,
+        background: fillCss(colors.background),
         gap,
         // The page has no zone tree for the geometry engine to reserve the
         // indicator's strip in, so the one column it does have is kept clear of
@@ -60,7 +60,7 @@ export function QrPageView({ url }: { url: string }) {
           fontFamily: theme.headingFontFamily,
           fontSize: metrics.titleFontSize,
           lineHeight: TITLE_LINE_HEIGHT,
-          textShadow: textShadowFor(colors.background),
+          textShadow: fillTextShadow(colors.background),
         }}
       >
         Se presentasjonen
@@ -79,7 +79,7 @@ export function QrPageView({ url }: { url: string }) {
         style={{
           color: foreground,
           fontSize: metrics.bodyFontSize,
-          textShadow: textShadowFor(colors.background),
+          textShadow: fillTextShadow(colors.background),
         }}
       >
         {url}

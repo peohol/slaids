@@ -33,6 +33,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DEFAULT_BACKGROUND_COLOR, SLIDE_HEIGHT, SLIDE_WIDTH } from '../domain/constants'
+import { fillBaseColor } from '../domain/fill'
 import { googleFontsHref } from '../domain/fonts'
 import { deckPages, deckProgress, deckSectionColors, type DeckPage } from '../domain/pages'
 import { citationLabelsFor, type CitationStyle } from '../domain/references'
@@ -203,8 +204,12 @@ function documentFonts(presentation: Presentation, fonts: PreviewFonts | undefin
   )
 }
 
+/**
+ * Grunnfargen under siden. En gradient tegnes av siden selv; her trengs bare
+ * én farge som en kant kan blande seg med (§ 14.1).
+ */
 function pageBackground(pages: readonly DeckPage[], page: DeckPage): string {
-  return deckSectionColors(pages).get(page.id)?.background ?? DEFAULT_BACKGROUND_COLOR
+  return fillBaseColor(deckSectionColors(pages).get(page.id)?.background ?? DEFAULT_BACKGROUND_COLOR)
 }
 
 /**

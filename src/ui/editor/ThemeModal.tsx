@@ -14,7 +14,7 @@ import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
 import { TITLED_CARD_STYLES, type TitledCardStyle } from '../../domain/constants'
 import { FONT_OPTIONS, findFontByStack } from '../../domain/fonts'
 import { FONT_SCALE_PRESETS, SPACING_PRESETS, type ThemeScalePreset } from '../../domain/metrics'
-import { bestTextColor } from '../../domain/color'
+import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 import type { PresentationTheme } from '../../domain/types'
 import { notify } from '../../state/toast'
 import { useEditorStore } from '../../state/store'
@@ -69,21 +69,21 @@ function TitledCardLookPreview({
 }: {
   look: TitledCardStyle
   theme: PresentationTheme
-  background: string
-  accent: string
+  background: Fill
+  accent: Fill
 }) {
   return (
     <span
       className="card-look"
       data-look={look}
       data-shadows={theme.boxShadows ? 'on' : 'off'}
-      style={{ background }}
+      style={{ background: fillCss(background) }}
       aria-hidden="true"
     >
       <span className="card-look__card">
         <span
           className="card-look__header"
-          style={{ background: accent, color: bestTextColor(accent) }}
+          style={{ background: fillCss(accent), color: fillTextColor(accent) }}
         />
         <span className="card-look__body" />
       </span>

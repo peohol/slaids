@@ -18,6 +18,7 @@ import {
   CARD_RADIUS,
 } from '../../domain/constants'
 import { CAPTION_PART } from '../../domain/fit'
+import { fillCss, type Fill } from '../../domain/fill'
 import { cardShadow, themeMetrics } from '../../domain/metrics'
 import type { CaptionPosition, ImageCaption, ImagePanel } from '../../domain/types'
 import { useAssetUrl } from '../../state/assetSource'
@@ -55,15 +56,16 @@ const CAPTION_ALIGN: Record<CaptionPosition, string> = {
 /**
  * The tint behind a caption.
  *
- * `color-mix` rather than a precomputed rgba, because a caption with no colour
- * of its own has to read the deck's — `--slaids-heading-pill` is a custom
- * property, and mixing is the only way to give a value you cannot see an alpha
- * channel. That is what keeps "follows the cover" true for captions the same
- * way it is true for headings and card headers.
+ * A caption with no colour of its own reads the deck's — `--slaids-caption-tint`
+ * is set beside `--slaids-heading-pill` from the same fill (`pillTokenStyle`),
+ * already at the caption's opacity, which is what keeps "follows the cover"
+ * true for captions the same way it is true for headings and card headers.
+ * The value is worked out there rather than mixed here because `color-mix`
+ * cannot mix a gradient; a solid colour comes out exactly as it always did.
+ * A caption's own fill gets the same opacity, gradient or not (§ 14.1).
  */
-function captionTint(color: string | null): string {
-  const base = color ?? 'var(--slaids-heading-pill)'
-  return `color-mix(in srgb, ${base} ${Math.round(CAPTION_TINT_OPACITY * 100)}%, transparent)`
+function captionTint(color: Fill | null): string {
+  return color === null ? 'var(--slaids-caption-tint)' : fillCss(color, { opacity: CAPTION_TINT_OPACITY })
 }
 
 /**

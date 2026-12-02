@@ -8,6 +8,7 @@
 
 import type { Editor } from '@tiptap/react'
 import { PALETTE } from '../../../domain/color'
+import type { Fill } from '../../../domain/fill'
 import { SEPARATOR, type MenuAction, type MenuEntry } from '../../components/contextMenu'
 import {
   TEXT_ACTION_UNAVAILABLE,
@@ -62,7 +63,7 @@ export function textEntry(action: TextAction): MenuAction {
 export function colorSubmenu(
   id: string,
   label: string,
-  value: string | null,
+  value: Fill | null,
   inherited: string | null,
   onSelect: (color: string | null) => void,
 ): MenuEntry {
@@ -83,7 +84,8 @@ export function colorSubmenu(
             } satisfies MenuAction,
           ]
         : []),
-      { kind: 'swatches', id: `${id}-swatches`, label, rows: PALETTE, value, onSelect },
+      // En gradient er ingen av rutene (§ 14.1).
+      { kind: 'swatches', id: `${id}-swatches`, label, rows: PALETTE, value: typeof value === 'string' ? value : null, onSelect },
     ],
   }
 }

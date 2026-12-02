@@ -105,6 +105,7 @@ import {
 } from '../text'
 import { agentErr, agentOk, type AgentContext, type AgentResult } from '../types'
 import { themeView, type ThemeView } from './theme'
+import type { Fill } from '../../domain/fill'
 
 /* ------------------------------------------------------------------ *
  * list_presentations
@@ -157,9 +158,9 @@ export interface SectionSlideSummary {
   /** Empty when the section has no subheading — then the heading stands alone. */
   subtitle: string
   /** Pills and uncoloured headings from here to the next section. */
-  accentColor: string
+  accentColor: Fill
   /** The page colour from here to the next section. */
-  backgroundColor: string
+  backgroundColor: Fill
 }
 
 /**
@@ -858,7 +859,7 @@ export interface VideoSlideInspection extends VideoSlideSummary {
 export interface InspectedImage {
   assetId: string | null
   focus: { x: number; y: number }
-  caption?: { position: CaptionPosition; color: string | null; spans: TextSpan[] }
+  caption?: { position: CaptionPosition; color: Fill | null; spans: TextSpan[] }
 }
 
 

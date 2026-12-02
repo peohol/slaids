@@ -10,6 +10,7 @@ import {
   type InteractiveStyleContract,
 } from './constants'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
+import type { Fill } from './fill'
 import { DEFAULT_FONT_SCALE, DEFAULT_SPACING } from './metrics'
 import { remapAssetIds } from './docs'
 import { newAssetId, newPresentationId, newSandboxId, newSlideId } from './ids'
@@ -48,8 +49,8 @@ export interface CreateSectionInput {
   title?: string
   subtitle?: string
   /** Defaults to the deck's starting colours — see `addSection` for inheritance. */
-  accentColor?: string
-  backgroundColor?: string
+  accentColor?: Fill
+  backgroundColor?: Fill
 }
 
 /**
@@ -152,8 +153,8 @@ export interface CreatePresentationInput {
   frontTitle?: string
   frontSubtitle?: string
   /** The colours the first section sets, and every slide after it inherits. */
-  accentColor?: string
-  backgroundColor?: string
+  accentColor?: Fill
+  backgroundColor?: Fill
 }
 
 export function createPresentation(input: CreatePresentationInput): Presentation {

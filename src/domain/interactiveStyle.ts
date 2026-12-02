@@ -42,6 +42,7 @@ import {
   type InteractiveStyleContract,
 } from './constants'
 import { bestTextColor, dividerColorFor, withAlpha } from './color'
+import { fillBaseColor } from './fill'
 import { cardShadow, themeMetrics } from './metrics'
 import type { SectionColors } from './pages'
 import type { PresentationTheme } from './types'
@@ -63,7 +64,12 @@ export interface InteractiveStyleInput {
  * here is the same height as `21px` in a zone.
  */
 export function interactiveThemeTokens(input: InteractiveStyleInput): Record<string, string> {
-  const { theme, colors } = input
+  const { theme } = input
+  /* Variablene er publisert som farger, og en app bruker dem som farger
+     (`color`, `accent-color`, `outline`). En gradient ville gjort hver slik
+     regel ugyldig, så en seksjon med gradient gir appen én representativ farge
+     (§ 14.1) – og teksten velges mot den fargen appen faktisk tegner. */
+  const colors = { background: fillBaseColor(input.colors.background), accent: fillBaseColor(input.colors.accent) }
   const metrics = themeMetrics(theme)
   const text = bestTextColor(colors.background)
 

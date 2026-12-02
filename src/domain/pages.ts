@@ -24,6 +24,7 @@ import { buildReferenceSlides } from './referenceSlides'
 import type { CitationStyle } from './references'
 import { collectLeaves } from './layout'
 import type { DeckSource, SectionSlide, Slide, VideoMedia } from './types'
+import type { Fill } from './fill'
 
 /** Deterministic, so React reconciles the same page across renders. */
 export const QR_PAGE_ID = '__share_qr__'
@@ -90,8 +91,8 @@ export function deckProgress(
  * its own; `background` is the page's ground.
  */
 export interface SectionColors {
-  accent: string
-  background: string
+  accent: Fill
+  background: Fill
 }
 
 export type DeckSectionColors = ReadonlyMap<string, SectionColors>

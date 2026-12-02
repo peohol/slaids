@@ -9,6 +9,7 @@
 import type { CSSProperties } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { PALETTE, PALETTE_COLUMNS, bestTextColor } from '../../domain/color'
+import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 import {
   CUSTOM_COLOR_LABEL,
   CUSTOM_COLOR_WHEEL,
@@ -27,8 +28,8 @@ import { useFieldPopoverFocus } from './focusKeeping'
  * shows which colour that currently resolves to, since it is not a fixed one.
  */
 export interface InheritedColor {
-  /** What "standard" paints with right now. */
-  color: string
+  /** What "standard" paints with right now — a colour or a gradient. */
+  color: Fill
   label: string
   /** True when nothing has been picked, so the default is in force. */
   active: boolean
@@ -40,11 +41,13 @@ export function ColorSwatchGrid({
   onSelect,
   inherited,
 }: {
-  value: string
+  /** What is in force: a colour, or a gradient (which is none of the swatches). */
+  value: Fill
   onSelect: (color: string) => void
   inherited?: InheritedColor
 }) {
-  const custom = !inherited?.active && isCustomColor(value)
+  const solid = typeof value === 'string' ? value : null
+  const custom = !inherited?.active && isCustomColor(solid)
   return (
     <div
       className="palette"
@@ -62,9 +65,9 @@ export function ColorSwatchGrid({
             data-testid="palette-inherited"
             aria-pressed={inherited.active}
           >
-            <span className="palette__swatch" style={{ background: inherited.color }}>
+            <span className="palette__swatch" style={{ background: fillCss(inherited.color) }}>
               {inherited.active && (
-                <span style={{ color: bestTextColor(inherited.color), display: 'flex' }}>
+                <span style={{ color: fillTextColor(inherited.color), display: 'flex' }}>
                   <Icon name="check" size={14} />
                 </span>
               )}
@@ -105,14 +108,14 @@ export function ColorSwatchGrid({
               className={custom ? 'palette__swatch palette__swatch--active' : 'palette__swatch'}
               style={{ background: CUSTOM_COLOR_WHEEL }}
               onClick={(event) =>
-                openSystemColorPicker(event.currentTarget.getBoundingClientRect(), value, onSelect)
+                openSystemColorPicker(event.currentTarget.getBoundingClientRect(), solid, onSelect)
               }
               aria-label={CUSTOM_COLOR_LABEL}
               title={CUSTOM_COLOR_LABEL}
               aria-pressed={custom}
               data-testid="palette-custom"
             >
-              <CustomColorMark color={custom ? value : null} />
+              <CustomColorMark color={custom ? solid : null} />
             </button>
           )}
         </div>
@@ -130,7 +133,7 @@ export function ColorPickerButton({
   keepFocus = false,
   className = '',
 }: {
-  value: string
+  value: Fill
   onChange: (color: string) => void
   label: string
   testId?: string
@@ -153,7 +156,7 @@ export function ColorPickerButton({
           data-testid={testId}
           {...(keepFocus ? focus.trigger : null)}
         >
-          <span className="color-trigger__chip" style={{ background: value }} />
+          <span className="color-trigger__chip" style={{ background: fillCss(value) }} />
           <span className="color-trigger__label">{label}</span>
         </button>
       </Popover.Trigger>

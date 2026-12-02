@@ -3,6 +3,7 @@
  */
 
 import { WHITE } from './color'
+import type { Fill } from './fill'
 import { newContentId, newSubfieldId } from './ids'
 import {
   collectCitationIds,
@@ -71,7 +72,7 @@ export function containerWithDoc(doc: RichDoc): ContainerContent {
   return createContainer({ ...body, subfields: [{ ...body.subfields[0], doc }] })
 }
 
-export function createUntitledCard(backgroundColor = DEFAULT_CARD_BACKGROUND): UntitledCardContent {
+export function createUntitledCard(backgroundColor: Fill = DEFAULT_CARD_BACKGROUND): UntitledCardContent {
   return {
     id: newContentId(),
     kind: 'untitled-card',
@@ -122,7 +123,7 @@ export function createImage(assetId: string | null = null): ImageContent {
 export function createTitledImageCard(
   assetId: string | null = null,
   title = '',
-  headerColor: string | null = null,
+  headerColor: Fill | null = null,
 ): TitledImageCardContent {
   return {
     id: newContentId(),

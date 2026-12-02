@@ -18,6 +18,7 @@
 
 import { defaultTheme } from './presentation'
 import { themeTemplateContentSchema } from './schema'
+import type { Fill } from './fill'
 import type { AssetRef, Presentation, PresentationTheme, ThemeLogo } from './types'
 
 /** Privat: bare eieren ser og bruker den. Delt: alle aktive Slaids-brukere. */
@@ -35,7 +36,7 @@ export type ThemeTemplateLogoSettings = Omit<ThemeLogo, 'assetId'>
 
 export interface ThemeTemplateContent {
   theme: Omit<PresentationTheme, 'logo'>
-  front: { backgroundColor: string; accentColor: string }
+  front: { backgroundColor: Fill; accentColor: Fill }
   logo: { file: ThemeTemplateLogoFile; settings: ThemeTemplateLogoSettings } | null
 }
 

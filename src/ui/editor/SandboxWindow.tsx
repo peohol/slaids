@@ -9,6 +9,7 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { contentLabel } from '../../domain/content'
 import { deleteSandboxItem, duplicateSandboxItem } from '../../domain/commands'
 import { sectionColorsOf } from '../../domain/pages'
+import { fillCss } from '../../domain/fill'
 import { sectionGoverning } from '../../domain/presentation'
 import { docToPlainText } from '../../domain/richdoc'
 import { useEditorStore } from '../../state/store'
@@ -54,7 +55,7 @@ function SandboxItemCard({
           {
             width: PREVIEW_WIDTH,
             height: PREVIEW_RECT.height * scale,
-            '--sandbox-preview-background': colors.background,
+            '--sandbox-preview-background': fillCss(colors.background),
           } as CSSProperties
         }
       >

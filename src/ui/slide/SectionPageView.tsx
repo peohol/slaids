@@ -30,7 +30,7 @@ import {
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
-import { bestTextColor } from '../../domain/color'
+import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 import { computeSectionGeometry } from '../../domain/geometry'
 import { cardShadow, sectionGeometryForTheme, themeMetrics } from '../../domain/metrics'
 import { sectionColorsOf } from '../../domain/pages'
@@ -79,8 +79,8 @@ export function SectionFrame({
 }: {
   /** Inndelingen som tegnes – den avgjør hvor logoen står. */
   section: SectionSlide
-  accentColor: string
-  backgroundColor: string
+  accentColor: Fill
+  backgroundColor: Fill
   /** Which lines get a pill. A line with no text draws none when presented. */
   lines: readonly SectionLine[]
   renderLine: (line: SectionLine) => ReactNode
@@ -105,7 +105,7 @@ export function SectionFrame({
         style={{
           width: SLIDE_WIDTH,
           height: SLIDE_HEIGHT,
-          background: backgroundColor,
+          background: fillCss(backgroundColor),
           gap: options.gap,
           // The page has no zone tree for the geometry engine to reserve the
           // indicator's strip in, so the one column it does have is kept clear
@@ -127,8 +127,8 @@ export function SectionFrame({
             fontSize={fontSizes[line]}
             marker={marker}
             style={{
-              background: accentColor,
-              color: bestTextColor(accentColor),
+              background: fillCss(accentColor),
+              color: fillTextColor(accentColor),
               fontFamily: theme.headingFontFamily,
               // I piksler, ikke em: en linje som settes mindre (`titleFit.ts`),
               // skal ikke gjøre pillen lavere eller polstringen smalere.

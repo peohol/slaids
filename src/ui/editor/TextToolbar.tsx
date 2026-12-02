@@ -36,7 +36,7 @@ import type { MenuAction } from '../components/contextMenu'
 import { keepFocus } from '../components/focusKeeping'
 import { pressedButton } from '../components/pressed'
 import { useScrollEdges } from '../components/scrollEdges'
-import { inheritedPill, standardLabel } from './colorInheritance'
+import { inheritedPill, standardLabel, type InheritedPill } from './colorInheritance'
 import { isZoneTextField } from './textTarget'
 import { inlineImageEntries, tableEntries, textEntry } from './contextMenu/textMenu'
 import { SymbolPickerButton } from './SymbolPicker'
@@ -324,7 +324,7 @@ function WhereTheCaretIs({
   onOptimizeImage,
 }: {
   editor: Editor
-  accent: { color: string; from: string }
+  accent: InheritedPill
   onOptimizeImage: (assetId: string) => void
 }) {
   const inAccent = editor.isActive('heading')

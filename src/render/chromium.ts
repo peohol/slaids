@@ -295,13 +295,34 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
       (element, data) => {
         const node = element as HTMLElement
         node.removeAttribute('data-slaids-backdrop-hidden')
-        const tint = getComputedStyle(node).backgroundColor
+        const style = getComputedStyle(node)
+        const tint = style.backgroundColor
+        // En bildetekst med gradient (§ 14.1) har fargen sin som bakgrunnsbilde,
+        // ikke som bakgrunnsfarge. Lagene beholdes, med egen plassering og
+        // størrelse, over fargen og det uskarpe bildet.
+        const own =
+          style.backgroundImage === 'none'
+            ? null
+            : {
+                image: style.backgroundImage,
+                position: style.backgroundPosition,
+                size: style.backgroundSize,
+                repeat: style.backgroundRepeat,
+              }
+        const backdrop = `url("data:image/png;base64,${data}")`
         node.style.setProperty('backdrop-filter', 'none')
         node.style.setProperty('-webkit-backdrop-filter', 'none')
-        node.style.setProperty(
-          'background',
-          `linear-gradient(${tint}, ${tint}), url("data:image/png;base64,${data}") 0 0 / 100% 100% no-repeat`,
-        )
+        if (own) {
+          node.style.setProperty('background-image', `${own.image}, linear-gradient(${tint}, ${tint}), ${backdrop}`)
+          node.style.setProperty('background-position', `${own.position}, 0 0, 0 0`)
+          node.style.setProperty('background-size', `${own.size}, auto, 100% 100%`)
+          node.style.setProperty('background-repeat', `${own.repeat}, repeat, no-repeat`)
+        } else {
+          node.style.setProperty(
+            'background',
+            `linear-gradient(${tint}, ${tint}), ${backdrop} 0 0 / 100% 100% no-repeat`,
+          )
+        }
       },
       shot,
     )
