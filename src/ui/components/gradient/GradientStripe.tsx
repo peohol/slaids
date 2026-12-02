@@ -12,6 +12,15 @@
  *  - **Fargene.** Ett håndtak per farge, med intervallet den er ensfarget i
  *    tegnet som en strek under stripen.
  *
+ * Overgangens felt ligger i et eget felt over kantene og midtpunktet, så en
+ * overgang kan flyttes som en helhet også når den er så smal at kantene og
+ * midtpunktet står oppå hverandre.
+ *
+ * Håndtak kan ligge helt oppå hverandre (to farger på samme sted, smale
+ * overganger tett i tett). Det valgte ligger alltid øverst, så et drag tar
+ * det; et trykk uten å dra på det valgte velger det neste som ligger under
+ * pekeren. Panelet under har i tillegg forrige og neste.
+ *
  * Hvert håndtak er et fokuserbart element med rollen `slider` som piltastene
  * flytter. Hva et drag eller en tast gjør med gradienten, står i
  * `gradientEdit.ts`; her er bare hvor på skjermen det er.
@@ -30,7 +39,7 @@ import {
   type StopEdge,
 } from '../../../domain/gradientEdit'
 import { formatPercent } from './format'
-import { arrowStep, type DragCompute } from './useGradientDrag'
+import { arrowStep, type BeginDrag } from './useGradientDrag'
 
 export type GradientSelection = { kind: 'stop'; index: number } | { kind: 'transition'; index: number }
 
@@ -39,7 +48,7 @@ export interface GradientStripeProps {
   selection: GradientSelection
   onSelect: (selection: GradientSelection) => void
   /** Start et drag; gradienten regnes ut fra stripens bredde i piksler. */
-  onDrag: (event: ReactPointerEvent<Element>, compute: DragCompute) => void
+  onDrag: BeginDrag
   /** Én endring fra tastaturet: ett angresteg per tastetrykk. */
   onCommit: (gradient: Gradient) => void
   onAdd: (position: number) => void
@@ -58,6 +67,7 @@ export function GradientStripe({
   onAdd,
   onRemove,
 }: GradientStripeProps) {
+  const root = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const { stops, midpoints } = gradient
   const last = stops.length - 1
@@ -68,10 +78,33 @@ export function GradientStripe({
     return width > 0 ? 100 / width : 0
   }
 
-  const drag = (event: ReactPointerEvent<Element>, selected: GradientSelection, compute: (base: Gradient, delta: number) => Gradient) => {
-    onSelect(selected)
+  /** Det neste håndtaket av samme slag som ligger under `point`, etter `from`. */
+  const nextUnder = (from: GradientSelection, point: { x: number; y: number }): GradientSelection | null => {
+    const under = new Set(
+      document
+        .elementsFromPoint(point.x, point.y)
+        .filter((element) => root.current?.contains(element))
+        .map((element) => element.getAttribute('data-gradient-target'))
+        .filter((target): target is string => target !== null && target.startsWith(`${from.kind}:`))
+        .map((target) => Number(target.slice(from.kind.length + 1))),
+    )
+    if (under.size < 2) return null
+    const indices = [...under].sort((a, b) => a - b)
+    const next = indices.find((index) => index > from.index) ?? indices[0]
+    return { kind: from.kind, index: next }
+  }
+
+  const drag = (event: ReactPointerEvent<Element>, at: GradientSelection, compute: (base: Gradient, delta: number) => Gradient) => {
+    const wasSelected = selection.kind === at.kind && selection.index === at.index
+    onSelect(at)
     const scale = percentPerPixel()
-    onDrag(event, (base, pointer) => compute(base, pointer.dx * scale))
+    onDrag(event, (base, pointer) => compute(base, pointer.dx * scale), {
+      // Et nytt trykk på det valgte: det neste under det, om noe ligger der.
+      onTap: (point) => {
+        const next = wasSelected ? nextUnder(at, point) : null
+        if (next) onSelect(next)
+      },
+    })
   }
 
   const keys = (
@@ -89,7 +122,7 @@ export function GradientStripe({
   const stripe = fillCss({ ...gradient, type: 'linear', angle: 90, aspectRatio: null })
 
   return (
-    <div className="gradient-stripe" data-testid="gradient-stripe">
+    <div ref={root} className="gradient-stripe" data-testid="gradient-stripe">
       <div className="gradient-stripe__track gradient-stripe__track--transitions">
         {stops.slice(0, -1).map((stop, index) => {
           const from = stop.end
@@ -121,6 +154,7 @@ export function GradientStripe({
                 aria-valuenow={position}
                 aria-valuetext={formatPercent(position)}
                 data-testid={`gradient-edge-${index}-${side === 'end' ? 'from' : 'to'}`}
+                data-gradient-target={`transition:${index}`}
                 onPointerDown={(event) =>
                   drag(event, at, (base, delta) => moveStopEdge(base, owner, side, position + delta))
                 }
@@ -131,7 +165,14 @@ export function GradientStripe({
             )
           }
           return (
-            <div key={index} className="gradient-stripe__transition-group">
+            <div
+              key={index}
+              className={
+                selected
+                  ? 'gradient-stripe__transition-group gradient-stripe__transition-group--selected'
+                  : 'gradient-stripe__transition-group'
+              }
+            >
               <div
                 role="slider"
                 tabIndex={0}
@@ -148,6 +189,7 @@ export function GradientStripe({
                 aria-valuenow={middle}
                 aria-valuetext={`${formatPercent(from)} til ${formatPercent(to)}`}
                 data-testid={`gradient-transition-${index}`}
+                data-gradient-target={`transition:${index}`}
                 onPointerDown={(event) => drag(event, at, (base, delta) => moveTransition(base, index, delta))}
                 onKeyDown={(event) => keys(event, at, (delta) => moveTransition(gradient, index, delta))}
               />
@@ -165,14 +207,11 @@ export function GradientStripe({
                   aria-valuenow={midpoints[index]}
                   aria-valuetext={formatPercent(midpoints[index])}
                   data-testid={`gradient-midpoint-${index}`}
+                  data-gradient-target={`transition:${index}`}
                   onPointerDown={(event) => {
-                    onSelect(at)
-                    const scale = percentPerPixel()
                     const start = midpoints[index]
                     // Midtpunktet er i prosent av overgangen, ikke av aksen.
-                    onDrag(event, (base, pointer) =>
-                      setMidpoint(base, index, start + (pointer.dx * scale * 100) / width),
-                    )
+                    drag(event, at, (base, delta) => setMidpoint(base, index, start + (delta * 100) / width))
                   }}
                   onKeyDown={(event) =>
                     keys(event, at, (delta) => setMidpoint(gradient, index, midpoints[index] + delta))
@@ -222,6 +261,7 @@ export function GradientStripe({
                     : `${formatPercent(stop.start)} til ${formatPercent(stop.end)}`
                 }
                 data-testid={`gradient-stop-${index}`}
+                data-gradient-target={`stop:${index}`}
                 data-color={stop.color}
                 onPointerDown={(event) => drag(event, at, (base, delta) => moveStop(base, index, delta))}
                 onKeyDown={(event) => {

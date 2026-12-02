@@ -19,6 +19,13 @@ export function gradientTrialRequested(search: string): boolean {
   return new URLSearchParams(search).has(GRADIENT_TRIAL_PARAM)
 }
 
+/** Adressen uten prøven, for når den lukkes. */
+export function withoutGradientTrial(href: string): string {
+  const url = new URL(href)
+  url.searchParams.delete(GRADIENT_TRIAL_PARAM)
+  return url.toString()
+}
+
 const OBJECTS = [
   { id: 'slide', label: 'Bakgrunn (16:9)', aspect: 16 / 9 },
   { id: 'pill', label: 'Overskriftspille (5:1)', aspect: 5 },
@@ -61,22 +68,21 @@ export function GradientEditorTrial({ open, onOpenChange }: { open: boolean; onO
       future.length === 0 ? { past, present, future } : { past: [...past, present], present: future[0], future: future.slice(1) },
     )
 
-  // Ctrl/Cmd+Z og Ctrl/Cmd+Shift+Z (eller Y) i dialogen, som i editoren – men ikke i et tekstfelt.
+  // Ctrl/Cmd+Z og Ctrl/Cmd+Shift+Z (eller Y) i dialogen, som i editoren – men
+  // ikke i et tekstfelt. Fanget først og stoppet, så tastene aldri når noe annet.
   useEffect(() => {
     if (!open) return
     const key = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.target instanceof HTMLInputElement) return
       const letter = event.key.toLowerCase()
-      if (letter === 'z' && !event.shiftKey) {
-        event.preventDefault()
-        undo()
-      } else if (letter === 'y' || (letter === 'z' && event.shiftKey)) {
-        event.preventDefault()
-        redo()
-      }
+      const action = letter === 'z' && !event.shiftKey ? undo : letter === 'y' || letter === 'z' ? redo : null
+      if (!action) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      action()
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
   }, [open])
 
   return (

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
+import { createPresentation } from './helpers'
 
 /**
  * Gradienteditoren (§ 14.1, etappe 2), prøvd på prøvesiden `?gradienteditor`
@@ -100,7 +101,7 @@ test.describe('gradienteditoren', () => {
     expect(await valueOf(middle)).toBe(before)
   })
 
-  test('legger til, fjerner, ordner og snur farger, og bytter type', async ({ page }) => {
+  test('legger til, fjerner, ordner og snur farger, og bytter type', { tag: '@pr' }, async ({ page }) => {
     await openTrial(page)
     const stops = page.locator('[data-testid^="gradient-stop-"][role="slider"]')
     await expect(stops).toHaveCount(3)
@@ -141,7 +142,7 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('gradient-aspect-ratio')).toHaveValue('1')
   })
 
-  test('når alt med tastaturet', async ({ page }) => {
+  test('når alt med tastaturet', { tag: '@pr' }, async ({ page }) => {
     await openTrial(page)
     const middle = page.getByTestId('gradient-stop-1')
     await middle.focus()
@@ -170,6 +171,67 @@ test.describe('gradienteditoren', () => {
     await expect(page.locator('[data-testid^="gradient-stop-"][role="slider"]')).toHaveCount(2)
   })
 
+  test('er skilt fra presentasjonen som var åpen, også for angre', { tag: '@pr' }, async ({ page }) => {
+    await createPresentation(page, 'Ekte dekk')
+    await openTrial(page)
+    // Ingen presentasjon er åpen bak prøven.
+    await expect(page.getByTestId('stage-slide')).toHaveCount(0)
+    await mouseDrag(page, page.getByTestId('gradient-stop-1'), 40)
+    await expect(steps(page)).toHaveText('1 angresteg')
+    await page.getByTestId('gradient-stop-1').focus()
+    await page.keyboard.press('Control+z')
+    await expect(steps(page)).toHaveText('0 angresteg')
+    // Lukket: presentasjonen er tilbake, og prøven er borte fra adressen.
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('stage-slide')).toBeVisible()
+    expect(new URL(page.url()).searchParams.has('gradienteditor')).toBe(false)
+  })
+
+  test('et tall som er skrevet, lagres på sin farge før en annen velges', { tag: '@pr' }, async ({ page }) => {
+    await openTrial(page)
+    await page.getByTestId('gradient-stop-0').focus()
+    // Skrevet, ikke lagret – så trykkes en annen farge.
+    await page.getByTestId('gradient-stop-end').fill('20')
+    await mouseDrag(page, page.getByTestId('gradient-stop-1'), 0)
+    await expect(page.getByTestId('gradient-stop-panel').locator('legend')).toHaveText('Farge 2 av 3')
+    await expect(page.getByTestId('gradient-stop-start')).toHaveValue('55')
+    await expect(page.getByTestId('gradient-stop-end')).toHaveValue('55')
+    await expect(steps(page)).toHaveText('1 angresteg')
+    await expect(page.getByTestId('gradient-stop-0')).toHaveAttribute('aria-valuenow', '20')
+
+    // Et drag rett etter et skrevet tall regner fra tallet, ikke fra det gamle.
+    await page.getByTestId('gradient-stop-start').fill('50')
+    await mouseDrag(page, page.getByTestId('gradient-stop-0'), 30)
+    await expect(steps(page)).toHaveText('3 angresteg')
+    await page.getByTestId('gradient-stop-1').focus()
+    await expect(page.getByTestId('gradient-stop-start')).toHaveValue('50')
+
+    // «Fra» forbi «Til» flytter ikke «Til».
+    await page.getByTestId('gradient-stop-start').fill('70')
+    await page.getByTestId('gradient-stop-start').press('Enter')
+    await expect(page.getByTestId('gradient-stop-start')).toHaveValue('55')
+    await expect(page.getByTestId('gradient-stop-end')).toHaveValue('55')
+  })
+
+  test('angre midt i et drag avbryter draget', { tag: '@pr' }, async ({ page }) => {
+    await openTrial(page)
+    const middle = page.getByTestId('gradient-stop-1')
+    const start = await valueOf(middle)
+    await mouseDrag(page, middle, 40)
+    await expect(steps(page)).toHaveText('1 angresteg')
+    const held = await centreOf(middle)
+    await page.mouse.move(held.x, held.y)
+    await page.mouse.down()
+    await page.mouse.move(held.x + 50, held.y, { steps: 4 })
+    await page.keyboard.press('Control+z')
+    await page.mouse.move(held.x + 60, held.y, { steps: 2 })
+    await page.mouse.up()
+    // Angret, og draget som var i gang, la ikke den gamle gradienten tilbake.
+    await expect(steps(page)).toHaveText('0 angresteg')
+    expect(await valueOf(middle)).toBe(start)
+    await expect(page.getByTestId('gradient-trial-redo')).toBeEnabled()
+  })
+
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -189,6 +251,62 @@ test.describe('gradienteditoren', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow).toBeLessThanOrEqual(0)
       if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/telefon.png`, fullPage: true })
+    })
+
+    test('velger og flytter farger og overganger som ligger oppå hverandre', { tag: '@pr' }, async ({ page }) => {
+      await openTrial(page)
+      // Farge 2 skyves helt bort til farge 3: håndtakene ligger oppå hverandre,
+      // og overgangen mellom dem er skarp.
+      await page.getByTestId('gradient-stop-1').focus()
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight')
+      const stack = await centreOf(page.getByTestId('gradient-stop-2'))
+      expect(await centreOf(page.getByTestId('gradient-stop-1'))).toEqual(stack)
+      const legend = page.getByTestId('gradient-stop-panel').locator('legend')
+      await expect(legend).toHaveText('Farge 2 av 3')
+
+      // Et nytt trykk på det samme stedet velger den som ligger under, og tilbake.
+      await page.touchscreen.tap(stack.x, stack.y)
+      await expect(legend).toHaveText('Farge 3 av 3')
+      await page.touchscreen.tap(stack.x, stack.y)
+      await expect(legend).toHaveText('Farge 2 av 3')
+      // Forrige og neste i panelet.
+      await page.getByTestId('gradient-select-next').tap()
+      await expect(legend).toHaveText('Farge 3 av 3')
+      await page.getByTestId('gradient-select-previous').tap()
+      await expect(legend).toHaveText('Farge 2 av 3')
+
+      // Den skarpe overgangen mellom dem flyttes som en helhet i feltet over
+      // kantene, selv om kantene og midtpunktet står oppå hverandre.
+      const edges = async () => [
+        await valueOf(page.getByTestId('gradient-edge-1-from')),
+        await valueOf(page.getByTestId('gradient-edge-1-to')),
+      ]
+      expect(await edges()).toEqual([90, 90])
+      await touchDrag(page, page.getByTestId('gradient-transition-1'), 20)
+      const [from, to] = await edges()
+      expect(from).toBeGreaterThan(90)
+      expect(to).toBe(from)
+      await expect(page.getByTestId('gradient-transition-panel')).toBeVisible()
+
+      // Tilbake til fargene oppå hverandre. Den valgte ligger øverst og er den et drag flytter.
+      await page.getByTestId('gradient-trial-undo').tap()
+      expect(await edges()).toEqual([90, 90])
+      await page.getByTestId('gradient-stop-1').focus()
+      const stopsBefore = [await valueOf(page.getByTestId('gradient-stop-1')), await valueOf(page.getByTestId('gradient-stop-2'))]
+      await touchDrag(page, page.getByTestId('gradient-stop-1'), -40)
+      expect(await valueOf(page.getByTestId('gradient-stop-1'))).toBeLessThan(stopsBefore[0])
+      expect(await valueOf(page.getByTestId('gradient-stop-2'))).toBe(stopsBefore[1])
+    })
+
+    test('et tall som er skrevet, lagres på sin farge når fingeren velger en annen', { tag: '@pr' }, async ({ page }) => {
+      await openTrial(page)
+      await page.getByTestId('gradient-stop-0').tap()
+      await page.getByTestId('gradient-stop-end').fill('25')
+      await touchDrag(page, page.getByTestId('gradient-stop-2'), 0)
+      await expect(page.getByTestId('gradient-stop-panel').locator('legend')).toHaveText('Farge 3 av 3')
+      await expect(page.getByTestId('gradient-stop-start')).toHaveValue('90')
+      await expect(page.getByTestId('gradient-stop-0')).toHaveAttribute('aria-valuenow', '25')
+      await expect(steps(page)).toHaveText('1 angresteg')
     })
   })
 

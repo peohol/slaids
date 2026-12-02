@@ -39,10 +39,8 @@ import {
   setGradientType,
   setMidpoint,
   setStopColor,
-  setStopInterval,
   type RememberedShape,
 } from '../../../domain/gradientEdit'
-import { sameFill } from '../../../domain/fill'
 import { ColorSwatchGrid } from '../ColorPicker'
 import { Icon } from '../Icon'
 import { formatRatio } from './format'
@@ -84,7 +82,12 @@ export function GradientEditor({
   objectAspect = 16 / 9,
   objectLabel = 'Fyllet',
 }: GradientEditorProps) {
-  const { shown, begin } = useGradientDrag(value, onChange, onPreview)
+  // Hver endring – drag, tall og knapper – går gjennom `commit`, som ikke
+  // sender noe når ingenting er endret (en grense som er nådd, samme farge,
+  // en gradient som alt er jevnt fordelt): det er ikke et angresteg.
+  const { shown, begin, commit } = useGradientDrag(value, onChange, onPreview)
+  // «Legg til farge» der det ikke går uten å endre gradienten.
+  const [addRefused, setAddRefused] = useState(false)
   const [selection, setSelection] = useState<GradientSelection>({ kind: 'stop', index: 0 })
   // Vinkelen og sentrum fra sist gradienten var den andre typen, så et bytt fram og tilbake mister ingenting.
   const [remembered, setRemembered] = useState<RememberedShape>({})
@@ -100,17 +103,17 @@ export function GradientEditor({
         ? selection
         : { kind: 'stop', index: count - 1 }
 
-  // En handling som ikke endrer noe (en grense som er nådd, samme farge, en
-  // gradient som alt er jevnt fordelt), er ikke et angresteg.
-  const commit = (next: Gradient) => {
-    if (!sameFill(next, value)) onChange(next)
-  }
-
   const add = (position: number) => {
     const added = addStop(value, position)
+    setAddRefused(added.index < 0)
     if (added.index < 0) return
     commit(added.gradient)
     setSelection({ kind: 'stop', index: added.index })
+  }
+
+  const select = (next: GradientSelection) => {
+    setAddRefused(false)
+    setSelection(next)
   }
 
   const remove = (index: number) => {
@@ -142,7 +145,7 @@ export function GradientEditor({
       <GradientStripe
         gradient={shown}
         selection={selected}
-        onSelect={setSelection}
+        onSelect={select}
         onDrag={begin}
         onCommit={commit}
         onAdd={add}
@@ -184,10 +187,19 @@ export function GradientEditor({
           Reverser
         </button>
       </div>
+      {addRefused && (
+        <p className="hint" role="status" data-testid="gradient-add-refused">
+          Overgangen er for smal eller for skjev til at en farge kan legges inn uten å endre den. Gjør den bredere,
+          eller flytt midtpunktet, og prøv igjen.
+        </p>
+      )}
 
+      {/* Hvert mål får sitt eget panel (`key`), så et tall som er skrevet for én farge eller overgang, aldri følger med til en annen. */}
       {selected.kind === 'stop' ? (
         <StopPanel
+          key={`stop-${selected.index}`}
           gradient={shown}
+          onSelect={select}
           index={selected.index}
           onCommit={commit}
           onRemove={() => remove(selected.index)}
@@ -197,8 +209,13 @@ export function GradientEditor({
           }}
         />
       ) : (
-        <fieldset className="gradient-editor__panel" data-testid="gradient-transition-panel">
+        <fieldset
+          key={`transition-${selected.index}`}
+          className="gradient-editor__panel"
+          data-testid="gradient-transition-panel"
+        >
           <legend>{`Overgang ${selected.index + 1} av ${count - 1}`}</legend>
+          <TargetStepper selection={selected} count={count - 1} onSelect={select} />
           <div className="gradient-editor__fields">
             <NumberField
               label="Fra"
@@ -320,12 +337,14 @@ export function GradientEditor({
 function StopPanel({
   gradient,
   index,
+  onSelect,
   onCommit,
   onRemove,
   onMove,
 }: {
   gradient: Gradient
   index: number
+  onSelect: (selection: GradientSelection) => void
   onCommit: (gradient: Gradient) => void
   onRemove: () => void
   onMove: (to: number) => void
@@ -335,6 +354,7 @@ function StopPanel({
   return (
     <fieldset className="gradient-editor__panel" data-testid="gradient-stop-panel">
       <legend>{`Farge ${index + 1} av ${last + 1}`}</legend>
+      <TargetStepper selection={{ kind: 'stop', index }} count={last + 1} onSelect={onSelect} />
       <div className="gradient-editor__fields">
         <Popover.Root>
           <Popover.Trigger asChild>
@@ -354,7 +374,7 @@ function StopPanel({
           unit="%"
           value={stop.start}
           disabled={index === 0}
-          onCommit={(start) => onCommit(setStopInterval(gradient, index, start, stop.end))}
+          onCommit={(start) => onCommit(moveStopEdge(gradient, index, 'start', start))}
           testId="gradient-stop-start"
         />
         <NumberField
@@ -362,7 +382,7 @@ function StopPanel({
           unit="%"
           value={stop.end}
           disabled={index === last}
-          onCommit={(end) => onCommit(setStopInterval(gradient, index, stop.start, end))}
+          onCommit={(end) => onCommit(moveStopEdge(gradient, index, 'end', end))}
           testId="gradient-stop-end"
         />
       </div>
@@ -399,3 +419,45 @@ function StopPanel({
   )
 }
 
+
+/**
+ * Forrige og neste farge (eller overgang). Med mus og finger er det slik en
+ * farge som ligger helt under en annen, også kan velges – i tillegg til å
+ * trykke på det samme stedet igjen.
+ */
+function TargetStepper({
+  selection,
+  count,
+  onSelect,
+}: {
+  selection: GradientSelection
+  count: number
+  onSelect: (selection: GradientSelection) => void
+}) {
+  const noun = selection.kind === 'stop' ? 'farge' : 'overgang'
+  const go = (index: number) => onSelect({ kind: selection.kind, index })
+  return (
+    <div className="gradient-editor__stepper">
+      <button
+        type="button"
+        className="btn btn--sm btn--icon"
+        aria-label={`Forrige ${noun}`}
+        disabled={selection.index === 0}
+        onClick={() => go(selection.index - 1)}
+        data-testid="gradient-select-previous"
+      >
+        <Icon name="chevron-left" size={14} />
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm btn--icon"
+        aria-label={`Neste ${noun}`}
+        disabled={selection.index >= count - 1}
+        onClick={() => go(selection.index + 1)}
+        data-testid="gradient-select-next"
+      >
+        <Icon name="chevron-right" size={14} />
+      </button>
+    </div>
+  )
+}

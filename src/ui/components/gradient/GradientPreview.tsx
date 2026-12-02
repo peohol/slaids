@@ -14,7 +14,7 @@ import { fillCss } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { angleTowards, setAngle, setCenter } from '../../../domain/gradientEdit'
 import { formatPercent } from './format'
-import { arrowStep, type DragCompute } from './useGradientDrag'
+import { arrowStep, type BeginDrag, type DragCompute } from './useGradientDrag'
 
 /** Trinnet vinkelen låses til med Shift. */
 export const ANGLE_SNAP = 15
@@ -28,7 +28,7 @@ export interface GradientPreviewProps {
   /** Objektets bredde/høyde. */
   aspect: number
   label: string
-  onDrag: (event: ReactPointerEvent<Element>, compute: DragCompute, options?: { applyAtStart?: boolean }) => void
+  onDrag: BeginDrag
   onCommit: (gradient: Gradient) => void
 }
 

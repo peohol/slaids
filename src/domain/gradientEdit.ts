@@ -25,11 +25,13 @@ import {
   DEFAULT_GRADIENT_CENTER,
   DEFAULT_TRANSITION_MIDPOINT,
   MAX_GRADIENT_ASPECT_RATIO,
+  GRADIENT_POSITION_STEP,
   MAX_GRADIENT_STOPS,
   MIN_GRADIENT_ASPECT_RATIO,
   MIN_GRADIENT_STOPS,
   gradientColorAt,
   normalizeGradient,
+  roundGradientPosition,
   rgbToHex,
   transitionPositionForWeight,
   transitionWeight,
@@ -40,7 +42,7 @@ import {
 } from './gradient'
 
 /** Det minste et midtpunkt kan ligge fra kanten av overgangen. */
-export const MIN_EDITABLE_MIDPOINT = 0.01
+export const MIN_EDITABLE_MIDPOINT = GRADIENT_POSITION_STEP
 export const MAX_EDITABLE_MIDPOINT = 100 - MIN_EDITABLE_MIDPOINT
 
 /** Hvilken kant av en farges intervall. */
@@ -118,15 +120,6 @@ export function moveStopEdge<G extends Gradient>(gradient: G, index: number, edg
   return withStops(gradient, stops)
 }
 
-/** Sett en farges intervall, innenfor plassen mellom naboene. */
-export function setStopInterval<G extends Gradient>(gradient: G, index: number, start: number, end: number): G {
-  const { min, max } = stopRoom(gradient, index)
-  const from = clamp(Math.min(start, end), min, max)
-  const to = clamp(Math.max(start, end), from, max)
-  const stops = gradient.stops.map((stop, i) => (i === index ? { ...stop, start: from, end: to } : stop))
-  return withStops(gradient, stops)
-}
-
 /**
  * Flytt en hel overgang – begge kantene like mye – `delta` prosentpoeng. Den
  * stopper når en av de to fargene den ligger mellom, er krympet til et punkt.
@@ -164,12 +157,18 @@ export function setStopColor<G extends Gradient>(gradient: G, index: number, col
  * en projektiv avbildning, og en bit av den, strukket ut, er det også – så den
  * kan alltid deles uten at noe flytter seg.)
  *
- * Gir også hvor den nye fargen havnet, så editoren kan velge den.
+ * Gir også hvor den nye fargen havnet, så editoren kan velge den – eller `-1`
+ * når ingen farge kan legges til uten at gradienten endrer seg (eller det
+ * alt er så mange farger som en gradient kan ha).
  */
 export function addStop<G extends Gradient>(gradient: G, position: number): { gradient: G; index: number } {
   const { stops, midpoints } = gradient
   if (stops.length >= MAX_GRADIENT_STOPS) return { gradient, index: -1 }
-  const at = clamp(position, 0, 100)
+  // Først der fargen faktisk kan lagres – farge og kurve regnes ut derfra. En
+  // overgang uten et lagringsbart punkt inni seg kan ikke deles; da havner
+  // punktet på en av kantene og deler den fargens intervall i stedet, som
+  // heller ikke endrer noe.
+  const at = roundGradientPosition(clamp(position, 0, 100))
   const inside = stops.findIndex((stop) => stop.start <= at && at <= stop.end)
   if (inside >= 0) {
     const stop = stops[inside]
@@ -203,24 +202,51 @@ export function addStop<G extends Gradient>(gradient: G, position: number): { gr
     clamp(secondHalf * 100, MIN_EDITABLE_MIDPOINT, MAX_EDITABLE_MIDPOINT),
     ...midpoints.slice(transition + 1),
   ]
-  return { gradient: withStops(gradient, nextStops, nextMidpoints), index: transition + 1 }
+  const next = withStops(gradient, nextStops, nextMidpoints)
+  // Midtpunktene lagres med to desimaler. Ved et svært skjevt midtpunkt er det
+  // ikke nok til å treffe kurven; da legges ingen farge til.
+  if (!sameAlong(gradient, next, from, width, midpoint)) return { gradient, index: -1 }
+  return { gradient: next, index: transition + 1 }
+}
+
+/** Hvor mye en kanal (0–255) kan avvike når en overgang deles: litt over avrundingen til hex. */
+const SPLIT_TOLERANCE = 1
+const SPLIT_SAMPLES = 256
+
+/**
+ * Om to gradienter har de samme fargene i overgangen som begynner i `from`.
+ * Prøvene står både jevnt langs overgangen og jevnt langs blandingen, så de
+ * også treffer der et skjevt midtpunkt gjør kurven bratt.
+ */
+function sameAlong(a: Gradient, b: Gradient, from: number, width: number, midpoint: number): boolean {
+  for (let i = 0; i <= SPLIT_SAMPLES; i++) {
+    const share = i / SPLIT_SAMPLES
+    for (const t of [share, transitionPositionForWeight(share, midpoint)]) {
+      const x = gradientColorAt(a, from + width * t)
+      const y = gradientColorAt(b, from + width * t)
+      if (Math.max(Math.abs(x.r - y.r), Math.abs(x.g - y.g), Math.abs(x.b - y.b)) > SPLIT_TOLERANCE) return false
+    }
+  }
+  return true
 }
 
 /**
  * Hvor «Legg til farge» legger den nye fargen: midt i den bredeste overgangen,
- * eller – når alle overgangene er skarpe – midt i det bredeste intervallet.
+ * eller – når ingen overgang er bred nok til å deles – midt i det bredeste
+ * intervallet.
  */
 export function roomiestPosition(gradient: Gradient): number {
   const { stops } = gradient
   let best = { width: -1, position: 50 }
   for (let i = 0; i < stops.length - 1; i++) {
     const width = transitionWidth(gradient, i)
-    if (width > best.width) best = { width, position: stops[i].end + width / 2 }
+    if (width > best.width) best = { width, position: roundGradientPosition(stops[i].end + width / 2) }
   }
-  if (best.width > 0) return best.position
+  // En overgang må ha et lagringsbart punkt inni seg for å kunne deles.
+  if (best.width >= 2 * GRADIENT_POSITION_STEP) return best.position
   for (const stop of stops) {
     const width = stop.end - stop.start
-    if (width > best.width) best = { width, position: stop.start + width / 2 }
+    if (width > best.width) best = { width, position: roundGradientPosition(stop.start + width / 2) }
   }
   return best.position
 }

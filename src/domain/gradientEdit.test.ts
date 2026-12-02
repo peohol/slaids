@@ -15,7 +15,6 @@ import {
   setGradientType,
   setMidpoint,
   setStopColor,
-  setStopInterval,
   stopHandlePosition,
 } from './gradientEdit'
 
@@ -75,10 +74,11 @@ describe('moving colours', () => {
     expect(moveStopEdge(four, 3, 'end', 90)).toBe(four)
   })
 
-  it('sets an interval from numbers, inside its room', () => {
-    expect(intervals(setStopInterval(four, 1, 15, 50))[1]).toEqual([15, 50])
-    expect(intervals(setStopInterval(four, 1, 50, 15))[1]).toEqual([15, 50])
-    expect(intervals(setStopInterval(four, 1, -5, 200))[1]).toEqual([10, 60])
+  it('never moves the other edge, whichever way an edge is pushed past it', () => {
+    // Rød er 30–40. «Fra» 50 og «Til» 20 stopper ved den andre kanten.
+    expect(intervals(moveStopEdge(four, 1, 'start', 50))[1]).toEqual([40, 40])
+    expect(intervals(moveStopEdge(four, 1, 'end', 20))[1]).toEqual([30, 30])
+    expect(intervals(moveStopEdge(four, 1, 'start', -5))[1]).toEqual([10, 40])
   })
 
   it('moves a whole transition, until a colour it borders is a point', () => {
@@ -112,12 +112,11 @@ describe('moving colours', () => {
     for (let step = 0; step < 2000; step++) {
       const i = Math.floor(random() * g.stops.length)
       const delta = (random() - 0.5) * 80
-      const action = Math.floor(random() * 5)
+      const action = Math.floor(random() * 4)
       if (action === 0) g = moveStop(g, i, delta)
       else if (action === 1) g = moveStopEdge(g, i, random() < 0.5 ? 'start' : 'end', random() * 100)
       else if (action === 2 && i < g.stops.length - 1) g = moveTransition(g, i, delta)
-      else if (action === 3 && i < g.stops.length - 1) g = setMidpoint(g, i, random() * 100)
-      else g = setStopInterval(g, i, random() * 100, random() * 100)
+      else if (i < g.stops.length - 1) g = setMidpoint(g, i, random() * 100)
       expect(gradientRefusal(g)).toBeNull()
       expect(g.stops.map((stop) => stop.color)).toEqual(four.stops.map((stop) => stop.color))
     }
@@ -138,6 +137,58 @@ describe('adding and removing colours', () => {
     }
   })
 
+  it('adds a colour only where it can be stored, and never changes the transition', () => {
+    const blackToWhite = (from: number, to: number, midpoint: number) =>
+      gradient({
+        stops: [
+          { color: '#000000', start: 0, end: from },
+          { color: '#ffffff', start: to, end: 100 },
+        ],
+        midpoints: [midpoint],
+      })
+    const along = (a: Gradient, b: Gradient) => {
+      let most = 0
+      for (let p = 0; p <= 100; p += 0.0025) {
+        const x = gradientColorAt(a, p)
+        const y = gradientColorAt(b, p)
+        most = Math.max(most, Math.abs(x.r - y.r), Math.abs(x.g - y.g), Math.abs(x.b - y.b))
+      }
+      return most
+    }
+    // Ingen lagringsbar posisjon inni overgangen: punktet havner på en kant
+    // og deler den fargens intervall, som ikke endrer noe.
+    const narrow = blackToWhite(50, 50.01, 50)
+    for (const at of [50.0025, 50.005, 50.0075]) {
+      const { gradient: added, index } = addStop(narrow, at)
+      expect(index).toBeGreaterThan(0)
+      expect(gradientRefusal(added)).toBeNull()
+      expect([50, 50.01]).toContain(added.stops[index].start)
+      expect(along(narrow, added)).toBe(0)
+    }
+    // Et rundt tall inni en smal overgang deles som vanlig.
+    const roomy = blackToWhite(50, 50.02, 50)
+    const two = addStop(roomy, 50.012)
+    expect(two.gradient.stops[two.index]).toMatchObject({ start: 50.01, end: 50.01 })
+    expect(along(roomy, two.gradient)).toBeLessThanOrEqual(1)
+    // Skjeve midtpunkter, også helt ut mot endene: enten uendret, eller avvist.
+    for (const midpoint of [0.01, 0.5, 2, 50, 98, 99.5, 99.99]) {
+      for (const [from, to] of [
+        [20, 21],
+        [10, 90],
+        [0, 100],
+      ]) {
+        for (let k = 1; k < 10; k++) {
+          const base = blackToWhite(from, to, midpoint)
+          const { gradient: added, index } = addStop(base, from + ((to - from) * k) / 10)
+          if (index < 0) expect(added).toBe(base)
+          else expect(along(base, added)).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+    // Et midtpunkt som er for skjevt til å deles, avvises.
+    expect(addStop(blackToWhite(20, 21, 99.99), 20.3).index).toBe(-1)
+  })
+
   it('splits an interval in two of the same colour', () => {
     const { gradient: split, index } = addStop(four, 35)
     expect(index).toBe(2)
@@ -154,6 +205,9 @@ describe('adding and removing colours', () => {
     expect(roomiestPosition(moveStop(four, 2, -5))).toBe(67.5)
     const sharp = gradient({ stops: [{ color: '#000', end: 30 }, { color: '#fff', start: 30 }] })
     expect(roomiestPosition(sharp)).toBe(65)
+    // En overgang uten et lagringsbart punkt inni seg, deles ikke.
+    const hairline = gradient({ stops: [{ color: '#000', end: 30 }, { color: '#fff', start: 30.01 }] })
+    expect(roomiestPosition(hairline)).toBe(65.01)
   })
 
   it('removes a colour and lets its neighbours meet', () => {

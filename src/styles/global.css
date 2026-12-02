@@ -898,6 +898,8 @@ textarea {
 .gradient-editor {
   --gradient-handle: 18px;
   --gradient-track: 26px;
+  /* Feltet over kantene der en hel overgang tas tak i. */
+  --gradient-lane: 12px;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -907,6 +909,7 @@ textarea {
 :root[data-coarse='true'] .gradient-editor {
   --gradient-handle: 28px;
   --gradient-track: 36px;
+  --gradient-lane: 20px;
 }
 
 .gradient-preview {
@@ -962,6 +965,16 @@ textarea {
   height: var(--gradient-track);
 }
 
+.gradient-stripe__track--transitions {
+  height: calc(var(--gradient-track) + var(--gradient-lane));
+}
+
+/* Det valgte ligger øverst, så et drag der flere håndtak ligger oppå hverandre tar det. */
+.gradient-stripe__transition-group--selected > *,
+.gradient-stripe__stop--selected {
+  z-index: 2;
+}
+
 .gradient-stripe__bar {
   height: 28px;
   border-radius: 4px;
@@ -976,15 +989,22 @@ textarea {
   touch-action: none;
 }
 
+/* Hele feltet tar imot pekeren; streken i midten er det som synes. */
 .gradient-stripe__transition {
-  bottom: 4px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--chrome-border-strong);
+  top: 0;
+  height: var(--gradient-lane);
   cursor: grab;
 }
 
-.gradient-stripe__transition--selected {
+.gradient-stripe__transition::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 4px) 0;
+  border-radius: 4px;
+  background: var(--chrome-border-strong);
+}
+
+.gradient-stripe__transition--selected::after {
   background: var(--chrome-accent);
 }
 
@@ -1087,6 +1107,14 @@ textarea {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--chrome-text-dim);
+}
+
+/* Forrige og neste farge eller overgang, øverst til høyre i panelet. */
+.gradient-editor__stepper {
+  display: flex;
+  gap: 4px;
+  align-self: flex-end;
+  margin-top: calc(-1 * var(--space-2));
 }
 
 .gradient-editor__fields {
