@@ -19,6 +19,11 @@ npm test                            # motorens tester (kjøres også av `npm tes
 
 Bygget er en statisk side (`dist/`) uten tjener, og kan legges hvor som helst.
 
+Til utprøving ligger prototypen i et eget Vercel-prosjekt
+(`slaids-mesh-prototype`), helt adskilt fra produksjonsappen:
+<https://slaids-mesh-prototype.vercel.app/>. `vercel.json` i denne mappen
+sørger for at prosjektet alltid bygges og aldri indekseres av søkemotorer.
+
 ## Oppbygning
 
 ```
