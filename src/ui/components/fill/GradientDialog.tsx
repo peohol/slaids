@@ -34,6 +34,8 @@ export interface GradientDialogProps {
   objectAspect: number
   /** Hva som fylles: «Bakgrunnen», «Kortet» … */
   objectLabel: string
+  /** Forklaringen ved for lav kontrast, når den ikke er den vanlige. */
+  contrastWarning?: string
   /** Den egne gradienten i biblioteket som fyllet ble valgt fra, om noen. */
   origin: SavedGradient | null
   /** En gradient er lagret i biblioteket, ny eller endret. */
@@ -48,6 +50,7 @@ export function GradientDialog({
   onPreview,
   objectAspect,
   objectLabel,
+  contrastWarning,
   origin,
   onSaved,
 }: GradientDialogProps) {
@@ -109,7 +112,7 @@ export function GradientDialog({
         objectLabel={objectLabel}
         interruptions={historyRequests}
       />
-      <ContrastNote fill={value} />
+      <ContrastNote fill={value} text={contrastWarning} />
       <section className="gradient-dialog__library" aria-label="Biblioteket">
         {naming === null ? (
           <div className="gradient-editor__actions">

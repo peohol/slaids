@@ -45,6 +45,8 @@ export interface FillPickerProps {
   objectAspect?: () => number
   /** Hva som fylles, i editorens overskrift og for skjermlesere. */
   objectLabel?: string
+  /** Forklaringen ved for lav kontrast, når det som fylles ikke er en vanlig flate med tekst på. */
+  contrastWarning?: string
 }
 
 export function FillPicker(props: FillPickerProps) {
@@ -57,7 +59,15 @@ export function FillPicker(props: FillPickerProps) {
 /** Hvor mange fyll velgeren husker at den selv har sendt, for å kjenne igjen et angre. */
 const SENT_MEMORY = 200
 
-function FillModes({ value, onSelect, onPreview, inherited, objectAspect, objectLabel = 'Fyllet' }: FillPickerProps) {
+function FillModes({
+  value,
+  onSelect,
+  onPreview,
+  inherited,
+  objectAspect,
+  objectLabel = 'Fyllet',
+  contrastWarning,
+}: FillPickerProps) {
   const own = inherited?.active ? null : value
   const inForce: FillMode = own === null ? 'standard' : isGradientFill(own) ? 'gradient' : 'solid'
   // Et valg av fane som ikke er brukt ennå, gjelder til fyllet endres – av
@@ -155,7 +165,7 @@ function FillModes({ value, onSelect, onPreview, inherited, objectAspect, object
               </button>
             )}
           </div>
-          <ContrastNote fill={own !== null && isGradientFill(own) ? own : null} />
+          <ContrastNote fill={own !== null && isGradientFill(own) ? own : null} text={contrastWarning} />
           <h4 className="fill-picker__heading">Innebygde</h4>
           <GradientSwatches entries={BUILT_IN_GRADIENTS} value={own} label="Innebygde gradienter" onSelect={choose} />
           <div className="fill-picker__heading-row">
@@ -196,6 +206,7 @@ function FillModes({ value, onSelect, onPreview, inherited, objectAspect, object
               onSelect(gradient)
             }}
             onPreview={onPreview}
+            contrastWarning={contrastWarning}
             objectAspect={aspect}
             objectLabel={objectLabel}
             origin={originEntry}

@@ -9,7 +9,7 @@
 
 import { useMemo } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { FILL_WARNING_LABELS, fillWarnings } from '../../domain/fillWarnings'
+import { CAPTION_CONTRAST_WARNING, FILL_WARNING_LABELS, fillWarnings } from '../../domain/fillWarnings'
 import { useEditorStore } from '../../state/store'
 import { CONTRAST_WARNING } from '../components/fill/ContrastNote'
 import { Icon } from '../components/Icon'
@@ -38,7 +38,8 @@ export function ContrastBadge({ slideId }: { slideId: string }) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="popover contrast-badge__detail" sideOffset={6} data-testid="contrast-badge-detail">
-          <p>{CONTRAST_WARNING}</p>
+          {warnings.some((what) => what !== 'caption') && <p>{CONTRAST_WARNING}</p>}
+          {warnings.includes('caption') && <p>{CAPTION_CONTRAST_WARNING}</p>}
           <p className="hint">{`Gjelder: ${warnings.map((what) => FILL_WARNING_LABELS[what].toLowerCase()).join(', ')}.`}</p>
         </Popover.Content>
       </Popover.Portal>

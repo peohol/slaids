@@ -437,6 +437,9 @@ test.describe('gradienteditoren', () => {
     // Prøvens dekk åpnes igjen etter en omlasting, med gradienten.
     await page.reload()
     await expect(page.getByTestId('stage-slide')).toBeVisible()
+    await expect
+      .poll(() => stage(page).locator('.slide').first().evaluate((element) => getComputedStyle(element).backgroundImage))
+      .toContain('linear-gradient')
     await backToLibrary(page)
     await expect(page.getByTestId('presentation-grid')).toContainText('Gradienter')
     await expect(page.getByTestId('presentation-grid')).not.toContainText('Vanlig')
@@ -641,6 +644,13 @@ test.describe('gradienter der fargene velges', () => {
     // Ett angresteg for draget, og utkastet før det var aldri et.
     await undo(page)
     await expect.poll(backgroundImage(slide)).toBe(before)
+
+    // Angre midt i et drag: utkastet er borte, og angre gjelder det som var lagret.
+    await holdDrag(page, page.getByTestId('gradient-stop-1'), 120)
+    await expect.poll(backgroundImage(slide)).toBe(during)
+    await undo(page)
+    await page.mouse.up()
+    await expect.poll(backgroundImage(slide)).toBe('none')
   })
 
   test('en korttittel: Standard, gradient, angre og kontekstmenyen', { tag: '@pr' }, async ({ page }) => {
@@ -698,8 +708,30 @@ test.describe('gradienter der fargene velges', () => {
     await picker.getByTestId('fill-mode-gradient').click()
     await picker.locator('[data-gradient-id="builtin:sand"]').click()
     await expect.poll(backgroundImage(caption)).toContain('gradient')
+
+    // Svart til hvitt på bildeteksten alene: merket, med bildetekstens egen forklaring.
+    await expect(page.getByTestId('contrast-badge')).toHaveCount(0)
+    await picker.getByTestId('fill-gradient-edit').click()
+    for (const [index, color] of [[0, '#000000'], [1, '#ffffff']] as const) {
+      await page.getByTestId(`gradient-stop-${index}`).focus()
+      await page.getByTestId('gradient-stop-color').click()
+      await page.locator('.popover').last().locator(`[data-color="${color}"]`).click()
+      await page.keyboard.press('Escape')
+    }
+    while ((await page.getByTestId('gradient-stop-2').count()) > 0) {
+      await page.getByTestId('gradient-stop-2').focus()
+      await page.getByTestId('gradient-stop-remove').click()
+    }
+    await expect(page.getByTestId('gradient-dialog').getByTestId('contrast-note')).toContainText('Bildeteksten er hvit')
+    await page.getByTestId('gradient-dialog-done').click()
+    await page.getByTestId('contrast-badge').click()
+    await expect(page.getByTestId('contrast-badge-detail')).toContainText('en bildetekst')
+    await expect(page.getByTestId('contrast-badge-detail')).toContainText('Bildeteksten er hvit')
+    await page.keyboard.press('Escape')
+
     await picker.getByTestId('fill-mode-standard').click()
     await expect.poll(backgroundImage(caption)).toBe('none')
+    await expect(page.getByTestId('contrast-badge')).toHaveCount(0)
   })
 
   test('en overskrift: hvert valg er ett angresteg, også rett etter skriving, og aldri på feil overskrift', { tag: '@pr' }, async ({ page }) => {
@@ -765,5 +797,44 @@ test.describe('gradienter der fargene velges', () => {
     await expect(second).not.toHaveAttribute('data-color')
     await expect(second).toHaveText('Andre')
     await expect(headings.first()).not.toHaveAttribute('data-color')
+
+    // Fra kontekstmenyen rett etter skriving: også sitt eget steg.
+    await caretInto(second)
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await second.click({ button: 'right' })
+    await page.getByTestId('menu-accent-color').click()
+    await page.getByTestId('menu-accent-color-content').locator('[data-gradient-id="builtin:sand"]').click()
+    await expect(second).toHaveAttribute('data-color', /linear/)
+    await undo(page)
+    await expect(second).not.toHaveAttribute('data-color')
+    await expect(second).toHaveText('Andre!')
+  })
+
+  test('kontekstmenyen viser egne gradienter også når den åpnes før biblioteket er hentet', { tag: '@pr' }, async ({ page }) => {
+    await trialDeck(page, 'Meny')
+    const [zone] = await zoneRects(page)
+    await addContentToZone(page, zone.id, 'titled-card')
+    await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()
+    const picker = inspectorPicker(page, 'Tittelfarge')
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:nordlys"]').click()
+    await picker.getByTestId('fill-gradient-edit').click()
+    const dialog = page.getByTestId('gradient-dialog')
+    await dialog.getByTestId('gradient-save-new').click()
+    await dialog.getByTestId('gradient-save-name').fill('Mitt nordlys')
+    await dialog.getByTestId('gradient-save-submit').click()
+    await expect(dialog.getByTestId('gradient-save-new')).toBeVisible()
+    await dialog.getByTestId('gradient-dialog-done').click()
+    await waitForSaved(page)
+
+    // Etter en omlasting er biblioteket ikke hentet: menyen er det første som ber om det.
+    await page.reload()
+    const header = stage(page).locator('.card-header')
+    await header.click({ button: 'right' })
+    await page.getByTestId('menu-card-color').click()
+    const own = page.getByTestId('menu-card-color-content').locator('[data-gradient-id]:not([data-gradient-id^="builtin:"])')
+    await expect(own).toHaveCount(1)
+    await expect(own).toHaveAttribute('aria-label', 'Mitt nordlys')
   })
 })

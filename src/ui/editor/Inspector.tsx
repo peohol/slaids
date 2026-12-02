@@ -36,6 +36,7 @@ import { useEditorStore } from '../../state/store'
 import type { Axis, ContentSlide, ZoneContentKind } from '../../domain/types'
 import { FillPicker, measuredAspect } from '../components/fill/FillPicker'
 import { presentationFill } from '../components/fill/presentationFill'
+import { CAPTION_CONTRAST_WARNING } from '../../domain/fillWarnings'
 import { CopyTextButton } from '../components/CopyTextButton'
 import { MenuButton } from '../components/MenuButton'
 import { formatBytes, formatPixels } from '../format'
@@ -417,6 +418,7 @@ export function Inspector({
                   <FillPicker
                     target={`caption:${slide.id}:${selectedNodeId}`}
                     objectLabel="Bildeteksten"
+                    contrastWarning={CAPTION_CONTRAST_WARNING}
                     objectAspect={measuredAspect(
                       `.slide-zone[data-node-id="${CSS.escape(selectedNodeId)}"] .image-caption`,
                       4,

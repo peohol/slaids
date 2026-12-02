@@ -2944,8 +2944,12 @@ panelet.
 
 Når et fyll på sliden er en gradient som verken svart eller hvit tekst når
 `MIN_TEXT_CONTRAST` mot (`fillWarnings`: bakgrunnen, aksenten på en
-inndeling, kort, korttitler og overskriftspiller, med fargen som faktisk
-tegnes), viser scenen et lite merke, «Lav kontrast», i hjørnet. Et trykk
+inndeling, kort, korttitler, overskriftspiller og bildetekster, med fargen som
+faktisk tegnes, egen eller arvet), viser scenen et lite merke, «Lav kontrast»,
+i hjørnet. Bildeteksten tegnes som før – hvit tekst med skygge over bildet,
+bak en halvgjennomsiktig utgave av fyllet – og vurderes med den samme regelen,
+men forklaringen sier hva det betyr der: hvit tekst kan bli vanskelig å lese
+der gradienten er lys, særlig over et lyst bilde. Et trykk
 forklarer at deler av teksten kan bli vanskelige å lese, og hva det gjelder.
 Gradientdialogen og velgeren viser den samme forklaringen for fyllet som
 velges. Merket er bare i redigeringen – aldri i presentasjonsmodus, en delt

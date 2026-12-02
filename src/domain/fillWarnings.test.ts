@@ -3,6 +3,7 @@ import { normalizeGradient, type Gradient } from './gradient'
 import { fillWarnings } from './fillWarnings'
 import { BUILT_IN_GRADIENTS } from './gradientLibrary'
 import { createPresentation } from './presentation'
+import { createCaption, createImage, createTitledImageCard } from './content'
 import type { ContentSlide, Presentation, SectionSlide, ZoneContent } from './types'
 
 function gradient(colors: string[]): Gradient {
@@ -71,6 +72,33 @@ describe('fillWarnings', () => {
       body: { fields: [{ doc: { type: 'doc', content: [{ type: 'heading', attrs: { color: '#123456' } }] } }] },
     })
     expect(fillWarnings(presentation, slide.id)).toEqual(['cardTitle'])
+  })
+
+  it('finner bildetekster – med egen farge, eller arvet fra aksenten eller korttittelen', () => {
+    const { presentation, front, slide } = deck()
+    const image = createImage('a1')
+    image.image.caption = { ...createCaption(), color: UNREADABLE }
+    withContent(slide, image)
+    expect(fillWarnings(presentation, slide.id)).toEqual(['caption'])
+
+    // En lesbar egen farge: ingenting, selv om aksenten ikke er det.
+    front.accentColor = UNREADABLE
+    image.image.caption = { ...createCaption(), color: READABLE }
+    expect(fillWarnings(presentation, slide.id)).toEqual([])
+    // Uten egen farge arver den aksenten.
+    image.image.caption = createCaption()
+    expect(fillWarnings(presentation, slide.id)).toEqual(['caption'])
+
+    // I et kort med bilde arver den tittelens farge, som arver aksenten.
+    const card = createTitledImageCard('a1', 'Tittel')
+    card.image.caption = createCaption()
+    withContent(slide, card)
+    expect(fillWarnings(presentation, slide.id)).toEqual(['cardTitle', 'caption'])
+    card.headerColor = READABLE
+    expect(fillWarnings(presentation, slide.id)).toEqual([])
+    // Og bare bildeteksten, når den har en egen.
+    card.image.caption = { ...createCaption(), color: UNREADABLE }
+    expect(fillWarnings(presentation, slide.id)).toEqual(['caption'])
   })
 
   it('kjenner ikke en slide som ikke finnes', () => {

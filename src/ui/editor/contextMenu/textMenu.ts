@@ -26,6 +26,7 @@ import {
   type TextAction,
 } from '../textActions'
 import { standardLabel } from '../colorInheritance'
+import { useEditorStore } from '../../../state/store'
 import type { FieldTarget } from './contentTarget'
 
 export interface TextMenuHandlers {
@@ -162,9 +163,11 @@ export function textEntries(
     alignment,
     ...(accent && accentInherits
       ? [
-          colorSubmenu('accent-color', 'Aksentfarge', parseFill(pickedAccent), accentInherits, (color) =>
-            start().updateAttributes('heading', { color }).run(),
-          ),
+          colorSubmenu('accent-color', 'Aksentfarge', parseFill(pickedAccent), accentInherits, (color) => {
+            // Et fargevalg er ikke skriving: sitt eget angresteg (se `separateNextChange`).
+            useEditorStore.getState().separateNextChange()
+            start().updateAttributes('heading', { color }).run()
+          }),
         ]
       : []),
     SEPARATOR,

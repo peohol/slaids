@@ -10,12 +10,13 @@ import { Icon } from '../Icon'
 export const CONTRAST_WARNING =
   'Verken svart eller hvit tekst får nok kontrast over hele gradienten. Deler av teksten kan bli vanskelige å lese.'
 
-export function ContrastNote({ fill }: { fill: Fill | null }) {
+/** `text`: forklaringen, når fyllet ikke er en vanlig flate med tekst på (bildeteksten). */
+export function ContrastNote({ fill, text = CONTRAST_WARNING }: { fill: Fill | null; text?: string }) {
   if (fill === null || fillContrast(fill).sufficient) return null
   return (
     <p className="contrast-note" role="note" data-testid="contrast-note">
       <Icon name="info" size={14} />
-      <span>{CONTRAST_WARNING}</span>
+      <span>{text}</span>
     </p>
   )
 }
