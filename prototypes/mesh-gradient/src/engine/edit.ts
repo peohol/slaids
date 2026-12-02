@@ -5,7 +5,7 @@
  * veien.
  */
 
-import { oklabToOklch, type Oklch } from './color'
+import { clampOklch, oklabToOklch, type Oklch } from './color'
 import {
   CHECK_SEGMENTS,
   EDIT_MIN_AREA_RATIO,
@@ -122,7 +122,8 @@ export function resizeGrid(mesh: MeshGradient, rows: number, cols: number): Mesh
       const point = evaluatePatch(patchControlPoints(mesh, positions, handles, pr, pc), U - pc, V - pr)
       sampled.push({
         position: constrainPosition({ rows, cols }, row, col, point),
-        color: oklabToOklch(sampleColor(colors, U, V, mesh.interpolation), nearestHue(U, V)),
+        // Myk blanding kan svinge litt over ytterpunktene; hold fargen innenfor modellen.
+        color: clampOklch(oklabToOklch(sampleColor(colors, U, V, mesh.interpolation), nearestHue(U, V))),
         handles: { u: null, v: null },
       })
     }

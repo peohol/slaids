@@ -78,8 +78,9 @@ zod, Vite, Vitest). Hele prototypen er om lag 100 kB gz, det meste React.
   med **WebGL 2** (støttes av alle moderne nettlesere). Hvert hjørne bærer
   rutenettsparametrene (U, V); fargen regnes **per piksel** i
   skyggeleggeren, så det aldri synes trekantkanter. Triangulær dithering
-  fjerner trappetrinn i lange overganger. Uten WebGL 2 brukes
-  programvaretegneren (lavere oppløsning, skalert opp).
+  fjerner trappetrinn i lange overganger. Uten WebGL 2, eller hvis WebGL
+  feiler underveis i oppstarten, brukes programvaretegneren på et nytt lerret
+  (lavere oppløsning, skalert opp, men samme kontrollerte trekantnett).
 - **Hvorfor ikke WebGPU:** gir ingen synlig gevinst for så små nett, og har
   fortsatt smalere støtte.
 - **Ytelse:** et animert bilde (støy, sikkerhetskontroll, trekantnett) tar
@@ -157,6 +158,8 @@ kryssende flater. Kontrollen gjelder de samme trekantene som tegnes.
    inn mot grensen i stedet for å stoppe brått.
 4. **Romlig korrelasjon** og **myk frastøtning** mellom naboer (kraft som
    vokser glatt fra null når avstanden blir under 75 % av grunnavstanden).
+   Frastøtningen virker bare i retninger punktet får bevege seg i: en akse
+   med variasjon 0 står helt i ro.
 5. **Nødbrems:** hvert bilde kontrolleres. Er det likevel ugyldig, skaleres
    alle forskyvninger ned med samme faktor til det er gyldig.
 

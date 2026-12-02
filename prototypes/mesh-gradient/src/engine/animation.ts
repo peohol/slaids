@@ -22,7 +22,7 @@
  *     regnes ut på nytt for hvert tidspunkt og endrer seg kontinuerlig.
  */
 
-import { normalizeHue, MAX_CHROMA, type Oklch } from './color'
+import { clampOklch, normalizeHue, MAX_CHROMA, type Oklch } from './color'
 import { CHECK_SEGMENTS, isGeometryValid, resolveHandles, type ResolvedHandles } from './geometry'
 import { softLimit, softOffset } from './math'
 import {
@@ -184,18 +184,28 @@ export function radiusInDirection(radii: number[], angle: number): number {
   return radii[k] + (radii[(k + 1) % n] - radii[k]) * w
 }
 
+/**
+ * Retningene et punkt kan bevege seg i: ikke på tvers av en kant, og ikke
+ * langs en akse med variasjon 0. Gjelder både bevegelsen og frastøtningen.
+ */
+function freeAxes(mesh: MeshGradient, motion: AnimationSettings['motion'], index: number): { x: boolean; y: boolean } {
+  const edge = boundaryOf(mesh, Math.floor(index / mesh.cols), index % mesh.cols)
+  return {
+    x: !edge.left && !edge.right && motion.amplitudeX > 0,
+    y: !edge.top && !edge.bottom && motion.amplitudeY > 0,
+  }
+}
+
 function displacements(mesh: MeshGradient, animation: AnimationSettings, clock: number): Vec2[] {
   const { motion, seed } = animation
   const radii = safeRadii(mesh)
   const t = timing(animation, motion.speed)
   return mesh.nodes.map((node, i) => {
-    const row = Math.floor(i / mesh.cols)
-    const col = i % mesh.cols
-    const edge = boundaryOf(mesh, row, col)
     const { x, y } = node.position
     const reference = radii[i].reduce((sum, r) => sum + r, 0) / radii[i].filter((r) => r > 0).length || 0
-    const canX = !edge.left && !edge.right && motion.amplitudeX > 0 && reference > 0
-    const canY = !edge.top && !edge.bottom && motion.amplitudeY > 0 && reference > 0
+    const free = freeAxes(mesh, motion, i)
+    const canX = free.x && reference > 0
+    const canY = free.y && reference > 0
     const d = {
       x: canX ? motion.amplitudeX * reference * channelNoise(seed, CHANNEL.x, i, x, y, clock, t, motion.correlation) : 0,
       y: canY ? motion.amplitudeY * reference * channelNoise(seed, CHANNEL.y, i, x, y, clock, t, motion.correlation) : 0,
@@ -209,14 +219,16 @@ function displacements(mesh: MeshGradient, animation: AnimationSettings, clock: 
 }
 
 /** Myk frastøtning mellom naboer (også diagonalt), ett glatt steg. */
-function repel(mesh: MeshGradient, positions: Vec2[], strength: number): Vec2[] {
+function repel(mesh: MeshGradient, positions: Vec2[], motion: AnimationSettings['motion']): Vec2[] {
+  const strength = motion.repulsion
   if (strength <= 0) return positions
   const base = mesh.nodes.map((n) => n.position)
   const out = positions.map((p) => ({ ...p }))
   for (let i = 0; i < positions.length; i++) {
     const row = Math.floor(i / mesh.cols)
     const col = i % mesh.cols
-    const edge = boundaryOf(mesh, row, col)
+    const free = freeAxes(mesh, motion, i)
+    if (!free.x && !free.y) continue
     let fx = 0
     let fy = 0
     for (let dr = -1; dr <= 1; dr++) {
@@ -236,8 +248,8 @@ function repel(mesh: MeshGradient, positions: Vec2[], strength: number): Vec2[] 
         fy += (dy / d) * push
       }
     }
-    if (!edge.left && !edge.right) out[i].x += fx
-    if (!edge.top && !edge.bottom) out[i].y += fy
+    if (free.x) out[i].x += fx
+    if (free.y) out[i].y += fy
     out[i].x = Math.min(1, Math.max(0, out[i].x))
     out[i].y = Math.min(1, Math.max(0, out[i].y))
   }
@@ -250,7 +262,7 @@ function animatedPositions(mesh: MeshGradient, animation: AnimationSettings, clo
   const offsets = displacements(mesh, animation, clock)
   const build = (scale: number) => {
     const moved = base.map((p, i) => ({ x: p.x + offsets[i].x * scale, y: p.y + offsets[i].y * scale }))
-    const positions = repel(mesh, moved, animation.motion.repulsion)
+    const positions = repel(mesh, moved, animation.motion)
     return { positions, handles: resolveHandles(mesh, positions, manual, base) }
   }
   const full = build(1)
@@ -323,7 +335,7 @@ export function frameToMesh(frame: MeshFrame, source: MeshGradient): MeshGradien
     interpolation: frame.interpolation,
     nodes: frame.positions.map((position, i) => ({
       position: { ...position },
-      color: { ...frame.colors[i] },
+      color: clampOklch(frame.colors[i]),
       handles: {
         u: source.nodes[i].handles.u ? { ...frame.handles[i].u } : null,
         v: source.nodes[i].handles.v ? { ...frame.handles[i].v } : null,

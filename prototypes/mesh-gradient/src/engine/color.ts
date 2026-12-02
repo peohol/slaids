@@ -101,6 +101,15 @@ export function normalizeHue(h: number): number {
 }
 
 /** Korteste fortegnsavstand fra `from` til `to` rundt fargesirkelen, i (−180, 180]. */
+/**
+ * Fargen innenfor modellens gyldige område: L 0–1, C 0–`MAX_CHROMA`, tone
+ * 0–360. Utenfor området viser skjermen uansett hvitt, svart eller kappet
+ * fargestyrke, så den synlige fargen endres ikke.
+ */
+export function clampOklch({ l, c, h }: Oklch): Oklch {
+  return { l: clamp01(l), c: Math.min(MAX_CHROMA, Math.max(0, c)), h: normalizeHue(h) }
+}
+
 export function hueDelta(from: number, to: number): number {
   const d = normalizeHue(to - from)
   return d > 180 ? d - 360 : d

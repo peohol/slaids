@@ -257,7 +257,7 @@ function SelectedSection() {
   const custom = override?.hue !== undefined || override?.chroma !== undefined || override?.lightness !== undefined
   return (
     <Section title={`Valgt punkt (rad ${row + 1}, kolonne ${col + 1})`}>
-      <ColorEditor color={node.color} gamut={gamut} onChange={(c) => updateMesh((m) => setNodeColor(m, selected, c))} />
+      <ColorEditor key={selected} color={node.color} gamut={gamut} onChange={(c) => updateMesh((m) => setNodeColor(m, selected, c))} />
       {mode === 'static' && (
         <div className="button-row">
           <button type="button" disabled={!node.handles.u && !node.handles.v} onClick={() => updateMesh((m) => resetHandles(m, selected))}>

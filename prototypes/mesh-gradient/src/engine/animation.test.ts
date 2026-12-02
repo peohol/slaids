@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { advancePlayback, animatedFrame, clockAt, frameAt, frameToMesh, PLAYBACK_START, playbackClock, staticFrame, type MeshFrame } from './animation'
-import { hueDelta } from './color'
+import { hueDelta, MAX_CHROMA } from './color'
 import { boundaryIsExact, isGeometryValid } from './geometry'
 import { createRandom } from './math'
 import { channelNoise, effectiveFrequency } from './noise'
-import { createDocument, defaultAnimation, type AnimationSettings, type MeshGradient } from './model'
+import { createDocument, createMesh, defaultAnimation, MAX_CHROMA_VARIATION, MAX_HUE_VARIATION, MAX_LIGHTNESS_VARIATION, type AnimationSettings, type MeshGradient } from './model'
 import { listPresets } from './presets'
+import { parseDocument, serializeDocument } from './serialize'
 import { randomColorMesh, randomlyEditedMesh } from './testUtils'
 
 function settings(patch: { motion?: Partial<AnimationSettings['motion']>; color?: Partial<AnimationSettings['color']>; seed?: number; loop?: AnimationSettings['loop'] } = {}): AnimationSettings {
@@ -69,6 +70,28 @@ describe('variasjonsparametrene', () => {
       x.positions.forEach((p, i) => expect(p.y).toBe(mesh.nodes[i].position.y))
       expect(x.colors).toEqual(base.colors)
     }
+  })
+
+  it('holder en akse med variasjon 0 helt i ro, også når frastøtningen virker', () => {
+    let repulsionActed = false
+    for (let seed = 1; seed <= 6; seed++) {
+      const deformed = randomlyEditedMesh(3, 3, seed, 10)
+      for (const [axis, amplitudeX, amplitudeY] of [['y', 1, 0], ['x', 0, 1]] as const) {
+        const motion = { amplitudeX, amplitudeY, correlation: 0, speed: 1 }
+        const withRepulsion = settings({ seed, motion: { ...motion, repulsion: 1 } })
+        const without = settings({ seed, motion: { ...motion, repulsion: 0 } })
+        for (let t = 0; t < 200; t += 3.7) {
+          const frame = at(deformed, withRepulsion, t)
+          frame.positions.forEach((p, i) => expect(p[axis]).toBe(deformed.nodes[i].position[axis]))
+          if (!repulsionActed) {
+            const plain = at(deformed, without, t)
+            repulsionActed = frame.positions.some((p, i) => p.x !== plain.positions[i].x || p.y !== plain.positions[i].y)
+          }
+        }
+      }
+    }
+    // Testen har bare verdi hvis frastøtningen faktisk har slått inn.
+    expect(repulsionActed).toBe(true)
   })
 
   it('holder avvikene innenfor valgt maksimum, og lyshet og fargestyrke innenfor gyldige verdier', () => {
@@ -226,5 +249,21 @@ describe('frys til statisk', () => {
       expect(h.v.y).toBeCloseTo(frame.handles[i].v.y, 12)
     })
     expect(createDocument('x', frameToMesh(frame, mesh), null).animation).toBeNull()
+  })
+
+  it('gir alltid en gradient som kan lagres og åpnes igjen, også ved største variasjon', () => {
+    const animation = settings({
+      motion: { amplitudeX: 1, amplitudeY: 1, repulsion: 1 },
+      color: { hue: MAX_HUE_VARIATION, chroma: MAX_CHROMA_VARIATION, lightness: MAX_LIGHTNESS_VARIATION },
+    })
+    for (let seed = 1; seed <= 6; seed++) {
+      const mesh = createMesh(3, 3, (r, c) => ({ l: (r + c) % 2 ? 1 : 0, c: c === 1 ? MAX_CHROMA : 0, h: 40 * (r + c) }))
+      const source = seed % 2 ? mesh : randomlyEditedMesh(3, 3, seed, 8)
+      for (const t of [0, 5.5, 31, 400]) {
+        const frozen = frameToMesh(at(source, { ...animation, seed }, t), source)
+        const result = parseDocument(serializeDocument(createDocument('fryst', frozen, null)))
+        expect(result.ok ? 'ok' : result.error).toBe('ok')
+      }
+    }
   })
 })

@@ -33,6 +33,16 @@ interface Props {
 
 /** Treffsone for punkter og håndtak, i CSS-piksler (god for fingre). */
 const HIT_RADIUS = 18
+/** Minste treffsone for et håndtak: dekker den synlige firkanten. */
+const MIN_HANDLE_HIT = 8
+
+/**
+ * Et håndtaks treffsone ligger over punktenes. Er håndtaket kort, krymper den,
+ * så punktet fortsatt kan gripes på motsatt side og i midten.
+ */
+function handleHitRadius(length: number): number {
+  return Math.min(HIT_RADIUS, Math.max(MIN_HANDLE_HIT, length * 0.6))
+}
 
 export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
   const doc = useCurrentDocument()
@@ -140,14 +150,6 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
           <g key={`${item.axis}${item.sign}`} className={`handle${item.manual ? ' is-manual' : ''}`}>
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="handle-line" />
             <rect x={b.x - 5} y={b.y - 5} width={10} height={10} rx={2} className="handle-knob" />
-            <circle
-              cx={b.x}
-              cy={b.y}
-              r={HIT_RADIUS}
-              className="hit"
-              onPointerDown={(e) => beginHandle(e, selected!, item.axis, item.sign)}
-              aria-label={`Håndtak ${item.axis === 'u' ? 'vannrett' : 'loddrett'}`}
-            />
           </g>
         )
       })}
@@ -164,6 +166,24 @@ export const Overlay = memo(function Overlay({ frame, width, height }: Props) {
             </g>
           )
         })}
+
+
+      {/* Håndtakenes treffsoner ligger over punktenes, så de kan gripes også når de er korte. */}
+      {handleItems.map((item) => {
+        const a = toPx(basePositions[selected!])
+        const b = toPx(item.end)
+        return (
+          <circle
+            key={`hit-${item.axis}${item.sign}`}
+            cx={b.x}
+            cy={b.y}
+            r={handleHitRadius(Math.hypot(b.x - a.x, b.y - a.y))}
+            className="hit handle-hit"
+            onPointerDown={(e) => beginHandle(e, selected!, item.axis, item.sign)}
+            aria-label={`Håndtak ${item.axis === 'u' ? 'vannrett' : 'loddrett'}`}
+          />
+        )
+      })}
     </svg>
   )
 })

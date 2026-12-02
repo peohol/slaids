@@ -30,7 +30,10 @@ class SoftwareCanvasRenderer implements CanvasRenderer {
   readonly kind = 'software'
   readonly gamut = 'srgb'
   private readonly buffer = document.createElement('canvas')
-  constructor(private readonly canvas: HTMLCanvasElement) {}
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly ctx: CanvasRenderingContext2D,
+  ) {}
 
   render(frame: MeshFrame): void {
     const { width, height } = this.canvas
@@ -40,9 +43,10 @@ class SoftwareCanvasRenderer implements CanvasRenderer {
     const h = Math.max(1, Math.round(height * scale))
     this.buffer.width = w
     this.buffer.height = h
-    const { pixels } = renderSoftware(frame, w, h, { dither: true, segments: 16 })
-    this.buffer.getContext('2d')!.putImageData(new ImageData(pixels, w, h), 0, 0)
-    const ctx = this.canvas.getContext('2d')!
+    // Samme oppdeling som gyldighetskontrollen, så garantien mot folder gjelder også her.
+    const { pixels } = renderSoftware(frame, w, h, { dither: true })
+    this.buffer.getContext('2d')?.putImageData(new ImageData(pixels, w, h), 0, 0)
+    const ctx = this.ctx
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(this.buffer, 0, 0, width, height)
@@ -65,13 +69,25 @@ class WebGLCanvasRenderer implements CanvasRenderer {
   }
 }
 
-export function createCanvasRenderer(canvas: HTMLCanvasElement, gamut: TargetGamut = preferredGamut()): CanvasRenderer {
-  try {
-    return new WebGLCanvasRenderer(new WebGLMeshRenderer(canvas, { gamut }))
-  } catch (error) {
-    console.warn('Bruker programvaretegning:', error)
-    return new SoftwareCanvasRenderer(canvas)
+/**
+ * WebGL 2 når det går, ellers programvaretegning. Gir `null` når lerretet ikke
+ * kan brukes til reserven: har det først fått en WebGL-kontekst (og noe feilet
+ * etterpå), kan det ikke få en 2D-kontekst. Da trengs et nytt lerret med
+ * `software: true`.
+ */
+export function createCanvasRenderer(
+  canvas: HTMLCanvasElement,
+  options: { gamut?: TargetGamut; software?: boolean } = {},
+): CanvasRenderer | null {
+  if (!options.software) {
+    try {
+      return new WebGLCanvasRenderer(new WebGLMeshRenderer(canvas, { gamut: options.gamut ?? preferredGamut() }))
+    } catch (error) {
+      console.warn('Bruker programvaretegning:', error)
+    }
   }
+  const ctx = canvas.getContext('2d')
+  return ctx ? new SoftwareCanvasRenderer(canvas, ctx) : null
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {

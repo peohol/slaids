@@ -50,6 +50,8 @@ export function Preview() {
   const [frame, setFrame] = useState<MeshFrame | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [rendererKind, setRendererKind] = useState<CanvasRenderer['kind'] | null>(null)
+  // Ved overgang til programvaretegning etter en WebGL-feil trengs et nytt lerret (ny `key`).
+  const [softwareOnly, setSoftwareOnly] = useState(false)
 
   const area = useElementSize(areaRef)
   // I fullskjerm fyller flaten hele skjermen; da måles den selv.
@@ -78,11 +80,19 @@ export function Preview() {
     const canvas = canvasRef.current
     if (!canvas) return
     const make = () => {
-      rendererRef.current = createCanvasRenderer(canvas)
-      setRendererKind(rendererRef.current.kind)
-      useStore.getState().setGamut(rendererRef.current.gamut)
+      const renderer = createCanvasRenderer(canvas, { software: softwareOnly })
+      rendererRef.current = renderer
+      if (renderer) {
+        setRendererKind(renderer.kind)
+        useStore.getState().setGamut(renderer.gamut)
+      } else if (!softwareOnly) {
+        setSoftwareOnly(true)
+      } else {
+        console.warn('Lerretet kan ikke tegnes på.')
+      }
     }
     make()
+    if (!rendererRef.current) return
     const lost = (event: Event) => event.preventDefault()
     // Den gjenopprettede konteksten skal brukes videre, så den gamle tegneren gir den ikke fra seg.
     const restored = () => {
@@ -95,10 +105,12 @@ export function Preview() {
     return () => {
       canvas.removeEventListener('webglcontextlost', lost)
       canvas.removeEventListener('webglcontextrestored', restored)
-      rendererRef.current?.dispose()
+      // Konteksten gis ikke fra seg: lerretet kan brukes igjen straks (React
+      // kjører effekter to ganger i utviklingsmodus). Den frigjøres med lerretet.
+      rendererRef.current?.dispose(false)
       rendererRef.current = null
     }
-  }, [draw])
+  }, [draw, softwareOnly])
 
   // Pikselstørrelse: CSS-størrelse × pikseltetthet, innenfor grensen.
   useEffect(() => {
@@ -109,7 +121,7 @@ export function Preview() {
     canvas.width = Math.round(stage.width * scale)
     canvas.height = Math.round(stage.height * scale)
     draw()
-  }, [stage.width, stage.height, draw])
+  }, [stage.width, stage.height, draw, softwareOnly])
 
   // Ny gradient eller nytt seed: klokken starter på nytt.
   useEffect(() => {
@@ -188,7 +200,7 @@ export function Preview() {
         ref={stageRef}
         style={fullscreen ? undefined : { width: stage.width, height: stage.height }}
       >
-        <canvas ref={canvasRef} className="stage-canvas" aria-label="Forhåndsvisning av gradienten" />
+        <canvas key={softwareOnly ? 'software' : 'webgl'} ref={canvasRef} className="stage-canvas" aria-label="Forhåndsvisning av gradienten" />
         {!fullscreen && frame && stage.width > 0 && (
           <Overlay frame={frame} width={stage.width} height={stage.height} />
         )}

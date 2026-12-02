@@ -1,7 +1,8 @@
 /**
  * Fargevelger i OKLCH: lyshet, fargestyrke og fargetone hver for seg, med
  * spor som viser fargene de gir. Heksadesimal inntasting og nettleserens egen
- * fargevelger går via sRGB. Farger utenfor skjermens fargerom merkes; de vises
+ * fargevelger går via sRGB og brukes bare når verdien faktisk endres. Hver
+ * gang et annet punkt velges, får editoren ny tilstand (`key`). Farger utenfor skjermens fargerom merkes; de vises
  * med redusert fargestyrke (samme regel som i tegningen).
  */
 
@@ -28,10 +29,13 @@ export function ColorEditor({ color, onChange, gamut }: { color: Oklch; onChange
   const inGamut = isOklchInGamut(color, gamut)
   const limit = maxChromaInGamut(color.l, color.h, gamut)
 
+  // Bare en bevisst endring lagres. Feltet viser en 8-bits sRGB-versjon av
+  // fargen, så å lagre en uendret verdi kunne endret fargen (f.eks. redusert
+  // fargestyrken til en P3-farge).
   const commitHex = (value: string) => {
-    const parsed = hexToOklch(value, color.h)
-    if (parsed) onChange(parsed)
     setDraft(null)
+    const parsed = hexToOklch(value, color.h)
+    if (parsed && oklchToHex(parsed) !== hex) onChange(parsed)
   }
 
   return (

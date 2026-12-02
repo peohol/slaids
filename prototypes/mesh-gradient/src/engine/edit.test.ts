@@ -3,9 +3,17 @@ import { staticFrame } from './animation'
 import { isMeshValid, moveNode, resetGeometry, resetHandles, resizeGrid, setHandle, setNodeColor } from './edit'
 import { evaluatePatch, patchControlPoints } from './geometry'
 import { createRandom } from './math'
-import { createMesh, regularPosition } from './model'
+import { MAX_CHROMA } from './color'
+import { createDocument, createMesh, regularPosition } from './model'
+import { parseDocument, serializeDocument } from './serialize'
 import { buildColorGrid, sampleColor } from './shading'
 import { randomColorMesh, randomlyEditedMesh } from './testUtils'
+
+/** Lagrer og åpner gradienten igjen; feiler testen med lesefeilen hvis det ikke går. */
+function reopens(mesh: ReturnType<typeof createMesh>) {
+  const result = parseDocument(serializeDocument(createDocument('test', mesh, null)))
+  expect(result.ok ? 'ok' : result.error).toBe('ok')
+}
 
 describe('redigering', () => {
   it('kan aldri gjøre gradienten ugyldig, uansett hvor punkter og håndtak dras', () => {
@@ -82,6 +90,32 @@ describe('redigering', () => {
           const lab = sampleColor(buildColorGrid(3, 3, mesh.nodes.map((n) => n.color)), 0.5, 0.5, 'smooth')
           expect(next.nodes[6].color.l).toBeCloseTo(lab.l, 5)
         }
+      }
+    }
+  })
+})
+
+describe('endret rutenett', () => {
+  it('holder fargene innenfor modellen, så gradienten alltid kan lagres og åpnes igjen', () => {
+    // Myk blanding svinger over ytterpunktene: lyshet 1, 1, 0 gir 1,0625 i første nye punkt.
+    const overshoot = createMesh(3, 3, (_r, c) => ({ l: [1, 1, 0][c], c: 0, h: 0 }))
+    const wider = resizeGrid(overshoot, 3, 5)
+    expect(Math.max(...wider.nodes.map((n) => n.color.l))).toBe(1)
+    reopens(wider)
+    // Ytterpunkter og mettede farger i tilfeldige rutenett, til alle størrelser.
+    const random = createRandom(77)
+    for (let trial = 0; trial < 12; trial++) {
+      const extreme = () => ({ l: random() < 0.3 ? 0 : random() < 0.5 ? 1 : random(), c: random() < 0.5 ? MAX_CHROMA : random() * MAX_CHROMA, h: random() * 360 })
+      const mesh = createMesh(2 + (trial % 3), 2 + ((trial + 1) % 3), extreme)
+      for (const [rows, cols] of [[6, 6], [5, 3], [2, 6], [4, 4]]) {
+        const next = resizeGrid(mesh, rows, cols)
+        for (const { color } of next.nodes) {
+          expect(color.l).toBeGreaterThanOrEqual(0)
+          expect(color.l).toBeLessThanOrEqual(1)
+          expect(color.c).toBeGreaterThanOrEqual(0)
+          expect(color.c).toBeLessThanOrEqual(MAX_CHROMA)
+        }
+        reopens(next)
       }
     }
   })
