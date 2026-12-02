@@ -9,6 +9,8 @@ export default tseslint.config(
     ignores: [
       'dist',
       'dist-e2e-supabase',
+      // Byggresultatet fra selvstendige prototyper (f.eks. prototypes/mesh-gradient).
+      'prototypes/*/dist',
       'node_modules',
       'playwright-report',
       'test-results',
