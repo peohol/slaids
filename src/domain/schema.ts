@@ -32,11 +32,10 @@ import { quantizeStoredRatios } from './ratios'
 import { interactiveBudgetRefusal, storedInteractiveRefusal } from './interactive'
 import { videoMediaRefusal } from './video'
 import type { ImageDepositStatus } from './imageDeposit'
-import { gradientFillsEnabled, type Fill } from './fill'
 import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradient'
 import type { LayoutNode, Presentation, RichNode } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 22
+export const CURRENT_SCHEMA_VERSION = 23
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -70,17 +69,6 @@ export const gradientSchema = z
 /** Et fyll: en hex-farge eller en gradient. */
 export const fillSchema = z.union([hexColor, gradientSchema])
 
-const GRADIENTS_NOT_YET = 'Gradienter kan ikke brukes ennå.'
-
-/** En gradient slipper bare gjennom når gradientene er slått på (`gradientFillsEnabled`). */
-const gradientAllowed = (value: unknown) => typeof value !== 'object' || value === null || gradientFillsEnabled()
-
-/**
- * Fyll slik lagrede dokumenter godtar dem: bare hex-farger til gradientene er
- * slått på (`gradientFillsEnabled`). Spurt ved hver lesing, ikke når modulen
- * lastes, så en prøve i en fane med lokal lagring kan slå dem på.
- */
-const storedFill: z.ZodType<Fill> = fillSchema.refine(gradientAllowed, GRADIENTS_NOT_YET)
 const axisSchema = z.union([z.literal('x'), z.literal('y')])
 
 const richMarkSchema = z.object({
@@ -89,12 +77,10 @@ const richMarkSchema = z.object({
 })
 
 /**
- * Fargen en overskrift (en pille) har valgt: en farge som før, eller – først
- * når gradientene er slått på overalt – en gradient. Attributtene er ellers
- * løse, så denne ene regelen er det som holder gradienter ute av lagrede
- * dokumenter, utklipp og importer til da (`gradientFillsEnabled`).
+ * Fargen en overskrift (en pille) har valgt: ingen, en farge eller en
+ * gradient. Attributtene er ellers løse, så en gradient der må være gyldig.
  */
-const headingColorSchema = z.union([z.null(), z.string(), gradientSchema]).refine(gradientAllowed, GRADIENTS_NOT_YET)
+const headingColorSchema = z.union([z.null(), z.string(), gradientSchema])
 
 export const richNodeSchema: z.ZodType<RichNode> = z.lazy(() =>
   z
@@ -140,7 +126,7 @@ export const captionPositionSchema = z.enum(['top', 'middle', 'bottom'])
 export const imageCaptionSchema = z.object({
   doc: richDocSchema,
   position: captionPositionSchema,
-  color: storedFill.nullable(),
+  color: fillSchema.nullable(),
 })
 
 /**
@@ -212,13 +198,13 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
   z.object({
     id: z.string().min(1),
     kind: z.literal('untitled-card'),
-    backgroundColor: storedFill,
+    backgroundColor: fillSchema,
     body: cardBodySchema,
   }),
   z.object({
     id: z.string().min(1),
     kind: z.literal('titled-card'),
-    headerColor: storedFill.nullable(),
+    headerColor: fillSchema.nullable(),
     title: richDocSchema,
     body: cardBodySchema,
   }),
@@ -230,7 +216,7 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
   z.object({
     id: z.string().min(1),
     kind: z.literal('titled-image-card'),
-    headerColor: storedFill.nullable(),
+    headerColor: fillSchema.nullable(),
     title: richDocSchema,
     image: imagePanelSchema,
   }),
@@ -284,8 +270,8 @@ export const sectionSlideSchema = z.object({
   kind: z.literal('section'),
   title: richDocSchema,
   subtitle: richDocSchema,
-  accentColor: storedFill,
-  backgroundColor: storedFill,
+  accentColor: fillSchema,
+  backgroundColor: fillSchema,
 })
 
 /**
@@ -506,7 +492,7 @@ export const layoutTemplateSchema = z.object({
  */
 export const themeTemplateContentSchema = z.object({
   theme: themeSchema.omit({ logo: true }),
-  front: z.object({ backgroundColor: storedFill, accentColor: storedFill }),
+  front: z.object({ backgroundColor: fillSchema, accentColor: fillSchema }),
   logo: z
     .object({
       file: assetRefSchema.omit({ id: true }),

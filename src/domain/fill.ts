@@ -35,37 +35,6 @@ import {
 
 export type Fill = string | Gradient
 
-/**
- * Om lagrede dokumenter, temamaler og utklipp kan inneholde gradienter.
- *
- * Av til alle systemene som leser og skriver fyll håndterer dem: editoren,
- * fargevelgerne, agent-API-et og MCP. Domenet, rendringen og kontrasten
- * håndterer gradienter uansett; bryteren avgjør bare om skjemaet slipper dem
- * inn, så ingen gradient kan lagres i produksjon før alt er klart
- * (§ 14.1, «Innføring i etapper»). Når den slås på, økes skjemaversjonen.
- */
-const GRADIENT_FILLS_RELEASED = false
-
-let gradientTrial = false
-
-/**
- * Om gradienter godtas nå. Før de er sluppet (etappe 4) er svaret ja bare i
- * en prøve i én nettleserfane med lokal lagring (`enableGradientFillsTrial`),
- * så editoren og fargevelgerne kan prøves helt ut uten at en gradient kan nå
- * en konto, en server eller en annen fane.
- */
-export function gradientFillsEnabled(): boolean {
-  return GRADIENT_FILLS_RELEASED || gradientTrial
-}
-
-/**
- * Slå på gradienter i denne fanen før de er sluppet. Bare for lokal lagring:
- * appen kaller den ikke når den lagrer i Supabase, og serveren aldri.
- */
-export function enableGradientFillsTrial(): void {
-  gradientTrial = true
-}
-
 export function isGradientFill(fill: Fill): fill is Gradient {
   return typeof fill !== 'string'
 }
@@ -92,11 +61,6 @@ export function parseFill(value: unknown): Fill | null {
   return isGradient(value) ? value : null
 }
 
-export interface NormalizeFillOptions {
-  /** Om en gradient godtas. Standard: `gradientFillsEnabled()`. */
-  allowGradients?: boolean
-}
-
 /**
  * Et fyll fra et menneske eller en agent, i sin ene normaliserte form: en
  * hex-farge med små bokstaver og seks sifre, eller en normalisert gradient.
@@ -105,19 +69,12 @@ export interface NormalizeFillOptions {
  * `invalidColor` er meldingen for en ugyldig farge, så hver kommando beholder
  * sin egen; en ugyldig gradient får gradientens egen forklaring.
  */
-export function normalizeFill(
-  input: unknown,
-  invalidColor = 'Ugyldig fargeverdi.',
-  options: NormalizeFillOptions = {},
-): Result<Fill> {
+export function normalizeFill(input: unknown, invalidColor = 'Ugyldig fargeverdi.'): Result<Fill> {
   if (typeof input === 'string') {
     const hex = normalizeHex(input)
     return hex ? ok(hex) : err('INVALID_ARGUMENT', invalidColor)
   }
   if (typeof input !== 'object' || input === null) return err('INVALID_ARGUMENT', invalidColor)
-  if (!(options.allowGradients ?? gradientFillsEnabled())) {
-    return err('INVALID_ARGUMENT', 'Gradienter kan ikke brukes ennå. Velg en hex-farge.')
-  }
   const gradient = normalizeGradient(input)
   return gradient.ok ? ok(gradient.value) : err('INVALID_ARGUMENT', gradient.message)
 }
@@ -131,18 +88,10 @@ export function fillAttribute(fill: Fill): string {
   return isGradientFill(fill) ? JSON.stringify(fill) : fill
 }
 
-/**
- * Det omvendte av `fillAttribute`. Ugyldig JSON eller en ugyldig gradient er
- * «ikke valgt», og det er en gradient også før gradientene er slått på – så
- * innlimt HTML ikke kan bære en gradient inn i et dokument.
- */
-export function parseFillAttribute(
-  value: string | null,
-  { allowGradients = gradientFillsEnabled() }: NormalizeFillOptions = {},
-): Fill | null {
+/** Det omvendte av `fillAttribute`. Ugyldig JSON eller en ugyldig gradient er «ikke valgt». */
+export function parseFillAttribute(value: string | null): Fill | null {
   if (!value) return null
   if (!value.startsWith('{')) return value
-  if (!allowGradients) return null
   try {
     return parseFill(JSON.parse(value))
   } catch {

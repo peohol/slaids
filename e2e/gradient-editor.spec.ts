@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page } from './fixtures'
 import {
   addContentToZone,
   addPage,
-  backToLibrary,
   caretInto,
   chooseFromToolbarMenu,
   chooseKindInInspector,
@@ -13,9 +12,8 @@ import {
 } from './helpers'
 
 /**
- * Gradienter i fargevelgeren (§ 14.1, etappe 2 og 3), prøvd i en ekte
- * presentasjon med prøvebryteren `?gradienter` (lokal lagring, ingenting når
- * en server).
+ * Gradienter i fargevelgeren (§ 14.1, etappe 2–4), prøvd i en ekte
+ * presentasjon.
  *
  * Det som prøves, er det enhetstestene ikke kan: at håndtakene kan tas tak i
  * og dras med en ekte peker – mus og finger – at ett drag er ett angresteg i
@@ -25,9 +23,9 @@ import {
 
 const SCREENSHOTS = process.env.GRADIENT_SCREENSHOTS
 
-/** Et nytt dekk med gradientene slått på, med temaeditoren åpen slik den er etter at dekket er laget. */
-async function newDeck(page: Page, query = '?gradienter'): Promise<void> {
-  await page.goto(`/${query}`)
+/** Et nytt dekk, med temaeditoren åpen slik den er etter at dekket er laget. */
+async function newDeck(page: Page): Promise<void> {
+  await page.goto('/')
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Gradienter')
   await page.getByTestId('create-presentation').click()
@@ -401,27 +399,8 @@ test.describe('gradienteditoren', () => {
     await expect(badge).toBeVisible()
   })
 
-  test('uten prøvebryteren er fargevelgeren bare paletten', { tag: '@pr' }, async ({ page }) => {
-    await newDeck(page, '')
-    await page.getByTestId('theme-front-background').click()
-    await expect(page.locator('.popover').getByTestId('palette')).toBeVisible()
-    await expect(page.getByTestId('fill-picker')).toHaveCount(0)
-  })
-
-  test('prøven lagrer for seg: et vanlig dekk er urørt, og prøvens dekk kan åpnes igjen', { tag: '@pr' }, async ({ page, context }) => {
-    // Et vanlig dekk først, i en vanlig fane.
-    const ordinary = await context.newPage()
-    await ordinary.goto('/')
-    await createFromLibrary(ordinary, 'Vanlig')
-    await backToLibrary(ordinary)
-
-    // Prøven ser det ikke, og dens eget dekk får en gradient.
-    await page.goto('/?gradienter')
-    await expect(page.getByTestId('presentation-grid')).toBeVisible()
-    await expect(page.getByTestId('presentation-grid')).not.toContainText('Vanlig')
-    await page.getByTestId('new-presentation').click()
-    await page.getByTestId('presentation-title-input').fill('Gradienter')
-    await page.getByTestId('create-presentation').click()
+  test('et dekk med gradient åpnes igjen med gradienten etter en omlasting', { tag: '@pr' }, async ({ page }) => {
+    await newDeck(page)
     await page.getByTestId('theme-front-background').click()
     await page.locator('.popover').getByTestId('fill-mode-gradient').click()
     await page.locator('.popover [data-gradient-id="builtin:hav"]').click()
@@ -429,21 +408,11 @@ test.describe('gradienteditoren', () => {
     await page.getByTestId('theme-done').click()
     await waitForSaved(page)
 
-    // Den vanlige fanen: det vanlige dekket åpnes som før, prøvens finnes ikke.
-    await ordinary.reload()
-    await expect(ordinary.getByTestId('presentation-grid')).not.toContainText('Gradienter')
-    await ordinary.getByTestId('presentation-card').filter({ hasText: 'Vanlig' }).click()
-    await expect(ordinary.getByTestId('stage-slide')).toBeVisible()
-
-    // Prøvens dekk åpnes igjen etter en omlasting, med gradienten.
     await page.reload()
     await expect(page.getByTestId('stage-slide')).toBeVisible()
     await expect
       .poll(() => stage(page).locator('.slide').first().evaluate((element) => getComputedStyle(element).backgroundImage))
       .toContain('linear-gradient')
-    await backToLibrary(page)
-    await expect(page.getByTestId('presentation-grid')).toContainText('Gradienter')
-    await expect(page.getByTestId('presentation-grid')).not.toContainText('Vanlig')
   })
 
   test.describe('på en telefon', () => {
@@ -541,9 +510,9 @@ test.describe('gradienteditoren', () => {
  * Der fargene faktisk velges
  * ------------------------------------------------------------------ */
 
-/** Et nytt dekk med gradientene slått på, temaeditoren lukket. */
-async function trialDeck(page: Page, title: string): Promise<void> {
-  await page.goto('/?gradienter')
+/** Et nytt dekk, temaeditoren lukket. */
+async function freshDeck(page: Page, title: string): Promise<void> {
+  await page.goto('/')
   await createFromLibrary(page, title)
   await expect(stage(page)).toBeVisible()
 }
@@ -570,7 +539,7 @@ async function holdDrag(page: Page, handle: Locator, dx: number): Promise<void> 
 
 test.describe('gradienter der fargene velges', () => {
   test('inndelingene: valget, fanen og opphavet følger aldri med til en annen inndeling', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Inndelinger')
+    await freshDeck(page, 'Inndelinger')
     await addPage(page, 'section')
     await page.getByTestId('section-title-input').fill('Del to')
     await page.getByTestId('create-section').click()
@@ -621,7 +590,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('utkastet vises på sliden mens det dras, og lagres først når det slippes', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Utkast')
+    await freshDeck(page, 'Utkast')
     await selectPage(page, 0)
     const picker = inspectorPicker(page, 'Bakgrunnsfarge')
     const slide = stage(page).locator('.slide').first()
@@ -655,7 +624,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('en korttittel: Standard, gradient, angre og kontekstmenyen', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Kort')
+    await freshDeck(page, 'Kort')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
     await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()
@@ -686,7 +655,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('en bildetekst får gradient fra inspektøren', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Bildetekst')
+    await freshDeck(page, 'Bildetekst')
     await page.getByTestId('empty-zone-image').click()
     await page.getByTestId('image-input').setInputFiles({
       name: 'bånd.svg',
@@ -736,7 +705,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('en overskrift: hvert valg er ett angresteg, også rett etter skriving, og aldri på feil overskrift', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Overskrifter')
+    await freshDeck(page, 'Overskrifter')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
     const body = stage(page).locator('.subfield .tiptap').first()
@@ -813,7 +782,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('«Lagre i …» bare i gradienten fyllet kom fra: kontekstmenyen, lik verdi, angre og en annen korttype', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Opphav')
+    await freshDeck(page, 'Opphav')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
     await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()
@@ -881,7 +850,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('et utvalg over to overskrifter: velgeren gjelder bare den markøren står i, også ved angre og gjør om', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'To overskrifter')
+    await freshDeck(page, 'To overskrifter')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
     const body = stage(page).locator('.subfield .tiptap').first()
@@ -934,7 +903,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('utkastet tegnes i miniatyren også, mens dokumentet og angreloggen er urørt', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Miniatyr')
+    await freshDeck(page, 'Miniatyr')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
     const picker = inspectorPicker(page, 'Kortfarge')
@@ -962,7 +931,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('aksenten redigeres i tittelpillens egne proporsjoner, i inndelingen og i temaeditoren', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Pillen')
+    await freshDeck(page, 'Pillen')
     await addPage(page, 'section')
     await page.getByTestId('section-title-input').fill('En ganske lang overskrift')
     await page.getByTestId('create-section').click()
@@ -1001,7 +970,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('kontekstmenyen holder mange egne gradienter innenfor menyen og skjermen, også på en smal skjerm', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Mange')
+    await freshDeck(page, 'Mange')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
     await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()
@@ -1020,11 +989,11 @@ test.describe('gradienter der fargene velges', () => {
     await expect.poll(backgroundImage(stage(page).locator('.card-header'))).toBe('none')
     await waitForSaved(page)
 
-    // Førti egne gradienter, lagt rett i prøvens lager.
+    // Førti egne gradienter, lagt rett i det lokale lageret.
     const COUNT = 40
     await page.evaluate(async (count) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('slaids-gradienter')
+        const request = indexedDB.open('slaids')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -1089,7 +1058,7 @@ test.describe('gradienter der fargene velges', () => {
   })
 
   test('kontekstmenyen viser egne gradienter også når den åpnes før biblioteket er hentet', { tag: '@pr' }, async ({ page }) => {
-    await trialDeck(page, 'Meny')
+    await freshDeck(page, 'Meny')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
     await stage(page).getByTestId('slide-title').locator('.ProseMirror').click()

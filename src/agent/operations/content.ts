@@ -28,6 +28,7 @@
  */
 
 import { z } from 'zod'
+import { agentFillSchema } from '../fill'
 import {
   CONTENT_KIND_RULE,
   IMAGE_PLACEHOLDER_POLICY,
@@ -302,16 +303,13 @@ export const setZoneCard = defineOperation({
     titleAlign: alignSchema
       .optional()
       .describe('Justering av korttittelen. Utelatt beholder den kortet allerede har.'),
-    color: z
-      .string()
-      .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
+    color: agentFillSchema(
+      'Bakgrunnsfarge (hex eller gradient) på kortet, eller fargen på tittellinjen. Ikke for beholdere. ' +
+        '`null` nullstiller et kort med tittel til inndelingens aksentfarge; et kort uten ' +
+        'tittel har ingen arvet farge å nullstille til.',
+    )
       .nullable()
-      .optional()
-      .describe(
-        'Bakgrunnsfarge på kortet, eller fargen på tittellinjen. Ikke for beholdere. ' +
-          '`null` nullstiller et kort med tittel til inndelingens aksentfarge; et kort uten ' +
-          'tittel har ingen arvet farge å nullstille til.',
-      ),
+      .optional(),
     subfieldCount: z
       .number()
       .int()
@@ -631,13 +629,11 @@ export const setImageCaptionOperation = defineOperation({
     spans: titleSpansSchema
       .optional()
       .describe('Selve teksten, som én linje som brytes. Utelatt beholder teksten som står der.'),
-    color: z
-      .string()
+    color: agentFillSchema(
+      'Bakgrunnsfargen, som hex eller gradient. `null` betyr aksentfargen fra inndelingen sliden hører til, som er utgangspunktet. Teksten i en bildetekst er alltid hvit, så fargen bør være mørk nok.',
+    )
       .nullable()
-      .optional()
-      .describe(
-        'Bakgrunnsfargen som hex. `null` betyr aksentfargen fra inndelingen sliden hører til, som er utgangspunktet.',
-      ),
+      .optional(),
     remove: z.boolean().optional().describe('Sett til true for å fjerne bildeteksten.'),
   }),
   run(context, input): Promise<AgentResult<ZoneImageResult>> {

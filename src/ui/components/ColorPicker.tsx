@@ -9,7 +9,7 @@
 import type { CSSProperties } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { PALETTE, PALETTE_COLUMNS, bestTextColor } from '../../domain/color'
-import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
+import type { Fill } from '../../domain/fill'
 import {
   CUSTOM_COLOR_LABEL,
   CUSTOM_COLOR_WHEEL,
@@ -19,26 +19,9 @@ import {
 } from './customColor'
 import { Icon } from './Icon'
 
-/**
- * A value that follows something else until somebody picks a colour.
- *
- * The heading pill is the case this exists for: with no colour of its own it
- * takes the deck's, so the grid needs a choice that means *no* choice — and
- * shows which colour that currently resolves to, since it is not a fixed one.
- */
-export interface InheritedColor {
-  /** What "standard" paints with right now — a colour or a gradient. */
-  color: Fill
-  label: string
-  /** True when nothing has been picked, so the default is in force. */
-  active: boolean
-  onSelect: () => void
-}
-
 export function ColorSwatchGrid({
   value,
   onSelect,
-  inherited,
 }: {
   /**
    * What is in force: a colour, or a gradient (which is none of the swatches).
@@ -46,45 +29,20 @@ export function ColorSwatchGrid({
    */
   value: Fill | null
   onSelect: (color: string) => void
-  inherited?: InheritedColor
 }) {
   const solid = typeof value === 'string' ? value : null
-  const custom = !inherited?.active && isCustomColor(solid)
+  const custom = isCustomColor(solid)
   return (
     <div
       className="palette"
       data-testid="palette"
       style={{ '--palette-columns': PALETTE_COLUMNS } as CSSProperties}
     >
-      {inherited && (
-        <div className="palette__row palette__row--inherited">
-          <button
-            type="button"
-            className={
-              inherited.active ? 'palette__inherited palette__inherited--active' : 'palette__inherited'
-            }
-            onClick={inherited.onSelect}
-            data-testid="palette-inherited"
-            aria-pressed={inherited.active}
-          >
-            <span className="palette__swatch" style={{ background: fillCss(inherited.color) }}>
-              {inherited.active && (
-                <span style={{ color: fillTextColor(inherited.color), display: 'flex' }}>
-                  <Icon name="check" size={14} />
-                </span>
-              )}
-            </span>
-            <span>{inherited.label}</span>
-          </button>
-        </div>
-      )}
       {PALETTE.map((row, rowIndex) => (
         <div className="palette__row" key={rowIndex}>
           {row.map((color) => {
-            // One answer for the frame, the check and the state a screen
-            // reader hears — and none while «Standard» is the choice in force,
-            // even when the default happens to be one of these colours.
-            const selected = color === value && !inherited?.active
+            // One answer for the frame, the check and the state a screen reader hears.
+            const selected = color === value
             return (
               <button
                 key={color}

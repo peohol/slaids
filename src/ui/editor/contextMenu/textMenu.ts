@@ -8,7 +8,7 @@
 
 import type { Editor } from '@tiptap/react'
 import { PALETTE } from '../../../domain/color'
-import { gradientFillsEnabled, parseFill, type Fill } from '../../../domain/fill'
+import { parseFill, type Fill } from '../../../domain/fill'
 import { SEPARATOR, type MenuAction, type MenuEntry } from '../../components/contextMenu'
 import {
   TEXT_ACTION_UNAVAILABLE,
@@ -86,7 +86,7 @@ export function colorSubmenu(
             } satisfies MenuAction,
           ]
         : []),
-      { kind: 'swatches', id: `${id}-swatches`, label, rows: PALETTE, gradients: gradientFillsEnabled(), value, onSelect },
+      { kind: 'swatches', id: `${id}-swatches`, label, rows: PALETTE, gradients: true, value, onSelect },
     ],
   }
 }

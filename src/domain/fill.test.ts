@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { PALETTE, bestTextColor, contrastRatio, MIN_TEXT_CONTRAST } from './color'
 import { CAPTION_TINT_OPACITY } from './constants'
 import {
-  gradientFillsEnabled,
   fillAttribute,
   fillBaseColor,
   fillContrast,
@@ -179,9 +178,7 @@ describe('reading and writing a fill', () => {
   })
 
   it('carries a gradient through an HTML attribute unchanged', () => {
-    expect(parseFillAttribute(fillAttribute(twoTone), { allowGradients: true })).toEqual(twoTone)
-    // Før gradientene er på, kan ikke innlimt HTML bære en gradient inn.
-    expect(parseFillAttribute(fillAttribute(twoTone))).toBe(gradientFillsEnabled() ? twoTone : null)
+    expect(parseFillAttribute(fillAttribute(twoTone))).toEqual(twoTone)
     expect(parseFillAttribute(fillAttribute('#123456'))).toBe('#123456')
     expect(parseFillAttribute('{not json')).toBeNull()
     expect(parseFillAttribute(null)).toBeNull()
@@ -205,15 +202,15 @@ describe('reading and writing a fill', () => {
     expect(sameFill(twoTone, { ...shuffled, stops: [...twoTone.stops].reverse() })).toBe(false)
   })
 
-  it('normalises a colour as before, and lets a gradient in only when gradients are on', () => {
+  it('normalises a colour as before, and a loose gradient to its one stored form', () => {
     expect(normalizeFill('#ABC')).toEqual({ ok: true, value: '#aabbcc' })
     expect(normalizeFill('blå', 'Ugyldig farge.')).toMatchObject({ ok: false, error: { message: 'Ugyldig farge.' } })
     const loose = { type: 'linear', stops: [{ color: '#000' }, { color: '#fff' }] }
-    expect(normalizeFill(loose).ok).toBe(gradientFillsEnabled())
-    expect(normalizeFill(loose, undefined, { allowGradients: true })).toMatchObject({ ok: true, value: { type: 'linear' } })
-    expect(
-      normalizeFill({ type: 'linear', stops: [{ color: '#000' }] }, undefined, { allowGradients: true }),
-    ).toMatchObject({ ok: false, error: { code: 'INVALID_ARGUMENT' } })
+    expect(normalizeFill(loose)).toMatchObject({ ok: true, value: { type: 'linear' } })
+    expect(normalizeFill({ type: 'linear', stops: [{ color: '#000' }] })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_ARGUMENT' },
+    })
   })
 
   it('stands for a gradient with one colour only where one colour is all that fits', () => {
@@ -224,7 +221,7 @@ describe('reading and writing a fill', () => {
 })
 
 describe('schema', () => {
-  it('knows a gradient, and keeps stored documents to hex colours until gradients are on everywhere', () => {
+  it('knows a gradient, and lets stored documents carry one', () => {
     expect(fillSchema.safeParse(twoTone).success).toBe(true)
     expect(fillSchema.safeParse({ ...twoTone, midpoints: [] }).success).toBe(false)
     expect(fillSchema.safeParse('#12345').success).toBe(true)
@@ -233,7 +230,10 @@ describe('schema', () => {
     expect(presentationSchema.safeParse(deck).success).toBe(true)
     const front = { ...deck.slides[0], backgroundColor: twoTone as Fill }
     const withGradient = { ...deck, slides: [front, ...deck.slides.slice(1)] }
-    expect(presentationSchema.safeParse(withGradient).success).toBe(gradientFillsEnabled())
+    expect(presentationSchema.safeParse(withGradient).success).toBe(true)
+    // Bare den ene lagrede formen: en løs gradient må normaliseres først.
+    const loose = { ...deck, slides: [{ ...front, backgroundColor: { type: 'linear', stops: [] } }, ...deck.slides.slice(1)] }
+    expect(presentationSchema.safeParse(loose).success).toBe(false)
   })
 
   /** Et utklipp med ett kort hvis tekst er en overskrift med `color`. */
@@ -247,8 +247,8 @@ describe('schema', () => {
     return { format: 'application/x-slaids-content', version: 1, content, assets: [] }
   }
 
-  it('keeps a gradient out of a heading in a pasted or imported document until gradients are on', () => {
-    expect(validateClipboardPayload(clipboardWithHeading(twoTone)).ok).toBe(gradientFillsEnabled())
+  it('lets a heading in a pasted or imported document carry a gradient, and nothing malformed', () => {
+    expect(validateClipboardPayload(clipboardWithHeading(twoTone)).ok).toBe(true)
     // Det som alltid har virket, virker fortsatt: en valgt farge, eller ingen.
     for (const color of ['#33475b', '#ABC', null]) expect(validateClipboardPayload(clipboardWithHeading(color)).ok).toBe(true)
     expect(validateClipboardPayload(clipboardWithHeading({ type: 'linear' })).ok).toBe(false)
@@ -257,7 +257,7 @@ describe('schema', () => {
     // Den samme regelen gjelder hvert tekstfelt i et lagret eller importert dokument.
     const doc = (color: unknown) => clipboardWithHeading(color).content.body.subfields[0].doc
     expect(richDocSchema.safeParse(doc('#33475b')).success).toBe(true)
-    expect(richDocSchema.safeParse(doc(twoTone)).success).toBe(gradientFillsEnabled())
+    expect(richDocSchema.safeParse(doc(twoTone)).success).toBe(true)
   })
 })
 

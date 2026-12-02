@@ -1,0 +1,105 @@
+/**
+ * Et fyll slik en agent skriver det (§ 14.1): en hex-farge som før, eller en
+ * full gradientdefinisjon. Det samme skjemaet for hvert fargefelt i REST og
+ * MCP, så en agent lærer formen én gang.
+ *
+ * Skjemaet beskriver formen; reglene – posisjoner, rekkefølge, midtpunkter,
+ * grenser – er domenets (`normalizeFill`), som editoren bruker. En gradient
+ * som slipper gjennom her, kan derfor fortsatt avvises med en forklaring, og
+ * lagres alltid i sin ene normaliserte form.
+ */
+
+import { z } from 'zod'
+import {
+  DEFAULT_GRADIENT_ANGLE,
+  MAX_GRADIENT_ASPECT_RATIO,
+  MAX_GRADIENT_STOPS,
+  MIN_GRADIENT_ASPECT_RATIO,
+  MIN_GRADIENT_STOPS,
+  type GradientInput,
+} from '../domain/gradient'
+import { normalizeFill, type Fill } from '../domain/fill'
+
+const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+
+// Strengen sjekkes av domenet (`normalizeFill`), som før: det godtar også
+// mellomrom rundt og store bokstaver, og et kall som virket, virker fortsatt.
+const hexColorSchema = z.string().describe('En hex-farge, #rrggbb eller #rgb, som «#33475b».')
+
+const percent = z.number().min(0).max(100)
+
+const gradientStopSchema = z
+  .strictObject({
+    color: z.string().regex(HEX_COLOR).describe('Fargen, som hex.'),
+    start: percent.optional().describe('Der fargen begynner, i prosent av aksen.'),
+    end: percent.optional().describe('Der fargen slutter. Lik `start` (eller utelatt) gir et punkt.'),
+    position: percent.optional().describe('Kortform for et punkt: `start` og `end` på samme sted.'),
+  })
+  .describe(
+    'En farge i gradienten. Uten posisjon fordeles den jevnt mellom naboene, og den første og siste står ved 0 og 100.',
+  )
+
+const gradientShape = z
+  .strictObject({
+    type: z.enum(['linear', 'radial']).describe('`linear` langs en vinkel, `radial` ut fra et sentrum.'),
+    stops: z
+      .array(gradientStopSchema)
+      .min(MIN_GRADIENT_STOPS)
+      .max(MAX_GRADIENT_STOPS)
+      .describe(`Fargene i rekkefølge, ${MIN_GRADIENT_STOPS}–${MAX_GRADIENT_STOPS}. Intervallene kan ikke overlappe.`),
+    midpoints: z
+      .array(z.number().gt(0).lt(100))
+      .optional()
+      .describe(
+        'Ett midtpunkt per fargepar: hvor i overgangen blandingen er halvveis, i prosent av overgangen. Utelatt: 50.',
+      ),
+    angle: z
+      .number()
+      .optional()
+      .describe(`Bare for \`linear\`: retningen i grader, som i CSS (0 er oppover, 90 mot høyre). Utelatt: ${DEFAULT_GRADIENT_ANGLE}.`),
+    center: z
+      .strictObject({ x: percent.optional(), y: percent.optional() })
+      .optional()
+      .describe('Bare for `radial`: sentrum i prosent av flaten. Utelatt: midt i.'),
+    aspectRatio: z
+      .number()
+      .min(MIN_GRADIENT_ASPECT_RATIO)
+      .max(MAX_GRADIENT_ASPECT_RATIO)
+      .nullable()
+      .optional()
+      .describe(
+        'Gradientflatens bredde/høyde. `null` eller utelatt: objektets egne proporsjoner, som er det vanlige. Et tall (1 er kvadratisk) gir en flate med de proporsjonene, skalert til å dekke objektet.',
+      ),
+  })
+  .describe(
+    'En fargegradient. Tekstfargen over den utledes av kontrast over hele flaten; en gradient der verken svart eller hvit tekst er lett å lese, er lov, men gir et varsel i editoren.',
+  )
+
+/**
+ * Domenets egen kontroll oppå formen, så en ugyldig gradient får domenets
+ * forklaring allerede her – også i felt som ikke går gjennom en kommando
+ * (tekstformatet, biblioteket).
+ */
+function domainChecked<T extends z.ZodType>(schema: T): T {
+  return schema.superRefine((value, context) => {
+    const normalized = normalizeFill(value, 'Ugyldig farge.')
+    if (!normalized.ok) context.addIssue({ code: 'custom', message: normalized.error.message })
+  }) as unknown as T
+}
+
+/** En gradient alene, for biblioteket. Kalleren normaliserer (`normalizeGradient`). */
+export const agentGradientSchema = domainChecked(gradientShape)
+
+/**
+ * Et fyll: hex-farge eller gradient. Beskrivelsen er feltets egen.
+ *
+ * Typen sier `Fill`, fordi det er det kommandoene tar: de normaliserer selv
+ * (`normalizeFill`), så en løs gradient – uten posisjoner, med standardvinkel –
+ * blir den ene lagrede formen der.
+ */
+export function agentFillSchema(description: string): z.ZodType<Fill, string | GradientInput> {
+  return domainChecked(z.union([hexColorSchema, gradientShape])).describe(description) as unknown as z.ZodType<
+    Fill,
+    string | GradientInput
+  >
+}

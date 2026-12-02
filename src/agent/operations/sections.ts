@@ -18,6 +18,7 @@
  */
 
 import { z } from 'zod'
+import { agentFillSchema } from '../fill'
 import {
   addSection,
   setSectionAccentColor,
@@ -92,14 +93,10 @@ export const addSectionOperation = defineOperation({
     subtitle: sectionLineSchema
       .optional()
       .describe('Underoverskriften. Utelatt gir en inndeling med bare hovedoverskrift.'),
-    accentColor: z
-      .string()
-      .optional()
-      .describe('Hex-farge. Utelatt arver forrige inndelings aksentfarge.'),
-    backgroundColor: z
-      .string()
-      .optional()
-      .describe('Hex-farge. Utelatt arver forrige inndelings bakgrunnsfarge.'),
+    accentColor: agentFillSchema('Hex-farge eller gradient. Utelatt arver forrige inndelings aksentfarge.').optional(),
+    backgroundColor: agentFillSchema(
+      'Hex-farge eller gradient. Utelatt arver forrige inndelings bakgrunnsfarge.',
+    ).optional(),
   }),
   run(context, input): Promise<AgentResult<SectionView>> {
     return mutatePresentation(context, input, (presentation) => {
@@ -180,14 +177,12 @@ export const setSectionColorsOperation = defineOperation({
     presentationId: presentationIdSchema,
     expectedRevision: expectedRevisionSchema,
     slideId: slideIdSchema,
-    accentColor: z
-      .string()
-      .optional()
-      .describe('Hex-farge, for eksempel «#33475b». Tekstfargen utledes av kontrast.'),
-    backgroundColor: z
-      .string()
-      .optional()
-      .describe('Hex-farge, for eksempel «#101828». Tekstfargen utledes av kontrast.'),
+    accentColor: agentFillSchema(
+      'Hex-farge, for eksempel «#33475b», eller en gradient. Tekstfargen utledes av kontrast.',
+    ).optional(),
+    backgroundColor: agentFillSchema(
+      'Hex-farge, for eksempel «#101828», eller en gradient. Tekstfargen utledes av kontrast.',
+    ).optional(),
   }),
   run(context, input): Promise<AgentResult<SectionView>> {
     return mutatePresentation(context, input, (presentation) => {

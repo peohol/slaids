@@ -131,9 +131,10 @@ export function oauthAuthenticator(
  * underneath — an agent gets Slaids' rules because it is Slaids' code, not
  * because the REST layer reimplements them.
  *
- * `sharing` and `themeTemplates` are the same object: `SupabaseSlaidsRepository`
- * implements all three interfaces, and publishing needs the public backend
- * that only exists here.
+ * `sharing`, `themeTemplates` and the gradient library are the same object:
+ * `SupabaseSlaidsRepository` implements all four interfaces, and publishing
+ * needs the public backend that only exists here. The library takes its owner
+ * explicitly on every call, so it is handed the token's owner here.
  */
 export function agentContextFor(
   client: SupabaseClient,
@@ -155,6 +156,7 @@ export function agentContextFor(
     repository,
     sharing: repository,
     themeTemplates: repository,
+    gradientLibrary: { repository, owner: principal.ownerId },
     ...(preview ? { preview } : {}),
   }
 }

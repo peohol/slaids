@@ -231,6 +231,10 @@ export const PARALLEL_RULE =
 export const COLOR_SEMANTICS_RULE =
   'Bruk farge semantisk. Samme farge kan samle elementer som tilhører samme gruppe; ulike, harmoniske headerfarger kan skille tydelig forskjellige eller kontrasterende peers. Varier farge bare når variasjonen hjelper publikum å forstå strukturen, ikke for tilfeldig dekorasjon.'
 
+/** En gradient er et fyll som en farge, og følger de samme reglene – brukt nøkternt (§ 14.1). */
+export const GRADIENT_RULE =
+  'Hvert fargefelt tar også en gradient: en hex-farge eller en full definisjon (`type`, `stops`, eventuelt `angle`, `center`, `midpoints`, `aspectRatio`). Bruk gradienter nøkternt og med samme betydning som en farge – typisk forsiden, en inndelingsbakgrunn eller én fremhevet flate, ikke hvert kort – og hold samme uttrykk i hele dekket. Velg gjerne fra list_gradients og send `gradient` som den er; presentasjonen får en egen kopi. Tekstfargen utledes av kontrasten over hele flaten, så hold fargene i en gradient omtrent like lyse eller like mørke: en gradient der verken svart eller hvit tekst er lett å lese overalt, gir et varsel i editoren.'
+
 /**
  * The self-check, which is about noticing a pattern rather than avoiding one.
  *

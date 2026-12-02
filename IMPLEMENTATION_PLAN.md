@@ -2593,11 +2593,9 @@ beholder den.
 
 ## 14.1\. Fargegradienter
 
-Status 2.12.2026: etappe 1 (fundamentet), etappe 2 (gradienteditoren) og
-etappe 3 (fargevelgeren, biblioteket og kontrastmerket) er bygget. Gradienter
-kan ennå ikke lagres eller velges i produksjon – se «Innføring i etapper». Alt
-kan prøves i en fane med lokal lagring ved å legge `?gradienter` til
-adressen.
+Status 2.12.2026: alle fire etapper er bygget – fundamentet, gradienteditoren,
+fargevelgeren med biblioteket og kontrastmerket, og agentstøtten. Gradientene
+er på for alle (skjemaversjon 23); se «Innføring i etapper».
 
 En gradient er et **likeverdig alternativ til en heldekkende farge** i hvert
 brukerdefinerbare fyll- og bakgrunnsfelt i en presentasjon. Den er en utvidelse
@@ -2992,28 +2990,32 @@ visning eller PDF – og stopper, endrer eller legger aldri noe bak teksten.
 
 ### Innføring i etapper
 
-Etappene er en arbeidsdeling, ikke en tillatelse til å vise uferdige gradienter
-i produksjon. `GRADIENT_FILLS_RELEASED` (i `fill.ts`) er av til alt som leser
-og skriver fyll håndterer gradienter, og `gradientFillsEnabled()` er svaret alle
-spør. Så lenge den er av, slipper verken lagrede
-dokumenter, temamaler eller utklipp (`storedFill` i skjemaet) eller kommandoene
-(`normalizeFill`) inn en gradient. Det gjelder også fargen på en overskrift i
-rik tekst: attributtene er ellers løse, men skjemaet for en tekstnode godtar
-der bare en farge eller ingen (`headingColorSchema`), så et dokument, en import
-eller et utklipp med en gradient der avvises, og innlimt HTML
-(`parseFillAttribute`) leser ikke en gradient. Rendringen kan fortsatt tegne en
-gradient som sendes rett inn, så tester kan prøve den. Når den slås på, økes
-skjemaversjonen, slik
-at en eldre fane som åpner et dokument med gradient, sier fra i stedet for å
-feile.
+Etappene var en arbeidsdeling, ikke en tillatelse til å vise uferdige
+gradienter i produksjon. Fram til etappe 4 sto en sperre i `fill.ts` av, så
+verken lagrede dokumenter, temamaler, utklipp eller kommandoene slapp inn en
+gradient, og gradientene kunne bare prøves i en fane med lokal lagring. Etappe
+4 tok bort sperren og prøven og økte skjemaversjonen til 23
+(`migrate22to23`, som ikke endrer noe), slik at en eldre fane som åpner et
+dokument med gradient, sier fra i stedet for å feile.
 
-**Prøven** før de er sluppet: `?gradienter` i adressen slår gradientene på i
-den fanen (`startGradientTrial`, husket i fanen til den lukkes) – og bare når
-appen lagrer lokalt i nettleseren. Med en konto skjer ingenting, så en gradient
-kan ikke nå en server, en annen enhet eller en annen fane før etappe 4. Prøven
-lagrer i sin egen database (`slaids-gradienter`) og husker sin egen sist åpne
-presentasjon, så en vanlig fane – som avviser gradienter – aldri møter et
-dokument fra prøven.
+Fargen på en overskrift i rik tekst er fortsatt strengere enn de andre
+attributtene: skjemaet for en tekstnode godtar en farge, en gyldig gradient
+eller ingen (`headingColorSchema`), så et dokument, en import eller et utklipp
+med noe annet der avvises. Gradientbiblioteket trenger databasetabellen fra
+migrasjonen `20261202120000_slaids_gradients.sql` i Supabase.
+
+**Agentene** (etappe 4) bruker de samme reglene som editoren. Hvert fargefelt i
+REST og MCP – `create_presentation`, `add_section`, `set_section_colors`,
+`set_zone_card`, `set_image_caption` og aksentpillen i tekstformatet
+(`agent/text.ts`) – tar en hex-farge som før eller en gradient, beskrevet av ett
+felles skjema (`agentFillSchema` i `src/agent/fill.ts`). En løs gradient – bare
+farger, uten posisjoner – blir den ene lagrede formen i `normalizeFill`, og en
+ugyldig avvises med domenets forklaring før noe lagres. Det en agent leser
+(også forsidens farger i en temamal), kan sendes tilbake som det er.
+`list_gradients`, `save_gradient`, `update_gradient` og `delete_gradient` gir
+agenten biblioteket: de innebygde og brukerens egne, private gradienter. Et valg
+derfra er en kopi, som i editoren. `GRADIENT_RULE` i agentinstruksjonene sier at
+gradienter brukes nøkternt og med samme betydning som en farge.
 
 1. **Fundament** (bygget): denne spesifikasjonen, datamodell og validering,
    geometri, felles rendring på alle flater, kontrast, arv, tester.
@@ -3033,7 +3035,7 @@ dokument fra prøven.
    Lavendel) og personlig bibliotek per bruker med samme tilgangskontroll som
    temamalene. Et valg fra biblioteket kopierer definisjonen inn i
    presentasjonen.
-4. **Agentstøtte og sluttkontroll**: Agent Core, REST og MCP leser og skriver
+4. **Agentstøtte og sluttkontroll** (bygget): Agent Core, REST og MCP leser og skriver
    fulle gradientdefinisjoner (seksjoner, overstyringer, temamaler, biblioteket)
    med samme `normalizeFill`; eksisterende hex-kall virker som før; det
    agentvennlige tekstformatet (`agent/text.ts`) får gradientene med;
@@ -6674,6 +6676,11 @@ set_theme
 set_theme_logo
 list_theme_templates
 apply_theme_template
+
+list_gradients
+save_gradient
+update_gradient
+delete_gradient
 
 add_section
 set_section

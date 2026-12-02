@@ -18,6 +18,7 @@ import type { GeometryOptions } from '../domain/geometry'
 import type { DomainError, DomainErrorCode } from '../domain/result'
 import type { UserSettings } from '../domain/userSettings'
 import type {
+  GradientLibraryRepository,
   SharingRepository,
   SlaidsRepository,
   ThemeTemplateRepository,
@@ -74,6 +75,10 @@ export type AgentOwnErrorCode =
   | 'THEME_TEMPLATES_UNAVAILABLE'
   /** Malen finnes ikke, eller er en annens private mal. */
   | 'THEME_TEMPLATE_NOT_FOUND'
+  /** Installasjonen har ikke noe gradientbibliotek; se `operations/gradients.ts`. */
+  | 'GRADIENT_LIBRARY_UNAVAILABLE'
+  /** Gradienten er ikke en av brukerens egne (slettet, eller innebygd). */
+  | 'GRADIENT_NOT_FOUND'
   /** The deployment has no renderer to draw a preview with; see `preview.ts`. */
   | 'PREVIEW_UNAVAILABLE'
   | 'PREVIEW_FAILED'
@@ -109,6 +114,16 @@ export type AgentResult<T> = { ok: true; value: T } | AgentFailure
  * inside the browser can measure against the real DOM, and a headless caller
  * falls back to the pure estimator.
  */
+/**
+ * Gradientbiblioteket og brukeren det gjelder. Lageret tar eieren i hvert kall
+ * og avviser et kall for en annen bruker enn innloggingen; `null` er bare for
+ * lagringen i nettleseren, som ikke har brukere.
+ */
+export interface AgentGradientLibrary {
+  repository: GradientLibraryRepository
+  owner: string | null
+}
+
 export interface AgentContext {
   repository: SlaidsRepository
   /** Eierens innstillinger, hentet én gang for dette dekk-kallet av `runOperation`. */
@@ -127,6 +142,11 @@ export interface AgentContext {
    * `sharing`; uten svarer maloperasjonene `THEME_TEMPLATES_UNAVAILABLE`.
    */
   themeTemplates?: ThemeTemplateRepository
+  /**
+   * Brukerens egne gradienter. Valgfritt av samme grunn som `sharing`; uten
+   * svarer biblioteksoperasjonene `GRADIENT_LIBRARY_UNAVAILABLE`.
+   */
+  gradientLibrary?: AgentGradientLibrary
   fits?: ContentFitChecker
   fitsTitle?: TitleFitChecker
   geometry?: GeometryOptions

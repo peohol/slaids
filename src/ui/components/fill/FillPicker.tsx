@@ -9,11 +9,11 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { fillCss, gradientFillsEnabled, isGradientFill, sameFill, type Fill } from '../../../domain/fill'
+import { fillCss, isGradientFill, sameFill, type Fill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
 import { BUILT_IN_GRADIENTS, startingGradient, type LibraryGradient } from '../../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../../state/gradientLibrary'
-import { ColorSwatchGrid, type InheritedColor } from '../ColorPicker'
+import { ColorSwatchGrid } from '../ColorPicker'
 import { Icon } from '../Icon'
 import { ContrastNote } from './ContrastNote'
 import { GradientDialog } from './GradientDialog'
@@ -27,6 +27,22 @@ const MODE_LABELS: Record<FillMode, string> = {
   standard: 'Standard',
   solid: 'Ensfarget',
   gradient: 'Gradient',
+}
+
+/**
+ * A value that follows something else until somebody picks a colour.
+ *
+ * The heading pill is the case this exists for: with no colour of its own it
+ * takes the deck's, so the picker needs a choice that means *no* choice — and
+ * shows which colour that currently resolves to, since it is not a fixed one.
+ */
+export interface InheritedColor {
+  /** What "standard" paints with right now — a colour or a gradient. */
+  color: Fill
+  label: string
+  /** True when nothing has been picked, so the default is in force. */
+  active: boolean
+  onSelect: () => void
 }
 
 export interface FillPickerProps {
@@ -51,9 +67,6 @@ export interface FillPickerProps {
 }
 
 export function FillPicker(props: FillPickerProps) {
-  if (!gradientFillsEnabled()) {
-    return <ColorSwatchGrid value={props.value} onSelect={props.onSelect} inherited={props.inherited} />
-  }
   return <FillModes key={props.target} {...props} />
 }
 

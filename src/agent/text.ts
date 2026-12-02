@@ -50,7 +50,8 @@
  */
 
 import { z } from 'zod'
-import { normalizeHex } from '../domain/color'
+import { normalizeFill, parseFill } from '../domain/fill'
+import { agentFillSchema } from './fill'
 import {
   DEFAULT_TEXT_ALIGN,
   INLINE_IMAGE_DEFAULT_WIDTH_PERCENT,
@@ -131,8 +132,6 @@ const spanSchema = z.union([textSpanSchema, citationSpanSchema, breakSpanSchema]
 
 const spansSchema = z.array(spanSchema).default([])
 
-const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
-
 /**
  * A picture standing between the paragraphs of a field.
  *
@@ -187,11 +186,9 @@ const textBlockSchema = z.discriminatedUnion('type', [
       ),
     spans: spansSchema,
     align: blockAlignSchema('accent'),
-    color: z
-      .string()
-      .regex(HEX_COLOR)
-      .optional()
-      .describe('Fargen på aksentpillen, som #rrggbb. Utelatt gir standardfargen.'),
+    color: agentFillSchema(
+      'Fargen på aksentpillen: en hex-farge (#rrggbb) eller en gradient. Utelatt gir standardfargen – inndelingens aksent eller korttittelens farge.',
+    ).optional(),
   }),
   z.strictObject({ type: z.literal('quote'), spans: spansSchema }),
   z.strictObject({
@@ -277,7 +274,8 @@ function blockToNode(block: TextBlock, assets: AssetLookup): RichNode {
     case 'paragraph':
       return paragraph(block.spans, block.align)
     case 'accent': {
-      const color = block.color ? normalizeHex(block.color) : null
+      const normalized = block.color === undefined ? null : normalizeFill(block.color)
+      const color = normalized?.ok ? normalized.value : null
       return {
         type: ACCENT_NODE,
         attrs: {
@@ -475,7 +473,7 @@ function blockOf(node: RichNode): InspectedBlock[] {
     case ACCENT_NODE: {
       if (!isPlainInline(node)) return [unsupported(node)]
       const align = alignOf(node)
-      const color = typeof node.attrs?.color === 'string' ? normalizeHex(node.attrs.color) : null
+      const color = parseFill(node.attrs?.color)
       return [
         {
           type: 'accent',
