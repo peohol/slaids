@@ -439,11 +439,11 @@ button.primary:hover:not(:disabled) {
 
 .segmented {
   display: inline-flex;
+  flex: none;
   padding: 3px;
   border-radius: 8px;
   background: var(--bg-inset);
   border: 1px solid var(--border);
-  flex-wrap: wrap;
 }
 
 .segmented button {
@@ -672,7 +672,17 @@ button.primary:hover:not(:disabled) {
     border-top: 1px solid var(--border);
     overflow: visible;
   }
+  .topbar {
+    padding: 8px 12px;
+  }
   .topbar h1 {
     font-size: 15px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .badge {
+    display: none;
   }
 }
