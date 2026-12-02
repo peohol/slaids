@@ -117,6 +117,10 @@ test.describe('gradienteditoren', () => {
     await page.getByTestId('gradient-reverse').click()
     await expect(page.getByTestId('gradient-stop-1')).toHaveAttribute('data-color', first!)
     await page.getByTestId('gradient-distribute').click()
+    // En gradient som alt er jevnt fordelt, endres ikke – og får ikke et angresteg til.
+    const distributed = await steps(page).textContent()
+    await page.getByTestId('gradient-distribute').click()
+    await expect(steps(page)).toHaveText(distributed!)
 
     await page.getByTestId('gradient-type-radial').click()
     await expect(page.getByTestId('gradient-center')).toBeVisible()
@@ -130,9 +134,11 @@ test.describe('gradienteditoren', () => {
     await page.getByTestId('gradient-type-linear').click()
     await expect(page.getByTestId('gradient-angle')).toHaveValue('135')
 
-    // Egne proporsjoner.
+    // Egne proporsjoner, også på et kvadratisk objekt, der de begynner på 1.
+    await page.getByTestId('gradient-trial-object').selectOption('card')
     await page.getByTestId('gradient-aspect').selectOption('custom')
-    await expect(page.getByTestId('gradient-aspect-ratio')).toBeVisible()
+    await expect(page.getByTestId('gradient-aspect')).toHaveValue('custom')
+    await expect(page.getByTestId('gradient-aspect-ratio')).toHaveValue('1')
   })
 
   test('når alt med tastaturet', async ({ page }) => {
@@ -147,6 +153,11 @@ test.describe('gradienteditoren', () => {
     await expect(steps(page)).toHaveText('2 angresteg')
 
     const angle = page.getByTestId('gradient-angle')
+    // Escape i et tallfelt forkaster det som er skrevet, ikke dialogen.
+    await angle.fill('12')
+    await angle.press('Escape')
+    await expect(angle).toHaveValue('135')
+    await expect(page.getByTestId('gradient-trial')).toBeVisible()
     await angle.fill('90,5')
     await angle.press('Enter')
     expect(await valueOf(page.getByTestId('gradient-angle-dial'))).toBe(90.5)

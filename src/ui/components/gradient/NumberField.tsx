@@ -1,13 +1,15 @@
 /**
  * Et tallfelt som lagrer når man er ferdig med det: ved Enter, eller når
  * fokus forlater feltet. Piltastene opp og ned endrer tallet ett trinn (ti med
- * Shift) og lagrer med en gang. Det som ikke er et tall, rulles tilbake.
+ * Shift) og lagrer med en gang. Escape forkaster det som er skrevet, og det
+ * som ikke er et tall, rulles tilbake.
  *
  * Feltet er tekst, ikke `type="number"`, så et desimalkomma virker slik en
  * norsk leser skriver det.
  */
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { claimEscape } from './claimEscape'
 import { formatNumber, parseNumber } from './format'
 
 export interface NumberFieldProps {
@@ -36,6 +38,19 @@ export function NumberField({
   /** Det som er skrevet i feltet og ikke lagret ennå; `null` viser verdien utenfra. */
   const [draft, setDraft] = useState<string | null>(null)
   const text = draft ?? format(value)
+  const input = useRef<HTMLInputElement>(null)
+  const editing = draft !== null
+
+  // Escape forkaster det som er skrevet – og bare det: dialogen rundt feltet
+  // skal ikke lukkes av det samme tastetrykket.
+  useEffect(() => {
+    if (!editing) return
+    return claimEscape((event) => {
+      if (event.target !== input.current) return false
+      setDraft(null)
+      return true
+    })
+  }, [editing])
 
   const commit = (next: number | null) => {
     setDraft(null)
@@ -48,6 +63,7 @@ export function NumberField({
       <span className="gradient-number__box">
         <input
           id={id}
+          ref={input}
           className="input gradient-number__input"
           type="text"
           inputMode="decimal"
@@ -62,11 +78,6 @@ export function NumberField({
             if (event.key === 'Enter') {
               event.preventDefault()
               commit(parseNumber(text))
-              return
-            }
-            if (event.key === 'Escape' && draft !== null) {
-              // Det som var skrevet, forkastes.
-              setDraft(null)
               return
             }
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {

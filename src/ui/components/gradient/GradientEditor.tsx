@@ -42,6 +42,7 @@ import {
   setStopInterval,
   type RememberedShape,
 } from '../../../domain/gradientEdit'
+import { sameFill } from '../../../domain/fill'
 import { ColorSwatchGrid } from '../ColorPicker'
 import { Icon } from '../Icon'
 import { formatRatio } from './format'
@@ -66,8 +67,14 @@ type AspectChoice = 'object' | 'square' | 'custom'
 
 const TYPE_LABELS: Record<GradientType, string> = { linear: 'Lineær', radial: 'Radiær' }
 
-function aspectChoice(aspectRatio: number | null): AspectChoice {
-  return aspectRatio === null ? 'object' : aspectRatio === 1 ? 'square' : 'custom'
+/**
+ * Hva proporsjonene vises som. «Egne» som tilfeldigvis er 1, er fortsatt
+ * «Egne» når det er det som ble valgt – ellers kunne et kvadratisk objekt
+ * aldri få egne tall, for de begynner på objektets proporsjoner.
+ */
+function aspectChoice(aspectRatio: number | null, customChosen: boolean): AspectChoice {
+  if (aspectRatio === null) return 'object'
+  return aspectRatio === 1 && !customChosen ? 'square' : 'custom'
 }
 
 export function GradientEditor({
@@ -81,6 +88,7 @@ export function GradientEditor({
   const [selection, setSelection] = useState<GradientSelection>({ kind: 'stop', index: 0 })
   // Vinkelen og sentrum fra sist gradienten var den andre typen, så et bytt fram og tilbake mister ingenting.
   const [remembered, setRemembered] = useState<RememberedShape>({})
+  const [customAspect, setCustomAspect] = useState(false)
   const { stops, midpoints } = shown
   const count = stops.length
 
@@ -92,8 +100,10 @@ export function GradientEditor({
         ? selection
         : { kind: 'stop', index: count - 1 }
 
+  // En handling som ikke endrer noe (en grense som er nådd, samme farge, en
+  // gradient som alt er jevnt fordelt), er ikke et angresteg.
   const commit = (next: Gradient) => {
-    if (next !== value) onChange(next)
+    if (!sameFill(next, value)) onChange(next)
   }
 
   const add = (position: number) => {
@@ -116,7 +126,7 @@ export function GradientEditor({
     commit(setGradientType(value, type, remembered))
   }
 
-  const choice = aspectChoice(shown.aspectRatio)
+  const choice = aspectChoice(shown.aspectRatio, customAspect)
   const customRatio = shown.aspectRatio ?? objectAspect
 
   return (
@@ -279,6 +289,7 @@ export function GradientEditor({
               data-testid="gradient-aspect"
               onChange={(event) => {
                 const next = event.target.value as AspectChoice
+                setCustomAspect(next === 'custom')
                 commit(
                   setAspectRatio(value, next === 'object' ? null : next === 'square' ? 1 : objectAspect),
                 )

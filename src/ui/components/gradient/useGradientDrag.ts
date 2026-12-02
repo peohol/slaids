@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { sameFill } from '../../../domain/fill'
 import type { Gradient } from '../../../domain/gradient'
+import { claimEscape } from './claimEscape'
 
 /** Hvor pekeren er, og hvor langt den er flyttet siden draget begynte, i skjermpiksler. */
 export interface DragPointer {
@@ -105,17 +106,14 @@ export function useGradientDrag(
       const cancel = (cancelled: PointerEvent) => {
         if (cancelled.pointerId === pointerId) finish(false)
       }
-      // Escape tilhører draget, ikke dialogen editoren står i: fanget før den.
-      const key = (pressed: KeyboardEvent) => {
-        if (pressed.key !== 'Escape') return
-        pressed.preventDefault()
-        pressed.stopPropagation()
-        finish(false)
-      }
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up)
       window.addEventListener('pointercancel', cancel)
-      window.addEventListener('keydown', key, true)
+      // Escape tilhører draget, ikke dialogen editoren står i.
+      const releaseEscape = claimEscape(() => {
+        finish(false)
+        return true
+      })
       active.current = {
         base: value,
         startX: event.clientX,
@@ -126,7 +124,7 @@ export function useGradientDrag(
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
           window.removeEventListener('pointercancel', cancel)
-          window.removeEventListener('keydown', key, true)
+          releaseEscape()
         },
       }
       if (options.applyAtStart) step(event.clientX, event.clientY, event.shiftKey)
