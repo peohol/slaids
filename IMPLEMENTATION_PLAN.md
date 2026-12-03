@@ -3046,12 +3046,10 @@ gradienter brukes nøkternt og med samme betydning som en farge.
 
 ## 14.2\. Mesh-gradienter
 
-Status 3.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
-mesh-gradienter, PR #188) og etappe 2 (editoren og biblioteket, PR #189) er
-slått sammen, og etappe 3 (animasjonen) er ferdig til gjennomgang. Alle kan
-prøves lokalt med `?mesh`.
-Mesh-gradientene er **av i produksjon** til alle etappene er ferdige (se
-«Innføring»).
+Status 3.12.2026: alle fire etapper er bygget – fundamentet (PR #188),
+editoren og biblioteket (PR #189), animasjonen (PR #192) og agentstøtten med
+påslaget (etappe 4). Mesh-gradientene er på for alle (skjemaversjon 24); se
+«Innføring».
 
 En mesh-gradient er en **tredje gradienttype** ved siden av lineær og radiær
 (§ 14.1), ikke et eget system: samme felt, samme arv og overstyring, samme
@@ -3308,8 +3306,10 @@ Slik er den bygd:
   for lang tid, tegnes bare annethvert eller hvert tredje skjermbilde. Et lag
   utenfor skjermen gir fra seg pikslene og viser stillbildet, og skjulte faner
   tegnes ikke.
-- **Bare der mesh finnes:** så lenge mesh-gradientene er sperret, lages
-  animatoren ikke, og ingenting observeres.
+- **Bare der mesh finnes:** animatoren leter bare når et animert fylls
+  stillbilde finnes (`hasAnimatedMeshStills`); uten det fjernes lagene, og en
+  vanlig side koster bare den sjekken. (Fram til etappe 4 ble den heller ikke
+  laget mens mesh-gradientene var sperret.)
 - **Tekstfargen** velges mot 24 stillbilder jevnt over løkken (eller 120
   sekunder uten løkke) og fire ytterpunkter i lyshet og fargestyrke
   (`meshContrastColorSets`). Fargetonen alene kan flytte luminansen litt
@@ -3344,14 +3344,49 @@ bibliotekverktøyene tar dem uten nye verktøy. Instruksjonene sier at
 animerte gradienter brukes nøkternt, særlig bak tekst. Endrede
 verktøyskjemaer listes i PR-en, så ChatGPT-tilkoblingen kan oppdateres.
 
+Slik er den bygd:
+
+- **Samme felt, én form til.** `agentFillSchema` og `agentGradientSchema`
+  (`src/agent/fill.ts`) tar en hex-farge eller en gradient skilt på `type`:
+  `linear`, `radial` eller `mesh`. Mesh-formen er motorens egne skjemaer
+  (`mesh/serialize.ts`, med beskrivelser som verktøyskjemaet viser), så
+  agentene og importen leser det samme – for agentene i en streng utgave
+  (`strictMeshSchema`, `strictAnimationSchema`) der et ukjent felt på hvilket
+  som helst nivå avvises, så en skrivefeil som `motion.sped` ikke stilltiende
+  gir standardverdien. Importen ser bort fra ukjente felt, som før.
+  Utelatte valgfrie felt får standardverdiene (automatiske håndtak, myk
+  blanding, rolige animasjonsinnstillinger); domenets kontroll
+  (`normalizeFill` → `normalizeMeshFill`) gir den lagrede formen eller en
+  forklaring, også for geometrien. Det agenten leser, kan sendes tilbake som
+  det er.
+- **Forståelige avvisninger.** Når en agent tydelig har valgt én form (de
+  andre feiler allerede på typen), får den innvendingene mot den formen med
+  stien til feltet (`agentIssues` i `registry.ts`), ikke bare «ingen form
+  passer». Det gjelder alle felt med flere former.
+- **Biblioteket uten nye verktøy.** `list_gradients` viser også de innebygde
+  mesh-gradientene (`builtInGradients`), og `save_gradient`/`update_gradient`
+  tar mesh-definisjoner med den samme kontrollen som editoren
+  (`normalizeLibraryFill`). Den største definisjonen (6 × 6 med håndtak)
+  holder seg godt under tabellens grense på 16 KB.
+- **Instruksjonene** (`MESH_GRADIENT_RULE`) sier at mesh-gradienter brukes
+  enda mer nøkternt enn andre gradienter, og animerte sjelden – særlig bak
+  tekst –, og at eksport og miniatyrer viser stillbildet.
+- **Endrede verktøyskjemaer** (fargefeltene og biblioteket):
+  `create_presentation`, `add_section`, `set_section_colors`, `set_zone_text`
+  og `set_zone_card` (også tekstformatets aksentpille), `set_image_caption`,
+  `save_gradient` og `update_gradient`. Ingen verktøy er nye eller fjernet.
+
 ### Innføring
 
-Mesh-fyll slipper ikke inn før alle etappene er ferdige: `MESH_FILLS_RELEASED`
-i `fill.ts` holder dem ute av skjemaet, kommandoene, utklipp, importer og
-agentene, akkurat som gradientsperren i § 14.1. Til da kan de bare prøves i en
-nettleserfane med lokal lagring (`?mesh`), i en egen lokal database. Når de
-slås på, økes skjemaversjonen (24), så en eldre Slaids som møter et dokument
-med mesh, sier fra i stedet for å feile.
+Fram til etappe 4 slapp ingen mesh-gradient inn: en sperre i `fill.ts`
+holdt dem ute av skjemaet, kommandoene, utklipp, importer og agentene, akkurat
+som gradientsperren i § 14.1, og de kunne bare prøves i en nettleserfane med
+lokal lagring (`?mesh`), i en egen lokal database. Etappe 4 tok bort sperren
+og prøven og økte skjemaversjonen til 24 (`migrate23to24`, som ikke endrer
+noe), så en eldre Slaids som møter et dokument med mesh, sier fra i stedet
+for å feile. Animatoren følger nå scenen og presentasjonen for alle, men leter
+bare når et animert fylls stillbilde finnes (`hasAnimatedMeshStills`), så en
+side uten animerte fyll koster bare den sjekken.
 
 Etappene, hver sin PR:
 

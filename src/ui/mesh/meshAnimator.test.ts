@@ -28,7 +28,7 @@ const stills = new Map<string, AnimatedMeshStill>()
 
 vi.mock('../../domain/meshRaster', async (importOriginal) => {
   const original = await importOriginal<typeof meshRasterModule>()
-  return { ...original, animatedMeshStill: (url: string) => stills.get(url) ?? null }
+  return { ...original, animatedMeshStill: (url: string) => stills.get(url) ?? null, hasAnimatedMeshStills: () => stills.size > 0 }
 })
 vi.mock('./rasterBackend', () => ({ appMeshGpu: { acquire: () => null }, paintMeshFrameOnGpu: vi.fn((targets: readonly HTMLCanvasElement[]) => [...targets]) }))
 const paint = vi.mocked(paintMeshFrameOnGpu)

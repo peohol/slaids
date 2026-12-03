@@ -15,18 +15,7 @@ const PREFIX = 'slaids.ui.'
  * Local mode has no users and one key. Cleared when its user signs out here.
  */
 export function lastOpenPresentationKey(userId: string | null): string {
-  return documentScope + (userId ? `lastOpenPresentation.${userId}` : 'lastOpenPresentation')
-}
-
-let documentScope = ''
-
-/**
- * Valg som peker på et dokument, hører til databasen dokumentet ligger i. En
- * prøve med sin egen database (`?mesh`) har derfor sine egne, så en vanlig
- * fane aldri prøver å åpne en presentasjon den ikke har.
- */
-export function scopeDocumentPrefs(scope: string): void {
-  documentScope = `${scope}.`
+  return userId ? `lastOpenPresentation.${userId}` : 'lastOpenPresentation'
 }
 
 export interface WindowGeometry {

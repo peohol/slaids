@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { BLACK, WHITE, bestTextColor, contrastRatio } from './color'
 import {
-  enableMeshFillsTrial,
   fillBaseColor,
   fillContrast,
   fillCss,
@@ -48,7 +47,6 @@ import { createPresentation } from './presentation'
 import { presentationSchema, richDocSchema, validateClipboardPayload } from './schema'
 import type { RichDoc } from './types'
 
-afterEach(() => enableMeshFillsTrial(false))
 
 function meshFill(input: unknown): MeshFill {
   const result = normalizeMeshFill(input)
@@ -419,15 +417,7 @@ describe('a mesh gradient as a fill', () => {
     expect(mentionsMeshFill(null)).toBe(false)
   })
 
-  it('is kept out of everything until mesh gradients are switched on', () => {
-    expect(normalizeFill(fill)).toMatchObject({ ok: false, error: { message: 'Mesh-gradienter kan ikke brukes ennå.' } })
-    expect(isGradient(fill)).toBe(false)
-    expect(parseFill(fill)).toBeNull()
-    expect(parseFillAttribute(fillAttribute(fill))).toBeNull()
-    expect(builtInGradients()).toEqual(BUILT_IN_GRADIENTS)
-    expect(validateLibraryGradient({ id: 'g', name: 'Mesh', gradient: fill })).toBeNull()
-
-    enableMeshFillsTrial()
+  it('is a fill everywhere a fill goes: commands, pasted text, attributes and the library', () => {
     expect(normalizeFill(fill)).toEqual({ ok: true, value: fill })
     expect(normalizeFill({ ...fill, mesh: { ...fill.mesh, rows: 9 } })).toMatchObject({ ok: false })
     expect(isGradient(fill)).toBe(true)
@@ -454,19 +444,17 @@ describe('a mesh gradient as a fill', () => {
     expect(start.stops[0].color).toBe(fillBaseColor(fill))
   })
 
-  it('lets stored documents carry one only when switched on', () => {
+  it('lets stored documents carry one, in its one stored form only', () => {
     const deck = createPresentation({ title: 'Mesh' })
     const front = { ...deck.slides[0], backgroundColor: fill as Fill, accentColor: meshFill({ ...fill, aspectRatio: 2.5 }) as Fill }
     const withMesh = { ...deck, slides: [front, ...deck.slides.slice(1)] }
-    expect(presentationSchema.safeParse(withMesh).success).toBe(false)
-    enableMeshFillsTrial()
     expect(presentationSchema.safeParse(withMesh).success).toBe(true)
     // Bare den ene lagrede formen.
     const loose = { ...front, backgroundColor: { ...fill, mesh: { ...fill.mesh, nodes: fill.mesh.nodes.slice(1) } } }
     expect(presentationSchema.safeParse({ ...deck, slides: [loose, ...deck.slides.slice(1)] }).success).toBe(false)
   })
 
-  it('lets a pasted heading carry one only when switched on', () => {
+  it('lets a pasted heading carry one', () => {
     const card = createTitledCard('Kort')
     const doc: RichDoc = {
       type: 'doc',
@@ -474,9 +462,6 @@ describe('a mesh gradient as a fill', () => {
     }
     const content = { ...card, body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc }] } }
     const clipboard = { format: 'application/x-slaids-content', version: 1, content, assets: [] }
-    expect(validateClipboardPayload(clipboard).ok).toBe(false)
-    expect(richDocSchema.safeParse(doc).success).toBe(false)
-    enableMeshFillsTrial()
     expect(validateClipboardPayload(clipboard).ok).toBe(true)
     expect(richDocSchema.safeParse(doc).success).toBe(true)
   })

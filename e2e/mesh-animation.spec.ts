@@ -18,9 +18,9 @@ const LAYER = '.mesh-animation-layer'
 const undo = (page: Page) => page.keyboard.press('Control+z')
 const redo = (page: Page) => page.keyboard.press('Control+Shift+z')
 
-/** Et nytt dekk i prøven med editoren åpen på en ny mesh-gradient for forsidens bakgrunn (eller aksentfarge). */
+/** Et nytt dekk med editoren åpen på en ny mesh-gradient for forsidens bakgrunn (eller aksentfarge). */
 async function openEditor(page: Page, field: 'background' | 'accent' = 'background'): Promise<Locator> {
-  await page.goto('/?mesh')
+  await page.goto('/')
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Animasjon')
   await page.getByTestId('create-presentation').click()

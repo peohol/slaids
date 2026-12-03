@@ -51,35 +51,6 @@ export type Fill = string | Gradient | MeshFill
 /** En gradient av hvilken som helst type – alt et fyll kan være utenom en farge. */
 export type GradientFill = Gradient | MeshFill
 
-/**
- * Sperren for mesh-gradienter. Så lenge den står av, slipper ingen
- * mesh-gradient inn – verken i lagrede dokumenter, temamaler, utklipp,
- * importer, kommandoene eller agent-API-et (`normalizeFill`, `parseFill` og
- * skjemaet spør her) –, så ingen kan lagres i produksjon før alle etappene er
- * ferdige (§ 14.2, «Innføring»). Når den slås på, økes skjemaversjonen.
- */
-const MESH_FILLS_RELEASED = false
-
-let meshTrial = false
-
-/**
- * Om mesh-gradienter godtas nå. Før de er sluppet er svaret ja bare i en prøve
- * i én nettleserfane med lokal lagring (`enableMeshFillsTrial`), så de kan
- * prøves helt ut uten å nå en konto, en server eller en annen fane.
- */
-export function meshFillsEnabled(): boolean {
-  return MESH_FILLS_RELEASED || meshTrial
-}
-
-/**
- * Slå på mesh-gradienter i denne fanen før de er sluppet. Bare for lokal
- * lagring (`state/meshTrial.ts`) og testene: appen kaller den ikke når den
- * lagrer i Supabase, og serveren aldri.
- */
-export function enableMeshFillsTrial(enabled = true): void {
-  meshTrial = enabled
-}
-
 /** Om fyllet er en gradient av noen type (ikke en farge). */
 export function isGradientFill(fill: Fill): fill is GradientFill {
   return typeof fill !== 'string'
@@ -100,13 +71,10 @@ export function isAnimatedFill(fill: Fill | null): boolean {
   return isMeshFill(fill) && fill.animation !== null
 }
 
-/**
- * Om en ukjent verdi er en gyldig, normalisert gradient av noen type. En
- * mesh-gradient bare når de er slått på (`meshFillsEnabled`). Kaster aldri.
- */
+/** Om en ukjent verdi er en gyldig, normalisert gradient av noen type. Kaster aldri. */
 export function isGradient(value: unknown): value is GradientFill {
   if (typeof value !== 'object' || value === null) return false
-  if ((value as { type?: unknown }).type === 'mesh') return meshFillsEnabled() && isValidMeshFill(value)
+  if ((value as { type?: unknown }).type === 'mesh') return isValidMeshFill(value)
   const candidate = value as Partial<Gradient>
   if (!Array.isArray(candidate.stops) || !Array.isArray(candidate.midpoints)) return false
   if (!candidate.stops.every((stop) => typeof stop === 'object' && stop !== null)) return false
@@ -126,9 +94,6 @@ export function parseFill(value: unknown): Fill | null {
   return isGradient(value) ? value : null
 }
 
-/** Meldingen når en mesh-gradient avvises fordi de ikke er slått på ennå. */
-export const MESH_NOT_YET = 'Mesh-gradienter kan ikke brukes ennå.'
-
 /**
  * Et fyll fra et menneske eller en agent, i sin ene normaliserte form: en
  * hex-farge med små bokstaver og seks sifre, eller en normalisert gradient.
@@ -144,7 +109,6 @@ export function normalizeFill(input: unknown, invalidColor = 'Ugyldig fargeverdi
   }
   if (typeof input !== 'object' || input === null) return err('INVALID_ARGUMENT', invalidColor)
   if ((input as { type?: unknown }).type === 'mesh') {
-    if (!meshFillsEnabled()) return err('INVALID_ARGUMENT', MESH_NOT_YET)
     const mesh = normalizeMeshFill(input)
     return mesh.ok ? ok(mesh.value) : err('INVALID_ARGUMENT', mesh.message)
   }

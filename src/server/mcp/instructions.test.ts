@@ -34,6 +34,7 @@ import {
   CARD_FRAMING_RULE,
   COLOR_SEMANTICS_RULE,
   GRADIENT_RULE,
+  MESH_GRADIENT_RULE,
   CONTENT_KIND_RULE,
   DECK_SELF_CHECK,
   DESIGN_DOCS_PATH,
@@ -91,6 +92,7 @@ const NORMATIVE = [
   PARALLEL_RULE,
   COLOR_SEMANTICS_RULE,
   GRADIENT_RULE,
+  MESH_GRADIENT_RULE,
   REPEATED_FALLBACK_RULE,
   CONTENT_KIND_RULE,
   NEGATIVE_SPACE_RULE,
@@ -176,6 +178,9 @@ describe('det agenten vet før første kall', () => {
     expect(GRADIENT_RULE).toMatch(/list_gradients/)
     expect(GRADIENT_RULE).toMatch(/nøkternt/)
     expect(GRADIENT_RULE).toMatch(/kontrasten/)
+    expect(MCP_INSTRUCTIONS).toContain(MESH_GRADIENT_RULE)
+    expect(MESH_GRADIENT_RULE).toMatch(/animert/)
+    expect(MESH_GRADIENT_RULE).toMatch(/bak tekst/)
   })
 
   it('stiller bildespørsmålet per slide, og navngir bildene som er verdt å lete etter', () => {

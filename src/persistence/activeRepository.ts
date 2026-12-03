@@ -24,7 +24,6 @@
 import { SupabaseConfigurationError, readSupabaseConfigState } from '../supabase/config'
 import { getSupabaseClient } from '../supabase/client'
 import { DexieSlaidsRepository } from './dexieRepository'
-import { SlaidsDatabase } from './db'
 import { SupabaseSlaidsRepository } from './supabaseRepository'
 import type {
   FolderSharingRepository,
@@ -56,8 +55,6 @@ export function storageMode(): StorageMode {
 }
 
 let dexieInstance: DexieSlaidsRepository | null = null
-/** Den lokale databasen, når det skal være en annen enn appens vanlige. */
-let localDatabase: SlaidsDatabase | null = null
 let supabaseInstance: SupabaseSlaidsRepository | null = null
 let override: SlaidsRepository | null = null
 let sharingOverride: SharingRepository | null = null
@@ -73,19 +70,8 @@ export function resolveRepository(): SlaidsRepository {
     supabaseInstance ??= new SupabaseSlaidsRepository(getSupabaseClient)
     return supabaseInstance
   }
-  dexieInstance ??= new DexieSlaidsRepository(localDatabase ?? undefined)
+  dexieInstance ??= new DexieSlaidsRepository()
   return dexieInstance
-}
-
-/**
- * Lagre lokalt i en egen database, adskilt fra appens vanlige, for resten av
- * fanens levetid. For en prøve (`?mesh`, § 14.2): det den lagrer, skal aldri
- * kunne åpnes av en vanlig fane som ikke kan lese det. Må kalles før lageret
- * er tatt i bruk.
- */
-export function separateLocalDatabase(name: string): void {
-  if (dexieInstance) throw new Error('Det lokale lageret er alt i bruk.')
-  localDatabase = new SlaidsDatabase(name)
 }
 
 /** Test seam: pin the active repository, or pass `null` to go back to the mode. */

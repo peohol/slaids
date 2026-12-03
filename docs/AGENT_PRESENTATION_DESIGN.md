@@ -483,6 +483,14 @@ i den formen fargefeltene tar. Tekstfargen over en gradient utledes av
 kontrasten over hele flaten, så fargene i en gradient bør være omtrent like lyse
 eller like mørke.
 
+En gradient kan også være en mesh-gradient (`type: "mesh"`): et rutenett av
+fargede knutepunkter med myke overganger, gjerne fra en av de innebygde i
+`list_gradients`. Den er mer uttrykksfull enn en lineær gradient og bør brukes
+enda mer nøkternt – én bakgrunn på forsiden eller en inndeling, ikke bak hvert
+kort. En animert mesh-gradient beveger seg i presentasjonsmodus; bruk den
+sjelden, særlig bak tekst, og da på en side med lite tekst, med små fargeavvik
+og rolig hastighet. Eksport og miniatyrer viser stillbildet.
+
 ## 9. Kilder går gjennom referansesystemet
 
 Når en faktapåstand støttes av en ekstern kilde, registrer kilden i Slaids sitt innebygde referansesystem og la tekstblokken bruke en citation som peker på den. Slaids sine avledede referansesider genererer selve kildelisten – agenten skriver aldri et nummer eller en bibliografi for hånd.
