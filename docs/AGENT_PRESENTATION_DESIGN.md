@@ -515,6 +515,15 @@ inndelingspillene. Pillen er like bred som teksten og står der tittelens
 justering sier. Den gjør tittelsonen litt høyere og gir teksten litt mindre
 bredde, så den passer best med korte titler og aksentfarger med god kontrast.
 
+Tittelpillene (forsiden, inndelingene og slidetitlene som pille) har sin egen
+gruppe av bakgrunnseffekter i temaet (`cardEffects.titlePill`), med de samme
+tre egenskapene. Aksentformateringen i teksten – overskrifter tegnet som pille –
+følger tittelpillene egenskap for egenskap til du overstyrer den
+(`cardEffects.accent`, der `null` går tilbake til tittelpillenes verdi). En
+pille i et gjennomsiktig kort ser kortet bak seg, så lysstyrkene ganges sammen;
+hold dem nær 1 når både kortet og pillene har lysstyrke, og kontroller
+kontrasten.
+
 ## 9. Kilder går gjennom referansesystemet
 
 Når en faktapåstand støttes av en ekstern kilde, registrer kilden i Slaids sitt innebygde referansesystem og la tekstblokken bruke en citation som peker på den. Slaids sine avledede referansesider genererer selve kildelisten – agenten skriver aldri et nummer eller en bibliografi for hånd.

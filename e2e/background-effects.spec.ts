@@ -9,9 +9,9 @@
  * som før.
  */
 
-import { strToU8, zipSync } from 'fflate'
 import { expect, test, type Page } from './fixtures'
 import { stage, watchForErrors } from './helpers'
+import { openImportedDeck } from './deckArchive'
 import { setSectionBackgroundColor } from '../src/domain/commands'
 import { createTitledCard, createUntitledCard } from '../src/domain/content'
 import { normalizeGradient } from '../src/domain/gradient'
@@ -70,22 +70,9 @@ function effectsDeck(): Presentation {
   return colored.value
 }
 
-function archiveOf(deck: Presentation): Buffer {
-  const files: Record<string, Uint8Array> = {
-    'manifest.json': strToU8(
-      JSON.stringify({ format: 'slaids-backup', version: 1, exportedAt: new Date().toISOString(), presentationCount: 1 }),
-    ),
-    'assets/index.json': strToU8('[]'),
-    [`presentations/${deck.id}.json`]: strToU8(JSON.stringify(deck)),
-  }
-  return Buffer.from(zipSync(files, { level: 0 }))
-}
 
 async function openDeck(page: Page, deck: Presentation): Promise<void> {
-  await page.goto('/')
-  await page.getByTestId('import-input').setInputFiles({ name: 'effekter.slaids', mimeType: 'application/zip', buffer: archiveOf(deck) })
-  await expect(page.getByTestId('presentation-card')).toHaveCount(1)
-  await page.getByTestId('open-presentation').first().click()
+  await openImportedDeck(page, deck, 'effekter.slaids')
   await expect(page.getByTestId('stage-slide')).toBeVisible()
 }
 

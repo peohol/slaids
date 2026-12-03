@@ -63,8 +63,36 @@ export type SurfaceProperty = (typeof SURFACE_PROPERTIES)[number]
  */
 export type CardSurfaceEffects = Record<SurfaceKind, SurfaceEffect>
 
+/**
+ * Temaets grupper av bakgrunnseffekter (§ 14.4), i den rekkefølgen editoren
+ * viser dem: kortbakgrunn, korttittelbakgrunn, tittelpiller og
+ * aksentformatering.
+ *
+ * `titlePill` gjelder alle tittelpiller: pillene på forsiden og
+ * inndelingssidene, og slidetittelen når temaet tegner den som pille.
+ * `accent` gjelder aksentformateringen i teksten (overskrifter tegnet som
+ * pille) og arver tittelpillenes effekt egenskap for egenskap; temaet lagrer
+ * bare det aksentformateringen har valgt selv.
+ */
+export const THEME_SURFACE_GROUPS = ['card', 'cardTitle', 'titlePill', 'accent'] as const
+export type ThemeSurfaceGroup = (typeof THEME_SURFACE_GROUPS)[number]
+
+/** Gruppene temaet alltid lagrer fullstendig. */
+export const FULL_THEME_SURFACES = ['card', 'cardTitle', 'titlePill'] as const satisfies readonly ThemeSurfaceGroup[]
+
 /** Det et innhold har valgt selv for én flate. En manglende egenskap arves. */
 export type SurfaceEffectOverride = Partial<SurfaceEffect>
+
+/**
+ * Bakgrunnseffektene temaet lagrer (`PresentationTheme.cardEffects`): én
+ * fullstendig effekt for kortene, korttitlene og tittelpillene, og
+ * aksentformateringens egne valg over tittelpillenes (et tomt objekt arver
+ * alt).
+ */
+export interface ThemeSurfaceEffects extends CardSurfaceEffects {
+  titlePill: SurfaceEffect
+  accent: SurfaceEffectOverride
+}
 
 /** Det et innhold har valgt selv. En manglende flate arver begge egenskapene. */
 export type SurfaceEffectOverrides = Partial<Record<SurfaceKind, SurfaceEffectOverride>>
@@ -83,17 +111,40 @@ export const NEUTRAL_CARD_SURFACE_EFFECTS: CardSurfaceEffects = Object.freeze({
   cardTitle: NEUTRAL_SURFACE_EFFECT,
 })
 
+/** Temaets standard: ingen effekt noe sted, og aksentformateringen arver tittelpillene. */
+export const NEUTRAL_THEME_SURFACE_EFFECTS: ThemeSurfaceEffects = Object.freeze({
+  ...NEUTRAL_CARD_SURFACE_EFFECTS,
+  titlePill: NEUTRAL_SURFACE_EFFECT,
+  accent: Object.freeze({}),
+})
+
+/** Et nytt temas effekter, som egne objekter det kan endres i. */
+export function neutralThemeSurfaceEffects(): ThemeSurfaceEffects {
+  return {
+    card: { ...NEUTRAL_SURFACE_EFFECT },
+    cardTitle: { ...NEUTRAL_SURFACE_EFFECT },
+    titlePill: { ...NEUTRAL_SURFACE_EFFECT },
+    accent: {},
+  }
+}
+
 /**
- * Effekten på tittelpillene: pillene på inndelingssidene og slidetittelen når
- * den er en pille (`SLIDE_TITLE_STYLES`). Det ene stedet temaet bestemmer den,
- * så alle tittelpiller tegnes med samme flate.
- *
- * Foreløpig alltid nøytral – heldekkende fyll, skarp bakgrunn – slik
- * inndelingspillene alltid har sett ut. Temaet har ennå ingen innstilling for
- * den.
+ * Effekten på tittelpillene: pillene på forsiden og inndelingssidene, og
+ * slidetittelen når den er en pille (`SLIDE_TITLE_STYLES`). Det ene stedet
+ * temaet bestemmer den, så alle tittelpiller tegnes med samme flate. Et tema
+ * fra før gruppen fantes, har nøytral effekt – slik pillene alltid så ut.
  */
-export function titlePillEffect(_theme: Partial<PresentationTheme>): SurfaceEffect {
-  return NEUTRAL_SURFACE_EFFECT
+export function titlePillEffect(theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): SurfaceEffect {
+  return theme.cardEffects?.titlePill ?? NEUTRAL_SURFACE_EFFECT
+}
+
+/**
+ * Effekten på aksentformateringen i teksten: tittelpillenes, med
+ * aksentformateringens egne valg lagt over egenskap for egenskap. Fargen
+ * påvirker den ikke – en overskrift med egen farge har samme effekt.
+ */
+export function accentEffect(theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): SurfaceEffect {
+  return withOverride(titlePillEffect(theme), theme.cardEffects?.accent)
 }
 
 export const SURFACE_OPACITY_RANGE = Object.freeze({ min: 0, max: 1 })
@@ -146,14 +197,29 @@ export function surfaceEffectRefusal(value: unknown): string | null {
   return null
 }
 
+/**
+ * Hvorfor én flates egne valg ikke er gyldige, eller `null`. Et tomt objekt er
+ * gyldig bare der `allowEmpty` sier det (aksentformateringen i temaet).
+ */
+function overrideRefusal(key: string, override: unknown, allowEmpty: boolean): string | null {
+  if (!isRecord(override)) return `${key} må være et objekt.`
+  const properties = Object.keys(override)
+  if (properties.length === 0 && !allowEmpty) return `${key} kan ikke være tomt; utelat det for å arve temaet.`
+  for (const property of properties) {
+    if (!SURFACE_PROPERTIES.includes(property as SurfaceProperty)) return `Ukjent egenskap «${property}».`
+    if (!isSurfaceValue(property as SurfaceProperty, override[property])) return RANGE_TEXT[property as SurfaceProperty]
+  }
+  return null
+}
+
 /** Hvorfor temaets effekter ikke er gyldige, eller `null` når de er det. */
-export function cardSurfaceEffectsRefusal(value: unknown): string | null {
-  if (!isRecord(value)) return 'Kortflatenes effekter må være et objekt med card og cardTitle.'
-  for (const surface of SURFACE_KINDS) {
+export function themeSurfaceEffectsRefusal(value: unknown): string | null {
+  if (!isRecord(value)) return 'Bakgrunnseffektene må være et objekt med card, cardTitle, titlePill og accent.'
+  for (const surface of FULL_THEME_SURFACES) {
     const refusal = surfaceEffectRefusal(value[surface])
     if (refusal) return `${surface}: ${refusal}`
   }
-  return null
+  return overrideRefusal('accent', value.accent, true)
 }
 
 /** En gyldig effekt med bare de kjente egenskapene, i fast rekkefølge. */
@@ -161,9 +227,23 @@ export function pickSurfaceEffect(effect: SurfaceEffect): SurfaceEffect {
   return { opacity: effect.opacity, blur: effect.blur, brightness: effect.brightness }
 }
 
-/** Temaets gyldige effekter med bare de kjente flatene og egenskapene. */
-export function pickCardSurfaceEffects(effects: CardSurfaceEffects): CardSurfaceEffects {
-  return { card: pickSurfaceEffect(effects.card), cardTitle: pickSurfaceEffect(effects.cardTitle) }
+/** Bare de kjente egenskapene i én flates egne valg, i fast rekkefølge. */
+function pickOverride(override: SurfaceEffectOverride): SurfaceEffectOverride {
+  const kept: SurfaceEffectOverride = {}
+  for (const property of SURFACE_PROPERTIES) {
+    if (override[property] !== undefined) kept[property] = override[property]
+  }
+  return kept
+}
+
+/** Temaets gyldige effekter med bare de kjente gruppene og egenskapene. */
+export function pickThemeSurfaceEffects(effects: ThemeSurfaceEffects): ThemeSurfaceEffects {
+  return {
+    card: pickSurfaceEffect(effects.card),
+    cardTitle: pickSurfaceEffect(effects.cardTitle),
+    titlePill: pickSurfaceEffect(effects.titlePill),
+    accent: pickOverride(effects.accent),
+  }
 }
 
 /**
@@ -180,14 +260,49 @@ export function surfaceEffectOrNeutral(value: unknown): SurfaceEffect {
   return effect
 }
 
-/** Temaets effekter med én egenskap på én flate endret. */
+/**
+ * Temaets lagrede effekter med nøytral verdi for hver gruppe og egenskap som
+ * mangler eller er ugyldig, og bare aksentformateringens gyldige egne valg –
+ * slik temaer fra før gruppene fantes, så ut. Delt av migreringene og
+ * reparasjonen av lagrede dekk.
+ */
+export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffects {
+  const stored = isRecord(value) ? value : {}
+  const accent = isRecord(stored.accent) ? stored.accent : {}
+  const ownAccent: SurfaceEffectOverride = {}
+  for (const property of SURFACE_PROPERTIES) {
+    if (isSurfaceValue(property, accent[property])) ownAccent[property] = accent[property]
+  }
+  return {
+    card: surfaceEffectOrNeutral(stored.card),
+    cardTitle: surfaceEffectOrNeutral(stored.cardTitle),
+    titlePill: surfaceEffectOrNeutral(stored.titlePill),
+    accent: ownAccent,
+  }
+}
+
+/**
+ * Temaets effekter med én egenskap i én gruppe endret. `null` går tilbake til
+ * det arvede – bare aksentformateringen arver, de andre gruppene har alltid en
+ * verdi og beholder den.
+ */
 export function withThemeSurfaceValue(
-  effects: CardSurfaceEffects,
-  surface: SurfaceKind,
+  effects: ThemeSurfaceEffects,
+  group: ThemeSurfaceGroup,
   property: SurfaceProperty,
-  value: number,
-): CardSurfaceEffects {
-  return { ...effects, [surface]: { ...effects[surface], [property]: value } }
+  value: number | null,
+): ThemeSurfaceEffects {
+  if (group === 'accent') {
+    const { [property]: _previous, ...rest } = effects.accent
+    return { ...effects, accent: value === null ? rest : { ...rest, [property]: value } }
+  }
+  if (value === null) return effects
+  return { ...effects, [group]: { ...effects[group], [property]: value } }
+}
+
+/** Effekten en gruppe i temaet tegnes med; aksentformateringen med det den arver. */
+export function themeGroupEffect(effects: ThemeSurfaceEffects, group: ThemeSurfaceGroup): SurfaceEffect {
+  return group === 'accent' ? withOverride(effects.titlePill, effects.accent) : effects[group]
 }
 
 /* ------------------------------------------------------------------ *
@@ -242,14 +357,8 @@ export function surfaceOverridesRefusal(kind: ZoneContentKind, value: unknown): 
   if (keys.length === 0) return 'surfaceEffects kan ikke være tomt; utelat det for å arve temaet.'
   for (const key of keys) {
     if (!surfaces.includes(key as SurfaceKind)) return `Denne innholdstypen har ingen flate «${key}».`
-    const override = value[key]
-    if (!isRecord(override)) return `${key} må være et objekt.`
-    const properties = Object.keys(override)
-    if (properties.length === 0) return `${key} kan ikke være tomt; utelat det for å arve temaet.`
-    for (const property of properties) {
-      if (!SURFACE_PROPERTIES.includes(property as SurfaceProperty)) return `Ukjent egenskap «${property}».`
-      if (!isSurfaceValue(property as SurfaceProperty, override[property])) return RANGE_TEXT[property as SurfaceProperty]
-    }
+    const refusal = overrideRefusal(key, value[key], false)
+    if (refusal) return refusal
   }
   return null
 }
@@ -266,10 +375,7 @@ function canonicalOverrides(
   for (const surface of surfacesOfKind(kind)) {
     const override = overrides[surface]
     if (!override) continue
-    const properties: SurfaceEffectOverride = {}
-    for (const property of SURFACE_PROPERTIES) {
-      if (override[property] !== undefined) properties[property] = override[property]
-    }
+    const properties = pickOverride(override)
     if (Object.keys(properties).length > 0) kept[surface] = properties
   }
   return Object.keys(kept).length > 0 ? kept : undefined
@@ -354,7 +460,11 @@ export function withOverride(inherited: SurfaceEffect, own: SurfaceEffectOverrid
 
 /** Hvilke av flatens egenskaper innholdet arver fra temaet. */
 export function inheritedSurfaceProperties(content: ZoneContent, surface: SurfaceKind): Record<SurfaceProperty, boolean> {
-  const own = surfaceOverridesOf(content)[surface]
+  return inheritedProperties(surfaceOverridesOf(content)[surface])
+}
+
+/** Hvilke egenskaper egne valg lar arve: de som mangler. */
+export function inheritedProperties(own: SurfaceEffectOverride | undefined): Record<SurfaceProperty, boolean> {
   return {
     opacity: own?.opacity === undefined,
     blur: own?.blur === undefined,

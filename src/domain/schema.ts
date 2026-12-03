@@ -37,11 +37,11 @@ import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradi
 import type { Fill } from './fill'
 import { meshFillRefusal, type MeshFill } from './meshFill'
 import {
-  cardSurfaceEffectsRefusal,
+  pickThemeSurfaceEffects,
   surfaceOverridesRefusal,
-  type CardSurfaceEffects,
+  themeSurfaceEffectsRefusal,
   type SurfaceEffectOverrides,
-  pickCardSurfaceEffects,
+  type ThemeSurfaceEffects,
 } from './surfaceEffect'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
@@ -211,10 +211,10 @@ export const videoMediaSchema = z
 export const cardEffectsSchema = z
   .looseObject({})
   .superRefine((value, context) => {
-    const refusal = cardSurfaceEffectsRefusal(value)
+    const refusal = themeSurfaceEffectsRefusal(value)
     if (refusal) context.addIssue({ code: 'custom', message: refusal })
   })
-  .transform((value) => pickCardSurfaceEffects(value as unknown as CardSurfaceEffects)) as unknown as z.ZodType<CardSurfaceEffects>
+  .transform((value) => pickThemeSurfaceEffects(value as unknown as ThemeSurfaceEffects)) as unknown as z.ZodType<ThemeSurfaceEffects>
 
 /**
  * Et innholds egne effekter, i kanonisk form for innholdstypen: bare flatene

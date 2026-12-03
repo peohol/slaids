@@ -1,0 +1,193 @@
+/**
+ * Bakgrunnseffekter på tittelpillene og aksentformateringen (§ 14.4), i den
+ * ekte appen.
+ *
+ * Et dekk med en ensfarget bakgrunn og bare lysstyrke (ingen uskarphet, som
+ * Chromium uten grafikkort ikke tegner pålitelig) importeres. Testen ser på
+ * fargene nettleseren faktisk tegner i pillene: en tittelpille gjør
+ * bakgrunnen lysere, en aksentpille i et gjennomsiktig kort ganger sin
+ * lysstyrke med kortets (med klipping per kanal), og en aksentpille i et
+ * heldekkende kort gjør kortets fyll lysere – likt i editoren, i
+ * presentasjonsmodus og i «Bilde-PDF». Skriving, utvalg og angring i en
+ * overskrift med effekt virker som før.
+ */
+
+import { expect, test, type Locator, type Page } from './fixtures'
+import { backToLibrary, caretInto, stage, waitForSaved, watchForErrors } from './helpers'
+import { openImportedDeck } from './deckArchive'
+import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
+import { decodePng, type Bitmap } from '../src/render/png'
+import { setSectionBackgroundColor } from '../src/domain/commands'
+import { createUntitledCard } from '../src/domain/content'
+import { createLeaf, createSplit } from '../src/domain/layout'
+import { createPresentation } from '../src/domain/presentation'
+import { titleDoc } from '../src/domain/richdoc'
+import { NEUTRAL_THEME_SURFACE_EFFECTS, withSurfaceOverrides } from '../src/domain/surfaceEffect'
+import type { Presentation, RichDoc, UntitledCardContent } from '../src/domain/types'
+
+const BACKGROUND = [0x44, 0x55, 0x66] as const
+const OPAQUE_CARD = [0x55, 0x66, 0x77] as const
+const CARD_BRIGHTNESS = 2
+const PILL_BRIGHTNESS = 1.5
+
+/** Det en lysstyrke gjør med en farge: hver kanal ganget og klippet. */
+const brighter = (color: readonly number[], ...factors: number[]) =>
+  color.map((channel) => Math.min(255, factors.reduce((value, factor) => value * factor, channel)))
+
+const hex = (color: readonly number[]) => `#${color.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+
+const headed = (text: string): RichDoc => ({
+  type: 'doc',
+  content: [
+    { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Brødtekst under overskriften.' }] },
+  ],
+})
+
+function withDoc(card: UntitledCardContent, doc: RichDoc): UntitledCardContent {
+  return { ...card, body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc }] } }
+}
+
+/**
+ * Tittelpiller og kort helt gjennomsiktige, bare med lysstyrke. Aksentformateringen
+ * arver tittelpillene. Det andre kortet er heldekkende.
+ */
+function pillDeck(): Presentation {
+  const base = createPresentation({ title: 'Pilleeffekter' })
+  const slide = base.slides[1]
+  if (slide.kind !== 'content') throw new Error('Forventet en innholdsslide')
+  const translucent = withDoc(createUntitledCard('#ffffff'), headed('Gjennomsiktig'))
+  const opaque = withSurfaceOverrides(withDoc(createUntitledCard(hex(OPAQUE_CARD)), headed('Heldekkende')), {
+    card: { opacity: 1 },
+  })
+  const deck: Presentation = {
+    ...base,
+    theme: {
+      ...base.theme,
+      slideTitleStyle: 'pill',
+      cardEffects: {
+        ...NEUTRAL_THEME_SURFACE_EFFECTS,
+        card: { opacity: 0, blur: 0, brightness: CARD_BRIGHTNESS },
+        titlePill: { opacity: 0, blur: 0, brightness: PILL_BRIGHTNESS },
+        accent: {},
+      },
+    },
+    slides: [
+      base.slides[0],
+      { ...slide, title: titleDoc('Tittelpille'), root: createSplit('x', [1, 1], [createLeaf(translucent), createLeaf(opaque)]) },
+    ],
+  }
+  const colored = setSectionBackgroundColor(deck, deck.slides[0].id, hex(BACKGROUND))
+  if (!colored.ok) throw new Error(colored.error.message)
+  return colored.value
+}
+
+/** Et punkt i pillen der ingen bokstav står: midt i polstringen til venstre, som andel av sliden. */
+async function pillPoints(slide: Locator) {
+  return slide.evaluate((root) => {
+    const origin = root.getBoundingClientRect()
+    const point = (pill: Element, text: Element) => {
+      const box = pill.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const glyphs = range.getBoundingClientRect()
+      return {
+        x: ((box.left + glyphs.left) / 2 - origin.left) / origin.width,
+        y: (box.top + box.height / 2 - origin.top) / origin.height,
+      }
+    }
+    const title = root.querySelector('.title-pill')!
+    const [inTranslucent, inOpaque] = [...root.querySelectorAll('.zone-content--card :is(h1, .rd-heading)')]
+    return {
+      title: point(title, title.querySelector('p') ?? title),
+      translucent: point(inTranslucent, inTranslucent),
+      opaque: point(inOpaque, inOpaque),
+    }
+  })
+}
+
+type Points = Awaited<ReturnType<typeof pillPoints>>
+
+const at = (bitmap: Bitmap, point: { x: number; y: number }) =>
+  bitmap.at(Math.floor(point.x * bitmap.width), Math.floor(point.y * bitmap.height)).slice(0, 3)
+
+/** Fargene i de tre pillene er det lysstyrkene gir, innenfor `tolerance` per kanal. */
+function expectPillColors(bitmap: Bitmap, points: Points, tolerance: number, where: string): void {
+  const expected = {
+    title: brighter(BACKGROUND, PILL_BRIGHTNESS),
+    translucent: brighter(BACKGROUND, CARD_BRIGHTNESS, PILL_BRIGHTNESS),
+    opaque: brighter(OPAQUE_CARD, PILL_BRIGHTNESS),
+  }
+  for (const key of ['title', 'translucent', 'opaque'] as const) {
+    const drawn = at(bitmap, points[key])
+    const message = JSON.stringify({ where, key, drawn, expected: expected[key] })
+    drawn.forEach((value, channel) => expect(Math.abs(value - expected[key][channel]), message).toBeLessThanOrEqual(tolerance))
+  }
+}
+
+async function openPillDeck(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await openImportedDeck(page, pillDeck(), 'piller.slaids')
+  await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
+  await expect(stage(page).locator('.zone-content--card h1')).toHaveCount(2)
+}
+
+test.describe('bakgrunnseffekter på pillene', () => {
+  test(
+    'tittelpillen og aksentpillene gjør det bak seg lysere, ganget gjennom kortet, i editoren og presentasjonen',
+    { tag: '@pr' },
+    async ({ page }) => {
+      const watcher = watchForErrors(page)
+      await openPillDeck(page)
+      const slide = stage(page)
+      await expect(slide.locator('.slide').first()).toHaveAttribute('data-accent-surface', 'filter')
+      // Ingen overskrift har farge på seg selv: pillen er lagene bak teksten.
+      const own = await slide.locator('.zone-content--card h1').first().evaluate((h1) => getComputedStyle(h1).backgroundImage)
+      expect(own).toBe('none')
+      await page.locator('body').click({ position: { x: 2, y: 2 } })
+
+      expectPillColors(decodePng(await slide.screenshot()), await pillPoints(slide), 4, 'editoren')
+
+      await page.getByTestId('present').click()
+      const presented = page.getByTestId('present-view').locator('.slide').first()
+      await expect(presented).toBeVisible()
+      expectPillColors(decodePng(await presented.screenshot()), await pillPoints(presented), 4, 'presentasjonen')
+      expect(watcher.errors).toEqual([])
+    },
+  )
+
+  test('skriving, utvalg og angring i en overskrift med effekt virker som før', async ({ page }) => {
+    await openPillDeck(page)
+    const heading = stage(page).locator('.zone-content--card h1').first()
+    await caretInto(heading)
+    await page.keyboard.press('End')
+    await page.keyboard.type(' mer')
+    await expect(heading).toHaveText('Gjennomsiktig mer')
+    await page.keyboard.press('Shift+Home')
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Gjennomsiktig mer')
+    // Utvalget står over teksten, innenfor pillen.
+    const [selection, box] = await Promise.all([
+      page.evaluate(() => {
+        const rect = window.getSelection()!.getRangeAt(0).getBoundingClientRect()
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
+      }),
+      heading.boundingBox(),
+    ])
+    expect(selection.left).toBeGreaterThanOrEqual(box!.x)
+    expect(selection.right).toBeLessThanOrEqual(box!.x + box!.width + 0.5)
+    expect(selection.top).toBeGreaterThanOrEqual(box!.y - 0.5)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Control+z')
+    await expect(heading).toHaveText('Gjennomsiktig')
+  })
+
+  test('«Bilde-PDF» har de samme pillefargene', async ({ page }) => {
+    await routeExportFonts(page)
+    await openPillDeck(page)
+    const points = await pillPoints(stage(page))
+    await waitForSaved(page)
+    await backToLibrary(page)
+    const [, content] = pdfImages(await downloadPdf(page, 'pilleeffekter.pdf'))
+    expectPillColors(content, points, 8, 'Bilde-PDF')
+  })
+})

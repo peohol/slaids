@@ -275,6 +275,19 @@ uskarpe kort, både arvet fra temaet og valgt for enkeltkort, og
 `e2e/card-surface-editor.spec.ts` kontrollerer at «Bilde-PDF» beholder
 opasiteten, lysstyrken og den lesbare teksten.
 
+**Tittelpiller og aksentpiller (§ 14.4).** Tittelpillene har de samme lagene
+som kortene og eksporteres likt. En aksentpille (en overskrift tegnet som
+pille) har filteret på `::before`, som ingen av eksportene kan tegne direkte.
+Begge gjør det derfor først om til et ekte filterlag i overskriften, og
+pseudo-elementet slås av (`data-backdrop-layer` i `src/styles/slide.css`).
+Serveren tegner det inn som et bilde i dokumentrekkefølge, så en pille i et
+gjennomsiktig kort ser kortet slik det alt er tegnet. «Bilde-PDF» legger
+lagene til de gjennomsiktige flatene pillen står i, over kopien av
+bakgrunnen, så lysstyrkene ganges sammen også der. Avviket er det samme som
+for kortene: andre elementer bak pillen filtreres ikke i «Bilde-PDF».
+`src/render/backdropBudget.test.ts` kontrollerer serverens filterlag for en
+aksentpille, og `e2e/pill-effects.spec.ts` fargene i pillene i «Bilde-PDF».
+
 Rettet underveis (var reelle avvik): hvit stripe nederst på hver side
 (sidestørrelse), frostet glass bak bildetekster (skarp i PDF), manglende emoji
 og matematiske tegn på serveren, og variable fonter innebygd som Type 3.

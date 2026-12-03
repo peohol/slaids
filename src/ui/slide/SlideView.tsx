@@ -25,6 +25,8 @@ import { collectLeaves } from '../../domain/layout'
 import { fillCss, type Fill } from '../../domain/fill'
 import { isDocEmpty, titleAlign } from '../../domain/richdoc'
 import { pillTokenStyle } from './pillTokens'
+import { accentSurfaceAttributes } from './accentSurface'
+import { accentEffect } from '../../domain/surfaceEffect'
 
 export { pillTokenStyle }
 import type { ContentSlide, LeafNode, PresentationTheme, Rect } from '../../domain/types'
@@ -50,10 +52,15 @@ import { ZoneFitBox } from './ZoneFitBox'
 export function slideTokenStyle(
   theme: PresentationTheme,
   pillColor: Fill = DEFAULT_PILL_COLOR,
+  /** Slidens bakgrunn: aksentpillene tegnes over den (§ 14.4). Utelatt i målingen, som bare ser geometrien. */
+  background?: Fill,
 ): React.CSSProperties {
   const tokens = themeMetrics(theme)
   return {
-    ...pillTokenStyle(pillColor),
+    ...pillTokenStyle(
+      pillColor,
+      background === undefined ? undefined : { effect: accentEffect(theme), backdrop: { background, below: [] } },
+    ),
     fontFamily: theme.bodyFontFamily,
     '--slaids-body-font-size': `${tokens.bodyFontSize}px`,
     '--slaids-body-line-height': String(BODY_LINE_HEIGHT),
@@ -105,11 +112,12 @@ export function SlideView({
     <div
       className={className ? `slide ${className}` : 'slide'}
       data-slide-id={slide.id}
+      {...accentSurfaceAttributes(accentEffect(theme))}
       style={{
         width: SLIDE_WIDTH,
         height: SLIDE_HEIGHT,
         background: fillCss(colors.background),
-        ...slideTokenStyle(theme, colors.accent),
+        ...slideTokenStyle(theme, colors.accent, colors.background),
       }}
     >
       {geometry.titleRect &&

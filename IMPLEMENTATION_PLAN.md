@@ -3706,6 +3706,57 @@ agentkontrakt som opasitet og uskarphet.
   (`backdropEmulation.ts`); andre elementer bak kortet filtreres ikke der. Se
   `docs/PDF_EXPORT.md`.
 
+### Tittelpiller og aksentformatering
+
+Status 3.12.2026: skjemaversjon 27.
+
+Temaets bakgrunnseffekter (`cardEffects`, `ThemeSurfaceEffects`) har fire
+grupper, i denne rekkefølgen i temaeditoren under «Bakgrunnseffekter»:
+**Kortbakgrunn** (`card`), **Korttittelbakgrunn** (`cardTitle`),
+**Tittelpiller** (`titlePill`) og **Aksentformatering** (`accent`). Hver
+gruppe har opasitet, uskarphet og lysstyrke med de samme grensene
+(`SURFACE_RANGES`). Gruppene er listet ett sted (`THEME_SURFACE_GROUPS`), og
+editoren, valideringen, migreringen og agentkontrakten leser den listen.
+
+- **Tittelpillene** er pillene på forsiden og inndelingssidene (begge linjene)
+  og slidetitlene når temaet tegner dem som pille (`slideTitleStyle`). De
+  tegnes med de samme lagene som kortene (`surfaceLayers.tsx`), over slidens
+  bakgrunn, og teksten velges mot det som synes gjennom
+  (`surfaceText`), med kontur når verken svart eller hvit holder.
+- **Aksentformateringen** er overskriftene i teksten, tegnet som pille.
+  Gruppen er en overstyring av tittelpillene (`SurfaceEffectOverride`): en
+  egenskap som mangler, følger tittelpillene, og hver egenskap kan overstyres
+  og settes tilbake for seg (`accentEffect`, `withThemeSurfaceValue`). Et nytt
+  og et migrert tema har ingen egne valg (`accent: {}`). Fargen på en
+  overskrift endrer ikke effekten.
+- Kortenes egne overstyringer per kort (`surfaceEffects`) gjelder som før, bare
+  for kortbakgrunn og korttittel.
+- En aksentpille har samme markup i editoren (Tiptap) og i den statiske
+  visningen. Er effekten ikke heldekkende, tegnes pillen med to
+  pseudo-elementer bak teksten: filteret (`::before`) og fyllet med sin
+  dekkevne (`::after`). Modusen står som `data-accent-surface` (`fill` eller
+  `filter`) på sliden og verdiene som variabler (`pillTokenStyle`); en
+  overskrift med egen farge skriver fyllet som `--slaids-heading-fill`.
+  Markør, utvalg, linjebryting, tilpasning og angrehistorikk merker ingen
+  forskjell. Med nøytrale effekter er markupen nøyaktig som før.
+- En aksentpille i et kort ser kortets ferdige flate. Kontrasten regnes mot
+  hele kjeden (`surfaceStackTextLook`): slidens bakgrunn, kortets lag og
+  pillens, så lysstyrkene ganges sammen med klipping per kanal (kort 150 % ×
+  pille 150 % = 225 %). Kjeden kommer fra kortet rundt (`AccentBackdrop`);
+  editoren får den samme verdien gjennom en dekorasjon (`accentSurfacePlugin`)
+  som ikke er et angresteg.
+- Eksportene: PDF fra serveren gjør pillens `::before` om til et ekte
+  filterlag og tegner det inn som et bilde som kortenes. «Bilde-PDF» gjør det
+  samme og etterligner filteret på en kopi av bakgrunnen med lagene til de
+  gjennomsiktige flatene pillen står i, så lysstyrkene ganges sammen også der.
+- Kjente begrensninger: en pille med en animert mesh-gradient som aksent viser
+  stillbildet når den tegnes med lag. «Bilde-PDF» filtrerer bare bakgrunnen og
+  kortlagene bak en pille, ikke andre elementer.
+- Agentkontrakten: `set_theme` tar `cardEffects.titlePill` og
+  `cardEffects.accent`; i `accent` går `null` tilbake til tittelpillenes
+  verdi. Verktøylisten i ChatGPT (Slaids Dev) må oppdateres etter at dette er
+  publisert.
+
 ---
 
 ## 15\. Presentasjonstema

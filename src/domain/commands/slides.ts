@@ -48,7 +48,7 @@ import { titleDoc } from '../richdoc'
 import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
 import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
-import { cardSurfaceEffectsRefusal, pickCardSurfaceEffects } from '../surfaceEffect'
+import { pickThemeSurfaceEffects, themeSurfaceEffectsRefusal } from '../surfaceEffect'
 
 export interface AddSlideInput extends StructuralOptions {
   /** Insert position; defaults to the end of the deck. */
@@ -589,9 +589,9 @@ export function setTheme(
     next.titledCardStyle = theme.titledCardStyle
   }
   if (theme.cardEffects !== undefined) {
-    const refusal = cardSurfaceEffectsRefusal(theme.cardEffects)
+    const refusal = themeSurfaceEffectsRefusal(theme.cardEffects)
     if (refusal) return err('INVALID_ARGUMENT', refusal)
-    next.cardEffects = pickCardSurfaceEffects(theme.cardEffects)
+    next.cardEffects = pickThemeSurfaceEffects(theme.cardEffects)
   }
 
   const updated = touch({ ...presentation, theme: next })

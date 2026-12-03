@@ -24,7 +24,7 @@ import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
-import { SURFACE_KINDS, surfaceEffectOrNeutral, type CardSurfaceEffects } from './surfaceEffect'
+import { SURFACE_KINDS, surfaceEffectOrNeutral, themeSurfaceEffectsOrNeutral, type CardSurfaceEffects } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
 import {
   DEFAULT_FONT_SCALE,
@@ -785,19 +785,23 @@ const migrate25to26: MigrationFn = (data) => {
 }
 
 /**
- * v26 → v27: slidetitler i pilleformat (§ 8, § 15).
+ * v26 → v27: slidetitler i pilleformat (§ 8, § 15) og bakgrunnseffekter på
+ * tittelpiller og aksentformatering (§ 14.4).
  *
- * Temaet får valget mellom ren tekst og tittelpille for slidetittelen. Alle
- * dekk fra før hadde ren tekst, så det er det som fylles inn. En eldre Slaids
- * avviser et dekk lagret med valget på versjonsnummeret, i stedet for å lese
- * det og stille miste det ved neste lagring.
- *
- * Selvstendig – den leser bare temaet og `slideTitleStyleOf` – så den kan
- * flyttes til et annet versjonsnummer uten å røre noe annet.
+ * Temaet får valget mellom ren tekst og tittelpille for slidetittelen, og to
+ * nye grupper bakgrunnseffekter. Alle dekk fra før hadde ren tekst og
+ * heldekkende piller uten effekt, så det er det som fylles inn: tittelpillene
+ * nøytrale, og aksentformateringen uten egne valg (den arver tittelpillene).
+ * En eldre Slaids avviser et dekk lagret med valgene på versjonsnummeret, i
+ * stedet for å lese det og stille miste dem ved neste lagring.
  */
-const migrateToSlideTitleStyle: MigrationFn = (data) => {
+const migrate26to27: MigrationFn = (data) => {
   const theme = (data.theme ?? {}) as Raw
-  return { ...data, schemaVersion: 27, theme: { ...theme, slideTitleStyle: slideTitleStyleOf(theme) } }
+  return {
+    ...data,
+    schemaVersion: 27,
+    theme: { ...theme, slideTitleStyle: slideTitleStyleOf(theme), cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects) },
+  }
 }
 
 /**
@@ -864,7 +868,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   23: migrate23to24,
   24: migrate24to25,
   25: migrate25to26,
-  26: migrateToSlideTitleStyle,
+  26: migrate26to27,
 }
 
 /**
@@ -894,7 +898,7 @@ export function repairPresentation(data: Raw): Raw {
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
     slideTitleStyle: slideTitleStyleOf(theme),
-    cardEffects: cardEffectsOf(theme),
+    cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects),
   }
 
   const repairColors = (value: unknown): unknown => {

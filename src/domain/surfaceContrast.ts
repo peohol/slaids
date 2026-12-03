@@ -194,6 +194,12 @@ export function surfaceContrast(fill: Fill, effect: SurfaceEffect, background: F
   return surfaceStackContrast(background, [{ fill, effect }])
 }
 
+/** Tekstens farge og kontur på den øverste flaten i en stabel (`surfaceStackContrast`). */
+export function surfaceStackTextLook(background: Fill, stack: readonly SurfaceLayer[]): TextLook {
+  const { text, outline } = surfaceStackContrast(background, stack)
+  return { color: text, outline }
+}
+
 /** Det teksten på en kortflate tegnes med: farge, kontur, skygge og skillelinjer mellom delfeltene. */
 export interface SurfaceText extends TextLook {
   textShadow: string | undefined
@@ -205,9 +211,9 @@ export interface SurfaceText extends TextLook {
  * fyllets tekstfarge og skygge, og kortets faste skillelinje.
  */
 export function surfaceText(fill: Fill, effect: SurfaceEffect, background: Fill): SurfaceText {
-  const { text, outline } = surfaceContrast(fill, effect, background)
+  const look = surfaceStackTextLook(background, [{ fill, effect }])
+  const text = look.color
   const translucent = surfaceLayers(effect) !== null
-  const look = { color: text, outline }
   return {
     ...look,
     textShadow: textLookShadow(look),

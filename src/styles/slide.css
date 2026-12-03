@@ -585,7 +585,7 @@
    * cut into the glyphs.
    */
   border-radius: calc(0.65em + 2px);
-  background: var(--slaids-heading-pill, #33475b);
+  background: var(--slaids-heading-fill, var(--slaids-heading-pill, #33475b));
   color: var(--slaids-heading-pill-text, #ffffff);
   /* Pillen har sin egen kontrastregel (`pillTokenStyle`, `headingFillStyle`):
      verken kontur eller skygge arves fra flaten rundt. */
@@ -595,6 +595,57 @@
   font-weight: 600;
   font-family: var(--slaids-heading-font-family);
   line-height: 1.3;
+}
+
+/*
+ * Gjennomsiktig aksentformatering (§ 14.4, `accentSurface.tsx`): fyllet tegnes
+ * på et lag bak teksten med sin dekkevne (`::after`), og filteret – uskarphet
+ * og lysstyrke, i den rekkefølgen – på et lag under det (`::before`). Lagene er
+ * pseudo-elementer, så markupen og dermed markør, utvalg og linjebryting er de
+ * samme som for en heldekkende pille. Pillen ser det som er tegnet under den,
+ * også et gjennomsiktig kort, så effektene ganges. Uskarpheten er i slidens
+ * koordinater, også i en sone tegnet forminsket.
+ */
+[data-accent-surface] .rich-doc :is(h1, .rd-heading) {
+  position: relative;
+  z-index: 0;
+  background: none;
+}
+
+[data-accent-surface] .rich-doc :is(h1, .rd-heading)::after,
+[data-accent-surface='filter'] .rich-doc :is(h1, .rd-heading)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+[data-accent-surface] .rich-doc :is(h1, .rd-heading)::after {
+  background: var(--slaids-heading-fill, var(--slaids-heading-pill, #33475b));
+  opacity: var(--slaids-accent-opacity, 1);
+}
+
+[data-accent-surface='filter'] .rich-doc :is(h1, .rd-heading)::before {
+  --accent-backdrop: blur(calc(var(--slaids-accent-blur, 0px) / var(--slaids-zone-scale, 1)))
+    brightness(var(--slaids-accent-brightness, 1));
+  -webkit-backdrop-filter: var(--accent-backdrop);
+  backdrop-filter: var(--accent-backdrop);
+}
+
+/* Miniatyrer uten uskarphet (`Filmstrip`), som for kortene: lysstyrken blir. */
+[data-surface-blur='off'] [data-accent-surface='filter'] .rich-doc :is(h1, .rd-heading)::before {
+  --accent-backdrop: brightness(var(--slaids-accent-brightness, 1));
+}
+
+/*
+ * Eksportene gjør filteret om til et ekte filterlag (`.surface-layer--filter`
+ * som første barn), fordi et pseudo-element ikke kan fotograferes eller
+ * etterlignes alene. Da slås pseudo-elementet av, så filteret tegnes én gang.
+ */
+.rich-doc [data-backdrop-layer]::before {
+  content: none !important;
 }
 
 /*

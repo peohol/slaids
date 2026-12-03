@@ -12,7 +12,7 @@ import type { Fill } from './fill'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
 import type { PlannedImage } from './imagePlan'
-import type { CardSurfaceEffects, SurfaceEffectOverrides } from './surfaceEffect'
+import type { SurfaceEffectOverrides, ThemeSurfaceEffects } from './surfaceEffect'
 import type {
   InteractiveStyleContract,
   LogoSectionPlacement,
@@ -532,11 +532,13 @@ export interface PresentationTheme {
    */
   slideTitleStyle: SlideTitleStyle
   /**
-   * Gjennomsiktighet og bakgrunnsuskarphet på kortene og korttitlene (§ 14.3).
-   * Gjelder alle flater som ikke har valgt noe selv. Heldekkende og skarpt er
-   * standard, og slik ser alle dekk fra før innstillingen fantes ut.
+   * Bakgrunnseffektene – dekkevne, uskarphet og lysstyrke – på kortene,
+   * korttitlene, tittelpillene og aksentformateringen (§ 14.3, § 14.4). Kort
+   * og korttitler som ikke har valgt noe selv, følger temaet; aksentformateringen
+   * arver tittelpillene egenskap for egenskap. Heldekkende, skarpt og uendret
+   * lysstyrke er standard, og slik ser alle dekk fra før innstillingene fantes ut.
    */
-  cardEffects: CardSurfaceEffects
+  cardEffects: ThemeSurfaceEffects
   /**
    * Presentasjonens logo, eller fraværende når den ikke har noen (§ 15.2).
    *

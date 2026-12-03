@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accentEffect,
   drawnSurfaceEffect,
   effectiveSurfaceEffects,
   inheritedSurfaceProperties,
-  NEUTRAL_CARD_SURFACE_EFFECTS,
+  NEUTRAL_THEME_SURFACE_EFFECTS,
   NEUTRAL_SURFACE_EFFECT,
   patchSurfaceOverride,
   SURFACE_BLUR_RANGE,
@@ -13,8 +14,13 @@ import {
   surfaceEffectRefusal,
   surfaceLayers,
   surfaceOverridesOf,
+  themeGroupEffect,
+  themeSurfaceEffectsOrNeutral,
+  titlePillEffect,
   withSurfaceOverrides,
+  withThemeSurfaceValue,
   type CardSurfaceEffects,
+  type ThemeSurfaceEffects,
 } from './surfaceEffect'
 import { createImage, createTitledCard, createTitledImageCard, createUntitledCard } from './content'
 import { convertContentKind, setTheme } from './commands'
@@ -166,7 +172,7 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
     const migrated = migratePresentation({ ...deck, schemaVersion: 24 })
     if (!migrated.ok) throw new Error(migrated.error.message)
     expect(migrated.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
-    expect(migrated.value.theme.cardEffects).toEqual(NEUTRAL_CARD_SURFACE_EFFECTS)
+    expect(migrated.value.theme.cardEffects).toEqual(NEUTRAL_THEME_SURFACE_EFFECTS)
     // Et dekk lagret av en nyere Slaids avvises på versjonen, ikke stille.
     expect(migratePresentation({ ...deck, schemaVersion: CURRENT_SCHEMA_VERSION + 1 }).ok).toBe(false)
   })
@@ -179,16 +185,21 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
     expect(migrated.value.theme.cardEffects).toEqual({
       card: { opacity: 0.4, blur: 10, brightness: 1 },
       cardTitle: { opacity: 0.7, blur: 0, brightness: 1 },
+      titlePill: NEUTRAL_SURFACE_EFFECT,
+      accent: {},
     })
     expect(validatePresentation(migrated.value).ok).toBe(true)
   })
 
   it('lar setTheme bare ta gyldige effekter', () => {
     const deck = createPresentation({ title: 'Tema' })
-    const themed = setTheme(deck, { cardEffects: theme })
+    const effects = { ...theme, titlePill: { opacity: 0.6, blur: 6, brightness: 1.4 }, accent: { brightness: 0.8 } }
+    const themed = setTheme(deck, { cardEffects: effects })
     if (!themed.ok) throw new Error(themed.error.message)
-    expect(themed.value.theme.cardEffects).toEqual(theme)
-    expect(setTheme(deck, { cardEffects: { ...theme, card: { opacity: 1, blur: 99, brightness: 1 } } }).ok).toBe(false)
+    expect(themed.value.theme.cardEffects).toEqual(effects)
+    expect(setTheme(deck, { cardEffects: { ...effects, card: { opacity: 1, blur: 99, brightness: 1 } } }).ok).toBe(false)
+    expect(setTheme(deck, { cardEffects: { ...effects, accent: { brightness: 4 } } }).ok).toBe(false)
+    expect(setTheme(deck, { cardEffects: { ...effects, accent: { glow: 1 } as never } }).ok).toBe(false)
   })
 
   it('tegner ikke uskarphet over en ensfarget, heldekkende bakgrunn', () => {
@@ -200,5 +211,62 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
     const gradient = normalizeGradient({ type: 'linear', stops: [{ color: '#000000' }, { color: '#ffffff' }] })
     if (!gradient.ok) throw new Error(gradient.message)
     expect(drawnSurfaceEffect(effect, gradient.value)).toBe(effect)
+  })
+})
+
+describe('tittelpillene og aksentformateringen i temaet (§ 14.4)', () => {
+  const pill = { opacity: 0.5, blur: 6, brightness: 1.5 }
+  const effects: ThemeSurfaceEffects = { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: pill, accent: { blur: 0 } }
+
+  it('lar aksentformateringen arve tittelpillene egenskap for egenskap', () => {
+    expect(titlePillEffect({ cardEffects: effects })).toEqual(pill)
+    expect(accentEffect({ cardEffects: effects })).toEqual({ opacity: 0.5, blur: 0, brightness: 1.5 })
+    expect(themeGroupEffect(effects, 'accent')).toEqual(accentEffect({ cardEffects: effects }))
+    expect(themeGroupEffect(effects, 'titlePill')).toBe(pill)
+    // Et tema uten effektene (som i målingen) tegnes nøytralt.
+    expect(accentEffect({})).toEqual(NEUTRAL_SURFACE_EFFECT)
+  })
+
+  it('overstyrer og nullstiller aksentens egenskaper, men aldri de andre gruppenes', () => {
+    const brighter = withThemeSurfaceValue(effects, 'accent', 'brightness', 0.8)
+    expect(brighter.accent).toEqual({ blur: 0, brightness: 0.8 })
+    expect(withThemeSurfaceValue(brighter, 'accent', 'blur', null).accent).toEqual({ brightness: 0.8 })
+    expect(withThemeSurfaceValue(effects, 'titlePill', 'opacity', 0.2).titlePill).toEqual({ ...pill, opacity: 0.2 })
+    expect(withThemeSurfaceValue(effects, 'card', 'blur', null)).toBe(effects)
+    // Endringen lager nye objekter og lar det gamle temaet stå.
+    expect(effects.accent).toEqual({ blur: 0 })
+  })
+
+  it('reparerer lagrede effekter gruppe for gruppe', () => {
+    expect(themeSurfaceEffectsOrNeutral(undefined)).toEqual(NEUTRAL_THEME_SURFACE_EFFECTS)
+    expect(
+      themeSurfaceEffectsOrNeutral({
+        card: { opacity: 0.4, blur: 3, brightness: 2 },
+        titlePill: { opacity: 7 },
+        accent: { opacity: 0.3, blur: 'mye', glow: 1 },
+      }),
+    ).toEqual({
+      card: { opacity: 0.4, blur: 3, brightness: 2 },
+      cardTitle: NEUTRAL_SURFACE_EFFECT,
+      titlePill: NEUTRAL_SURFACE_EFFECT,
+      accent: { opacity: 0.3 },
+    })
+  })
+
+  it('gir v26-dekk nøytrale tittelpiller og aksent, og vanlige slidetitler', () => {
+    const deck = JSON.parse(JSON.stringify(createPresentation({ title: 'v26' })))
+    deck.theme.cardEffects = { card: { opacity: 0.4, blur: 10, brightness: 1.2 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } }
+    delete deck.theme.slideTitleStyle
+    const migrated = migratePresentation({ ...deck, schemaVersion: 26 })
+    if (!migrated.ok) throw new Error(migrated.error.message)
+    expect(migrated.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
+    expect(migrated.value.theme.cardEffects).toEqual({
+      card: { opacity: 0.4, blur: 10, brightness: 1.2 },
+      cardTitle: NEUTRAL_SURFACE_EFFECT,
+      titlePill: NEUTRAL_SURFACE_EFFECT,
+      accent: {},
+    })
+    expect(migrated.value.theme.slideTitleStyle).toBe('text')
+    expect(validatePresentation(migrated.value).ok).toBe(true)
   })
 })

@@ -15,17 +15,19 @@ import {
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
 import { cardShadow, themeMetrics, type ThemeMetrics } from '../../domain/metrics'
 import {
+  accentEffect,
   drawnSurfaceEffect,
   effectiveSurfaceEffects,
   NEUTRAL_CARD_SURFACE_EFFECTS,
   surfaceLayers,
   type SurfaceEffect,
 } from '../../domain/surfaceEffect'
-import { surfaceText, type SurfaceText } from '../../domain/surfaceContrast'
+import { surfaceText, type SurfaceLayer, type SurfaceText } from '../../domain/surfaceContrast'
 import { WHITE } from '../../domain/color'
 import { fillDividerColor, fillTextLook, type Fill } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
 import type {
+  PresentationTheme,
   TextAlign,
   CardBody,
   ImagePanel,
@@ -38,6 +40,7 @@ import type {
 } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { pillTokenStyle } from './pillTokens'
+import { AccentBackdropProvider, accentSurfaceMode, type AccentBackdrop } from './accentSurface'
 import { surfaceBackground, tabLayeredStyle } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 
@@ -333,9 +336,9 @@ export function ZoneContentFrame({
 
   if (content.kind === 'untitled-card') {
     const text = surfaceText(content.backgroundColor, effects.card, colors.background)
-    const surface = surfaceBackground(content.backgroundColor, drawnSurfaceEffect(effects.card, colors.background), {
-      shadow: cardShadow(theme),
-    })
+    const drawn = drawnSurfaceEffect(effects.card, colors.background)
+    const surface = surfaceBackground(content.backgroundColor, drawn, { shadow: cardShadow(theme) })
+    const accent = cardAccentScope(theme, colors.accent, { fill: content.backgroundColor, effect: drawn }, colors.background)
     return (
       <div
         className={surface.layered ? 'zone-content zone-content--card surface--layered' : 'zone-content zone-content--card'}
@@ -343,18 +346,22 @@ export function ZoneContentFrame({
         style={{
           ...surface.style,
           ...textLookStyle(text),
+          ...accent?.style,
           borderRadius: CARD_RADIUS,
           padding: tokens.cardPadding,
         }}
       >
         {surface.layers}
-        <SubfieldStack
-          body={content.body}
-          dividerColor={text.divider}
-          gap={tokens.subfieldGap}
-          renderField={renderField}
-          renderDivider={renderDivider}
-        />
+        {withAccentBackdrop(
+          accent,
+          <SubfieldStack
+            body={content.body}
+            dividerColor={text.divider}
+            gap={tokens.subfieldGap}
+            renderField={renderField}
+            renderDivider={renderDivider}
+          />,
+        )}
       </div>
     )
   }
@@ -452,7 +459,14 @@ export function ZoneContentFrame({
           </div>
         </div>
       ) : (
-        <TitledCardBody look={look.body} effect={effects.card} text={bodyText} background={colors.background} padding={tokens.cardPadding}>
+        <TitledCardBody
+          look={look.body}
+          effect={effects.card}
+          text={bodyText}
+          background={colors.background}
+          pill={headerColor}
+          padding={tokens.cardPadding}
+        >
           {/*
             Innholdet er sitt eget område for forminsking (`ZoneFitBox`): tekst
             som ikke får plass her, tegnes mindre uten at tittelen gjør det.
@@ -483,6 +497,7 @@ function TitledCardBody({
   effect,
   text,
   background,
+  pill,
   padding,
   children,
 }: {
@@ -490,18 +505,45 @@ function TitledCardBody({
   effect: SurfaceEffect
   text: SurfaceText
   background: Fill
+  /** Aksentpillenes farge i kortet: kortets tittelfarge. */
+  pill: Fill
   padding: number
   children: ReactNode
 }) {
+  const { theme } = useSlideRender()
   const { boxShadow, ...rest } = look
-  const surface = surfaceBackground(WHITE, drawnSurfaceEffect(effect, background), { shadow: boxShadow })
+  const drawn = drawnSurfaceEffect(effect, background)
+  const surface = surfaceBackground(WHITE, drawn, { shadow: boxShadow })
+  const accent = cardAccentScope(theme, pill, { fill: WHITE, effect: drawn }, background)
   return (
     <div
       className={surface.layered ? 'card-body surface--layered' : 'card-body'}
-      style={{ ...rest, ...surface.style, padding, ...textLookStyle(text) }}
+      style={{ ...rest, ...surface.style, padding, ...textLookStyle(text), ...accent?.style }}
     >
       {surface.layers}
-      {children}
+      {withAccentBackdrop(accent, children)}
     </div>
   )
+}
+
+/**
+ * Aksentpillene på en kortflate (§ 14.4). En gjennomsiktig pille ser kortets
+ * ferdige flate, så teksten i den velges mot kortet og det som synes gjennom
+ * det, og overskrifter med egen farge får det samme å regne mot. `null` når
+ * aksentformateringen er heldekkende: da er alt nøyaktig som før.
+ */
+function cardAccentScope(
+  theme: PresentationTheme,
+  pill: Fill,
+  card: SurfaceLayer,
+  background: Fill,
+): { style: CSSProperties; backdrop: AccentBackdrop } | null {
+  const effect = accentEffect(theme)
+  if (!accentSurfaceMode(effect)) return null
+  const backdrop = { background, below: [card] }
+  return { style: pillTokenStyle(pill, { effect, backdrop }), backdrop }
+}
+
+function withAccentBackdrop(scope: { backdrop: AccentBackdrop } | null, children: ReactNode): ReactNode {
+  return scope ? <AccentBackdropProvider value={scope.backdrop}>{children}</AccentBackdropProvider> : children
 }

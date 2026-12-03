@@ -310,7 +310,7 @@ export function Inspector({
 
           {content && surfacesOfKind(content.kind).length > 0 && (
             <div className="inspector__group" data-testid="inspector-surface-effects">
-              <h3 className="inspector__subheading">Gjennomsiktighet</h3>
+              <h3 className="inspector__subheading">Bakgrunnseffekter</h3>
               {surfacesOfKind(content.kind).map((surface) => (
                 <SurfaceEffectControls
                   key={surface}

@@ -154,7 +154,12 @@ describe('å lese temaet', () => {
       boxShadows: true,
       titledCardStyle: 'joined',
       slideTitleStyle: 'text',
-      cardEffects: { card: { opacity: 1, blur: 0, brightness: 1 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } },
+      cardEffects: {
+        card: { opacity: 1, blur: 0, brightness: 1 },
+        cardTitle: { opacity: 1, blur: 0, brightness: 1 },
+        titlePill: { opacity: 1, blur: 0, brightness: 1 },
+        accent: {},
+      },
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
@@ -234,10 +239,21 @@ describe('set_theme', () => {
       boxShadows: false,
       titledCardStyle: 'tab',
       slideTitleStyle: 'pill',
-      cardEffects: { card: { opacity: 0.6, blur: 12, brightness: 1.5 }, cardTitle: { blur: 8 } },
+      cardEffects: {
+        card: { opacity: 0.6, blur: 12, brightness: 1.5 },
+        cardTitle: { blur: 8 },
+        titlePill: { opacity: 0.5, brightness: 1.4 },
+        accent: { blur: 6, brightness: null },
+      },
     })
-    // Det som ble utelatt (korttittelens dekkevne), beholder verdien det hadde.
-    const cardEffects = { card: { opacity: 0.6, blur: 12, brightness: 1.5 }, cardTitle: { opacity: 1, blur: 8, brightness: 1 } }
+    // Det som ble utelatt (korttittelens dekkevne), beholder verdien det hadde;
+    // aksentformateringen lagrer bare det den har valgt selv, og null arver.
+    const cardEffects = {
+      card: { opacity: 0.6, blur: 12, brightness: 1.5 },
+      cardTitle: { opacity: 1, blur: 8, brightness: 1 },
+      titlePill: { opacity: 0.5, blur: 0, brightness: 1.4 },
+      accent: { blur: 6 },
+    }
     expect(result.theme).toMatchObject({
       headingFont: { fontId: 'space-grotesk' },
       bodyFont: { fontId: 'source-sans' },

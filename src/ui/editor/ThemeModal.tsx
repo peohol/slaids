@@ -38,7 +38,15 @@ import { deckLogoLayout } from '../../domain/logo'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SURFACE_LEGENDS, SurfaceEffectControls } from '../components/surface/SurfaceEffectControls'
 import { ok } from '../../domain/result'
-import { SURFACE_KINDS, withThemeSurfaceValue } from '../../domain/surfaceEffect'
+import {
+  inheritedProperties,
+  THEME_SURFACE_GROUPS,
+  themeGroupEffect,
+  withThemeSurfaceValue,
+} from '../../domain/surfaceEffect'
+
+/** Aksentformateringen arver tittelpillene; «Standard» sier det. */
+const ACCENT_INHERIT = { following: 'Følger tittelpillene', reset: 'Bruk tittelpillenes verdi' }
 
 /**
  * Which of the named settings is in force.
@@ -514,31 +522,31 @@ export function ThemeModal({
       </div>
 
       <div className="field" data-testid="theme-card-effects">
-        <label id="theme-card-effects-label">Gjennomsiktighet</label>
+        <label id="theme-card-effects-label">Bakgrunnseffekter</label>
         <div className="theme-modal__effects" role="group" aria-labelledby="theme-card-effects-label">
-          {SURFACE_KINDS.map((surface) => (
+          {THEME_SURFACE_GROUPS.map((group) => (
             <SurfaceEffectControls
-              key={surface}
-              legend={SURFACE_LEGENDS[surface]}
-              value={shownTheme.cardEffects[surface]}
-              command={(current, property, value) =>
-                value === null
+              key={group}
+              legend={SURFACE_LEGENDS[group]}
+              value={themeGroupEffect(shownTheme.cardEffects, group)}
+              inherited={group === 'accent' ? inheritedProperties(shownTheme.cardEffects.accent) : undefined}
+              inheritWording={ACCENT_INHERIT}
+              command={(current, property, value) => {
+                const effects = withThemeSurfaceValue(current.theme.cardEffects, group, property, value)
+                return effects === current.theme.cardEffects
                   ? ok(current)
-                  : setTheme(
-                      current,
-                      { cardEffects: withThemeSurfaceValue(current.theme.cardEffects, surface, property, value) },
-                      HUMAN_EDIT,
-                    )
-              }
-              target={`theme/${surface}`}
-              historyLabel={`theme-${surface}-effect`}
-              testId={`theme-${surface}-effect`}
+                  : setTheme(current, { cardEffects: effects }, HUMAN_EDIT)
+              }}
+              target={`theme/${group}`}
+              historyLabel={`theme-${group}-effect`}
+              testId={`theme-${group}-effect`}
             />
           ))}
         </div>
         <p className="hint">
-          Gjelder alle kort og korttitler som ikke har valgt noe selv. Bakgrunnen synes gjennom flaten; teksten er
-          alltid skarp.
+          Gjelder alle kort og korttitler som ikke har valgt noe selv, alle tittelpiller og aksentformateringen i
+          teksten, som følger tittelpillene til du endrer den. Bakgrunnen synes gjennom flaten; teksten er alltid
+          skarp.
         </p>
       </div>
 
@@ -561,3 +569,4 @@ export function ThemeModal({
     </Modal>
   )
 }
+

@@ -6,7 +6,6 @@
  * valget fantes, har fortsatt ren tekst.
  */
 
-import { strToU8, zipSync } from 'fflate'
 import { expect, test, type Page } from './fixtures'
 import { DEFAULT_PILL_COLOR, SECTION_PILL_PADDING_X_EM } from '../src/domain/constants'
 import { themeMetrics } from '../src/domain/metrics'
@@ -22,6 +21,7 @@ import {
   watchForErrors,
   zoneRects,
 } from './helpers'
+import { openImportedDeck } from './deckArchive'
 
 const PILL_THEME = { ...defaultTheme(), slideTitleStyle: 'pill' as const }
 const TITLE_FONT = themeMetrics(PILL_THEME).titleFontSize
@@ -135,16 +135,6 @@ function olderDeck(): Presentation {
   }
 }
 
-function archiveOf(deck: Presentation): Buffer {
-  const files: Record<string, Uint8Array> = {
-    'manifest.json': strToU8(
-      JSON.stringify({ format: 'slaids-backup', version: 1, exportedAt: new Date().toISOString(), presentationCount: 1 }),
-    ),
-    'assets/index.json': strToU8('[]'),
-    [`presentations/${deck.id}.json`]: strToU8(JSON.stringify(deck)),
-  }
-  return Buffer.from(zipSync(files, { level: 0 }))
-}
 
 test.describe('slidetitler i pilleformat', () => {
   test(
@@ -205,14 +195,7 @@ test.describe('slidetitler i pilleformat', () => {
 
   test('et dekk lagret før valget fantes, viser fortsatt ren tekst', async ({ page }) => {
     const guard = watchForErrors(page)
-    await page.goto('/')
-    await page.getByTestId('import-input').setInputFiles({
-      name: 'gammelt.slaids',
-      mimeType: 'application/zip',
-      buffer: archiveOf(olderDeck()),
-    })
-    await expect(page.getByTestId('presentation-card')).toHaveCount(1)
-    await page.getByTestId('open-presentation').first().click()
+    await openImportedDeck(page, olderDeck(), 'gammelt.slaids')
     await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
 
     const title = stage(page).getByTestId('slide-title')

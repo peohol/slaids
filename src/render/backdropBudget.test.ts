@@ -6,6 +6,7 @@
  * teksten står som før – og ingen bilder tas før det er avgjort.
  */
 
+import { readFileSync } from 'node:fs'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { Browser, Page } from 'puppeteer-core'
 import { BACKDROP_DROPPED_WARNING, backdropPixels, chromiumPdfPrinter, flattenBackdropFilters, sharedBrowser } from './chromium'
@@ -109,5 +110,41 @@ describeWithBrowser('bakgrunnsuskarpheten i server-PDF-en', () => {
     expect(Buffer.from(over.bytes.subarray(0, 5)).toString()).toBe('%PDF-')
     // Uten bildene av uskarpheten er PDF-en mindre.
     expect(over.bytes.byteLength).toBeLessThan(within.bytes.byteLength)
+  }, 60_000)
+
+  it('tegner filteret i en aksentpille inn som et ekte lag, med lysstyrken og teksten som før (§ 14.4)', async () => {
+    // Slidens egne regler: pillen tegnes med `::before` (filter) og `::after` (fyll).
+    const css = readFileSync(new URL('../styles/slide.css', import.meta.url), 'utf8')
+    const html = `<!doctype html><html><head><style>${css}</style><style>body{margin:0;width:800px;height:600px;background:#404040}</style></head>
+      <body><div data-accent-surface="filter" style="--slaids-accent-opacity:0;--slaids-accent-blur:0px;--slaids-accent-brightness:2;padding:40px">
+        <div class="rich-doc"><h1 style="width:300px;height:60px;margin:0">Pille</h1></div>
+      </div></body></html>`
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    try {
+      await page.setViewport({ width: 800, height: 600 })
+      await page.setContent(html)
+      expect(await flattenBackdropFilters(page)).toEqual({ flattened: 1, dropped: 0 })
+      const heading = await page.$eval('h1', (element) => ({
+        before: getComputedStyle(element, '::before').content,
+        layer: getComputedStyle(element.querySelector('.surface-layer--filter')!).backgroundImage.includes('data:image/jpeg'),
+        text: element.textContent,
+      }))
+      expect(heading).toEqual({ before: 'none', layer: true, text: 'Pille' })
+      // Det som nå tegnes uten filter, er den mørke bakgrunnen gjort dobbelt så lys.
+      const shot = await page.screenshot({ clip: { x: 60, y: 60, width: 1, height: 1 }, encoding: 'base64', type: 'png' })
+      const pixel = await page.evaluate(async (data) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${data}`
+        await image.decode()
+        const canvas = new OffscreenCanvas(1, 1)
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }, shot)
+      for (const channel of pixel) expect(Math.abs(channel - 0x80)).toBeLessThanOrEqual(4)
+    } finally {
+      await page.close()
+    }
   }, 60_000)
 })

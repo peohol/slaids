@@ -15,8 +15,8 @@
  * failure this workflow exists to prevent.
  */
 
-import { zipSync, strToU8 } from 'fflate'
 import { expect, test, type Page } from './fixtures'
+import { archiveOf } from './deckArchive'
 import {
   clickZone,
   enterZoneMode,
@@ -83,22 +83,6 @@ function pendingDeck(): Presentation {
   return planned.value
 }
 
-/** That deck as the archive the import accepts. */
-function archiveOf(deck: Presentation): Buffer {
-  const files: Record<string, Uint8Array> = {
-    'manifest.json': strToU8(
-      JSON.stringify({
-        format: 'slaids-backup',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        presentationCount: 1,
-      }),
-    ),
-    'assets/index.json': strToU8('[]'),
-    [`presentations/${deck.id}.json`]: strToU8(JSON.stringify(deck)),
-  }
-  return Buffer.from(zipSync(files, { level: 0 }))
-}
 
 /**
  * Three genuinely different pictures, with the names the plan gives them.
