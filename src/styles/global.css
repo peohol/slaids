@@ -1541,6 +1541,25 @@ button.palette__swatch {
   border-radius: inherit;
 }
 
+/* Fyllet slik det blir, når arbeidsflaten er strukket: objektet, med gradientflaten beskåret i seg. */
+.mesh-result {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.mesh-result__object {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--chrome-swatch-edge);
+}
+
+.mesh-result__canvas {
+  position: absolute;
+  display: block;
+}
+
 /* Det som beskjæres bort på objektet: dempet, med en stiplet ramme rundt det som synes. */
 .mesh-surface__crop {
   position: absolute;

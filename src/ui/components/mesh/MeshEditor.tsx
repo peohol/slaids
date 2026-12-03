@@ -15,7 +15,7 @@
 import { useState } from 'react'
 import { visibleSurfaceRegion } from '../../../domain/gradient'
 import type { ColorInterpolation } from '../../../domain/mesh'
-import type { MeshFill } from '../../../domain/meshFill'
+import { meshStillFrame, type MeshFill } from '../../../domain/meshFill'
 import {
   hasManualHandles,
   meshGridLimits,
@@ -33,6 +33,7 @@ import { AspectField } from '../gradient/AspectField'
 import { useGradientDrag } from '../gradient/useGradientDrag'
 import { MeshColorFields } from './MeshColorFields'
 
+import { MeshResultPreview } from './MeshResultPreview'
 import { MeshSurface } from './MeshSurface'
 
 export interface MeshEditorProps {
@@ -49,6 +50,15 @@ export interface MeshEditorProps {
 
 /** Hvor høy flaten blir i dialogen. */
 const SURFACE_MAX_HEIGHT = 420
+/** Hvor høy forhåndsvisningen av fyllet blir, når arbeidsflaten er strukket. */
+const RESULT_MAX_HEIGHT = 160
+/**
+ * Proporsjonene arbeidsflaten holdes innenfor. Gradienten og objektet kan
+ * være langt mer avlange (0,01–100), men da ville et tett rutenett hatt under
+ * en piksel mellom punktene; arbeidsflaten strekkes i stedet, og fyllet slik
+ * det blir, vises for seg (`MeshResultPreview`).
+ */
+const EDIT_ASPECT = { min: 1 / 3, max: 3 }
 
 const VIEW_LABELS: Record<keyof MeshOverlayView, string> = { grid: 'Linjer', nodes: 'Punkter', handles: 'Håndtak' }
 const BLEND_LABELS: Record<ColorInterpolation, string> = { smooth: 'Myk', linear: 'Lineær' }
@@ -75,6 +85,10 @@ export function MeshEditor({
   const limits = meshGridLimits(shown)
   const visible = visibleSurfaceRegion(shown.aspectRatio, objectAspect)
   const cropped = visible.width < 1 || visible.height < 1
+  const surfaceAspect = shown.aspectRatio ?? objectAspect
+  const editAspect = Math.min(EDIT_ASPECT.max, Math.max(EDIT_ASPECT.min, surfaceAspect))
+  const stretched = editAspect !== surfaceAspect
+  const frame = meshStillFrame(shown)
 
   const resize = (nextRows: number, nextCols: number) => {
     const { fill, dropped } = resizeMesh(value, nextRows, nextCols)
@@ -93,7 +107,7 @@ export function MeshEditor({
         <MeshSurface
           shown={shown}
           value={value}
-          objectAspect={objectAspect}
+          aspect={editAspect}
           maxHeight={SURFACE_MAX_HEIGHT}
           visible={visible}
           view={view}
@@ -117,6 +131,14 @@ export function MeshEditor({
             </button>
           ))}
         </div>
+        {stretched && (
+          <>
+            <p className="hint" data-testid="mesh-stretch-note">
+              Proporsjonene er så avlange at arbeidsflaten er strukket, så punktene kan flyttes. Fyllet blir slik:
+            </p>
+            <MeshResultPreview frame={frame} objectAspect={objectAspect} visible={visible} maxHeight={RESULT_MAX_HEIGHT} />
+          </>
+        )}
         {cropped && (
           <p className="hint" data-testid="mesh-crop-note">
             Gradienten har egne proporsjoner: bare det stiplede feltet blir synlig i fyllet, resten beskjæres.

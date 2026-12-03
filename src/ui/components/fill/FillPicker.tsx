@@ -142,6 +142,10 @@ function FillModes({
     setOrigin(originOf(entry.id, entry.gradient, own))
     // Det som alt gjelder, velges ikke på nytt: ingen endring, intet angresteg.
     if (own === null || !sameFill(own, entry.gradient)) onSelect(entry.gradient)
+    // Men valget er gjort: et importert navn gjelder ikke lenger, heller ikke
+    // når gradienten har nøyaktig samme definisjon. Et annet fyll sier fra om
+    // seg selv (`observed`), så angre kan legge det importerte tilbake.
+    else setImported(null)
   }
 
   /** Et nytt fyll som ikke kommer fra biblioteket, åpnet i editoren; `name` er en importert definisjons. */

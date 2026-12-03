@@ -278,6 +278,21 @@ describe('en importert mesh-gradient', () => {
     expect(vi.mocked(downloadBlob).mock.calls[0][1]).toMatch(/^nordlys-over-fjellet/)
   })
 
+  it('et valg fra biblioteket avslutter navnet, også når gradienten der er nøyaktig lik', () => {
+    enableMeshFillsTrial()
+    render([mine, entry('lik', 'Lik', imported)])
+    importDefinition('Nordlys')
+    expect(suggestion()).toBe('Nordlys')
+    click(byTestId('gradient-dialog-done'))
+    const before = current()
+
+    click(document.querySelector('[data-gradient-id="lik"]'))
+    // Samme definisjon: ingen endring i dokumentet, og dermed intet angresteg.
+    expect(current()).toBe(before)
+    click(byTestId('fill-gradient-edit'))
+    expect(suggestion()).toBe('')
+  })
+
   it('navnet følger ikke med til et annet fyll, men kommer tilbake med angre', () => {
     enableMeshFillsTrial()
     render()

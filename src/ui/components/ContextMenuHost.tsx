@@ -384,7 +384,6 @@ function Swatches({ entry }: { entry: MenuSwatches }) {
                 <Icon name="check" size={13} />
               </DropdownMenu.ItemIndicator>
               <AnimatedMark fill={gradient.gradient} />
-              <AnimatedMark fill={gradient.gradient} />
             </DropdownMenu.RadioItem>
           ))}
         </div>

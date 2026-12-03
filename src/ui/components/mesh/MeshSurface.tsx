@@ -1,7 +1,10 @@
 /**
- * Lerretet i mesh-editoren (§ 14.2, etappe 2): gradientflaten i sine egne
- * proporsjoner, tegnet live med appens ene WebGL-kontekst (`paintMeshFrame`),
- * og rutenettet med punktene og håndtakene oppå (`MeshOverlay`).
+ * Lerretet i mesh-editoren (§ 14.2, etappe 2): gradientflaten, tegnet live
+ * med appens ene WebGL-kontekst (`usePaintedFrame`), og rutenettet med
+ * punktene og håndtakene oppå (`MeshOverlay`). Flaten har proporsjonene
+ * eieren gir (`aspect`): gradientens egne, eller – ved svært avlange
+ * proporsjoner – en strukket arbeidsflate som fortsatt kan redigeres, siden
+ * posisjonene er brøker av flaten.
  *
  * Har gradienten egne proporsjoner, beskjæres den på objektet (`cover`).
  * Hele flaten kan fortsatt redigeres, men det som faller utenfor, dempes, og
@@ -14,25 +17,22 @@
  * piltastene (Shift: ti ganger så langt, Alt: en tidel).
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent } from 'react'
 import { oklchToHex } from '../../../domain/mesh'
 import { meshStillFrame, type MeshFill } from '../../../domain/meshFill'
 import { MESH_NUDGE, moveMeshNode, nudgeMeshNode, setMeshHandleEnd } from '../../../domain/meshEdit'
 import { GRIP_MARGIN } from '../../mesh/handleGrip'
 import { MeshOverlay, type MeshOverlayView } from '../../mesh/MeshOverlay'
-import { paintMeshFrame } from '../../mesh/rasterBackend'
 import { arrowStep, type BeginDrag } from '../gradient/useGradientDrag'
-
-/** Øvre grense for lerretets piksler: rikelig for en dialog, også med høy pikseltetthet. */
-const MAX_CANVAS_PIXELS = 2400 * 1600
+import { useAvailableWidth, usePaintedFrame } from './meshCanvas'
 
 export interface MeshSurfaceProps {
   /** Det som vises: utkastet under et drag, ellers fyllet. */
   shown: MeshFill
   /** Det endringene regnes fra (fyllet slik eieren sist ga det). */
   value: MeshFill
-  /** Bredde/høyde for det som fylles: flaten har de proporsjonene når fyllet følger objektet. */
-  objectAspect: number
+  /** Bredde/høyde for flaten slik den vises. */
+  aspect: number
   /** Høyeste høyde flaten får, i CSS-piksler. */
   maxHeight: number
   /** Utsnittet av flaten som synes på objektet, i brøker av flaten (`visibleSurfaceRegion`). */
@@ -48,7 +48,7 @@ export interface MeshSurfaceProps {
 export function MeshSurface({
   shown,
   value,
-  objectAspect,
+  aspect,
   maxHeight,
   visible,
   view,
@@ -60,34 +60,11 @@ export function MeshSurface({
 }: MeshSurfaceProps) {
   const areaRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [available, setAvailable] = useState(0)
-
-  useLayoutEffect(() => {
-    const area = areaRef.current
-    if (!area) return
-    const measure = () => setAvailable(Math.max(0, Math.floor(area.clientWidth - 2 * GRIP_MARGIN)))
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(area)
-    return () => observer.disconnect()
-  }, [])
-
-  const aspect = shown.aspectRatio ?? objectAspect
+  const available = useAvailableWidth(areaRef, GRIP_MARGIN)
   const width = Math.max(0, Math.floor(Math.min(available, maxHeight * aspect)))
   const height = Math.max(0, Math.floor(width / aspect))
   const frame = meshStillFrame(shown)
-
-  // Hver endring – også hvert trinn i et drag – tegnes med en gang.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas || width === 0 || height === 0) return
-    const density = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1
-    const scale = Math.min(density, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)))
-    canvas.width = Math.round(width * scale)
-    canvas.height = Math.round(height * scale)
-    paintMeshFrame(canvas, frame)
-  }, [frame, width, height])
+  usePaintedFrame(canvasRef, frame, width, height)
 
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (selected === null) return

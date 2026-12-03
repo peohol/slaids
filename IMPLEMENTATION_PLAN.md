@@ -3225,6 +3225,12 @@ Slik er den bygd:
 - **Egne proporsjoner:** hele gradientflaten kan redigeres, men det som
   beskjæres bort på objektet (`cover`, `visibleSurfaceRegion`), dempes, og en
   stiplet ramme viser utsnittet som faktisk blir fyllet.
+- **Svært avlange proporsjoner** (gradienten tillater 0,01–100): arbeidsflaten
+  holdes innenfor 1:3 og 3:1, så punkter og håndtak i et tett rutenett
+  fortsatt ligger fra hverandre og kan flyttes, også på en telefon. Posisjonene
+  er brøker av flaten, så redigeringen gjelder like fullt; fyllet slik det
+  faktisk blir, med objektets proporsjoner og utsnitt, vises da for seg under
+  flaten.
 - **Farger utenfor sRGB** merkes med fargestyrken skjermen kan vise, og
   «Bruk den» lagrer den – rundet ned, så avrundingen ved lagring aldri
   skyver den ut igjen. Fargeprøver, spor og punkter males med motorens

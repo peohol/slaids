@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { backToLibrary, toast } from './helpers'
+import { addContentToZone, backToLibrary, stage, toast, zoneRects } from './helpers'
 import { createMesh, defaultAnimation } from '../src/domain/mesh/model'
 import { meshFillJson, normalizeMeshFill } from '../src/domain/meshFill'
 
@@ -53,6 +53,8 @@ async function at(target: Locator): Promise<{ x: number; y: number }> {
   const [x, y] = await Promise.all([target.getAttribute('data-x'), target.getAttribute('data-y')])
   return { x: Number(x), y: Number(y) }
 }
+
+const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** Midten av et punkt eller håndtak på skjermen. */
 async function centreOf(target: Locator): Promise<{ x: number; y: number }> {
@@ -350,7 +352,7 @@ test.describe('mesh-editoren', () => {
     )
   })
 
-  test('en animert definisjon velges med tastaturet, lagres og er merket i «Mine» også etter omlasting', { tag: '@pr' }, async ({ page }) => {
+  test('en animert definisjon velges med tastaturet, lagres og er merket i «Mine» også etter omlasting, og i kontekstmenyen', { tag: '@pr' }, async ({ page }) => {
     const animated = normalizeMeshFill({
       type: 'mesh',
       mesh: createMesh(3, 3, (row, col) => ({ l: 0.4 + 0.15 * row, c: 0.12, h: 40 + 60 * col })),
@@ -394,6 +396,19 @@ test.describe('mesh-editoren', () => {
     const again = await pickerInNewDeck(page)
     await expect(mine(again).getByRole('button', { name: 'Levende (animert)' })).toBeVisible()
     await expect(mine(again).getByTestId('gradient-animated-mark')).toHaveCount(1)
+
+    // Kontekstmenyen for en korttittel: den animerte gradienten har ett merke.
+    await page.keyboard.press('Escape')
+    await page.getByTestId('theme-done').click()
+    const [zone] = await zoneRects(page)
+    await addContentToZone(page, zone.id, 'titled-card')
+    await stage(page).locator('.card-header').click({ button: 'right' })
+    await page.getByTestId('menu-card-color').click()
+    const menu = page.getByTestId('menu-card-color-content')
+    const levende = menu.getByRole('menuitemradio', { name: 'Levende (animert)' })
+    await expect(levende).toBeVisible()
+    await expect(levende.getByTestId('gradient-animated-mark')).toHaveCount(1)
+    await expect(menu.getByTestId('gradient-animated-mark')).toHaveCount(1)
   })
 
   test('forhåndsvisningen viser det som faktisk synes når gradienten har egne proporsjoner', { tag: '@pr' }, async ({ page }) => {
@@ -457,6 +472,57 @@ test.describe('mesh-editoren', () => {
 
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+    test('ytterproporsjonene gir en arbeidsflate som kan brukes, og fyllet vises for seg', { tag: '@pr' }, async ({ page }) => {
+      const dialog = await openEditor(page)
+      for (let i = 0; i < 3; i++) {
+        await page.getByTestId('mesh-rows-more').click()
+        await page.getByTestId('mesh-cols-more').click()
+      }
+      await expect(page.locator('[data-mesh-node]')).toHaveCount(36)
+
+      // Håndtaket som dras, ligger langs den lange siden av cellene, der det er plass til å forlenge det.
+      for (const { ratio, axis, drag } of [
+        { ratio: '0,01', axis: 'v+', drag: { x: 0, y: 20 } },
+        { ratio: '100', axis: 'u+', drag: { x: 20, y: 0 } },
+      ]) {
+        await page.getByTestId('gradient-aspect').selectOption('custom')
+        await page.getByTestId('gradient-aspect-ratio').fill(ratio)
+        await page.getByTestId('gradient-aspect-ratio').press('Enter')
+        await expect(page.getByTestId('mesh-stretch-note')).toBeVisible()
+        // Hver runde starter fra et rett rutenett, så flyttingen i forrige runde ikke klemmer cellene.
+        await page.getByTestId('mesh-reset-geometry').click()
+
+        // Arbeidsflaten holdes innenfor 1:3 og 3:1, så punktene ligger fra hverandre.
+        const stage = (await page.getByTestId('mesh-surface').boundingBox())!
+        const aspect = stage.width / stage.height
+        expect(aspect).toBeGreaterThan(0.3)
+        expect(aspect).toBeLessThan(3.1)
+        const [a, b, c] = await Promise.all([at(node(page, 14)), at(node(page, 15)), at(node(page, 20))])
+        expect(b.x - a.x).toBeGreaterThan(15)
+        expect(c.y - a.y).toBeGreaterThan(15)
+
+        // Fyllet slik det blir: objektets proporsjoner.
+        const result = (await page.getByTestId('mesh-result').locator('.mesh-result__object').boundingBox())!
+        expect(result.width / result.height).toBeCloseTo(16 / 9, 0)
+
+        // Et punkt og et håndtak flyttes med fingeren. Punktet flyttes bort fra
+        // retningen håndtaket forlenges i, så cellen der får mer plass.
+        const middle = node(page, 14)
+        const start = await at(middle)
+        await touchDrag(page, middle, -12, -8)
+        await expect.poll(async () => distance(await at(middle), start)).toBeGreaterThan(6)
+        await expect(page.getByTestId('mesh-node-select')).toHaveValue('14')
+        const handle = page.locator(`[data-mesh-handle="${axis}"]`)
+        const handleStart = await at(handle)
+        await touchDrag(page, handle.locator('.mesh-overlay__handle-knob'), drag.x, drag.y)
+        await expect.poll(async () => distance(await at(handle), handleStart)).toBeGreaterThan(10)
+        await expect(page.getByTestId('mesh-node-select')).toHaveValue('14')
+        await page.getByTestId('mesh-node-auto-handles').click()
+        await expectAt(handle, handleStart)
+        if (SCREENSHOTS) await dialog.screenshot({ path: `${SCREENSHOTS}/telefon-${ratio === '100' ? 'bred' : 'smal'}.png` })
+      }
+    })
 
     test('flater, punkter og panel får plass, og et punkt dras med fingeren', { tag: '@pr' }, async ({ page }) => {
       const dialog = await openEditor(page)
