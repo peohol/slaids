@@ -3772,9 +3772,15 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
   filterlag og tegner det inn som et bilde som kortenes. «Bilde-PDF» gjør det
   samme og etterligner filteret på en kopi av bakgrunnen med lagene til de
   gjennomsiktige flatene pillen står i, så lysstyrkene ganges sammen også der.
-- Kjente begrensninger: en pille med en animert mesh-gradient som aksent viser
-  stillbildet når den tegnes med lag. «Bilde-PDF» filtrerer bare bakgrunnen og
-  kortlagene bak en pille, ikke andre elementer.
+- En animert mesh-gradient i en aksentpille med lag animeres med den samme
+  animatoren som ellers (`meshAnimator.ts`): fyllet leses fra `::after`,
+  lerretet legges som første barn – over filteret, under teksten – med
+  pillens dekkevne ganget med fyllets, og stillbildet på `::after` skjules
+  mens lerretet er tegnet. Felles fase, «redusert bevegelse» og
+  pikselbudsjettet gjelder som for alle andre flater. I tekst som redigeres
+  står stillbildet, som før.
+- Kjent begrensning: «Bilde-PDF» filtrerer bare bakgrunnen og kortlagene bak
+  en pille, ikke andre elementer.
 - Agentkontrakten: `set_theme` tar `cardEffects.titlePill` og
   `cardEffects.accent`; i `accent` går `null` tilbake til tittelpillenes
   verdi. Verktøylisten i ChatGPT (Slaids Dev) må oppdateres etter at dette er

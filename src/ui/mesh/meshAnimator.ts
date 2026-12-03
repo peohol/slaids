@@ -35,6 +35,12 @@
  * skjules stillbildet under det (`DRAWN_ATTRIBUTE`), så et fyll med innbakt
  * dekkevne ikke legges dobbelt. Et fyll i en tekstlinje, eller i tekst som
  * redigeres, viser stillbildet.
+ *
+ * En aksentpille med bakgrunnseffekt (§ 14.4) har fyllet på `::after`, over
+ * filteret på `::before` (`slide.css`). Da leses fyllet derfra
+ * (`fillPseudo`), og lerretet – første barn, altså mellom de to – får
+ * pillens dekkevne i tillegg til fyllets egen (`ACCENT_LAYER_OPACITY`). Mens
+ * det er tegnet, skjules stillbildet på `::after`. Teksten står over, som før.
  */
 
 import { clockAt, animatedFrame } from '../../domain/mesh/animation'
@@ -53,6 +59,17 @@ export const LAYER_CLASS = 'mesh-animation-layer'
 export const HOST_ATTRIBUTE = 'data-mesh-animated'
 /** Satt mens laget har et bilde: stillbildet under skjules da (`global.css`). */
 export const DRAWN_ATTRIBUTE = 'data-mesh-drawn'
+
+/** Overskriftene som tegnes som aksentpille med lag (`slide.css`): fyllet står på `::after`. */
+const ACCENT_PILL = '[data-accent-surface] .rich-doc :is(h1, .rd-heading)'
+
+/** Pillens dekkevne, som fyllaget (`::after`) har den. */
+const ACCENT_LAYER_OPACITY = 'var(--slaids-accent-opacity, 1)'
+
+/** Hvor elementets fyll tegnes: på `::after` i en aksentpille med lag, ellers på elementet selv. */
+function fillPseudo(element: Element): '::after' | undefined {
+  return element.matches(ACCENT_PILL) ? '::after' : undefined
+}
 
 const epoch = typeof performance !== 'undefined' ? performance.now() : 0
 
@@ -251,7 +268,9 @@ export class MeshAnimator {
     canvas.setAttribute('aria-hidden', 'true')
     canvas.width = 0
     canvas.height = 0
-    if (still.opacity < 1) canvas.style.opacity = String(still.opacity)
+    // I en aksentpille har fyllet pillens dekkevne i tillegg til sin egen.
+    if (fillPseudo(host)) canvas.style.opacity = `calc(${still.opacity} * ${ACCENT_LAYER_OPACITY})`
+    else if (still.opacity < 1) canvas.style.opacity = String(still.opacity)
     host.setAttribute(HOST_ATTRIBUTE, this.win.getComputedStyle(host).position === 'static' ? 'static' : '')
     host.prepend(canvas)
     // Synlig til observatøren sier noe annet; det første bildet tegnes med en gang.
@@ -388,7 +407,7 @@ function animatedHosts(scope: HTMLElement, win: Window): Map<HTMLElement, string
     for (const holder of holders) {
       for (const element of [holder, ...holder.querySelectorAll<HTMLElement>('*')]) {
         if (hosts.has(element) || element.classList.contains(LAYER_CLASS)) continue
-        const url = blobUrlIn(win.getComputedStyle(element).backgroundImage)
+        const url = blobUrlIn(win.getComputedStyle(element, fillPseudo(element)).backgroundImage)
         if (url && animatedMeshStill(url)) hosts.set(element, url)
       }
     }
@@ -413,7 +432,7 @@ function canHost(host: HTMLElement, win: Window): boolean {
 
 /** Om flatens bakgrunn dekker den med bildets egne proporsjoner (`cover`), slik `fillCss` legger det på. */
 function coversHost(host: HTMLElement, win: Window): boolean {
-  return win.getComputedStyle(host).backgroundSize.includes('cover')
+  return win.getComputedStyle(host, fillPseudo(host)).backgroundSize.includes('cover')
 }
 
 function setCover(layer: Layer, cover: boolean): void {

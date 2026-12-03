@@ -16,13 +16,15 @@ import { expect, test, type Locator, type Page } from './fixtures'
 import { backToLibrary, caretInto, stage, waitForSaved, watchForErrors } from './helpers'
 import { openImportedDeck } from './deckArchive'
 import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
+import { expectMoving } from './meshMotion'
 import { decodePng, type Bitmap } from '../src/render/png'
-import { setSectionBackgroundColor } from '../src/domain/commands'
+import { setSectionAccentColor, setSectionBackgroundColor } from '../src/domain/commands'
+import { animateMesh, startingMesh } from '../src/domain/meshEdit'
 import { createUntitledCard } from '../src/domain/content'
 import { createLeaf, createSplit } from '../src/domain/layout'
 import { createPresentation } from '../src/domain/presentation'
 import { titleDoc } from '../src/domain/richdoc'
-import { NEUTRAL_THEME_SURFACE_EFFECTS, withSurfaceOverrides } from '../src/domain/surfaceEffect'
+import { NEUTRAL_THEME_SURFACE_EFFECTS, withSurfaceOverrides, type ThemeSurfaceEffects } from '../src/domain/surfaceEffect'
 import type { Presentation, RichDoc, UntitledCardContent } from '../src/domain/types'
 
 const BACKGROUND = [0x44, 0x55, 0x66] as const
@@ -190,4 +192,85 @@ test.describe('bakgrunnseffekter på pillene', () => {
     const [, content] = pdfImages(await downloadPdf(page, 'pilleeffekter.pdf'))
     expectPillColors(content, points, 8, 'Bilde-PDF')
   })
+
+  test('en animert mesh-gradient beveger seg i aksentpillene med effekt, arvet og valgt', { tag: '@pr' }, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await openImportedDeck(page, animatedPillDeck(), 'animert.slaids')
+    await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
+    await expect(stage(page).locator('.zone-content--card .rd-heading, .zone-content--card h1')).toHaveCount(2)
+    await page.getByTestId('present').click()
+    const shown = page.getByTestId('present-view')
+    await expect(shown.locator('.slide').first()).toHaveAttribute('data-accent-surface', 'filter')
+    const headings = shown.locator('.zone-content--card :is(h1, .rd-heading)')
+    await expect(headings).toHaveCount(2)
+    for (const heading of await headings.all()) {
+      const layer = heading.locator(':scope > .mesh-animation-layer')
+      await expect(layer).toHaveCount(1)
+      await expect(heading).toHaveAttribute('data-mesh-drawn', '')
+      const drawn = await heading.evaluate((node) => {
+        const canvas = node.querySelector<HTMLElement>(':scope > .mesh-animation-layer')!
+        const rect = node.getBoundingClientRect()
+        return {
+          // Fyllets dekkevne er pillens, og stillbildet på fyllaget er skjult under lerretet.
+          opacity: getComputedStyle(canvas).opacity,
+          still: getComputedStyle(node, '::after').backgroundImage,
+          filter: getComputedStyle(node, '::before').backdropFilter,
+          // Teksten står over laget.
+          onTop: node.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
+        }
+      })
+      expect(drawn).toMatchObject({ opacity: String(ANIMATED_PILL.opacity), still: 'none', onTop: true })
+      expect(drawn.filter).toContain('brightness(1.5)')
+      await expectMoving(page, heading)
+    }
+
+    // Med «redusert bevegelse» står stillbildet på fyllaget, med pillens dekkevne.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(shown.locator('.zone-content--card .mesh-animation-layer')).toHaveCount(0)
+    const still = await headings.first().evaluate((node) => {
+      const after = getComputedStyle(node, '::after')
+      return { image: after.backgroundImage.slice(0, 10), opacity: after.opacity }
+    })
+    expect(still).toEqual({ image: 'url("blob:', opacity: String(ANIMATED_PILL.opacity) })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(shown.locator('.zone-content--card .mesh-animation-layer')).toHaveCount(2)
+  })
 })
+
+/** Aksentpillene: halvt gjennomsiktige og lysere, arvet fra tittelpillene. */
+const ANIMATED_PILL = { opacity: 0.5, blur: 0, brightness: 1.5 }
+
+/**
+ * En animert mesh-gradient som inndelingens aksent, arvet av den første
+ * overskriften, og en annen animert gradient valgt på den andre – i et
+ * gjennomsiktig kort, med aksentpiller med effekt.
+ */
+function animatedPillDeck(): Presentation {
+  const base = createPresentation({ title: 'Animerte piller' })
+  const slide = base.slides[1]
+  if (slide.kind !== 'content') throw new Error('Forventet en innholdsslide')
+  const own = animateMesh(startingMesh('#aa5533'), 2).fill
+  const doc: RichDoc = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Arvet' }] },
+      { type: 'heading', attrs: { level: 1, color: own }, content: [{ type: 'text', text: 'Valgt' }] },
+    ],
+  }
+  const effects: ThemeSurfaceEffects = {
+    ...NEUTRAL_THEME_SURFACE_EFFECTS,
+    card: { opacity: 0.3, blur: 0, brightness: 1 },
+    titlePill: ANIMATED_PILL,
+    accent: {},
+  }
+  const deck: Presentation = {
+    ...base,
+    theme: { ...base.theme, cardEffects: effects },
+    slides: [base.slides[0], { ...slide, root: createLeaf(withDoc(createUntitledCard('#ffffff'), doc)) }],
+  }
+  const accented = setSectionAccentColor(deck, deck.slides[0].id, animateMesh(startingMesh('#3355aa'), 1).fill)
+  if (!accented.ok) throw new Error(accented.error.message)
+  const colored = setSectionBackgroundColor(accented.value, deck.slides[0].id, hex(BACKGROUND))
+  if (!colored.ok) throw new Error(colored.error.message)
+  return colored.value
+}
