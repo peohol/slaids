@@ -43,7 +43,9 @@ test.describe('utseende', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto('/')
     await chooseInLibrary(page, 'light')
-    expect(await isLight(body(page))).toBe(true)
+    // Et menyvalg kjøres først når menyen har lukket seg (`afterClose`), så
+    // fargen leses til den har kommet – som i testen for «Verktøy» under.
+    await expect.poll(() => isLight(body(page))).toBe(true)
 
     await page.reload()
     await expect(page.getByTestId('new-presentation')).toBeVisible()
@@ -55,7 +57,7 @@ test.describe('utseende', () => {
     await page.keyboard.press('Escape')
 
     await chooseInLibrary(page, 'system')
-    expect(await isLight(body(page))).toBe(false)
+    await expect.poll(() => isLight(body(page))).toBe(false)
   })
 
   test('«Verktøy» i editoren har det samme valget, og det gjelder i biblioteket også', async ({ page }) => {
