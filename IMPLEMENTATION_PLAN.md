@@ -2584,6 +2584,36 @@ Tekst på bakgrunn velges mellom svart og hvitt ut fra bakgrunnens lyshet (HSL-l
 
 Tekstskygge kan brukes dekorativt på mørke bakgrunner, men skal ikke være forutsetningen for lesbarhet.
 
+### Tekst med kontur
+
+Reglene over avgjør svart eller hvit tekst så lenge en av dem når
+`MIN_TEXT_CONTRAST` mot hele flaten bak teksten – det gjør de alltid for en
+heldekkende farge. Når **verken svart eller hvit** når kravet (en gradient fra
+lyst til mørkt, en mesh-gradient, eller en gjennomsiktig flate over en urolig
+bakgrunn), tegnes teksten **hvit med tynn svart kontur og tekstskygge**
+(`FillContrast.outline`, felles regel i `textChoiceForLuminance`):
+
+- Konturen og skyggen er i em, altså proporsjonale med skriftstørrelsen der
+  teksten tegnes (`OUTLINE_TEXT` i `fill.ts`: strek 0,06 em, skygge
+  `0 0.04em 0.09em` i 42 % svart). Konturen tegnes bak fyllet
+  (`paint-order: stroke fill`), så bare den ytre halvdelen synes og den hvite
+  delen av bokstavene ikke blir smalere.
+- Valget er en funksjon av fyllene og effektene alene, regnet én gang med den
+  eksisterende kontrastberegningen og dens hurtiglager – aldri per
+  animasjonsbilde. Farge, kontur og skygge er derfor stabile gjennom hele
+  forløpet til en animert gradient.
+- Konturen er ikke en garanti for lesbarhet: `sufficient` er fortsatt `false`,
+  og kontrastmerket vises i redigeringsmodus som før.
+- Hver flate med egen kontrastregel – siden (slidetittel, beholdere),
+  kortet, korttittelen, innholdet i kort med tittel, inndelingspillene og
+  aksentpillene – setter sin egen tekststil (`textLook.ts`) som CSS-variabler
+  (`--slaids-text-stroke`, `--slaids-text-halo`). Den nærmeste flaten vinner,
+  så tekst i en pille eller et kort aldri arver kontur eller skygge fra
+  flaten rundt. Bildetekster beholder sin egen regel (§ 13.5), og
+  fremdriftsindikatoren sin.
+- Piller (inndelingspiller og aksentpiller) har aldri hatt den dekorative
+  skyggen på hvit tekst; de får bare konturens skygge når konturen brukes.
+
 Standardfargen for de pilleformede overskriftene i innholdet er ikke en konstant
 i paletten, men **seksjonens aksentfarge** – se §8.5. En overskrift uten valgt
 farge lagrer ingen farge og følger den; en overskrift som har fått en farge,
@@ -3444,9 +3474,9 @@ ny fylltype, en ny gradientdefinisjon eller en endring av sonegeometrien.
 
 ### Tema, arv og validering
 
-Temaet får fire innstillinger: kortets opasitet og bakgrunnsuskarphet,
-korttittelens opasitet og bakgrunnsuskarphet. Standardverdier er 1 og 0
-for begge flatetyper. Hver relevant innholdstype kan overstyre hver
+Temaet får seks innstillinger: kortets opasitet, bakgrunnsuskarphet og
+bakgrunnslysstyrke, og korttittelens tre tilsvarende. Standardverdier er 1,
+0 og 1 for begge flatetyper (lysstyrken: se § 14.4). Hver relevant innholdstype kan overstyre hver
 aktuell egenskap separat; utelatt/standard betyr arv fra temaet, mens
 eksplisitt 0 er en verdi. Velg én kanonisk lagret form for arv. Arv er
 ikke en kopi av temaets verdi: å endre temaet endrer alle flater uten
@@ -3534,8 +3564,9 @@ Ingen kontrastberegning per animasjonsbilde.
 
 ### Editor, API og eksport
 
-Temaeditoren får to glidebrytere for hver av «Kortbakgrunn» og
-«Korttittelbakgrunn»: «Opasitet» i prosent og «Bakgrunnsuskarphet» i px.
+Temaeditoren får tre glidebrytere for hver av «Kortbakgrunn» og
+«Korttittelbakgrunn»: «Opasitet» i prosent, «Bakgrunnsuskarphet» i px og
+«Bakgrunnslysstyrke» i prosent (§ 14.4).
 Egenskapspanelet bruker samme kontroller for aktuelle flater med
 «Standard» (arv) per egenskap. Hold fargevalget uendret; brødtekstflaten
 i kort med tittel får effekter selv om den ikke har et fargevalg.
@@ -3608,6 +3639,42 @@ Ferdigkriteriet er uavhengige, forutsigbare effekter på alle aktuelle
 kortflater, uten avhengighet av sonetredybde, stabil lesbarhet og
 akseptabel ytelse med animert bakgrunn. Nøyaktig PDF-blur er ikke et
 ferdigkriterium.
+
+---
+
+## 14.4\. Bakgrunnslysstyrke
+
+Status 3.12.2026: bygget sammen med tekst med kontur (§ 14), skjemaversjon 26.
+
+Bakgrunnseffektene i § 14.3 har en tredje egenskap: **bakgrunnslysstyrke**
+(`brightness`), lagret som faktor 0–3 (0–300 %) der 1 er nøytral, og
+redigert i hele prosent. Den har samme form for tema, arv, overstyring per
+egenskap, validering (`SURFACE_RANGES`, én felles representasjon) og
+agentkontrakt som opasitet og uskarphet.
+
+- Lysstyrken er **multiplikativ**: fargekanalene i det som synes bak flaten
+  ganges med faktoren (CSS `backdrop-filter: brightness()`) og klippes ved
+  full styrke. Den skal ikke erstattes av innblanding av svart eller hvitt;
+  poenget er blant annet at en fargerik mesh-gradient kan gløde gjennom en
+  gjennomsiktig flate.
+- Lagene komponeres nedenfra: underliggende bakgrunn, uskarphet, lysstyrke,
+  flatens fyll med sin opasitet, tekst og innhold. Ett filterlag har begge
+  filtrene i den rekkefølgen (`backdropFilterCss`: `blur(…) brightness(…)`).
+- Lysstyrken virker også når uskarpheten er 0 og når fyllets opasitet er 0.
+  Ved opasitet 1 tegnes ingen filtre (de synes ikke), men innstillingene
+  beholdes. Over en ensfarget, heldekkende bakgrunn droppes bare
+  uskarpheten; lysstyrken tegnes. Filmstripens miniatyrer tegner lysstyrken,
+  men ikke uskarpheten.
+- Ingen effekt endrer opasiteten, lysstyrken eller skarpheten til tekst og
+  innhold, eller geometri, plassbehov og klikkmål.
+- Kontrasten (`surfaceStackContrast`) bygger på samme komposisjon som
+  rendringen: bakgrunnens farger, blandinger for uskarpheten, hver kanal
+  ganget med lysstyrken i sRGB og klippet, og fyllet med sin opasitet over.
+  En flate i en annen gjennomsiktig flate ser den andres ferdige bakgrunn, så
+  effektene forsterker hverandre (1,5 × 1,5 = 2,25, med klipping).
+- PDF fra serveren bevarer lysstyrken sammen med uskarpheten (filterlaget
+  tegnes inn som et lite bilde, `flattenBackdropFilters`). «Bilde-PDF» mister
+  begge filtrene; se `docs/PDF_EXPORT.md`.
 
 ---
 

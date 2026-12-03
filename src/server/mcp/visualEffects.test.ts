@@ -141,11 +141,11 @@ describe('tools/call leser og skriver de samme verdiene', () => {
 
     const themed = await callOk(deployment, 'slaids_set_theme', {
       presentationId: deck.presentationId,
-      cardEffects: { card: { opacity: 0.8, blur: 12 } },
+      cardEffects: { card: { opacity: 0.8, blur: 12, brightness: 1.8 } },
     })
     expect((themed.theme as { cardEffects: unknown }).cardEffects).toEqual({
-      card: { opacity: 0.8, blur: 12 },
-      cardTitle: { opacity: 1, blur: 0 },
+      card: { opacity: 0.8, blur: 12, brightness: 1.8 },
+      cardTitle: { opacity: 1, blur: 0, brightness: 1 },
     })
 
     await callOk(deployment, 'slaids_set_zone_card', {
@@ -153,7 +153,7 @@ describe('tools/call leser og skriver de samme verdiene', () => {
       kind: 'titled-card',
       title: [{ text: 'Funn' }],
       color: { type: 'radial', stops: [{ color: '#1d3557' }, { color: '#264b73' }] },
-      surfaceEffects: { cardTitle: { opacity: 0.6, blur: 6 } },
+      surfaceEffects: { cardTitle: { opacity: 0.6, blur: 6, brightness: 0.5 } },
     })
     const zoneView = async () => {
       const slide = await callOk(deployment, 'slaids_inspect_slide', { presentationId: deck.presentationId, slideId: deck.slideId })
@@ -161,15 +161,15 @@ describe('tools/call leser og skriver de samme verdiene', () => {
         (entry) => entry.nodeId === deck.rootNodeId,
       )!
     }
-    expect((await zoneView()).surfaceEffects).toEqual({ cardTitle: { opacity: 0.6, blur: 6 } })
+    expect((await zoneView()).surfaceEffects).toEqual({ cardTitle: { opacity: 0.6, blur: 6, brightness: 0.5 } })
     expect((await zoneView()).color).toMatchObject({ type: 'radial' })
 
     // Utelatt beholdes, null går tilbake til temaet.
-    await callOk(deployment, 'slaids_set_zone_card', { ...zone, kind: 'titled-card', surfaceEffects: { cardTitle: { blur: null } } })
+    await callOk(deployment, 'slaids_set_zone_card', { ...zone, kind: 'titled-card', surfaceEffects: { cardTitle: { blur: null, brightness: null } } })
     expect((await zoneView()).surfaceEffects).toEqual({ cardTitle: { opacity: 0.6 } })
 
     const read = await callOk(deployment, 'slaids_get_presentation', { presentationId: deck.presentationId })
-    expect((read.theme as { cardEffects: { card: unknown } }).cardEffects.card).toEqual({ opacity: 0.8, blur: 12 })
+    expect((read.theme as { cardEffects: { card: unknown } }).cardEffects.card).toEqual({ opacity: 0.8, blur: 12, brightness: 1.8 })
 
     // Utenfor grensene er ikke et gyldig kall: en protokollfeil med stien til feltet.
     const refused = await callProtocolError(deployment, 'slaids_set_theme', {

@@ -23,7 +23,7 @@ const CARD = { width: 200, height: 100 }
 /** To gjennomsiktige kortflater med uskarphet over en stripete bakgrunn, slik `surfaceLayers.tsx` tegner dem. */
 function body(cards = 2): string {
   const card = `<div class="surface--layered" style="position:relative;width:${CARD.width}px;height:${CARD.height}px;margin:20px">
-    <span class="surface-layer surface-layer--blur" style="position:absolute;inset:0;backdrop-filter:blur(8px)"></span>
+    <span class="surface-layer surface-layer--filter" style="position:absolute;inset:0;backdrop-filter:blur(8px)"></span>
     <span class="surface-layer surface-layer--fill" style="position:absolute;inset:0;background:#ffffff;opacity:0.4"></span>
     <p style="position:relative;margin:0">Tekst</p>
   </div>`
@@ -33,7 +33,7 @@ function body(cards = 2): string {
 async function state(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.surface--layered')].map((card) => {
-      const blur = getComputedStyle(card.querySelector('.surface-layer--blur')!)
+      const blur = getComputedStyle(card.querySelector('.surface-layer--filter')!)
       const fill = getComputedStyle(card.querySelector('.surface-layer--fill')!)
       return {
         filter: blur.backdropFilter,

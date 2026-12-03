@@ -49,13 +49,15 @@ import {
   setZoneContent,
   unknownAssetIds,
 } from '../../domain/commands'
-import { SURFACE_BLUR_RANGE, SURFACE_KINDS, SURFACE_OPACITY_RANGE, type SurfaceEffectPatch } from '../../domain/surfaceEffect'
+import { SURFACE_KINDS, type SurfaceEffectPatch } from '../../domain/surfaceEffect'
 import {
   CARD_SURFACE_HINT,
   CARD_TITLE_SURFACE_HINT,
   SURFACE_BLUR_HINT,
+  SURFACE_BRIGHTNESS_HINT,
   SURFACE_EFFECTS_HINT,
   SURFACE_OPACITY_HINT,
+  surfacePropertyNumber,
 } from './theme'
 import {
   bodyOf,
@@ -270,20 +272,12 @@ export const setZoneText = defineOperation({
  * utelatt beholder. Domenets grenser, så et tall utenfor avvises før kallet.
  */
 const zoneSurfaceEffectSchema = z.strictObject({
-  opacity: z
-    .number()
-    .min(SURFACE_OPACITY_RANGE.min)
-    .max(SURFACE_OPACITY_RANGE.max)
+  opacity: surfacePropertyNumber('opacity').nullable().optional().describe(`${SURFACE_OPACITY_HINT} null går tilbake til temaets.`),
+  blur: surfacePropertyNumber('blur').nullable().optional().describe(`${SURFACE_BLUR_HINT} null går tilbake til temaets.`),
+  brightness: surfacePropertyNumber('brightness')
     .nullable()
     .optional()
-    .describe(`${SURFACE_OPACITY_HINT} null går tilbake til temaets.`),
-  blur: z
-    .number()
-    .min(SURFACE_BLUR_RANGE.min)
-    .max(SURFACE_BLUR_RANGE.max)
-    .nullable()
-    .optional()
-    .describe(`${SURFACE_BLUR_HINT} null går tilbake til temaets.`),
+    .describe(`${SURFACE_BRIGHTNESS_HINT} null går tilbake til temaets.`),
 })
 
 export const setZoneCard = defineOperation({

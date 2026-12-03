@@ -491,8 +491,9 @@ kort. En animert mesh-gradient beveger seg i presentasjonsmodus; bruk den
 sjelden, særlig bak tekst, og da på en side med lite tekst, med små fargeavvik
 og rolig hastighet. Eksport og miniatyrer viser stillbildet.
 
-Kortene kan i tillegg gjøres gjennomsiktige og få bakgrunnen uskarp bak seg
-(§ 14.3). Kortbakgrunnen og korttittelen stilles hver for seg, felles i temaet
+Kortene kan i tillegg gjøres gjennomsiktige og få bakgrunnen uskarp og lysere
+eller mørkere bak seg (§ 14.3: `opacity`, `blur` og `brightness`, der 1 er
+nøytral lysstyrke). Kortbakgrunnen og korttittelen stilles hver for seg, felles i temaet
 (`cardEffects` i `set_theme`) og ved behov per kort (`surfaceEffects` i
 `set_zone_card`, der `null` går tilbake til temaet). Standard er heldekkende kort
 uten effekt, og det passer de fleste dekk. Effektene er et virkemiddel som henger
@@ -502,7 +503,9 @@ blir urolig, mens uskarphet over en ensfarget bakgrunn ikke gjør noe. Lav
 dekkevne over en urolig eller animert bakgrunn går ut over lesbarheten.
 `validate_slide` og `validate_presentation` rapporterer slike flater i
 `contrast`, det samme som kontrastmerket i editoren. Et slikt funn rettes med
-høyere dekkevne eller en roligere bakgrunn; mer uskarphet løser det ikke. Bruk samme effekt i hele
+høyere dekkevne eller en roligere bakgrunn; mer uskarphet løser det ikke. Når
+verken svart eller hvit tekst når kravet, tegnes teksten hvit med tynn svart
+kontur og skygge – en nødløsning, ikke en garanti for lesbarhet. Bruk samme effekt i hele
 dekket eller en inndeling, og kontroller med en rendret forhåndsvisning.
 
 ## 9. Kilder går gjennom referansesystemet

@@ -20,7 +20,8 @@ import {
 } from '../../domain/geometry'
 import { collectContent, findLeaf, replaceNode } from '../../domain/layout'
 import { normalizedSlide } from '../../domain/presentation'
-import { fillTextColor, fillTextShadow } from '../../domain/fill'
+import { fillTextLook } from '../../domain/fill'
+import { textLookStyle } from '../slide/textLook'
 import {
   rearrangeZones,
   setSlideTitle,
@@ -720,7 +721,6 @@ export function EditorStage({
     }
   }, [cancelDrag, fitContext, preview, renderedScale, runStructural, slide.id])
 
-  const titleColor = fillTextColor(colors.background)
 
   return (
     <StageSurface
@@ -795,10 +795,9 @@ export function EditorStage({
                 fontSize={tokens.titleFontSize}
                 style={{
                   ...absoluteStyle(rect),
-                  color: titleColor,
+                  ...textLookStyle(fillTextLook(colors.background)),
                   fontFamily: theme.headingFontFamily,
                   lineHeight: TITLE_LINE_HEIGHT,
-                  textShadow: fillTextShadow(colors.background),
                 }}
                 data-fit-scroll=""
                 data-fit-axis="x"

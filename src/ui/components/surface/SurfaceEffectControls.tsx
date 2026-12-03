@@ -1,7 +1,7 @@
 /**
- * Gjennomsiktighet og bakgrunnsuskarphet for én type kortflate (§ 14.3):
- * «Opasitet» i prosent og «Bakgrunnsuskarphet» i px, hver med en glidebryter
- * og et tallfelt. Felles for temaeditoren og egenskapspanelet.
+ * Bakgrunnseffektene for én type flate (§ 14.3): «Opasitet» i prosent,
+ * «Bakgrunnsuskarphet» i px og «Bakgrunnslysstyrke» i prosent (100 % er
+ * nøytral), hver med en glidebryter og et tallfelt. Felles for temaeditoren og egenskapspanelet.
  *
  * Et drag vises straks på sliden, tegnet av den samme rendreren, og blir ett
  * angresteg når det slippes; Escape legger det tilbake
@@ -17,6 +17,7 @@
 import { useId } from 'react'
 import {
   SURFACE_BLUR_RANGE,
+  SURFACE_BRIGHTNESS_RANGE,
   SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
   type SurfaceEffect,
@@ -55,6 +56,13 @@ const PROPERTY_VIEW: Record<
     max: SURFACE_BLUR_RANGE.max,
     shown: (value) => Math.round(value),
     stored: (shown) => shown,
+  },
+  brightness: {
+    label: 'Bakgrunnslysstyrke',
+    unit: '%',
+    max: SURFACE_BRIGHTNESS_RANGE.max * 100,
+    shown: (value) => Math.round(value * 100),
+    stored: (shown) => shown / 100,
   },
 }
 

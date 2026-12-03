@@ -55,7 +55,7 @@ function render(
   return host
 }
 
-const EFFECTS: CardSurfaceEffects = { card: { opacity: 0.5, blur: 12 }, cardTitle: { opacity: 0.25, blur: 0 } }
+const EFFECTS: CardSurfaceEffects = { card: { opacity: 0.5, blur: 12, brightness: 1 }, cardTitle: { opacity: 0.25, blur: 0, brightness: 1 } }
 
 const layersOf = (element: Element | null) =>
   [...(element?.querySelectorAll(':scope > .surface-layer') ?? [])].map((layer) => layer.className)
@@ -75,7 +75,7 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
     const card = render(createUntitledCard('#123456'), EFFECTS).querySelector<HTMLElement>('.zone-content--card')!
     expect(card.classList).toContain('surface--layered')
     expect(card.getAttribute('style')).toContain('background:transparent')
-    expect(layersOf(card)).toEqual(['surface-layer surface-layer--blur', 'surface-layer surface-layer--fill'])
+    expect(layersOf(card)).toEqual(['surface-layer surface-layer--filter', 'surface-layer surface-layer--fill'])
     const fill = card.querySelector<HTMLElement>('.surface-layer--fill')!
     expect(fill.style.opacity).toBe('0.5')
     expect(fill.style.background).toContain('rgb(18, 52, 86)')
@@ -91,7 +91,7 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
       const body = host.querySelector('.card-body')
       // Tittelen har ingen uskarphet: bare fyllaget.
       expect(layersOf(header).map((c) => c.split(' ').pop()), style).toEqual(['surface-layer--fill'])
-      expect(layersOf(body).map((c) => c.split(' ').pop()), style).toEqual(['surface-layer--blur', 'surface-layer--fill'])
+      expect(layersOf(body).map((c) => c.split(' ').pop()), style).toEqual(['surface-layer--filter', 'surface-layer--fill'])
       // Ingen innpakning rundt tittel og innhold får filter eller fyll.
       expect(host.querySelector('.zone-content--titled > .surface-layer'), style).toBeNull()
     }
@@ -104,9 +104,9 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
   })
 
   it('tegner ikke et usynlig fyll eller et filter uten uskarphet', () => {
-    const invisible = render(createUntitledCard('#ffffff'), { ...EFFECTS, card: { opacity: 0, blur: 20 } })
-    expect(layersOf(invisible.querySelector('.zone-content--card'))).toEqual(['surface-layer surface-layer--blur'])
-    const sharp = render(createUntitledCard('#ffffff'), { ...EFFECTS, card: { opacity: 0.3, blur: 0 } })
+    const invisible = render(createUntitledCard('#ffffff'), { ...EFFECTS, card: { opacity: 0, blur: 20, brightness: 1 } })
+    expect(layersOf(invisible.querySelector('.zone-content--card'))).toEqual(['surface-layer surface-layer--filter'])
+    const sharp = render(createUntitledCard('#ffffff'), { ...EFFECTS, card: { opacity: 0.3, blur: 0, brightness: 1 } })
     expect(layersOf(sharp.querySelector('.zone-content--card'))).toEqual(['surface-layer surface-layer--fill'])
   })
 
@@ -126,11 +126,11 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
   it('lar også en heldekkende fane slutte ved et gjennomsiktig innholds overkant, med fullt fyll og uten filter', () => {
     const opaque = render(createTitledCard('Tittel'), undefined, 'tab').querySelector<HTMLElement>('.card-header')!
     for (const card of [
-      { opacity: 0, blur: 0 },
-      { opacity: 0.5, blur: 0 },
-      { opacity: 0.5, blur: 20 },
+      { opacity: 0, blur: 0, brightness: 1 },
+      { opacity: 0.5, blur: 0, brightness: 1 },
+      { opacity: 0.5, blur: 20, brightness: 1 },
     ]) {
-      const header = render(createTitledCard('Tittel'), { card, cardTitle: { opacity: 1, blur: 20 } }, 'tab').querySelector<HTMLElement>(
+      const header = render(createTitledCard('Tittel'), { card, cardTitle: { opacity: 1, blur: 20, brightness: 1 } }, 'tab').querySelector<HTMLElement>(
         '.card-header',
       )!
       expect(parseFloat(opaque.style.height) - parseFloat(header.style.height), JSON.stringify(card)).toBe(CARD_RADIUS)
@@ -143,11 +143,11 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
 
   it('lar fanen være som før når innholdet er heldekkende, og over et bilde', () => {
     const opaque = render(createTitledCard('Tittel'), undefined, 'tab').querySelector('.card-header')!.outerHTML
-    const titleOnlyOpaque = { card: { opacity: 1, blur: 30 }, cardTitle: { opacity: 1, blur: 0 } }
+    const titleOnlyOpaque = { card: { opacity: 1, blur: 30, brightness: 1 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } }
     expect(render(createTitledCard('Tittel'), titleOnlyOpaque, 'tab').querySelector('.card-header')!.outerHTML).toBe(opaque)
     const image = (effects?: CardSurfaceEffects) =>
       render(createTitledImageCard(null, 'Bilde'), effects, 'tab').querySelector('.card-header')!.outerHTML
-    expect(image({ card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 1, blur: 0 } })).toBe(image())
+    expect(image({ card: { opacity: 0.4, blur: 10, brightness: 1 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } })).toBe(image())
   })
 
   it('lar et innholds egne valg gå foran temaets, egenskap for egenskap', () => {
@@ -171,6 +171,6 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
     // Hvitt innhold er hvitt: svart tekst, som før.
     expect(textOf(NEUTRAL_CARD_SURFACE_EFFECTS)).toBe('rgb(0, 0, 0)')
     // Usynlig hvitt over en mørk bakgrunn: teksten leses mot bakgrunnen.
-    expect(textOf({ ...NEUTRAL_CARD_SURFACE_EFFECTS, card: { opacity: 0, blur: 12 } })).toBe('rgb(255, 255, 255)')
+    expect(textOf({ ...NEUTRAL_CARD_SURFACE_EFFECTS, card: { opacity: 0, blur: 12, brightness: 1 } })).toBe('rgb(255, 255, 255)')
   })
 })

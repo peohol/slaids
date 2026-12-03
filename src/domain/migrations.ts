@@ -21,7 +21,7 @@ import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
-import { NEUTRAL_SURFACE_EFFECT, SURFACE_KINDS, surfaceEffectRefusal, type CardSurfaceEffects } from './surfaceEffect'
+import { SURFACE_KINDS, surfaceEffectOrNeutral, type CardSurfaceEffects } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
 import {
   DEFAULT_FONT_SCALE,
@@ -769,20 +769,28 @@ const migrate24to25: MigrationFn = (data) => {
 }
 
 /**
- * Temaets kortflateeffekter slik de er lagret, eller nøytrale for en flate som
- * mangler eller har en ugyldig verdi – slik alle dekk før innstillingen så
- * ut. Delt av migreringen og `repairPresentation`, som for `cardLookOf`.
+ * v25 → v26: bakgrunnslysstyrke (§ 14.3) og automatisk tekstkontur (§ 14).
+ *
+ * Hver kortflate i temaet får lysstyrken 1 – nøytral, slik alle dekk fra før
+ * så ut. Kortenes egne valg endrer ikke form: en egenskap som mangler, arves.
+ * En eldre Slaids avviser et dekk lagret med lysstyrke på versjonsnummeret, i
+ * stedet for å lese det og stille miste innstillingen ved neste lagring.
+ */
+const migrate25to26: MigrationFn = (data) => {
+  const theme = (data.theme ?? {}) as Raw
+  return { ...data, schemaVersion: 26, theme: { ...theme, cardEffects: cardEffectsOf(theme) } }
+}
+
+/**
+ * Temaets kortflateeffekter slik de er lagret, med nøytral verdi for hver
+ * flate og egenskap som mangler eller er ugyldig – slik alle dekk før
+ * innstillingene så ut. Delt av migreringene og `repairPresentation`, som for
+ * `cardLookOf`.
  */
 function cardEffectsOf(theme: Raw): CardSurfaceEffects {
   const stored = (typeof theme.cardEffects === 'object' && theme.cardEffects !== null ? theme.cardEffects : {}) as Raw
   const effects = {} as CardSurfaceEffects
-  for (const surface of SURFACE_KINDS) {
-    const value = stored[surface] as { opacity: number; blur: number } | undefined
-    effects[surface] =
-      surfaceEffectRefusal(value) === null && value
-        ? { opacity: value.opacity, blur: value.blur }
-        : { ...NEUTRAL_SURFACE_EFFECT }
-  }
+  for (const surface of SURFACE_KINDS) effects[surface] = surfaceEffectOrNeutral(stored[surface])
   return effects
 }
 
@@ -827,6 +835,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   22: migrate22to23,
   23: migrate23to24,
   24: migrate24to25,
+  25: migrate25to26,
 }
 
 /**

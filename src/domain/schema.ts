@@ -40,10 +40,11 @@ import {
   surfaceOverridesRefusal,
   type CardSurfaceEffects,
   type SurfaceEffectOverrides,
+  pickCardSurfaceEffects,
 } from './surfaceEffect'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 25
+export const CURRENT_SCHEMA_VERSION = 26
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -202,7 +203,7 @@ export const videoMediaSchema = z
   })
 
 /**
- * Gjennomsiktighet og uskarphet (§ 14.3). Formen og grensene er
+ * Bakgrunnseffektene (§ 14.3). Formen og grensene er
  * `domain/surfaceEffect.ts` sine, den samme regelen kommandoene, editoren og
  * agentene følger. Ukjente felt slipper ikke gjennom.
  */
@@ -212,13 +213,7 @@ export const cardEffectsSchema = z
     const refusal = cardSurfaceEffectsRefusal(value)
     if (refusal) context.addIssue({ code: 'custom', message: refusal })
   })
-  .transform((value) => {
-    const effects = value as unknown as CardSurfaceEffects
-    return {
-      card: { opacity: effects.card.opacity, blur: effects.card.blur },
-      cardTitle: { opacity: effects.cardTitle.opacity, blur: effects.cardTitle.blur },
-    }
-  }) as unknown as z.ZodType<CardSurfaceEffects>
+  .transform((value) => pickCardSurfaceEffects(value as unknown as CardSurfaceEffects)) as unknown as z.ZodType<CardSurfaceEffects>
 
 /**
  * Et innholds egne effekter, i kanonisk form for innholdstypen: bare flatene

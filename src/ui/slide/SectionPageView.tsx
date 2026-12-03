@@ -30,7 +30,8 @@ import {
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
-import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
+import { fillCss, fillTextLook, type Fill } from '../../domain/fill'
+import { textLookStyle } from './textLook'
 import { computeSectionGeometry } from '../../domain/geometry'
 import { cardShadow, sectionGeometryForTheme, themeMetrics } from '../../domain/metrics'
 import { sectionColorsOf } from '../../domain/pages'
@@ -128,7 +129,7 @@ export function SectionFrame({
             marker={marker}
             style={{
               background: fillCss(accentColor),
-              color: fillTextColor(accentColor),
+              ...textLookStyle(fillTextLook(accentColor), { pill: true }),
               fontFamily: theme.headingFontFamily,
               // I piksler, ikke em: en linje som settes mindre (`titleFit.ts`),
               // skal ikke gjøre pillen lavere eller polstringen smalere.

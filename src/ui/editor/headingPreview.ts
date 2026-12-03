@@ -15,7 +15,8 @@
 import type { Editor } from '@tiptap/react'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { fillCss, fillTextColor, parseFill, type Fill } from '../../domain/fill'
+import { parseFill, type Fill } from '../../domain/fill'
+import { cssText, headingFillStyle } from '../slide/pillTokens'
 
 interface HeadingPreview {
   pos: number
@@ -79,6 +80,6 @@ export function setHeadingFillAt(editor: Editor, pos: number, fill: Fill | null,
 /** Vis `fill` på overskriften som begynner på `pos`, eller ta utkastet bort (`null`). */
 export function previewHeadingFill(editor: Editor, pos: number, fill: Fill | null): void {
   if (editor.isDestroyed) return
-  const preview = fill === null ? null : { pos, style: `background:${fillCss(fill)};color:${fillTextColor(fill)}` }
+  const preview = fill === null ? null : { pos, style: cssText(headingFillStyle(fill)) }
   editor.view.dispatch(editor.state.tr.setMeta(key, preview).setMeta('addToHistory', false))
 }

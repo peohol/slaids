@@ -412,9 +412,15 @@ describe('contrast', () => {
       const black = (min + 0.05) / 0.05
       const white = 1.05 / (max + 0.05)
       const choice = gradientTextChoice(g)
-      expect(choice.text).toBe(white > black ? WHITE : BLACK)
-      expect(choice.minContrast).toBeCloseTo(Math.max(black, white), 9)
-      expect(choice.sufficient).toBe(choice.minContrast >= MIN_TEXT_CONTRAST)
+      const best = Math.max(black, white)
+      if (best >= MIN_TEXT_CONTRAST) {
+        expect(choice).toMatchObject({ text: white > black ? WHITE : BLACK, sufficient: true, outline: false })
+        expect(choice.minContrast).toBeCloseTo(best, 9)
+      } else {
+        // Verken svart eller hvit holder: hvit tekst med kontur, og kontrasten er den hvite tekstens.
+        expect(choice).toMatchObject({ text: WHITE, sufficient: false, outline: true })
+        expect(choice.minContrast).toBeCloseTo(white, 9)
+      }
     }
   })
 

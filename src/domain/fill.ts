@@ -194,6 +194,8 @@ export interface FillContrast {
   minContrast: number
   /** Om den laveste kontrasten når Slaids' minstekrav. */
   sufficient: boolean
+  /** Om teksten tegnes hvit med tynn svart kontur og skygge (se `GradientTextChoice`). */
+  outline: boolean
 }
 
 /**
@@ -204,12 +206,53 @@ export function fillContrast(fill: Fill): FillContrast {
   if (isGradientFill(fill)) return cachedChoice(fill)
   const text = bestTextColor(fill)
   const minContrast = contrastRatio(fill, text)
-  return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST }
+  return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST, outline: false }
 }
 
 /** Dekorativ skygge under tekst i fargen `text` – bare hvit tekst får en. */
 export function textShadowForText(text: string): string | undefined {
   return text === WHITE ? '0 1px 2px rgba(0,0,0,0.45)' : undefined
+}
+
+/**
+ * Hvordan tekst tegnes på en flate (§ 14, «Tekst med kontur»): fargen, og om
+ * den har tynn svart kontur. Skyggen følger av de to: konturtekst har en
+ * skygge i forhold til skriftstørrelsen (`OUTLINE_TEXT`), hvit tekst ellers den
+ * vanlige dekorative skyggen, svart tekst ingen.
+ */
+export interface TextLook {
+  color: string
+  outline: boolean
+}
+
+/**
+ * Konturen og skyggen på tekst med kontur, i em – i forhold til
+ * skriftstørrelsen der de tegnes, så en stor tittel og en liten brødtekst får
+ * like tynn kontur i forhold til bokstavene. Konturen tegnes bak fyllet
+ * (`paint-order: stroke fill`), så bare den ytre halvdelen synes og den hvite
+ * delen av bokstavene er like bred som uten kontur.
+ */
+export const OUTLINE_TEXT = Object.freeze({
+  /** Hele strekets bredde; halvparten ligger utenfor bokstavene. */
+  stroke: '0.06em',
+  strokeColor: '#000',
+  shadow: '0 0.04em 0.09em rgba(0, 0, 0, 0.42)',
+})
+
+/**
+ * Skyggen under tekst med dette utseendet, eller `undefined` når den ikke har
+ * noen. Tekst på en pille har aldri hatt den dekorative skyggen, og får bare
+ * konturens skygge (`pill`).
+ */
+export function textLookShadow(look: TextLook, { pill = false }: { pill?: boolean } = {}): string | undefined {
+  if (look.outline) return OUTLINE_TEXT.shadow
+  return pill ? undefined : textShadowForText(look.color)
+}
+
+/** Hvordan tekst på fyllet tegnes. */
+export function fillTextLook(fill: Fill): TextLook {
+  const { text, outline } = fillContrast(fill)
+  return { color: text, outline }
 }
 
 /** En diskret skillelinje mellom tekst i fargen `text`. */

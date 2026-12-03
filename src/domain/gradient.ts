@@ -517,6 +517,28 @@ export interface GradientTextChoice {
   minContrast: number
   /** Om den laveste kontrasten når Slaids' minstekrav (`MIN_TEXT_CONTRAST`). */
   sufficient: boolean
+  /**
+   * Om teksten tegnes med tynn svart kontur og skygge (§ 14, «Tekst med
+   * kontur»): når verken svart eller hvit når kravet, er teksten hvit med
+   * kontur. Konturen er ikke en garanti for lesbarhet – `sufficient` er
+   * fortsatt `false`, og kontrastmerket vises.
+   */
+  outline: boolean
+}
+
+/**
+ * Valget mellom svart og hvit tekst, med regelen for tekst med kontur: når
+ * ingen av dem når `MIN_TEXT_CONTRAST`, blir teksten hvit med kontur, og
+ * `minContrast` er den hvite tekstens.
+ */
+function choiceWithOutline(blackMin: number, whiteMin: number, preferred: string): GradientTextChoice {
+  const minContrast = preferred === WHITE ? whiteMin : blackMin
+  if (minContrast >= MIN_TEXT_CONTRAST) return { text: preferred, minContrast, sufficient: true, outline: false }
+  const other = preferred === WHITE ? blackMin : whiteMin
+  if (other >= MIN_TEXT_CONTRAST) {
+    return { text: preferred === WHITE ? BLACK : WHITE, minContrast: other, sufficient: true, outline: false }
+  }
+  return { text: WHITE, minContrast: whiteMin, sufficient: false, outline: true }
 }
 
 /** Om alle fargene i gradienten er den samme – da er den i praksis ensfarget. */
@@ -540,10 +562,8 @@ export function gradientTextChoice(gradient: Gradient): GradientTextChoice {
  * for ensfargede bakgrunner (`bestTextColor`), med kontrasten den gir.
  */
 export function solidTextChoice(color: string): GradientTextChoice {
-  const text = bestTextColor(color)
   const luminance = rgbLuminance(rgbOf(color))
-  const minContrast = text === WHITE ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05
-  return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST }
+  return choiceWithOutline((luminance + 0.05) / 0.05, 1.05 / (luminance + 0.05), bestTextColor(color))
 }
 
 /**
@@ -554,9 +574,7 @@ export function solidTextChoice(color: string): GradientTextChoice {
 export function textChoiceForLuminance({ min, max }: { min: number; max: number }): GradientTextChoice {
   const blackMin = (min + 0.05) / 0.05
   const whiteMin = 1.05 / (max + 0.05)
-  const text = whiteMin > blackMin ? WHITE : BLACK
-  const minContrast = Math.max(blackMin, whiteMin)
-  return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST }
+  return choiceWithOutline(blackMin, whiteMin, whiteMin > blackMin ? WHITE : BLACK)
 }
 
 /**

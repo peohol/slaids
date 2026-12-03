@@ -7,6 +7,8 @@ import {
   NEUTRAL_SURFACE_EFFECT,
   patchSurfaceOverride,
   SURFACE_BLUR_RANGE,
+  SURFACE_BRIGHTNESS_RANGE,
+  backdropFilterCss,
   SURFACE_OPACITY_RANGE,
   surfaceEffectRefusal,
   surfaceLayers,
@@ -25,7 +27,9 @@ describe('surfaceEffectRefusal', () => {
   it('godtar endelige tall innenfor grensene, også begge ytterpunktene', () => {
     for (const opacity of [SURFACE_OPACITY_RANGE.min, 0.5, SURFACE_OPACITY_RANGE.max]) {
       for (const blur of [SURFACE_BLUR_RANGE.min, 12.5, SURFACE_BLUR_RANGE.max]) {
-        expect(surfaceEffectRefusal({ opacity, blur }), `${opacity}/${blur}`).toBeNull()
+        for (const brightness of [SURFACE_BRIGHTNESS_RANGE.min, 1, 1.85, SURFACE_BRIGHTNESS_RANGE.max]) {
+          expect(surfaceEffectRefusal({ opacity, blur, brightness }), `${opacity}/${blur}/${brightness}`).toBeNull()
+        }
       }
     }
   })
@@ -42,7 +46,12 @@ describe('surfaceEffectRefusal', () => {
       { opacity: 1, blur: -1 },
       { opacity: 1, blur: SURFACE_BLUR_RANGE.max + 1 },
       { opacity: 1, blur: Number.POSITIVE_INFINITY },
-      { opacity: '1', blur: 0 },
+      { opacity: '1', blur: 0, brightness: 1 },
+      { opacity: 1, blur: 0 },
+      { opacity: 1, blur: 0, brightness: -0.01 },
+      { opacity: 1, blur: 0, brightness: SURFACE_BRIGHTNESS_RANGE.max + 0.01 },
+      { opacity: 1, blur: 0, brightness: Number.NaN },
+      { opacity: 1, blur: 0, brightness: '1' },
     ]
     for (const value of bad) expect(surfaceEffectRefusal(value), JSON.stringify(value)).not.toBeNull()
   })
@@ -51,22 +60,41 @@ describe('surfaceEffectRefusal', () => {
 describe('surfaceLayers', () => {
   it('tegner en heldekkende flate som før, uansett uskarphet', () => {
     expect(surfaceLayers(NEUTRAL_SURFACE_EFFECT)).toBeNull()
-    expect(surfaceLayers({ opacity: 1, blur: SURFACE_BLUR_RANGE.max })).toBeNull()
+    expect(surfaceLayers({ opacity: 1, blur: SURFACE_BLUR_RANGE.max, brightness: 1 })).toBeNull()
   })
 
-  it('gir en gjennomsiktig flate et fyllag med dens dekkevne, og filter bare når det er uskarphet', () => {
-    expect(surfaceLayers({ opacity: 0.4, blur: 0 })).toEqual({ fillOpacity: 0.4, blur: 0 })
-    expect(surfaceLayers({ opacity: 0.4, blur: 12 })).toEqual({ fillOpacity: 0.4, blur: 12 })
+  it('tegner heller ikke lysstyrke under en heldekkende flate, men beholder innstillingen', () => {
+    expect(surfaceLayers({ opacity: 1, blur: 0, brightness: 3 })).toBeNull()
   })
 
-  it('beholder uskarpheten når fyllet er usynlig', () => {
-    expect(surfaceLayers({ opacity: 0, blur: 20 })).toEqual({ fillOpacity: 0, blur: 20 })
+  it('gir en gjennomsiktig flate et fyllag med dens dekkevne, og filter bare med uskarphet eller lysstyrke', () => {
+    expect(surfaceLayers({ opacity: 0.4, blur: 0, brightness: 1 })).toEqual({ fillOpacity: 0.4, blur: 0, brightness: 1, filtered: false })
+    expect(surfaceLayers({ opacity: 0.4, blur: 12, brightness: 1 })).toEqual({ fillOpacity: 0.4, blur: 12, brightness: 1, filtered: true })
+    // Lysstyrke virker også uten uskarphet.
+    expect(surfaceLayers({ opacity: 0.4, blur: 0, brightness: 1.8 })).toEqual({ fillOpacity: 0.4, blur: 0, brightness: 1.8, filtered: true })
+    expect(surfaceLayers({ opacity: 0.4, blur: 0, brightness: 0 })).toMatchObject({ filtered: true })
+  })
+
+  it('beholder uskarpheten og lysstyrken når fyllet er usynlig', () => {
+    expect(surfaceLayers({ opacity: 0, blur: 20, brightness: 2 })).toEqual({ fillOpacity: 0, blur: 20, brightness: 2, filtered: true })
+  })
+})
+
+describe('backdropFilterCss', () => {
+  it('skriver uskarpheten før lysstyrken, og bare det som har virkning', () => {
+    const plan = (blur: number, brightness: number) => surfaceLayers({ opacity: 0.5, blur, brightness })!
+    expect(backdropFilterCss(plan(16, 1.8))).toBe('blur(16px) brightness(1.8)')
+    expect(backdropFilterCss(plan(0, 1.8))).toBe('brightness(1.8)')
+    expect(backdropFilterCss(plan(16, 1))).toBe('blur(16px)')
+    expect(backdropFilterCss(plan(0, 1))).toBe('none')
+    expect(backdropFilterCss(plan(8, 0))).toBe('blur(8px) brightness(0)')
+    expect(backdropFilterCss(plan(8, 2), 'calc(8px / 2)')).toBe('blur(calc(8px / 2)) brightness(2)')
   })
 })
 
 describe('temaets effekter og kortets egne valg (etappe 2)', () => {
   const titled = () => createTitledCard('Tittel')
-  const theme: CardSurfaceEffects = { card: { opacity: 0.5, blur: 12 }, cardTitle: { opacity: 0.8, blur: 4 } }
+  const theme: CardSurfaceEffects = { card: { opacity: 0.5, blur: 12, brightness: 1 }, cardTitle: { opacity: 0.8, blur: 4, brightness: 1 } }
 
   it('har én kanonisk form for arv: ingen egne valg er et innhold uten feltet', () => {
     const card = titled()
@@ -80,9 +108,15 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
 
   it('løser hver egenskap for seg: eget valg, ellers temaets – også eksplisitt 0', () => {
     const own = withSurfaceOverrides(titled(), { card: { blur: 0 }, cardTitle: { opacity: 0 } })
-    expect(effectiveSurfaceEffects(theme, own)).toEqual({ card: { opacity: 0.5, blur: 0 }, cardTitle: { opacity: 0, blur: 4 } })
+    expect(effectiveSurfaceEffects(theme, own)).toEqual({
+      card: { opacity: 0.5, blur: 0, brightness: 1 },
+      cardTitle: { opacity: 0, blur: 4, brightness: 1 },
+    })
     expect(effectiveSurfaceEffects(theme, titled())).toEqual(theme)
-    expect(inheritedSurfaceProperties(own, 'card')).toEqual({ opacity: true, blur: false })
+    expect(inheritedSurfaceProperties(own, 'card')).toEqual({ opacity: true, blur: false, brightness: true })
+    const bright = withSurfaceOverrides(titled(), { card: { brightness: 2.5 } })
+    expect(effectiveSurfaceEffects(theme, bright).card).toEqual({ opacity: 0.5, blur: 12, brightness: 2.5 })
+    expect(inheritedSurfaceProperties(bright, 'card')).toEqual({ opacity: true, blur: true, brightness: false })
   })
 
   it('endrer, beholder og nullstiller egenskaper, og avviser flater og tall som ikke finnes', () => {
@@ -137,18 +171,30 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
     expect(migratePresentation({ ...deck, schemaVersion: CURRENT_SCHEMA_VERSION + 1 }).ok).toBe(false)
   })
 
+  it('gir v25-dekk nøytral lysstyrke og beholder opasitet, uskarphet og kortenes egne valg', () => {
+    const deck = JSON.parse(JSON.stringify(createPresentation({ title: 'v25' })))
+    deck.theme.cardEffects = { card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 0.7, blur: 0 } }
+    const migrated = migratePresentation({ ...deck, schemaVersion: 25 })
+    if (!migrated.ok) throw new Error(migrated.error.message)
+    expect(migrated.value.theme.cardEffects).toEqual({
+      card: { opacity: 0.4, blur: 10, brightness: 1 },
+      cardTitle: { opacity: 0.7, blur: 0, brightness: 1 },
+    })
+    expect(validatePresentation(migrated.value).ok).toBe(true)
+  })
+
   it('lar setTheme bare ta gyldige effekter', () => {
     const deck = createPresentation({ title: 'Tema' })
     const themed = setTheme(deck, { cardEffects: theme })
     if (!themed.ok) throw new Error(themed.error.message)
     expect(themed.value.theme.cardEffects).toEqual(theme)
-    expect(setTheme(deck, { cardEffects: { ...theme, card: { opacity: 1, blur: 99 } } }).ok).toBe(false)
+    expect(setTheme(deck, { cardEffects: { ...theme, card: { opacity: 1, blur: 99, brightness: 1 } } }).ok).toBe(false)
   })
 
   it('tegner ikke uskarphet over en ensfarget, heldekkende bakgrunn', () => {
-    const effect = { opacity: 0.5, blur: 12 }
-    expect(drawnSurfaceEffect(effect, '#123456')).toEqual({ opacity: 0.5, blur: 0 })
-    expect(drawnSurfaceEffect(effect, '#123456ff')).toEqual({ opacity: 0.5, blur: 0 })
+    const effect = { opacity: 0.5, blur: 12, brightness: 1 }
+    expect(drawnSurfaceEffect(effect, '#123456')).toEqual({ opacity: 0.5, blur: 0, brightness: 1 })
+    expect(drawnSurfaceEffect(effect, '#123456ff')).toEqual({ opacity: 0.5, blur: 0, brightness: 1 })
     // Gjennom en gjennomsiktig farge kan noe synes, og en gradient varierer.
     expect(drawnSurfaceEffect(effect, '#12345600')).toBe(effect)
     const gradient = normalizeGradient({ type: 'linear', stops: [{ color: '#000000' }, { color: '#ffffff' }] })

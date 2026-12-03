@@ -161,7 +161,7 @@ async function backdropRoots(browser) {
   const { page, context } = await openLab(browser, { bg: 'mesh', style: 'tab', cards: 8, layout: 'chain', kinds: 'mixed', o: 0.5, b: 16, to: 0.5, tb: 16 })
   const found = await page.evaluate(() => {
     const roots = []
-    const layers = [...document.querySelectorAll('.surface-layer--blur')]
+    const layers = [...document.querySelectorAll('.surface-layer--filter')]
     for (const layer of layers) {
       for (let node = layer.parentElement; node && node !== document.documentElement; node = node.parentElement) {
         const s = getComputedStyle(node)
@@ -188,7 +188,7 @@ async function zoneScale(browser) {
   const { page, context } = await openLab(browser, { bg: 'pattern', style: 'joined', cards: 4, kinds: 'untitled', long: 1, o: 0.4, b: 20, scale: 1 })
   const cards = await page.evaluate(() =>
     [...document.querySelectorAll('.zone-fit__inner')].map((inner) => {
-      const layer = inner.querySelector('.surface-layer--blur')
+      const layer = inner.querySelector('.surface-layer--filter')
       const scale = Number(getComputedStyle(inner).getPropertyValue('--slaids-zone-scale') || 1)
       const filter = layer ? getComputedStyle(layer).backdropFilter || getComputedStyle(layer).webkitBackdropFilter : null
       return { scale, filter }
@@ -368,7 +368,7 @@ async function perfRun(browser, engine, settings, device, throttle) {
   const wall = (Date.now() - started) / 1000
   const meta = await page.evaluate(() => ({
     animator: window.__lab.animator,
-    filters: document.querySelectorAll('.surface-layer--blur').length,
+    filters: document.querySelectorAll('.surface-layer--filter').length,
     animatedFills: document.querySelectorAll('.lab-fill-canvas').length,
     cards: document.querySelectorAll('.zone-content--card').length,
   }))

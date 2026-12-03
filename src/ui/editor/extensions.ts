@@ -12,7 +12,8 @@ import TextAlign, { type TextAlignOptions } from '@tiptap/extension-text-align'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 import { Placeholder } from '@tiptap/extensions'
-import { fillAttribute, fillCss, fillTextColor, parseFill, parseFillAttribute } from '../../domain/fill'
+import { fillAttribute, parseFill, parseFillAttribute } from '../../domain/fill'
+import { cssText, headingFillStyle } from '../slide/pillTokens'
 import { DEFAULT_TEXT_ALIGN } from '../../domain/constants'
 import { ACCENT_NODE, alignableBlockOf, drawnAlign, IMAGE_NODE, type DocField } from '../../domain/richdoc'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -218,7 +219,7 @@ const SlaidsHeading = Heading.extend({
           return {
             'data-color': fillAttribute(color),
             class: 'rd-heading',
-            style: `background:${fillCss(color)};color:${fillTextColor(color)}`,
+            style: cssText(headingFillStyle(color)),
           }
         },
       },

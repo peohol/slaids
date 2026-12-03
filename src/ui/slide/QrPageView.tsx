@@ -18,7 +18,8 @@ import {
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
-import { fillCss, fillTextColor, fillTextShadow } from '../../domain/fill'
+import { fillCss, fillTextLook } from '../../domain/fill'
+import { inlineTextLookStyle } from './textLook'
 import { geometryForTheme, themeMetrics } from '../../domain/metrics'
 import { QR_PAGE_ID } from '../../domain/pages'
 import { useSectionColorsFor, useSlideRender } from './SlideRenderContext'
@@ -34,7 +35,7 @@ export function QrPageView({ url }: { url: string }) {
   const colors = useSectionColorsFor(QR_PAGE_ID)
   const metrics = themeMetrics(theme)
   const gap = geometryForTheme(theme).gap
-  const foreground = fillTextColor(colors.background)
+  const textLook = inlineTextLookStyle(fillTextLook(colors.background))
 
   return (
     <div
@@ -56,11 +57,10 @@ export function QrPageView({ url }: { url: string }) {
       <p
         className="qr-page__heading"
         style={{
-          color: foreground,
+          ...textLook,
           fontFamily: theme.headingFontFamily,
           fontSize: metrics.titleFontSize,
           lineHeight: TITLE_LINE_HEIGHT,
-          textShadow: fillTextShadow(colors.background),
         }}
       >
         Se presentasjonen
@@ -77,9 +77,8 @@ export function QrPageView({ url }: { url: string }) {
       <p
         className="qr-page__url"
         style={{
-          color: foreground,
+          ...textLook,
           fontSize: metrics.bodyFontSize,
-          textShadow: fillTextShadow(colors.background),
         }}
       >
         {url}

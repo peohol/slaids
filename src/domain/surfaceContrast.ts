@@ -3,9 +3,11 @@
  *
  * En heldekkende flate følger nøyaktig de eksisterende reglene
  * (`fillContrast`). Gjennom en gjennomsiktig flate synes slidens bakgrunn, så
- * teksten leses mot det sammensatte: kortets fyll med flatens dekkevne over
- * bakgrunnen, og med uskarphet også blandinger av nærliggende
- * bakgrunnsfarger. Vurderingen er konservativ, men ikke en garanti piksel
+ * teksten leses mot det sammensatte, i rendringens rekkefølge: bakgrunnen, med
+ * uskarphet også blandinger av nærliggende bakgrunnsfarger, så
+ * lysstyrkejusteringen (med klipping), og kortets fyll med flatens dekkevne
+ * øverst. En flate i en annen gjennomsiktig flate ser den andres ferdige
+ * bakgrunn (`surfaceStackContrast`). Vurderingen er konservativ, men ikke en garanti piksel
  * for piksel: alle fargene i begge fyllene tas med – hver farge i en
  * gradient og blandingene i hver overgang, uansett hvor smal; en animert
  * mesh-gradient i hele forløpet og i ytterpunktene (`meshSampleColors`) – og
@@ -20,7 +22,15 @@
 
 import { BLACK, hexToRgb } from './color'
 import { CARD_DIVIDER_COLOR } from './constants'
-import { dividerColorForText, fillContrast, isGradientFill, textShadowForText, type Fill, type FillContrast } from './fill'
+import {
+  dividerColorForText,
+  fillContrast,
+  isGradientFill,
+  textLookShadow,
+  type Fill,
+  type FillContrast,
+  type TextLook,
+} from './fill'
 import { mixRgb, rgbLuminance, textChoiceForLuminance, transitionWidth, type Rgb } from './gradient'
 import { BoundedCache, meshSampleColors, stableJson } from './meshFill'
 import { surfaceLayers, type SurfaceEffect } from './surfaceEffect'
@@ -104,47 +114,88 @@ function luminanceOf(color: Rgb): number {
   return 0.2126 * at(color.r) + 0.7152 * at(color.g) + 0.0722 * at(color.b)
 }
 
-const contrasts = new BoundedCache<FillContrast>({ maxEntries: 512 })
+/**
+ * Det som synes bak en flate etter lysstyrkejusteringen: hver kanal ganget med
+ * faktoren og klippet ved full styrke, i sRGB slik nettleseren tegner
+ * `backdrop-filter: brightness()`. Faktoren 1 er uendret.
+ */
+export function brightenRgb(color: Rgb, factor: number): Rgb {
+  if (factor === 1) return color
+  const channel = (value: number) => Math.min(255, Math.max(0, value * factor))
+  return { r: channel(color.r), g: channel(color.g), b: channel(color.b) }
+}
+
+/** Én flate i en stabel: fyllet og effekten den tegnes med. */
+export interface SurfaceLayer {
+  fill: Fill
+  effect: SurfaceEffect
+}
 
 /**
- * Tekstfargen på en kortflate med fyllet `fill` og effekten `effect`, over
- * slidens bakgrunn `background`, og hvor lesbar den er.
+ * Fargene som kan synes over `behind` når flaten legges på: det bak gjort
+ * uskarpt og lysere eller mørkere (filterlaget), og fyllet med flatens
+ * dekkevne over det – i samme rekkefølge som rendringen (§ 14.3). En
+ * heldekkende flate er bare sitt eget fyll.
  */
-export function surfaceContrast(fill: Fill, effect: SurfaceEffect, background: Fill): FillContrast {
-  const layers = surfaceLayers(effect)
-  if (!layers) return fillContrast(fill)
-  const blur = layers.blur > 0
-  const key = stableJson([fill, background, layers.fillOpacity, blur])
-  const cached = contrasts.get(key)
-  if (cached) return cached
-
-  const behind = fillSamples(background)
-  let seen = blur ? blurred(behind) : behind
-  let front = layers.fillOpacity > 0 ? fillSamples(fill) : []
+function composeLayer(behind: readonly Rgb[], layer: SurfaceLayer): Rgb[] {
+  const plan = surfaceLayers(layer.effect)
+  if (!plan) return fillSamples(layer.fill)
+  let seen = plan.blur > 0 ? blurred(behind) : [...behind]
+  if (plan.brightness !== 1) seen = distinct(seen.map((color) => brightenRgb(color, plan.brightness)))
+  let front = plan.fillOpacity > 0 ? fillSamples(layer.fill) : []
+  if (front.length === 0) return seen
   // To store fyll mot hverandre: grovere terninger, med ytterpunktene beholdt, til arbeidet er avgrenset.
-  for (let levels = LEVELS / 2; seen.length * Math.max(1, front.length) > MAX_PAIRS && levels >= 4; levels /= 2) {
+  for (let levels = LEVELS / 2; seen.length * front.length > MAX_PAIRS && levels >= 4; levels /= 2) {
     seen = distinct(seen, levels)
     front = distinct(front, levels)
   }
+  const mixed: Rgb[] = []
+  for (const under of seen) for (const over of front) mixed.push(mixRgb(under, over, plan.fillOpacity))
+  return distinct(mixed)
+}
+
+const contrasts = new BoundedCache<FillContrast>({ maxEntries: 512 })
+
+/**
+ * Tekstfargen på den øverste flaten i en stabel av flater over slidens
+ * bakgrunn `background`, og hvor lesbar den er. Hver flate ser det de under
+ * den har tegnet, slik nettleseren komponerer dem: en aksentpille i et
+ * gjennomsiktig kort ser kortets ferdige bakgrunn, og to lysstyrkejusteringer
+ * forsterker hverandre (med klipping). En heldekkende øverste flate følger
+ * nøyaktig de vanlige reglene (`fillContrast`).
+ */
+export function surfaceStackContrast(background: Fill, stack: readonly SurfaceLayer[]): FillContrast {
+  const top = stack[stack.length - 1]
+  if (!top) return fillContrast(background)
+  if (!surfaceLayers(top.effect)) return fillContrast(top.fill)
+  const key = stableJson([background, stack.map((layer) => [layer.fill, surfaceLayers(layer.effect)])])
+  const cached = contrasts.get(key)
+  if (cached) return cached
+
+  let samples = fillSamples(background)
+  for (const layer of stack) samples = composeLayer(samples, layer)
   let min = Infinity
   let max = -Infinity
-  const count = (color: Rgb) => {
+  for (const color of samples) {
     const luminance = luminanceOf(color)
     if (luminance < min) min = luminance
     if (luminance > max) max = luminance
-  }
-  for (const under of seen) {
-    if (front.length === 0) count(under)
-    for (const over of front) count(mixRgb(under, over, layers.fillOpacity))
   }
   const choice = textChoiceForLuminance({ min, max })
   contrasts.set(key, choice)
   return choice
 }
 
-/** Det teksten på en kortflate tegnes med: farge, skygge og skillelinjer mellom delfeltene. */
-export interface SurfaceText {
-  color: string
+/**
+ * Tekstfargen på en kortflate med fyllet `fill` og effekten `effect`, over
+ * slidens bakgrunn `background`, og hvor lesbar den er.
+ */
+export function surfaceContrast(fill: Fill, effect: SurfaceEffect, background: Fill): FillContrast {
+  return surfaceStackContrast(background, [{ fill, effect }])
+}
+
+/** Det teksten på en kortflate tegnes med: farge, kontur, skygge og skillelinjer mellom delfeltene. */
+export interface SurfaceText extends TextLook {
   textShadow: string | undefined
   divider: string
 }
@@ -154,11 +205,12 @@ export interface SurfaceText {
  * fyllets tekstfarge og skygge, og kortets faste skillelinje.
  */
 export function surfaceText(fill: Fill, effect: SurfaceEffect, background: Fill): SurfaceText {
-  const { text } = surfaceContrast(fill, effect, background)
+  const { text, outline } = surfaceContrast(fill, effect, background)
   const translucent = surfaceLayers(effect) !== null
+  const look = { color: text, outline }
   return {
-    color: text,
-    textShadow: textShadowForText(text),
+    ...look,
+    textShadow: textLookShadow(look),
     divider: translucent && text !== BLACK ? dividerColorForText(text) : CARD_DIVIDER_COLOR,
   }
 }

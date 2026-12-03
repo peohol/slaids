@@ -188,7 +188,7 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
 
     // Kortet slik det vises, uten uskarphet: det er det «Bilde-PDF» lover.
     const slide = stage(page).locator('.slide').first()
-    await card(page).locator('.surface-layer--blur').evaluate((layer) => ((layer as HTMLElement).style.display = 'none'))
+    await card(page).locator('.surface-layer--filter').evaluate((layer) => ((layer as HTMLElement).style.display = 'none'))
     await page.locator('body').click({ position: { x: 2, y: 2 } })
     const shown = decodePng(await slide.screenshot())
     const box = await slide.boundingBox()
