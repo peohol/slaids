@@ -8,6 +8,12 @@
  * bak seg, i samme størrelse og posisjon som originalen, med det samme
  * filteret som vanlig `filter`. Laget klipper kopien til kortets form.
  *
+ * Laget og flaten bak kan være tegnet i hver sin skala: et kort i en sone som
+ * er forminsket for å få plass (`ZoneFitBox`), står i en mindre skala enn
+ * sliden. Kopien plasseres derfor i lagets koordinater, og flatens bakgrunn
+ * tegnes i flatens egne og skaleres på plass (`mirrored`), så både størrelse,
+ * posisjon og bakgrunnens mål stemmer med skjermen.
+ *
  * Kopien viser bare flatens egen bakgrunn (som regel sidens fyll), ikke andre
  * elementer bak kortet. Det er nok for kort på en side, som er det vanlige.
  */
@@ -42,6 +48,68 @@ function backdropOf(layer: HTMLElement, boundary: HTMLElement): HTMLElement | nu
   return null
 }
 
+/** Skjermens bokser regnet om til et elements egne CSS-piksler: `origin` er null, `scale` er enheter per skjermpiksel. */
+interface Frame {
+  origin: DOMRect
+  scale: number
+}
+
+/** Et element som dekker `box`, i rammens koordinater. */
+function placed(box: DOMRect, frame: Frame): HTMLElement {
+  const element = document.createElement('div')
+  Object.assign(element.style, {
+    position: 'absolute',
+    left: `${(box.left - frame.origin.left) * frame.scale}px`,
+    top: `${(box.top - frame.origin.top) * frame.scale}px`,
+    width: `${box.width * frame.scale}px`,
+    height: `${box.height * frame.scale}px`,
+  })
+  return element
+}
+
+/**
+ * En tom kopi av `source` der `source` står, i rammens koordinater: i
+ * kildens egen størrelse og skalert på plass. Det som legges i kopien, er da
+ * i kildens koordinater – bakgrunnsstørrelser i piksler, avrundinger og mål –
+ * uansett hvor forminsket kilden og laget er tegnet hver for seg.
+ */
+function mirrored(source: HTMLElement, frame: Frame): HTMLElement {
+  const box = source.getBoundingClientRect()
+  const element = placed(box, frame)
+  const width = source.offsetWidth || 1
+  const height = source.offsetHeight || 1
+  Object.assign(element.style, {
+    width: `${width}px`,
+    height: `${height}px`,
+    transformOrigin: '0 0',
+    transform: `scale(${(box.width * frame.scale) / width}, ${(box.height * frame.scale) / height})`,
+  })
+  return element
+}
+
+/** Rammen til et element: dets øvre venstre hjørne, i dets egne CSS-piksler. */
+function frameOf(element: HTMLElement): Frame {
+  const origin = element.getBoundingClientRect()
+  return { origin, scale: element.offsetWidth / origin.width }
+}
+
+/**
+ * Det laget ser: bakgrunnen, filtrert. Filteret står på en flate i lagets
+ * koordinater, så uskarpheten er den laget selv har; bakgrunnen i den er i
+ * flatens egne.
+ */
+function backdropCopy(layer: HTMLElement, backdrop: HTMLElement, filter: string): HTMLElement {
+  const frame = frameOf(layer)
+  const backdropBox = backdrop.getBoundingClientRect()
+  const copy = placed(backdropBox, frame)
+  copy.style.filter = filter
+  const background = mirrored(backdrop, { origin: backdropBox, scale: frame.scale })
+  const source = getComputedStyle(backdrop)
+  for (const property of BACKGROUND_PROPERTIES) background.style.setProperty(property, source.getPropertyValue(property))
+  copy.append(background)
+  return copy
+}
+
 /**
  * Gir hvert filterlag under `stage` en filtrert kopi av bakgrunnen bak seg.
  * Returnerer en funksjon som setter alt tilbake.
@@ -52,23 +120,8 @@ export function emulateBackdropFilters(stage: HTMLElement): () => void {
     const filter = getComputedStyle(layer).backdropFilter
     if (!filter || filter === 'none') continue
     const backdrop = backdropOf(layer, stage)
-    if (!backdrop) continue
-    const layerBox = layer.getBoundingClientRect()
-    const backdropBox = backdrop.getBoundingClientRect()
-    if (layerBox.width === 0 || backdropBox.width === 0) continue
-    // Fra skjermpiksler til lagets egne CSS-piksler, også i en forminsket sone.
-    const scale = layer.offsetWidth / layerBox.width
-    const source = getComputedStyle(backdrop)
-    const copy = document.createElement('div')
-    Object.assign(copy.style, {
-      position: 'absolute',
-      left: `${(backdropBox.left - layerBox.left) * scale}px`,
-      top: `${(backdropBox.top - layerBox.top) * scale}px`,
-      width: `${backdrop.offsetWidth}px`,
-      height: `${backdrop.offsetHeight}px`,
-      filter,
-    })
-    for (const property of BACKGROUND_PROPERTIES) copy.style.setProperty(property, source.getPropertyValue(property))
+    if (!backdrop || layer.getBoundingClientRect().width === 0 || backdrop.getBoundingClientRect().width === 0) continue
+    const copy = backdropCopy(layer, backdrop, filter)
     const before = { overflow: layer.style.overflow, vars: BACKDROP_VARS.map((name) => layer.style.getPropertyValue(name)) }
     layer.style.overflow = 'hidden'
     for (const name of BACKDROP_VARS) layer.style.setProperty(name, 'none')
@@ -79,5 +132,5 @@ export function emulateBackdropFilters(stage: HTMLElement): () => void {
       BACKDROP_VARS.forEach((name, index) => layer.style.setProperty(name, before.vars[index]))
     })
   }
-  return () => restore.forEach((undo) => undo())
+  return () => restore.reverse().forEach((undo) => undo())
 }
