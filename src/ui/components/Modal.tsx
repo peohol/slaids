@@ -74,7 +74,7 @@ export function useDialogPreviewHeight(): number | undefined {
 }
 
 /** Høyden et element har, fulgt når den endres. */
-function useMeasuredHeight(element: HTMLElement | null): number {
+export function useMeasuredHeight(element: HTMLElement | null): number {
   const [height, setHeight] = useState(0)
   useLayoutEffect(() => {
     if (!element) return

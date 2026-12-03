@@ -170,6 +170,13 @@ for (const size of SIZES) {
       await expectPinned(preview, 'lineær etter en endring')
       await dialog.getByRole('button', { name: 'Radiær' }).click()
       await expect(dialog.getByTestId('gradient-center')).toBeVisible()
+      // Sentrumshåndtaket har håndtakets mål også i det faste feltet, utenfor editoren.
+      const handle = await dialog.getByTestId('gradient-center').evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { width: parseFloat(style.width), variable: style.getPropertyValue('--gradient-handle').trim() }
+      })
+      expect(handle.variable).not.toBe('')
+      expect(handle.width).toBe(parseFloat(handle.variable))
       await scrollSettingsToEnd(dialog)
       await expectPinned(preview, 'radiær etter rulling')
       await expectFooterReachable(page, done, preview)
@@ -192,6 +199,20 @@ for (const size of SIZES) {
       await expect(dialog.getByTestId('mesh-animated-note')).toBeVisible()
       await scrollSettingsToEnd(dialog)
       await expectPinned(surface, 'animert mesh etter rulling')
+      // En svært høy flate (1:3) holder seg også innenfor feltet, med knappene under.
+      await dialog.getByTestId('gradient-aspect').selectOption('custom')
+      await dialog.getByTestId('gradient-aspect-ratio').fill('0,33')
+      await dialog.getByTestId('gradient-aspect-ratio').press('Enter')
+      await expect.poll(async () => {
+        const box = (await surface.boundingBox())!
+        return box.height / box.width
+      }).toBeGreaterThan(2.5)
+      await expectPinned(surface, 'høy mesh')
+      const area = await dialog.locator('.dialog__preview').evaluate((element) => ({
+        content: element.scrollHeight,
+        shown: element.clientHeight,
+      }))
+      expect(area.content, 'ingenting å rulle i det faste feltet').toBeLessThanOrEqual(area.shown + 1)
       await expectFooterReachable(page, done, surface)
       await done.click()
       await expect(dialog).toBeHidden()

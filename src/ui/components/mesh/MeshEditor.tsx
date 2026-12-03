@@ -37,7 +37,7 @@ import {
 import { notify } from '../../../state/toast'
 import type { MeshOverlayView } from '../../mesh/MeshOverlay'
 import { Icon } from '../Icon'
-import { DialogPreview } from '../Modal'
+import { DialogPreview, useMeasuredHeight } from '../Modal'
 import { AspectField } from '../gradient/AspectField'
 import { useGradientDrag } from '../gradient/useGradientDrag'
 import { MeshAnimationPanel } from './MeshAnimationPanel'
@@ -88,6 +88,13 @@ export function MeshEditor({
     interruptions,
   )
   const [view, setView] = useState<MeshOverlayView>({ grid: true, nodes: true, handles: true })
+  // Visningsknappene står i det samme faste feltet som flaten, under den.
+  const [viewToggles, setViewToggles] = useState<HTMLDivElement | null>(null)
+  const togglesHeight = useMeasuredHeight(viewToggles)
+  const besideSurface =
+    viewToggles?.parentElement && togglesHeight > 0
+      ? togglesHeight + (parseFloat(getComputedStyle(viewToggles.parentElement).rowGap) || 0)
+      : 0
   const [selection, setSelection] = useState<number | null>(0)
   const { rows, cols } = shown.mesh
   const count = rows * cols
@@ -125,6 +132,7 @@ export function MeshEditor({
               value={value}
               aspect={editAspect}
               maxHeight={SURFACE_MAX_HEIGHT}
+              besideSurface={besideSurface}
               visible={visible}
               view={view}
               selected={view.nodes ? selected : null}
@@ -133,7 +141,7 @@ export function MeshEditor({
               onCommit={commit}
               label={`${objectLabel} med mesh-gradienten`}
             />
-            <div className="segmented mesh-editor__view" role="group" aria-label="Vis">
+            <div className="segmented mesh-editor__view" role="group" aria-label="Vis" ref={setViewToggles}>
               {(Object.keys(VIEW_LABELS) as (keyof MeshOverlayView)[]).map((key) => (
                 <button
                   key={key}

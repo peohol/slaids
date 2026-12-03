@@ -977,21 +977,29 @@ textarea {
  * helt berøringsmål når pekeren er en finger.
  * ----------------------------------------------------------------- */
 
-.gradient-editor {
+/*
+ * Håndtakenes mål står også på forhåndsvisningen, som tegnes i dialogens
+ * faste felt utenfor `.gradient-editor` (`DialogPreview`, § 44.6).
+ */
+.gradient-editor,
+.gradient-preview {
   --gradient-handle: 18px;
   --gradient-track: 26px;
   /* Feltet over kantene der en hel overgang tas tak i. */
   --gradient-lane: 12px;
+}
+
+:root[data-coarse='true'] :is(.gradient-editor, .gradient-preview) {
+  --gradient-handle: 28px;
+  --gradient-track: 36px;
+  --gradient-lane: 20px;
+}
+
+.gradient-editor {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-}
-
-:root[data-coarse='true'] .gradient-editor {
-  --gradient-handle: 28px;
-  --gradient-track: 36px;
-  --gradient-lane: 20px;
 }
 
 .gradient-preview {
