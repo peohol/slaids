@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fillBaseColor } from './fill'
 import { isMeshValid } from './mesh/edit'
 import { GRID_LIMITS, createMesh, defaultAnimation, overrideKey } from './mesh/model'
 import { hexToOklch, isOklchInGamut, MAX_CHROMA } from './mesh/color'
@@ -160,9 +161,12 @@ describe('en ny mesh-gradient', () => {
     }
   })
 
-  it('er en kopi når fyllet alt er en mesh-gradient', () => {
-    const fill = fillOf()
-    expect(startingMesh(fill)).toBe(fill)
+  it('er en ny definisjon også når fyllet alt er en mesh-gradient', () => {
+    const fill = fillOf(randomlyEditedMesh(3, 3, 3), true)
+    const fresh = startingMesh(fill)
+    expect([fresh.mesh.rows, fresh.mesh.cols]).toEqual([GRID_LIMITS.default, GRID_LIMITS.default])
+    expect(fresh.animation).toBeNull()
+    expect(fresh).toEqual(startingMesh(fillBaseColor(fill)))
   })
 })
 

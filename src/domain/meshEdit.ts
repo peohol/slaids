@@ -29,7 +29,7 @@ import {
   type Vec2,
 } from './mesh'
 import { MAX_GRADIENT_ASPECT_RATIO, MIN_GRADIENT_ASPECT_RATIO } from './gradient'
-import { fillBaseColor, isMeshFill, type Fill } from './fill'
+import { fillBaseColor, type Fill } from './fill'
 import { displayableChroma, normalizeMeshFill, type MeshFill } from './meshFill'
 
 /** Fyllet med et nytt rutenett, i sin lagrede form – eller uendret når det ikke kan lagres. */
@@ -126,13 +126,13 @@ const STARTING_LIGHTNESS = 0.09
 const STARTING_HUE_TURN = 40
 
 /**
- * Mesh-gradienten «Ny mesh-gradient» begynner med: en kopi når fyllet alt er
- * en mesh-gradient, ellers et 3 × 3-rutenett rundt fargen ovenfra – lysere i
- * øvre venstre og mørkere i nedre høyre hjørne, med tonen litt dreid på tvers –
- * så den nye begynner der fyllet var og bare får liv.
+ * Mesh-gradienten «Ny» begynner med: et 3 × 3-rutenett rundt fyllets
+ * representative farge – lysere i øvre venstre og mørkere i nedre høyre
+ * hjørne, med tonen litt dreid på tvers –, så den nye begynner der fyllet var
+ * og bare får liv. Også når fyllet alt er en mesh-gradient, er den nye en ny
+ * definisjon, ikke den samme åpnet på nytt.
  */
 export function startingMesh(fill: Fill): MeshFill {
-  if (isMeshFill(fill)) return fill
   const base = hexToOklch(fillBaseColor(fill)) ?? { l: 0.5, c: 0.1, h: 250 }
   const size = GRID_LIMITS.default
   const mesh = createMesh(size, size, (row, col) => {
