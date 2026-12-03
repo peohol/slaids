@@ -63,6 +63,11 @@ export function openSystemColorPicker(
   })
   input.value = normalizeHex(initial ?? '') ?? BLACK
   pick = onPick
+  // Chromium plasserer fargevelgeren etter feltets sist beregnede boks, uten å
+  // beregne siden på nytt først: et felt som nettopp er laget, har ingen boks
+  // ennå (velgeren havner øverst til venstre), og et flyttet felt har fortsatt
+  // boksen til fargeruten det sist ble åpnet fra. Målingen beregner den her.
+  input.getBoundingClientRect()
   try {
     input.showPicker()
   } catch {
