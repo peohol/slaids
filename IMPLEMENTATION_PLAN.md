@@ -3772,6 +3772,9 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
   filterlag og tegner det inn som et bilde som kortenes. «Bilde-PDF» gjør det
   samme og etterligner filteret på en kopi av bakgrunnen med lagene til de
   gjennomsiktige flatene pillen står i, så lysstyrkene ganges sammen også der.
+  I forminsket innhold er pillen ikke egen stabel under eksporten, ellers
+  mister html-to-image den (kontrollert med en pille under en korttittel
+  over en gradient).
 - En animert mesh-gradient i en aksentpille med lag animeres med den samme
   animatoren som ellers (`meshAnimator.ts`): fyllet leses fra `::after`,
   lerretet legges som første barn – over filteret, under teksten – med

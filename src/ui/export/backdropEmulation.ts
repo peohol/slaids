@@ -188,7 +188,31 @@ export function emulateBackdropFilters(stage: HTMLElement): () => void {
       BACKDROP_VARS.forEach((name, index) => layer.style.setProperty(name, before.vars[index]))
     })
   }
+  restore.push(unstackScaledPills(stage))
   return () => restore.reverse().forEach((undo) => undo())
+}
+
+/** Om et forminsket (transformert) element står mellom pillen og flaten eller sonen den ligger i. */
+function inScaledContent(pill: HTMLElement, stage: HTMLElement): boolean {
+  for (let element = pill.parentElement; element && element !== stage; element = element.parentElement) {
+    if (getComputedStyle(element).transform !== 'none') return true
+    if (element.matches('.surface--layered, .slide-zone')) return false
+  }
+  return false
+}
+
+/**
+ * I forminsket innhold mister html-to-image en pille som er egen stabel, med tekst og alt.
+ * Der er det forminskede innholdet selv en stabel inne i flaten, så pillens lag holder seg
+ * over flaten også uten. Gjøres etter kopiene, som måles slik pillen står.
+ */
+function unstackScaledPills(stage: HTMLElement): () => void {
+  const pills = [...stage.querySelectorAll<HTMLElement>('.rich-doc [data-backdrop-layer]')].filter((pill) =>
+    inScaledContent(pill, stage),
+  )
+  const before = pills.map((pill) => pill.style.zIndex)
+  for (const pill of pills) pill.style.zIndex = 'auto'
+  return () => pills.forEach((pill, index) => (pill.style.zIndex = before[index]))
 }
 
 /** Gjør filteret på `::before` om til et ekte filterlag; returnerer hvordan det tas bort. */

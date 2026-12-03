@@ -311,7 +311,7 @@ function shrunkTitledDeck(): Presentation {
     ...base,
     theme: {
       ...base.theme,
-      cardEffects: { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: process.env.NEUTRALPILL ? { opacity: 1, blur: 0, brightness: 1 } : { opacity: 0, blur: 0, brightness: 1.4 }, accent: {} },
+      cardEffects: { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: { opacity: 0, blur: 0, brightness: 1.4 }, accent: {} },
     },
     slides: [base.slides[0], { ...slide, title: titleDoc('Forminsket'), root }],
   }
@@ -353,8 +353,6 @@ test.describe('aksentpiller i «Bilde-PDF»', () => {
     })
     expect(measured.ratio).toBeLessThan(0.9)
     const png = await presented.screenshot()
-    if (process.env.PILL_SHOTS) await presented.screenshot({ path: `${process.env.PILL_SHOTS}/present.png` })
-    console.log('DEBUG', JSON.stringify(measured))
     const shown = decodePng(png)
     const expected = measured.points.map((point) => at(shown, point))
     await page.keyboard.press('Escape')

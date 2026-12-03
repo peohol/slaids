@@ -297,10 +297,14 @@ pseudo-elementet slås av (`data-backdrop-layer` i `src/styles/slide.css`).
 Serveren tegner det inn som et bilde i dokumentrekkefølge, så en pille i et
 gjennomsiktig kort ser kortet slik det alt er tegnet. «Bilde-PDF» legger
 lagene til de gjennomsiktige flatene pillen står i, over kopien av
-bakgrunnen, så lysstyrkene ganges sammen også der. Avviket er det samme som
-for kortene: andre elementer bak pillen filtreres ikke i «Bilde-PDF».
+bakgrunnen, så lysstyrkene ganges sammen også der. I forminsket innhold
+(for eksempel under en korttittel) er pillen ikke egen stabel i «Bilde-PDF»,
+fordi html-to-image ellers mister den; det forminskede innholdet er selv en
+stabel inne i kortet, så pillen holder seg over kortet. Avviket er det samme
+som for kortene: andre elementer bak pillen filtreres ikke i «Bilde-PDF».
 `src/render/backdropBudget.test.ts` kontrollerer serverens filterlag for en
-aksentpille, og `e2e/pill-effects.spec.ts` fargene i pillene i «Bilde-PDF».
+aksentpille, og `e2e/pill-effects.spec.ts` fargene i pillene i «Bilde-PDF»,
+også i forminsket innhold under en korttittel over en gradient.
 
 Rettet underveis (var reelle avvik): hvit stripe nederst på hver side
 (sidestørrelse), frostet glass bak bildetekster (skarp i PDF), manglende emoji
