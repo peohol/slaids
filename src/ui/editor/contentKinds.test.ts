@@ -9,7 +9,7 @@
  * asks it about the right rectangle and passes the answer through unchanged.
  */
 
-import { NEUTRAL_CARD_SURFACE_EFFECTS } from '../../domain/surfaceEffect'
+import { NEUTRAL_THEME_SURFACE_EFFECTS } from '../../domain/surfaceEffect'
 import { describe, expect, it } from 'vitest'
 import { contentKindRefusal, minimumSizeForKind } from '../../domain/contentSize'
 import { themeMetrics } from '../../domain/metrics'
@@ -152,7 +152,8 @@ describe('contentKindOptions', () => {
       fontScale: 1.3,
       boxShadows: true,
       titledCardStyle: 'joined',
-      cardEffects: NEUTRAL_CARD_SURFACE_EFFECTS,
+      slideTitleStyle: 'text',
+      cardEffects: NEUTRAL_THEME_SURFACE_EFFECTS,
     })
     const large = contentKindOptions(tall, {
       headingFontFamily: 'a',
@@ -161,7 +162,8 @@ describe('contentKindOptions', () => {
       fontScale: 2,
       boxShadows: true,
       titledCardStyle: 'joined',
-      cardEffects: NEUTRAL_CARD_SURFACE_EFFECTS,
+      slideTitleStyle: 'text',
+      cardEffects: NEUTRAL_THEME_SURFACE_EFFECTS,
     })
     const titled = (options: ReturnType<typeof contentKindOptions>): boolean =>
       options.find((option) => option.kind === 'titled-card')?.disabled ?? false

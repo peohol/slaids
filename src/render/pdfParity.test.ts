@@ -533,7 +533,7 @@ function withSurfaceEffects(presentation: Presentation): Presentation {
   const walked = walk(presentation) as Presentation
   return {
     ...walked,
-    theme: { ...walked.theme, cardEffects: { card: { opacity: 0.6, blur: 12, brightness: 1 }, cardTitle: { opacity: 0.75, blur: 8, brightness: 1 } } },
+    theme: { ...walked.theme, cardEffects: { ...walked.theme.cardEffects, card: { opacity: 0.6, blur: 12, brightness: 1 }, cardTitle: { opacity: 0.75, blur: 8, brightness: 1 } } },
   }
 }
 

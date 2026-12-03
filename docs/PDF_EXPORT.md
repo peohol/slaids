@@ -289,6 +289,25 @@ går foran (tidlig og sent budsjettbrudd, med avvisning).
 `e2e/card-surface-editor.spec.ts` kontrollerer at «Bilde-PDF» beholder
 opasiteten, lysstyrken og den lesbare teksten.
 
+**Tittelpiller og aksentpiller (§ 14.4).** Tittelpillene har de samme lagene
+som kortene og eksporteres likt. En aksentpille (en overskrift tegnet som
+pille) har filteret på `::before`, som ingen av eksportene kan tegne direkte.
+Begge gjør det derfor først om til et ekte filterlag i overskriften, og
+pseudo-elementet slås av (`data-backdrop-layer` i `src/styles/slide.css`).
+Serveren tegner det inn som et bilde i dokumentrekkefølge, så en pille i et
+gjennomsiktig kort ser kortet slik det alt er tegnet. Mens bildet tas, er
+teksten i flaten skjult, også konturen (`-webkit-text-stroke`) og en egen
+bokstavfarge, så bare bakgrunnen kommer med; teksten skrives over som tekst. «Bilde-PDF» legger
+lagene til de gjennomsiktige flatene pillen står i, over kopien av
+bakgrunnen, så lysstyrkene ganges sammen også der. I forminsket innhold
+(for eksempel under en korttittel) er pillen ikke egen stabel i «Bilde-PDF»,
+fordi html-to-image ellers mister den; det forminskede innholdet er selv en
+stabel inne i kortet, så pillen holder seg over kortet. Avviket er det samme
+som for kortene: andre elementer bak pillen filtreres ikke i «Bilde-PDF».
+`src/render/backdropBudget.test.ts` kontrollerer serverens filterlag for en
+aksentpille, og `e2e/pill-effects.spec.ts` fargene i pillene i «Bilde-PDF»,
+også i forminsket innhold under en korttittel over en gradient.
+
 Rettet underveis (var reelle avvik): hvit stripe nederst på hver side
 (sidestørrelse), frostet glass bak bildetekster (skarp i PDF), manglende emoji
 og matematiske tegn på serveren, og variable fonter innebygd som Type 3.

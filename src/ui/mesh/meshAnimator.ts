@@ -35,6 +35,12 @@
  * skjules stillbildet under det (`DRAWN_ATTRIBUTE`), så et fyll med innbakt
  * dekkevne ikke legges dobbelt. Et fyll i en tekstlinje, eller i tekst som
  * redigeres, viser stillbildet.
+ *
+ * En aksentpille med bakgrunnseffekt (§ 14.4) har fyllet på `::after`, over
+ * filteret på `::before` (`slide.css`). Da leses fyllet derfra
+ * (`fillPseudo`), og lerretet – første barn, altså mellom de to – får
+ * pillens dekkevne i tillegg til fyllets egen (`ACCENT_LAYER_OPACITY`). Mens
+ * det er tegnet, skjules stillbildet på `::after`. Teksten står over, som før.
  */
 
 import { clockAt, animatedFrame } from '../../domain/mesh/animation'
@@ -54,6 +60,17 @@ export const HOST_ATTRIBUTE = 'data-mesh-animated'
 /** Satt mens laget har et bilde: stillbildet under skjules da (`global.css`). */
 export const DRAWN_ATTRIBUTE = 'data-mesh-drawn'
 
+/** Overskriftene som tegnes som aksentpille med lag (`slide.css`): fyllet står på `::after`. */
+const ACCENT_PILL = '[data-accent-surface] .rich-doc :is(h1, .rd-heading)'
+
+/** Pillens dekkevne, som fyllaget (`::after`) har den. */
+const ACCENT_LAYER_OPACITY = 'var(--slaids-accent-opacity, 1)'
+
+/** Hvor elementets fyll tegnes: på `::after` i en aksentpille med lag, ellers på elementet selv. */
+function fillPseudo(element: Element): '::after' | undefined {
+  return element.matches(ACCENT_PILL) ? '::after' : undefined
+}
+
 const epoch = typeof performance !== 'undefined' ? performance.now() : 0
 
 /** Den felles tidsbasen, i sekunder. */
@@ -70,6 +87,8 @@ interface Layer {
   visible: boolean
   /** Bildet dekker flaten med sine egne proporsjoner (`cover`); ellers strekkes det over den. */
   cover: boolean
+  /** Dekkevnen satt på lerretet (`setLayerOpacity`), som den ble skrevet. */
+  opacity: string
 }
 
 export interface Size {
@@ -195,7 +214,8 @@ export class MeshAnimator {
         if (records.every((record) => isOwnMutation(record))) return
         this.refresh(scope)
       })
-      observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] })
+      // `data-accent-surface` flytter fyllet i overskriftene mellom elementet og `::after`.
+      observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'data-accent-surface'] })
       this.scopes.set(scope, observer)
     }
     this.refresh(scope)
@@ -225,8 +245,10 @@ export class MeshAnimator {
         const cover = coversHost(host, this.win)
         const existing = this.layers.get(host)
         if (existing && existing.url === url && existing.canvas.parentElement === host) {
-          // Samme bilde kan legges på annerledes (proporsjonene i fyllet er endret).
+          // Samme bilde kan legges på annerledes (proporsjonene i fyllet er endret, eller
+          // overskriften er blitt eller er ikke lenger en aksentpille med lag); fasen beholdes.
           if (existing.cover !== cover) setCover(existing, cover)
+          setLayerOpacity(existing)
           continue
         }
         if (existing) this.removeLayer(existing)
@@ -251,12 +273,12 @@ export class MeshAnimator {
     canvas.setAttribute('aria-hidden', 'true')
     canvas.width = 0
     canvas.height = 0
-    if (still.opacity < 1) canvas.style.opacity = String(still.opacity)
     host.setAttribute(HOST_ATTRIBUTE, this.win.getComputedStyle(host).position === 'static' ? 'static' : '')
     host.prepend(canvas)
     // Synlig til observatøren sier noe annet; det første bildet tegnes med en gang.
-    const layer: Layer = { host, canvas, url, still, scope, visible: true, cover }
+    const layer: Layer = { host, canvas, url, still, scope, visible: true, cover, opacity: '' }
     setCover(layer, cover)
+    setLayerOpacity(layer)
     this.layers.set(host, layer)
     this.visibility?.observe(host)
   }
@@ -388,7 +410,7 @@ function animatedHosts(scope: HTMLElement, win: Window): Map<HTMLElement, string
     for (const holder of holders) {
       for (const element of [holder, ...holder.querySelectorAll<HTMLElement>('*')]) {
         if (hosts.has(element) || element.classList.contains(LAYER_CLASS)) continue
-        const url = blobUrlIn(win.getComputedStyle(element).backgroundImage)
+        const url = blobUrlIn(win.getComputedStyle(element, fillPseudo(element)).backgroundImage)
         if (url && animatedMeshStill(url)) hosts.set(element, url)
       }
     }
@@ -413,7 +435,20 @@ function canHost(host: HTMLElement, win: Window): boolean {
 
 /** Om flatens bakgrunn dekker den med bildets egne proporsjoner (`cover`), slik `fillCss` legger det på. */
 function coversHost(host: HTMLElement, win: Window): boolean {
-  return win.getComputedStyle(host).backgroundSize.includes('cover')
+  return win.getComputedStyle(host, fillPseudo(host)).backgroundSize.includes('cover')
+}
+
+/**
+ * Lagets dekkevne: fyllets egen, og i en aksentpille med lag også pillens.
+ * Pillens leses fra variabelen, så en ny dekkevne i samme modus følger med av
+ * seg selv; et skifte inn i eller ut av pillemodus setter den på nytt her.
+ */
+function setLayerOpacity(layer: Layer): void {
+  const { host, still } = layer
+  const opacity = fillPseudo(host) ? `calc(${still.opacity} * ${ACCENT_LAYER_OPACITY})` : still.opacity < 1 ? String(still.opacity) : ''
+  if (layer.opacity === opacity) return
+  layer.opacity = opacity
+  layer.canvas.style.opacity = opacity
 }
 
 function setCover(layer: Layer, cover: boolean): void {

@@ -9,8 +9,11 @@
 import {
   DEFAULT_BACKGROUND_COLOR,
   DEFAULT_PILL_COLOR,
+  DEFAULT_SLIDE_TITLE_STYLE,
   DEFAULT_TITLED_CARD_STYLE,
+  SLIDE_TITLE_STYLES,
   TITLED_CARD_STYLES,
+  type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
 import { WHITE, normalizeHex } from './color'
@@ -21,7 +24,7 @@ import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
-import { cardSurfaceEffectsOrNeutral } from './surfaceEffect'
+import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
 import {
   DEFAULT_FONT_SCALE,
@@ -782,6 +785,35 @@ const migrate25to26: MigrationFn = (data) => {
 }
 
 /**
+ * v26 → v27: slidetitler i pilleformat (§ 8, § 15) og bakgrunnseffekter på
+ * tittelpiller og aksentformatering (§ 14.4).
+ *
+ * Temaet får valget mellom ren tekst og tittelpille for slidetittelen, og to
+ * nye grupper bakgrunnseffekter. Alle dekk fra før hadde ren tekst og
+ * heldekkende piller uten effekt, så det er det som fylles inn: tittelpillene
+ * nøytrale, og aksentformateringen uten egne valg (den arver tittelpillene).
+ * En eldre Slaids avviser et dekk lagret med valgene på versjonsnummeret, i
+ * stedet for å lese det og stille miste dem ved neste lagring.
+ */
+const migrate26to27: MigrationFn = (data) => {
+  const theme = (data.theme ?? {}) as Raw
+  return {
+    ...data,
+    schemaVersion: 27,
+    theme: { ...theme, slideTitleStyle: slideTitleStyleOf(theme), cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects) },
+  }
+}
+
+/**
+ * Slidetittelens utseende slik et lagret tema har det, eller ren tekst der det
+ * mangler eller er ukjent – slik alle dekk før valget så ut. Delt av
+ * migreringen og `repairPresentation`.
+ */
+function slideTitleStyleOf(theme: Raw): SlideTitleStyle {
+  return SLIDE_TITLE_STYLES.find((known) => known === theme.slideTitleStyle) ?? DEFAULT_SLIDE_TITLE_STYLE
+}
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -823,6 +855,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   23: migrate23to24,
   24: migrate24to25,
   25: migrate25to26,
+  26: migrate26to27,
 }
 
 /**
@@ -851,7 +884,8 @@ export function repairPresentation(data: Raw): Raw {
     spacing: clampScale(theme.spacing, SPACING_RANGE, DEFAULT_SPACING),
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
-    cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects),
+    slideTitleStyle: slideTitleStyleOf(theme),
+    cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects),
   }
 
   const repairColors = (value: unknown): unknown => {

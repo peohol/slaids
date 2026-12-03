@@ -5,24 +5,31 @@
  * kortene, korttitlene og bildetekstene – og hvert med fargen som faktisk
  * tegnes, arvet eller valgt.
  *
- * Bare en gradient, eller en gjennomsiktig kortflate over en bakgrunn med
- * variasjon (§ 14.3), kan komme under kravet; en heldekkende farge får alltid
- * en tekstfarge som når det.
+ * Bare en gradient, eller en gjennomsiktig flate over en bakgrunn med
+ * variasjon (§ 14.3, § 14.4), kan komme under kravet; en heldekkende farge får
+ * alltid en tekstfarge som når det. En gjennomsiktig flate – et kort, en
+ * korttittel, en tittelpille eller en aksentpille – vurderes mot det den
+ * tegnes over, med effektene slik de tegnes (`surfaceStackContrast`): en
+ * aksentpille i et gjennomsiktig kort mot kortets ferdige flate, så
+ * lysstyrkene ganges sammen.
  */
 
 import { WHITE } from './color'
+import { inheritedPillFill, pillCardLayer } from './accentPills'
 import { hasCardTitle, imagePanelOf } from './content'
 import { fillContrast, parseFill, type Fill, type FillContrast } from './fill'
 import { collectLeaves } from './layout'
 import { sectionGoverning } from './presentation'
-import { surfaceContrast } from './surfaceContrast'
+import { surfaceContrast, surfaceStackContrast } from './surfaceContrast'
 import {
+  accentEffect,
+  drawnSurfaceEffect,
   effectiveSurfaceEffects,
   isTranslucent,
   NEUTRAL_CARD_SURFACE_EFFECTS,
-  type CardSurfaceEffects,
+  titlePillEffect,
 } from './surfaceEffect'
-import type { Presentation, ZoneContent } from './types'
+import type { Presentation, PresentationTheme, ZoneContent } from './types'
 
 type SectionColors = Pick<ReturnType<typeof sectionGoverning>, 'backgroundColor' | 'accentColor'>
 
@@ -35,6 +42,8 @@ export const FILL_WARNING_LABELS = {
   caption: 'En bildetekst',
   translucentCard: 'Et gjennomsiktig kort',
   translucentCardTitle: 'En gjennomsiktig korttittel',
+  translucentAccent: 'En gjennomsiktig tittelpille',
+  translucentHeading: 'En gjennomsiktig aksentpille',
 } as const
 
 export type FillWarning = keyof typeof FILL_WARNING_LABELS
@@ -43,15 +52,20 @@ export type FillWarning = keyof typeof FILL_WARNING_LABELS
 export const CONTRAST_WARNING =
   'Verken svart eller hvit tekst får nok kontrast over hele gradienten. Deler av teksten kan bli vanskelige å lese.'
 
-/** Advarslene som gjelder en gjennomsiktig kortflate, med sin egen forklaring. */
-export const TRANSLUCENT_WARNINGS: readonly FillWarning[] = ['translucentCard', 'translucentCardTitle']
+/** Advarslene som gjelder en gjennomsiktig flate, med sin egen forklaring. */
+export const TRANSLUCENT_WARNINGS: readonly FillWarning[] = [
+  'translucentCard',
+  'translucentCardTitle',
+  'translucentAccent',
+  'translucentHeading',
+]
 
 /**
- * En gjennomsiktig kortflate (§ 14.3): teksten leses mot fyllet og det som
+ * En gjennomsiktig flate (§ 14.3, § 14.4): teksten leses mot fyllet og det som
  * synes gjennom det, så forklaringen sier hva brukeren selv kan endre.
  */
 export const TRANSLUCENT_CONTRAST_WARNING =
-  'Teksten leses mot det som synes gjennom et gjennomsiktig kort eller en gjennomsiktig korttittel. Bakgrunnen bak varierer så mye at verken svart eller hvit tekst får nok kontrast overalt. Høyere opasitet eller en roligere bakgrunn gjør teksten lettere å lese.'
+  'Teksten leses mot det som synes gjennom en gjennomsiktig flate – et kort, en korttittel eller en pille. Bakgrunnen bak varierer så mye, eller lysstyrken gjør den så lys eller mørk, at verken svart eller hvit tekst får nok kontrast overalt. Høyere opasitet, lysstyrke nærmere 100 % eller en roligere bakgrunn gjør teksten lettere å lese.'
 
 /**
  * Bildeteksten er et eget tilfelle: teksten er alltid hvit med skygge, over
@@ -78,33 +92,54 @@ function headingFills(value: unknown, inherited: Fill, out: Fill[]): void {
  * Hvor lesbar teksten er på hver flate i ett innhold, med hva flaten er.
  * Kortflatene leses mot det som synes gjennom dem når de er gjennomsiktige
  * (`surfaceContrast`); det hvite innholdet i et kort med tittel telles bare da.
+ * Aksentpillene leses mot kortet de står i, eller sliden, med
+ * aksentformateringens effekt (`accentEffect`) – slik `ZoneContentFrame`
+ * tegner dem.
  */
 function contentContrasts(
   content: ZoneContent,
   section: SectionColors,
-  theme: CardSurfaceEffects,
+  theme: Partial<Pick<PresentationTheme, 'cardEffects'>>,
 ): [FillWarning, FillContrast][] {
   const out: [FillWarning, FillContrast][] = []
-  const effects = effectiveSurfaceEffects(theme, content)
+  const background = section.backgroundColor
+  const effects = effectiveSurfaceEffects(theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS, content)
   const card = isTranslucent(effects.card) ? 'translucentCard' : 'card'
   if (content.kind === 'untitled-card') {
-    out.push([card, surfaceContrast(content.backgroundColor, effects.card, section.backgroundColor)])
+    out.push([card, surfaceContrast(content.backgroundColor, effects.card, background)])
   }
   if (content.kind === 'titled-card' && card === 'translucentCard') {
-    out.push([card, surfaceContrast(WHITE, effects.card, section.backgroundColor)])
+    out.push([card, surfaceContrast(WHITE, effects.card, background)])
   }
-  const pill = hasCardTitle(content) ? (content.headerColor ?? section.accentColor) : section.accentColor
+  const pill = inheritedPillFill(content, section.accentColor)
   if (hasCardTitle(content)) {
     const title = isTranslucent(effects.cardTitle) ? 'translucentCardTitle' : 'cardTitle'
-    out.push([title, surfaceContrast(pill, effects.cardTitle, section.backgroundColor)])
+    out.push([title, surfaceContrast(pill, effects.cardTitle, background)])
   }
   const headings: Fill[] = []
   headingFills(content, pill, headings)
-  for (const fill of headings) out.push(['heading', fillContrast(fill)])
+  const accent = accentEffect(theme)
+  const heading = isTranslucent(accent) ? 'translucentHeading' : 'heading'
+  const below = pillCardLayer(content, effects, background)
+  for (const fill of headings) {
+    out.push([heading, surfaceStackContrast(background, [...(below ? [below] : []), { fill, effect: accent }])])
+  }
   // En bildetekst uten egen farge har tonen til pillen den hører til.
   const caption = imagePanelOf(content)?.caption
   if (caption) out.push(['caption', fillContrast(caption.color ?? pill)])
   return out
+}
+
+/**
+ * Tittelpillene (inndelingssidene, og slidetitler som piller) med temaets
+ * effekt for tittelpiller, over sidens bakgrunn – slik `TitlePill` tegner dem.
+ */
+function accentContrast(section: SectionColors, theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): [FillWarning, FillContrast] {
+  const effect = drawnSurfaceEffect(titlePillEffect(theme), section.backgroundColor)
+  return [
+    isTranslucent(effect) ? 'translucentAccent' : 'accent',
+    surfaceContrast(section.accentColor, effect, section.backgroundColor),
+  ]
 }
 
 /** Hva på sliden som har for lav kontrast, hver ting én gang, i en fast rekkefølge. */
@@ -113,10 +148,12 @@ export function fillWarnings(presentation: Presentation, slideId: string): FillW
   // En miniapp eller video fyller hele sliden selv: ingen Slaids-tekst står mot bakgrunnen.
   if (!slide || (slide.kind !== 'content' && slide.kind !== 'section')) return []
   const section = sectionGoverning(presentation, slideId)
+  const { theme } = presentation
   const contrasts: [FillWarning, FillContrast][] = [['background', fillContrast(section.backgroundColor)]]
-  if (slide.kind === 'section') contrasts.push(['accent', fillContrast(section.accentColor)])
+  // Aksenten bærer tekst på en inndelingsside, og på en slide med tittelpille.
+  const pillTitle = slide.kind === 'content' && slide.title !== null && theme.slideTitleStyle === 'pill'
+  if (slide.kind === 'section' || pillTitle) contrasts.push(accentContrast(section, theme))
   if (slide.kind === 'content') {
-    const theme = presentation.theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS
     for (const leaf of collectLeaves(slide.root)) {
       if (leaf.content) contrasts.push(...contentContrasts(leaf.content, section, theme))
     }

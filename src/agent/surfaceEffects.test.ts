@@ -135,6 +135,8 @@ describe('kortenes effekter gjennom agentverktøyene', () => {
     expect(themed.theme.cardEffects).toEqual({
       card: { opacity: 0.3, blur: 0, brightness: 1 },
       cardTitle: { opacity: 1, blur: 0, brightness: 1 },
+      titlePill: { opacity: 1, blur: 0, brightness: 1 },
+      accent: {},
     })
     // Arv er ikke en kopi: kortet har fortsatt ingen egne valg.
     expect(await zoneEffects(context, deck)).toBeUndefined()

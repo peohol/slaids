@@ -17,15 +17,16 @@ import {
   DEFAULT_PILL_COLOR,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
 import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
-import { fillCss, fillTextLook, type Fill } from '../../domain/fill'
+import { fillCss, type Fill } from '../../domain/fill'
+import { isDocEmpty, titleAlign } from '../../domain/richdoc'
 import { pillTokenStyle } from './pillTokens'
-import { textLookStyle } from './textLook'
+import { accentSurfaceAttributes } from './accentSurface'
+import { accentEffect } from '../../domain/surfaceEffect'
 
 export { pillTokenStyle }
 import type { ContentSlide, LeafNode, PresentationTheme, Rect } from '../../domain/types'
@@ -37,7 +38,7 @@ import {
 } from './SlideRenderContext'
 import { ThemeLogoImage } from './ThemeLogoImage'
 import { RichDocView } from './RichDocView'
-import { TitleFitLine } from './TitleFitLine'
+import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
 
@@ -51,10 +52,15 @@ import { ZoneFitBox } from './ZoneFitBox'
 export function slideTokenStyle(
   theme: PresentationTheme,
   pillColor: Fill = DEFAULT_PILL_COLOR,
+  /** Slidens bakgrunn: aksentpillene tegnes over den (§ 14.4). Utelatt i målingen, som bare ser geometrien. */
+  background?: Fill,
 ): React.CSSProperties {
   const tokens = themeMetrics(theme)
   return {
-    ...pillTokenStyle(pillColor),
+    ...pillTokenStyle(
+      pillColor,
+      background === undefined ? undefined : { effect: accentEffect(theme), backdrop: { background, below: [] } },
+    ),
     fontFamily: theme.bodyFontFamily,
     '--slaids-body-font-size': `${tokens.bodyFontSize}px`,
     '--slaids-body-line-height': String(BODY_LINE_HEIGHT),
@@ -106,29 +112,25 @@ export function SlideView({
     <div
       className={className ? `slide ${className}` : 'slide'}
       data-slide-id={slide.id}
+      {...accentSurfaceAttributes(accentEffect(theme))}
       style={{
         width: SLIDE_WIDTH,
         height: SLIDE_HEIGHT,
         background: fillCss(colors.background),
-        ...slideTokenStyle(theme, colors.accent),
+        ...slideTokenStyle(theme, colors.accent, colors.background),
       }}
     >
       {geometry.titleRect &&
         (renderTitle ? (
           renderTitle(geometry.titleRect)
         ) : (
-          <TitleFitLine
-            className="slide-title"
-            fontSize={themeMetrics(theme).titleFontSize}
-            style={{
-              ...absoluteStyle(geometry.titleRect),
-              ...textLookStyle(fillTextLook(colors.background)),
-              fontFamily: theme.headingFontFamily,
-              lineHeight: TITLE_LINE_HEIGHT,
-            }}
+          <SlideTitle
+            rect={geometry.titleRect}
+            align={slide.title ? titleAlign(slide.title) : 'center'}
+            hidePill={!slide.title || isDocEmpty(slide.title)}
           >
             {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />}
-          </TitleFitLine>
+          </SlideTitle>
         ))}
 
       {leaves.map((leaf) => {

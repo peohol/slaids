@@ -110,6 +110,23 @@ export const SECTION_SUBTITLE_FONT_SIZE = 30
 export const SECTION_PILL_PADDING_X_EM = 0.6
 export const SECTION_PILL_PADDING_Y_EM = 0.16
 
+/**
+ * Hvor høy en tittelpille er: linjen pluss polstringen over og under, i den
+ * samme formen inndelingspillene har (`SECTION_PILL_PADDING_Y_EM`).
+ */
+export function titlePillHeightFor(fontSize: number): number {
+  return fontSize * TITLE_LINE_HEIGHT + fontSize * SECTION_PILL_PADDING_Y_EM * 2
+}
+
+/**
+ * Tittelsonens høyde når slidetittelen er en pille (`SLIDE_TITLE_STYLES`):
+ * hele pillen, rundet *opp* til hele piksler, så pillen alltid står innenfor
+ * sonen og sonen aldri er lavere enn det som tegnes i den.
+ */
+export function titlePillZoneHeightFor(fontSize: number): number {
+  return Math.ceil(titlePillHeightFor(fontSize) - 1e-9)
+}
+
 /** Card typography and chrome. */
 export const CARD_RADIUS = 14
 export const CARD_PADDING = 16
@@ -151,6 +168,25 @@ export const TITLED_CARD_STYLES = ['joined', 'tab', 'floating'] as const
 export type TitledCardStyle = (typeof TITLED_CARD_STYLES)[number]
 
 export const DEFAULT_TITLED_CARD_STYLE: TitledCardStyle = 'joined'
+
+/**
+ * Hvordan slidetittelen på en vanlig slide tegnes – et temavalg, så alle
+ * slides i et dekk ser like ut.
+ *
+ *  - `text`: ren tekst rett på slidens bakgrunn.
+ *  - `pill`: teksten i en pille i aksentfargen til inndelingen som styrer
+ *    sliden, formet som inndelingspillene (samme polstring, radius, skygge og
+ *    flate). Pillen er like bred som teksten og står der tittelens justering
+ *    sier. Tittelsonen er da høy nok til hele pillen
+ *    (`titlePillZoneHeightFor`), og teksten har bredden minus polstringen.
+ *
+ * Det første er slik alle dekk lagret før valget fantes, ser ut.
+ */
+export const SLIDE_TITLE_STYLES = ['text', 'pill'] as const
+
+export type SlideTitleStyle = (typeof SLIDE_TITLE_STYLES)[number]
+
+export const DEFAULT_SLIDE_TITLE_STYLE: SlideTitleStyle = 'text'
 
 /* ------------------------------------------------------------------ *
  * Logo (§ 15.2)

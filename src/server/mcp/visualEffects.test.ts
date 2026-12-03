@@ -12,7 +12,13 @@
 
 import { afterAll, describe, expect, it } from 'vitest'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
-import { SURFACE_BLUR_RANGE, SURFACE_KINDS, SURFACE_OPACITY_RANGE } from '../../domain/surfaceEffect'
+import {
+  FULL_THEME_SURFACES,
+  SURFACE_BLUR_RANGE,
+  SURFACE_KINDS,
+  SURFACE_OPACITY_RANGE,
+  THEME_SURFACE_GROUPS,
+} from '../../domain/surfaceEffect'
 import {
   callOk,
   callProtocolError,
@@ -73,12 +79,18 @@ const twoByTwo = (animated: boolean) => ({
 })
 
 describe('tools/list publiserer de nye designfeltene', () => {
-  it('har cardEffects i set_theme med begge flatene og domenets grenser', async () => {
+  it('har cardEffects i set_theme med alle fire gruppene og domenets grenser', async () => {
     const tool = (await listedTools()).get('slaids_set_theme')!
     const effects = tool.inputSchema.properties!.cardEffects
     expect(effects.description).toMatch(/opacity/)
-    expect(Object.keys(effects.properties!)).toEqual([...SURFACE_KINDS])
-    for (const surface of SURFACE_KINDS) {
+    expect(Object.keys(effects.properties!)).toEqual([...THEME_SURFACE_GROUPS])
+    // Aksentformateringen arver tittelpillene: null går tilbake til dem.
+    for (const property of ['opacity', 'blur', 'brightness'] as const) {
+      const field = effects.properties!.accent.properties![property]
+      expect(field.anyOf?.some((branch) => branch.type === 'null')).toBe(true)
+      expect(field.description).toMatch(/null går tilbake til tittelpillenes/)
+    }
+    for (const surface of FULL_THEME_SURFACES) {
       const { opacity, blur } = effects.properties![surface].properties!
       expect([opacity.minimum, opacity.maximum]).toEqual([SURFACE_OPACITY_RANGE.min, SURFACE_OPACITY_RANGE.max])
       expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
@@ -146,6 +158,8 @@ describe('tools/call leser og skriver de samme verdiene', () => {
     expect((themed.theme as { cardEffects: unknown }).cardEffects).toEqual({
       card: { opacity: 0.8, blur: 12, brightness: 1.8 },
       cardTitle: { opacity: 1, blur: 0, brightness: 1 },
+      titlePill: { opacity: 1, blur: 0, brightness: 1 },
+      accent: {},
     })
 
     await callOk(deployment, 'slaids_set_zone_card', {

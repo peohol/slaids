@@ -15,17 +15,19 @@ import {
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
 import { cardShadow, themeMetrics, type ThemeMetrics } from '../../domain/metrics'
 import {
+  accentEffect,
   drawnSurfaceEffect,
   effectiveSurfaceEffects,
   NEUTRAL_CARD_SURFACE_EFFECTS,
   surfaceLayers,
-  type SurfaceEffect,
 } from '../../domain/surfaceEffect'
-import { surfaceText, type SurfaceText } from '../../domain/surfaceContrast'
+import { inheritedPillFill, pillCardLayer } from '../../domain/accentPills'
+import { surfaceText, type SurfaceLayer, type SurfaceText } from '../../domain/surfaceContrast'
 import { WHITE } from '../../domain/color'
 import { fillDividerColor, fillTextLook, type Fill } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
 import type {
+  PresentationTheme,
   TextAlign,
   CardBody,
   ImagePanel,
@@ -38,6 +40,7 @@ import type {
 } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { pillTokenStyle } from './pillTokens'
+import { AccentBackdropProvider, accentSurfaceMode, type AccentBackdrop } from './accentSurface'
 import { surfaceBackground, tabLayeredStyle } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 
@@ -336,9 +339,9 @@ export function ZoneContentFrame({
 
   if (content.kind === 'untitled-card') {
     const text = surfaceText(content.backgroundColor, effects.card, colors.background)
-    const surface = surfaceBackground(content.backgroundColor, drawnSurfaceEffect(effects.card, colors.background), {
-      shadow: cardShadow(theme),
-    })
+    const layer = pillCardLayer(content, effects, colors.background)!
+    const surface = surfaceBackground(layer.fill, layer.effect, { shadow: cardShadow(theme) })
+    const accent = cardAccentScope(theme, inheritedPillFill(content, colors.accent), layer, colors.background)
     return (
       <div
         className={surface.layered ? 'zone-content zone-content--card surface--layered' : 'zone-content zone-content--card'}
@@ -346,18 +349,22 @@ export function ZoneContentFrame({
         style={{
           ...surface.style,
           ...textLookStyle(text),
+          ...accent?.style,
           borderRadius: CARD_RADIUS,
           padding: tokens.cardPadding,
         }}
       >
         {surface.layers}
-        <SubfieldStack
-          body={content.body}
-          dividerColor={text.divider}
-          gap={tokens.subfieldGap}
-          renderField={renderField}
-          renderDivider={renderDivider}
-        />
+        {withAccentBackdrop(
+          accent,
+          <SubfieldStack
+            body={content.body}
+            dividerColor={text.divider}
+            gap={tokens.subfieldGap}
+            renderField={renderField}
+            renderDivider={renderDivider}
+          />,
+        )}
       </div>
     )
   }
@@ -370,7 +377,7 @@ export function ZoneContentFrame({
    */
   const titled = content
   const isImage = titled.kind === 'titled-image-card'
-  const headerColor = titled.headerColor ?? colors.accent
+  const headerColor = inheritedPillFill(titled, colors.accent)
   const headerText = surfaceText(headerColor, effects.cardTitle, colors.background)
   const align = titleAlign(titled.title)
   const look = titledCardStyles(tokens, cardShadow(theme), align, isImage)
@@ -454,7 +461,14 @@ export function ZoneContentFrame({
           </div>
         </div>
       ) : (
-        <TitledCardBody look={look.body} effect={effects.card} text={bodyText} background={colors.background} padding={tokens.cardPadding}>
+        <TitledCardBody
+          look={look.body}
+          layer={pillCardLayer(titled, effects, colors.background)!}
+          text={bodyText}
+          background={colors.background}
+          pill={headerColor}
+          padding={tokens.cardPadding}
+        >
           {/*
             Innholdet er sitt eget område for forminsking (`ZoneFitBox`): tekst
             som ikke får plass her, tegnes mindre uten at tittelen gjør det.
@@ -482,28 +496,56 @@ export function ZoneContentFrame({
  */
 function TitledCardBody({
   look,
-  effect,
+  layer,
   text,
   background,
+  pill,
   padding,
   children,
 }: {
   look: CSSProperties
-  effect: SurfaceEffect
+  /** Den hvite flaten slik den tegnes, med kortets effekt (`pillCardLayer`). */
+  layer: SurfaceLayer
   text: SurfaceText
   background: Fill
+  /** Aksentpillenes farge i kortet: kortets tittelfarge. */
+  pill: Fill
   padding: number
   children: ReactNode
 }) {
+  const { theme } = useSlideRender()
   const { boxShadow, ...rest } = look
-  const surface = surfaceBackground(WHITE, drawnSurfaceEffect(effect, background), { shadow: boxShadow })
+  const surface = surfaceBackground(layer.fill, layer.effect, { shadow: boxShadow })
+  const accent = cardAccentScope(theme, pill, layer, background)
   return (
     <div
       className={surface.layered ? 'card-body surface--layered' : 'card-body'}
-      style={{ ...rest, ...surface.style, padding, ...textLookStyle(text) }}
+      style={{ ...rest, ...surface.style, padding, ...textLookStyle(text), ...accent?.style }}
     >
       {surface.layers}
-      {children}
+      {withAccentBackdrop(accent, children)}
     </div>
   )
+}
+
+/**
+ * Aksentpillene på en kortflate (§ 14.4). En gjennomsiktig pille ser kortets
+ * ferdige flate, så teksten i den velges mot kortet og det som synes gjennom
+ * det, og overskrifter med egen farge får det samme å regne mot. `null` når
+ * aksentformateringen er heldekkende: da er alt nøyaktig som før.
+ */
+function cardAccentScope(
+  theme: PresentationTheme,
+  pill: Fill,
+  card: SurfaceLayer,
+  background: Fill,
+): { style: CSSProperties; backdrop: AccentBackdrop } | null {
+  const effect = accentEffect(theme)
+  if (!accentSurfaceMode(effect)) return null
+  const backdrop = { background, below: [card] }
+  return { style: pillTokenStyle(pill, { effect, backdrop }), backdrop }
+}
+
+function withAccentBackdrop(scope: { backdrop: AccentBackdrop } | null, children: ReactNode): ReactNode {
+  return scope ? <AccentBackdropProvider value={scope.backdrop}>{children}</AccentBackdropProvider> : children
 }

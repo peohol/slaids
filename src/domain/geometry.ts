@@ -26,7 +26,7 @@ import {
   titleZoneHeightFor,
 } from './constants'
 import { minimumSizeForContent, rectHolds } from './contentSize'
-import { themeMetrics, type ThemeMetrics } from './metrics'
+import { themeMetrics, type ThemeMetrics, type TitlePillMetrics } from './metrics'
 import type { Axis, ContentSlide, LayoutNode, LeafNode, NodeId, Rect, Size } from './types'
 
 export type { Size } from './types'
@@ -38,6 +38,12 @@ export const SECTION_SUBTITLE_NODE_ID = '__section_subtitle__'
 export interface SlideGeometry {
   /** Rect of the deterministic title zone, or `null` when the slide has none. */
   titleRect: Rect | null
+  /**
+   * Linjen tittelens tekst får: hele tittelsonen for ren tekst, og innenfor
+   * pillens polstring for en tittelpille. Det er denne bredden en tittel måles
+   * mot (`slideOverflow`), og den samme bredden pillen gir teksten.
+   */
+  titleLineRect: Rect | null
   /** Rect of the layout tree root. */
   mainRect: Rect
   /** Rect for every node in the layout tree, keyed by node id. */
@@ -50,6 +56,13 @@ export interface GeometryOptions {
   slideHeight?: number
   inset?: number
   titleHeight?: number
+  /**
+   * Tittelpillen tittelsonen rommer, eller `null`/utelatt for ren tekst. Bare
+   * hvor mye plass teksten har (`titleLineRect`), avhenger av den; tittelsonens
+   * høyde er `titleHeight`, som temaet allerede har gjort høy nok til pillen
+   * (`geometryForTheme`).
+   */
+  titlePill?: TitlePillMetrics | null
   /**
    * The strip the progress indicator occupies along the bottom edge.
    *
@@ -94,6 +107,7 @@ interface ResolvedOptions {
   slideHeight: number
   inset: number
   titleHeight: number
+  titlePill: TitlePillMetrics | null
   progressHeight: number
   metrics: ThemeMetrics
   logo: LogoReservation | null
@@ -106,6 +120,7 @@ export function resolveOptions(options: GeometryOptions = {}): ResolvedOptions {
     slideHeight: options.slideHeight ?? SLIDE_HEIGHT,
     inset: options.inset ?? SLIDE_INSET,
     titleHeight: options.titleHeight ?? titleZoneHeightFor(TITLE_FONT_SIZE),
+    titlePill: options.titlePill ?? null,
     progressHeight: options.progressHeight ?? PROGRESS_BAR_HEIGHT,
     metrics: options.metrics ?? themeMetrics(),
     logo: options.logo && options.logo.size > 0 ? options.logo : null,
@@ -320,6 +335,28 @@ export function computeTitleRect(hasTitle: boolean, options: GeometryOptions = {
 }
 
 /**
+ * Linjen en tittel i `titleRect` får (se `SlideGeometry.titleLineRect`).
+ *
+ * For en tittelpille er det sonen minus pillens polstring til sidene, og
+ * linjen midt i høyden – akkurat der rendreren tegner teksten i pillen.
+ */
+export function titleLineRectIn(titleRect: Rect, pill: TitlePillMetrics | null): Rect {
+  if (!pill) return titleRect
+  return {
+    x: titleRect.x + pill.paddingX,
+    y: titleRect.y + (titleRect.height - pill.lineHeight) / 2,
+    width: Math.max(0, titleRect.width - pill.paddingX * 2),
+    height: pill.lineHeight,
+  }
+}
+
+/** Linjen tittelens tekst får (eller `null`) for en slide med disse valgene. */
+export function computeTitleLineRect(hasTitle: boolean, options: GeometryOptions = {}): Rect | null {
+  const titleRect = computeTitleRect(hasTitle, options)
+  return titleRect && titleLineRectIn(titleRect, resolveOptions(options).titlePill)
+}
+
+/**
  * Rect of the main layout area, accounting for the optional title zone, the
  * logo's strip and the progress indicator every slide carries along its bottom
  * edge.
@@ -350,10 +387,11 @@ export function computeSlideGeometry(
   const o = resolveOptions(options)
   const hasTitle = slide.title !== null
   const titleRect = computeTitleRect(hasTitle, o)
+  const titleLineRect = titleRect && titleLineRectIn(titleRect, o.titlePill)
   const mainRect = computeMainRect(hasTitle, o)
   const rects = computeLayoutRects(slide.root, mainRect, o.gap)
   if (titleRect) rects.set(TITLE_NODE_ID, titleRect)
-  return { titleRect, mainRect, rects }
+  return { titleRect, titleLineRect, mainRect, rects }
 }
 
 /* ------------------------------------------------------------------ *

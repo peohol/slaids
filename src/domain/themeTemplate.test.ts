@@ -87,6 +87,8 @@ describe('lagret innhold', () => {
     expect(parseThemeTemplateContent({ ...content, theme: { ...content.theme, cardEffects } })?.theme.cardEffects).toEqual({
       card: { opacity: 0.4, blur: 10, brightness: 1 },
       cardTitle: { opacity: 0.8, blur: 0, brightness: 1 },
+      titlePill: { opacity: 1, blur: 0, brightness: 1 },
+      accent: {},
     })
   })
 

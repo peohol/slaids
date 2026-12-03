@@ -323,10 +323,12 @@ export function slideOverflow(
     ...options.geometry,
   })
   const overflow = subtreeOverflow(slide.root, geometry.mainRect, context, options)
-  if (options.fitsTitle && slide.title && geometry.titleRect) {
+  // Linjen, ikke hele sonen: i en tittelpille har teksten sonen minus pillens
+  // polstring, akkurat som på en inndelingsside.
+  if (options.fitsTitle && slide.title && geometry.titleLineRect) {
     overflow.set(
       overflowKey(TITLE_NODE_ID),
-      options.fitsTitle(slide.title, geometry.titleRect, context).overflow,
+      options.fitsTitle(slide.title, geometry.titleLineRect, context).overflow,
     )
   }
   return overflow
@@ -708,6 +710,8 @@ function failingRect(
   }
   // Nothing on an interactive slide is measured, so nothing on it can regress.
   if (slide.kind !== 'content') return null
-  const geometry = { ...geometryForDeck(after), ...options.geometry }
-  return computeSlideGeometry(slide, geometry).rects.get(regression.nodeId) ?? null
+  const geometry = computeSlideGeometry(slide, { ...geometryForDeck(after), ...options.geometry })
+  // En tittel ble målt mot linjen sin, så det er den plassen den hadde.
+  if (regression.nodeId === TITLE_NODE_ID) return geometry.titleLineRect
+  return geometry.rects.get(regression.nodeId) ?? null
 }

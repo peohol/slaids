@@ -1667,6 +1667,11 @@ button.palette__swatch {
   background-image: none !important;
 }
 
+/* En aksentpille med lag (§ 14.4) har stillbildet på fyllaget (`slide.css`). */
+[data-accent-surface] .rich-doc [data-mesh-drawn]::after {
+  background-image: none !important;
+}
+
 .mesh-animation-layer {
   position: absolute;
   inset: 0;

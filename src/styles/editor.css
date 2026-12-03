@@ -3999,10 +3999,26 @@
   position: absolute;
   inset: 0;
   margin: auto;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 0 1px var(--chrome-border);
   pointer-events: none;
+}
+
+/* Sliden og stripen med tittelpillene, hver med sin egen tynne ramme. */
+.theme-preview__parts {
+  display: flex;
+  flex-direction: column;
+}
+
+.theme-preview__parts > * {
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: calc(var(--radius-sm) / var(--theme-preview-scale, 1));
+  box-shadow: 0 0 0 calc(1px / var(--theme-preview-scale, 1)) var(--chrome-border);
+}
+
+.theme-preview__pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .theme-modal__colors {
@@ -4114,6 +4130,50 @@
 
 .card-look[data-shadows='on'][data-look='joined'] .card-look__card {
   border-radius: 4px;
+}
+
+/* Slidetittelens utseende i temaeditoren: en tittelstrek, ren eller i en pille. */
+.title-look {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 104px;
+  height: 68px;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+
+.title-look__title {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  height: 14px;
+  padding: 0 9px;
+  border-radius: 999px;
+}
+
+/* Tittelen, som en strek. */
+.title-look__title::after {
+  content: '';
+  width: 30px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.title-look__body {
+  flex: 1 1 auto;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.title-look[data-shadows='on'][data-look='pill'] .title-look__title,
+.title-look[data-shadows='on'] .title-look__body {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
 /* ------------------------------------------------------------------ *

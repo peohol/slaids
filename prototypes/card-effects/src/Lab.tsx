@@ -228,7 +228,7 @@ export function Lab() {
   const slide = useMemo(() => buildSlide(settings), [settings])
   const value = useMemo<SlideRenderValue>(() => {
     // Effektene er temaets (§ 14.3), slik appen gir dem; prøvesiden tillater bare større verdier.
-    const theme = { ...defaultTheme(), titledCardStyle: settings.style, cardEffects: settings.effects }
+    const theme = { ...defaultTheme(), titledCardStyle: settings.style, cardEffects: { ...defaultTheme().cardEffects, ...settings.effects } }
     return {
       theme,
       numbering: new Map(),

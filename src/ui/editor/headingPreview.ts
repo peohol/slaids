@@ -16,7 +16,9 @@ import type { Editor } from '@tiptap/react'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { parseFill, type Fill } from '../../domain/fill'
-import { cssText, headingFillStyle } from '../slide/pillTokens'
+import { stableJson } from '../../domain/meshFill'
+import { accentSurfaceMode, type AccentSurface } from '../slide/accentSurface'
+import { cssText, headingFillStyle, headingTextStyle } from '../slide/pillTokens'
 
 interface HeadingPreview {
   pos: number
@@ -50,6 +52,61 @@ export const headingPreviewPlugin = (): Plugin<HeadingPreview | null> =>
     },
   })
 
+/**
+ * Teksten på overskrifter med egen farge når aksentformateringen er
+ * gjennomsiktig (§ 14.4).
+ *
+ * Tiptap skriver overskriftens stil fra dokumentet alene (`SlaidsHeading`),
+ * med teksten valgt mot fargen som om pillen var heldekkende. Over en
+ * gjennomsiktig pille må teksten velges mot det som synes gjennom: kortet rundt
+ * og sliden. Det vet bare feltet som står i kortet, så det gir pluginen flaten
+ * (`setAccentSurface`), og pluginen legger tekststilen – den samme som den
+ * statiske visningen skriver (`headingTextStyle`) – på hver slik overskrift som
+ * et dekor. Med en heldekkende pille er det ingenting å legge til.
+ */
+const accentKey = new PluginKey<AccentSurface | null>('slaidsAccentSurface')
+
+export const accentSurfacePlugin = (): Plugin<AccentSurface | null> =>
+  new Plugin<AccentSurface | null>({
+    key: accentKey,
+    state: {
+      init: () => null,
+      apply(tr, surface) {
+        const meta = tr.getMeta(accentKey) as AccentSurface | null | undefined
+        return meta === undefined ? surface : meta
+      },
+    },
+    props: {
+      decorations(state) {
+        const surface = accentKey.getState(state)
+        if (!surface) return null
+        const previewed = key.getState(state)?.pos
+        const decorations: Decoration[] = []
+        state.doc.descendants((node, pos) => {
+          if (node.type.name !== 'heading') return
+          const fill = parseFill(node.attrs.color)
+          if (fill && pos !== previewed) {
+            decorations.push(Decoration.node(pos, pos + node.nodeSize, { style: cssText(headingTextStyle(fill, surface)) }))
+          }
+          return false
+        })
+        return decorations.length > 0 ? DecorationSet.create(state.doc, decorations) : null
+      },
+    },
+  })
+
+/**
+ * Gi feltet flaten aksentpillene tegnes over. Bare en endring sendes: samme
+ * flate på nytt er ingen transaksjon.
+ */
+export function setAccentSurface(editor: Editor, surface: AccentSurface): void {
+  if (editor.isDestroyed) return
+  const next = accentSurfaceMode(surface.effect) ? surface : null
+  const current = accentKey.getState(editor.state) ?? null
+  if (stableJson(current) === stableJson(next)) return
+  editor.view.dispatch(editor.state.tr.setMeta(accentKey, next).setMeta('addToHistory', false))
+}
+
 /** Overskriften som begynner på `pos`, eller `null` når det ikke er en der. */
 function headingAt(editor: Editor, pos: number) {
   const node = editor.state.doc.nodeAt(pos)
@@ -80,6 +137,7 @@ export function setHeadingFillAt(editor: Editor, pos: number, fill: Fill | null,
 /** Vis `fill` på overskriften som begynner på `pos`, eller ta utkastet bort (`null`). */
 export function previewHeadingFill(editor: Editor, pos: number, fill: Fill | null): void {
   if (editor.isDestroyed) return
-  const preview = fill === null ? null : { pos, style: cssText(headingFillStyle(fill)) }
+  const surface = accentKey.getState(editor.state) ?? undefined
+  const preview = fill === null ? null : { pos, style: cssText(headingFillStyle(fill, surface)) }
   editor.view.dispatch(editor.state.tr.setMeta(key, preview).setMeta('addToHistory', false))
 }

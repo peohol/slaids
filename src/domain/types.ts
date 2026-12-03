@@ -12,12 +12,13 @@ import type { Fill } from './fill'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
 import type { PlannedImage } from './imagePlan'
-import type { CardSurfaceEffects, SurfaceEffectOverrides } from './surfaceEffect'
+import type { SurfaceEffectOverrides, ThemeSurfaceEffects } from './surfaceEffect'
 import type {
   InteractiveStyleContract,
   LogoSectionPlacement,
   LogoSectionVisibility,
   LogoSlidePosition,
+  SlideTitleStyle,
   TitledCardStyle,
 } from './constants'
 
@@ -526,11 +527,18 @@ export interface PresentationTheme {
   /** Hvordan et kort med tittel tegner tittelen. Se `TITLED_CARD_STYLES`. */
   titledCardStyle: TitledCardStyle
   /**
-   * Gjennomsiktighet og bakgrunnsuskarphet på kortene og korttitlene (§ 14.3).
-   * Gjelder alle flater som ikke har valgt noe selv. Heldekkende og skarpt er
-   * standard, og slik ser alle dekk fra før innstillingen fantes ut.
+   * Hvordan slidetittelen på vanlige slides tegnes: som ren tekst eller i en
+   * tittelpille i inndelingens aksentfarge. Se `SLIDE_TITLE_STYLES`.
    */
-  cardEffects: CardSurfaceEffects
+  slideTitleStyle: SlideTitleStyle
+  /**
+   * Bakgrunnseffektene – dekkevne, uskarphet og lysstyrke – på kortene,
+   * korttitlene, tittelpillene og aksentformateringen (§ 14.3, § 14.4). Kort
+   * og korttitler som ikke har valgt noe selv, følger temaet; aksentformateringen
+   * arver tittelpillene egenskap for egenskap. Heldekkende, skarpt og uendret
+   * lysstyrke er standard, og slik ser alle dekk fra før innstillingene fantes ut.
+   */
+  cardEffects: ThemeSurfaceEffects
   /**
    * Presentasjonens logo, eller fraværende når den ikke har noen (§ 15.2).
    *

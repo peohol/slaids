@@ -53,11 +53,8 @@ import { SURFACE_KINDS, type SurfaceEffectPatch } from '../../domain/surfaceEffe
 import {
   CARD_SURFACE_HINT,
   CARD_TITLE_SURFACE_HINT,
-  SURFACE_BLUR_HINT,
-  SURFACE_BRIGHTNESS_HINT,
   SURFACE_EFFECTS_HINT,
-  SURFACE_OPACITY_HINT,
-  surfacePropertyNumber,
+  inheritingSurfaceEffectSchema,
 } from './theme'
 import {
   bodyOf,
@@ -271,14 +268,7 @@ export const setZoneText = defineOperation({
  * Ett korts egne effekter på én flate: et tall setter, `null` arver temaets,
  * utelatt beholder. Domenets grenser, så et tall utenfor avvises før kallet.
  */
-const zoneSurfaceEffectSchema = z.strictObject({
-  opacity: surfacePropertyNumber('opacity').nullable().optional().describe(`${SURFACE_OPACITY_HINT} null går tilbake til temaets.`),
-  blur: surfacePropertyNumber('blur').nullable().optional().describe(`${SURFACE_BLUR_HINT} null går tilbake til temaets.`),
-  brightness: surfacePropertyNumber('brightness')
-    .nullable()
-    .optional()
-    .describe(`${SURFACE_BRIGHTNESS_HINT} null går tilbake til temaets.`),
-})
+const zoneSurfaceEffectSchema = inheritingSurfaceEffectSchema('temaets')
 
 export const setZoneCard = defineOperation({
   name: 'set_zone_card',

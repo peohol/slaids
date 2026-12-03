@@ -19,7 +19,7 @@ import { ACCENT_NODE, alignableBlockOf, drawnAlign, IMAGE_NODE, type DocField } 
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import type { Editor, Extensions } from '@tiptap/react'
 import { CitationExtension } from './CitationExtension'
-import { headingPreviewPlugin } from './headingPreview'
+import { accentSurfacePlugin, headingPreviewPlugin } from './headingPreview'
 import { SlaidsImageExtension } from './SlaidsImageExtension'
 import { PlainPasteExtension } from './PlainPasteExtension'
 import { ReferenceLinkExtension } from './ReferenceLinkExtension'
@@ -226,7 +226,7 @@ const SlaidsHeading = Heading.extend({
     }
   },
   addProseMirrorPlugins() {
-    return [...(this.parent?.() ?? []), headingPreviewPlugin()]
+    return [...(this.parent?.() ?? []), headingPreviewPlugin(), accentSurfacePlugin()]
   },
 }).configure({ levels: [1] })
 

@@ -4,18 +4,28 @@
  * html-to-image tegner siden som et SVG-bilde, og der tegner ikke Chromium
  * `backdrop-filter`. Uten lysstyrken ville teksten på et kort kunne stå i
  * feil farge, fordi tekstfargen er valgt mot bakgrunnen gjort lysere eller
- * mørkere. Hvert filterlag får derfor en kopi av den nærmeste malte flaten
- * bak seg, i samme størrelse og posisjon som originalen, med det samme
- * filteret som vanlig `filter`. Laget klipper kopien til kortets form.
+ * mørkere. Hvert filterlag får derfor en kopi av det som er tegnet bak det,
+ * i samme størrelse og posisjon som originalen, med det samme filteret som
+ * vanlig `filter`. Laget klipper kopien til flatens form.
  *
- * Laget og flaten bak kan være tegnet i hver sin skala: et kort i en sone som
- * er forminsket for å få plass (`ZoneFitBox`), står i en mindre skala enn
- * sliden. Kopien tegnes derfor i skjermens mål og skaleres inn i laget, og
- * flatens bakgrunn tegnes i flatens egne og skaleres på plass (`mirrored`),
- * så både størrelse, posisjon og bakgrunnens mål stemmer med skjermen.
+ * Kopien er den nærmeste malte flaten bak laget (som regel sidens fyll), og
+ * over den lagene til hver gjennomsiktige flate laget står i. Slik ser en
+ * aksentpille i et gjennomsiktig kort kortet slik det er tegnet, og
+ * effektene ganges sammen som på skjermen. Andre elementer bak flaten er
+ * ikke med; det er nok for kort på en side, som er det vanlige.
  *
- * Kopien viser bare flatens egen bakgrunn (som regel sidens fyll), ikke andre
- * elementer bak kortet. Det er nok for kort på en side, som er det vanlige.
+ * Laget, flaten bak og flatene imellom kan være tegnet i hver sin skala: et
+ * kort i en sone som er forminsket for å få plass (`ZoneFitBox`), står i en
+ * mindre skala enn sliden, og et korts innhold kan forminskes for seg, under
+ * kortets tittel. Kopien tegnes derfor i skjermens mål og skaleres inn i
+ * laget, og hver flate i den tegnes i sine egne og skaleres på plass
+ * (`mirrored`), så størrelse,
+ * posisjon, bakgrunnens mål og avrundingene stemmer med skjermen gjennom hele
+ * kjeden.
+ *
+ * En aksentpille har filteret på `::before`. Det gjøres først om til et ekte
+ * filterlag, likt kortenes (`data-backdrop-layer` i `slide.css`), så det
+ * etterlignes på samme måte.
  */
 
 /** En beregnet farge med alfa 0, slik Chromium skriver «transparent». */
@@ -46,6 +56,15 @@ function backdropOf(layer: HTMLElement, boundary: HTMLElement): HTMLElement | nu
     if (element === boundary) break
   }
   return null
+}
+
+/** De gjennomsiktige flatene mellom laget og bakgrunnen, ytterst først. */
+function layeredBetween(layer: HTMLElement, backdrop: HTMLElement): HTMLElement[] {
+  const hosts: HTMLElement[] = []
+  for (let element = layer.parentElement?.parentElement ?? null; element && element !== backdrop; element = element.parentElement) {
+    if (element.matches('.surface--layered')) hosts.push(element)
+  }
+  return hosts.reverse()
 }
 
 /** Skjermens bokser regnet om til et elements egne CSS-piksler: `origin` er null, `scale` er enheter per skjermpiksel. */
@@ -96,7 +115,8 @@ function blurRadius(filter: string): number {
 }
 
 /**
- * Det laget ser: bakgrunnen, filtrert. Kopien tegnes i skjermens mål og
+ * Det laget ser: bakgrunnen, og over den lagene til flatene det står i,
+ * filtrert. Kopien tegnes i skjermens mål og
  * skaleres inn i laget, så den har omtrent slidens størrelse uansett hvor
  * forminsket laget er; uskarpheten regnes om til de samme målene. Den
  * filtrerte flaten er bare laget og det uskarpheten trenger rundt det. Et
@@ -130,17 +150,28 @@ function backdropCopy(layer: HTMLElement, backdrop: HTMLElement, filter: string)
   const source = getComputedStyle(backdrop)
   for (const property of BACKGROUND_PROPERTIES) background.style.setProperty(property, source.getPropertyValue(property))
   area.append(background)
+  for (const host of layeredBetween(layer, backdrop)) {
+    // I flatens egne koordinater, skalert på plass i kopien – også når den er tegnet i en annen skala enn laget.
+    const surface = mirrored(host, { origin: backdropBox, scale: frame.scale })
+    surface.style.borderRadius = getComputedStyle(host).borderRadius
+    surface.style.isolation = 'isolate'
+    // Lagene henter mål og form fra flatens variabler (fanens hjørner).
+    for (const name of host.style) if (name.startsWith('--')) surface.style.setProperty(name, host.style.getPropertyValue(name))
+    for (const child of host.children) if (child.matches('.surface-layer')) surface.append(child.cloneNode(true))
+    area.append(surface)
+  }
   filtered.append(area)
   copy.append(filtered)
   return copy
 }
 
 /**
- * Gir hvert filterlag under `stage` en filtrert kopi av bakgrunnen bak seg.
+ * Gir hvert filterlag under `stage` en filtrert kopi av det som er bak det.
  * Returnerer en funksjon som setter alt tilbake.
  */
 export function emulateBackdropFilters(stage: HTMLElement): () => void {
-  const restore: (() => void)[] = []
+  const restore: (() => void)[] = [materializePseudoBackdrops(stage)]
+  // I dokumentrekkefølge: et kort er ferdig etterlignet før pillene i det kopierer lagene dets.
   for (const layer of stage.querySelectorAll<HTMLElement>('.surface-layer--filter')) {
     const filter = getComputedStyle(layer).backdropFilter
     if (!filter || filter === 'none') continue
@@ -157,5 +188,50 @@ export function emulateBackdropFilters(stage: HTMLElement): () => void {
       BACKDROP_VARS.forEach((name, index) => layer.style.setProperty(name, before.vars[index]))
     })
   }
+  restore.push(unstackScaledPills(stage))
   return () => restore.reverse().forEach((undo) => undo())
+}
+
+/** Om et forminsket (transformert) element står mellom pillen og flaten eller sonen den ligger i. */
+function inScaledContent(pill: HTMLElement, stage: HTMLElement): boolean {
+  for (let element = pill.parentElement; element && element !== stage; element = element.parentElement) {
+    if (getComputedStyle(element).transform !== 'none') return true
+    if (element.matches('.surface--layered, .slide-zone')) return false
+  }
+  return false
+}
+
+/**
+ * I forminsket innhold mister html-to-image en pille som er egen stabel, med tekst og alt.
+ * Der er det forminskede innholdet selv en stabel inne i flaten, så pillens lag holder seg
+ * over flaten også uten. Gjøres etter kopiene, som måles slik pillen står.
+ */
+function unstackScaledPills(stage: HTMLElement): () => void {
+  const pills = [...stage.querySelectorAll<HTMLElement>('.rich-doc [data-backdrop-layer]')].filter((pill) =>
+    inScaledContent(pill, stage),
+  )
+  const before = pills.map((pill) => pill.style.zIndex)
+  for (const pill of pills) pill.style.zIndex = 'auto'
+  return () => pills.forEach((pill, index) => (pill.style.zIndex = before[index]))
+}
+
+/** Gjør filteret på `::before` om til et ekte filterlag; returnerer hvordan det tas bort. */
+function materializePseudoBackdrops(stage: HTMLElement): () => void {
+  const made: HTMLElement[] = []
+  for (const element of stage.querySelectorAll<HTMLElement>('.rich-doc :is(h1, .rd-heading)')) {
+    const before = getComputedStyle(element, '::before')
+    if (before.content === 'none' || !before.backdropFilter || before.backdropFilter === 'none') continue
+    const layer = document.createElement('span')
+    layer.className = 'surface-layer surface-layer--filter'
+    layer.style.setProperty('--surface-backdrop', before.backdropFilter)
+    element.setAttribute('data-backdrop-layer', '')
+    element.prepend(layer)
+    made.push(layer)
+  }
+  return () => {
+    for (const layer of made) {
+      layer.parentElement?.removeAttribute('data-backdrop-layer')
+      layer.remove()
+    }
+  }
 }

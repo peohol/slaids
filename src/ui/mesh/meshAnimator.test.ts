@@ -356,6 +356,51 @@ describe('MeshAnimator', () => {
     expect(heading.hasAttribute(DRAWN_ATTRIBUTE)).toBe(false)
   })
 
+  it('keeps a live accent pill’s layer, with its phase, and gives it the pill’s opacity as the pill changes mode', async () => {
+    stills.set('blob:a', still(1, undefined, 0.8))
+    const painted = new Map<Element, string>()
+    const { win } = fakeWindow(false, painted)
+    const animator = new MeshAnimator(noGpu, win)
+    const doc = document.createElement('div')
+    doc.className = 'rich-doc'
+    doc.style.setProperty('--slaids-heading-pill', 'url("blob:a")')
+    scope.append(doc)
+    // Arvet fyll (temaets aksentfarge) og eget fyll på overskriften.
+    const inherited = document.createElement('h1')
+    const explicit = document.createElement('h1')
+    explicit.style.backgroundImage = 'url("blob:a")'
+    doc.append(inherited, explicit)
+    painted.set(inherited, 'url("blob:a")')
+    animator.watch(scope)
+    const canvases = [layerOf(inherited)!, layerOf(explicit)!]
+    expect(canvases.map((canvas) => canvas.style.opacity)).toEqual(['0.8', '0.8'])
+
+    const opacities = () => [inherited, explicit].map((heading) => layerOf(heading)!.style.opacity)
+    const pill = /calc\(0\.8 \* var\(--slaids-accent-opacity, 1\)\)/
+    // Heldekkende → 0,5 → 0 → heldekkende: samme lag hele veien, med pillens dekkevne i pillemodus.
+    for (const [mode, value] of [['fill', '0.5'], ['fill', '0'], [null, null]] as const) {
+      if (mode) scope.setAttribute('data-accent-surface', mode)
+      else scope.removeAttribute('data-accent-surface')
+      if (value) scope.style.setProperty('--slaids-accent-opacity', value)
+      else scope.style.removeProperty('--slaids-accent-opacity')
+      await settle()
+      expect([layerOf(inherited), layerOf(explicit)]).toEqual(canvases)
+      expect(animator.layerCount).toBe(2)
+      for (const opacity of opacities()) {
+        if (mode) expect(opacity).toMatch(pill)
+        else expect(opacity).toBe('0.8')
+      }
+    }
+
+    // Bare modusen skifter (fyll → filter): laget beholdes og har fortsatt pillens dekkevne.
+    scope.setAttribute('data-accent-surface', 'fill')
+    await settle()
+    scope.setAttribute('data-accent-surface', 'filter')
+    await settle()
+    expect([layerOf(inherited), layerOf(explicit)]).toEqual(canvases)
+    for (const opacity of opacities()) expect(opacity).toMatch(pill)
+  })
+
   it('leaves the still visible on a layer that got no picture, and draws nothing in a hidden tab', async () => {
     stills.set('blob:a', still(1))
     const first = surface('blob:a', scope)

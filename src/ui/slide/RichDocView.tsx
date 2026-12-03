@@ -10,6 +10,7 @@ import { Fragment, type ReactNode } from 'react'
 import { citationLabel } from '../../domain/references'
 import { parseFill } from '../../domain/fill'
 import { headingFillStyle } from './pillTokens'
+import { useAccentSurface } from './accentSurface'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
 import { useSlideRender } from './SlideRenderContext'
@@ -135,20 +136,8 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
      * heading without rewriting a single document, and a heading that *was*
      * given a colour keeps it.
      */
-    case 'heading': {
-      const color = parseFill(node.attrs?.color)
-      return (
-        <h1
-          className="rd-heading"
-          style={{
-            ...(color ? headingFillStyle(color) : null),
-            ...alignStyle(node, field),
-          }}
-        >
-          {renderNodes(node.content, field)}
-        </h1>
-      )
-    }
+    case 'heading':
+      return <HeadingView node={node} field={field} />
     case 'bulletList':
       return <ul className="rd-ul">{renderNodes(node.content, field)}</ul>
     case 'orderedList':
@@ -191,6 +180,26 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
  * or a title's — the one line of a slide title, a card title, a caption or a
  * section, which is centred where running text is not.
  */
+/**
+ * En overskrift. Med egen farge velges teksten mot pillen der den står – over
+ * kortet rundt når aksentformateringen er gjennomsiktig (§ 14.4).
+ */
+function HeadingView({ node, field }: { node: RichNode; field: DocField }) {
+  const surface = useAccentSurface()
+  const color = parseFill(node.attrs?.color)
+  return (
+    <h1
+      className="rd-heading"
+      style={{
+        ...(color ? headingFillStyle(color, surface) : null),
+        ...alignStyle(node, field),
+      }}
+    >
+      {renderNodes(node.content, field)}
+    </h1>
+  )
+}
+
 export function RichDocView({
   doc,
   className,

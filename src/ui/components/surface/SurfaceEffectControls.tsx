@@ -21,8 +21,8 @@ import {
   SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
   type SurfaceEffect,
-  type SurfaceKind,
   type SurfaceProperty,
+  type ThemeSurfaceGroup,
 } from '../../../domain/surfaceEffect'
 import type { Result } from '../../../domain/result'
 import type { Presentation } from '../../../domain/types'
@@ -33,10 +33,20 @@ import { sliderGestureProps } from '../sliderGesture'
 import { usePresentationSlider } from './usePresentationSlider'
 
 /** Flatenes navn i editoren, de samme i temaeditoren og egenskapspanelet. */
-export const SURFACE_LEGENDS: Record<SurfaceKind, string> = {
+export const SURFACE_LEGENDS: Record<ThemeSurfaceGroup, string> = {
   card: 'Kortbakgrunn',
   cardTitle: 'Korttittelbakgrunn',
+  titlePill: 'Tittelpiller',
+  accent: 'Aksentformatering',
 }
+
+/** Hva «Standard» sier om arven: hva verdien følger, og hva et trykk gir tilbake. */
+export interface InheritWording {
+  following: string
+  reset: string
+}
+
+const THEME_INHERIT: InheritWording = { following: 'Følger temaet', reset: 'Bruk temaets verdi' }
 
 /** Hvordan en egenskap vises: navnet, enheten og tallet slik brukeren ser det. */
 const PROPERTY_VIEW: Record<
@@ -84,14 +94,29 @@ export interface SurfaceEffectControlsProps {
    * flate. En bevegelse er bundet til målet den begynte på.
    */
   target: string
-  /** Egenskapspanelet: hvilke egenskaper som arves. Utelatt i temaeditoren, som ikke arver fra noe. */
+  /**
+   * Hvilke egenskaper som arves: kortets fra temaet i egenskapspanelet,
+   * aksentformateringens fra tittelpillene i temaeditoren. Utelatt for en flate
+   * som ikke arver fra noe.
+   */
   inherited?: Record<SurfaceProperty, boolean>
+  /** Hva den arver fra, i knappens forklaring. Standard er temaet. */
+  inheritWording?: InheritWording
   /** Navnet endringene står under i angrehistorikken. */
   historyLabel: string
   testId: string
 }
 
-export function SurfaceEffectControls({ legend, value, command, target, inherited, historyLabel, testId }: SurfaceEffectControlsProps) {
+export function SurfaceEffectControls({
+  legend,
+  value,
+  command,
+  target,
+  inherited,
+  inheritWording = THEME_INHERIT,
+  historyLabel,
+  testId,
+}: SurfaceEffectControlsProps) {
   return (
     <fieldset className="surface-effect" data-testid={testId}>
       <legend className="surface-effect__legend">{legend}</legend>
@@ -101,6 +126,7 @@ export function SurfaceEffectControls({ legend, value, command, target, inherite
           property={property}
           value={value[property]}
           inherited={inherited?.[property]}
+          inheritWording={inheritWording}
           command={command}
           target={`${target}/${property}`}
           historyLabel={`${historyLabel}-${property}`}
@@ -115,6 +141,7 @@ function SurfaceEffectSlider({
   property,
   value,
   inherited,
+  inheritWording,
   command,
   target,
   historyLabel,
@@ -123,6 +150,7 @@ function SurfaceEffectSlider({
   property: SurfaceProperty
   value: number
   inherited: boolean | undefined
+  inheritWording: InheritWording
   command: SurfaceEffectCommand
   target: string
   historyLabel: string
@@ -151,7 +179,7 @@ function SurfaceEffectSlider({
             type="button"
             className={inherited ? 'btn btn--sm btn--active surface-effect__inherit' : 'btn btn--sm surface-effect__inherit'}
             aria-pressed={inherited}
-            title={inherited ? 'Følger temaet' : 'Bruk temaets verdi'}
+            title={inherited ? inheritWording.following : inheritWording.reset}
             onClick={() => {
               if (!inherited) run(historyLabel, (presentation) => command(presentation, property, null))
             }}

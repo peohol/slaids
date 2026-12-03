@@ -39,7 +39,7 @@ function render(
   host.innerHTML = renderToStaticMarkup(
     <SlideRenderProvider
       value={{
-        theme: { ...presentation.theme, titledCardStyle: style, cardEffects: cardEffects ?? presentation.theme.cardEffects },
+        theme: { ...presentation.theme, titledCardStyle: style, cardEffects: { ...presentation.theme.cardEffects, ...cardEffects } },
         numbering: new Map(),
         sectionColors: new Map(),
         progress: new Map(),

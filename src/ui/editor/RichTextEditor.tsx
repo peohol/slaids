@@ -16,6 +16,8 @@ import { trimTrailingBlankLines } from '../../domain/richdoc'
 import type { RichDoc } from '../../domain/types'
 import { useActiveEditor } from '../../state/activeEditor'
 import { bodyExtensions, normalizePastedHtml, titleExtensions } from './extensions'
+import { setAccentSurface } from './headingPreview'
+import { useAccentSurface } from '../slide/accentSurface'
 
 /**
  * The document the editor currently *means*.
@@ -130,6 +132,12 @@ export function RichTextEditor({
     },
     [variant, placeholder],
   )
+
+  // Overskrifter med egen farge over gjennomsiktig aksentformatering (§ 14.4).
+  const accentSurface = useAccentSurface()
+  useEffect(() => {
+    if (editor) setAccentSurface(editor, accentSurface)
+  }, [editor, accentSurface])
 
   useEffect(() => {
     onEditorReady?.(editor ?? null)

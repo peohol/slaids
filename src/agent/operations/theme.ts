@@ -88,10 +88,12 @@ import {
   LOGO_SLIDE_POSITIONS,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
+  SLIDE_TITLE_STYLES,
   TITLED_CARD_STYLES,
   type LogoSectionPlacement,
   type LogoSectionVisibility,
   type LogoSlidePosition,
+  type SlideTitleStyle,
   type TitledCardStyle,
 } from '../../domain/constants'
 import type { LogoReservation } from '../../domain/geometry'
@@ -100,12 +102,15 @@ import { ok, type Result } from '../../domain/result'
 import {
   SURFACE_BLUR_RANGE,
   SURFACE_BRIGHTNESS_RANGE,
-  SURFACE_KINDS,
+  FULL_THEME_SURFACES,
   SURFACE_OPACITY_RANGE,
+  SURFACE_PROPERTIES,
   SURFACE_RANGES,
+  withThemeSurfaceValue,
+  type SurfaceEffect,
+  type SurfaceEffectPatch,
   type SurfaceProperty,
-  type CardSurfaceEffects,
-  type SurfaceEffectOverrides,
+  type ThemeSurfaceEffects,
 } from '../../domain/surfaceEffect'
 import type { Presentation, PresentationTheme } from '../../domain/types'
 import { assetIdSchema, defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
@@ -152,13 +157,15 @@ export interface ThemeView {
   boxShadows: boolean
   /** Hvordan et kort med tittel tegner tittelen. */
   titledCardStyle: TitledCardStyle
+  /** Hvordan slidetittelen på vanlige slides tegnes: ren tekst eller tittelpille. */
+  slideTitleStyle: SlideTitleStyle
   /**
    * Bakgrunnseffektene – opasitet (opacity 0–1), bakgrunnsuskarphet (blur i
    * px) og bakgrunnslysstyrke (brightness 0–3, 1 nøytral) – på kortene
    * (`card`) og korttitlene (`cardTitle`), for alle flater som ikke har valgt
    * noe selv (§ 14.3).
    */
-  cardEffects: CardSurfaceEffects
+  cardEffects: ThemeSurfaceEffects
   /**
    * Logoen i temaet, eller `null` uten logo. Den settes med `set_theme_logo`,
    * eller i editorens temaeditor; her leses den, så det er tydelig hvorfor
@@ -236,9 +243,12 @@ export function themeView(deck: LogoDeck): ThemeView {
     fontScale: theme.fontScale,
     boxShadows: theme.boxShadows,
     titledCardStyle: theme.titledCardStyle,
+    slideTitleStyle: theme.slideTitleStyle,
     cardEffects: {
       card: { ...theme.cardEffects.card },
       cardTitle: { ...theme.cardEffects.cardTitle },
+      titlePill: { ...theme.cardEffects.titlePill },
+      accent: { ...theme.cardEffects.accent },
     },
     logo: logoView(deck),
   }
@@ -289,6 +299,24 @@ export function surfacePropertyNumber(property: SurfaceProperty) {
 /** Flatene, med samme navn i temaet og på hvert kort. */
 export const CARD_SURFACE_HINT = 'Bakgrunnen til kort uten tittel og innholdsflaten i kort med tittel.'
 export const CARD_TITLE_SURFACE_HINT = 'Bakgrunnen til tittelplaten i kort med tittel og i kort med tittel og bilde. Bildet er alltid heldekkende.'
+export const TITLE_PILL_SURFACE_HINT =
+  'Bakgrunnen til alle tittelpiller: pillene på forsiden og inndelingssidene (begge linjene) og slidetittelen når slideTitleStyle er pill. Bare i temaet.'
+export const ACCENT_SURFACE_HINT =
+  'Bakgrunnen til aksentformateringen i teksten (overskrifter tegnet som pille i aksentfargen eller egen farge). Arver tittelpillenes effekt egenskap for egenskap; her settes bare det som skal avvike. En pille i et gjennomsiktig kort ser kortets ferdige bakgrunn, så effektene ganges (brightness 1.5 i kortet og 1.5 i pillen gir 2.25, med klipping). Fargen endrer ikke effekten. Bare i temaet.'
+
+/**
+ * Bakgrunnseffektene for én flate som arver (§ 14.3, § 14.4): et tall setter
+ * egen verdi, `null` går tilbake til det arvede, og en utelatt egenskap
+ * beholder det flaten har. `inherited` sier hvor verdien arves fra.
+ */
+export function inheritingSurfaceEffectSchema(inherited: string) {
+  const field = (property: SurfaceProperty) =>
+    surfacePropertyNumber(property)
+      .nullable()
+      .optional()
+      .describe(`${SURFACE_PROPERTY_HINTS[property]} null går tilbake til ${inherited}.`)
+  return z.strictObject({ opacity: field('opacity'), blur: field('blur'), brightness: field('brightness') })
+}
 
 /**
  * Bakgrunnseffektene for én flate (§ 14.3), med domenets egne grenser. Hver
@@ -303,7 +331,7 @@ export const themeSurfaceEffectSchema = z.strictObject({
 export const setThemeOperation = defineOperation({
   name: 'set_theme',
   summary:
-    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel og kortenes bakgrunnseffekter (opasitet, bakgrunnsuskarphet og bakgrunnslysstyrke). Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes bakgrunnseffekter kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
+    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel, utseendet på slidetittelen og kortenes bakgrunnseffekter (opasitet, bakgrunnsuskarphet og bakgrunnslysstyrke). Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes bakgrunnseffekter kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -343,14 +371,22 @@ export const setThemeOperation = defineOperation({
       .describe(
         'Hvordan kort med tittel tegnes: joined = tittel og innhold i ett kort med tittelfeltet over hele bredden; tab = innholdet er et eget kort og tittelen en farget fane bak det, like bred som tittelteksten, minst én hjørneradius fra hver kortkant og dermed høyst kortbredden minus to hjørneradier; floating = tittelen er et eget kort, like bredt som teksten og høyst like bredt som innholdet, ett gap over innholdskortet. tab gir tittelen litt mindre bredde, floating gir innholdet ett gap mindre høyde, så en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
       ),
+    slideTitleStyle: z
+      .enum(SLIDE_TITLE_STYLES)
+      .optional()
+      .describe(
+        'Hvordan slidetittelen på vanlige slides tegnes: text = ren tekst rett på bakgrunnen (standard); pill = teksten i en tittelpille i aksentfargen til inndelingen som styrer sliden, formet som pillene på inndelingssidene, like bred som teksten og plassert etter tittelens justering. Tekstfargen følger kontrasten mot aksenten. pill gjør tittelsonen høyere og gir tittelteksten litt mindre bredde, så hovedsonen får mindre høyde; en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
+      ),
     cardEffects: z
       .strictObject({
         card: themeSurfaceEffectSchema.optional().describe(CARD_SURFACE_HINT),
         cardTitle: themeSurfaceEffectSchema.optional().describe(CARD_TITLE_SURFACE_HINT),
+        titlePill: themeSurfaceEffectSchema.optional().describe(TITLE_PILL_SURFACE_HINT),
+        accent: inheritingSurfaceEffectSchema('tittelpillenes').optional().describe(ACCENT_SURFACE_HINT),
       })
       .optional()
       .describe(
-        `${SURFACE_EFFECTS_HINT} Temaets valg gjelder alle kort som ikke har valgt noe selv; enkeltkort kan overstyre hver egenskap med surfaceEffects i set_zone_card. Utelatte flater og egenskaper beholder verdien de har. Standard er opacity 1, blur 0 og brightness 1: heldekkende kort uten effekt.`,
+        `${SURFACE_EFFECTS_HINT} Temaet har fire grupper: kortbakgrunn (card), korttittelbakgrunn (cardTitle), tittelpiller (titlePill) og aksentformatering (accent, som arver tittelpillene). Temaets valg for kort gjelder alle kort som ikke har valgt noe selv; enkeltkort kan overstyre hver egenskap med surfaceEffects i set_zone_card. Utelatte grupper og egenskaper beholder verdien de har. Standard er opacity 1, blur 0 og brightness 1 overalt: heldekkende flater uten effekt.`,
       ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; theme: ThemeView }>> {
@@ -378,7 +414,8 @@ function patchFrom(
     fontScale?: number
     boxShadows?: boolean
     titledCardStyle?: TitledCardStyle
-    cardEffects?: SurfaceEffectOverrides
+    slideTitleStyle?: SlideTitleStyle
+    cardEffects?: ThemeEffectsInput
   },
   current: PresentationTheme,
 ): Partial<PresentationTheme> {
@@ -392,13 +429,26 @@ function patchFrom(
     ...(input.fontScale === undefined ? {} : { fontScale: input.fontScale }),
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
+    ...(input.slideTitleStyle === undefined ? {} : { slideTitleStyle: input.slideTitleStyle }),
   }
 }
 
-/** Temaets effekter med det som ble sendt lagt over; det som ble utelatt, beholdes. */
-function mergedCardEffects(current: CardSurfaceEffects, sent: SurfaceEffectOverrides): CardSurfaceEffects {
-  const merged = { ...current }
-  for (const surface of SURFACE_KINDS) merged[surface] = { ...current[surface], ...sent[surface] }
+/** Det et kall kan sende for temaets effekter. */
+type ThemeEffectsInput = Partial<Record<(typeof FULL_THEME_SURFACES)[number], Partial<SurfaceEffect>>> & {
+  accent?: SurfaceEffectPatch
+}
+
+/**
+ * Temaets effekter med det som ble sendt lagt over; det som ble utelatt,
+ * beholdes, og `null` i aksentformateringen går tilbake til tittelpillenes.
+ */
+function mergedCardEffects(current: ThemeSurfaceEffects, sent: ThemeEffectsInput): ThemeSurfaceEffects {
+  let merged = { ...current }
+  for (const surface of FULL_THEME_SURFACES) merged[surface] = { ...current[surface], ...sent[surface] }
+  for (const property of SURFACE_PROPERTIES) {
+    const value = sent.accent?.[property]
+    if (value !== undefined) merged = withThemeSurfaceValue(merged, 'accent', property, value)
+  }
   return merged
 }
 

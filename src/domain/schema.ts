@@ -20,6 +20,7 @@ import {
   MIN_SPLIT_CHILDREN,
   MIN_ZONE_RATIO,
   TITLED_CARD_STYLES,
+  SLIDE_TITLE_STYLES,
   LOGO_MIN_HEIGHT,
   LOGO_SECTION_PLACEMENTS,
   LOGO_SECTION_VISIBILITIES,
@@ -36,15 +37,15 @@ import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradi
 import type { Fill } from './fill'
 import { meshFillRefusal, type MeshFill } from './meshFill'
 import {
-  cardSurfaceEffectsRefusal,
+  pickThemeSurfaceEffects,
   surfaceOverridesRefusal,
-  type CardSurfaceEffects,
+  themeSurfaceEffectsRefusal,
   type SurfaceEffectOverrides,
-  pickCardSurfaceEffects,
+  type ThemeSurfaceEffects,
 } from './surfaceEffect'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 26
+export const CURRENT_SCHEMA_VERSION = 27
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -210,10 +211,10 @@ export const videoMediaSchema = z
 export const cardEffectsSchema = z
   .looseObject({})
   .superRefine((value, context) => {
-    const refusal = cardSurfaceEffectsRefusal(value)
+    const refusal = themeSurfaceEffectsRefusal(value)
     if (refusal) context.addIssue({ code: 'custom', message: refusal })
   })
-  .transform((value) => pickCardSurfaceEffects(value as unknown as CardSurfaceEffects)) as unknown as z.ZodType<CardSurfaceEffects>
+  .transform((value) => pickThemeSurfaceEffects(value as unknown as ThemeSurfaceEffects)) as unknown as z.ZodType<ThemeSurfaceEffects>
 
 /**
  * Et innholds egne effekter, i kanonisk form for innholdstypen: bare flatene
@@ -387,6 +388,7 @@ export const themeSchema = z.object({
   fontScale: z.number().finite().min(FONT_SCALE_RANGE.min).max(FONT_SCALE_RANGE.max),
   boxShadows: z.boolean(),
   titledCardStyle: z.enum(TITLED_CARD_STYLES),
+  slideTitleStyle: z.enum(SLIDE_TITLE_STYLES),
   cardEffects: cardEffectsSchema,
   logo: themeLogoSchema.optional(),
 })

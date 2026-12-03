@@ -1,6 +1,7 @@
 /**
  * Temaeditoren: temamaler, logo, fonter, luft, skriftstørrelse, skygger,
- * kortutseende og kortenes gjennomsiktighet for hele presentasjonen, og
+ * kortutseende, slidetittelens utseende og kortenes gjennomsiktighet for hele
+ * presentasjonen, og
  * forsidens to farger.
  *
  * Fargene er forsidens, ikke globale: de er de samme to forsidens
@@ -12,7 +13,12 @@
 import { useEffect, useState } from 'react'
 import { setSectionAccentColor, setSectionBackgroundColor, setTheme } from '../../domain/commands'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
-import { TITLED_CARD_STYLES, type TitledCardStyle } from '../../domain/constants'
+import {
+  SLIDE_TITLE_STYLES,
+  TITLED_CARD_STYLES,
+  type SlideTitleStyle,
+  type TitledCardStyle,
+} from '../../domain/constants'
 import { FONT_OPTIONS, findFontByStack } from '../../domain/fonts'
 import { FONT_SCALE_PRESETS, SPACING_PRESETS, type ThemeScalePreset } from '../../domain/metrics'
 import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
@@ -32,7 +38,15 @@ import { deckLogoLayout } from '../../domain/logo'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SURFACE_LEGENDS, SurfaceEffectControls } from '../components/surface/SurfaceEffectControls'
 import { ok } from '../../domain/result'
-import { SURFACE_KINDS, withThemeSurfaceValue } from '../../domain/surfaceEffect'
+import {
+  inheritedProperties,
+  THEME_SURFACE_GROUPS,
+  themeGroupEffect,
+  withThemeSurfaceValue,
+} from '../../domain/surfaceEffect'
+
+/** Aksentformateringen arver tittelpillene; «Standard» sier det. */
+const ACCENT_INHERIT = { following: 'Følger tittelpillene', reset: 'Bruk tittelpillenes verdi' }
 
 /**
  * Which of the named settings is in force.
@@ -93,6 +107,49 @@ function TitledCardLookPreview({
         />
         <span className="card-look__body" />
       </span>
+    </span>
+  )
+}
+
+/** Det en skjermleser hører for hvert utseende på slidetittelen. */
+const SLIDE_TITLE_LOOK_LABELS: Record<SlideTitleStyle, string> = {
+  text: 'Slidetittel som ren tekst',
+  pill: 'Slidetittel i en tittelpille',
+}
+
+/**
+ * En liten, stilisert slide med tittel i ett av utseendene, i dekkets egne
+ * første farger: en tittelstrek rett på bakgrunnen, eller i en pille i
+ * aksentfargen. Den ekte tittelen tegnes av `SlideTitle`.
+ */
+function SlideTitleLookPreview({
+  look,
+  theme,
+  background,
+  accent,
+}: {
+  look: SlideTitleStyle
+  theme: PresentationTheme
+  background: Fill
+  accent: Fill
+}) {
+  return (
+    <span
+      className="title-look"
+      data-look={look}
+      data-shadows={theme.boxShadows ? 'on' : 'off'}
+      style={{ background: fillCss(background) }}
+      aria-hidden="true"
+    >
+      <span
+        className="title-look__title"
+        style={
+          look === 'pill'
+            ? { background: fillCss(accent), color: fillTextColor(accent) }
+            : { color: fillTextColor(background) }
+        }
+      />
+      <span className="title-look__body" />
     </span>
   )
 }
@@ -422,32 +479,74 @@ export function ThemeModal({
         </p>
       </div>
 
+      <div className="field">
+        <label id="theme-slide-title-label">Slidetittel</label>
+        {/* Utformet som valget av kort med tittel: radioknapper med bildet som etikett. */}
+        <div
+          className="inspector__actions"
+          role="radiogroup"
+          aria-labelledby="theme-slide-title-label"
+        >
+          {SLIDE_TITLE_STYLES.map((look) => {
+            const chosen = theme.slideTitleStyle === look
+            return (
+              <label
+                key={look}
+                title={SLIDE_TITLE_LOOK_LABELS[look]}
+                className={chosen ? 'btn card-look-choice btn--active' : 'btn card-look-choice'}
+                data-testid={`theme-slide-title-${look}`}
+              >
+                <input
+                  type="radio"
+                  name="theme-slide-title"
+                  className="card-look-choice__input"
+                  value={look}
+                  checked={chosen}
+                  aria-label={SLIDE_TITLE_LOOK_LABELS[look]}
+                  onChange={() => applyTheme('theme-slide-title', { slideTitleStyle: look })}
+                />
+                <SlideTitleLookPreview
+                  look={look}
+                  theme={theme}
+                  background={previewBackground}
+                  accent={previewAccent}
+                />
+              </label>
+            )
+          })}
+        </div>
+        <p className="hint">
+          Gjelder titlene på alle vanlige slides. En tittelpille har aksentfargen og står der tittelen er
+          justert; tekst som ikke lenger får plass, vises forminsket.
+        </p>
+      </div>
+
       <div className="field" data-testid="theme-card-effects">
-        <label id="theme-card-effects-label">Gjennomsiktighet</label>
+        <label id="theme-card-effects-label">Bakgrunnseffekter</label>
         <div className="theme-modal__effects" role="group" aria-labelledby="theme-card-effects-label">
-          {SURFACE_KINDS.map((surface) => (
+          {THEME_SURFACE_GROUPS.map((group) => (
             <SurfaceEffectControls
-              key={surface}
-              legend={SURFACE_LEGENDS[surface]}
-              value={shownTheme.cardEffects[surface]}
-              command={(current, property, value) =>
-                value === null
+              key={group}
+              legend={SURFACE_LEGENDS[group]}
+              value={themeGroupEffect(shownTheme.cardEffects, group)}
+              inherited={group === 'accent' ? inheritedProperties(shownTheme.cardEffects.accent) : undefined}
+              inheritWording={ACCENT_INHERIT}
+              command={(current, property, value) => {
+                const effects = withThemeSurfaceValue(current.theme.cardEffects, group, property, value)
+                return effects === current.theme.cardEffects
                   ? ok(current)
-                  : setTheme(
-                      current,
-                      { cardEffects: withThemeSurfaceValue(current.theme.cardEffects, surface, property, value) },
-                      HUMAN_EDIT,
-                    )
-              }
-              target={`theme/${surface}`}
-              historyLabel={`theme-${surface}-effect`}
-              testId={`theme-${surface}-effect`}
+                  : setTheme(current, { cardEffects: effects }, HUMAN_EDIT)
+              }}
+              target={`theme/${group}`}
+              historyLabel={`theme-${group}-effect`}
+              testId={`theme-${group}-effect`}
             />
           ))}
         </div>
         <p className="hint">
-          Gjelder alle kort og korttitler som ikke har valgt noe selv. Bakgrunnen synes gjennom flaten; teksten er
-          alltid skarp.
+          Gjelder alle kort og korttitler som ikke har valgt noe selv, alle tittelpiller og aksentformateringen i
+          teksten, som følger tittelpillene til du endrer den. Bakgrunnen synes gjennom flaten; teksten er alltid
+          skarp.
         </p>
       </div>
 
@@ -470,3 +569,4 @@ export function ThemeModal({
     </Modal>
   )
 }
+

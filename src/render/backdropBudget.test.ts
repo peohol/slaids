@@ -8,6 +8,7 @@
  * avvises PDF-en i stedet for å bli uleselig.
  */
 
+import { readFileSync } from 'node:fs'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { Browser, Page } from 'puppeteer-core'
 import {
@@ -133,6 +134,88 @@ describeWithBrowser('bakgrunnsuskarpheten i server-PDF-en', () => {
     expect(Buffer.from(over.bytes.subarray(0, 5)).toString()).toBe('%PDF-')
     // Uten bildene av uskarpheten er PDF-en mindre.
     expect(over.bytes.byteLength).toBeLessThan(within.bytes.byteLength)
+  }, 60_000)
+
+  it('tegner filteret i en aksentpille inn som et ekte lag, med lysstyrken og teksten som før (§ 14.4)', async () => {
+    // Slidens egne regler: pillen tegnes med `::before` (filter) og `::after` (fyll).
+    const css = readFileSync(new URL('../styles/slide.css', import.meta.url), 'utf8')
+    const html = `<!doctype html><html><head><style>${css}</style><style>body{margin:0;width:800px;height:600px;background:#404040}</style></head>
+      <body><div data-accent-surface="filter" style="--slaids-accent-opacity:0;--slaids-accent-blur:0px;--slaids-accent-brightness:2;padding:40px">
+        <div class="rich-doc"><h1 style="width:300px;height:60px;margin:0">Pille</h1></div>
+      </div></body></html>`
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    try {
+      await page.setViewport({ width: 800, height: 600 })
+      await page.setContent(html)
+      expect(await flattenBackdropFilters(page)).toEqual({ flattened: 1, dropped: 0 })
+      const heading = await page.$eval('h1', (element) => ({
+        before: getComputedStyle(element, '::before').content,
+        layer: getComputedStyle(element.querySelector('.surface-layer--filter')!).backgroundImage.includes('data:image/jpeg'),
+        text: element.textContent,
+      }))
+      expect(heading).toEqual({ before: 'none', layer: true, text: 'Pille' })
+      // Det som nå tegnes uten filter, er den mørke bakgrunnen gjort dobbelt så lys.
+      const shot = await page.screenshot({ clip: { x: 60, y: 60, width: 1, height: 1 }, encoding: 'base64', type: 'png' })
+      const pixel = await page.evaluate(async (data) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${data}`
+        await image.decode()
+        const canvas = new OffscreenCanvas(1, 1)
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }, shot)
+      for (const channel of pixel) expect(Math.abs(channel - 0x80)).toBeLessThanOrEqual(4)
+    } finally {
+      await page.close()
+    }
+  }, 60_000)
+  it('tar verken teksten eller konturen i en aksentpille med i bildet bak den, og teksten beholder konturen (§ 14.4)', async () => {
+    const css = readFileSync(new URL('../styles/slide.css', import.meta.url), 'utf8')
+    // Hvit tekst med svart kontur, slik `pillTokenStyle` setter den når verken svart eller hvit holder.
+    const html = `<!doctype html><html><head><style>${css}</style><style>body{margin:0;width:800px;height:600px;background:#404040}</style></head>
+      <body><div data-accent-surface="filter" style="--slaids-accent-opacity:0;--slaids-accent-blur:0px;--slaids-accent-brightness:2;--slaids-heading-pill-stroke:4px;--slaids-heading-pill-text:#ffffff;--slaids-heading-font-size:72px;padding:40px">
+        <div class="rich-doc"><h1 style="margin:0">Pille</h1></div>
+      </div></body></html>`
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    try {
+      await page.setViewport({ width: 800, height: 600 })
+      await page.setContent(html)
+      expect(await flattenBackdropFilters(page)).toEqual({ flattened: 1, dropped: 0 })
+      const result = await page.$eval('h1', async (element) => {
+        const layer = element.querySelector<HTMLElement>('.surface-layer--filter')!
+        const url = /url\("?(data:image\/jpeg[^")]+)"?\)/.exec(getComputedStyle(layer).backgroundImage)![1]
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        const canvas = new OffscreenCanvas(image.width, image.height)
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        const data = context.getImageData(0, 0, image.width, image.height).data
+        // Midt i pillen, der bokstavene står – utenfor de runde hjørnene, som viser bakgrunnen uten filter.
+        const { width, height } = image
+        let darkest = 255
+        let lightest = 0
+        for (let y = Math.floor(height / 4); y < (3 * height) / 4; y++) {
+          for (let x = Math.ceil(height / 2); x < width - height / 2; x++) {
+            const i = 4 * (y * width + x)
+            darkest = Math.min(darkest, data[i], data[i + 1], data[i + 2])
+            lightest = Math.max(lightest, data[i], data[i + 1], data[i + 2])
+          }
+        }
+        const style = getComputedStyle(element)
+        return { darkest, lightest, stroke: style.webkitTextStrokeWidth, fill: style.webkitTextFillColor, text: element.textContent }
+      })
+      // Bildet er bare den mørke bakgrunnen gjort dobbelt så lys (#808080): ingen hvit tekst, ingen svart kontur.
+      expect(result.darkest).toBeGreaterThanOrEqual(0x80 - 8)
+      expect(result.lightest).toBeLessThanOrEqual(0x80 + 8)
+      // Teksten over bildet er fortsatt tekst, med konturen.
+      expect(result).toMatchObject({ stroke: '4px', fill: 'rgb(255, 255, 255)', text: 'Pille' })
+    } finally {
+      await page.close()
+    }
   }, 60_000)
 
   describe('med lysstyrke', () => {

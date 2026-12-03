@@ -289,15 +289,29 @@ export async function flattenBackdropFilters(
   const found = await page.evaluate(() => {
     const surfaces: Array<{ index: number; x: number; y: number; width: number; height: number; brightened: boolean }> = []
     const all = [...document.querySelectorAll<HTMLElement>('body *')]
-    all.forEach((element, index) => {
+    const filtered = (style: CSSStyleDeclaration) => !!style.backdropFilter && style.backdropFilter !== 'none'
+    all.forEach((candidate, index) => {
+      let element = candidate
+      // En aksentpille (§ 14.4) har filteret på `::before`, som ikke kan
+      // fotograferes alene. Det blir et ekte filterlag, likt kortenes, og
+      // pseudo-elementet slås av (`data-backdrop-layer` i `slide.css`).
+      const before = getComputedStyle(element, '::before')
+      if (filtered(before) && before.content !== 'none') {
+        const layer = document.createElement('span')
+        layer.className = 'surface-layer surface-layer--filter'
+        layer.style.setProperty('--surface-backdrop', before.backdropFilter)
+        element.setAttribute('data-backdrop-layer', '')
+        element.prepend(layer)
+        element = layer
+      }
       const style = getComputedStyle(element)
-      if (!style.backdropFilter || style.backdropFilter === 'none') return
+      if (!filtered(style)) return
       const rect = element.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return
       element.setAttribute('data-slaids-backdrop', String(index))
       // Et filterlag bak en gjennomsiktig kortflate (`surfaceLayers.tsx`) har
       // fyllet og innholdet som søsken over seg; det er flaten som skjules.
-      const host = element.matches('.surface-layer') ? element.closest('.surface--layered') : null
+      const host = element.matches('.surface-layer') ? element.closest('.surface--layered, [data-backdrop-layer]') : null
       ;(host ?? element).setAttribute('data-slaids-backdrop-host', String(index))
       // Lysstyrke annet enn 100 %, skrevet som tall eller prosent.
       const brightened = [...style.backdropFilter.matchAll(/brightness\(\s*([\d.]+)(%?)\s*\)/g)].some(
@@ -332,8 +346,11 @@ export async function flattenBackdropFilters(
 
   const hide = await page.addStyleTag({
     content:
-      '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
-      '[data-slaids-backdrop-hidden] *:not([data-slaids-backdrop-shot]) { visibility: hidden !important; }',
+      // Teksten i flaten skal ikke inn i bildet bak den – heller ikke konturen
+      // (`-webkit-text-stroke`, § 14) eller en egen fyllfarge for bokstavene.
+      '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; -webkit-text-fill-color: transparent !important; -webkit-text-stroke: 0 transparent !important; text-decoration-color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
+      '[data-slaids-backdrop-hidden] *:not([data-slaids-backdrop-shot]) { visibility: hidden !important; }' +
+      '[data-slaids-backdrop-hidden]::before, [data-slaids-backdrop-hidden]::after { visibility: hidden !important; }',
   })
   let bytes = 0
   for (const target of targets) {

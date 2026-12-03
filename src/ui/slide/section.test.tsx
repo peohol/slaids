@@ -125,9 +125,9 @@ describe('a heading pill', () => {
     // separate question, and every block carries one — while the picked one
     // paints itself.
     expect(markup).toContain('>Arvet</h1>')
-    expect(markup).not.toMatch(/background:[^"]*">Arvet/)
-    expect(markup).toContain(`background:${PICKED}`)
-    expect(markup).not.toContain(`background:${SECTION_COLOR}`)
+    expect(markup).not.toMatch(/--slaids-heading-fill:[^"]*">Arvet/)
+    expect(markup).toContain(`--slaids-heading-fill:${PICKED}`)
+    expect(markup).not.toContain(`--slaids-heading-fill:${SECTION_COLOR}`)
   })
 
   it('gets the section’s colour from the slide, as a token both renderers read', () => {
@@ -153,8 +153,8 @@ describe('a heading pill', () => {
     expect(before).toContain(`--slaids-heading-pill:${SECTION_COLOR}`)
     expect(after).toContain(`--slaids-heading-pill:${DEFAULT_PILL_COLOR}`)
     // …and the heading that was given a colour is untouched by either.
-    expect(before).toContain(`background:${PICKED}`)
-    expect(after).toContain(`background:${PICKED}`)
+    expect(before).toContain(`--slaids-heading-fill:${PICKED}`)
+    expect(after).toContain(`--slaids-heading-fill:${PICKED}`)
   })
 
   it('follows the *nearest* section before it, not the deck’s first', () => {
