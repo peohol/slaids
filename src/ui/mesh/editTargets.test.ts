@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createMesh, type MeshGradient } from '../../../../src/domain/mesh'
+import { createMesh, type MeshGradient } from '../../domain/mesh'
 import { editTargets, type EditTarget } from './editTargets'
 import { GRIP_MARGIN } from './handleGrip'
 import { NODE_CORE, pickTarget, type HitTarget } from './hitTest'

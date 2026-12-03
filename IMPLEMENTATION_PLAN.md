@@ -3046,9 +3046,11 @@ gradienter brukes nøkternt og med samme betydning som en farge.
 
 ## 14.2\. Mesh-gradienter
 
-Status 2.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
-mesh-gradienter) er ferdig til gjennomgang og kan prøves lokalt med `?mesh`. Mesh-gradientene er **av i produksjon** til
-alle etappene er ferdige (se «Innføring»).
+Status 3.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
+mesh-gradienter) er slått sammen (PR #188), og etappe 2 (editoren og
+biblioteket) er ferdig til gjennomgang. Begge kan prøves lokalt med `?mesh`.
+Mesh-gradientene er **av i produksjon** til alle etappene er ferdige (se
+«Innføring»).
 
 En mesh-gradient er en **tredje gradienttype** ved siden av lineær og radiær
 (§ 14.1), ikke et eget system: samme felt, samme arv og overstyring, samme
@@ -3198,6 +3200,57 @@ den delte WebGL-konteksten; det ferdige fyllet er det samme stillbildet som
 lerretet viser. Angre følger § 14.1: én ferdig endring – et helt drag – er
 ett angresteg, utkast vises uten å lagres, Escape eller avbrudd legger
 tilbake, og en endring utenfra (angre, gjør om) avbryter et pågående drag.
+
+Slik er den bygd:
+
+- **Én tegning av rutenettet.** Linjene, punktene og håndtakene og
+  treffregelen for dem (`src/ui/mesh/MeshOverlay.tsx`, `editTargets.ts`,
+  `handleGrip.ts`, `hitTest.ts`) deles med prototypen, som bare legger sin
+  egen draglogikk rundt.
+- **Én WebGL-kontekst.** Lerretet i editoren og hurtiglageret for
+  stillbildene tegner med den samme konteksten (`appMeshGpu` i
+  `rasterBackend.ts`); lerretet kopierer bildet derfra, med
+  programvaretegneren som reserve.
+- **Hva en handling gjør, står i domenet** (`src/domain/meshEdit.ts`): rene
+  funksjoner som alltid gir fyllet i sin lagrede form, eller fyllet uendret
+  når endringen ikke kan lagres – da blir det heller ikke et angresteg.
+  Rader og kolonner holdes innenfor grensene (lavere for animerte), og
+  punktreglene i en animasjon følger punktene sine.
+- **Utkastet tegnes bare i editoren.** Under et drag tegnes lerretet for hvert
+  trinn; sliden får fyllet når draget slippes, så hurtiglageret ikke fylles
+  med mellomtrinn. En glidebryter (lyshet, fargestyrke, fargetone) er ett
+  utkast bundet til selve bevegelsen (pekeren eller tasten ned til den
+  slippes): avbryter nettleseren den, lagres ingenting, og etter Escape,
+  angre eller gjør om gjør resten av den samme bevegelsen ingenting.
+- **Egne proporsjoner:** hele gradientflaten kan redigeres, men det som
+  beskjæres bort på objektet (`cover`, `visibleSurfaceRegion`), dempes, og en
+  stiplet ramme viser utsnittet som faktisk blir fyllet.
+- **Svært avlange proporsjoner** (gradienten tillater 0,01–100): arbeidsflaten
+  holdes innenfor 1:3 og 3:1, så punkter og håndtak i et tett rutenett
+  fortsatt ligger fra hverandre og kan flyttes, også på en telefon. Posisjonene
+  er brøker av flaten, så redigeringen gjelder like fullt; fyllet slik det
+  faktisk blir, med objektets proporsjoner og utsnitt, vises da for seg under
+  flaten. Forhåndsvisningens lerret har objektets størrelse, og bare utsnittet
+  tegnes (`region` i begge tegnerne), så lerretet aldri blir større enn det
+  som synes. Lerretene holdes innenfor en grense for både areal og lengste
+  side, og gir GPU-en en mindre tegnebuffer enn lerretet ber om, tegner
+  programvaretegneren.
+- **Farger utenfor sRGB** merkes med fargestyrken skjermen kan vise, og
+  «Bruk den» lagrer den – rundet ned, så avrundingen ved lagring aldri
+  skyver den ut igjen. Fargeprøver, spor og punkter males med motorens
+  sRGB-kartlegging, som lerretet; prototypen beholder CSS-OKLCH.
+- **«Ny»** under Mesh lager alltid et nytt 3 × 3-rutenett rundt fyllets
+  representative farge; **«Importer …»** tar en definisjon i prototypens
+  JSON-format, limt inn eller som fil (bare det siste valget gjelder, og
+  ingenting brukes etter at dialogen er lukket), og åpner editoren.
+  Definisjonens navn, kortet ned til bibliotekets grense, foreslås ved
+  lagring og brukes ved eksport så lenge fyllet kommer fra importen (fulgt
+  som opphavet, `fillOrigin.ts`). Editoren kan laste ned og kopiere
+  definisjonen som JSON.
+- **Animerte** mesh-gradienter vises som stillbilde i prøvene (velgeren,
+  biblioteket, kontekstmenyen) og merkes med et avspillingsmerke og
+  «(animert)» i navnet.
+- Proporsjonsfeltet er det samme som i gradienteditoren (`AspectField`).
 
 ### Animasjon (etappe 3)
 

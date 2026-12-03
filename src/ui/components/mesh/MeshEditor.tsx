@@ -1,0 +1,288 @@
+/**
+ * Mesh-editoren (IMPLEMENTATION_PLAN.md § 14.2, etappe 2): prototypens
+ * funksjoner i Slaids' utseende, for hvert fyllfelt som kan ha en gradient.
+ *
+ * Som gradienteditoren (§ 14.1) er den kontrollert: eieren gir fyllet
+ * (`value`) og får hver ferdige endring tilbake (`onChange`) – ett kall per
+ * drag, per glidebryter som slippes, per felt og per knapp –, så hvert kall
+ * kan bli ett angresteg. Utkastet under et drag tegnes live i editoren; sliden
+ * får det først når draget slippes, så hvert mellomtrinn ikke blir et nytt
+ * stillbilde i hurtiglageret.
+ *
+ * Hva hver handling gjør med fyllet, står i `domain/meshEdit.ts`.
+ */
+
+import { useState } from 'react'
+import { visibleSurfaceRegion } from '../../../domain/gradient'
+import type { ColorInterpolation } from '../../../domain/mesh'
+import { meshStillFrame, type MeshFill } from '../../../domain/meshFill'
+import {
+  hasManualHandles,
+  meshGridLimits,
+  resetMeshGeometry,
+  resetMeshHandles,
+  resizeMesh,
+  setMeshAspectRatio,
+  setMeshInterpolation,
+  setMeshNodeColor,
+} from '../../../domain/meshEdit'
+import { notify } from '../../../state/toast'
+import type { MeshOverlayView } from '../../mesh/MeshOverlay'
+import { Icon } from '../Icon'
+import { AspectField } from '../gradient/AspectField'
+import { useGradientDrag } from '../gradient/useGradientDrag'
+import { MeshColorFields } from './MeshColorFields'
+
+import { MeshResultPreview } from './MeshResultPreview'
+import { MeshSurface } from './MeshSurface'
+
+export interface MeshEditorProps {
+  value: MeshFill
+  /** Én ferdig endring. */
+  onChange: (fill: MeshFill) => void
+  /** Bredde/høyde for det som fylles. */
+  objectAspect?: number
+  /** Hva som fylles, for skjermlesere. */
+  objectLabel?: string
+  /** Endres når verdien er i ferd med å endres utenfra (angre, gjør om): et drag slippes. */
+  interruptions?: number
+}
+
+/** Hvor høy flaten blir i dialogen. */
+const SURFACE_MAX_HEIGHT = 420
+/** Hvor høy forhåndsvisningen av fyllet blir, når arbeidsflaten er strukket. */
+const RESULT_MAX_HEIGHT = 160
+/**
+ * Proporsjonene arbeidsflaten holdes innenfor. Gradienten og objektet kan
+ * være langt mer avlange (0,01–100), men da ville et tett rutenett hatt under
+ * en piksel mellom punktene; arbeidsflaten strekkes i stedet, og fyllet slik
+ * det blir, vises for seg (`MeshResultPreview`).
+ */
+const EDIT_ASPECT = { min: 1 / 3, max: 3 }
+
+const VIEW_LABELS: Record<keyof MeshOverlayView, string> = { grid: 'Linjer', nodes: 'Punkter', handles: 'Håndtak' }
+const BLEND_LABELS: Record<ColorInterpolation, string> = { smooth: 'Myk', linear: 'Lineær' }
+
+export function MeshEditor({
+  value,
+  onChange,
+  objectAspect = 16 / 9,
+  objectLabel = 'Fyllet',
+  interruptions,
+}: MeshEditorProps) {
+  const { shown, begin, commit, startAdjust, adjust, release, cancelAdjust } = useGradientDrag(
+    value,
+    onChange,
+    undefined,
+    interruptions,
+  )
+  const [view, setView] = useState<MeshOverlayView>({ grid: true, nodes: true, handles: true })
+  const [selection, setSelection] = useState<number | null>(0)
+  const { rows, cols } = shown.mesh
+  const count = rows * cols
+  // Et valg som ikke finnes lenger (rutenettet er mindre), blir det siste som gjør det.
+  const selected = selection === null ? null : Math.min(selection, count - 1)
+  const limits = meshGridLimits(shown)
+  const visible = visibleSurfaceRegion(shown.aspectRatio, objectAspect)
+  const cropped = visible.width < 1 || visible.height < 1
+  const surfaceAspect = shown.aspectRatio ?? objectAspect
+  const editAspect = Math.min(EDIT_ASPECT.max, Math.max(EDIT_ASPECT.min, surfaceAspect))
+  const stretched = editAspect !== surfaceAspect
+  const frame = meshStillFrame(shown)
+
+  const resize = (nextRows: number, nextCols: number) => {
+    const { fill, dropped } = resizeMesh(value, nextRows, nextCols)
+    commit(fill)
+    if (dropped > 0)
+      notify.info(
+        dropped === 1
+          ? 'Ett punkt med egne fargeregler finnes ikke lenger, så regelen er fjernet.'
+          : `${dropped} punkter med egne fargeregler finnes ikke lenger, så reglene er fjernet.`,
+      )
+  }
+
+  return (
+    <div className="mesh-editor" data-testid="mesh-editor">
+      <div className="mesh-editor__canvas">
+        <MeshSurface
+          shown={shown}
+          value={value}
+          aspect={editAspect}
+          maxHeight={SURFACE_MAX_HEIGHT}
+          visible={visible}
+          view={view}
+          selected={view.nodes ? selected : null}
+          onSelect={setSelection}
+          onDrag={begin}
+          onCommit={commit}
+          label={`${objectLabel} med mesh-gradienten`}
+        />
+        <div className="segmented mesh-editor__view" role="group" aria-label="Vis">
+          {(Object.keys(VIEW_LABELS) as (keyof MeshOverlayView)[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="btn btn--sm"
+              aria-pressed={view[key]}
+              onClick={() => setView((before) => ({ ...before, [key]: !before[key] }))}
+              data-testid={`mesh-view-${key}`}
+            >
+              {VIEW_LABELS[key]}
+            </button>
+          ))}
+        </div>
+        {stretched && (
+          <>
+            <p className="hint" data-testid="mesh-stretch-note">
+              Proporsjonene er så avlange at arbeidsflaten er strukket, så punktene kan flyttes. Fyllet blir slik:
+            </p>
+            <MeshResultPreview frame={frame} objectAspect={objectAspect} visible={visible} maxHeight={RESULT_MAX_HEIGHT} />
+          </>
+        )}
+        {cropped && (
+          <p className="hint" data-testid="mesh-crop-note">
+            Gradienten har egne proporsjoner: bare det stiplede feltet blir synlig i fyllet, resten beskjæres.
+          </p>
+        )}
+        {shown.animation && (
+          <p className="hint" data-testid="mesh-animated-note">
+            Gradienten er animert. Her endres grunnbildet den beveger seg rundt; bildet viser starten.
+          </p>
+        )}
+      </div>
+
+      <div className="mesh-editor__panel">
+        <fieldset className="gradient-editor__panel" data-testid="mesh-node-panel">
+          <legend>Punkt</legend>
+          <label className="gradient-number">
+            <span className="gradient-number__label">Valgt punkt</span>
+            <select
+              className="select"
+              value={selected ?? ''}
+              onChange={(event) => setSelection(event.target.value === '' ? null : Number(event.target.value))}
+              data-testid="mesh-node-select"
+            >
+              <option value="">Ingen</option>
+              {Array.from({ length: count }, (_, i) => (
+                <option key={i} value={i}>{`Rad ${Math.floor(i / cols) + 1}, kolonne ${(i % cols) + 1}`}</option>
+              ))}
+            </select>
+          </label>
+          {selected === null ? (
+            <p className="hint">Trykk på et punkt for å endre fargen. Dra punktene og håndtakene for å endre formen.</p>
+          ) : (
+            <>
+              <MeshColorFields
+                key={selected}
+                color={shown.mesh.nodes[selected].color}
+                onStart={startAdjust}
+                onAdjust={(color) => adjust(setMeshNodeColor(value, selected, color))}
+                onRelease={release}
+                onCancel={cancelAdjust}
+                onCommit={(color) => commit(setMeshNodeColor(value, selected, color))}
+              />
+              <div className="gradient-editor__actions">
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={!hasManualHandles(shown, selected)}
+                  onClick={() => commit(resetMeshHandles(value, selected))}
+                  data-testid="mesh-node-auto-handles"
+                >
+                  Automatiske håndtak
+                </button>
+              </div>
+            </>
+          )}
+        </fieldset>
+
+        <fieldset className="gradient-editor__panel" data-testid="mesh-grid-panel">
+          <legend>Rutenett</legend>
+          <div className="gradient-editor__fields">
+            <CountStepper label="Rader" value={rows} {...limits} onChange={(next) => resize(next, cols)} testId="mesh-rows" />
+            <CountStepper label="Kolonner" value={cols} {...limits} onChange={(next) => resize(rows, next)} testId="mesh-cols" />
+          </div>
+          <div className="gradient-editor__fields">
+            <span className="gradient-number__label">Blanding</span>
+            <div className="segmented" role="group" aria-label="Blanding">
+              {(Object.keys(BLEND_LABELS) as ColorInterpolation[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className="btn btn--sm"
+                  aria-pressed={shown.mesh.interpolation === mode}
+                  onClick={() => commit(setMeshInterpolation(value, mode))}
+                  data-testid={`mesh-blend-${mode}`}
+                >
+                  {BLEND_LABELS[mode]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="gradient-editor__actions">
+            <button type="button" className="btn btn--sm" onClick={() => commit(resetMeshGeometry(value))} data-testid="mesh-reset-geometry">
+              Rett ut rutenettet
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset className="gradient-editor__panel">
+          <legend>Form</legend>
+          <AspectField
+            aspectRatio={shown.aspectRatio}
+            objectAspect={objectAspect}
+            onCommit={(ratio) => commit(setMeshAspectRatio(value, ratio))}
+          />
+        </fieldset>
+      </div>
+    </div>
+  )
+}
+
+/** Et antall med − og +, innenfor grensene. */
+function CountStepper({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+  testId,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+  testId: string
+}) {
+  return (
+    <div className="mesh-stepper" role="group" aria-label={label}>
+      <span className="gradient-number__label">{label}</span>
+      <div className="mesh-stepper__controls">
+        <button
+          type="button"
+          className="btn btn--sm btn--icon"
+          aria-label={`Færre ${label.toLowerCase()}`}
+          disabled={value <= min}
+          onClick={() => onChange(value - 1)}
+          data-testid={`${testId}-less`}
+        >
+          <Icon name="minus" size={14} />
+        </button>
+        <output className="mesh-stepper__value" data-testid={testId}>
+          {value}
+        </output>
+        <button
+          type="button"
+          className="btn btn--sm btn--icon"
+          aria-label={`Flere ${label.toLowerCase()}`}
+          disabled={value >= max}
+          onClick={() => onChange(value + 1)}
+          data-testid={`${testId}-more`}
+        >
+          <Icon name="plus" size={14} />
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -1383,6 +1383,25 @@ button.palette__swatch {
   box-shadow: 0 0 0 2px var(--chrome-accent);
 }
 
+/* En animert mesh-gradient: stillbildet, med et lite avspillingsmerke i hjørnet. */
+.gradient-swatch,
+.gradient-library__swatch,
+.context-menu__swatch--gradient {
+  position: relative;
+}
+
+.gradient-swatch__animated {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  padding: 1px;
+  border-radius: 3px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
 /*
  * Gradientene brytes over flere rader i bredden paletten har gitt menyen –
  * raden er selv null bred, og legger aldri noe til – og ruller når de er
@@ -1464,6 +1483,229 @@ button.palette__swatch {
 .gradient-library__name {
   flex: 1;
   min-width: 0;
+}
+
+/* ----------------------------------------------------------------- *
+ * Mesh-editoren (§ 14.2)
+ *
+ * Lerretet til venstre og panelene til høyre når det er plass, under
+ * hverandre ellers. Punktene og håndtakene (`meshOverlay.css`) får appens
+ * aksentfarge, og flaten har `touch-action: none`, så et drag på en telefon
+ * flytter punktet i stedet for å rulle dialogen.
+ * ----------------------------------------------------------------- */
+
+.mesh-editor {
+  --mesh-overlay-accent: var(--chrome-accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mesh-editor__canvas {
+  flex: 3 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mesh-editor__panel {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mesh-surface {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.mesh-surface__stage {
+  position: relative;
+  touch-action: none;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--chrome-swatch-edge);
+}
+
+.mesh-surface__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* Fyllet slik det blir, når arbeidsflaten er strukket: objektet, med gradientflaten beskåret i seg. */
+.mesh-result {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.mesh-result__object {
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--chrome-swatch-edge);
+}
+
+.mesh-result__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Det som beskjæres bort på objektet: dempet, med en stiplet ramme rundt det som synes. */
+.mesh-surface__crop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.mesh-surface__crop-shade {
+  fill: rgba(0, 0, 0, 0.5);
+}
+
+.mesh-surface__crop-edge {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+}
+
+.mesh-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mesh-stepper__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mesh-stepper__value {
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mesh-color {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mesh-color__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.mesh-color__hex {
+  width: 12ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.mesh-color__channel {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mesh-color__label {
+  font-size: var(--text-sm);
+  color: var(--chrome-text-dim);
+}
+
+.mesh-color__value {
+  font-size: var(--text-sm);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sporet viser fargene kanalen gir; tommelen er en hvit ring som synes på dem alle. */
+.mesh-color__range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--chrome-swatch-edge);
+  cursor: pointer;
+}
+
+.mesh-color__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: transparent;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.mesh-color__range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: transparent;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-coarse='true'] .mesh-color__range {
+  height: 24px;
+  border-radius: 12px;
+}
+
+:root[data-coarse='true'] .mesh-color__range::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+}
+
+.mesh-color__gamut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.mesh-import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mesh-import__text {
+  width: 100%;
+  min-height: 12em;
+  resize: vertical;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.mesh-import__file {
+  align-self: flex-start;
+}
+
+.fill-picker__heading-actions {
+  display: flex;
+  gap: 4px;
 }
 
 /* ----------------------------------------------------------------- *

@@ -8,6 +8,7 @@
 
 import { useRef, useState } from 'react'
 import { fillCss } from '../../../domain/fill'
+import { AnimatedMark, gradientLabel } from './GradientSwatches'
 import { GRADIENT_NAME_MAX, normalizeGradientName, type SavedGradient } from '../../../domain/gradientLibrary'
 import { deleteSavedGradient, updateSavedGradient, useGradientLibrary } from '../../../state/gradientLibrary'
 import { notify } from '../../../state/toast'
@@ -51,7 +52,14 @@ export function GradientLibraryDialog({ open, onOpenChange }: { open: boolean; o
           <ul className="gradient-library">
             {saved.map((entry) => (
               <li key={entry.id} className="gradient-library__row" data-gradient-id={entry.id}>
-                <span className="gradient-library__swatch" style={{ background: fillCss(entry.gradient) }} />
+                <span
+                  className="gradient-library__swatch"
+                  style={{ background: fillCss(entry.gradient) }}
+                  role="img"
+                  aria-label={gradientLabel(entry)}
+                >
+                  <AnimatedMark fill={entry.gradient} />
+                </span>
                 <NameField entry={entry} />
                 <button
                   type="button"

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { advancePlayback, animatedFrame, PLAYBACK_START, playbackClock, staticFrame, type MeshFrame, type PlaybackState } from '../../../../src/domain/mesh'
 import { createCanvasRenderer, type CanvasRenderer } from '../../../../src/ui/mesh'
 import { live } from './live'
-import { GRIP_MARGIN } from './handleGrip'
+import { GRIP_MARGIN } from '../../../../src/ui/mesh/handleGrip'
 import { Overlay } from './Overlay'
 import { ASPECTS, useCurrentDocument, useStore } from './store'
 

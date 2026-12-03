@@ -9,6 +9,7 @@ import {
   gradientLuminanceRange,
   gradientRefusal,
   gradientSurface,
+  visibleSurfaceRegion,
   gradientTextChoice,
   linearGradientLine,
   normalizeGradient,
@@ -484,5 +485,30 @@ describe('geometry', () => {
     expect(radialExtent({ x: 50, y: 50 })).toBeCloseTo(Math.SQRT1_2, 12)
     expect(radialExtent({ x: 0, y: 0 })).toBeCloseTo(Math.SQRT2, 12)
     expect(radialExtent({ x: 100, y: 50 })).toBeCloseTo(Math.hypot(1, 0.5), 12)
+  })
+})
+
+describe('utsnittet av gradientflaten som synes på objektet', () => {
+  it('er hele flaten når den følger objektet eller har samme proporsjoner', () => {
+    expect(visibleSurfaceRegion(null, 16 / 9)).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+    expect(visibleSurfaceRegion(2, 2)).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+  })
+
+  it('er det sentrerte utsnittet `cover` lar stå igjen, smalere eller bredere flate', () => {
+    for (const objectAspect of [0.5, 1, 16 / 9, 4]) {
+      for (const ratio of [0.25, 1, 3, 10]) {
+        const region = visibleSurfaceRegion(ratio, objectAspect)
+        const surface = gradientSurface(ratio, objectAspect * 100, 100)
+        // Utsnittet er objektet, målt på flaten det dekkes av.
+        expect(region.width).toBeCloseTo((objectAspect * 100) / surface.width, 9)
+        expect(region.height).toBeCloseTo(100 / surface.height, 9)
+        expect(Math.min(region.width, region.height)).toBeLessThanOrEqual(1)
+        expect(Math.max(region.width, region.height)).toBeCloseTo(1, 9)
+        expect(region.x).toBeCloseTo((1 - region.width) / 2, 9)
+        expect(region.y).toBeCloseTo((1 - region.height) / 2, 9)
+        // Med utsnittets proporsjoner på flaten er det objektets.
+        expect((region.width * ratio) / region.height).toBeCloseTo(objectAspect, 9)
+      }
+    }
   })
 })
