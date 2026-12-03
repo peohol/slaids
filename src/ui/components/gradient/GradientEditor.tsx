@@ -10,7 +10,8 @@
  *
  * Hva hver handling gjør med gradienten, står i `gradientEdit.ts`. Her er
  * bare hvordan den tas: stripen med håndtakene, forhåndsvisningen i objektets
- * proporsjoner, og feltene for det som er enklere å skrive enn å dra.
+ * proporsjoner – i dialogens faste felt (`DialogPreview`) –, og feltene for det
+ * som er enklere å skrive enn å dra.
  * Enkeltfargene velges med paletten og systemets fargevelger, som overalt
  * ellers.
  */
@@ -43,6 +44,7 @@ import {
 } from '../../../domain/gradientEdit'
 import { ColorSwatchGrid } from '../ColorPicker'
 import { Icon } from '../Icon'
+import { DialogPreview } from '../Modal'
 import { AspectField } from './AspectField'
 import { AngleDial, GradientPreview } from './GradientPreview'
 import { GradientStripe, type GradientSelection } from './GradientStripe'
@@ -125,13 +127,15 @@ export function GradientEditor({
 
   return (
     <div className="gradient-editor" data-testid="gradient-editor">
-      <GradientPreview
-        gradient={shown}
-        aspect={objectAspect}
-        label={`${objectLabel} med gradienten`}
-        onDrag={begin}
-        onCommit={commit}
-      />
+      <DialogPreview>
+        <GradientPreview
+          gradient={shown}
+          aspect={objectAspect}
+          label={`${objectLabel} med gradienten`}
+          onDrag={begin}
+          onCommit={commit}
+        />
+      </DialogPreview>
 
       <GradientStripe
         gradient={shown}

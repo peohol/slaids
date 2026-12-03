@@ -613,6 +613,18 @@ textarea {
   font-size: 13px;
 }
 
+.dialog__main {
+  /* Høyden bildet i dialogens faste felt får: se `.dialog__preview`. */
+  --dialog-preview-max-height: clamp(64px, calc(var(--slaids-visible-height, 100vh) / 3), 420px);
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* Målet under kan være høyere enn dialogen; det skal ikke gi noe å rulle. */
+  overflow: clip;
+}
+
 .dialog__body {
   padding: 12px 22px;
   display: flex;
@@ -620,15 +632,85 @@ textarea {
   gap: 16px;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/*
+ * Forhåndsvisningen står fast (§ 44.6): et eget felt som ikke ruller, over
+ * innstillingene eller ved siden av dem. Bildet i feltet holder seg innenfor
+ * `--dialog-preview-max-height` – en andel av den synlige høyden –, så et lavt
+ * vindu, en telefon eller et åpent tastatur gir et mindre bilde i stedet for et
+ * som skyver innstillingene bort. Blir innholdet likevel høyere (en lang
+ * merknad under bildet), ruller feltet heller enn å skjule noe.
+ */
+.dialog__preview {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-height: calc(var(--slaids-visible-height, 100vh) * 0.5);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 22px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.dialog__preview:empty {
+  display: none;
+}
+
+/* Bildet krymper til høyden det får, ikke ved at feltet klemmer det. */
+.dialog__preview > * {
+  flex-shrink: 0;
+}
+
+/* Høyden over som tall, for et bilde som regner ut størrelsen sin selv (`useDialogPreviewHeight`). */
+.dialog__preview-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: var(--dialog-preview-max-height);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* I et lavt vindu – en telefon på siden – får bildet over innstillingene en mindre andel. */
+@media (max-height: 560px) {
+  .dialog__main {
+    --dialog-preview-max-height: clamp(64px, calc(var(--slaids-visible-height, 100vh) * 0.22), 420px);
+  }
+}
+
+/* Brede dialoger der bildet er arbeidsflaten: bildet til venstre, innstillingene til høyre. */
+@media (min-width: 820px) {
+  .dialog__main[data-preview-placement='side'] {
+    --dialog-preview-max-height: clamp(120px, calc(var(--slaids-visible-height, 100vh) * 0.45), 420px);
+    flex-direction: row;
+  }
+
+  .dialog__main[data-preview-placement='side'] > .dialog__preview {
+    flex: 3 1 0;
+    max-height: none;
+    padding: 12px 22px;
+    border-bottom: 0;
+    border-right: 1px solid var(--chrome-border);
+  }
+
+  .dialog__main[data-preview-placement='side'] > .dialog__body {
+    flex: 2 1 0;
+  }
 }
 
 :root[data-compact='true'] .dialog__header {
   padding: 14px 16px 8px;
 }
 
-:root[data-compact='true'] .dialog__body {
+:root[data-compact='true'] .dialog__body,
+:root[data-compact='true'] .dialog__preview {
   padding: 10px 16px;
 }
 
@@ -895,21 +977,29 @@ textarea {
  * helt berøringsmål når pekeren er en finger.
  * ----------------------------------------------------------------- */
 
-.gradient-editor {
+/*
+ * Håndtakenes mål står også på forhåndsvisningen, som tegnes i dialogens
+ * faste felt utenfor `.gradient-editor` (`DialogPreview`, § 44.6).
+ */
+.gradient-editor,
+.gradient-preview {
   --gradient-handle: 18px;
   --gradient-track: 26px;
   /* Feltet over kantene der en hel overgang tas tak i. */
   --gradient-lane: 12px;
+}
+
+:root[data-coarse='true'] :is(.gradient-editor, .gradient-preview) {
+  --gradient-handle: 28px;
+  --gradient-track: 36px;
+  --gradient-lane: 20px;
+}
+
+.gradient-editor {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-}
-
-:root[data-coarse='true'] .gradient-editor {
-  --gradient-handle: 28px;
-  --gradient-track: 36px;
-  --gradient-lane: 20px;
 }
 
 .gradient-preview {
@@ -919,8 +1009,11 @@ textarea {
 
 .gradient-preview__surface {
   position: relative;
-  /* Objektets proporsjoner, så høy som 220 px tillater og aldri bredere enn plassen. */
-  width: min(100%, calc(220px * var(--gradient-aspect)));
+  /*
+   * Objektets proporsjoner, så høy som 220 px – og dialogens faste felt (§ 44.6)
+   * – tillater, og aldri bredere enn plassen.
+   */
+  width: min(100%, calc(min(220px, var(--dialog-preview-max-height, 220px)) * var(--gradient-aspect)));
   aspect-ratio: var(--gradient-aspect);
   border-radius: var(--radius-sm);
   border: 1px solid var(--chrome-swatch-edge);
@@ -1505,6 +1598,20 @@ button.palette__swatch {
 
 .mesh-editor__canvas {
   flex: 3 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Merknadene under arbeidsflaten; flaten selv står i dialogens faste felt. */
+.mesh-editor__canvas:empty {
+  display: none;
+}
+
+.mesh-editor__stage {
+  align-self: stretch;
   min-width: 0;
   display: flex;
   flex-direction: column;
