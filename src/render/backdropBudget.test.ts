@@ -1,0 +1,113 @@
+// @vitest-environment node
+/**
+ * Bakgrunnsuskarphet i server-PDF-en (§ 14.3) innenfor eksportens grenser:
+ * bildene av de uskarpe flatene regnes inn i bildearealet, bytene og
+ * arbeidet. Går noe over, får ingen flate uskarphet, men gjennomsiktigheten og
+ * teksten står som før – og ingen bilder tas før det er avgjort.
+ */
+
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import type { Browser, Page } from 'puppeteer-core'
+import { BACKDROP_DROPPED_WARNING, backdropPixels, chromiumPdfPrinter, flattenBackdropFilters, sharedBrowser } from './chromium'
+
+const browserProvider = sharedBrowser(process.env as Record<string, string | undefined>)
+let opened: Browser | null = null
+afterAll(async () => {
+  await opened?.close().catch(() => undefined)
+})
+
+const describeWithBrowser = process.platform === 'linux' ? describe : describe.skip
+
+const CARD = { width: 200, height: 100 }
+
+/** To gjennomsiktige kortflater med uskarphet over en stripete bakgrunn, slik `surfaceLayers.tsx` tegner dem. */
+function body(cards = 2): string {
+  const card = `<div class="surface--layered" style="position:relative;width:${CARD.width}px;height:${CARD.height}px;margin:20px">
+    <span class="surface-layer surface-layer--blur" style="position:absolute;inset:0;backdrop-filter:blur(8px)"></span>
+    <span class="surface-layer surface-layer--fill" style="position:absolute;inset:0;background:#ffffff;opacity:0.4"></span>
+    <p style="position:relative;margin:0">Tekst</p>
+  </div>`
+  return `<!doctype html><html><head><style>@page{size:800px 600px;margin:0}body{margin:0;width:800px;height:600px;background:repeating-linear-gradient(90deg,#000 0 10px,#fff 10px 20px)}</style></head><body>${card.repeat(cards)}</body></html>`
+}
+
+async function state(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.surface--layered')].map((card) => {
+      const blur = getComputedStyle(card.querySelector('.surface-layer--blur')!)
+      const fill = getComputedStyle(card.querySelector('.surface-layer--fill')!)
+      return {
+        filter: blur.backdropFilter,
+        image: blur.backgroundImage.includes('data:image/jpeg') ? 'jpeg' : blur.backgroundImage,
+        fillOpacity: fill.opacity,
+        text: card.querySelector('p')!.textContent,
+      }
+    }),
+  )
+}
+
+describeWithBrowser('bakgrunnsuskarpheten i server-PDF-en', () => {
+  async function pageWith(cards = 2): Promise<Page> {
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    await page.setViewport({ width: 800, height: 600 })
+    await page.setContent(body(cards))
+    return page
+  }
+
+  it('tegner hver uskarp flate inn som et bilde i flatens egen størrelse når alt er innenfor', async () => {
+    const page = await pageWith()
+    try {
+      const pixels = 2 * backdropPixels(CARD)
+      const result = await flattenBackdropFilters(page, { maxPixels: pixels, maxSurfaces: 2, maxBytes: 1_000_000 })
+      expect(result).toEqual({ flattened: 2, dropped: 0 })
+      for (const card of await state(page)) {
+        expect(card).toEqual({ filter: 'none', image: 'jpeg', fillOpacity: '0.4', text: 'Tekst' })
+      }
+    } finally {
+      await page.close()
+    }
+  }, 60_000)
+
+  it('avgjør før noe bilde tas: for stort areal eller for mange flater gir ingen uskarphet, men samme dekkevne', async () => {
+    for (const budget of [{ maxPixels: 2 * backdropPixels(CARD) - 1 }, { maxSurfaces: 1 }]) {
+      const page = await pageWith()
+      try {
+        const shots = vi.spyOn(page, 'screenshot')
+        expect(await flattenBackdropFilters(page, budget)).toEqual({ flattened: 0, dropped: 2 })
+        expect(shots).not.toHaveBeenCalled()
+        for (const card of await state(page)) {
+          expect(card).toEqual({ filter: 'none', image: 'none', fillOpacity: '0.4', text: 'Tekst' })
+        }
+      } finally {
+        await page.close()
+      }
+    }
+  }, 60_000)
+
+  it('legger flatene tilbake slik de var når bildene blir for mange bytes', async () => {
+    const page = await pageWith(3)
+    try {
+      const shots = vi.spyOn(page, 'screenshot')
+      expect(await flattenBackdropFilters(page, { maxBytes: 10 })).toEqual({ flattened: 0, dropped: 3 })
+      // Det stoppes ved første bilde som går over, ikke etter alle.
+      expect(shots).toHaveBeenCalledTimes(1)
+      for (const card of await state(page)) {
+        expect(card).toEqual({ filter: 'none', image: 'none', fillOpacity: '0.4', text: 'Tekst' })
+      }
+    } finally {
+      await page.close()
+    }
+  }, 60_000)
+
+  it('lager PDF-en med en advarsel i stedet for å avvise den når uskarpheten ikke får plass', async () => {
+    const print = chromiumPdfPrinter({ browser: browserProvider })
+    const request = { html: body(), width: 800, height: 600, fontFamilies: [] }
+    const within = await print({ ...request, maxImagePixels: 2 * backdropPixels(CARD) })
+    expect(within.warnings).not.toContain(BACKDROP_DROPPED_WARNING)
+    const over = await print({ ...request, maxImagePixels: 2 * backdropPixels(CARD) - 1 })
+    expect(over.warnings).toContain(BACKDROP_DROPPED_WARNING)
+    expect(Buffer.from(over.bytes.subarray(0, 5)).toString()).toBe('%PDF-')
+    // Uten bildene av uskarpheten er PDF-en mindre.
+    expect(over.bytes.byteLength).toBeLessThan(within.bytes.byteLength)
+  }, 60_000)
+})

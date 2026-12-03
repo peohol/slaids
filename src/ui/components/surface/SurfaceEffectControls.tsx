@@ -71,6 +71,11 @@ export interface SurfaceEffectControlsProps {
   /** Effekten flaten tegnes med nå – arvet eller egen. */
   value: SurfaceEffect
   command: SurfaceEffectCommand
+  /**
+   * Hva kontrollene endrer, som en nøkkel – kortet og flaten, eller temaets
+   * flate. En bevegelse er bundet til målet den begynte på.
+   */
+  target: string
   /** Egenskapspanelet: hvilke egenskaper som arves. Utelatt i temaeditoren, som ikke arver fra noe. */
   inherited?: Record<SurfaceProperty, boolean>
   /** Navnet endringene står under i angrehistorikken. */
@@ -78,7 +83,7 @@ export interface SurfaceEffectControlsProps {
   testId: string
 }
 
-export function SurfaceEffectControls({ legend, value, command, inherited, historyLabel, testId }: SurfaceEffectControlsProps) {
+export function SurfaceEffectControls({ legend, value, command, target, inherited, historyLabel, testId }: SurfaceEffectControlsProps) {
   return (
     <fieldset className="surface-effect" data-testid={testId}>
       <legend className="surface-effect__legend">{legend}</legend>
@@ -89,6 +94,7 @@ export function SurfaceEffectControls({ legend, value, command, inherited, histo
           value={value[property]}
           inherited={inherited?.[property]}
           command={command}
+          target={`${target}/${property}`}
           historyLabel={`${historyLabel}-${property}`}
           testId={`${testId}-${property}`}
         />
@@ -102,6 +108,7 @@ function SurfaceEffectSlider({
   value,
   inherited,
   command,
+  target,
   historyLabel,
   testId,
 }: {
@@ -109,6 +116,7 @@ function SurfaceEffectSlider({
   value: number
   inherited: boolean | undefined
   command: SurfaceEffectCommand
+  target: string
   historyLabel: string
   testId: string
 }) {
@@ -117,7 +125,10 @@ function SurfaceEffectSlider({
   const shown = view.shown(value)
   const set = (next: number) => (presentation: Presentation) =>
     command(presentation, property, view.stored(Math.min(view.max, Math.max(0, Math.round(next)))))
-  const slider = usePresentationSlider<number>(historyLabel, (presentation, next) => set(next)(presentation))
+  const slider = usePresentationSlider<number>(historyLabel, (presentation, next) => set(next)(presentation), {
+    value: shown,
+    target,
+  })
   const run = useEditorStore((state) => state.run)
   const filled = (shown / view.max) * 100
   const text = `${formatNumber(shown)} ${view.unit}`

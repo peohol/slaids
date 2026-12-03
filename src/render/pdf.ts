@@ -133,6 +133,8 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
         files: new Map<string, DocumentFile>([...served, ...meshFiles]),
         // Nettleseren teller bildene og bakgrunnsbildene (stillbildene) selv.
         maxImagePixels: limits.imagePixels,
+        maxBackdropBytes: limits.documentBytes - documentBytes,
+        maxBackdropSurfaces: limits.backdropSurfaces,
         signal: request.signal,
       })
       const localFonts = previewLocalFonts(presentation.theme)

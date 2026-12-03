@@ -11,8 +11,10 @@
 
 import { devices } from '@playwright/test'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { chooseFromToolbarMenu, createPresentation, stage, watchForErrors } from './helpers'
+import { decodePng } from '../src/render/png'
+import { backToLibrary, caretInto, chooseFromToolbarMenu, createPresentation, stage, waitForSaved, watchForErrors } from './helpers'
 import { openPanel } from './compactHelpers'
+import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 
 const undo = (page: Page) => page.keyboard.press('Control+z')
 
@@ -87,6 +89,9 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await pressAndMove(page, slider, dragged / 100, 0.1)
     await expect.poll(() => drawnOpacity(card(page))).toBeLessThan(0.25)
     await page.keyboard.press('Escape')
+    // Resten av den samme bevegelsen gjør ingenting, selv om pekeren dras videre.
+    const box = (await slider.boundingBox())!
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
     await expect(modal).toBeVisible()
     await expect(slider).toHaveValue(String(dragged))
@@ -154,6 +159,59 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await undo(page)
     await expectOpacity(card(page), 0.4)
     expect(watcher.errors).toEqual([])
+  })
+})
+
+test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
+  test('beholder dekkevnen og den lesbare teksten; bare uskarpheten er utelatt, som dokumentert', { tag: '@pr' }, async ({ page }) => {
+    await routeExportFonts(page)
+    await page.goto('/')
+    await page.getByTestId('new-presentation').click()
+    await page.getByTestId('presentation-title-input').fill('Gjennomsiktig PDF')
+    await page.getByTestId('create-presentation').click()
+    const modal = page.getByTestId('theme-modal')
+    // En bakgrunn med variasjon, så både dekkevnen og uskarpheten har noe å vise.
+    await page.getByTestId('theme-front-background').click()
+    const picker = page.locator('.popover').getByTestId('fill-picker')
+    await picker.getByTestId('fill-mode-gradient').click()
+    await picker.locator('[data-gradient-id="builtin:mesh-aurora"]').click()
+    await page.keyboard.press('Escape')
+    for (const [property, value] of [['opacity', '30'], ['blur', '12']]) {
+      await modal.getByTestId(`theme-card-effect-${property}-number`).fill(value)
+      await modal.getByTestId(`theme-card-effect-${property}-number`).press('Enter')
+    }
+    await page.getByTestId('theme-done').click()
+    await stage(page).getByTestId('empty-zone-untitled-card').first().click()
+    await caretInto(card(page).locator('.subfield .tiptap').first())
+    await page.keyboard.insertText('Lesbar tekst på et gjennomsiktig kort')
+    await waitForSaved(page)
+
+    // Kortet slik det vises, uten uskarphet: det er det «Bilde-PDF» lover.
+    const slide = stage(page).locator('.slide').first()
+    await card(page).locator('.surface-layer--blur').evaluate((layer) => ((layer as HTMLElement).style.display = 'none'))
+    await page.locator('body').click({ position: { x: 2, y: 2 } })
+    const shown = decodePng(await slide.screenshot())
+    const box = await slide.boundingBox()
+    const relative = async (target: Locator) => {
+      const rect = (await target.boundingBox())!
+      return { x: (rect.x - box!.x) / box!.width, y: (rect.y - box!.y) / box!.height, width: rect.width / box!.width, height: rect.height / box!.height }
+    }
+    const cardArea = await relative(card(page))
+    const textArea = await relative(card(page).locator('.subfield .tiptap p').first())
+    await backToLibrary(page)
+
+    const [, content] = pdfImages(await downloadPdf(page, 'gjennomsiktig-pdf.pdf'))
+    const at = (bitmap: typeof content, x: number, y: number) =>
+      bitmap.at(Math.floor(x * bitmap.width), Math.floor(y * bitmap.height)).slice(0, 3)
+    // Et hjørne av kortet, unna teksten: samme farge som på skjermen – ikke hvitt og ikke bare bakgrunnen.
+    const corner = { x: cardArea.x + cardArea.width * 0.9, y: cardArea.y + cardArea.height * 0.9 }
+    const [pdf, screen] = [at(content, corner.x, corner.y), at(shown, corner.x, corner.y)]
+    pdf.forEach((value, channel) => expect(Math.abs(value - screen[channel]), JSON.stringify({ pdf, screen })).toBeLessThanOrEqual(16))
+    expect(Math.min(...pdf)).toBeLessThan(230)
+    // Teksten står i PDF-en: lyse og mørke punkter side om side i tekstlinjen.
+    const line = Array.from({ length: 80 }, (_, i) => at(content, textArea.x + (textArea.width * i) / 80, textArea.y + textArea.height / 2))
+    const lightness = line.map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b)
+    expect(Math.max(...lightness) - Math.min(...lightness)).toBeGreaterThan(90)
   })
 })
 

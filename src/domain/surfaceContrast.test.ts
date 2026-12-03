@@ -9,13 +9,37 @@ import { BLACK, WHITE } from './color'
 import { CARD_DIVIDER_COLOR } from './constants'
 import { fillContrast, type Fill } from './fill'
 import { normalizeGradient } from './gradient'
-import { builtInMeshGradients } from './gradientLibrary'
-import type { MeshFill } from './meshFill'
+import { createMesh, defaultAnimation, MAX_LIGHTNESS_VARIATION } from './mesh/model'
+import { meshTextChoice, normalizeMeshFill } from './meshFill'
 import { surfaceContrast, surfaceText } from './surfaceContrast'
 import { NEUTRAL_SURFACE_EFFECT } from './surfaceEffect'
 
 function gradient(colors: string[]): Fill {
-  const result = normalizeGradient({ type: 'linear', stops: colors.map((color) => ({ color })) })
+  return stops(colors.map((color) => ({ color })))
+}
+
+function stops(input: Array<{ color: string; start?: number; end?: number }>): Fill {
+  const result = normalizeGradient({ type: 'linear', stops: input })
+  if (!result.ok) throw new Error(result.message)
+  return result.value
+}
+
+/** Svart, med et hvitt bånd fra 51 til 52 % – smalere enn avstanden mellom jevne prøver langs aksen. */
+const NARROW_BAND = stops([
+  { color: '#000000', start: 0, end: 50 },
+  { color: '#ffffff', start: 51, end: 52 },
+  { color: '#000000', start: 53, end: 100 },
+])
+
+/** En mørk mesh-gradient som i animasjonen blir mye lysere. */
+function darkMesh(animated: boolean) {
+  const result = normalizeMeshFill({
+    type: 'mesh',
+    mesh: createMesh(2, 2, () => ({ l: 0.2, c: 0.04, h: 250 })),
+    animation: animated
+      ? { ...defaultAnimation(7), color: { ...defaultAnimation(7).color, lightness: MAX_LIGHTNESS_VARIATION, correlation: 1 } }
+      : null,
+  })
   if (!result.ok) throw new Error(result.message)
   return result.value
 }
@@ -56,11 +80,33 @@ describe('surfaceContrast', () => {
     expect(blurred.text).toBe(sharp.text)
   })
 
-  it('gir en animert mesh-gradient ett stabilt svar', () => {
-    const mesh = builtInMeshGradients()[0].gradient as MeshFill
-    const first = surfaceContrast(WHITE, { opacity: 0.4, blur: 8 }, mesh)
-    expect(surfaceContrast(WHITE, { opacity: 0.4, blur: 8 }, structuredClone(mesh))).toEqual(first)
-    expect([BLACK, WHITE]).toContain(first.text)
+  it('tar med smale fargebånd, både bak kortet og i kortets eget fyll', () => {
+    // Bandet synes gjennom et kort som er helt eller nesten gjennomsiktig: ingen tekstfarge holder overalt.
+    for (const opacity of [0, 0.05]) {
+      expect(surfaceContrast(WHITE, { opacity, blur: 0 }, NARROW_BAND).sufficient, String(opacity)).toBe(false)
+      expect(surfaceContrast(WHITE, { opacity, blur: 10 }, NARROW_BAND).sufficient, String(opacity)).toBe(false)
+    }
+    // Det samme båndet i kortets fyll, litt gjennomsiktig over svart.
+    expect(surfaceContrast(NARROW_BAND, { opacity: 0.8, blur: 0 }, BLACK).sufficient).toBe(false)
+    // Heldekkende følger de gamle reglene, som også ser båndet.
+    expect(surfaceContrast(NARROW_BAND, NEUTRAL_SURFACE_EFFECT, BLACK)).toEqual(fillContrast(NARROW_BAND))
+  })
+
+  it('regner med hele forløpet til en animert mesh-gradient, ikke bare stillbildet', () => {
+    const still = darkMesh(false)
+    const animated = darkMesh(true)
+    const effect = { opacity: 0, blur: 0 }
+    const stillChoice = surfaceContrast(WHITE, effect, still)
+    const animatedChoice = surfaceContrast(WHITE, effect, animated)
+    expect(stillChoice).toMatchObject({ text: WHITE, sufficient: true })
+    // De lyse ytterpunktene i forløpet gir lavere kontrast enn stillbildet alene.
+    expect(animatedChoice.minContrast).toBeLessThan(stillChoice.minContrast - 1)
+    // Gjennom et helt gjennomsiktig kort er det samme valget som rett på gradienten.
+    const direct = meshTextChoice(animated)
+    expect(animatedChoice.text).toBe(direct.text)
+    expect(animatedChoice.minContrast).toBeCloseTo(direct.minContrast, 0)
+    // Ett svar, uansett når det regnes.
+    expect(surfaceContrast(WHITE, effect, structuredClone(animated))).toEqual(animatedChoice)
   })
 })
 

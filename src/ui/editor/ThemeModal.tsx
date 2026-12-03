@@ -439,6 +439,7 @@ export function ThemeModal({
                       HUMAN_EDIT,
                     )
               }
+              target={`theme/${surface}`}
               historyLabel={`theme-${surface}-effect`}
               testId={`theme-${surface}-effect`}
             />

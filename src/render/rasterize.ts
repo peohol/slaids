@@ -98,6 +98,13 @@ export interface PdfPrintRequest extends Omit<RasterRequest, 'scale'> {
    * Kontrolleres i nettleseren før utskriften, mot bildene slik de faktisk ble.
    */
   maxImagePixels?: number
+  /**
+   * Bytene bildene av bakgrunnsuskarpheten får bruke (`flattenBackdropFilters`),
+   * og hvor mange uskarpe flater som kan tegnes inn. Bildearealet deres regnes
+   * inn i `maxImagePixels`.
+   */
+  maxBackdropBytes?: number
+  maxBackdropSurfaces?: number
   /** Avbryter utskriften og lukker fanen, så minnet faktisk frigjøres. */
   signal?: AbortSignal
 }

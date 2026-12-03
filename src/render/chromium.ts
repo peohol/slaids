@@ -210,8 +210,13 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
       // Ingen PDF med hull: hvert bilde må kunne vises, før og etter krympingen.
       await requireImages(page, request.maxImagePixels, served)
       await compactImages(page, { served })
-      await requireImages(page, undefined, served)
-      await flattenBackdropFilters(page)
+      const imagePixels = await requireImages(page, undefined, served)
+      // Uskarpheten blir bilder, regnet inn i de samme grensene som resten.
+      const backdrops = await flattenBackdropFilters(page, {
+        maxPixels: (request.maxImagePixels ?? Number.POSITIVE_INFINITY) - imagePixels,
+        maxBytes: request.maxBackdropBytes,
+        maxSurfaces: request.maxBackdropSurfaces,
+      })
       const printed = await page.pdf({
         printBackground: true,
         preferCSSPageSize: true,
@@ -225,7 +230,10 @@ export function chromiumPdfPrinter(options: ChromiumPdfPrinterOptions = {}): Pdf
       return {
         bytes: exactPageBoxes(printed, request.width * PT_PER_PX, request.height * PT_PER_PX),
         fontsReady,
-        warnings: fontsReady ? [] : [fontWarning(request.fontFamilies)],
+        warnings: [
+          ...(fontsReady ? [] : [fontWarning(request.fontFamilies)]),
+          ...(backdrops.dropped > 0 ? [BACKDROP_DROPPED_WARNING] : []),
+        ],
       }
     } finally {
       signal?.removeEventListener('abort', abort)
@@ -252,14 +260,25 @@ function servedImages(files: PdfPrintRequest['files']): ServedImages {
  * fått skarp bakgrunn. Her fotograferes det nettleseren faktisk viser bak
  * elementet – med uskarpheten, uten elementets egen farge og tekst – og bildet
  * legges inn som elementets bakgrunn under den opprinnelige fargen. Teksten
- * forblir tekst; bare den uskarpe flaten blir et bilde, i dobbel oppløsning.
+ * forblir tekst; bare den uskarpe flaten blir et bilde. Et uskarpt bilde har
+ * ingen detaljer å miste, så det tas i flatens egen størrelse og som JPEG, som
+ * Chromium legger uendret inn i PDF-en.
  *
  * En gjennomsiktig kortflate (§ 14.3) har filteret på et eget lag bak fyllet og
  * innholdet (`surfaceLayers.tsx`). Da er det hele flaten som skjules mens
  * bildet tas, unntatt filterlaget selv, og bildet blir filterlagets bakgrunn;
  * fyllaget over det beholder sin egen dekkevne.
+ *
+ * Bildene er en del av eksportens kostnad (`budget`): antallet flater og
+ * bildearealet deres regnes ut før noe bilde tas, og bytene telles mens de
+ * lages. Går noe over, får ingen flate uskarphet – alle beholder sin
+ * dekkevne, slik som i «Bilde-PDF» – og svaret sier fra (`dropped`). Det er
+ * forutsigbart: hele dokumentet blir likt, ikke halvveis uskarpt.
  */
-export async function flattenBackdropFilters(page: Page): Promise<number> {
+export async function flattenBackdropFilters(
+  page: Page,
+  budget: BackdropBudget = {},
+): Promise<{ flattened: number; dropped: number }> {
   const targets = await page.evaluate(() => {
     const found: Array<{ index: number; x: number; y: number; width: number; height: number }> = []
     const all = [...document.querySelectorAll<HTMLElement>('body *')]
@@ -283,23 +302,31 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
     })
     return found
   })
-  if (targets.length === 0) return 0
+  if (targets.length === 0) return { flattened: 0, dropped: 0 }
+
+  const pixels = targets.reduce((sum, target) => sum + backdropPixels(target), 0)
+  if (targets.length > (budget.maxSurfaces ?? Infinity) || pixels > (budget.maxPixels ?? Infinity)) {
+    await dropBackdropFilters(page)
+    return { flattened: 0, dropped: targets.length }
+  }
 
   const hide = await page.addStyleTag({
     content:
       '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
       '[data-slaids-backdrop-hidden] *:not([data-slaids-backdrop-shot]) { visibility: hidden !important; }',
   })
+  let bytes = 0
   for (const target of targets) {
     const selector = `[data-slaids-backdrop="${target.index}"]`
     const host = `[data-slaids-backdrop-host="${target.index}"]`
     await page.$eval(selector, (element) => element.setAttribute('data-slaids-backdrop-shot', ''))
     await page.$eval(host, (element) => element.setAttribute('data-slaids-backdrop-hidden', ''))
     const shot = await page.screenshot({
-      type: 'png',
+      type: 'jpeg',
+      quality: BACKDROP_JPEG_QUALITY,
       encoding: 'base64',
       captureBeyondViewport: true,
-      clip: { x: target.x, y: target.y, width: target.width, height: target.height, scale: 2 },
+      clip: { x: target.x, y: target.y, width: target.width, height: target.height, scale: BACKDROP_SCALE },
     })
     await page.$eval(
       selector,
@@ -307,6 +334,8 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
         const node = element as HTMLElement
         node.removeAttribute('data-slaids-backdrop-shot')
         document.querySelector('[data-slaids-backdrop-hidden]')?.removeAttribute('data-slaids-backdrop-hidden')
+        // Slik flaten var, så den kan legges tilbake om budsjettet sprenges.
+        node.setAttribute('data-slaids-backdrop-style', node.getAttribute('style') ?? '')
         const style = getComputedStyle(node)
         const tint = style.backgroundColor
         // En bildetekst med gradient (§ 14.1) har fargen sin som bakgrunnsbilde,
@@ -321,7 +350,7 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
                 size: style.backgroundSize,
                 repeat: style.backgroundRepeat,
               }
-        const backdrop = `url("data:image/png;base64,${data}")`
+        const backdrop = `url("data:image/jpeg;base64,${data}")`
         node.style.setProperty('backdrop-filter', 'none')
         node.style.setProperty('-webkit-backdrop-filter', 'none')
         if (own) {
@@ -338,9 +367,59 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
       },
       shot,
     )
+    bytes += shot.length
+    if (bytes > (budget.maxBytes ?? Infinity)) {
+      await hide.evaluate((element) => element.remove())
+      await dropBackdropFilters(page)
+      return { flattened: 0, dropped: targets.length }
+    }
   }
   await hide.evaluate((element) => element.remove())
-  return targets.length
+  await page.evaluate(() =>
+    document.querySelectorAll('[data-slaids-backdrop-style]').forEach((node) => node.removeAttribute('data-slaids-backdrop-style')),
+  )
+  return { flattened: targets.length, dropped: 0 }
+}
+
+/** Hva eksporten kan bruke på bildene av uskarpheten. Utelatt er ubegrenset. */
+export interface BackdropBudget {
+  /** Bildeareal, i bildepunkter, etter bildene dokumentet allerede har. */
+  maxPixels?: number
+  /** Bytene i bildene slik de legges inn i dokumentet. */
+  maxBytes?: number
+  /** Flater med uskarphet; hver er et eget skjermbilde. */
+  maxSurfaces?: number
+}
+
+/** Enhetspiksler per CSS-piksel i bildet av en uskarp flate. */
+const BACKDROP_SCALE = 1
+const BACKDROP_JPEG_QUALITY = 85
+
+/** Bildearealet et skjermbilde av flaten får, i bildepunkter. */
+export function backdropPixels(rect: { width: number; height: number }): number {
+  return Math.ceil(rect.width * BACKDROP_SCALE) * Math.ceil(rect.height * BACKDROP_SCALE)
+}
+
+export const BACKDROP_DROPPED_WARNING =
+  'Uskarpheten bak de gjennomsiktige flatene er utelatt i denne PDF-en, fordi den ville gått over serverens grenser. Gjennomsiktigheten og teksten er som i presentasjonen.'
+
+/**
+ * Ingen flate får uskarphet: filteret tas bort, og en flate som alt hadde fått
+ * sitt bilde, får sin opprinnelige stil tilbake. Fyll og dekkevne er urørt.
+ */
+async function dropBackdropFilters(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const node of document.querySelectorAll<HTMLElement>('[data-slaids-backdrop]')) {
+      const original = node.getAttribute('data-slaids-backdrop-style')
+      if (original !== null) {
+        node.setAttribute('style', original)
+        node.removeAttribute('data-slaids-backdrop-style')
+      }
+      node.style.setProperty('backdrop-filter', 'none')
+      node.style.setProperty('-webkit-backdrop-filter', 'none')
+    }
+    document.querySelector('[data-slaids-backdrop-hidden]')?.removeAttribute('data-slaids-backdrop-hidden')
+  })
 }
 
 /** 96 CSS-piksler og 72 PDF-punkter er begge én tomme. */

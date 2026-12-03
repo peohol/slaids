@@ -45,6 +45,13 @@ export interface DeckPdfLimits {
    * mange ganger.
    */
   documentBytes: number
+  /**
+   * Flater med bakgrunnsuskarphet (§ 14.3). Hver blir et eget skjermbilde før
+   * utskriften, så antallet er arbeid; bildene regnes også i bildearealet og
+   * dokumentets bytes. Over grensen får ingen flate uskarphet, men PDF-en
+   * lages, med gjennomsiktigheten som den er.
+   */
+  backdropSurfaces: number
 }
 
 export const SERVER_PDF_LIMITS: DeckPdfLimits = {
@@ -52,6 +59,7 @@ export const SERVER_PDF_LIMITS: DeckPdfLimits = {
   assetBytes: 40 * MB,
   imagePixels: 30_000_000,
   documentBytes: 64 * MB,
+  backdropSurfaces: 400,
 }
 
 /** Hva en eksport vil koste, lest fra dekkets egne filoppføringer. */

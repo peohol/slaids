@@ -251,7 +251,7 @@ async function checkDeck(
   const pages = deckPages(presentation, { citationStyle })
   // Måling av hva et dekk koster uten grensene, til å sette grensene med.
   const limits = process.env.SLAIDS_PDF_PARITY_NO_LIMITS
-    ? { pages: Infinity, assetBytes: Infinity, imagePixels: Infinity, documentBytes: Infinity }
+    ? { pages: Infinity, assetBytes: Infinity, imagePixels: Infinity, documentBytes: Infinity, backdropSurfaces: Infinity }
     : undefined
   const render = deckPdfRenderer(chromiumPdfPrinter({ browser }), { limits })
   const started = performance.now()

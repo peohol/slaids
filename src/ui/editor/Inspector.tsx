@@ -325,6 +325,7 @@ export function Inspector({
                       patch: { [property]: value },
                     })
                   }
+                  target={`${slide.id}/${selectedNodeId}/${surface}`}
                   historyLabel={`zone-${surface}-effect`}
                   testId={`inspector-${surface}-effect`}
                 />
