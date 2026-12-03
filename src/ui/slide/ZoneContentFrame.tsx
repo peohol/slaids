@@ -20,8 +20,8 @@ import {
   effectiveSurfaceEffects,
   NEUTRAL_CARD_SURFACE_EFFECTS,
   surfaceLayers,
-  type SurfaceEffect,
 } from '../../domain/surfaceEffect'
+import { inheritedPillFill, pillCardLayer } from '../../domain/accentPills'
 import { surfaceText, type SurfaceLayer, type SurfaceText } from '../../domain/surfaceContrast'
 import { WHITE } from '../../domain/color'
 import { fillDividerColor, fillTextLook, type Fill } from '../../domain/fill'
@@ -339,9 +339,9 @@ export function ZoneContentFrame({
 
   if (content.kind === 'untitled-card') {
     const text = surfaceText(content.backgroundColor, effects.card, colors.background)
-    const drawn = drawnSurfaceEffect(effects.card, colors.background)
-    const surface = surfaceBackground(content.backgroundColor, drawn, { shadow: cardShadow(theme) })
-    const accent = cardAccentScope(theme, colors.accent, { fill: content.backgroundColor, effect: drawn }, colors.background)
+    const layer = pillCardLayer(content, effects, colors.background)!
+    const surface = surfaceBackground(layer.fill, layer.effect, { shadow: cardShadow(theme) })
+    const accent = cardAccentScope(theme, inheritedPillFill(content, colors.accent), layer, colors.background)
     return (
       <div
         className={surface.layered ? 'zone-content zone-content--card surface--layered' : 'zone-content zone-content--card'}
@@ -377,7 +377,7 @@ export function ZoneContentFrame({
    */
   const titled = content
   const isImage = titled.kind === 'titled-image-card'
-  const headerColor = titled.headerColor ?? colors.accent
+  const headerColor = inheritedPillFill(titled, colors.accent)
   const headerText = surfaceText(headerColor, effects.cardTitle, colors.background)
   const align = titleAlign(titled.title)
   const look = titledCardStyles(tokens, cardShadow(theme), align, isImage)
@@ -463,7 +463,7 @@ export function ZoneContentFrame({
       ) : (
         <TitledCardBody
           look={look.body}
-          effect={effects.card}
+          layer={pillCardLayer(titled, effects, colors.background)!}
           text={bodyText}
           background={colors.background}
           pill={headerColor}
@@ -496,7 +496,7 @@ export function ZoneContentFrame({
  */
 function TitledCardBody({
   look,
-  effect,
+  layer,
   text,
   background,
   pill,
@@ -504,7 +504,8 @@ function TitledCardBody({
   children,
 }: {
   look: CSSProperties
-  effect: SurfaceEffect
+  /** Den hvite flaten slik den tegnes, med kortets effekt (`pillCardLayer`). */
+  layer: SurfaceLayer
   text: SurfaceText
   background: Fill
   /** Aksentpillenes farge i kortet: kortets tittelfarge. */
@@ -514,9 +515,8 @@ function TitledCardBody({
 }) {
   const { theme } = useSlideRender()
   const { boxShadow, ...rest } = look
-  const drawn = drawnSurfaceEffect(effect, background)
-  const surface = surfaceBackground(WHITE, drawn, { shadow: boxShadow })
-  const accent = cardAccentScope(theme, pill, { fill: WHITE, effect: drawn }, background)
+  const surface = surfaceBackground(layer.fill, layer.effect, { shadow: boxShadow })
+  const accent = cardAccentScope(theme, pill, layer, background)
   return (
     <div
       className={surface.layered ? 'card-body surface--layered' : 'card-body'}

@@ -60,7 +60,7 @@ export interface ValidationReport {
 
 export interface SlideContrast {
   slideId: string
-  /** Hvilke flater: background, accent, card, cardTitle, heading, caption, translucentCard, translucentCardTitle. */
+  /** Hvilke flater: background, accent, card, cardTitle, heading, caption, translucentCard, translucentCardTitle, translucentAccent (tittelpiller), translucentHeading (aksentpiller). */
   surfaces: FillWarning[]
   /** Hva det betyr og hva som hjelper, som i editoren. */
   explanations: string[]

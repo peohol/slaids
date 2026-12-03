@@ -3758,6 +3758,16 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
   pille 150 % = 225 %). Kjeden kommer fra kortet rundt (`AccentBackdrop`);
   editoren får den samme verdien gjennom en dekorasjon (`accentSurfacePlugin`)
   som ikke er et angresteg.
+- Kontrastmerket og agentenes validering (`fillWarnings`) regner mot de samme
+  flatene som rendringen: tittelpillene med tittelpillenes effekt over
+  sidens bakgrunn, og aksentpillene med aksentformateringens effekt over
+  kortet de står i (`pillCardLayer`, `inheritedPillFill` i
+  `domain/accentPills.ts`, som `ZoneContentFrame` også bruker), med
+  overskriftens farge, arvet fra kortets tittel eller aksenten, eller egen.
+  En gjennomsiktig pille med for lav kontrast heter `translucentAccent`
+  (tittelpille) eller `translucentHeading` (aksentpille) og får forklaringen
+  for gjennomsiktige flater; heldekkende er det `accent` og `heading` som
+  før. Bildetekstene følger sine egne regler som før.
 - Eksportene: PDF fra serveren gjør pillens `::before` om til et ekte
   filterlag og tegner det inn som et bilde som kortenes. «Bilde-PDF» gjør det
   samme og etterligner filteret på en kopi av bakgrunnen med lagene til de
