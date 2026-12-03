@@ -1405,11 +1405,9 @@
 }
 
 /*
- * The dialog's two halves: the picture and the controls that change it.
- * Side by side where the dialog is wide enough, so a change and its effect are
- * on screen together; stacked on a narrow one, picture first. Beside the
- * controls the picture stays put while they scroll, so on a short screen —
- * a phone on its side — it is in view from the start instead of below them.
+ * Innstillingene. Bildet står i dialogens faste felt (`DialogPreview`,
+ * § 44.6): ved siden av innstillingene der dialogen er bred nok, så en endring
+ * og virkningen er på skjermen samtidig, og over dem ellers.
  */
 .split-layout {
   display: flex;
@@ -1423,20 +1421,6 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-}
-
-@media (min-width: 820px) {
-  .split-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 22px;
-  }
-
-  .split-layout > .split-figure {
-    position: sticky;
-    top: 0;
-  }
 }
 
 .split-stepper {
@@ -1723,7 +1707,8 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 560px;
-  max-height: clamp(96px, calc(var(--slaids-visible-height, 100vh) * 0.42), 315px);
+  /* Så høy dialogens faste felt tillater (§ 44.6). */
+  max-height: min(var(--dialog-preview-max-height, 315px), 315px);
   align-self: center;
   margin-inline: auto;
   overflow: hidden;
@@ -4000,29 +3985,13 @@
  * slik hvert utseende setter sammen et kort med tittel (`titledCardStyles`).
  * ------------------------------------------------------------------ */
 
-/*
- * Forhåndsvisningen står øverst og blir stående mens resten av dialogen
- * scrolles, så hver endring kan sees der den skjer. Høyden er begrenset av den
- * synlige høyden, så et lite vindu eller et åpent tastatur gjør bildet mindre i
- * stedet for å skyve kontrollene bort.
- */
-.theme-modal__preview {
-  position: sticky;
-  top: -12px;
-  z-index: 1;
-  margin: -12px 0 0;
-  padding: 12px 0 4px;
-  background: var(--chrome-bg-raised);
-  display: flex;
-  justify-content: center;
-}
-
 .theme-preview {
   position: relative;
   box-sizing: border-box;
   width: 100%;
   max-width: 556px;
-  max-height: clamp(96px, calc(var(--slaids-visible-height, 100vh) * 0.3), 313px);
+  /* Så høy dialogens faste felt tillater (§ 44.6). */
+  max-height: min(var(--dialog-preview-max-height, 313px), 313px);
   margin-inline: auto;
 }
 
@@ -4034,22 +4003,6 @@
   border-radius: var(--radius-sm);
   box-shadow: 0 0 0 1px var(--chrome-border);
   pointer-events: none;
-}
-
-:root[data-compact='true'] .theme-modal__preview {
-  top: -10px;
-  margin-top: -10px;
-  padding-top: 10px;
-}
-
-/*
- * I et lavt vindu – en telefon på siden – ville et stående bilde tatt det
- * meste av dialogen fra kontrollene. Der scroller det med resten.
- */
-@media (max-height: 560px) {
-  .theme-modal__preview {
-    position: static;
-  }
 }
 
 .theme-modal__colors {

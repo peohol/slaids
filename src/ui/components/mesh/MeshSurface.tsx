@@ -37,7 +37,7 @@ export interface MeshSurfaceProps {
   value: MeshFill
   /** Bredde/høyde for flaten slik den vises. */
   aspect: number
-  /** Høyeste høyde flaten får, i CSS-piksler. */
+  /** Høyeste høyde flaten får, i CSS-piksler, uten gripekanten rundt. */
   maxHeight: number
   /** Utsnittet av flaten som synes på objektet, i brøker av flaten (`visibleSurfaceRegion`). */
   visible: { x: number; y: number; width: number; height: number }

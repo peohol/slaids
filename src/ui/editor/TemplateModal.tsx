@@ -28,7 +28,7 @@ import { repository } from '../../persistence/activeRepository'
 import { notify } from '../../state/toast'
 import { describeError } from '../../domain/result'
 import type { ContentSlide, LayoutNode, LayoutTemplate, Presentation, Rect } from '../../domain/types'
-import { Modal } from '../components/Modal'
+import { DialogPreview, Modal } from '../components/Modal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { SplitModal, type SplitModalResult } from './SplitModal'
@@ -410,12 +410,14 @@ export function TemplateModal({
       >
         {editing && (
           <>
-            <LayoutPreview
-              root={editing.root}
-              hasTitle={editing.hasTitle}
-              selectedId={selectedNode}
-              onSelect={setSelectedNode}
-            />
+            <DialogPreview>
+              <LayoutPreview
+                root={editing.root}
+                hasTitle={editing.hasTitle}
+                selectedId={selectedNode}
+                onSelect={setSelectedNode}
+              />
+            </DialogPreview>
             {/* The way up and down the tree without aiming at the picture —
                 the same path and the same zone names as the inspector, so a
                 zone is reachable from the keyboard however small it is. */}
