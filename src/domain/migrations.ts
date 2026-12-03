@@ -21,7 +21,7 @@ import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
-import { NEUTRAL_SURFACE_EFFECT, SURFACE_KINDS, surfaceEffectRefusal, type CardSurfaceEffects } from './surfaceEffect'
+import { cardSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
 import {
   DEFAULT_FONT_SCALE,
@@ -765,25 +765,20 @@ const migrate23to24: MigrationFn = (data) => ({ ...data, schemaVersion: 24 })
  */
 const migrate24to25: MigrationFn = (data) => {
   const theme = (data.theme ?? {}) as Raw
-  return { ...data, schemaVersion: 25, theme: { ...theme, cardEffects: cardEffectsOf(theme) } }
+  return { ...data, schemaVersion: 25, theme: { ...theme, cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects) } }
 }
 
 /**
- * Temaets kortflateeffekter slik de er lagret, eller nøytrale for en flate som
- * mangler eller har en ugyldig verdi – slik alle dekk før innstillingen så
- * ut. Delt av migreringen og `repairPresentation`, som for `cardLookOf`.
+ * v25 → v26: bakgrunnslysstyrke (§ 14.3) og automatisk tekstkontur (§ 14).
+ *
+ * Hver kortflate i temaet får lysstyrken 1 – nøytral, slik alle dekk fra før
+ * så ut. Kortenes egne valg endrer ikke form: en egenskap som mangler, arves.
+ * En eldre Slaids avviser et dekk lagret med lysstyrke på versjonsnummeret, i
+ * stedet for å lese det og stille miste innstillingen ved neste lagring.
  */
-function cardEffectsOf(theme: Raw): CardSurfaceEffects {
-  const stored = (typeof theme.cardEffects === 'object' && theme.cardEffects !== null ? theme.cardEffects : {}) as Raw
-  const effects = {} as CardSurfaceEffects
-  for (const surface of SURFACE_KINDS) {
-    const value = stored[surface] as { opacity: number; blur: number } | undefined
-    effects[surface] =
-      surfaceEffectRefusal(value) === null && value
-        ? { opacity: value.opacity, blur: value.blur }
-        : { ...NEUTRAL_SURFACE_EFFECT }
-  }
-  return effects
+const migrate25to26: MigrationFn = (data) => {
+  const theme = (data.theme ?? {}) as Raw
+  return { ...data, schemaVersion: 26, theme: { ...theme, cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects) } }
 }
 
 /**
@@ -827,6 +822,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   22: migrate22to23,
   23: migrate23to24,
   24: migrate24to25,
+  25: migrate25to26,
 }
 
 /**
@@ -855,7 +851,7 @@ export function repairPresentation(data: Raw): Raw {
     spacing: clampScale(theme.spacing, SPACING_RANGE, DEFAULT_SPACING),
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
-    cardEffects: cardEffectsOf(theme),
+    cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects),
   }
 
   const repairColors = (value: unknown): unknown => {

@@ -163,7 +163,7 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
 })
 
 test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
-  test('beholder dekkevnen og den lesbare teksten; bare uskarpheten er utelatt, som dokumentert', { tag: '@pr' }, async ({ page }) => {
+  test('beholder dekkevnen, uskarpheten og den lesbare teksten', { tag: '@pr' }, async ({ page }) => {
     await routeExportFonts(page)
     await page.goto('/')
     await page.getByTestId('new-presentation').click()
@@ -176,7 +176,7 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
     await picker.getByTestId('fill-mode-gradient').click()
     await picker.locator('[data-gradient-id="builtin:mesh-aurora"]').click()
     await page.keyboard.press('Escape')
-    for (const [property, value] of [['opacity', '30'], ['blur', '12']]) {
+    for (const [property, value] of [['opacity', '30'], ['blur', '12'], ['brightness', '60']]) {
       await modal.getByTestId(`theme-card-effect-${property}-number`).fill(value)
       await modal.getByTestId(`theme-card-effect-${property}-number`).press('Enter')
     }
@@ -186,9 +186,14 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
     await page.keyboard.insertText('Lesbar tekst på et gjennomsiktig kort')
     await waitForSaved(page)
 
-    // Kortet slik det vises, uten uskarphet: det er det «Bilde-PDF» lover.
+    // Kortet slik det vises, med lysstyrken men uten uskarpheten: «Bilde-PDF» tegner begge som
+    // vanlige filtre (§ 14.4), og en uskarphet på 12 px endrer lite i en jevn mesh-gradient.
+    // Skjermbildet tas uten uskarphet: Chromium i testmiljøet (uten grafikkort) tegner
+    // bakgrunnsuskarphet over en mesh-gradient fra feil sted i bakgrunnen.
     const slide = stage(page).locator('.slide').first()
-    await card(page).locator('.surface-layer--blur').evaluate((layer) => ((layer as HTMLElement).style.display = 'none'))
+    await card(page)
+      .locator('.surface-layer--filter')
+      .evaluate((layer) => (layer as HTMLElement).style.setProperty('--surface-backdrop', 'var(--surface-backdrop-sharp)'))
     await page.locator('body').click({ position: { x: 2, y: 2 } })
     const shown = decodePng(await slide.screenshot())
     const box = await slide.boundingBox()

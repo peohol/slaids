@@ -132,11 +132,14 @@ describe('kortenes effekter gjennom agentverktøyene', () => {
       presentationId: deck.presentationId,
       cardEffects: { card: { opacity: 0.3 } },
     })
-    expect(themed.theme.cardEffects).toEqual({ card: { opacity: 0.3, blur: 0 }, cardTitle: { opacity: 1, blur: 0 } })
+    expect(themed.theme.cardEffects).toEqual({
+      card: { opacity: 0.3, blur: 0, brightness: 1 },
+      cardTitle: { opacity: 1, blur: 0, brightness: 1 },
+    })
     // Arv er ikke en kopi: kortet har fortsatt ingen egne valg.
     expect(await zoneEffects(context, deck)).toBeUndefined()
     const view = await ok<PresentationView>(context, 'get_presentation', { presentationId: deck.presentationId })
-    expect(view.theme.cardEffects.card).toEqual({ opacity: 0.3, blur: 0 })
+    expect(view.theme.cardEffects.card).toEqual({ opacity: 0.3, blur: 0, brightness: 1 })
   })
 
   it('leser tilbake kortets farge med samme navn som set_zone_card tar', async () => {

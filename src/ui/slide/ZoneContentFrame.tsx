@@ -23,7 +23,7 @@ import {
 } from '../../domain/surfaceEffect'
 import { surfaceText, type SurfaceText } from '../../domain/surfaceContrast'
 import { WHITE } from '../../domain/color'
-import { fillDividerColor, fillTextColor, fillTextShadow, type Fill } from '../../domain/fill'
+import { fillDividerColor, fillTextLook, type Fill } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
 import type {
   TextAlign,
@@ -39,6 +39,7 @@ import type {
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { pillTokenStyle } from './pillTokens'
 import { surfaceBackground, tabLayeredStyle } from './surfaceLayers'
+import { textLookStyle } from './textLook'
 
 export interface ZoneContentFrameProps {
   content: ZoneContent
@@ -286,12 +287,11 @@ export function ZoneContentFrame({
     // A container is a card without the card: same subfields, same dividers,
     // but drawn on the slide background, so the divider follows the text colour
     // the background dictates rather than a card's own palette.
-    const color = fillTextColor(colors.background)
     return (
       <div
         className="zone-content zone-content--container"
         data-content-kind="container"
-        style={{ color, textShadow: fillTextShadow(colors.background) }}
+        style={textLookStyle(fillTextLook(colors.background))}
       >
         <SubfieldStack
           body={content.body}
@@ -345,10 +345,9 @@ export function ZoneContentFrame({
         data-content-kind="untitled-card"
         style={{
           ...surface.style,
-          color: text.color,
+          ...textLookStyle(text),
           borderRadius: CARD_RADIUS,
           padding: tokens.cardPadding,
-          textShadow: text.textShadow,
         }}
       >
         {surface.layers}
@@ -432,8 +431,7 @@ export function ZoneContentFrame({
         style={{
           ...headerBox,
           ...header.style,
-          color: headerText.color,
-          textShadow: headerText.textShadow,
+          ...textLookStyle(headerText),
           fontFamily: theme.headingFontFamily,
         }}
       >
@@ -502,7 +500,7 @@ function TitledCardBody({
   return (
     <div
       className={surface.layered ? 'card-body surface--layered' : 'card-body'}
-      style={{ ...rest, ...surface.style, padding, color: text.color, textShadow: text.textShadow }}
+      style={{ ...rest, ...surface.style, padding, ...textLookStyle(text) }}
     >
       {surface.layers}
       {children}

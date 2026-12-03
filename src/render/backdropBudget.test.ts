@@ -3,12 +3,22 @@
  * Bakgrunnsuskarphet i server-PDF-en (§ 14.3) innenfor eksportens grenser:
  * bildene av de uskarpe flatene regnes inn i bildearealet, bytene og
  * arbeidet. Går noe over, får ingen flate uskarphet, men gjennomsiktigheten og
- * teksten står som før – og ingen bilder tas før det er avgjort.
+ * teksten står som før – og ingen bilder tas før det er avgjort. Flatene med
+ * lysstyrke går foran, fordi teksten er valgt mot dem; får ikke de plass,
+ * avvises PDF-en i stedet for å bli uleselig.
  */
 
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { Browser, Page } from 'puppeteer-core'
-import { BACKDROP_DROPPED_WARNING, backdropPixels, chromiumPdfPrinter, flattenBackdropFilters, sharedBrowser } from './chromium'
+import {
+  BACKDROP_DROPPED_WARNING,
+  BRIGHTNESS_TOO_LARGE,
+  backdropPixels,
+  chromiumPdfPrinter,
+  flattenBackdropFilters,
+  sharedBrowser,
+} from './chromium'
+import { PdfContentError } from './rasterize'
 
 const browserProvider = sharedBrowser(process.env as Record<string, string | undefined>)
 let opened: Browser | null = null
@@ -20,20 +30,34 @@ const describeWithBrowser = process.platform === 'linux' ? describe : describe.s
 
 const CARD = { width: 200, height: 100 }
 
-/** To gjennomsiktige kortflater med uskarphet over en stripete bakgrunn, slik `surfaceLayers.tsx` tegner dem. */
-function body(cards = 2): string {
-  const card = `<div class="surface--layered" style="position:relative;width:${CARD.width}px;height:${CARD.height}px;margin:20px">
-    <span class="surface-layer surface-layer--blur" style="position:absolute;inset:0;backdrop-filter:blur(8px)"></span>
+/** Gjennomsiktige kortflater over en stripete bakgrunn, slik `surfaceLayers.tsx` tegner dem, med hvert sitt filter. */
+function body(cards: number | readonly string[] = 2): string {
+  const filters = typeof cards === 'number' ? Array<string>(cards).fill('blur(8px)') : cards
+  const card = (filter: string) => `<div class="surface--layered" style="position:relative;width:${CARD.width}px;height:${CARD.height}px;margin:20px">
+    <span class="surface-layer surface-layer--filter" style="position:absolute;inset:0;backdrop-filter:${filter}"></span>
     <span class="surface-layer surface-layer--fill" style="position:absolute;inset:0;background:#ffffff;opacity:0.4"></span>
     <p style="position:relative;margin:0">Tekst</p>
   </div>`
-  return `<!doctype html><html><head><style>@page{size:800px 600px;margin:0}body{margin:0;width:800px;height:600px;background:repeating-linear-gradient(90deg,#000 0 10px,#fff 10px 20px)}</style></head><body>${card.repeat(cards)}</body></html>`
+  return `<!doctype html><html><head><style>@page{size:800px 600px;margin:0}body{margin:0;width:800px;height:600px;background:repeating-linear-gradient(90deg,#000 0 10px,#fff 10px 20px)}</style></head><body>${filters.map(card).join('')}</body></html>`
+}
+
+/** En flate med lysstyrke (først) og en med bare uskarphet. */
+const MIXED = ['blur(8px) brightness(2)', 'blur(8px)'] as const
+
+const JPEG = { filter: 'none', image: 'jpeg', fillOpacity: '0.4', text: 'Tekst' }
+const SHARP = { filter: 'none', image: 'none', fillOpacity: '0.4', text: 'Tekst' }
+
+/** Avvisningen når flatene med lysstyrke ikke får plass. */
+async function rejection(run: Promise<unknown>): Promise<void> {
+  const error = await run.then(() => null, (thrown: unknown) => thrown)
+  expect(error).toBeInstanceOf(PdfContentError)
+  expect(error).toMatchObject({ code: 'PDF_TOO_LARGE', message: BRIGHTNESS_TOO_LARGE })
 }
 
 async function state(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.surface--layered')].map((card) => {
-      const blur = getComputedStyle(card.querySelector('.surface-layer--blur')!)
+      const blur = getComputedStyle(card.querySelector('.surface-layer--filter')!)
       const fill = getComputedStyle(card.querySelector('.surface-layer--fill')!)
       return {
         filter: blur.backdropFilter,
@@ -46,7 +70,7 @@ async function state(page: Page) {
 }
 
 describeWithBrowser('bakgrunnsuskarpheten i server-PDF-en', () => {
-  async function pageWith(cards = 2): Promise<Page> {
+  async function pageWith(cards: number | readonly string[] = 2): Promise<Page> {
     opened = await browserProvider()
     const page = await opened.newPage()
     await page.setViewport({ width: 800, height: 600 })
@@ -110,4 +134,77 @@ describeWithBrowser('bakgrunnsuskarpheten i server-PDF-en', () => {
     // Uten bildene av uskarpheten er PDF-en mindre.
     expect(over.bytes.byteLength).toBeLessThan(within.bytes.byteLength)
   }, 60_000)
+
+  describe('med lysstyrke', () => {
+    it('tegner flatene med lysstyrke og utelater uskarpheten alene når ikke alt får plass', async () => {
+      for (const budget of [{ maxPixels: backdropPixels(CARD) }, { maxSurfaces: 1 }]) {
+        const page = await pageWith(MIXED)
+        try {
+          expect(await flattenBackdropFilters(page, budget)).toEqual({ flattened: 1, dropped: 1 })
+          expect(await state(page)).toEqual([JPEG, SHARP])
+        } finally {
+          await page.close()
+        }
+      }
+    }, 60_000)
+
+    it('avviser PDF-en før noe bilde tas når flatene med lysstyrke ikke får plass', async () => {
+      for (const budget of [{ maxPixels: backdropPixels(CARD) - 1 }, { maxSurfaces: 0 }]) {
+        const page = await pageWith(MIXED)
+        try {
+          const shots = vi.spyOn(page, 'screenshot')
+          await rejection(flattenBackdropFilters(page, budget))
+          expect(shots).not.toHaveBeenCalled()
+        } finally {
+          await page.close()
+        }
+      }
+    }, 60_000)
+
+    it('beholder lysstyrken når bytene går over ved en flate med bare uskarphet, og avviser når de går over ved lysstyrken', async () => {
+      // Hvor store bildene blir: flaten med lysstyrke tas først.
+      const sizes: number[] = []
+      const measured = await pageWith(MIXED)
+      try {
+        const shots = vi.spyOn(measured, 'screenshot')
+        await flattenBackdropFilters(measured)
+        for (const result of shots.mock.results) sizes.push(String(await result.value).length)
+      } finally {
+        await measured.close()
+      }
+      expect(sizes).toHaveLength(2)
+
+      // Sent avbrudd ved uskarpheten alene: lysstyrken står, uskarpheten tas bort.
+      const late = await pageWith(MIXED)
+      try {
+        const result = await flattenBackdropFilters(late, { maxBytes: sizes[0] + Math.floor(sizes[1] / 2) })
+        expect(result).toEqual({ flattened: 1, dropped: 1 })
+        expect(await state(late)).toEqual([JPEG, SHARP])
+      } finally {
+        await late.close()
+      }
+
+      // Sent avbrudd ved lysstyrken: avvist, etter ett bilde.
+      const rejected = await pageWith(MIXED)
+      try {
+        const shots = vi.spyOn(rejected, 'screenshot')
+        await rejection(flattenBackdropFilters(rejected, { maxBytes: sizes[0] - 1 }))
+        expect(shots).toHaveBeenCalledTimes(1)
+      } finally {
+        await rejected.close()
+      }
+    }, 60_000)
+
+    it('lager PDF-en med lysstyrken som bilde og teksten som tekst, eller avviser den', async () => {
+      const print = chromiumPdfPrinter({ browser: browserProvider })
+      const request = { html: body(MIXED), width: 800, height: 600, fontFamilies: [] }
+      const kept = await print({ ...request, maxImagePixels: backdropPixels(CARD) })
+      expect(kept.warnings).toContain(BACKDROP_DROPPED_WARNING)
+      const pdf = Buffer.from(kept.bytes).toString('latin1')
+      // Ett JPEG-bilde, av flaten med lysstyrke; teksten er skrevet med en font, ikke tegnet inn.
+      expect(pdf.match(/\/DCTDecode/g)).toHaveLength(1)
+      expect(pdf).toMatch(/\/FontFile2|\/FontDescriptor/)
+      await rejection(print({ ...request, maxImagePixels: backdropPixels(CARD) - 1 }))
+    }, 60_000)
+  })
 })

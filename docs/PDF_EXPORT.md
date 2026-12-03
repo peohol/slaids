@@ -71,10 +71,17 @@ appen  ──POST /api/agent/v1/export/pdf { presentationId }──▶  serverfu
   grensene som resten av eksporten: bildearealet deres legges til bildene
   dokumentet allerede har, bytene til dokumentets størrelse, og antallet
   uskarpe flater har en egen grense (`backdropSurfaces`, 400). Areal og
-  antall avgjøres før noe bilde tas. Går noe over, får ingen flate uskarphet,
-  men PDF-en lages likevel, med samme opasitet og tekst, og svaret har en
-  advarsel. Det er det samme resultatet som «Bilde-PDF» gir, og hele
-  dokumentet blir likt i stedet for halvveis uskarpt.
+  antall avgjøres før noe bilde tas. Lesbarheten går foran: på en flate med
+  bakgrunnslysstyrke (§ 14.3) er tekstfargen valgt mot bakgrunnen gjort
+  lysere eller mørkere, så uten bildet kunne teksten stått hvit på hvitt.
+  Flatene med lysstyrke tegnes derfor først. Går flatene med bare uskarphet
+  over grensene, får ingen av dem uskarphet, men PDF-en lages likevel, med
+  lysstyrken, samme opasitet og tekst, og svaret har en advarsel – teksten er
+  valgt så den også kan leses mot den skarpe bakgrunnen. Får ikke flatene med
+  lysstyrke plass, enten før bildene tas eller når bytene går over underveis,
+  avvises PDF-en med `PDF_TOO_LARGE` og en melding om lysstyrken, og appen
+  lager PDF-en i nettleseren i stedet («Bilde-PDF», der lysstyrken
+  etterlignes). En PDF med søkbar tekst og feil tekstfarge lages aldri.
 - **Bilder i riktig størrelse.** Chromium legger JPEG uendret inn, men skriver
   PNG og WEBP om til tapsfri komprimering i full størrelse. Et WEBP-fotografi på
   1 MB ble 9 MB. `pdfImages.ts` tegner hvert rasterbilde i høyst to
@@ -256,19 +263,31 @@ skyggen under fargeemoji.
 | Skyggen under fargeemoji mangler | titler og etiketter med `text-shadow` og emoji | Fargeemoji er bilder i fonten (Type 3 i PDF-en), og Chromium tegner ikke tekstskygge for dem; gjennom halvgjennomsiktige deler av emojien (røyk) blir fargen da litt lysere | Reelt, men lite: 1–3 piksler under emojien. Vanlig tekst har skyggen |
 | Nederste kant av frostet bildetekst | bildetekster over bilder | Den uskarpe flaten er tegnet inn som et bilde, og overgangen mot bildets nederste kant blir litt annerledes | Én–to piksler i nederste kant |
 
-**Gjennomsiktige og uskarpe kort i de to eksportene (§ 14.3).** Opasiteten
-bevares i begge. PDF fra serveren bevarer også uskarpheten, som et lite bilde
-per uskarpe flate (omtrent 70 ms per flate i utprøvingen,
-`docs/CARD_SURFACE_EFFECTS_TRIAL.md`). «Bilde-PDF» i nettleseren
-(html-to-image) mister uskarpheten og viser samme fyll og opasitet over en
-skarp bakgrunn. Det er et valgt og akseptert avvik. Tekstfargen på en
-gjennomsiktig flate er valgt mot både den skarpe og den uskarpe bakgrunnen
-(`surfaceContrast`), så teksten er like lesbar i begge eksportene.
+**Gjennomsiktige og uskarpe kort i de to eksportene (§ 14.3, § 14.4).**
+Opasiteten, uskarpheten og bakgrunnslysstyrken bevares i begge. PDF fra
+serveren tegner hvert filterlag inn som et lite bilde (omtrent 70 ms per flate
+i utprøvingen, `docs/CARD_SURFACE_EFFECTS_TRIAL.md`). «Bilde-PDF» i
+nettleseren (html-to-image) kan ikke tegne `backdrop-filter`. Der får hvert
+filterlag i stedet en kopi av den nærmeste malte flaten bak kortet (som regel
+sidens fyll) i samme størrelse og posisjon, med det samme filteret som vanlig
+`filter`, klippet til kortets form (`src/ui/export/backdropEmulation.ts`).
+Kopien plasseres i filterlagets egne koordinater og bakgrunnen i den i
+flatens egne, så et kort i en sone som er tegnet forminsket, får kopien i
+riktig størrelse og posisjon (`e2e/background-effects.spec.ts` sammenligner
+fargene med presentasjonen over en gradient). Den filtrerte kopien er bare
+lagets flate og det uskarpheten trenger rundt den: en kopi av hele sliden i
+en sterkt forminsket sone ble så stor at nettleseren droppet den, med
+teksten i flaten. Avviket er at kopien bare viser den flatens egen bakgrunn: andre elementer som
+ligger bak kortet, som en logo eller et annet kort, blir ikke uskarpe eller
+lysere i «Bilde-PDF». For kort på en side er resultatet det samme som på
+skjermen. Tekstfargen er valgt mot bakgrunnen slik filteret gjør den
+(`surfaceStackContrast`), så teksten er like lesbar i begge eksportene.
 `src/render/pdfParity.test.ts` kontrollerer server-PDF-en med gjennomsiktige og
 uskarpe kort, både arvet fra temaet og valgt for enkeltkort, og
-`src/render/backdropBudget.test.ts` grensene for uskarpheten.
+`src/render/backdropBudget.test.ts` grensene for uskarpheten og at lysstyrken
+går foran (tidlig og sent budsjettbrudd, med avvisning).
 `e2e/card-surface-editor.spec.ts` kontrollerer at «Bilde-PDF» beholder
-opasiteten og den lesbare teksten.
+opasiteten, lysstyrken og den lesbare teksten.
 
 Rettet underveis (var reelle avvik): hvit stripe nederst på hver side
 (sidestørrelse), frostet glass bak bildetekster (skarp i PDF), manglende emoji

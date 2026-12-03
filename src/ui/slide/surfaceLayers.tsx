@@ -1,11 +1,12 @@
 /**
- * Kortflatens bakgrunn: fyllet, og eventuelt gjennomsiktighet og
- * bakgrunnsuskarphet (§ 14.3).
+ * Kortflatens bakgrunn: fyllet, og eventuelt gjennomsiktighet,
+ * bakgrunnsuskarphet og bakgrunnslysstyrke (§ 14.3).
  *
  * En heldekkende flate tegnes nøyaktig som før, med fyllet som flatens egen
  * bakgrunn. En gjennomsiktig flate får i stedet to lag bak innholdet sitt:
- * nederst et filterlag som gjør det bak flaten uskarpt (`backdrop-filter`),
- * over det fyllet med flatens dekkevne. Innholdet ligger over begge og
+ * nederst et filterlag som gjør det bak flaten uskarpt og lysere eller mørkere
+ * (`backdrop-filter: blur() brightness()`), over det fyllet med flatens
+ * dekkevne. Innholdet ligger over begge og
  * påvirkes ikke – det er verken inni filteret eller under opasiteten.
  *
  * Lagene er flatens egne barn, ikke en innpakning rundt den. Ingen forfader
@@ -21,7 +22,7 @@
 
 import type { CSSProperties, ReactNode } from 'react'
 import { fillCss, type Fill } from '../../domain/fill'
-import { surfaceLayers, type SurfaceEffect } from '../../domain/surfaceEffect'
+import { backdropFilterCss, surfaceLayers, type SurfaceEffect, type SurfaceLayerPlan } from '../../domain/surfaceEffect'
 
 export interface SurfaceBackground {
   /** Flatens egen stil: fyllet når den er heldekkende, ellers ingenting. */
@@ -33,7 +34,20 @@ export interface SurfaceBackground {
 }
 
 /** Lagene til en heldekkende flate som likevel tegnes med lag: fullt fyll, intet filter. */
-const OPAQUE_LAYERS = Object.freeze({ fillOpacity: 1, blur: 0 })
+const OPAQUE_LAYERS: SurfaceLayerPlan = Object.freeze({ fillOpacity: 1, blur: 0, brightness: 1, filtered: false })
+
+/**
+ * Filterlagets egenskaper: `backdrop-filter` med uskarpheten og lysstyrken i
+ * fast rekkefølge (`backdropFilterCss`), og en utgave uten uskarphet for
+ * miniatyrer som ikke tegner den (`[data-surface-blur='off']`). Uskarpheten er
+ * i slidens koordinater, også i en sone tegnet forminsket (`ZoneFitBox`).
+ */
+export function surfaceFilterStyle(plan: SurfaceLayerPlan): CSSProperties {
+  return {
+    '--surface-backdrop': backdropFilterCss(plan, `calc(${plan.blur}px / var(--slaids-zone-scale, 1))`),
+    '--surface-backdrop-sharp': backdropFilterCss({ ...plan, blur: 0 }),
+  } as CSSProperties
+}
 
 /**
  * Bakgrunnen til en kortflate med fyllet `fill` og effekten `effect`.
@@ -58,12 +72,8 @@ export function surfaceBackground(
     layered: true,
     layers: (
       <>
-        {plan.blur > 0 && (
-          <span
-            className="surface-layer surface-layer--blur"
-            aria-hidden="true"
-            style={{ '--surface-blur': `${plan.blur}px` } as CSSProperties}
-          />
+        {plan.filtered && (
+          <span className="surface-layer surface-layer--filter" aria-hidden="true" style={surfaceFilterStyle(plan)} />
         )}
         {plan.fillOpacity > 0 && (
           <span

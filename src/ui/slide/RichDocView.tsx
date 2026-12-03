@@ -8,7 +8,8 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { citationLabel } from '../../domain/references'
-import { fillCss, fillTextColor, parseFill } from '../../domain/fill'
+import { parseFill } from '../../domain/fill'
+import { headingFillStyle } from './pillTokens'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
 import { useSlideRender } from './SlideRenderContext'
@@ -140,7 +141,7 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
         <h1
           className="rd-heading"
           style={{
-            ...(color ? { background: fillCss(color), color: fillTextColor(color) } : null),
+            ...(color ? headingFillStyle(color) : null),
             ...alignStyle(node, field),
           }}
         >

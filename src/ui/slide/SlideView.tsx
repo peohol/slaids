@@ -23,8 +23,9 @@ import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometr
 import { themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
-import { fillCss, fillTextColor, fillTextShadow, type Fill } from '../../domain/fill'
+import { fillCss, fillTextLook, type Fill } from '../../domain/fill'
 import { pillTokenStyle } from './pillTokens'
+import { textLookStyle } from './textLook'
 
 export { pillTokenStyle }
 import type { ContentSlide, LeafNode, PresentationTheme, Rect } from '../../domain/types'
@@ -99,7 +100,6 @@ export function SlideView({
   const options = { ...useSlideGeometryOptions(), ...geometryOptions }
   const geometry = computeSlideGeometry(slide, options)
   const leaves = collectLeaves(slide.root)
-  const titleColor = fillTextColor(colors.background)
 
   return (
     <PageColorsProvider colors={colors}>
@@ -122,10 +122,9 @@ export function SlideView({
             fontSize={themeMetrics(theme).titleFontSize}
             style={{
               ...absoluteStyle(geometry.titleRect),
-              color: titleColor,
+              ...textLookStyle(fillTextLook(colors.background)),
               fontFamily: theme.headingFontFamily,
               lineHeight: TITLE_LINE_HEIGHT,
-              textShadow: fillTextShadow(colors.background),
             }}
           >
             {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />}

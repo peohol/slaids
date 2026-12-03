@@ -28,7 +28,8 @@ import {
   TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
 import { bestTextColor } from '../../domain/color'
-import { fillCss, fillTextColor, fillTextShadow } from '../../domain/fill'
+import { fillCss, fillTextLook } from '../../domain/fill'
+import { inlineTextLookStyle } from './textLook'
 import { cardShadow, geometryForTheme, themeMetrics } from '../../domain/metrics'
 import type { InteractiveSlide } from '../../domain/types'
 import {
@@ -60,8 +61,7 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
   const activation = useInteractiveActivation()
   const metrics = themeMetrics(theme)
   const gap = geometryForTheme(theme).gap
-  const foreground = fillTextColor(colors.background)
-  const shadow = fillTextShadow(colors.background)
+  const textLook = inlineTextLookStyle(fillTextLook(colors.background))
   const buttonStyle: React.CSSProperties = {
     width: PLAY_SIZE,
     height: PLAY_SIZE,
@@ -94,11 +94,10 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
           className="interactive-page__name"
           data-testid="interactive-name"
           style={{
-            color: foreground,
+            ...textLook,
             fontFamily: theme.headingFontFamily,
             fontSize: metrics.titleFontSize,
             lineHeight: TITLE_LINE_HEIGHT,
-            textShadow: shadow,
           }}
         >
           {slide.name}

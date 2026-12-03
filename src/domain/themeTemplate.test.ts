@@ -81,6 +81,15 @@ describe('lagret innhold', () => {
     expect(parseThemeTemplateContent({ ...content, theme: olderTheme })?.theme).toEqual(defaultTheme())
   })
 
+  it('gir en mal lagret før lysstyrken fantes nøytral lysstyrke og beholder resten av effektene', () => {
+    const { content } = themeTemplateContent(createPresentation({ title: 'v25' }))
+    const cardEffects = { card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 0.8, blur: 0 } }
+    expect(parseThemeTemplateContent({ ...content, theme: { ...content.theme, cardEffects } })?.theme.cardEffects).toEqual({
+      card: { opacity: 0.4, blur: 10, brightness: 1 },
+      cardTitle: { opacity: 0.8, blur: 0, brightness: 1 },
+    })
+  })
+
   it('avviser innhold som ikke er en mal', () => {
     expect(parseThemeTemplateContent(null)).toBeNull()
     expect(parseThemeTemplateContent({ theme: {}, front: { backgroundColor: 'rød', accentColor: '#fff' }, logo: null })).toBeNull()

@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: LabSettings = {
   wideTitles: false,
   long: false,
   animatedCards: false,
-  effects: { card: { opacity: 0.55, blur: 16 }, cardTitle: { opacity: 0.7, blur: 16 } },
+  effects: { card: { opacity: 0.55, blur: 16, brightness: 1 }, cardTitle: { opacity: 0.7, blur: 16, brightness: 1 } },
   scale: 0,
   bare: false,
 }
@@ -90,10 +90,15 @@ export function readSettings(search: string): LabSettings {
     long: flag(q.get('long'), d.long),
     animatedCards: flag(q.get('acards'), d.animatedCards),
     effects: {
-      card: { opacity: number(q.get('o'), d.effects.card.opacity, 0, 1), blur: number(q.get('b'), d.effects.card.blur, 0, 200) },
+      card: {
+        opacity: number(q.get('o'), d.effects.card.opacity, 0, 1),
+        blur: number(q.get('b'), d.effects.card.blur, 0, 200),
+        brightness: number(q.get('l'), d.effects.card.brightness, 0, 3),
+      },
       cardTitle: {
         opacity: number(q.get('to'), d.effects.cardTitle.opacity, 0, 1),
         blur: number(q.get('tb'), d.effects.cardTitle.blur, 0, 200),
+        brightness: number(q.get('tl'), d.effects.cardTitle.brightness, 0, 3),
       },
     },
     scale: number(q.get('scale'), d.scale, 0, 4),

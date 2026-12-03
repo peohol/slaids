@@ -332,7 +332,7 @@ export function presentationView(presentation: Presentation): PresentationView {
 export const getPresentation = defineOperation({
   name: 'get_presentation',
   summary:
-    'En presentasjon i agenttermer: tittel, revisjon, tema (også kortenes gjennomsiktighet og bakgrunnsuskarphet, cardEffects, og logoen, som settes med set_theme_logo, og stripen den tar på slidene), slides med inndelingenes farger og gradienter, og hvor mange filer og referanser den har.',
+    'En presentasjon i agenttermer: tittel, revisjon, tema (også kortenes bakgrunnseffekter – opasitet, uskarphet og lysstyrke –, cardEffects, og logoen, som settes med set_theme_logo, og stripen den tar på slidene), slides med inndelingenes farger og gradienter, og hvor mange filer og referanser den har.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({ presentationId: presentationIdSchema }),
@@ -970,7 +970,7 @@ export function inspectContent(content: ZoneContent): ContentInspection {
 export const inspectSlide = defineOperation({
   name: 'inspect_slide',
   summary:
-    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for gjennomsiktighet og bakgrunnsuskarphet (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation.',
+    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for bakgrunnseffekter – opasitet, uskarphet og lysstyrke (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({ presentationId: presentationIdSchema, slideId: slideIdSchema }),
