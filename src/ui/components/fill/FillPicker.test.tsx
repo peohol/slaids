@@ -1,8 +1,7 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Fill } from '../../../domain/fill'
-import type { Gradient } from '../../../domain/gradient'
+import type { Fill, GradientFill } from '../../../domain/fill'
 import { BUILT_IN_GRADIENTS, type SavedGradient } from '../../../domain/gradientLibrary'
 import type * as Library from '../../../state/gradientLibrary'
 import { saveNewGradient, updateSavedGradient, useGradientLibrary } from '../../../state/gradientLibrary'
@@ -17,7 +16,7 @@ vi.mock('../../../state/gradientLibrary', async (original) => ({
 }))
 
 const hav = BUILT_IN_GRADIENTS[0].gradient
-function entry(id: string, name: string, gradient: Gradient): SavedGradient {
+function entry(id: string, name: string, gradient: GradientFill): SavedGradient {
   return { id, name, gradient, createdAt: '2026-12-02T00:00:00Z', updatedAt: '2026-12-02T00:00:00Z' }
 }
 

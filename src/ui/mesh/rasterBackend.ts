@@ -20,41 +20,57 @@ import { WebGLMeshRenderer } from './webgl'
 /** Hvor mange ganger en tapt kontekst lages på nytt før programvaretegneren tar over for godt. */
 const MAX_CONTEXT_LOSSES = 3
 
-export function webglRasterBackend(): MeshRasterBackend {
+/** Én WebGL 2-kontekst på et lerret utenfor dokumentet, laget først når den trengs. */
+export interface MeshGpu {
+  /** Tegneren og lerretet, eller `null` når programvaretegneren skal brukes. */
+  acquire(): { gpu: WebGLMeshRenderer; canvas: HTMLCanvasElement } | null
+}
+
+export function createMeshGpu(): MeshGpu {
   let renderer: WebGLMeshRenderer | null = null
   let canvas: HTMLCanvasElement | null = null
   let losses = 0
   let unavailable = typeof document === 'undefined'
-  const software = softwareRasterBackend(MESH_SOFTWARE_SIDE)
-
-  const ensure = (): WebGLMeshRenderer | null => {
-    if (unavailable) return null
-    if (renderer && !renderer.isContextLost) return renderer
-    if (renderer) {
-      // Konteksten er tapt (GPU-en ble nullstilt, eller nettleseren tok den).
-      renderer = null
-      losses += 1
-      if (losses > MAX_CONTEXT_LOSSES) unavailable = true
+  return {
+    acquire() {
       if (unavailable) return null
-    }
-    try {
-      canvas = document.createElement('canvas')
-      renderer = new WebGLMeshRenderer(canvas, { gamut: 'srgb', preserveDrawingBuffer: true })
-      return renderer
-    } catch (error) {
-      console.warn('Mesh-gradientene tegnes med programvaretegneren:', error)
-      unavailable = true
-      return null
-    }
+      if (renderer && canvas && !renderer.isContextLost) return { gpu: renderer, canvas }
+      if (renderer) {
+        // Konteksten er tapt (GPU-en ble nullstilt, eller nettleseren tok den).
+        renderer = null
+        losses += 1
+        if (losses > MAX_CONTEXT_LOSSES) unavailable = true
+        if (unavailable) return null
+      }
+      try {
+        canvas = document.createElement('canvas')
+        renderer = new WebGLMeshRenderer(canvas, { gamut: 'srgb', preserveDrawingBuffer: true })
+        return { gpu: renderer, canvas }
+      } catch (error) {
+        console.warn('Mesh-gradientene tegnes med programvaretegneren:', error)
+        unavailable = true
+        return null
+      }
+    },
   }
+}
 
+/**
+ * Appens ene kontekst: stillbildene (`webglRasterBackend`) og editorens
+ * lerret (`paintMeshFrame`) tegnes med den samme.
+ */
+export const appMeshGpu = createMeshGpu()
+
+export function webglRasterBackend(shared: MeshGpu = createMeshGpu()): MeshRasterBackend {
+  const software = softwareRasterBackend(MESH_SOFTWARE_SIDE)
   return {
     get maxSide() {
-      return ensure() ? MESH_RASTER_SIDE : software.maxSide
+      return shared.acquire() ? MESH_RASTER_SIDE : software.maxSide
     },
     render(frame: MeshFrame, width: number, height: number) {
-      const gpu = ensure()
-      if (!gpu || !canvas) return software.render(frame, width, height)
+      const acquired = shared.acquire()
+      if (!acquired) return software.render(frame, width, height)
+      const { gpu, canvas } = acquired
       canvas.width = width
       canvas.height = height
       gpu.takeErrors()
@@ -67,6 +83,51 @@ export function webglRasterBackend(): MeshRasterBackend {
       return pixels
     },
   }
+}
+
+/** Lengste side programvaretegneren tegner editorens lerret i; bildet skaleres opp derfra. */
+const SOFTWARE_PAINT_SIDE = 480
+
+/**
+ * Tegn et bilde av en mesh-gradient på et synlig lerret (editoren), med den
+ * delte konteksten: bildet tegnes der og kopieres over, så appen aldri får
+ * en kontekst til. Uten WebGL 2, eller hvis tegningen feiler, tegner
+ * programvaretegneren i lavere oppløsning. Samme tegning, samme farger og
+ * dithering som stillbildet som lagres.
+ */
+export function paintMeshFrame(target: HTMLCanvasElement, frame: MeshFrame, shared: MeshGpu = appMeshGpu): void {
+  const { width, height } = target
+  const context = target.getContext('2d')
+  if (!context || width === 0 || height === 0) return
+  const acquired = shared.acquire()
+  if (acquired) {
+    const { gpu, canvas } = acquired
+    try {
+      canvas.width = width
+      canvas.height = height
+      gpu.takeErrors()
+      gpu.render(frame, { dither: true })
+      const errors = gpu.takeErrors()
+      if (!gpu.isContextLost && errors.length === 0) {
+        context.clearRect(0, 0, width, height)
+        context.drawImage(canvas, 0, 0)
+        return
+      }
+    } catch (error) {
+      console.warn('Mesh-gradienten tegnes med programvaretegneren:', error)
+    }
+  }
+  const scale = Math.min(1, SOFTWARE_PAINT_SIDE / Math.max(width, height))
+  const w = Math.max(1, Math.round(width * scale))
+  const h = Math.max(1, Math.round(height * scale))
+  const pixels = softwareRasterBackend(Math.max(w, h)).render(frame, w, h)
+  const buffer = document.createElement('canvas')
+  buffer.width = w
+  buffer.height = h
+  buffer.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(pixels), w, h), 0, 0)
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(buffer, 0, 0, width, height)
 }
 
 /** Stilene i dokumentet som nevner en `blob:`-adresse, lest én gang per opprydding. */

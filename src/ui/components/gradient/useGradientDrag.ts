@@ -25,8 +25,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { sameFill } from '../../../domain/fill'
-import type { Gradient } from '../../../domain/gradient'
+import { sameFill, type GradientFill } from '../../../domain/fill'
 import { claimEscape } from './claimEscape'
 
 /** Hvor pekeren er, og hvor langt den er flyttet siden draget begynte, i skjermpiksler. */
@@ -38,7 +37,7 @@ export interface DragPointer {
   shift: boolean
 }
 
-export type DragCompute = (base: Gradient, pointer: DragPointer) => Gradient
+export type DragCompute<T extends GradientFill> = (base: T, pointer: DragPointer) => T
 
 export interface DragOptions {
   /** Regn ut gradienten for selve trykket også, ikke bare for bevegelsene etter. */
@@ -47,39 +46,51 @@ export interface DragOptions {
   onTap?: (point: { x: number; y: number }) => void
 }
 
-export type BeginDrag = (event: ReactPointerEvent<Element>, compute: DragCompute, options?: DragOptions) => void
+export type BeginDrag<T extends GradientFill> = (
+  event: ReactPointerEvent<Element>,
+  compute: DragCompute<T>,
+  options?: DragOptions,
+) => void
 
-export interface GradientDrag {
+export interface GradientDrag<T extends GradientFill> {
   /** Gradienten slik den skal vises nå: utkastet under et drag, ellers verdien. */
-  shown: Gradient
+  shown: T
   dragging: boolean
   /** Start et drag fra et trykk. */
-  begin: BeginDrag
+  begin: BeginDrag<T>
   /** Én ferdig endring som ikke er et drag; ingenting skjer om den ikke endrer noe. */
-  commit: (gradient: Gradient) => void
+  commit: (gradient: T) => void
+  /**
+   * Et trinn i en glidende endring som ikke er et pekerdrag – en glidebryter
+   * som dras eller holdes med en piltast: vises som utkast, som et drag, til
+   * `release` gjør den til én endring. Escape legger den tilbake.
+   */
+  adjust: (gradient: T) => void
+  release: () => void
 }
 
 /** Så langt pekeren kan flytte seg (i piksler) og likevel være et trykk. */
 const TAP_SLOP = 4
 
-interface Active {
-  base: Gradient
+interface Active<T extends GradientFill> {
+  base: T
   startX: number
   startY: number
-  compute: DragCompute
-  latest: Gradient
+  /** `null` for en glidende endring (`adjust`), som ikke regnes fra en peker. */
+  compute: DragCompute<T> | null
+  latest: T
   onTap?: (point: { x: number; y: number }) => void
   detach: () => void
 }
 
-export function useGradientDrag(
-  value: Gradient,
-  onChange: (gradient: Gradient) => void,
-  onPreview?: (gradient: Gradient | null) => void,
+export function useGradientDrag<T extends GradientFill>(
+  value: T,
+  onChange: (gradient: T) => void,
+  onPreview?: (gradient: T | null) => void,
   interruptions = 0,
-): GradientDrag {
-  const [draft, setDraft] = useState<Gradient | null>(null)
-  const active = useRef<Active | null>(null)
+): GradientDrag<T> {
+  const [draft, setDraft] = useState<T | null>(null)
+  const active = useRef<Active<T> | null>(null)
   // Lest av lytterne, som lever lenger enn renderen som laget dem.
   const latest = useRef({ onChange, onPreview })
   useEffect(() => {
@@ -92,9 +103,9 @@ export function useGradientDrag(
    * Den siste endringen som er sendt til eieren og ennå ikke har kommet
    * tilbake som `value`. Et drag som begynner i mellomtiden, regner fra den.
    */
-  const sent = useRef<Gradient | null>(null)
+  const sent = useRef<T | null>(null)
 
-  const commit = useCallback((next: Gradient) => {
+  const commit = useCallback((next: T) => {
     const current = sent.current ?? latestValue.current
     if (sameFill(next, current)) return
     sent.current = next
@@ -131,7 +142,7 @@ export function useGradientDrag(
   // Et drag som pågår når editoren forsvinner, slippes uten å lagre.
   useEffect(() => () => finish(false), [finish])
 
-  const begin = useCallback<BeginDrag>(
+  const begin = useCallback<BeginDrag<T>>(
     (event, compute, options = {}) => {
       if (active.current || (event.pointerType === 'mouse' && event.button !== 0)) return
       // Et tall som er skrevet og ikke lagret, lagres nå – på det det ble
@@ -146,7 +157,7 @@ export function useGradientDrag(
       const base = sent.current ?? latestValue.current
       const step = (clientX: number, clientY: number, shift: boolean) => {
         const state = active.current
-        if (!state) return
+        if (!state?.compute) return
         const next = state.compute(state.base, {
           x: clientX,
           y: clientY,
@@ -198,7 +209,38 @@ export function useGradientDrag(
     [finish],
   )
 
-  return { shown: draft ?? value, dragging: draft !== null, begin, commit }
+  const adjust = useCallback(
+    (next: T) => {
+      // Et pekerdrag som pågår, eier utkastet.
+      if (active.current?.compute) return
+      if (!active.current) {
+        const base = sent.current ?? latestValue.current
+        active.current = {
+          base,
+          startX: 0,
+          startY: 0,
+          compute: null,
+          latest: base,
+          detach: claimEscape(() => {
+            finish(false)
+            return true
+          }),
+        }
+      }
+      const state = active.current
+      if (sameFill(next, state.latest)) return
+      active.current = { ...state, latest: next }
+      setDraft(next)
+      latest.current.onPreview?.(next)
+    },
+    [finish],
+  )
+
+  const release = useCallback(() => {
+    if (active.current && !active.current.compute) finish(true)
+  }, [finish])
+
+  return { shown: draft ?? value, dragging: draft !== null, begin, commit, adjust, release }
 }
 
 /**

@@ -1,7 +1,9 @@
 /**
  * Gradienteditoren slik fargevelgeren åpner den (§ 14.1, etappe 3): den felles
- * editoren for fyllet som velges, kontrastmerket, og lagring i brukerens eget
- * bibliotek.
+ * editoren for fyllet som velges – lineær og radiær i gradienteditoren, mesh i
+ * mesh-editoren (§ 14.2) –, kontrastmerket, og lagring i brukerens eget
+ * bibliotek. En mesh-gradient kan også lastes ned og kopieres som JSON i
+ * prototypens format.
  *
  * Hver ferdige endring går rett til eieren (`onChange`), som gjør den til ett
  * angresteg i presentasjonen – dialogen har ingen egen historikk, og Ctrl+Z
@@ -9,13 +11,16 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { sameFill } from '../../../domain/fill'
-import type { Gradient } from '../../../domain/gradient'
+import { isMeshFill, sameFill, type GradientFill } from '../../../domain/fill'
 import { GRADIENT_NAME_MAX, type SavedGradient } from '../../../domain/gradientLibrary'
+import { meshFillFileName, meshFillJson, type MeshFill } from '../../../domain/meshFill'
 import { saveNewGradient, updateSavedGradient } from '../../../state/gradientLibrary'
+import { downloadBlob } from '../../../state/libraryActions'
 import { useEditorStore } from '../../../state/store'
 import { notify } from '../../../state/toast'
 import { GradientEditor } from '../gradient/GradientEditor'
+import { Icon } from '../Icon'
+import { MeshEditor } from '../mesh/MeshEditor'
 import { Modal } from '../Modal'
 import { ContrastNote } from './ContrastNote'
 
@@ -26,10 +31,13 @@ export function errorText(error: unknown, fallback: string): string {
 export interface GradientDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  value: Gradient
-  onChange: (gradient: Gradient) => void
-  /** Utkastet under et drag, og `null` når det er over – også når dialogen lukkes midt i et. */
-  onPreview?: (gradient: Gradient | null) => void
+  value: GradientFill
+  onChange: (gradient: GradientFill) => void
+  /**
+   * Utkastet under et drag, og `null` når det er over – også når dialogen
+   * lukkes midt i et. En mesh-gradients utkast tegnes bare i editoren.
+   */
+  onPreview?: (gradient: GradientFill | null) => void
   /** Bredde/høyde for det som fylles. */
   objectAspect: number
   /** Hva som fylles: «Bakgrunnen», «Kortet» … */
@@ -44,6 +52,8 @@ export interface GradientDialogProps {
    * er lukket innen da. Eieren avgjør selv om svaret ennå gjelder.
    */
   beginSave: () => (entry: SavedGradient) => void
+  /** Navnet som foreslås når fyllet lagres i biblioteket (en importert definisjons eget). */
+  suggestedName?: string
 }
 
 export function GradientDialog({
@@ -57,6 +67,7 @@ export function GradientDialog({
   contrastWarning,
   origin,
   beginSave,
+  suggestedName = '',
 }: GradientDialogProps) {
   // Et utkast overlever aldri dialogen: lukkes den midt i et drag, er det borte.
   const previewRef = useRef(onPreview)
@@ -105,14 +116,15 @@ export function GradientDialog({
   }
 
   const changed = origin !== null && !sameFill(origin.gradient, value)
+  const mesh = isMeshFill(value)
 
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title="Gradient"
+      title={mesh ? 'Mesh-gradient' : 'Gradient'}
       description={`${objectLabel}. Hver endring kan angres med Ctrl+Z.`}
-      width={560}
+      width={mesh ? 960 : 560}
       testId="gradient-dialog"
       footer={
         <button type="button" className="btn btn--primary" onClick={() => onOpenChange(false)} data-testid="gradient-dialog-done">
@@ -120,19 +132,29 @@ export function GradientDialog({
         </button>
       }
     >
-      <GradientEditor
-        value={value}
-        onChange={onChange}
-        onPreview={onPreview}
-        objectAspect={objectAspect}
-        objectLabel={objectLabel}
-        interruptions={historyRequests}
-      />
+      {mesh ? (
+        <MeshEditor
+          value={value}
+          onChange={onChange}
+          objectAspect={objectAspect}
+          objectLabel={objectLabel}
+          interruptions={historyRequests}
+        />
+      ) : (
+        <GradientEditor
+          value={value}
+          onChange={onChange}
+          onPreview={onPreview}
+          objectAspect={objectAspect}
+          objectLabel={objectLabel}
+          interruptions={historyRequests}
+        />
+      )}
       <ContrastNote fill={value} text={contrastWarning} />
       <section className="gradient-dialog__library" aria-label="Biblioteket">
         {naming === null ? (
           <div className="gradient-editor__actions">
-            <button type="button" className="btn btn--sm" onClick={() => setNaming('')} data-testid="gradient-save-new">
+            <button type="button" className="btn btn--sm" onClick={() => setNaming(suggestedName)} data-testid="gradient-save-new">
               Lagre i biblioteket …
             </button>
             {changed && (
@@ -151,6 +173,7 @@ export function GradientDialog({
                 {`Lagre i «${origin.name}»`}
               </button>
             )}
+            {mesh && <MeshJsonActions fill={value} name={origin?.name ?? 'Mesh-gradient'} />}
           </div>
         ) : (
           <form className="gradient-dialog__name" onSubmit={saveNew} data-testid="gradient-save-form">
@@ -182,5 +205,35 @@ export function GradientDialog({
         )}
       </section>
     </Modal>
+  )
+}
+
+/** Last ned eller kopier definisjonen som JSON, i prototypens format. */
+function MeshJsonActions({ fill, name }: { fill: MeshFill; name: string }) {
+  const json = () => meshFillJson(fill, name)
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn--sm"
+        onClick={() => downloadBlob(new Blob([json()], { type: 'application/json' }), meshFillFileName(name))}
+        data-testid="mesh-export-file"
+      >
+        <Icon name="download" size={14} /> Last ned JSON
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm"
+        onClick={() =>
+          void navigator.clipboard
+            .writeText(json())
+            .then(() => notify.success('Definisjonen er kopiert som JSON.'))
+            .catch(() => notify.error('Definisjonen kunne ikke kopieres. Last den ned i stedet.'))
+        }
+        data-testid="mesh-export-copy"
+      >
+        <Icon name="copy" size={14} /> Kopier JSON
+      </button>
+    </>
   )
 }

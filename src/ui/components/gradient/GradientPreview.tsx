@@ -28,7 +28,7 @@ export interface GradientPreviewProps {
   /** Objektets bredde/høyde. */
   aspect: number
   label: string
-  onDrag: BeginDrag
+  onDrag: BeginDrag<Gradient>
   onCommit: (gradient: Gradient) => void
 }
 
@@ -36,7 +36,7 @@ export function GradientPreview({ gradient, aspect, label, onDrag, onCommit }: G
   const press = (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     if (box.width === 0 || box.height === 0) return
-    const compute: DragCompute =
+    const compute: DragCompute<Gradient> =
       gradient.type === 'radial'
         ? (base, pointer) =>
             setCenter(base, {

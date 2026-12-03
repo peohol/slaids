@@ -41,7 +41,8 @@ Motoren og tegneren ligger i Slaids, ikke i denne mappen:
   pdf.ts        forberedelse til PDF (tensorflater, type 7)
   presets.ts    forhåndsinnstillingene
   png.ts        PNG-koding uten lerret (stillbildet i Slaids)
-../../src/ui/mesh/       WebGL 2-tegner og PNG-eksport (nettleser, men uavhengig av React)
+../../src/ui/mesh/       WebGL 2-tegner, PNG-eksport og rutenettet med punkter og håndtak
+                         (`MeshOverlay`, treffregelen og grepene), delt med Slaids' mesh-editor
 src/ui/                  prototypens grensesnitt (React + zustand, som Slaids)
 ```
 
@@ -222,6 +223,9 @@ Planen og etappene står i `IMPLEMENTATION_PLAN.md`, § 14.2. Kort:
 - Motoren er flyttet uendret til `src/domain/mesh/`, tegneren til
   `src/ui/mesh/`. Endringer i matematikken gjøres der, og gjelder både Slaids
   og denne editoren.
+- Rutenettet med punkter og håndtak, og hva et trykk treffer, tegnes og
+  avgjøres av den samme koden i begge (`src/ui/mesh/MeshOverlay.tsx`);
+  prototypen legger bare sin egen draglogikk rundt (`src/ui/Overlay.tsx`).
 - I Slaids er en mesh-gradient en fjerde fylltype (`MeshFill` i
   `src/domain/meshFill.ts`) som lagres som definisjonen, aldri som bilde.
 - Fyllet tegnes som ett stillbilde per definisjon (`src/domain/meshRaster.ts`):

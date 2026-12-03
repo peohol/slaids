@@ -21,7 +21,7 @@ import {
   type GradientTextChoice,
 } from './gradient'
 import { animatedFrame, clockAt, staticFrame, type MeshFrame } from './mesh/animation'
-import { normalizeHue, oklchToHex } from './mesh/color'
+import { maxChromaInGamut, normalizeHue, oklchToHex, type Oklch } from './mesh/color'
 import { isMeshValid } from './mesh/edit'
 import {
   GRID_LIMITS,
@@ -33,7 +33,7 @@ import {
   type NodeColorOverride,
   type Vec2,
 } from './mesh/model'
-import { animationSchema, meshSchema, parseDocument } from './mesh/serialize'
+import { animationSchema, meshSchema, parseDocument, serializeDocument } from './mesh/serialize'
 import { buildColorGrid, sampleColor, shadeOklab } from './mesh/shading'
 import { renderSoftware } from './mesh/software'
 
@@ -67,6 +67,15 @@ function roundVec({ x, y }: Vec2): Vec2 {
 function canonicalHue(h: number): number {
   const hue = round(normalizeHue(h))
   return hue >= 360 ? 0 : hue
+}
+
+/**
+ * Den største fargestyrken fargen kan lagres med og fortsatt vises som den er
+ * (sRGB). Lysheten og tonen tas med den lagrede presisjonen, og styrken
+ * rundes ned, så avrundingen ved lagring aldri skyver den utenfor igjen.
+ */
+export function displayableChroma(color: Oklch): number {
+  return Math.floor(maxChromaInGamut(round(color.l), canonicalHue(color.h), 'srgb') * FACTOR) / FACTOR
 }
 
 const ISSUE_TEXT: Record<string, (issue: z.core.$ZodIssue) => string> = {
@@ -355,6 +364,21 @@ export function meshFillFromDocument(input: unknown): (MeshFillResult & { ok: tr
 /** Fyllet som en definisjon i prototypens JSON-format, med navn. */
 export function meshFillToDocument(fill: MeshFill, name: string): MeshGradientDocument {
   return createDocument(name, structuredClone(fill.mesh), structuredClone(fill.animation))
+}
+
+/** Fyllet som tekst i prototypens JSON-format, slik det lastes ned og kopieres. */
+export function meshFillJson(fill: MeshFill, name: string): string {
+  return serializeDocument(meshFillToDocument(fill, name))
+}
+
+/** Et filnavn for definisjonen: navnet uten tegn som skaper trøbbel i filsystemer. */
+export function meshFillFileName(name: string): string {
+  const safe = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+  return `${safe || 'mesh-gradient'}.json`
 }
 
 /* ------------------------------------------------------------------ *

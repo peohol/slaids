@@ -43,7 +43,7 @@ import {
 } from '../../../domain/gradientEdit'
 import { ColorSwatchGrid } from '../ColorPicker'
 import { Icon } from '../Icon'
-import { formatRatio } from './format'
+import { AspectField } from './AspectField'
 import { AngleDial, GradientPreview } from './GradientPreview'
 import { GradientStripe, type GradientSelection } from './GradientStripe'
 import { NumberField } from './NumberField'
@@ -66,19 +66,7 @@ export interface GradientEditorProps {
   interruptions?: number
 }
 
-type AspectChoice = 'object' | 'square' | 'custom'
-
 const TYPE_LABELS: Record<GradientType, string> = { linear: 'Lineær', radial: 'Radiær' }
-
-/**
- * Hva proporsjonene vises som. «Egne» som tilfeldigvis er 1, er fortsatt
- * «Egne» når det er det som ble valgt – ellers kunne et kvadratisk objekt
- * aldri få egne tall, for de begynner på objektets proporsjoner.
- */
-function aspectChoice(aspectRatio: number | null, customChosen: boolean): AspectChoice {
-  if (aspectRatio === null) return 'object'
-  return aspectRatio === 1 && !customChosen ? 'square' : 'custom'
-}
 
 export function GradientEditor({
   value,
@@ -97,7 +85,6 @@ export function GradientEditor({
   const [selection, setSelection] = useState<GradientSelection>({ kind: 'stop', index: 0 })
   // Vinkelen og sentrum fra sist gradienten var den andre typen, så et bytt fram og tilbake mister ingenting.
   const [remembered, setRemembered] = useState<RememberedShape>({})
-  const [customAspect, setCustomAspect] = useState(false)
   const { stops, midpoints } = shown
   const count = stops.length
 
@@ -135,8 +122,6 @@ export function GradientEditor({
     commit(setGradientType(value, type, remembered))
   }
 
-  const choice = aspectChoice(shown.aspectRatio, customAspect)
-  const customRatio = shown.aspectRatio ?? objectAspect
 
   return (
     <div className="gradient-editor" data-testid="gradient-editor">
@@ -303,37 +288,11 @@ export function GradientEditor({
             </button>
           </div>
         )}
-        <div className="gradient-editor__fields">
-          <label className="gradient-number">
-            <span className="gradient-number__label">Proporsjoner</span>
-            <select
-              className="select"
-              value={choice}
-              data-testid="gradient-aspect"
-              onChange={(event) => {
-                const next = event.target.value as AspectChoice
-                setCustomAspect(next === 'custom')
-                commit(
-                  setAspectRatio(value, next === 'object' ? null : next === 'square' ? 1 : objectAspect),
-                )
-              }}
-            >
-              <option value="object">Følger objektet</option>
-              <option value="square">Kvadratisk</option>
-              <option value="custom">Egne</option>
-            </select>
-          </label>
-          {choice === 'custom' && (
-            <NumberField
-              label="Bredde per høyde"
-              value={customRatio}
-              step={0.1}
-              format={formatRatio}
-              onCommit={(ratio) => commit(setAspectRatio(value, ratio))}
-              testId="gradient-aspect-ratio"
-            />
-          )}
-        </div>
+        <AspectField
+          aspectRatio={shown.aspectRatio}
+          objectAspect={objectAspect}
+          onCommit={(ratio) => commit(setAspectRatio(value, ratio))}
+        />
       </fieldset>
     </div>
   )

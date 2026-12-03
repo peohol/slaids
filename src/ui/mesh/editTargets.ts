@@ -4,7 +4,7 @@
  * Rent og uten DOM, så treffreglene kan testes med samme mål som tegnes.
  */
 
-import { resolveHandles, type HandleAxis, type MeshGradient, type Vec2 } from '../../../../src/domain/mesh'
+import { resolveHandles, type HandleAxis, type MeshGradient, type Vec2 } from '../../domain/mesh'
 import { handleGrip, HIT_RADIUS, type Point } from './handleGrip'
 import type { HitTarget } from './hitTest'
 
