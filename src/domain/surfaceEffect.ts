@@ -166,6 +166,16 @@ export function surfaceEffectOrNeutral(value: unknown): SurfaceEffect {
   return effect
 }
 
+/**
+ * Temaets lagrede kortflateeffekter, med nøytral verdi for hver flate og
+ * egenskap som mangler eller er ugyldig – slik temaer fra før innstillingene
+ * så ut. Delt av migreringene, reparasjonen av lagrede dekk og temamalene.
+ */
+export function cardSurfaceEffectsOrNeutral(value: unknown): CardSurfaceEffects {
+  const stored = isRecord(value) ? value : {}
+  return { card: surfaceEffectOrNeutral(stored.card), cardTitle: surfaceEffectOrNeutral(stored.cardTitle) }
+}
+
 /** Temaets effekter med én egenskap på én flate endret. */
 export function withThemeSurfaceValue(
   effects: CardSurfaceEffects,

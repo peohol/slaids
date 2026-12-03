@@ -21,7 +21,7 @@ import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
-import { SURFACE_KINDS, surfaceEffectOrNeutral, type CardSurfaceEffects } from './surfaceEffect'
+import { cardSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
 import {
   DEFAULT_FONT_SCALE,
@@ -765,7 +765,7 @@ const migrate23to24: MigrationFn = (data) => ({ ...data, schemaVersion: 24 })
  */
 const migrate24to25: MigrationFn = (data) => {
   const theme = (data.theme ?? {}) as Raw
-  return { ...data, schemaVersion: 25, theme: { ...theme, cardEffects: cardEffectsOf(theme) } }
+  return { ...data, schemaVersion: 25, theme: { ...theme, cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects) } }
 }
 
 /**
@@ -778,20 +778,7 @@ const migrate24to25: MigrationFn = (data) => {
  */
 const migrate25to26: MigrationFn = (data) => {
   const theme = (data.theme ?? {}) as Raw
-  return { ...data, schemaVersion: 26, theme: { ...theme, cardEffects: cardEffectsOf(theme) } }
-}
-
-/**
- * Temaets kortflateeffekter slik de er lagret, med nøytral verdi for hver
- * flate og egenskap som mangler eller er ugyldig – slik alle dekk før
- * innstillingene så ut. Delt av migreringene og `repairPresentation`, som for
- * `cardLookOf`.
- */
-function cardEffectsOf(theme: Raw): CardSurfaceEffects {
-  const stored = (typeof theme.cardEffects === 'object' && theme.cardEffects !== null ? theme.cardEffects : {}) as Raw
-  const effects = {} as CardSurfaceEffects
-  for (const surface of SURFACE_KINDS) effects[surface] = surfaceEffectOrNeutral(stored[surface])
-  return effects
+  return { ...data, schemaVersion: 26, theme: { ...theme, cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects) } }
 }
 
 /**
@@ -864,7 +851,7 @@ export function repairPresentation(data: Raw): Raw {
     spacing: clampScale(theme.spacing, SPACING_RANGE, DEFAULT_SPACING),
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
-    cardEffects: cardEffectsOf(theme),
+    cardEffects: cardSurfaceEffectsOrNeutral(theme.cardEffects),
   }
 
   const repairColors = (value: unknown): unknown => {
