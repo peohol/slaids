@@ -333,7 +333,7 @@ export const setThemeOperation = defineOperation({
       .enum(TITLED_CARD_STYLES)
       .optional()
       .describe(
-        'Hvordan kort med tittel tegnes: joined = tittel og innhold i ett kort med tittelfeltet over hele bredden; tab = innholdet er et eget kort og tittelen en farget fane bak det, like bred som tittelteksten og høyst kortbredden minus én hjørneradius; floating = tittelen er et eget kort, like bredt som teksten og høyst like bredt som innholdet, ett gap over innholdskortet. tab gir tittelen litt mindre bredde, floating gir innholdet ett gap mindre høyde, så en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
+        'Hvordan kort med tittel tegnes: joined = tittel og innhold i ett kort med tittelfeltet over hele bredden; tab = innholdet er et eget kort og tittelen en farget fane bak det, like bred som tittelteksten, minst én hjørneradius fra hver kortkant og dermed høyst kortbredden minus to hjørneradier; floating = tittelen er et eget kort, like bredt som teksten og høyst like bredt som innholdet, ett gap over innholdskortet. tab gir tittelen litt mindre bredde, floating gir innholdet ett gap mindre høyde, så en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
       ),
     cardEffects: z
       .strictObject({

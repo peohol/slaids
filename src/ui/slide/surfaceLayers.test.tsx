@@ -110,15 +110,22 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
     expect(layersOf(sharp.querySelector('.zone-content--card'))).toEqual(['surface-layer surface-layer--fill'])
   })
 
-  it('lar en gjennomsiktig fane slutte ved innholdets overkant, med kilene på lagene', () => {
+  it('lar en gjennomsiktig fane slutte ved innholdets overkant, med lag som dekker bare fanens egen boks', () => {
     const opaque = render(createTitledCard('Tittel'), undefined, 'tab').querySelector<HTMLElement>('.card-header')!
     const layered = render(createTitledCard('Tittel'), EFFECTS, 'tab').querySelector<HTMLElement>('.card-header')!
     // Den heldekkende fanen går én hjørneradius ned bak innholdet; den gjennomsiktige slutter der innholdet begynner.
     expect(parseFloat(opaque.style.height) - parseFloat(layered.style.height)).toBe(CARD_RADIUS)
     expect(opaque.style.marginBottom).toBe(`-${CARD_RADIUS}px`)
     expect(layered.style.marginBottom).toBe('0px')
-    expect(layered.querySelector('.surface-layer--fill')!.classList).toContain('surface-layer--tab')
-    expect(layered.style.getPropertyValue('--tab-left')).not.toBe('')
+    // Fanen står aldri inn over innholdets avrundede hjørner, så lagene trenger ingen maske.
+    expect(layersOf(layered)).toEqual(['surface-layer surface-layer--fill'])
+    expect(layered.getAttribute('style')).not.toContain('--tab')
+    // Samme marg og bredde som den heldekkende fanen.
+    expect([layered.style.marginLeft, layered.style.marginRight, layered.style.maxWidth]).toEqual([
+      opaque.style.marginLeft,
+      opaque.style.marginRight,
+      opaque.style.maxWidth,
+    ])
     // Skyggen blir på fanen selv.
     expect(layered.style.boxShadow).toBe(opaque.style.boxShadow)
   })
@@ -135,7 +142,7 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
       )!
       expect(parseFloat(opaque.style.height) - parseFloat(header.style.height), JSON.stringify(card)).toBe(CARD_RADIUS)
       expect(header.style.marginBottom).toBe('0px')
-      expect(layersOf(header)).toEqual(['surface-layer surface-layer--tab surface-layer--fill'])
+      expect(layersOf(header)).toEqual(['surface-layer surface-layer--fill'])
       expect(header.querySelector<HTMLElement>('.surface-layer--fill')!.style.opacity).toBe('1')
       expect(header.style.boxShadow).toBe(opaque.style.boxShadow)
     }

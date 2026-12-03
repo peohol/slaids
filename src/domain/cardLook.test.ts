@@ -13,7 +13,8 @@ import {
 } from './constants'
 import { minimumSizeForKind } from './contentSize'
 import { CARD_TITLE_PART, estimateFit, estimateFitChecker, estimateTitleFitChecker, subfieldPart } from './fit'
-import { cardShadow, geometryForTheme, themeMetrics } from './metrics'
+import { advanceRatioFor } from './fonts'
+import { FONT_SCALE_RANGE, SPACING_RANGE, cardShadow, geometryForTheme, themeMetrics } from './metrics'
 import { migratePresentation } from './migrations'
 import { createPresentation, defaultTheme } from './presentation'
 import { paragraphDoc, titleAlign, titleDoc } from './richdoc'
@@ -48,11 +49,17 @@ describe('tokenene et kortutseende flytter', () => {
     }
   })
 
-  it('tar én hjørneradius av tittelens bredde bare for en fane', () => {
+  it('tar én hjørneradius på hver side av tittelens bredde bare for en fane, ved alle innstillinger', () => {
     for (const style of TITLED_CARD_STYLES) {
-      expect(themeMetrics({ titledCardStyle: style }).cardTitleInset, style).toBe(
-        style === 'tab' ? CARD_RADIUS : 0,
-      )
+      for (const spacing of [SPACING_RANGE.min, 2, SPACING_RANGE.max]) {
+        for (const fontScale of [FONT_SCALE_RANGE.min, FONT_SCALE_RANGE.max]) {
+          // Fanen står aldri inn over innholdets avrundede øvre hjørner, uansett
+          // hvor luftig eller stor skriften er: margen er hjørneradiusen.
+          expect(themeMetrics({ titledCardStyle: style, spacing, fontScale }).cardTitleInset, style).toBe(
+            style === 'tab' ? 2 * CARD_RADIUS : 0,
+          )
+        }
+      }
     }
   })
 
@@ -84,10 +91,33 @@ describe('estimatoren', () => {
   // Tekst som renner over i alle utseender, så hver del melder hvor langt.
   const content = card('Tittel '.repeat(40), 'ord '.repeat(3000))
 
-  it('gir en fanetittel én hjørneradius mindre plass enn en tittel over hele kortet', () => {
+  it('gir en fanetittel to hjørneradier mindre plass enn en tittel over hele kortet', () => {
     const joined = overflowUnder('joined', content, CARD_TITLE_PART)
-    expect(overflowUnder('tab', content, CARD_TITLE_PART)).toBeCloseTo(joined + CARD_RADIUS, 0)
+    expect(overflowUnder('tab', content, CARD_TITLE_PART)).toBeCloseTo(joined + 2 * CARD_RADIUS, 0)
     expect(overflowUnder('floating', content, CARD_TITLE_PART)).toBeCloseTo(joined, 0)
+  })
+
+  it('lar en fanetittel få plass i kortbredden minus to hjørneradier og polstringen, uansett justering og bredde', () => {
+    const theme = { ...defaultTheme(), titledCardStyle: 'tab' as const }
+    const tokens = themeMetrics(theme)
+    const perChar = tokens.cardHeaderFontSize * advanceRatioFor(theme.headingFontFamily)
+    for (const width of [180, 333, 600, 1400]) {
+      const room = width - 2 * CARD_RADIUS - 2 * tokens.cardPadding
+      const fits = Math.floor(room / perChar)
+      for (const align of ['left', 'center', 'right'] as const) {
+        // Akkurat så mange tegn som får plass, og ett til.
+        for (const [chars, overflows] of [
+          [fits, false],
+          [fits + 1, true],
+        ] as const) {
+          const content = card('x'.repeat(chars), 'Innhold')
+          content.title.content![0].attrs = { textAlign: align }
+          expect(titleAlign(content.title)).toBe(align)
+          const over = estimateFit(content, { ...RECT, width }, { theme }).parts[CARD_TITLE_PART]
+          expect(over > 0, `${width} px, ${align}, ${chars} tegn`).toBe(overflows)
+        }
+      }
+    }
   })
 
   it('gir innholdet ett gap mindre høyde når tittelen svever', () => {

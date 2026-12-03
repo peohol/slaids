@@ -53,11 +53,21 @@ describe('titledCardStyles', () => {
     }
   })
 
-  it('lar en fane gå én radius ned bak innholdet, og aldri bredere enn innholdet minus én radius', () => {
+  it('lar en fane gå én radius ned bak innholdet', () => {
     const tab = look('tab')
-    expect(tab.header.maxWidth).toBe(`calc(100% - ${CARD_RADIUS}px)`)
     expect(tab.header.marginBottom).toBe(-CARD_RADIUS)
     expect(tab.body.zIndex).toBe(1)
+  })
+
+  it('holder en fane én hjørneradius fra hver kortkant, og aldri bredere enn innholdet minus to, i alle justeringer', () => {
+    for (const align of ['left', 'center', 'right'] as const) {
+      const { header } = look('tab', align)
+      // Fanens kant står der innholdets hjørnebue møter den rette overkanten.
+      expect(header.marginInline, align).toBe(CARD_RADIUS)
+      expect(header.maxWidth, align).toBe(`calc(100% - ${2 * CARD_RADIUS}px)`)
+      // Også en tom tittel holder seg innenfor de samme grensene.
+      expect(header.minWidth, align).toContain(`calc(100% - ${2 * CARD_RADIUS}px)`)
+    }
   })
 
   it('holder en svevende header ett globalt gap over innholdet, og lar den bli like bred', () => {
