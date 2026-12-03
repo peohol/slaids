@@ -124,14 +124,16 @@ async function bodyFontSize(page: Page, nodeId: string): Promise<string> {
 }
 
 /** Luften mellom tittelens tekst og headerens kanter, til venstre og høyre. */
-async function titleAir(page: Page, nodeId: string): Promise<{ left: number; right: number }> {
+async function titleAir(page: Page, nodeId: string): Promise<{ left: number; right: number; padding: number }> {
   return zone(page, nodeId).evaluate((element) => {
     const header = element.querySelector('.card-header') as HTMLElement
     const text = document.createRange()
     text.selectNodeContents(header.querySelector('p') as HTMLElement)
     const glyphs = text.getBoundingClientRect()
     const box = header.getBoundingClientRect()
-    return { left: glyphs.left - box.left, right: box.right - glyphs.right }
+    // Polstringen i samme skjermpiksler som målene, også i en forminsket visning.
+    const padding = parseFloat(getComputedStyle(header).paddingLeft) * (box.width / header.offsetWidth)
+    return { left: glyphs.left - box.left, right: box.right - glyphs.right, padding }
   })
 }
 
@@ -432,6 +434,15 @@ async function expectTabRule(page: Page, nodeId: string, align: 'left' | 'center
   return m
 }
 
+/** Fanen er teksten pluss polstringen på begge sider, og teksten står helt inne i den. */
+async function expectTitleFitsTab(page: Page, nodeId: string, label: string) {
+  const air = await titleAir(page, nodeId)
+  expect(air.left, label).toBeGreaterThan(0)
+  expect(air.right, label).toBeGreaterThan(0)
+  expect(Math.abs(air.left - air.padding), label).toBeLessThanOrEqual(1.5)
+  expect(Math.abs(air.right - air.padding), label).toBeLessThanOrEqual(1.5)
+}
+
 const ALIGNS = ['left', 'center', 'right'] as const
 
 test.describe('fanens plass over innholdet', () => {
@@ -448,20 +459,18 @@ test.describe('fanens plass over innholdet', () => {
         expect(short.parts.header.width).toBeLessThan(short.parts.body.width / 2)
       }
 
-      // En tittel lengre enn plassen forminskes, så fanen fyller plassen
-      // innholdet minus 2r gir – aldri mer, og høyst en brøkdel mindre (den
-      // forminskede tittelens egen bredde) – i alle justeringer.
+      // En tittel lengre enn plassen forminskes. Fanen er da like bred som den
+      // forminskede teksten pluss polstringen, aldri bredere enn innholdet minus
+      // 2r, og teksten klippes ikke – i alle justeringer. Hvor nær maksimum den
+      // forminskede teksten havner, avhenger av fonten og forminskningens trinn.
       await caretInto(zone(page, card).locator('.card-header .tiptap'))
       await page.keyboard.press('End')
       await page.keyboard.insertText(' med en svært lang tittel som ikke får plass i fanen')
       for (const align of ALIGNS) {
         await alignTitle(page, card, align)
         await expect.poll(() => titleFit(page, card), align).toBeLessThan(1)
-        const long = await expectTabRule(page, card, align, 'lang tittel')
-        expect(long.parts.header.width, align).toBeGreaterThan(long.parts.body.width - 2 * CARD_RADIUS - 2)
-        const air = await titleAir(page, card)
-        expect(air.right, align).toBeGreaterThan(0)
-        expect(Math.abs(air.left - air.right), align).toBeLessThanOrEqual(1.5)
+        await expectTabRule(page, card, align, 'lang tittel')
+        await expectTitleFitsTab(page, card, align)
       }
       // Likt i presentasjon.
       const drawn = await tabMargins(page, card)
@@ -501,8 +510,8 @@ test.describe('fanens plass over innholdet', () => {
     ] as const) {
       for (const align of ALIGNS) {
         await alignTitle(page, id, align)
-        const m = await expectTabRule(page, id, align, label)
-        expect(m.parts.header.width, `${label}, ${align}`).toBeGreaterThan(m.parts.body.width - 2 * CARD_RADIUS - 2)
+        await expectTabRule(page, id, align, label)
+        await expectTitleFitsTab(page, id, `${label}, ${align}`)
       }
       await expect.poll(() => titleFit(page, id), label).toBeLessThan(1)
     }
