@@ -1549,15 +1549,15 @@ button.palette__swatch {
 }
 
 .mesh-result__object {
-  position: relative;
   overflow: hidden;
   border-radius: 2px;
   box-shadow: 0 0 0 1px var(--chrome-swatch-edge);
 }
 
 .mesh-result__canvas {
-  position: absolute;
   display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* Det som beskjæres bort på objektet: dempet, med en stiplet ramme rundt det som synes. */

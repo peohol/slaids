@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Locator, type Page } from './fixtures'
+import { expect, test, type FileChooser, type Locator, type Page } from './fixtures'
 import { addContentToZone, backToLibrary, stage, toast, zoneRects } from './helpers'
 import { createMesh, defaultAnimation } from '../src/domain/mesh/model'
 import { meshFillJson, normalizeMeshFill } from '../src/domain/meshFill'
@@ -360,6 +360,10 @@ test.describe('mesh-editoren', () => {
       aspectRatio: null,
     })
     if (!animated.ok) throw new Error(animated.message)
+    // Filvelgeren fanges fra starten: Playwright slår fangsten på i bakgrunnen,
+    // og et tastetrykk rett etter at den ble bedt om, kan rekke å åpne en
+    // ekte filvelger som lukkes med én gang.
+    const choosing = new Promise<FileChooser>((resolve) => page.once('filechooser', resolve))
     const picker = await openPicker(page)
     await picker.getByTestId('fill-mesh-import').click()
     const importing = page.getByTestId('mesh-import-dialog')
@@ -368,7 +372,6 @@ test.describe('mesh-editoren', () => {
     await expect(importing.getByTestId('mesh-import-text')).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(importing.getByTestId('mesh-import-choose')).toBeFocused()
-    const choosing = page.waitForEvent('filechooser')
     await page.keyboard.press('Enter')
     await (await choosing).setFiles({
       name: 'levende.json',
@@ -467,6 +470,69 @@ test.describe('mesh-editoren', () => {
       // Tilbake i editoren for neste runde.
       await page.getByTestId('theme-front-background').click()
       await page.locator('.popover').getByTestId('fill-picker').getByTestId('fill-gradient-edit').click()
+    }
+  })
+
+  test.describe('med høy pikseltetthet', () => {
+    test.use({ deviceScaleFactor: 3 })
+
+    for (const webgl of [true, false]) {
+      test(`ved ytterproporsjonene er forhåndsvisningen av fyllet tegnet, avgrenset og lik fyllet på siden${webgl ? '' : ', uten WebGL'}`, { tag: '@pr' }, async ({ page }) => {
+        if (!webgl) {
+          await page.addInitScript(() => {
+            const original = HTMLCanvasElement.prototype.getContext
+            // Som en nettleser uten WebGL 2: alt tegnes med programvaretegneren.
+            HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+              return kind === 'webgl2' ? null : (original as (...args: unknown[]) => unknown).call(this, kind, ...rest)
+            } as typeof original
+          })
+        }
+        const dialog = await openEditor(page)
+        // Farger som skiller seg langs midtlinjene, der utsnittet ligger ved ytterproporsjonene.
+        for (const [index, color] of [['3', 'e02020'], ['5', '2040e0'], ['1', '20c040'], ['7', 'e0c020']] as const) {
+          await page.getByTestId('mesh-node-select').selectOption(index)
+          await page.getByTestId('mesh-node-hex').fill(color)
+          await page.getByTestId('mesh-node-hex').press('Enter')
+        }
+
+        for (const ratio of ['0,01', '100']) {
+          await page.getByTestId('gradient-aspect').selectOption('custom')
+          await page.getByTestId('gradient-aspect-ratio').fill(ratio)
+          await page.getByTestId('gradient-aspect-ratio').press('Enter')
+          await expect(page.getByTestId('mesh-stretch-note')).toBeVisible()
+
+          // Lerretet har objektets størrelse i skjermens pikseltetthet – ikke hele den avlange flaten.
+          const object = page.getByTestId('mesh-result').locator('.mesh-result__object')
+          const canvas = object.locator('canvas')
+          const box = (await object.boundingBox())!
+          const size = await canvas.evaluate((element: HTMLCanvasElement) => ({ width: element.width, height: element.height }))
+          expect(size.width).toBeLessThanOrEqual(2400)
+          expect(size.height).toBeLessThanOrEqual(2400)
+          expect(size.width).toBeCloseTo(box.width * 3, -1)
+          expect(size.height).toBeCloseTo(box.height * 3, -1)
+          const canvasBox = (await canvas.boundingBox())!
+          expect(canvasBox.width).toBeCloseTo(box.width, 0)
+          expect(canvasBox.height).toBeCloseTo(box.height, 0)
+
+          // Forhåndsvisningen er tegnet: fargene skiller seg over flaten …
+          const shown = await samples(page, canvas, { x: 0, y: 0, width: 1, height: 1 })
+          const spread = Math.max(...shown.map((color) => Math.hypot(...color.map((v, k) => v - shown[0][k]))))
+          expect(spread).toBeGreaterThan(60)
+
+          // … og er det fyllet sliden faktisk får.
+          await dialog.getByTestId('gradient-dialog-done').click()
+          await page.keyboard.press('Escape')
+          const slide = page.getByTestId('theme-preview').locator('.slide').first()
+          await expect.poll(() => slide.evaluate((node) => getComputedStyle(node).backgroundImage)).toMatch(/^url\("blob:/)
+          const filled = await samples(page, await bareBackground(page, slide), { x: 0, y: 0, width: 1, height: 1 })
+          await page.evaluate(() => document.getElementById('bare-background')?.remove())
+          const alike = shown.filter((color, i) => Math.hypot(...color.map((v, k) => v - filled[i][k])) < 40).length
+          expect(alike).toBeGreaterThanOrEqual(shown.length - 3)
+
+          await page.getByTestId('theme-front-background').click()
+          await page.locator('.popover').getByTestId('fill-picker').getByTestId('fill-gradient-edit').click()
+        }
+      })
     }
   })
 

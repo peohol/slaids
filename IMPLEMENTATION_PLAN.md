@@ -3230,7 +3230,11 @@ Slik er den bygd:
   fortsatt ligger fra hverandre og kan flyttes, også på en telefon. Posisjonene
   er brøker av flaten, så redigeringen gjelder like fullt; fyllet slik det
   faktisk blir, med objektets proporsjoner og utsnitt, vises da for seg under
-  flaten.
+  flaten. Forhåndsvisningens lerret har objektets størrelse, og bare utsnittet
+  tegnes (`region` i begge tegnerne), så lerretet aldri blir større enn det
+  som synes. Lerretene holdes innenfor en grense for både areal og lengste
+  side, og gir GPU-en en mindre tegnebuffer enn lerretet ber om, tegner
+  programvaretegneren.
 - **Farger utenfor sRGB** merkes med fargestyrken skjermen kan vise, og
   «Bruk den» lagrer den – rundet ned, så avrundingen ved lagring aldri
   skyver den ut igjen. Fargeprøver, spor og punkter males med motorens

@@ -4,6 +4,9 @@
  * sentrert – `visible` er utsnittet). Vises når arbeidsflaten i editoren er
  * strukket for å kunne redigeres, så det som blir fyllet, likevel synes –
  * live, også under et drag.
+ *
+ * Lerretet har objektets størrelse, og bare utsnittet tegnes: ved svært
+ * avlange proporsjoner er hele flaten mange ganger større enn det som synes.
  */
 
 import { useRef } from 'react'
@@ -26,10 +29,7 @@ export function MeshResultPreview({ frame, objectAspect, visible, maxHeight }: M
   const available = useAvailableWidth(areaRef)
   const width = Math.max(0, Math.min(available, maxHeight * objectAspect))
   const height = width / objectAspect
-  // Hele gradientflaten, så stor at utsnittet fyller objektet.
-  const surfaceWidth = width / visible.width
-  const surfaceHeight = height / visible.height
-  usePaintedFrame(canvasRef, frame, surfaceWidth, surfaceHeight)
+  usePaintedFrame(canvasRef, frame, width, height, visible)
 
   return (
     <div className="mesh-result" ref={areaRef} data-testid="mesh-result">
@@ -39,16 +39,7 @@ export function MeshResultPreview({ frame, objectAspect, visible, maxHeight }: M
         role="img"
         aria-label="Fyllet slik det blir"
       >
-        <canvas
-          ref={canvasRef}
-          className="mesh-result__canvas"
-          style={{
-            width: surfaceWidth,
-            height: surfaceHeight,
-            left: -visible.x * surfaceWidth,
-            top: -visible.y * surfaceHeight,
-          }}
-        />
+        <canvas ref={canvasRef} className="mesh-result__canvas" />
       </div>
     </div>
   )
