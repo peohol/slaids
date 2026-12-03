@@ -520,7 +520,10 @@ test.describe('mesh-editoren', () => {
         await expect(page.getByTestId('mesh-node-select')).toHaveValue('14')
         await page.getByTestId('mesh-node-auto-handles').click()
         await expectAt(handle, handleStart)
-        if (SCREENSHOTS) await dialog.screenshot({ path: `${SCREENSHOTS}/telefon-${ratio === '100' ? 'bred' : 'smal'}.png` })
+        if (SCREENSHOTS) {
+          await page.getByTestId('mesh-surface').evaluate((element) => element.scrollIntoView({ block: 'start' }))
+          await dialog.screenshot({ path: `${SCREENSHOTS}/telefon-${ratio === '100' ? 'bred' : 'smal'}.png` })
+        }
       }
     })
 
