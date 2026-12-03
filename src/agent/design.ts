@@ -236,6 +236,13 @@ export const GRADIENT_RULE =
   'Hvert fargefelt tar også en gradient: en hex-farge eller en full definisjon (`type`, `stops`, eventuelt `angle`, `center`, `midpoints`, `aspectRatio`). Bruk gradienter nøkternt og med samme betydning som en farge – typisk forsiden, en inndelingsbakgrunn eller én fremhevet flate, ikke hvert kort – og hold samme uttrykk i hele dekket. Velg gjerne fra list_gradients og send `gradient` som den er; presentasjonen får en egen kopi. Tekstfargen utledes av kontrasten over hele flaten, så hold fargene i en gradient omtrent like lyse eller like mørke: en gradient der verken svart eller hvit tekst er lett å lese overalt, gir et varsel i editoren.'
 
 /**
+ * Mesh-gradientene er en tredje gradienttype (§ 14.2): samme felt og samme
+ * regler, men mer uttrykksfulle – og animerte kan ta oppmerksomhet fra teksten.
+ */
+export const MESH_GRADIENT_RULE =
+  'En gradient kan også være en mesh-gradient (`type: "mesh"`): et rutenett av fargede knutepunkter (2 × 2 til 6 × 6) med myke overganger, gjerne fra en av de innebygde i list_gradients. Bruk dem enda mer nøkternt enn andre gradienter: én mesh-bakgrunn på forsiden eller en inndeling, ikke bak hvert kort. En animert mesh-gradient (`animation`, høyst 3 × 3) beveger seg i presentasjonsmodus; bruk den sjelden, særlig bak tekst – helst på en forside eller en overgangsside med lite tekst, med små fargeavvik og rolig hastighet – og aldri bare for å pynte. Eksport og miniatyrer viser stillbildet.'
+
+/**
  * The self-check, which is about noticing a pattern rather than avoiding one.
  *
  * It asks the agent to re-examine the material, not to make the next slide look

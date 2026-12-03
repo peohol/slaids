@@ -9,7 +9,7 @@ import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
  * Det enhetstestene ikke kan: at den delte WebGL-tegneren lager stillbildet i
  * en ekte nettleser, at det står på sliden som et bilde (ikke en flat farge),
  * at det overlever en omlasting og presentasjonsmodus, og at mesh-gradientene
- * bare finnes i prøven (`?mesh`) til de slippes.
+ * finnes for alle i fargevelgeren.
  */
 
 const SCREENSHOTS = process.env.MESH_SCREENSHOTS
@@ -50,17 +50,19 @@ async function chooseAuroraForFront(page: Page): Promise<void> {
 }
 
 test.describe('mesh-gradienter', () => {
-  test('finnes ikke uten prøven', { tag: '@pr' }, async ({ page }) => {
+  test('finnes for alle i fargevelgeren', { tag: '@pr' }, async ({ page }) => {
     await newDeck(page, '/')
     await page.getByTestId('theme-front-background').click()
     const picker = page.locator('.popover').getByTestId('fill-picker')
     await picker.getByTestId('fill-mode-gradient').click()
     await expect(picker.locator('[data-gradient-id="builtin:hav"]')).toBeVisible()
-    await expect(picker.locator('[data-gradient-id^="builtin:mesh-"]')).toHaveCount(0)
+    await expect(picker.locator('[data-gradient-id^="builtin:mesh-"]')).toHaveCount(6)
+    await expect(picker.getByTestId('fill-mesh-new')).toBeVisible()
+    await expect(picker.getByTestId('fill-mesh-import')).toBeVisible()
   })
 
   test('fyller forsiden med et stillbilde som står seg etter omlasting og i presentasjonsmodus', { tag: '@pr' }, async ({ page }) => {
-    await newDeck(page, '/?mesh')
+    await newDeck(page, '/')
     const preview = page.getByTestId('theme-preview').locator('.slide').first()
     await chooseAuroraForFront(page)
     // Fargeprøvene og forhåndsvisningen er bilder fra den delte tegneren.
@@ -90,7 +92,7 @@ test.describe('mesh-gradienter', () => {
 
   test('den lokale PDF-eksporten har stillbildet, likt det som vises', { tag: '@pr' }, async ({ page }) => {
     await routeExportFonts(page)
-    await newDeck(page, '/?mesh')
+    await newDeck(page, '/')
     await chooseAuroraForFront(page)
     await page.keyboard.press('Escape')
     await page.getByTestId('theme-done').click()
@@ -119,7 +121,7 @@ test.describe('mesh-gradienter', () => {
 
   test('den lokale PDF-eksporten stopper med en forklaring når et stillbilde ikke kan leses', { tag: '@pr' }, async ({ page }) => {
     await routeExportFonts(page)
-    await newDeck(page, '/?mesh')
+    await newDeck(page, '/')
     await chooseAuroraForFront(page)
     await page.keyboard.press('Escape')
     await page.getByTestId('theme-done').click()
@@ -145,7 +147,7 @@ test.describe('mesh-gradienter', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
     test('tegnes også her', { tag: '@pr' }, async ({ page }) => {
-      await newDeck(page, '/?mesh')
+      await newDeck(page, '/')
       await chooseAuroraForFront(page)
       await page.keyboard.press('Escape')
       await page.getByTestId('theme-done').click()

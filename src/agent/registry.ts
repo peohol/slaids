@@ -129,6 +129,31 @@ export function unknownOperationError(name: string): AgentError {
   }
 }
 
+export interface AgentIssue {
+  path: string
+  message: string
+  code: string
+}
+
+/**
+ * Skjemaets innvendinger slik en agent leser dem: hvor, hva og hvilken kode.
+ *
+ * Et felt som tar flere former (en hex-farge eller en gradient), avvises ellers
+ * med bare «Invalid input» når ingen form passer. Har agenten tydelig valgt én
+ * – alle de andre formene feiler allerede på typen –, gis innvendingene mot
+ * den i stedet, så agenten ser hva som er galt i det den skrev.
+ */
+export function agentIssues(issues: readonly z.core.$ZodIssue[], prefix: readonly PropertyKey[] = []): AgentIssue[] {
+  return issues.flatMap((issue) => {
+    const path = [...prefix, ...issue.path]
+    if (issue.code === 'invalid_union') {
+      const chosen = issue.errors.filter((branch) => !branch.every((inner) => inner.path.length === 0 && inner.code === 'invalid_type'))
+      if (chosen.length === 1) return agentIssues(chosen[0], path)
+    }
+    return [{ path: path.map((segment) => String(segment)).join('.'), message: issue.message, code: issue.code }]
+  })
+}
+
 /**
  * Run one operation by name.
  *
@@ -149,11 +174,7 @@ export async function runOperation(
   if (!parsed.success) {
     return agentErr('INVALID_INPUT', 'Inndataene passer ikke operasjonens skjema.', {
       operation: name,
-      issues: parsed.error.issues.map((issue) => ({
-        path: issue.path.map((segment) => String(segment)).join('.'),
-        message: issue.message,
-        code: issue.code,
-      })),
+      issues: agentIssues(parsed.error.issues),
     })
   }
 

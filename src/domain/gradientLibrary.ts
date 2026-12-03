@@ -8,7 +8,7 @@
  */
 
 import { BLACK, WHITE, hexToRgb, isDarkColor } from './color'
-import { fillBaseColor, isStopGradient, meshFillsEnabled, normalizeFill, type Fill, type GradientFill } from './fill'
+import { fillBaseColor, isStopGradient, normalizeFill, type Fill, type GradientFill } from './fill'
 import { mixRgb, normalizeGradient, rgbToHex, type Gradient, type GradientInput } from './gradient'
 import { frameAt, frameToMesh } from './mesh/animation'
 import { listPresets } from './mesh/presets'
@@ -126,15 +126,14 @@ export function builtInMeshGradients(): readonly LibraryGradient[] {
   return meshBuiltIns
 }
 
-/** Alle innebygde gradientene som kan brukes nå: mesh-gradientene bare når de er slått på. */
+/** Alle de innebygde gradientene: de lineære og radiære først, så mesh-gradientene. */
 export function builtInGradients(): readonly LibraryGradient[] {
-  return meshFillsEnabled() ? [...BUILT_IN_GRADIENTS, ...builtInMeshGradients()] : BUILT_IN_GRADIENTS
+  return [...BUILT_IN_GRADIENTS, ...builtInMeshGradients()]
 }
 
 /**
  * En gradient for biblioteket i sin ene form, med de samme reglene som et fyll
- * (`normalizeFill`): lineær, radiær, eller mesh når de er slått på. En farge er
- * ikke en gradient.
+ * (`normalizeFill`): lineær, radiær eller mesh. En farge er ikke en gradient.
  */
 export function normalizeLibraryFill(value: unknown): { ok: true; value: GradientFill } | { ok: false; message: string } {
   if (typeof value !== 'object' || value === null) return { ok: false, message: 'En gradient må være et objekt.' }

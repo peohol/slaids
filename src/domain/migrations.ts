@@ -745,6 +745,15 @@ const migrate21to22: MigrationFn = (data) => ({ ...data, schemaVersion: 22 })
 const migrate22to23: MigrationFn = (data) => ({ ...data, schemaVersion: 23 })
 
 /**
+ * v23 → v24: mesh-gradienter (§ 14.2, etappe 4).
+ *
+ * Ingen lagrede dekk endrer form, men et fyll kan nå være en mesh-gradient.
+ * En eldre Slaids avviser et dekk med mesh på versjonsnummeret, med en
+ * melding som sier det, i stedet for å snuble i et fyll den ikke kjenner.
+ */
+const migrate23to24: MigrationFn = (data) => ({ ...data, schemaVersion: 24 })
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -783,6 +792,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   20: migrate20to21,
   21: migrate21to22,
   22: migrate22to23,
+  23: migrate23to24,
 }
 
 /**

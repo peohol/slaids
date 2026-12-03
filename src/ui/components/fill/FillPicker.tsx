@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { fillCss, isGradientFill, meshFillsEnabled, sameFill, type Fill, type GradientFill } from '../../../domain/fill'
+import { fillCss, isGradientFill, sameFill, type Fill, type GradientFill } from '../../../domain/fill'
 import { startingMesh } from '../../../domain/meshEdit'
 import {
   BUILT_IN_GRADIENTS,
@@ -219,37 +219,33 @@ function FillModes({
           <ContrastNote fill={own !== null && isGradientFill(own) ? own : null} text={contrastWarning} />
           <h4 className="fill-picker__heading">Innebygde</h4>
           <GradientSwatches entries={BUILT_IN_GRADIENTS} value={own} label="Innebygde gradienter" onSelect={choose} />
-          {meshFillsEnabled() && (
-            <>
-              <div className="fill-picker__heading-row">
-                <h4 className="fill-picker__heading">Mesh</h4>
-                <div className="fill-picker__heading-actions">
-                  <button
-                    type="button"
-                    className="btn btn--sm btn--ghost"
-                    onClick={() => startWith(startingMesh(value))}
-                    data-testid="fill-mesh-new"
-                  >
-                    <Icon name="plus" size={14} /> Ny
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--sm btn--ghost"
-                    onClick={() => setImporting(true)}
-                    data-testid="fill-mesh-import"
-                  >
-                    <Icon name="upload" size={14} /> Importer …
-                  </button>
-                </div>
-              </div>
-              <GradientSwatches
-                entries={builtInMeshGradients()}
-                value={own}
-                label="Innebygde mesh-gradienter"
-                onSelect={choose}
-              />
-            </>
-          )}
+          <div className="fill-picker__heading-row">
+            <h4 className="fill-picker__heading">Mesh</h4>
+            <div className="fill-picker__heading-actions">
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                onClick={() => startWith(startingMesh(value))}
+                data-testid="fill-mesh-new"
+              >
+                <Icon name="plus" size={14} /> Ny
+              </button>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                onClick={() => setImporting(true)}
+                data-testid="fill-mesh-import"
+              >
+                <Icon name="upload" size={14} /> Importer …
+              </button>
+            </div>
+          </div>
+          <GradientSwatches
+            entries={builtInMeshGradients()}
+            value={own}
+            label="Innebygde mesh-gradienter"
+            onSelect={choose}
+          />
           <div className="fill-picker__heading-row">
             <h4 className="fill-picker__heading">Mine</h4>
             {saved.length > 0 && (

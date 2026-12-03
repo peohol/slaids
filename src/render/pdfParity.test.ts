@@ -58,7 +58,6 @@ import { loadPreviewAssets } from './assets'
 import { googleFontLoader, previewFontFamilies } from './fonts'
 import type { CitationStyle } from '../domain/references'
 import { normalizeGradient, type Gradient } from '../domain/gradient'
-import { enableMeshFillsTrial } from '../domain/fill'
 import { builtInMeshGradients } from '../domain/gradientLibrary'
 import { listPresets } from '../domain/mesh/presets'
 import { randomlyEditedMesh } from '../domain/mesh/testUtils'
@@ -148,22 +147,17 @@ describe('PDF-eksporten', () => {
   it(
     'tegner mesh-gradienter som bilder bak teksten, likt i PDF-en og presentasjonen (§ 14.2)',
     async () => {
-      enableMeshFillsTrial()
-      try {
-        const context = testAgentContext()
-        const presentation = withMeshes(await buildSampleDeck(context))
-        const report = await checkDeck('mesh', presentation, context.repository, 'author-year')
-        // Fyllet er et bilde, men teksten er fortsatt tekst og resten vektorer.
-        expect(report.structure.pageCount).toBe(report.pages.length)
-        expect(report.structure.textObjects).toBeGreaterThan(report.pages.length)
-        expect(report.structure.pathPaints).toBeGreaterThan(report.pages.length)
-        if (report.text) expect(report.text).toContain('Søkbar tekst i PDF-en')
-        if (report.diffs) {
-          const failing = report.diffs.filter((diff) => diff.beyondOnePixel > 0)
-          expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
-        }
-      } finally {
-        enableMeshFillsTrial(false)
+      const context = testAgentContext()
+      const presentation = withMeshes(await buildSampleDeck(context))
+      const report = await checkDeck('mesh', presentation, context.repository, 'author-year')
+      // Fyllet er et bilde, men teksten er fortsatt tekst og resten vektorer.
+      expect(report.structure.pageCount).toBe(report.pages.length)
+      expect(report.structure.textObjects).toBeGreaterThan(report.pages.length)
+      expect(report.structure.pathPaints).toBeGreaterThan(report.pages.length)
+      if (report.text) expect(report.text).toContain('Søkbar tekst i PDF-en')
+      if (report.diffs) {
+        const failing = report.diffs.filter((diff) => diff.beyondOnePixel > 0)
+        expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
       }
     },
     TIMEOUT_MS,

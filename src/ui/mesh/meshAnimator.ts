@@ -38,7 +38,7 @@
  */
 
 import { clockAt, animatedFrame } from '../../domain/mesh/animation'
-import { animatedMeshStill, type AnimatedMeshStill } from '../../domain/meshRaster'
+import { animatedMeshStill, hasAnimatedMeshStills, type AnimatedMeshStill } from '../../domain/meshRaster'
 import { appMeshGpu, paintMeshFrameOnGpu, type MeshGpu } from './rasterBackend'
 
 /** Lengste side et lag tegnes i. Gradientene er glatte; mer gir ingen synlig forskjell. */
@@ -216,7 +216,8 @@ export class MeshAnimator {
   /** Finn fyllene i `scope` på nytt: nye lag tegnes med en gang, lag som ikke trengs lenger, fjernes. */
   refresh(scope: HTMLElement): void {
     const found = new Set<HTMLElement>()
-    if (this.enabled) {
+    // Uten animerte fyll noe sted er det ingenting å lete etter: en vanlig side koster bare denne sjekken.
+    if (this.enabled && hasAnimatedMeshStills()) {
       for (const [host, url] of animatedHosts(scope, this.win)) {
         const still = animatedMeshStill(url)
         if (!still || !canHost(host, this.win)) continue

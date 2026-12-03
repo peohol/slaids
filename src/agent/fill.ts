@@ -1,12 +1,12 @@
 /**
- * Et fyll slik en agent skriver det (§ 14.1): en hex-farge som før, eller en
- * full gradientdefinisjon. Det samme skjemaet for hvert fargefelt i REST og
- * MCP, så en agent lærer formen én gang.
+ * Et fyll slik en agent skriver det (§ 14.1, § 14.2): en hex-farge som før,
+ * en lineær eller radiær gradient, eller en mesh-gradient. Det samme skjemaet
+ * for hvert fargefelt i REST og MCP, så en agent lærer formen én gang.
  *
  * Skjemaet beskriver formen; reglene – posisjoner, rekkefølge, midtpunkter,
- * grenser – er domenets (`normalizeFill`), som editoren bruker. En gradient
- * som slipper gjennom her, kan derfor fortsatt avvises med en forklaring, og
- * lagres alltid i sin ene normaliserte form.
+ * grenser, mesh-geometrien – er domenets (`normalizeFill`), som editoren
+ * bruker. En gradient som slipper gjennom her, kan derfor fortsatt avvises med
+ * en forklaring, og lagres alltid i sin ene normaliserte form.
  */
 
 import { z } from 'zod'
@@ -16,9 +16,10 @@ import {
   MAX_GRADIENT_STOPS,
   MIN_GRADIENT_ASPECT_RATIO,
   MIN_GRADIENT_STOPS,
-  type GradientInput,
 } from '../domain/gradient'
 import { normalizeFill, type Fill } from '../domain/fill'
+import { GRID_LIMITS } from '../domain/mesh/model'
+import { animationSchema, meshSchema } from '../domain/mesh/serialize'
 
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
@@ -27,6 +28,16 @@ const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 const hexColorSchema = z.string().describe('En hex-farge, #rrggbb eller #rgb, som «#33475b».')
 
 const percent = z.number().min(0).max(100)
+
+const aspectRatioSchema = z
+  .number()
+  .min(MIN_GRADIENT_ASPECT_RATIO)
+  .max(MAX_GRADIENT_ASPECT_RATIO)
+  .nullable()
+  .optional()
+  .describe(
+    'Gradientflatens bredde/høyde. `null` eller utelatt: objektets egne proporsjoner, som er det vanlige. Et tall (1 er kvadratisk) gir en flate med de proporsjonene, skalert til å dekke objektet.',
+  )
 
 const gradientStopSchema = z
   .strictObject({
@@ -61,18 +72,26 @@ const gradientShape = z
       .strictObject({ x: percent.optional(), y: percent.optional() })
       .optional()
       .describe('Bare for `radial`: sentrum i prosent av flaten. Utelatt: midt i.'),
-    aspectRatio: z
-      .number()
-      .min(MIN_GRADIENT_ASPECT_RATIO)
-      .max(MAX_GRADIENT_ASPECT_RATIO)
-      .nullable()
-      .optional()
-      .describe(
-        'Gradientflatens bredde/høyde. `null` eller utelatt: objektets egne proporsjoner, som er det vanlige. Et tall (1 er kvadratisk) gir en flate med de proporsjonene, skalert til å dekke objektet.',
-      ),
+    aspectRatio: aspectRatioSchema,
   })
   .describe(
     'En fargegradient. Tekstfargen over den utledes av kontrast over hele flaten; en gradient der verken svart eller hvit tekst er lett å lese, er lov, men gir et varsel i editoren.',
+  )
+
+const meshShape = z
+  .strictObject({
+    type: z.literal('mesh'),
+    mesh: meshSchema,
+    animation: animationSchema
+      .nullable()
+      .optional()
+      .describe(
+        `\`null\` eller utelatt: en statisk gradient, som er det vanlige. Et objekt gjør den animert (høyst ${GRID_LIMITS.animated.max} × ${GRID_LIMITS.animated.max} knutepunkter); \`seed\`, \`motion\` og \`color\` må være med (de to siste kan være \`{}\`), og alt som utelates, får rolige standardverdier.`,
+      ),
+    aspectRatio: aspectRatioSchema,
+  })
+  .describe(
+    'En mesh-gradient: et rutenett av fargede knutepunkter med myke overganger mellom dem, statisk eller animert. Flatene mellom punktene kan ikke vrenges eller krysse hverandre. Tekstfargen velges mot hele flaten (og hele forløpet, om den er animert).',
   )
 
 /**
@@ -87,8 +106,17 @@ function domainChecked<T extends z.ZodType>(schema: T): T {
   }) as unknown as T
 }
 
-/** En gradient alene, for biblioteket. Kalleren normaliserer (`normalizeGradient`). */
-export const agentGradientSchema = domainChecked(gradientShape)
+/**
+ * Alle gradientformene: lineær, radiær og mesh. Skilt på `type`, så en feil
+ * i en mesh-gradient forklares som det, og ikke bare som «ingen form passer».
+ */
+const anyGradientShape = z.discriminatedUnion('type', [gradientShape, meshShape])
+
+/** Det en agent skriver for en gradient av noen type. */
+export type AgentGradientInput = z.input<typeof anyGradientShape>
+
+/** En gradient alene, for biblioteket. Kalleren normaliserer (`normalizeLibraryFill`). */
+export const agentGradientSchema = domainChecked(anyGradientShape)
 
 /**
  * Et fyll: hex-farge eller gradient. Beskrivelsen er feltets egen.
@@ -97,9 +125,9 @@ export const agentGradientSchema = domainChecked(gradientShape)
  * (`normalizeFill`), så en løs gradient – uten posisjoner, med standardvinkel –
  * blir den ene lagrede formen der.
  */
-export function agentFillSchema(description: string): z.ZodType<Fill, string | GradientInput> {
-  return domainChecked(z.union([hexColorSchema, gradientShape])).describe(description) as unknown as z.ZodType<
+export function agentFillSchema(description: string): z.ZodType<Fill, string | AgentGradientInput> {
+  return domainChecked(z.union([hexColorSchema, anyGradientShape])).describe(description) as unknown as z.ZodType<
     Fill,
-    string | GradientInput
+    string | AgentGradientInput
   >
 }

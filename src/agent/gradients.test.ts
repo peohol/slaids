@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { isGradient, type Fill } from '../domain/fill'
-import { BUILT_IN_GRADIENTS, GRADIENT_NAME_MAX } from '../domain/gradientLibrary'
+import { BUILT_IN_GRADIENTS, GRADIENT_NAME_MAX, builtInGradients } from '../domain/gradientLibrary'
 import type { SectionSlide, TitledCardContent } from '../domain/types'
 import { findLeaf } from '../domain/layout'
 import { DexieSlaidsRepository } from '../persistence/dexieRepository'
@@ -147,7 +147,7 @@ describe('gradientbiblioteket', () => {
       (await agentOperation<{ gradients: GradientView[] }>(context, 'list_gradients', {})).gradients
 
     const builtIn = await listed()
-    expect(builtIn.map((entry) => entry.id)).toEqual(BUILT_IN_GRADIENTS.map((entry) => entry.id))
+    expect(builtIn.map((entry) => entry.id)).toEqual(builtInGradients().map((entry) => entry.id))
     expect(builtIn.every((entry) => entry.builtIn)).toBe(true)
 
     const { gradient: saved } = await agentOperation<{ gradient: GradientView }>(context, 'save_gradient', {

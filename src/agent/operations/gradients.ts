@@ -1,6 +1,7 @@
 /**
- * Gradientbiblioteket for agentene (§ 14.1, etappe 4): se de innebygde og
- * brukerens egne gradienter, og lagre, endre og slette de egne.
+ * Gradientbiblioteket for agentene (§ 14.1, etappe 4, og mesh-gradientene,
+ * § 14.2): se de innebygde og brukerens egne gradienter, og lagre, endre og
+ * slette de egne.
  *
  * Ingenting her er en ny regel. Biblioteket er det samme som i fargevelgeren,
  * lest fra det samme lageret (`GradientLibraryRepository`) med den samme
@@ -16,14 +17,14 @@
 
 import { z } from 'zod'
 import {
-  BUILT_IN_GRADIENTS,
   GRADIENT_NAME_MAX,
+  builtInGradients,
+  normalizeLibraryFill,
   validateGradientChange,
   validateLibraryGradient,
   type LibraryGradient,
   type SavedGradient,
 } from '../../domain/gradientLibrary'
-import { normalizeGradient, type Gradient } from '../../domain/gradient'
 import { newSavedGradientId } from '../../domain/ids'
 import type { GradientFill } from '../../domain/fill'
 import { RepositoryNotFoundError } from '../../persistence/repository'
@@ -56,7 +57,7 @@ function gradientView(entry: LibraryGradient | SavedGradient, builtIn: boolean):
   }
 }
 
-const isBuiltIn = (id: string) => BUILT_IN_GRADIENTS.some((entry) => entry.id === id)
+const isBuiltIn = (id: string) => builtInGradients().some((entry) => entry.id === id)
 
 function unavailable<T>(): AgentResult<T> {
   return agentErr('GRADIENT_LIBRARY_UNAVAILABLE', 'Denne Slaids-installasjonen har ikke noe gradientbibliotek.')
@@ -101,8 +102,8 @@ const gradientIdSchema = z.string().min(1).describe('Id-en til en egen gradient,
 const invalidName = <T,>(): AgentResult<T> => agentErr('INVALID_INPUT', 'Gradienten må ha et navn.')
 
 /** Definisjonen i sin lagrede form, eller domenets forklaring på hvorfor den ikke holder. */
-function storedGradient(input: unknown): AgentResult<Gradient> {
-  const normalized = normalizeGradient(input)
+function storedGradient(input: unknown): AgentResult<GradientFill> {
+  const normalized = normalizeLibraryFill(input)
   return normalized.ok ? agentOk(normalized.value) : agentErr('INVALID_INPUT', normalized.message)
 }
 
@@ -113,7 +114,7 @@ function storedGradient(input: unknown): AgentResult<Gradient> {
 export const listGradientsOperation = defineOperation({
   name: 'list_gradients',
   summary:
-    'Gradientbiblioteket: de innebygde gradientene og brukerens egne, med navn og full definisjon. Bruk en ved å sende `gradient` som den er til et fargefelt (for eksempel set_section_colors eller set_zone_card); presentasjonen får en egen kopi.',
+    'Gradientbiblioteket: de innebygde gradientene (lineære, radiære og mesh) og brukerens egne, med navn og full definisjon. Bruk en ved å sende `gradient` som den er til et fargefelt (for eksempel set_section_colors eller set_zone_card); presentasjonen får en egen kopi.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({}),
@@ -122,7 +123,7 @@ export const listGradientsOperation = defineOperation({
       const own = await library.repository.listGradients(library.owner)
       return agentOk({
         gradients: [
-          ...BUILT_IN_GRADIENTS.map((entry) => gradientView(entry, true)),
+          ...builtInGradients().map((entry) => gradientView(entry, true)),
           ...own.map((entry) => gradientView(entry, false)),
         ],
       })

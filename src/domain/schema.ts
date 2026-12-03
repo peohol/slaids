@@ -33,11 +33,11 @@ import { interactiveBudgetRefusal, storedInteractiveRefusal } from './interactiv
 import { videoMediaRefusal } from './video'
 import type { ImageDepositStatus } from './imageDeposit'
 import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradient'
-import { MESH_NOT_YET, meshFillsEnabled, type Fill } from './fill'
+import type { Fill } from './fill'
 import { meshFillRefusal, type MeshFill } from './meshFill'
 import type { LayoutNode, Presentation, RichNode } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 23
+export const CURRENT_SCHEMA_VERSION = 24
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -81,16 +81,8 @@ export const meshFillSchema = z
     if (refusal) context.addIssue({ code: 'custom', message: refusal })
   }) as unknown as z.ZodType<MeshFill>
 
-const MESH_NOT_YET_ISSUE = { message: MESH_NOT_YET }
-
-/** En mesh-gradient slipper bare gjennom når de er slått på (`meshFillsEnabled`). Spurt ved hver lesing. */
-const meshAllowed = (value: unknown) =>
-  typeof value !== 'object' || value === null || (value as { type?: unknown }).type !== 'mesh' || meshFillsEnabled()
-
-/** Et fyll: en hex-farge, en gradient eller – når de er slått på – en mesh-gradient. */
-export const fillSchema: z.ZodType<Fill> = z
-  .union([hexColor, gradientSchema, meshFillSchema])
-  .refine(meshAllowed, MESH_NOT_YET_ISSUE)
+/** Et fyll: en hex-farge, en lineær eller radiær gradient eller en mesh-gradient. */
+export const fillSchema: z.ZodType<Fill> = z.union([hexColor, gradientSchema, meshFillSchema])
 
 const axisSchema = z.union([z.literal('x'), z.literal('y')])
 
@@ -103,7 +95,7 @@ const richMarkSchema = z.object({
  * Fargen en overskrift (en pille) har valgt: ingen, en farge eller en
  * gradient. Attributtene er ellers løse, så en gradient der må være gyldig.
  */
-const headingColorSchema = z.union([z.null(), z.string(), gradientSchema, meshFillSchema]).refine(meshAllowed, MESH_NOT_YET_ISSUE)
+const headingColorSchema = z.union([z.null(), z.string(), gradientSchema, meshFillSchema])
 
 export const richNodeSchema: z.ZodType<RichNode> = z.lazy(() =>
   z

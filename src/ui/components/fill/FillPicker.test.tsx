@@ -7,7 +7,6 @@ import type * as Library from '../../../state/gradientLibrary'
 import { saveNewGradient, updateSavedGradient, useGradientLibrary } from '../../../state/gradientLibrary'
 import { downloadBlob } from '../../../state/libraryActions'
 import type * as LibraryActions from '../../../state/libraryActions'
-import { enableMeshFillsTrial } from '../../../domain/fill'
 import { GRADIENT_NAME_MAX } from '../../../domain/gradientLibrary'
 import { createMesh } from '../../../domain/mesh/model'
 import { meshFillJson, normalizeMeshFill } from '../../../domain/meshFill'
@@ -38,7 +37,12 @@ const mine = entry('mine', 'Mitt hav', hav)
 let host: HTMLDivElement | null = null
 let root: Root | null = null
 
+// Prøvene tegnes – også de innebygde mesh-gradientene –, men små: testene gjelder
+// valgene og navnene, ikke bildene.
+beforeEach(() => configureMeshRaster({ backend: softwareRasterBackend(16) }))
+
 afterEach(() => {
+  configureMeshRaster({ backend: softwareRasterBackend(MESH_RASTER_SIDE) })
   act(() => root?.unmount())
   host?.remove()
   host = null
@@ -256,16 +260,9 @@ describe('en importert mesh-gradient', () => {
     return value
   }
 
-  // Prøvene tegnes, men små: testene gjelder navnene, ikke bildene.
-  beforeEach(() => configureMeshRaster({ backend: softwareRasterBackend(16) }))
-  afterEach(() => {
-    enableMeshFillsTrial(false)
-    configureMeshRaster({ backend: softwareRasterBackend(MESH_RASTER_SIDE) })
-    vi.mocked(downloadBlob).mockReset()
-  })
+  afterEach(() => vi.mocked(downloadBlob).mockReset())
 
   it('foreslår definisjonens navn, kortet ned til bibliotekets grense, og eksporterer under det', () => {
-    enableMeshFillsTrial()
     render()
     const long = `Nordlys ${'over fjellet '.repeat(12)}`.trim()
     importDefinition(long)
@@ -279,7 +276,6 @@ describe('en importert mesh-gradient', () => {
   })
 
   it('et valg fra biblioteket avslutter navnet, også når gradienten der er nøyaktig lik', () => {
-    enableMeshFillsTrial()
     render([mine, entry('lik', 'Lik', imported)])
     importDefinition('Nordlys')
     expect(suggestion()).toBe('Nordlys')
@@ -294,7 +290,6 @@ describe('en importert mesh-gradient', () => {
   })
 
   it('navnet følger ikke med til et annet fyll, men kommer tilbake med angre', () => {
-    enableMeshFillsTrial()
     render()
     importDefinition('Nordlys')
     expect(suggestion()).toBe('Nordlys')
