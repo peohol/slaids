@@ -120,6 +120,49 @@ export function surfaceRegion(width: number, height: number, view: SurfaceView):
 }
 
 /**
+ * Tegn bildet med den delte konteksten og kopier det til lerretene, som alle
+ * har samme størrelse. `false` når GPU-en ikke kan: ingen WebGL 2, lerretet er
+ * større enn GPU-en tåler, tegnebufferen ble mindre enn lerretet ba om, eller
+ * tegningen feilet.
+ */
+function paintWithGpu(targets: readonly HTMLCanvasElement[], frame: MeshFrame, view: SurfaceView, shared: MeshGpu): boolean {
+  const { width, height } = targets[0]
+  const acquired = shared.acquire()
+  if (!acquired) return false
+  const { gpu, canvas } = acquired
+  try {
+    if (Math.max(width, height) > gpu.maxSize) return false
+    canvas.width = width
+    canvas.height = height
+    const buffer = gpu.drawingBufferSize
+    if (buffer.width !== width || buffer.height !== height) return false
+    gpu.takeErrors()
+    gpu.render(frame, { dither: true, region: surfaceRegion(width, height, view) })
+    if (gpu.isContextLost || gpu.takeErrors().length > 0) return false
+    for (const target of targets) {
+      const context = target.getContext('2d')
+      if (!context) continue
+      context.clearRect(0, 0, width, height)
+      context.drawImage(canvas, 0, 0)
+    }
+    return true
+  } catch (error) {
+    console.warn('Mesh-gradienten kunne ikke tegnes med GPU-en:', error)
+    return false
+  }
+}
+
+/**
+ * Et bilde av en animert gradient på lerreter med samme størrelse (animatoren,
+ * § 14.2 etappe 3): tegnet én gang med den delte konteksten og kopiert til
+ * hvert. Bare med GPU-en – `false` når den ikke kan, og da vises stillbildet.
+ */
+export function paintMeshFrameOnGpu(targets: readonly HTMLCanvasElement[], frame: MeshFrame, shared: MeshGpu = appMeshGpu): boolean {
+  if (targets.length === 0 || targets[0].width === 0 || targets[0].height === 0) return false
+  return paintWithGpu(targets, frame, WHOLE_SURFACE, shared)
+}
+
+/**
  * Tegn et bilde av en mesh-gradient på et synlig lerret (editoren), med den
  * delte konteksten: bildet tegnes der og kopieres over, så appen aldri får
  * en kontekst til. `view` er utsnittet av flaten lerretet viser (standard:
@@ -136,29 +179,7 @@ export function paintMeshFrame(
   const { width, height } = target
   const context = target.getContext('2d')
   if (!context || width === 0 || height === 0) return
-  const acquired = shared.acquire()
-  if (acquired) {
-    const { gpu, canvas } = acquired
-    try {
-      if (Math.max(width, height) <= gpu.maxSize) {
-        canvas.width = width
-        canvas.height = height
-        const buffer = gpu.drawingBufferSize
-        if (buffer.width === width && buffer.height === height) {
-          gpu.takeErrors()
-          gpu.render(frame, { dither: true, region: surfaceRegion(width, height, view) })
-          const errors = gpu.takeErrors()
-          if (!gpu.isContextLost && errors.length === 0) {
-            context.clearRect(0, 0, width, height)
-            context.drawImage(canvas, 0, 0)
-            return
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Mesh-gradienten tegnes med programvaretegneren:', error)
-    }
-  }
+  if (paintWithGpu([target], frame, view, shared)) return
   const scale = Math.min(1, SOFTWARE_PAINT_SIDE / Math.max(width, height))
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))

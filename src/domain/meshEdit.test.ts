@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fillBaseColor } from './fill'
+import { animatedFrame, clockAt } from './mesh/animation'
 import { isMeshValid } from './mesh/edit'
 import { GRID_LIMITS, createMesh, defaultAnimation, overrideKey } from './mesh/model'
 import { hexToOklch, isOklchInGamut, MAX_CHROMA } from './mesh/color'
 import { randomlyEditedMesh } from './mesh/testUtils'
 import {
+  animateMesh,
+  freezeMesh,
   hasManualHandles,
   meshGridLimits,
   moveMeshNode,
@@ -13,6 +16,7 @@ import {
   resetMeshGeometry,
   resetMeshHandles,
   resizeMesh,
+  setMeshAnimation,
   setMeshAspectRatio,
   setMeshHandleEnd,
   setMeshInterpolation,
@@ -189,5 +193,49 @@ describe('JSON i prototypens format', () => {
     expect(meshFillFileName('Nordlys over Tromsø!')).toBe('nordlys-over-tromsø.json')
     expect(meshFillFileName('a/b\\c:d')).not.toMatch(/[/\\:]/)
     expect(meshFillFileName('   ')).toBe('mesh-gradient.json')
+  })
+})
+
+describe('animasjonen i editoren', () => {
+  it('«Animer» gir standardinnstillingene med forløpet som ble trukket, og forenkler et for stort rutenett', () => {
+    const small = animateMesh(fillOf(), 42)
+    expect(small.simplified).toBe(false)
+    expect(small.fill.animation).toEqual(defaultAnimation(42))
+    expect(small.fill.mesh).toEqual(fillOf().mesh)
+    expectCanonical(small.fill)
+
+    const big = resizeMesh(fillOf(), GRID_LIMITS.static.max, GRID_LIMITS.static.max).fill
+    const animated = animateMesh(big, 7)
+    expect(animated.simplified).toBe(true)
+    expect([animated.fill.mesh.rows, animated.fill.mesh.cols]).toEqual([GRID_LIMITS.animated.max, GRID_LIMITS.animated.max])
+    expectCanonical(animated.fill)
+    // Et fyll som alt er animert, endres ikke.
+    expect(animateMesh(animated.fill, 9).fill).toBe(animated.fill)
+  })
+
+  it('«Frys» gir bildet som vises, som en gradient som står stille', () => {
+    const fill = fillOf(undefined, true)
+    for (const time of [0, 3.7, 125]) {
+      const frozen = freezeMesh(fill, time)
+      expect(frozen.animation).toBeNull()
+      expectCanonical(frozen)
+      const frame = animatedFrame(fill.mesh, fill.animation!, clockAt(fill.animation!, time))
+      frozen.mesh.nodes.forEach((node, i) => {
+        expect(node.position.x).toBeCloseTo(frame.positions[i].x, 3)
+        expect(node.position.y).toBeCloseTo(frame.positions[i].y, 3)
+      })
+    }
+    // En statisk gradient fryses ikke.
+    const still = fillOf()
+    expect(freezeMesh(still, 5)).toBe(still)
+  })
+
+  it('innstillingene endres bare på en animert gradient, og holdes innenfor det som kan lagres', () => {
+    const still = fillOf()
+    expect(setMeshAnimation(still, (a) => ({ ...a, seed: 1 }))).toBe(still)
+    const fill = fillOf(undefined, true)
+    const slower = setMeshAnimation(fill, (a) => ({ ...a, motion: { ...a.motion, speed: 0.25 } }))
+    expect(slower.animation!.motion.speed).toBe(0.25)
+    expectCanonical(slower)
   })
 })

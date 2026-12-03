@@ -29,6 +29,8 @@ import { randomlyEditedMesh } from './mesh/testUtils'
 import {
   BoundedCache,
   meshAverageColor,
+  meshContrastColorSets,
+  meshFrameAt,
   meshFillFromDocument,
   meshFillRefusal,
   meshFillToDocument,
@@ -320,6 +322,42 @@ describe('text on a mesh gradient', () => {
       [0.1, 0, 0],
     ])
     expect(fillContrast(both).sufficient).toBe(false)
+  })
+
+  it('chooses for an animated gradient against the whole course, so it never changes while it plays', () => {
+    for (const [id, seed] of [['aurora', 4], ['dynamisk', 9]] as const) {
+      const document = preset(id)
+      const fill = meshFill({ type: 'mesh', mesh: document.mesh, animation: { ...(document.animation ?? defaultAnimation(seed)), seed } })
+      const { rows, cols, interpolation } = fill.mesh
+      const ranges = meshContrastColorSets(fill).map((colors) => meshLuminanceRange({ rows, cols, colors, interpolation }))
+      const min = Math.min(...ranges.map((range) => range.min))
+      const max = Math.max(...ranges.map((range) => range.max))
+      // Tidspunkter mellom prøvene: bildet holder seg innenfor spennet tekstfargen er valgt mot
+      // (fargetonen alene kan flytte luminansen litt; en tett tilnærming, som for stillbildet).
+      for (let k = 0; k < 30; k++) {
+        const range = meshLuminanceRange(meshFrameAt(fill, k * 7.31 + 0.13))
+        expect(range.min).toBeGreaterThan(min - 0.01)
+        expect(range.max).toBeLessThan(max + 0.01)
+      }
+      // Valget er en funksjon av definisjonen; et stillbilde alene kan gi et annet.
+      expect(meshTextChoice(structuredClone(fill))).toEqual(meshTextChoice(fill))
+    }
+    // En statisk gradient prøves bare mot stillbildet.
+    const still = corners([
+      [0.2, 0.05, 260],
+      [0.3, 0.08, 280],
+      [0.25, 0.06, 240],
+      [0.35, 0.05, 250],
+    ])
+    expect(meshContrastColorSets(still)).toEqual([meshStillFrame(still).colors])
+  })
+
+  it('the frame at a time is the still image at t = 0, and moves after that', () => {
+    const fill = meshFill({ type: 'mesh', mesh: preset(PRESETS[0].id).mesh, animation: defaultAnimation(5) })
+    expect(meshFrameAt(fill, 0)).toBe(meshStillFrame(fill))
+    expect(meshFrameAt(fill, 2).colors).not.toEqual(meshStillFrame(fill).colors)
+    const still = meshFill({ type: 'mesh', mesh: preset(PRESETS[0].id).mesh })
+    expect(meshFrameAt(still, 2)).toBe(meshStillFrame(still))
   })
 
   it('treats a mesh with one colour as that colour', () => {

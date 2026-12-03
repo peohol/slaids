@@ -3047,8 +3047,9 @@ gradienter brukes nøkternt og med samme betydning som en farge.
 ## 14.2\. Mesh-gradienter
 
 Status 3.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
-mesh-gradienter) er slått sammen (PR #188), og etappe 2 (editoren og
-biblioteket) er ferdig til gjennomgang. Begge kan prøves lokalt med `?mesh`.
+mesh-gradienter, PR #188) og etappe 2 (editoren og biblioteket, PR #189) er
+slått sammen, og etappe 3 (animasjonen) er ferdig til gjennomgang. Alle kan
+prøves lokalt med `?mesh`.
 Mesh-gradientene er **av i produksjon** til alle etappene er ferdige (se
 «Innføring»).
 
@@ -3270,6 +3271,42 @@ Slik er den bygd:
 - Editoren har egen avspillingskontroll; «Animer» gjør en statisk gradient
   animert og «Frys» lagrer et stillbilde som statisk gradient, som i
   prototypen.
+
+Slik er den bygd:
+
+- **Lag oppå stillbildet.** Alle flater tegner fyllet som før, som et
+  stillbilde (bildet i t = 0). Der animasjonen spilles – scenen i editoren og
+  sliden i presentasjonsmodus, som melder seg med `useMeshAnimation` –
+  finner animatoren (`src/ui/mesh/meshAnimator.ts`) elementene som viser et
+  animert fylls stillbilde (`animatedMeshStill` i `meshRaster.ts` slår opp
+  fyllet bak `blob:`-adressen) og legger et lerret bak innholdet i det
+  samme elementet. Ingen flate trenger å vite om animasjonen, og alt annet –
+  miniatyrer, biblioteket, eksportene, tekst som redigeres – viser
+  stillbildet. Et nytt lag tegnes før nettleseren viser det, så stillbildet
+  aldri blinker fram.
+- **Én tegning per definisjon per bilde**, med den delte WebGL-konteksten
+  (`paintMeshFrameOnGpu`), kopiert til lagene som viser den. Uten WebGL 2,
+  eller når tegningen feiler, fjernes lagene, og stillbildet står.
+- **Én tidsbase for hele appen** (`animationTime`): like definisjoner er i
+  fase, og en side som arver den samme animerte bakgrunnen, fortsetter der
+  forrige slapp.
+- **Kvaliteten:** lagene tegnes i skjermens størrelse, men aldri over 1024
+  piksler på lengste side og 2,4 millioner piksler til sammen per bilde; et
+  fyll uten egne proporsjoner tegnes i flatens proporsjoner. Tar tegningen for
+  lang tid, tegnes bare annethvert eller hvert tredje skjermbilde. Lag utenfor
+  skjermen og skjulte faner tegnes ikke.
+- **Tekstfargen** velges mot 24 stillbilder jevnt over løkken (eller 120
+  sekunder uten løkke) og fire ytterpunkter i lyshet og fargestyrke
+  (`meshContrastColorSets`). Fargetonen alene kan flytte luminansen litt
+  utenfor (målt under 0,01); det er en tett tilnærming, som for stillbildet.
+- **Editoren:** «Animer» gir prototypens standardinnstillinger og et nytt
+  forløp (et for stort rutenett forenkles, og det sies fra). Avspillingen
+  (Pause/Spill av og tiden) er editorens egen og lagres aldri; den står på
+  pause med «redusert bevegelse». «Ny variasjon» gir et nytt forløp med de
+  samme innstillingene, og «Frys» gjør bildet som vises, til en statisk
+  gradient (`freezeMesh`). Glidebryterne for bevegelse, farger, samspill,
+  frastøtning og løkke er ett utkast per bevegelse, som fargene
+  (`MeshSlider`), og hver knapp er ett angresteg.
 
 ### Biblioteket
 

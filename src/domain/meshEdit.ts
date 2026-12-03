@@ -1,5 +1,5 @@
 /**
- * Hva hver handling i mesh-editoren gjør med et fyll (§ 14.2, etappe 2).
+ * Hva hver handling i mesh-editoren gjør med et fyll (§ 14.2, etappe 2 og 3).
  *
  * Rene funksjoner over `MeshFill`, som `gradientEdit.ts` er det for de andre
  * gradientene: editoren avgjør bare hvordan en handling tas (et drag, et
@@ -12,8 +12,12 @@
 
 import {
   GRID_LIMITS,
+  animatedFrame,
   clampOklch,
+  clockAt,
   createMesh,
+  defaultAnimation,
+  frameToMesh,
   hexToOklch,
   moveNode,
   remapOverrides,
@@ -22,6 +26,7 @@ import {
   resizeGrid,
   setHandle,
   setNodeColor,
+  type AnimationSettings,
   type ColorInterpolation,
   type HandleAxis,
   type MeshGradient,
@@ -148,4 +153,36 @@ export function startingMesh(fill: Fill): MeshFill {
   const result = normalizeMeshFill({ type: 'mesh', mesh, animation: null, aspectRatio: null })
   if (!result.ok) throw new Error(result.message)
   return result.value
+}
+
+/**
+ * «Animer» (etappe 3): en statisk gradient blir animert med prototypens
+ * standardinnstillinger og forløpet `seed`. Animasjonen tillater færre
+ * punkter enn en statisk gradient, så et større rutenett forenkles
+ * (`resizeGrid`, som bevarer fargene og formen så godt det lar seg gjøre);
+ * `simplified` sier om det skjedde.
+ */
+export function animateMesh(fill: MeshFill, seed: number): { fill: MeshFill; simplified: boolean } {
+  if (fill.animation) return { fill, simplified: false }
+  const { max } = GRID_LIMITS.animated
+  const simplified = fill.mesh.rows > max || fill.mesh.cols > max
+  const mesh = simplified ? resizeGrid(fill.mesh, Math.min(max, fill.mesh.rows), Math.min(max, fill.mesh.cols)) : fill.mesh
+  const next = withMesh(fill, mesh, defaultAnimation(seed))
+  return { fill: next, simplified: simplified && next !== fill }
+}
+
+/**
+ * «Frys» (etappe 3): bildet ved tidspunktet `time` (sekunder) som en statisk
+ * gradient – posisjonene og fargene der, og håndtakene som var justert for
+ * hånd, med sin faktiske verdi (`frameToMesh`).
+ */
+export function freezeMesh(fill: MeshFill, time: number): MeshFill {
+  if (!fill.animation) return fill
+  const frame = animatedFrame(fill.mesh, fill.animation, clockAt(fill.animation, time))
+  return withMesh(fill, frameToMesh(frame, fill.mesh), null)
+}
+
+/** Endre animasjonens innstillinger. En statisk gradient forblir statisk. */
+export function setMeshAnimation(fill: MeshFill, update: (animation: AnimationSettings) => AnimationSettings): MeshFill {
+  return fill.animation ? withMesh(fill, fill.mesh, update(fill.animation)) : fill
 }

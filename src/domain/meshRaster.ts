@@ -19,6 +19,10 @@
  *   dokument som leveres med egne filer (PDF-eksporten), får i stedet én
  *   kort adresse per bilde og bildet som egen fil (`tallyMeshImages` med
  *   `serve`), så et arvet fyll ikke skrives inn på nytt på hver side.
+ * - **Animerte gradienter** (etappe 3) får det samme stillbildet, bildet i
+ *   t = 0. Der de spilles av, legger animatoren (`src/ui/mesh/meshAnimator.ts`)
+ *   et lerret oppå stillbildet; den finner fyllet bak en `blob:`-adresse med
+ *   `animatedMeshStill`.
  * - **En utlevert adresse slutter aldri å virke mens den brukes.** Et bilde som
  *   faller ut av hurtiglageret, legges til side i stedet for å frigis. Litt
  *   senere – etter at siden er tegnet – frigis bare de adressene ingen flate
@@ -154,6 +158,7 @@ export function sweepMeshImages(): void {
  */
 export function configureMeshRaster(next: Partial<RasterConfig>): void {
   images.clear()
+  animatedStills.clear()
   config = { ...DEFAULT_CONFIG, ...config, ...next }
   for (const entry of retired.values()) revoke(entry)
   retired.clear()
@@ -161,7 +166,23 @@ export function configureMeshRaster(next: Partial<RasterConfig>): void {
 }
 
 function revoke(entry: Entry): void {
-  if (entry.url) URL.revokeObjectURL(entry.url)
+  if (!entry.url) return
+  animatedStills.delete(entry.url)
+  URL.revokeObjectURL(entry.url)
+}
+
+/** Et animert fyll bak et stillbilde: definisjonen og dekkevnen som er bakt inn i bildet. */
+export interface AnimatedMeshStill {
+  fill: MeshFill
+  opacity: number
+}
+
+/** De animerte fyllene bak `blob:`-adressene som er delt ut, så lenge adressen virker. */
+const animatedStills = new Map<string, AnimatedMeshStill>()
+
+/** Det animerte fyllet bak en `blob:`-adresse fra `meshImageUrl`, eller `null`. */
+export function animatedMeshStill(url: string): AnimatedMeshStill | null {
+  return animatedStills.get(url) ?? null
 }
 
 interface Tally {
@@ -276,6 +297,7 @@ function draw(key: string, fill: MeshFill, width: number, height: number, alpha:
       config.url === 'blob'
         ? { key, bytes: png.length, url: URL.createObjectURL(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })) }
         : { key, bytes: png.length, png }
+    if (entry.url && fill.animation) animatedStills.set(entry.url, { fill, opacity: alpha / 255 })
     images.set(key, entry)
     return entry
   } catch (error) {
