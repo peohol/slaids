@@ -175,7 +175,11 @@ export class MeshAnimator {
           })
     this.motion = typeof win.matchMedia === 'function' ? win.matchMedia('(prefers-reduced-motion: reduce)') : null
     this.motion?.addEventListener('change', () => this.refreshAll())
-    win.document.addEventListener('visibilitychange', () => this.update())
+    win.document.addEventListener('visibilitychange', () => {
+      // Vises fanen igjen, får lagene bildet for nå før nettleseren viser dem.
+      this.drawVisible()
+      this.update()
+    })
   }
 
   /** Om noe kan animeres nå: ikke «redusert bevegelse», og GPU-en har ikke sviktet. */
@@ -288,6 +292,8 @@ export class MeshAnimator {
 
   /** Tegn bildet for tidspunktet `now` på alle lag som vises: hver ulik definisjon én gang, innenfor budsjettet. */
   private drawVisible(now: number = performance.now()): void {
+    // En skjult fane tegner ingenting; når den vises igjen, tegnes bildet for da.
+    if (this.win.document.visibilityState === 'hidden') return
     const layers = [...this.layers.values()].filter((layer) => layer.visible && layer.host.isConnected)
     if (layers.length === 0) return
     // Én tegning per bilde og per måte det legges på: strukket eller dekkende.
@@ -314,8 +320,13 @@ export class MeshAnimator {
         if (layer.canvas.height !== size.height) layer.canvas.height = size.height
       })
       const frame = animatedFrame(mesh, animation, clockAt(animation, t))
-      if (!paintMeshFrameOnGpu(group.map((layer) => layer.canvas), plan[i].source, frame, this.gpu)) return this.fail()
-      for (const layer of group) layer.host.setAttribute(DRAWN_ATTRIBUTE, '')
+      const painted = paintMeshFrameOnGpu(group.map((layer) => layer.canvas), plan[i].source, frame, this.gpu)
+      if (!painted) return this.fail()
+      // Bare et lag som faktisk fikk bildet, skjuler stillbildet; de andre gir fra seg pikslene.
+      for (const layer of group) {
+        if (painted.includes(layer.canvas)) layer.host.setAttribute(DRAWN_ATTRIBUTE, '')
+        else release(layer)
+      }
     }
   }
 
@@ -365,12 +376,23 @@ function animatedHosts(scope: HTMLElement, win: Window): Map<HTMLElement, string
   for (let parent = scope.parentElement; parent; parent = parent.parentElement) {
     if (animatedVariables(parent.style).length > 0) holders.add(scope)
   }
-  for (const holder of holders) {
-    for (const element of [holder, ...holder.querySelectorAll<HTMLElement>('*')]) {
-      if (hosts.has(element) || element.classList.contains(LAYER_CLASS)) continue
-      const url = blobUrlIn(win.getComputedStyle(element).backgroundImage)
-      if (url && animatedMeshStill(url)) hosts.set(element, url)
+  if (holders.size === 0) return hosts
+  // Under et tegnet lag er stillbildet skjult (`DRAWN_ATTRIBUTE`), og den beregnede
+  // bakgrunnen er da `none`. For å lese det flaten faktisk har nå – samme fyll, et
+  // annet, eller en farge –, tas skjulingen bort mens det leses, og settes tilbake
+  // før nettleseren viser noe. `refresh` bestemmer så hva laget skal vise.
+  const drawn = [...(scope.hasAttribute(DRAWN_ATTRIBUTE) ? [scope] : []), ...scope.querySelectorAll<HTMLElement>(`[${DRAWN_ATTRIBUTE}]`)]
+  for (const element of drawn) element.removeAttribute(DRAWN_ATTRIBUTE)
+  try {
+    for (const holder of holders) {
+      for (const element of [holder, ...holder.querySelectorAll<HTMLElement>('*')]) {
+        if (hosts.has(element) || element.classList.contains(LAYER_CLASS)) continue
+        const url = blobUrlIn(win.getComputedStyle(element).backgroundImage)
+        if (url && animatedMeshStill(url)) hosts.set(element, url)
+      }
     }
+  } finally {
+    for (const element of drawn) element.setAttribute(DRAWN_ATTRIBUTE, '')
   }
   return hosts
 }

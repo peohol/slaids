@@ -30,7 +30,7 @@ vi.mock('../../domain/meshRaster', async (importOriginal) => {
   const original = await importOriginal<typeof meshRasterModule>()
   return { ...original, animatedMeshStill: (url: string) => stills.get(url) ?? null }
 })
-vi.mock('./rasterBackend', () => ({ appMeshGpu: { acquire: () => null }, paintMeshFrameOnGpu: vi.fn(() => true) }))
+vi.mock('./rasterBackend', () => ({ appMeshGpu: { acquire: () => null }, paintMeshFrameOnGpu: vi.fn((targets: readonly HTMLCanvasElement[]) => [...targets]) }))
 const paint = vi.mocked(paintMeshFrameOnGpu)
 
 /** Et animert stillbilde, som `meshImageUrl` registrerer det. */
@@ -63,7 +63,8 @@ function fakeWindow(reduced = false, painted = new Map<Element, string>()) {
       return {
         display: style.display,
         position: style.position,
-        backgroundImage: painted.get(element) ?? element.style.backgroundImage,
+        // Som stilarket: under et tegnet lag er stillbildet skjult.
+        backgroundImage: element.hasAttribute(DRAWN_ATTRIBUTE) ? 'none' : (painted.get(element) ?? element.style.backgroundImage),
         backgroundSize: element.style.backgroundSize || 'auto',
       }
     },
@@ -107,7 +108,7 @@ beforeEach(() => {
   stills.clear()
   observers.length = 0
   paint.mockClear()
-  paint.mockImplementation(() => true)
+  paint.mockImplementation((targets) => [...targets])
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -279,7 +280,7 @@ describe('MeshAnimator', () => {
 
     // Uten GPU forsvinner laget, og stillbildet vises igjen.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    paint.mockImplementation(() => false)
+    paint.mockImplementation(() => null)
     frame()
     expect(host.hasAttribute(DRAWN_ATTRIBUTE)).toBe(false)
     expect(layersIn(host)).toBe(0)
@@ -318,6 +319,73 @@ describe('MeshAnimator', () => {
     expect(layersIn(heading)).toBe(0)
   })
 
+  it('keeps an inherited fill animated through later changes, and follows the variable when it changes', async () => {
+    stills.set('blob:a', still(1))
+    stills.set('blob:b', still(2))
+    const painted = new Map<Element, string>()
+    const { win } = fakeWindow(false, painted)
+    const animator = new MeshAnimator(noGpu, win)
+    const holder = surface(null, scope)
+    holder.style.setProperty('--pill', 'url("blob:a")')
+    const heading = surface(null, holder)
+    painted.set(heading, 'url("blob:a")')
+    animator.watch(scope)
+    expect(heading.hasAttribute(DRAWN_ATTRIBUTE)).toBe(true)
+
+    // En annen endring i scenen: overskriften er fortsatt animert, selv om stillbildet er skjult.
+    surface(null, scope).style.color = 'red'
+    await settle()
+    expect(layersIn(heading)).toBe(1)
+    expect(heading.hasAttribute(DRAWN_ATTRIBUTE)).toBe(true)
+
+    // Et annet animert fyll i variabelen: et nytt lag for det nye bildet, tegnet med en gang.
+    const before = layerOf(heading)
+    holder.style.setProperty('--pill', 'url("blob:b")')
+    painted.set(heading, 'url("blob:b")')
+    await settle()
+    expect(layersIn(heading)).toBe(1)
+    expect(layerOf(heading)).not.toBe(before)
+    expect(heading.hasAttribute(DRAWN_ATTRIBUTE)).toBe(true)
+    expect(animator.layerCount).toBe(1)
+
+    // En farge: laget forsvinner, og flaten viser fargen.
+    holder.style.setProperty('--pill', 'red')
+    painted.delete(heading)
+    await settle()
+    expect(layersIn(heading)).toBe(0)
+    expect(heading.hasAttribute(DRAWN_ATTRIBUTE)).toBe(false)
+  })
+
+  it('leaves the still visible on a layer that got no picture, and draws nothing in a hidden tab', async () => {
+    stills.set('blob:a', still(1))
+    const first = surface('blob:a', scope)
+    const second = surface('blob:a', scope)
+    // Det andre lerretet får ingen 2D-kontekst.
+    paint.mockImplementation((targets) => targets.filter((canvas) => canvas.parentElement !== second))
+    const { win, frame } = fakeWindow()
+    const animator = new MeshAnimator(noGpu, win)
+    animator.watch(scope)
+    expect(first.hasAttribute(DRAWN_ATTRIBUTE)).toBe(true)
+    expect(second.hasAttribute(DRAWN_ATTRIBUTE)).toBe(false)
+    expect(layerOf(second)!.width).toBe(0)
+    expect(animator.enabled).toBe(true)
+
+    const visibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState')!
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    try {
+      paint.mockClear()
+      surface('blob:a', scope)
+      await settle()
+      frame()
+      expect(paint).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(document, 'visibilityState', visibility)
+    }
+    // Synlig igjen: tegnet med en gang.
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(paint).toHaveBeenCalledTimes(1)
+  })
+
   it('stops when the scope is no longer watched', () => {
     stills.set('blob:a', still(1))
     const { win, pending } = fakeWindow()
@@ -345,7 +413,7 @@ describe('MeshAnimator', () => {
     expect(layersIn(host)).toBe(0)
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    paint.mockImplementation(() => false)
+    paint.mockImplementation(() => null)
     const broken = fakeWindow()
     const failing = new MeshAnimator(noGpu, broken.win)
     failing.watch(scope)

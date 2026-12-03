@@ -3287,7 +3287,11 @@ Slik er den bygd:
   eller dekkende – leses fra flatens egen bakgrunn, ikke fra adressen, som
   like definisjoner med ulike proporsjoner kan dele (`null` og 1 gir samme
   bilde). Mens laget har et bilde, skjules stillbildet under det, så et fyll
-  med innbakt dekkevne ikke legges dobbelt. Ingen flate trenger å vite om animasjonen, og alt annet –
+  med innbakt dekkevne ikke legges dobbelt; bare et lag som faktisk fikk
+  bildet, skjuler det. Når fyll fra en CSS-variabel leses på nytt, tas
+  skjulingen bort mens det leses, så et bytte av fyll eller til en farge
+  oppdages. En skjult fane tegner ingenting; når den vises igjen, tegnes
+  bildet for da med en gang. Ingen flate trenger å vite om animasjonen, og alt annet –
   miniatyrer, biblioteket, eksportene, tekst som redigeres – viser
   stillbildet. Et nytt lag tegnes før nettleseren viser det, så stillbildet
   aldri blinker fram.

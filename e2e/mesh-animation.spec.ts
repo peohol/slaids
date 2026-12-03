@@ -188,6 +188,43 @@ test.describe('animerte mesh-gradienter', () => {
     })
     expect(onTop).toBe(true)
     if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/animert-overskrift.png` })
+
+    const layer = heading.locator(`:scope > ${LAYER}`)
+    const drawn = () => heading.evaluate((node) => node.hasAttribute('data-mesh-drawn'))
+    // En annen endring i scenen: overskriften fortsetter å bevege seg.
+    await shown.evaluate((root) => {
+      const other = document.createElement('div')
+      root.querySelector('.slide')!.append(other)
+      other.style.color = 'red'
+    })
+    await expect(layer).toHaveCount(1)
+    expect(await drawn()).toBe(true)
+    await expectMoving(page, heading)
+
+    // Fargen den arver, byttes til en ensfarge: laget forsvinner, og fargen vises.
+    // (Den nærmeste som setter variabelen, er den overskriften arver fra.)
+    const inherit = (value: string | null) =>
+      heading.evaluate((node, next) => {
+        let holder = node.parentElement
+        while (holder && !holder.style.getPropertyValue('--slaids-heading-pill')) holder = holder.parentElement
+        const before = holder!.style.getPropertyValue('--slaids-heading-pill')
+        if (next !== null) holder!.style.setProperty('--slaids-heading-pill', next)
+        return before
+      }, value)
+    const original = await inherit('rgb(200, 30, 30)')
+    await expect(layer).toHaveCount(0)
+    expect(await heading.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgb(200, 30, 30)')
+    // Og tilbake: animert igjen.
+    await inherit(original)
+    await expect(layer).toHaveCount(1)
+    await expectMoving(page, heading)
+
+    // Med «redusert bevegelse» vises stillbildet, også i overskriften.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(layer).toHaveCount(0)
+    expect(await heading.evaluate((node) => getComputedStyle(node).backgroundImage)).toMatch(/^url\("blob:/)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(layer).toHaveCount(1)
     await page.keyboard.press('Escape')
   })
 

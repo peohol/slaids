@@ -11,7 +11,7 @@ import { createMesh } from '../../domain/mesh/model'
 import type * as softwareModule from '../../domain/mesh/software'
 import { renderSoftware } from '../../domain/mesh/software'
 import { canvasPixels } from '../components/mesh/meshCanvas'
-import { paintMeshFrame, surfaceRegion, type MeshGpu } from './rasterBackend'
+import { paintMeshFrame, paintMeshFrameOnGpu, surfaceRegion, type MeshGpu } from './rasterBackend'
 import type { WebGLMeshRenderer } from './webgl'
 
 vi.mock('../../domain/mesh/software', async (importOriginal) => {
@@ -145,5 +145,21 @@ describe('paintMeshFrame', () => {
     expect(imageWidth).toBe(region.width)
     // Det som tegnes, skaleres opp til hele lerretet.
     expect(target.context.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 852, 480)
+  })
+})
+
+describe('paintMeshFrameOnGpu', () => {
+  it('draws once and copies to every canvas that has a 2D context, and says which ones got the picture', () => {
+    const { gpu, shared } = fakeGpu()
+    const big = fakeCanvas(600, 300)
+    const small = fakeCanvas(60, 30)
+    const broken = { ...fakeCanvas(60, 30), getContext: () => null } as unknown as HTMLCanvasElement
+    const painted = paintMeshFrameOnGpu([big, broken, small], { width: 600, height: 300 }, frame, shared)
+    expect(painted).toEqual([big, small])
+    expect(gpu.render).toHaveBeenCalledTimes(1)
+    expect(big.context.drawImage).toHaveBeenCalledTimes(1)
+    expect(small.context.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 60, 30)
+    // Uten GPU: ingenting, og stillbildet står.
+    expect(paintMeshFrameOnGpu([big], { width: 600, height: 300 }, frame, noGpu)).toBeNull()
   })
 })
