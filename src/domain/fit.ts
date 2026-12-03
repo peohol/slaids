@@ -166,7 +166,8 @@ export function sameFitRelevantTheme(a: PresentationTheme, b: PresentationTheme)
     a.bodyFontFamily === b.bodyFontFamily &&
     a.spacing === b.spacing &&
     a.fontScale === b.fontScale &&
-    a.titledCardStyle === b.titledCardStyle
+    a.titledCardStyle === b.titledCardStyle &&
+    a.slideTitleStyle === b.slideTitleStyle
   )
 }
 

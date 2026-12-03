@@ -5,7 +5,7 @@
 import {
   SECTION_SUBTITLE_NODE_ID,
   computeMainRect,
-  computeTitleRect,
+  computeTitleLineRect,
   TITLE_NODE_ID,
 } from '../geometry'
 import { isDocEmpty } from '../richdoc'
@@ -28,7 +28,7 @@ import {
   guardFit,
   subtreeOverflow,
 } from './fitGuard'
-import { FIT_TOLERANCE, MAX_IMAGE_CONTEXT_CHARS, TITLED_CARD_STYLES } from '../constants'
+import { FIT_TOLERANCE, MAX_IMAGE_CONTEXT_CHARS, SLIDE_TITLE_STYLES, TITLED_CARD_STYLES } from '../constants'
 import { FONT_SCALE_RANGE, SPACING_RANGE } from '../metrics'
 import { syncImagePlaceholders } from './imagePlan'
 import type { StructuralOptions } from './types'
@@ -104,7 +104,7 @@ export function addSlide(
   // The UI only ever creates slides with an empty title, which is exactly why
   // this is checked here: a headless caller that supplies one must not get a
   // weaker rule than a caller that types the same text afterwards.
-  const titleRect = slide.title ? computeTitleRect(true, geometryFor(presentation, input.geometry)) : null
+  const titleRect = slide.title ? computeTitleLineRect(true, geometryFor(presentation, input.geometry)) : null
   if (slide.title && titleRect && input.fitsTitle) {
     const fit = input.fitsTitle(slide.title, titleRect, context)
     if (!fit.fits) {
@@ -576,6 +576,12 @@ export function setTheme(
     next.fontScale = theme.fontScale
   }
   if (theme.boxShadows !== undefined) next.boxShadows = theme.boxShadows
+  if (theme.slideTitleStyle !== undefined) {
+    if (!SLIDE_TITLE_STYLES.includes(theme.slideTitleStyle)) {
+      return err('INVALID_ARGUMENT', 'Ukjent utseende for slidetittelen.')
+    }
+    next.slideTitleStyle = theme.slideTitleStyle
+  }
   if (theme.titledCardStyle !== undefined) {
     if (!TITLED_CARD_STYLES.includes(theme.titledCardStyle)) {
       return err('INVALID_ARGUMENT', 'Ukjent utseende for kort med tittel.')
@@ -641,8 +647,9 @@ function inRange(value: number, range: { min: number; max: number }): boolean {
 /**
  * Name the dial that made a zone too small.
  *
- * Only the two scales can: a font changes how wide a glyph is, never where a
- * zone's edges are.
+ * Only the two scales and the slide title's look can: a font changes how wide
+ * a glyph is, never where a zone's edges are, while a title pill makes the
+ * title zone taller.
  */
 function minimumRefusalMessage(patch: Partial<PresentationTheme>): string {
   const spacing = patch.spacing !== undefined
@@ -652,6 +659,9 @@ function minimumRefusalMessage(patch: Partial<PresentationTheme>): string {
   }
   if (size && !spacing) {
     return 'Denne skriftstørrelsen gjør tittelsonen så høy at soner blir mindre enn minstemålet. Velg en mindre størrelse, eller del sliden i færre soner først.'
+  }
+  if (patch.slideTitleStyle !== undefined && !spacing) {
+    return 'En tittelpille gjør tittelsonen så høy at soner blir mindre enn minstemålet. Behold ren tekst, eller del sliden i færre soner først.'
   }
   return 'Denne endringen gjør at soner blir mindre enn minstemålet. Del sliden i færre soner først.'
 }
@@ -672,6 +682,9 @@ function refusalMessage(patch: Partial<PresentationTheme>): string {
   }
   if (patch.titledCardStyle !== undefined && !fonts && !spacing && !size) {
     return 'Dette utseendet på kort med tittel gjør at innhold ikke lenger får plass. Kort ned innholdet først, eller velg et annet utseende.'
+  }
+  if (patch.slideTitleStyle !== undefined && !fonts && !spacing && !size) {
+    return 'Dette utseendet på slidetittelen gjør at innhold ikke lenger får plass. Kort ned innholdet først, eller velg ren tekst.'
   }
   return 'Denne endringen gjør at innhold ikke lenger får plass. Kort ned innholdet først.'
 }

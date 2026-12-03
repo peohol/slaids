@@ -21,6 +21,7 @@
 import { isGradientFill, type Fill } from './fill'
 import { err, ok, type Result } from './result'
 import type {
+  PresentationTheme,
   TitledCardContent,
   TitledImageCardContent,
   UntitledCardContent,
@@ -71,6 +72,19 @@ export const NEUTRAL_CARD_SURFACE_EFFECTS: CardSurfaceEffects = Object.freeze({
   card: NEUTRAL_SURFACE_EFFECT,
   cardTitle: NEUTRAL_SURFACE_EFFECT,
 })
+
+/**
+ * Effekten på tittelpillene: pillene på inndelingssidene og slidetittelen når
+ * den er en pille (`SLIDE_TITLE_STYLES`). Det ene stedet temaet bestemmer den,
+ * så alle tittelpiller tegnes med samme flate.
+ *
+ * Foreløpig alltid nøytral – heldekkende fyll, skarp bakgrunn – slik
+ * inndelingspillene alltid har sett ut. Temaet har ennå ingen innstilling for
+ * den.
+ */
+export function titlePillEffect(_theme: Partial<PresentationTheme>): SurfaceEffect {
+  return NEUTRAL_SURFACE_EFFECT
+}
 
 export const SURFACE_OPACITY_RANGE = Object.freeze({ min: 0, max: 1 })
 

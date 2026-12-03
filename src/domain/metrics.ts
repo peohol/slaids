@@ -27,7 +27,9 @@ import {
   CARD_PADDING,
   CARD_RADIUS,
   CARD_SHADOW,
+  DEFAULT_SLIDE_TITLE_STYLE,
   DEFAULT_TITLED_CARD_STYLE,
+  SECTION_PILL_PADDING_X_EM,
   SECTION_SUBTITLE_FONT_SIZE,
   G,
   HEADING_FONT_SIZE,
@@ -38,7 +40,10 @@ import {
   REFERENCE_ENTRY_GAP,
   SUBFIELD_GAP,
   TITLE_FONT_SIZE,
+  TITLE_LINE_HEIGHT,
+  titlePillZoneHeightFor,
   titleZoneHeightFor,
+  type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
 import type { PresentationTheme } from './types'
@@ -80,10 +85,29 @@ export interface ThemeMetrics {
   titledCardStyle: TitledCardStyle
   cardBodyOffset: number
   cardTitleInset: number
+  /** Hvordan slidetittelen tegnes (`SLIDE_TITLE_STYLES`). */
+  slideTitleStyle: SlideTitleStyle
+  /**
+   * Tittelsonens høyde: én linjeboks for ren tekst, hele pillen for en
+   * tittelpille (`titlePillZoneHeightFor`).
+   */
   titleZoneHeight: number
+  /**
+   * Det en tittelpille tar av tittelsonen, eller `null` for ren tekst. Det
+   * geometrimotoren trenger for å si hvor mye plass teksten i pillen har
+   * (`titleLineRect` i `computeSlideGeometry`), og det samme tallet
+   * rendreren polstrer pillen med.
+   */
+  titlePill: TitlePillMetrics | null
   /** The caption over a picture: its type, and the air beside it. */
   captionFontSize: number
   captionSideGap: number
+}
+
+/** Polstringen til sidene i en tittelpille og linjen teksten står på, i px. */
+export interface TitlePillMetrics {
+  paddingX: number
+  lineHeight: number
 }
 
 /**
@@ -169,6 +193,9 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
   const bodyFontSize = scaled(BODY_FONT_SIZE, font)
   const cardHeaderHeight = scaled(CARD_HEADER_HEIGHT, font)
   const titledCardStyle = theme?.titledCardStyle ?? DEFAULT_TITLED_CARD_STYLE
+  const slideTitleStyle = theme?.slideTitleStyle ?? DEFAULT_SLIDE_TITLE_STYLE
+  const titleFontSize = scaled(TITLE_FONT_SIZE, font)
+  const pill = slideTitleStyle === 'pill'
   return {
     gap,
     cardPadding: Math.max(4, scaled(CARD_PADDING, spacing)),
@@ -181,15 +208,20 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
     quoteIndent: scaled(bodyFontSize, QUOTE_INDENT_EM),
     bodyFontSize,
     headingFontSize: scaled(HEADING_FONT_SIZE, font),
-    titleFontSize: scaled(TITLE_FONT_SIZE, font),
+    titleFontSize,
     sectionSubtitleFontSize: scaled(SECTION_SUBTITLE_FONT_SIZE, font),
     cardHeaderFontSize: scaled(CARD_HEADER_FONT_SIZE, font),
     cardHeaderHeight,
     titledCardStyle,
     cardBodyOffset: cardHeaderHeight + (titledCardStyle === 'floating' ? gap : 0),
     cardTitleInset: titledCardStyle === 'tab' ? CARD_RADIUS : 0,
+    slideTitleStyle,
     // The line the title is set on, and nothing more — see `TITLE_LINE_HEIGHT`.
-    titleZoneHeight: titleZoneHeightFor(scaled(TITLE_FONT_SIZE, font)),
+    // En tittelpille er linjen pluss pillens polstring over og under.
+    titleZoneHeight: pill ? titlePillZoneHeightFor(titleFontSize) : titleZoneHeightFor(titleFontSize),
+    titlePill: pill
+      ? { paddingX: titleFontSize * SECTION_PILL_PADDING_X_EM, lineHeight: titleFontSize * TITLE_LINE_HEIGHT }
+      : null,
     captionFontSize: scaled(CAPTION_FONT_SIZE, font),
     captionSideGap: Math.max(4, scaled(CAPTION_SIDE_GAP, spacing)),
   }
@@ -239,6 +271,7 @@ export function geometryForTheme(theme?: Partial<PresentationTheme>): {
   gap: number
   inset: number
   titleHeight: number
+  titlePill: TitlePillMetrics | null
   metrics: ThemeMetrics
 } {
   const metrics = themeMetrics(theme)
@@ -246,6 +279,7 @@ export function geometryForTheme(theme?: Partial<PresentationTheme>): {
     gap: metrics.gap,
     inset: metrics.gap,
     titleHeight: metrics.titleZoneHeight,
+    titlePill: metrics.titlePill,
     metrics,
   }
 }

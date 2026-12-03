@@ -7,6 +7,7 @@ import {
   CURRENT_INTERACTIVE_STYLE_CONTRACT,
   DEFAULT_BACKGROUND_COLOR,
   DEFAULT_PILL_COLOR,
+  DEFAULT_SLIDE_TITLE_STYLE,
   DEFAULT_TITLED_CARD_STYLE,
   type InteractiveStyleContract,
 } from './constants'
@@ -43,6 +44,7 @@ export function defaultTheme(): PresentationTheme {
     fontScale: DEFAULT_FONT_SCALE,
     boxShadows: true,
     titledCardStyle: DEFAULT_TITLED_CARD_STYLE,
+    slideTitleStyle: DEFAULT_SLIDE_TITLE_STYLE,
     cardEffects: { card: { ...NEUTRAL_SURFACE_EFFECT }, cardTitle: { ...NEUTRAL_SURFACE_EFFECT } },
   }
 }

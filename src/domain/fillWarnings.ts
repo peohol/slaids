@@ -114,7 +114,9 @@ export function fillWarnings(presentation: Presentation, slideId: string): FillW
   if (!slide || (slide.kind !== 'content' && slide.kind !== 'section')) return []
   const section = sectionGoverning(presentation, slideId)
   const contrasts: [FillWarning, FillContrast][] = [['background', fillContrast(section.backgroundColor)]]
-  if (slide.kind === 'section') contrasts.push(['accent', fillContrast(section.accentColor)])
+  // Aksenten bærer tekst på en inndelingsside, og på en slide med tittelpille.
+  const pillTitle = slide.kind === 'content' && slide.title !== null && presentation.theme.slideTitleStyle === 'pill'
+  if (slide.kind === 'section' || pillTitle) contrasts.push(['accent', fillContrast(section.accentColor)])
   if (slide.kind === 'content') {
     const theme = presentation.theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS
     for (const leaf of collectLeaves(slide.root)) {

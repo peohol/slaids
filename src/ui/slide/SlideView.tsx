@@ -17,13 +17,13 @@ import {
   DEFAULT_PILL_COLOR,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
 import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
-import { fillCss, fillTextColor, fillTextShadow, type Fill } from '../../domain/fill'
+import { fillCss, type Fill } from '../../domain/fill'
+import { isDocEmpty, titleAlign } from '../../domain/richdoc'
 import { pillTokenStyle } from './pillTokens'
 
 export { pillTokenStyle }
@@ -36,7 +36,7 @@ import {
 } from './SlideRenderContext'
 import { ThemeLogoImage } from './ThemeLogoImage'
 import { RichDocView } from './RichDocView'
-import { TitleFitLine } from './TitleFitLine'
+import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
 
@@ -99,7 +99,6 @@ export function SlideView({
   const options = { ...useSlideGeometryOptions(), ...geometryOptions }
   const geometry = computeSlideGeometry(slide, options)
   const leaves = collectLeaves(slide.root)
-  const titleColor = fillTextColor(colors.background)
 
   return (
     <PageColorsProvider colors={colors}>
@@ -117,19 +116,13 @@ export function SlideView({
         (renderTitle ? (
           renderTitle(geometry.titleRect)
         ) : (
-          <TitleFitLine
-            className="slide-title"
-            fontSize={themeMetrics(theme).titleFontSize}
-            style={{
-              ...absoluteStyle(geometry.titleRect),
-              color: titleColor,
-              fontFamily: theme.headingFontFamily,
-              lineHeight: TITLE_LINE_HEIGHT,
-              textShadow: fillTextShadow(colors.background),
-            }}
+          <SlideTitle
+            rect={geometry.titleRect}
+            align={slide.title ? titleAlign(slide.title) : 'center'}
+            hidePill={!slide.title || isDocEmpty(slide.title)}
           >
             {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />}
-          </TitleFitLine>
+          </SlideTitle>
         ))}
 
       {leaves.map((leaf) => {

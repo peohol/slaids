@@ -20,6 +20,7 @@ import {
   MIN_SPLIT_CHILDREN,
   MIN_ZONE_RATIO,
   TITLED_CARD_STYLES,
+  SLIDE_TITLE_STYLES,
   LOGO_MIN_HEIGHT,
   LOGO_SECTION_PLACEMENTS,
   LOGO_SECTION_VISIBILITIES,
@@ -43,7 +44,7 @@ import {
 } from './surfaceEffect'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 25
+export const CURRENT_SCHEMA_VERSION = 26
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -392,6 +393,7 @@ export const themeSchema = z.object({
   fontScale: z.number().finite().min(FONT_SCALE_RANGE.min).max(FONT_SCALE_RANGE.max),
   boxShadows: z.boolean(),
   titledCardStyle: z.enum(TITLED_CARD_STYLES),
+  slideTitleStyle: z.enum(SLIDE_TITLE_STYLES),
   cardEffects: cardEffectsSchema,
   logo: themeLogoSchema.optional(),
 })

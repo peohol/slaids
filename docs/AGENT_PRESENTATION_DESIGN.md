@@ -505,6 +505,13 @@ dekkevne over en urolig eller animert bakgrunn går ut over lesbarheten.
 høyere dekkevne eller en roligere bakgrunn; mer uskarphet løser det ikke. Bruk samme effekt i hele
 dekket eller en inndeling, og kontroller med en rendret forhåndsvisning.
 
+Slidetittelen kan tegnes som ren tekst (standard) eller som en tittelpille i
+aksentfargen til inndelingen som styrer sliden (`slideTitleStyle` i
+`set_theme`). Valget gjelder hele dekket og gir slidetitlene samme form som
+inndelingspillene. Pillen er like bred som teksten og står der tittelens
+justering sier. Den gjør tittelsonen litt høyere og gir teksten litt mindre
+bredde, så den passer best med korte titler og aksentfarger med god kontrast.
+
 ## 9. Kilder går gjennom referansesystemet
 
 Når en faktapåstand støttes av en ekstern kilde, registrer kilden i Slaids sitt innebygde referansesystem og la tekstblokken bruke en citation som peker på den. Slaids sine avledede referansesider genererer selve kildelisten – agenten skriver aldri et nummer eller en bibliografi for hånd.

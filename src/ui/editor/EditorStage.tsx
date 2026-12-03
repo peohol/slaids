@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FIT_TOLERANCE, SLIDE_WIDTH, TITLE_LINE_HEIGHT } from '../../domain/constants'
+import { FIT_TOLERANCE, SLIDE_WIDTH } from '../../domain/constants'
 import { themeMetrics } from '../../domain/metrics'
 import {
   TITLE_NODE_ID,
@@ -20,7 +20,7 @@ import {
 } from '../../domain/geometry'
 import { collectContent, findLeaf, replaceNode } from '../../domain/layout'
 import { normalizedSlide } from '../../domain/presentation'
-import { fillTextColor, fillTextShadow } from '../../domain/fill'
+import { titleAlign } from '../../domain/richdoc'
 import {
   rearrangeZones,
   setSlideTitle,
@@ -46,14 +46,13 @@ import type {
   ZoneContentKind,
 } from '../../domain/types'
 import { SlideProgressBar } from '../slide/SlideProgressBar'
-import { SlideView, absoluteStyle } from '../slide/SlideView'
+import { SlideView } from '../slide/SlideView'
 import {
-  useSectionColorsFor,
   useSlideGeometryOptions,
   useSlideRender,
 } from '../slide/SlideRenderContext'
 import { domFitCheckers } from '../../state/measure'
-import { TitleFitLine } from '../slide/TitleFitLine'
+import { SlideTitle } from '../slide/SlideTitle'
 import { ZoneContentView } from '../slide/ZoneContentView'
 import { RichDocView } from '../slide/RichDocView'
 import { EditableZoneContent } from './EditableZoneContent'
@@ -300,7 +299,6 @@ export function EditorStage({
   const reportScale = useZoneScales((state) => state.report)
   const titleEditorRef = useRef<Editor | null>(null)
   const { theme, numbering, authorYearLabels } = useSlideRender()
-  const colors = useSectionColorsFor(slide.id)
   // A ratio drag changes geometry, never the deck's citation numbers, so the
   // same context serves as both baseline and prospective state.
   const fitContext = useMemo(
@@ -720,8 +718,6 @@ export function EditorStage({
     }
   }, [cancelDrag, fitContext, preview, renderedScale, runStructural, slide.id])
 
-  const titleColor = fillTextColor(colors.background)
-
   return (
     <StageSurface
       badge={<ContrastBadge slideId={slide.id} />}
@@ -789,17 +785,10 @@ export function EditorStage({
             }
             renderTitle={(rect) => (
               /* En tittel for lang for linjen settes mindre og merkes, i begge moduser. */
-              <TitleFitLine
-                className="slide-title"
+              <SlideTitle
+                rect={rect}
+                align={slide.title ? titleAlign(slide.title) : 'center'}
                 data-testid="slide-title"
-                fontSize={tokens.titleFontSize}
-                style={{
-                  ...absoluteStyle(rect),
-                  color: titleColor,
-                  fontFamily: theme.headingFontFamily,
-                  lineHeight: TITLE_LINE_HEIGHT,
-                  textShadow: fillTextShadow(colors.background),
-                }}
                 data-fit-scroll=""
                 data-fit-axis="x"
                 marker={(box) => <ShrunkZoneMarker stageScale={scale || 1} width={box.width} height={box.height} />}
@@ -831,7 +820,7 @@ export function EditorStage({
                 ) : (
                   slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />
                 )}
-              </TitleFitLine>
+              </SlideTitle>
             )}
             renderLeaf={(leaf, rect) => (
               <ZoneDropZone

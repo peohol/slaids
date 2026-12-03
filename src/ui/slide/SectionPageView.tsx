@@ -22,23 +22,16 @@
  */
 
 import type { ReactNode } from 'react'
-import {
-  PROGRESS_BAR_HEIGHT,
-  SECTION_PILL_PADDING_X_EM,
-  SECTION_PILL_PADDING_Y_EM,
-  SLIDE_HEIGHT,
-  SLIDE_WIDTH,
-  TITLE_LINE_HEIGHT,
-} from '../../domain/constants'
-import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
+import { PROGRESS_BAR_HEIGHT, SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
+import { fillCss, type Fill } from '../../domain/fill'
 import { computeSectionGeometry } from '../../domain/geometry'
-import { cardShadow, sectionGeometryForTheme, themeMetrics } from '../../domain/metrics'
+import { sectionGeometryForTheme, themeMetrics } from '../../domain/metrics'
 import { sectionColorsOf } from '../../domain/pages'
 import { isDocEmpty } from '../../domain/richdoc'
 import type { PresentationTheme, SectionSlide } from '../../domain/types'
 import { PageColorsProvider, useSlideRender } from './SlideRenderContext'
 import { RichDocView } from './RichDocView'
-import { TitleFitLine } from './TitleFitLine'
+import { TitlePill } from './TitlePill'
 import type { TitleFitBox } from './titleFit'
 import { slideTokenStyle } from './SlideView'
 import { ThemeLogoImage } from './ThemeLogoImage'
@@ -117,8 +110,9 @@ export function SectionFrame({
         }}
       >
         {lines.map((line) => (
-          <TitleFitLine
+          <TitlePill
             key={line}
+            fill={accentColor}
             boxRef={(element) => pillRef?.(line, element)}
             className={`section-pill section-pill--${line}`}
             data-section-line={line}
@@ -127,21 +121,13 @@ export function SectionFrame({
             fontSize={fontSizes[line]}
             marker={marker}
             style={{
-              background: fillCss(accentColor),
-              color: fillTextColor(accentColor),
-              fontFamily: theme.headingFontFamily,
-              // I piksler, ikke em: en linje som settes mindre (`titleFit.ts`),
-              // skal ikke gjøre pillen lavere eller polstringen smalere.
-              lineHeight: `${fontSizes[line] * TITLE_LINE_HEIGHT}px`,
-              padding: `${fontSizes[line] * SECTION_PILL_PADDING_Y_EM}px ${fontSizes[line] * SECTION_PILL_PADDING_X_EM}px`,
-              boxShadow: cardShadow(theme),
               // Border-box, so this less the pill's own padding is exactly the
               // width `computeSectionGeometry` hands the fit checker.
               maxWidth: geometry.areaRect.width,
             }}
           >
             {renderLine(line)}
-          </TitleFitLine>
+          </TitlePill>
         ))}
         {logo && <ThemeLogoImage assetId={logo.assetId} rect={sectionLogoRect(logo, section, theme)} />}
         {children}

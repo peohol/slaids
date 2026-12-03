@@ -18,6 +18,7 @@ import type {
   LogoSectionPlacement,
   LogoSectionVisibility,
   LogoSlidePosition,
+  SlideTitleStyle,
   TitledCardStyle,
 } from './constants'
 
@@ -525,6 +526,11 @@ export interface PresentationTheme {
   boxShadows: boolean
   /** Hvordan et kort med tittel tegner tittelen. Se `TITLED_CARD_STYLES`. */
   titledCardStyle: TitledCardStyle
+  /**
+   * Hvordan slidetittelen på vanlige slides tegnes: som ren tekst eller i en
+   * tittelpille i inndelingens aksentfarge. Se `SLIDE_TITLE_STYLES`.
+   */
+  slideTitleStyle: SlideTitleStyle
   /**
    * Gjennomsiktighet og bakgrunnsuskarphet på kortene og korttitlene (§ 14.3).
    * Gjelder alle flater som ikke har valgt noe selv. Heldekkende og skarpt er

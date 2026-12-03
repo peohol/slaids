@@ -48,6 +48,7 @@ import {
   SELF_CHECK_STOP,
   SEMANTIC_DECOMPOSITION,
   SIMPLEST_TREE,
+  SLIDE_TITLE_STYLE_RULE,
   TEXT_RHYTHM_RULE,
   VISUAL_QA_RULE,
   ZONE_SELF_CHECK,
@@ -90,6 +91,7 @@ Design før geometri:
 - **Farge skal bære mening.** ${COLOR_SEMANTICS_RULE}
 - **En gradient er en farge, ikke pynt.** ${GRADIENT_RULE} ${MESH_GRADIENT_RULE}
 - **Gjennomsiktige og uskarpe kort er et virkemiddel, ikke en standard.** ${CARD_EFFECTS_RULE}
+- **Slidetitler kan stå i en tittelpille.** ${SLIDE_TITLE_STYLE_RULE}
 - **Bruk asymmetri når innholdet har hierarki.** Et hovedpoeng, en viktig figur eller en oppsummering kan få større flate enn støttende materiale. Nested splits er gode når én del faktisk har en egen intern struktur; ikke nest soner uten semantisk grunn.
 - **Soner er makrokomposisjon; subfelter er intern struktur.** Lag egne soner når deler skal ha selvstendig visuell rolle, ulik størrelse eller sammenlignes på tvers. Hold delene i samme kort/container når de til sammen er ett semantisk objekt. Verktøyet som setter innholdstype forklarer hvilken type hver rolle ber om.
 - **Planlegg visuelt innhold aktivt, og på dekknivå før du produserer visuelle filer.** ${IMAGE_USAGE_RULE} Når presentasjonen inneholder konkrete visuelle ankerpunkter – særlig navngitte personer, virkelige steder, bygninger, gjenstander eller historiske scener – skal du identifisere dem på tvers av hele dekket før du lager den første visuelle filen. Bestem deretter for hvert ankerpunkt om publikum først og fremst trenger å se selve objektet eller miljøet, eller forstå en relasjon/struktur. Selve objektet eller miljøet → planlegg rasterbilde. Relasjon eller struktur → planlegg SVG/diagram. Velg medietype ut fra hva publikum trenger å se, ikke ut fra hvilken filtype som er raskest å lage.

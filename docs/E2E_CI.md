@@ -4,7 +4,7 @@ Playwright-suiten (`e2e/`, `playwright.config.ts`) kjøres av GitHub Actions i t
 
 | Kjøring | Når | Hva | Tid (målt) |
 | --- | --- | --- | --- |
-| **PR-utvalget** | Hver pull request, og for hånd med `suite: pr` | Testene merket `@pr` (128 kjøringer i sju prosjekter) | ca. 2,5 min testtid, ca. 5 min med bygg og installasjon |
+| **PR-utvalget** | Hver pull request, og for hånd med `suite: pr` | Testene merket `@pr` (132 kjøringer i sju prosjekter) | ca. 2,5 min testtid, ca. 5 min med bygg og installasjon |
 | **Hele suiten** | Hver natt kl. 02:17 UTC mot `main`, og for hånd fra Actions-fanen (`suite: full`) | Alle tester i alle sju prosjekter, også de visuelle referansebildene (`SLAIDS_VISUAL=1`) | ca. 25 min testtid |
 | **Referansebilder** | Bare for hånd fra Actions-fanen (`suite: referansebilder`) | Tar de visuelle referansebildene på nytt og laster dem opp som artefaktet `referansebilder` | ca. 2 min |
 
@@ -56,6 +56,7 @@ Taggene i testfilene er sannhetskilden. `npx playwright test --list --grep @pr` 
 | `theme-logo.spec.ts` | En logo lastet opp i temaeditoren står på forsiden og på slidene, aldri over tittel eller soner, i miniatyrbildene og etter omlasting |
 | `theme-templates.spec.ts` | Et tema med logo og farger lagres som temamal og brukes på et annet dekk i ett steg som én angring tar tilbake |
 | `card-look.spec.ts` | Skygger slås av og på og huskes; tittel og innhold i et kort med tittel forminskes hver for seg og merkes hver for seg, likt i redigering og presentasjon; utseendet kan velges med tastaturet |
+| `slide-title-pill.spec.ts` | Tittelpille valgt i temaeditoren: pillen er like bred som teksten pluss polstringen, står midt på, til venstre og til høyre etter tittelens justering, innenfor en tittelsone som er høy nok til den, og står også i miniatyren |
 | `sharing.spec.ts` | «Del» står før «Vis» og er avslått lokalt; en delingsadresse går utenom innloggingen og viser ingen presentasjon |
 | `video.spec.ts` | Ny videoslide fra filmstripen med feil ved lenkefeltet, lokal forhåndsvisning og angre; i presentasjonen kontaktes YouTube først etter «Spill av», rammen sender ingen avsender og verten bare sin origin, spilleren rives ned ved sidebytte, automatisk start skjer bare etter seerens valg, og en video som ikke kan bygges inn, gir en norsk forklaring; en Vimeo-lenke går gjennom den samme dialogen og verten med delingsnøkkel, starttid og lyd av, og tillatelsen for én leverandør gjelder ikke den andre, heller ikke for en video merket for autoplay; den falske Vimeo-SDK-en går via oEmbed og en indre ramme, så vertens CSP og avsender prøves (falske API-er, ikke ekte YouTube eller Vimeo) |
 | `video-share-auth.spec.ts` | Et delt dekk med video spilles av, og delingstokenet når verken avspillingsverten eller YouTube; den offentlige visningen har ingen avslutt-knapp; en unotert Vimeo-video i et delt dekk beholder delingsnøkkelen, kontakter ingen før seerens valg og sender aldri delingstokenet |

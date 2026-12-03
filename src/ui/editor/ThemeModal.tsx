@@ -1,6 +1,7 @@
 /**
  * Temaeditoren: temamaler, logo, fonter, luft, skriftstørrelse, skygger,
- * kortutseende og kortenes gjennomsiktighet for hele presentasjonen, og
+ * kortutseende, slidetittelens utseende og kortenes gjennomsiktighet for hele
+ * presentasjonen, og
  * forsidens to farger.
  *
  * Fargene er forsidens, ikke globale: de er de samme to forsidens
@@ -12,7 +13,12 @@
 import { useEffect, useState } from 'react'
 import { setSectionAccentColor, setSectionBackgroundColor, setTheme } from '../../domain/commands'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
-import { TITLED_CARD_STYLES, type TitledCardStyle } from '../../domain/constants'
+import {
+  SLIDE_TITLE_STYLES,
+  TITLED_CARD_STYLES,
+  type SlideTitleStyle,
+  type TitledCardStyle,
+} from '../../domain/constants'
 import { FONT_OPTIONS, findFontByStack } from '../../domain/fonts'
 import { FONT_SCALE_PRESETS, SPACING_PRESETS, type ThemeScalePreset } from '../../domain/metrics'
 import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
@@ -93,6 +99,49 @@ function TitledCardLookPreview({
         />
         <span className="card-look__body" />
       </span>
+    </span>
+  )
+}
+
+/** Det en skjermleser hører for hvert utseende på slidetittelen. */
+const SLIDE_TITLE_LOOK_LABELS: Record<SlideTitleStyle, string> = {
+  text: 'Slidetittel som ren tekst',
+  pill: 'Slidetittel i en tittelpille',
+}
+
+/**
+ * En liten, stilisert slide med tittel i ett av utseendene, i dekkets egne
+ * første farger: en tittelstrek rett på bakgrunnen, eller i en pille i
+ * aksentfargen. Den ekte tittelen tegnes av `SlideTitle`.
+ */
+function SlideTitleLookPreview({
+  look,
+  theme,
+  background,
+  accent,
+}: {
+  look: SlideTitleStyle
+  theme: PresentationTheme
+  background: Fill
+  accent: Fill
+}) {
+  return (
+    <span
+      className="title-look"
+      data-look={look}
+      data-shadows={theme.boxShadows ? 'on' : 'off'}
+      style={{ background: fillCss(background) }}
+      aria-hidden="true"
+    >
+      <span
+        className="title-look__title"
+        style={
+          look === 'pill'
+            ? { background: fillCss(accent), color: fillTextColor(accent) }
+            : { color: fillTextColor(background) }
+        }
+      />
+      <span className="title-look__body" />
     </span>
   )
 }
@@ -419,6 +468,48 @@ export function ThemeModal({
         </div>
         <p className="hint">
           Gjelder alle kort med tittel. Tekst som ikke lenger får plass, vises forminsket.
+        </p>
+      </div>
+
+      <div className="field">
+        <label id="theme-slide-title-label">Slidetittel</label>
+        {/* Utformet som valget av kort med tittel: radioknapper med bildet som etikett. */}
+        <div
+          className="inspector__actions"
+          role="radiogroup"
+          aria-labelledby="theme-slide-title-label"
+        >
+          {SLIDE_TITLE_STYLES.map((look) => {
+            const chosen = theme.slideTitleStyle === look
+            return (
+              <label
+                key={look}
+                title={SLIDE_TITLE_LOOK_LABELS[look]}
+                className={chosen ? 'btn card-look-choice btn--active' : 'btn card-look-choice'}
+                data-testid={`theme-slide-title-${look}`}
+              >
+                <input
+                  type="radio"
+                  name="theme-slide-title"
+                  className="card-look-choice__input"
+                  value={look}
+                  checked={chosen}
+                  aria-label={SLIDE_TITLE_LOOK_LABELS[look]}
+                  onChange={() => applyTheme('theme-slide-title', { slideTitleStyle: look })}
+                />
+                <SlideTitleLookPreview
+                  look={look}
+                  theme={theme}
+                  background={previewBackground}
+                  accent={previewAccent}
+                />
+              </label>
+            )
+          })}
+        </div>
+        <p className="hint">
+          Gjelder titlene på alle vanlige slides. En tittelpille har aksentfargen og står der tittelen er
+          justert; tekst som ikke lenger får plass, vises forminsket.
         </p>
       </div>
 
