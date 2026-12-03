@@ -9997,8 +9997,13 @@ akkurat nå**, fremfor å vise flest mulig handlinger samtidig. Det betyr:
   tar høyst en fast andel av den synlige høyden (mindre i et lavt vindu), så
   innstillingene og dialogens knapper alltid kan nås med rulling, tastatur og
   berøring. Alle slike dialoger bruker den felles løsningen i `Modal`
-  (`DialogPreview`), ikke egne varianter. Unntak: videodialogens
-  forhåndsvisning, som trenger leverandørens minste spillerflate.
+  (`DialogPreview`), ikke egne varianter. Feltet ruller aldri selv. Mesh-
+  editorens arbeidsflate står i feltet når dens korteste side der får minst
+  100 px (punktene må kunne treffes med en finger); ellers – en høy flate, et
+  lavt felt på en telefon på siden – står fyllet slik det blir, helt og
+  nedskalert, i feltet, og arbeidsflaten står i det som rulles. Unntak:
+  videodialogens forhåndsvisning, som trenger leverandørens minste
+  spillerflate.
 
 Implementeringen skal starte med målbare arbeidsflyter og en visuell baseline,
 deretter et avgrenset designsystem og trinnvis forenkling av desktopeditor,

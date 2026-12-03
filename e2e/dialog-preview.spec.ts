@@ -133,8 +133,15 @@ for (const size of SIZES) {
 
       // En liten andel av høyden, i slidens proporsjoner.
       expect(pinned.height).toBeLessThanOrEqual(size.viewport.height / 3 + 1)
-      const drawing = (await preview.locator('.theme-preview__drawing').boundingBox())!
-      expect(drawing.width / drawing.height).toBeCloseTo(16 / 9, 1)
+      // Sliden i bildet har slidens proporsjoner, og hele komposisjonen står i feltet.
+      const drawn = (await preview.locator('.theme-preview__drawing .slide').first().boundingBox())!
+      expect(drawn.width / drawn.height).toBeCloseTo(16 / 9, 1)
+      const [whole, field] = await Promise.all([
+        preview.locator('.theme-preview__drawing').boundingBox(),
+        page.locator('.dialog__preview').boundingBox(),
+      ])
+      expect(whole!.y + whole!.height, 'hele komposisjonen står i feltet').toBeLessThanOrEqual(field!.y + field!.height + 0.5)
+      expect(whole!.x + whole!.width).toBeLessThanOrEqual(field!.x + field!.width + 0.5)
 
       // En innstilling langt nede endrer bildet, og bildet står der det sto.
       const before = await preview.innerHTML()
@@ -187,11 +194,14 @@ for (const size of SIZES) {
       await pickerChoice(page, 'fill-mesh-new')
       await expect(dialog.getByTestId('mesh-editor')).toBeVisible()
       const surface = dialog.getByTestId('mesh-surface')
-      await expectPinned(surface, 'mesh før rulling')
+      // Det som står fast: arbeidsflaten, eller fyllet slik det blir når flaten ikke får plass der (§ 44.6).
+      const fixed = dialog.locator('.dialog__preview')
+      const meshShown = fixed.locator('[data-testid="mesh-surface"], [data-testid="mesh-result"] .mesh-result__object').first()
+      await expectPinned(meshShown, 'mesh før rulling')
       expect(await scrollSettingsToEnd(dialog), 'mesh-innstillingene har noe å rulle').toBeGreaterThan(0)
-      await expectPinned(surface, 'mesh etter rulling')
+      await expectPinned(meshShown, 'mesh etter rulling')
       // Flaten og visningsknappene under den får plass i feltet uten å rulles.
-      const area = await dialog.locator('.dialog__preview').evaluate((element) => ({
+      const area = await fixed.evaluate((element) => ({
         content: element.scrollHeight,
         shown: element.clientHeight,
       }))
@@ -200,12 +210,35 @@ for (const size of SIZES) {
       const count = await nodes.count()
       await dialog.getByTestId('mesh-rows-more').click()
       await expect(nodes).toHaveCount(count + 3)
-      await expectPinned(surface, 'mesh etter en endring')
+      await expectPinned(meshShown, 'mesh etter en endring')
       await dialog.getByTestId('mesh-animate').click()
       await expect(dialog.getByTestId('mesh-animated-note')).toBeVisible()
       await scrollSettingsToEnd(dialog)
-      await expectPinned(surface, 'animert mesh etter rulling')
-      await expectFooterReachable(page, done, surface)
+      await expectPinned(meshShown, 'animert mesh etter rulling')
+      // Høye og ytterliggående proporsjoner: feltet ruller aldri selv, noe står fast i det,
+      // og punktene kan fortsatt dras – i det faste feltet eller i det som rulles.
+      for (const ratio of ['0,33', '0,01', '100']) {
+        await dialog.getByTestId('gradient-aspect').selectOption('custom')
+        await dialog.getByTestId('gradient-aspect-ratio').fill(ratio)
+        await dialog.getByTestId('gradient-aspect-ratio').press('Enter')
+        await expect(dialog.getByTestId('mesh-stretch-note')).toBeVisible()
+        await scrollSettingsToEnd(dialog)
+        const area = await fixed.evaluate((element) => ({ content: element.scrollHeight, shown: element.clientHeight }))
+        expect(area.content, `ingenting å rulle i det faste feltet ved ${ratio}`).toBeLessThanOrEqual(area.shown + 1)
+        await expectPinned(meshShown, `fast bilde ved ${ratio}`)
+        const box = (await surface.boundingBox())!
+        expect(Math.min(box.width, box.height), `arbeidsflaten ved ${ratio}`).toBeGreaterThanOrEqual(60)
+        const point = surface.locator('[data-mesh-node="4"]')
+        await point.scrollIntoViewIfNeeded()
+        const before = await point.getAttribute('data-x')
+        const start = (await point.boundingBox())!
+        await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+        await page.mouse.down()
+        await page.mouse.move(start.x + start.width / 2 + 12, start.y + start.height / 2, { steps: 4 })
+        await page.mouse.up()
+        await expect(point).not.toHaveAttribute('data-x', before!)
+      }
+      await expectFooterReachable(page, done, meshShown)
       await done.click()
       await expect(dialog).toBeHidden()
     })

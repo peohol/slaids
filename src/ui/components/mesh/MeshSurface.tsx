@@ -26,15 +26,7 @@ import { MESH_NUDGE, moveMeshNode, nudgeMeshNode, setMeshHandleEnd } from '../..
 import { GRIP_MARGIN } from '../../mesh/handleGrip'
 import { MeshOverlay, type MeshOverlayView } from '../../mesh/MeshOverlay'
 import { arrowStep, type BeginDrag } from '../gradient/useGradientDrag'
-import { useDialogPreviewHeight } from '../Modal'
 import { useAvailableWidth, usePaintedFrame } from './meshCanvas'
-
-/**
- * Smalere enn dette blir en høy flate ikke, heller ikke i dialogens faste
- * felt, så punktene i et tett rutenett fortsatt kan treffes. En bred flate
- * har skjermens bredde å gå på og holder seg alltid innenfor feltet.
- */
-const MIN_SIDE = 100
 
 export interface MeshSurfaceProps {
   /** Det som vises: utkastet under et drag, ellers fyllet. */
@@ -45,10 +37,8 @@ export interface MeshSurfaceProps {
   value: MeshFill
   /** Bredde/høyde for flaten slik den vises. */
   aspect: number
-  /** Høyeste høyde flaten får, i CSS-piksler; i en dialog også innenfor det faste feltet. */
+  /** Høyeste høyde flaten får, i CSS-piksler, uten gripekanten rundt. */
   maxHeight: number
-  /** Høyden det som står ved siden av flaten i dialogens faste felt, tar (visningsknappene). */
-  besideSurface?: number
   /** Utsnittet av flaten som synes på objektet, i brøker av flaten (`visibleSurfaceRegion`). */
   visible: { x: number; y: number; width: number; height: number }
   view: MeshOverlayView
@@ -65,7 +55,6 @@ export function MeshSurface({
   value,
   aspect,
   maxHeight,
-  besideSurface = 0,
   visible,
   view,
   selected,
@@ -77,16 +66,7 @@ export function MeshSurface({
   const areaRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const available = useAvailableWidth(areaRef, GRIP_MARGIN)
-  // I en dialog: ikke høyere enn dialogens faste felt gir plass til (§ 44.6),
-  // med gripekanten og knappene under. Unntaket er en svært smal flate på en
-  // liten skjerm: den får likevel bredden punktene trenger for å kunne treffes
-  // med en finger, og feltet kan da rulles.
-  const room = useDialogPreviewHeight()
-  const tallest =
-    room === undefined
-      ? maxHeight
-      : Math.min(maxHeight, Math.max(aspect < 1 ? MIN_SIDE / aspect : 0, room - 2 * GRIP_MARGIN - besideSurface))
-  const width = Math.max(0, Math.floor(Math.min(available, tallest * aspect)))
+  const width = Math.max(0, Math.floor(Math.min(available, maxHeight * aspect)))
   const height = Math.max(0, Math.floor(width / aspect))
   usePaintedFrame(canvasRef, frame, width, height)
 
