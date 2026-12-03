@@ -9,8 +9,11 @@
 import {
   DEFAULT_BACKGROUND_COLOR,
   DEFAULT_PILL_COLOR,
+  DEFAULT_SLIDE_TITLE_STYLE,
   DEFAULT_TITLED_CARD_STYLE,
+  SLIDE_TITLE_STYLES,
   TITLED_CARD_STYLES,
+  type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
 import { WHITE, normalizeHex } from './color'
@@ -782,6 +785,31 @@ const migrate25to26: MigrationFn = (data) => {
 }
 
 /**
+ * v26 → v27: slidetitler i pilleformat (§ 8, § 15).
+ *
+ * Temaet får valget mellom ren tekst og tittelpille for slidetittelen. Alle
+ * dekk fra før hadde ren tekst, så det er det som fylles inn. En eldre Slaids
+ * avviser et dekk lagret med valget på versjonsnummeret, i stedet for å lese
+ * det og stille miste det ved neste lagring.
+ *
+ * Selvstendig – den leser bare temaet og `slideTitleStyleOf` – så den kan
+ * flyttes til et annet versjonsnummer uten å røre noe annet.
+ */
+const migrateToSlideTitleStyle: MigrationFn = (data) => {
+  const theme = (data.theme ?? {}) as Raw
+  return { ...data, schemaVersion: 27, theme: { ...theme, slideTitleStyle: slideTitleStyleOf(theme) } }
+}
+
+/**
+ * Slidetittelens utseende slik et lagret tema har det, eller ren tekst der det
+ * mangler eller er ukjent – slik alle dekk før valget så ut. Delt av
+ * migreringen og `repairPresentation`.
+ */
+function slideTitleStyleOf(theme: Raw): SlideTitleStyle {
+  return SLIDE_TITLE_STYLES.find((known) => known === theme.slideTitleStyle) ?? DEFAULT_SLIDE_TITLE_STYLE
+}
+
+/**
  * Temaets kortflateeffekter slik de er lagret, med nøytral verdi for hver
  * flate og egenskap som mangler eller er ugyldig – slik alle dekk før
  * innstillingene så ut. Delt av migreringene og `repairPresentation`, som for
@@ -836,6 +864,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   23: migrate23to24,
   24: migrate24to25,
   25: migrate25to26,
+  26: migrateToSlideTitleStyle,
 }
 
 /**
@@ -864,6 +893,7 @@ export function repairPresentation(data: Raw): Raw {
     spacing: clampScale(theme.spacing, SPACING_RANGE, DEFAULT_SPACING),
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
+    slideTitleStyle: slideTitleStyleOf(theme),
     cardEffects: cardEffectsOf(theme),
   }
 

@@ -39,9 +39,38 @@
  */
 .slide-title,
 .card-header,
-.section-pill {
+.title-pill {
   overflow-x: clip;
   overflow-y: visible;
+}
+
+/*
+ * En tittelpille (`TitlePill`): pillene på en inndelingsside og slidetittelen
+ * når temaet tegner den som pille. Polstringen, fyllet og skyggen står i
+ * komponenten; formen her.
+ */
+.title-pill {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/*
+ * Tittelsonen rundt en slidetittel i pilleformat (`SlideTitle`). Pillen står
+ * midt i høyden, og til venstre, midt på eller til høyre etter tittelens
+ * justering (en innebygd `justify-content`). Den er like bred som teksten og
+ * aldri bredere enn sonen; en for lang linje settes mindre i den.
+ */
+.slide-title-zone {
+  display: flex;
+  align-items: center;
+}
+
+.slide-title--pill {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /*
@@ -1070,19 +1099,14 @@
 }
 
 /*
- * The pill is a flex row for the same reason `.slide-title` is: its child keeps
+ * The pill is a flex row (`.title-pill`) for the same reason `.slide-title` is: its child keeps
  * its min-content width, so a line too long for the pill makes the pill's own
  * `scrollWidth` exceed its `clientWidth`, and `max-width` is set from the
  * geometry engine so the box that clips and the box the fit gate measures are
  * one box.
  */
 .section-pill {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  border-radius: 999px;
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .section-pill :is(p, .rd-p) {

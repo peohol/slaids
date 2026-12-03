@@ -36,6 +36,7 @@ import {
   GRADIENT_RULE,
   MESH_GRADIENT_RULE,
   CARD_EFFECTS_RULE,
+  SLIDE_TITLE_STYLE_RULE,
   CONTENT_KIND_RULE,
   DECK_SELF_CHECK,
   DESIGN_DOCS_PATH,
@@ -95,6 +96,7 @@ const NORMATIVE = [
   GRADIENT_RULE,
   MESH_GRADIENT_RULE,
   CARD_EFFECTS_RULE,
+  SLIDE_TITLE_STYLE_RULE,
   REPEATED_FALLBACK_RULE,
   CONTENT_KIND_RULE,
   NEGATIVE_SPACE_RULE,
@@ -193,6 +195,14 @@ describe('det agenten vet før første kall', () => {
     expect(CARD_EFFECTS_RULE).toMatch(/ensfarget bakgrunn/)
     expect(CARD_EFFECTS_RULE).toMatch(/lesbarheten/)
     expect(CARD_EFFECTS_RULE).toMatch(/`contrast`/)
+  })
+
+  it('forklarer tittelpillen som et temavalg for hele dekket, med navnet set_theme tar', () => {
+    expect(MCP_INSTRUCTIONS).toContain(SLIDE_TITLE_STYLE_RULE)
+    expect(SLIDE_TITLE_STYLE_RULE).toMatch(/slideTitleStyle/)
+    expect(SLIDE_TITLE_STYLE_RULE).toMatch(/set_theme/)
+    expect(SLIDE_TITLE_STYLE_RULE).toMatch(/hele dekket|alle vanlige slides/)
+    expect(SLIDE_TITLE_STYLE_RULE).toMatch(/kontrast/)
   })
 
   it('stiller bildespørsmålet per slide, og navngir bildene som er verdt å lete etter', () => {

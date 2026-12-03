@@ -88,10 +88,12 @@ import {
   LOGO_SLIDE_POSITIONS,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
+  SLIDE_TITLE_STYLES,
   TITLED_CARD_STYLES,
   type LogoSectionPlacement,
   type LogoSectionVisibility,
   type LogoSlidePosition,
+  type SlideTitleStyle,
   type TitledCardStyle,
 } from '../../domain/constants'
 import type { LogoReservation } from '../../domain/geometry'
@@ -152,6 +154,8 @@ export interface ThemeView {
   boxShadows: boolean
   /** Hvordan et kort med tittel tegner tittelen. */
   titledCardStyle: TitledCardStyle
+  /** Hvordan slidetittelen på vanlige slides tegnes: ren tekst eller tittelpille. */
+  slideTitleStyle: SlideTitleStyle
   /**
    * Bakgrunnseffektene – opasitet (opacity 0–1), bakgrunnsuskarphet (blur i
    * px) og bakgrunnslysstyrke (brightness 0–3, 1 nøytral) – på kortene
@@ -236,6 +240,7 @@ export function themeView(deck: LogoDeck): ThemeView {
     fontScale: theme.fontScale,
     boxShadows: theme.boxShadows,
     titledCardStyle: theme.titledCardStyle,
+    slideTitleStyle: theme.slideTitleStyle,
     cardEffects: {
       card: { ...theme.cardEffects.card },
       cardTitle: { ...theme.cardEffects.cardTitle },
@@ -303,7 +308,7 @@ export const themeSurfaceEffectSchema = z.strictObject({
 export const setThemeOperation = defineOperation({
   name: 'set_theme',
   summary:
-    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel og kortenes bakgrunnseffekter (opasitet, bakgrunnsuskarphet og bakgrunnslysstyrke). Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes bakgrunnseffekter kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
+    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel, utseendet på slidetittelen og kortenes bakgrunnseffekter (opasitet, bakgrunnsuskarphet og bakgrunnslysstyrke). Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes bakgrunnseffekter kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -343,6 +348,12 @@ export const setThemeOperation = defineOperation({
       .describe(
         'Hvordan kort med tittel tegnes: joined = tittel og innhold i ett kort med tittelfeltet over hele bredden; tab = innholdet er et eget kort og tittelen en farget fane bak det, like bred som tittelteksten og høyst kortbredden minus én hjørneradius; floating = tittelen er et eget kort, like bredt som teksten og høyst like bredt som innholdet, ett gap over innholdskortet. tab gir tittelen litt mindre bredde, floating gir innholdet ett gap mindre høyde, så en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
       ),
+    slideTitleStyle: z
+      .enum(SLIDE_TITLE_STYLES)
+      .optional()
+      .describe(
+        'Hvordan slidetittelen på vanlige slides tegnes: text = ren tekst rett på bakgrunnen (standard); pill = teksten i en tittelpille i aksentfargen til inndelingen som styrer sliden, formet som pillene på inndelingssidene, like bred som teksten og plassert etter tittelens justering. Tekstfargen følger kontrasten mot aksenten. pill gjør tittelsonen høyere og gir tittelteksten litt mindre bredde, så hovedsonen får mindre høyde; en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
+      ),
     cardEffects: z
       .strictObject({
         card: themeSurfaceEffectSchema.optional().describe(CARD_SURFACE_HINT),
@@ -378,6 +389,7 @@ function patchFrom(
     fontScale?: number
     boxShadows?: boolean
     titledCardStyle?: TitledCardStyle
+    slideTitleStyle?: SlideTitleStyle
     cardEffects?: SurfaceEffectOverrides
   },
   current: PresentationTheme,
@@ -392,6 +404,7 @@ function patchFrom(
     ...(input.fontScale === undefined ? {} : { fontScale: input.fontScale }),
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
+    ...(input.slideTitleStyle === undefined ? {} : { slideTitleStyle: input.slideTitleStyle }),
   }
 }
 

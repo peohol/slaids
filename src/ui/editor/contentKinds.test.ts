@@ -152,6 +152,7 @@ describe('contentKindOptions', () => {
       fontScale: 1.3,
       boxShadows: true,
       titledCardStyle: 'joined',
+      slideTitleStyle: 'text',
       cardEffects: NEUTRAL_CARD_SURFACE_EFFECTS,
     })
     const large = contentKindOptions(tall, {
@@ -161,6 +162,7 @@ describe('contentKindOptions', () => {
       fontScale: 2,
       boxShadows: true,
       titledCardStyle: 'joined',
+      slideTitleStyle: 'text',
       cardEffects: NEUTRAL_CARD_SURFACE_EFFECTS,
     })
     const titled = (options: ReturnType<typeof contentKindOptions>): boolean =>

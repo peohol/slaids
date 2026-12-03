@@ -324,6 +324,8 @@ function zoneRect(
     ...geometryForDeck(presentation),
     ...context.geometry,
   })
+  // En tittel måles mot linjen sin – i en tittelpille innenfor polstringen.
+  if (nodeId === TITLE_NODE_ID) return geometry.titleLineRect
   return geometry.rects.get(nodeId) ?? null
 }
 

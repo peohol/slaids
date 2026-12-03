@@ -20,13 +20,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { FONT_OPTIONS, GUARANTEED_FONT_IDS, findFontById, isGuaranteedFont } from '../domain/fonts'
 import { MIN_TEXT_WIDTH } from '../domain/constants'
-import { computeMainRect, computeSlideGeometry } from '../domain/geometry'
+import { computeMainRect, computeSlideGeometry, computeTitleRect } from '../domain/geometry'
 import {
   DEFAULT_FONT_SCALE,
   DEFAULT_SPACING,
   FONT_SCALE_RANGE,
   SPACING_RANGE,
   geometryForTheme,
+  themeMetrics,
 } from '../domain/metrics'
 import { SlaidsDatabase } from '../persistence/db'
 import { DexieSlaidsRepository } from '../persistence/dexieRepository'
@@ -152,6 +153,7 @@ describe('å lese temaet', () => {
       fontScale: DEFAULT_FONT_SCALE,
       boxShadows: true,
       titledCardStyle: 'joined',
+      slideTitleStyle: 'text',
       cardEffects: { card: { opacity: 1, blur: 0, brightness: 1 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } },
       logo: null,
     })
@@ -231,6 +233,7 @@ describe('set_theme', () => {
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
+      slideTitleStyle: 'pill',
       cardEffects: { card: { opacity: 0.6, blur: 12, brightness: 1.5 }, cardTitle: { blur: 8 } },
     })
     // Det som ble utelatt (korttittelens dekkevne), beholder verdien det hadde.
@@ -242,6 +245,7 @@ describe('set_theme', () => {
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
+      slideTitleStyle: 'pill',
       cardEffects,
     })
 
@@ -253,6 +257,7 @@ describe('set_theme', () => {
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
+      slideTitleStyle: 'pill',
       cardEffects,
     })
     // And the answer is a reading an agent can write against straight away.
@@ -276,6 +281,26 @@ describe('set_theme', () => {
     })
     expect(after.theme.spacing).toBe(2.4)
     expect(after.theme.bodyFont.fontId).toBe('atkinson')
+
+    // Slidetittelens utseende likeså: satt én gang, beholdt av et kall uten det.
+    await ok(context, 'set_theme', { presentationId: deck.presentationId, slideTitleStyle: 'pill' })
+    const kept = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadows: false,
+    })
+    expect(kept.theme.slideTitleStyle).toBe('pill')
+    expect((await stored(context, deck.presentationId)).theme.slideTitleStyle).toBe('pill')
+  })
+
+  it('avviser et ukjent utseende på slidetittelen uten å skrive', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const refused = await fails(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      slideTitleStyle: 'boks',
+    })
+    expect(refused.code).toBe('INVALID_INPUT')
+    expect((await stored(context, deck.presentationId)).theme.slideTitleStyle).toBe('text')
   })
 
   it('normaliserer fargen slik domenet gjør, og avviser en som ikke er en farge', async () => {
@@ -752,6 +777,58 @@ describe('fonten en hodeløs måling dømmer etter', () => {
     })
     expect(refused.code).toBe('CONTENT_DOES_NOT_FIT')
     expect(refused.details).toMatchObject({ subject: 'slide-title', slideId })
+  })
+
+  it('måler en tittel i en tittelpille mot linjen innenfor pillens polstring', async () => {
+    const context = freshContext()
+    const created = await ok<PresentationView>(context, 'create_presentation', {
+      title: 'Tittelpille',
+    })
+    const slideId = created.slides[1].slideId
+    // Den lengste tittelen ren tekst tar imot: i en pille har den polstringen
+    // mindre bredde, så den får ikke lenger plass.
+    let length = 10
+    for (;;) {
+      const attempt = await call(context, 'set_slide_title', {
+        presentationId: created.presentationId,
+        slideId,
+        spans: [{ text: 'A'.repeat(length) }],
+      })
+      if (!attempt.ok) break
+      length += 1
+      if (length > 400) throw new Error('Tittelsonen tok imot alt.')
+    }
+    await ok(context, 'set_slide_title', {
+      presentationId: created.presentationId,
+      slideId,
+      spans: [{ text: 'A'.repeat(length - 1) }],
+    })
+
+    const refused = await fails(context, 'set_theme', {
+      presentationId: created.presentationId,
+      slideTitleStyle: 'pill',
+    })
+    expect(refused.code).toBe('CONTENT_DOES_NOT_FIT')
+    expect(refused.details).toMatchObject({ subject: 'slide-title', slideId })
+    // Plassen som rapporteres, er linjen i pillen: tittelsonen minus polstringen.
+    const document = await stored(context, created.presentationId)
+    const pill = { ...document.theme, slideTitleStyle: 'pill' as const }
+    const tokens = themeMetrics(pill)
+    const zone = computeTitleRect(true, geometryForTheme(pill))!
+    expect(refused.details?.rect).toMatchObject({ width: zone.width - tokens.titlePill!.paddingX * 2 })
+    expect(document.theme.slideTitleStyle).toBe('text')
+
+    // En kortere tittel får plass i pillen, og da tas valget i bruk.
+    await ok(context, 'set_slide_title', {
+      presentationId: created.presentationId,
+      slideId,
+      spans: [{ text: 'Kort tittel' }],
+    })
+    const chosen = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: created.presentationId,
+      slideTitleStyle: 'pill',
+    })
+    expect(chosen.theme.slideTitleStyle).toBe('pill')
   })
 })
 

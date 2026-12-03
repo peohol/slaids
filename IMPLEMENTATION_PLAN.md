@@ -1141,7 +1141,8 @@ Tittelsone skal derfor være deterministisk:
 - én linje;
 - fast fontstørrelse;
 - fast line-height;
-- høyde = nøyaktig én linjeboks av sin egen type (`titleZoneHeightFor`);
+- høyde = nøyaktig én linjeboks av sin egen type (`titleZoneHeightFor`), eller
+  hele tittelpillen når temaet tegner slidetittelen som pille (se under);
 - ingen manuelle linjeskift;
 - ingen individuell fontformatering;
 - tekst som ikke får plass skal ikke kunne committes;
@@ -1151,7 +1152,9 @@ Høyden er bevisst *ikke* et eget tall. En sone høyere enn linjen ville lagt sl
 over og under teksten som ingen har valgt: sliden ville lest som om den hadde én
 avstand over tittelen og en annen overalt ellers. Å utlede den fra typografien
 gjør dessuten «større tekst havner aldri i en boks bygget for mindre» sant ved
-konstruksjon, i stedet for ved at to konstanter holdes i takt.
+konstruksjon, i stedet for ved at to konstanter holdes i takt. Med en
+tittelpille er sonen på samme måte nøyaktig pillen, utledet av den samme
+typografien og pillens polstring.
 
 Hvor langt glyfene rekker over og under linjen, er en egenskap ved skriftsnittet
 snarere enn en avstandsbeslutning. I flere av katalogens fonter rekker en
@@ -1160,6 +1163,30 @@ fonter. Derfor klipper en tittellinje (slidetittelen, overskriften i et kort med
 tittel og linjene på en inndelingsside) bare til sidene, aldri i høyden: det som
 stikker ut over eller under linjen, er blekk og tegnes i luften rundt tittelen
 uten å endre noe mål. En aksent eller en underlengde klippes aldri.
+
+**Ren tekst eller tittelpille.** Temaet velger hvordan slidetittelen på vanlige
+slides tegnes (`slideTitleStyle`, `SLIDE_TITLE_STYLES`): `text` (standard, og
+det alle dekk fra før valget har) eller `pill`. En tittelpille har samme form
+som pillene på en inndelingsside – polstring i em av tittelens egen skrift
+(`SECTION_PILL_PADDING_X_EM`, `SECTION_PILL_PADDING_Y_EM`), full radius, temaets
+skygge – og fylles med aksentfargen til inndelingen som styrer sliden, også en
+gradient eller mesh-gradient. Tekstfargen følger kontrasten mot fyllet. Pillen
+er like bred som teksten pluss polstringen, aldri bredere enn tittelsonen, og
+står til venstre, midt på eller til høyre etter tittelens justering
+(`titleAlign`). Én komponent tegner alle tittelpiller (`TitlePill`), med
+flaten fra `surfaceBackground` og effekten temaet gir tittelpiller
+(`titlePillEffect`).
+
+Pillen står alltid *innenfor* tittelsonen. Med en pille er tittelsonen derfor
+like høy som hele pillen, rundet opp til hele piksler
+(`titlePillZoneHeightFor`), og hovedsonen begynner ett gap under den. Teksten
+har sonens bredde minus pillens polstring på begge sider, midt i høyden
+(`titleLineRect` i `computeSlideGeometry`). Det er denne linjen fit-kontrollen,
+estimatoren og en avvisning måler mot, og den samme bredden pillen gir
+teksten, slik `computeSectionGeometry` gjør for en inndelingsside. En tittel
+som ikke får plass i normal størrelse, settes mindre i pillen (`titleFit.ts`);
+pillen beholder høyden og polstringen. En tom tittel tegnes uten pille i den
+ferdige sliden, men med pille i editoren, så det er noe å skrive i.
 
 Sliden har enten:
 
@@ -3707,8 +3734,20 @@ type PresentationTheme = {
   boxShadows: boolean
   /** Hvordan et kort med tittel tegner tittelen. Se § 13.3. */
   titledCardStyle: 'joined' | 'tab' | 'floating'
+  /** Slidetittelen som ren tekst eller tittelpille. Se § 8. */
+  slideTitleStyle: 'text' | 'pill'
 }
 ```
+
+**Slidetittelens utseende** er et temavalg som `titledCardStyle`: det gjelder
+alle vanlige slides, og en enkeltslide kan ikke avvike. Ren tekst er standard,
+og migreringen fyller det inn for dekk og temamaler fra før valget fantes. En
+tittelpille gjør tittelsonen høyere og gir tittelteksten polstringen mindre
+bredde (§ 8), så valget er fit-relevant: en person får det alltid
+(`HUMAN_EDIT`; tekst som ikke lenger får plass, tegnes forminsket), mens en
+agents `set_theme` avvises med `CONTENT_DOES_NOT_FIT` når det ville skjult
+tekst. Som for skriftstørrelsen avvises det også, for alle, hvis den høyere
+tittelsonen ville gjort en sone mindre enn minstemålet (`ZONE_TOO_SMALL`).
 
 Fontvalg bør starte med et kontrollert sett vanlige system-/Windowsfonter og et begrenset sett webfonter. Unngå å gjøre fontsystemet til et stort prosjekt i første PR.
 
@@ -3814,6 +3853,13 @@ den alltid er helt synlig i et avgrenset område – den krymper med dialogen og
 scroller eller klippes aldri. Tekst som ikke får plass i normal størrelse
 forminskes av `ZoneFitBox` slik den ville blitt på en slide; forhåndsvisningen
 viser ikke den oransje markeringen, som er redigeringshjelp og ikke resultat.
+
+Under komposisjonen står tittelpillene på forsidens bakgrunn og i forsidens
+aksent, tegnet av den samme komponenten som slidene bruker (`TitlePill`): alltid
+en pille som på en inndelingsside, og slidetittelen som pille når temaet tegner
+den slik (§ 8). Valget mellom ren tekst og tittelpille gjøres i temaeditoren
+under «Slidetittel», med små forhåndsvisninger som etiketter, slik som for
+«Kort med tittel».
 
 Komposisjonen lagres aldri og er ikke en del av dokumentet.
 
@@ -7467,7 +7513,9 @@ Kontrakten er derfor:
   agent som ber om 1.12 har bedt om noe lovlig, og fit-guarden avgjør resten.
 - **Skygger og kortutseende er med.** `boxShadows` måles aldri; et nytt
   `titledCardStyle` måles som en font, fordi en fane gir tittelen litt mindre
-  bredde og en svevende tittel gir innholdet ett gap mindre høyde.
+  bredde og en svevende tittel gir innholdet ett gap mindre høyde. Det samme
+  gjelder `slideTitleStyle`: en tittelpille gir tittelen polstringen mindre
+  bredde og hovedsonen en høyere tittelsone over seg (§ 8).
 - **Fargene ligger ikke i temaet**, de settes per seksjon med
   `set_section_colors`. Editorens
   palett er en måte å klikke en farge på, ikke en begrensning domenet har.

@@ -17,15 +17,14 @@ import {
   DEFAULT_PILL_COLOR,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
-  TITLE_LINE_HEIGHT,
 } from '../../domain/constants'
 import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
-import { fillCss, fillTextLook, type Fill } from '../../domain/fill'
+import { fillCss, type Fill } from '../../domain/fill'
+import { isDocEmpty, titleAlign } from '../../domain/richdoc'
 import { pillTokenStyle } from './pillTokens'
-import { textLookStyle } from './textLook'
 
 export { pillTokenStyle }
 import type { ContentSlide, LeafNode, PresentationTheme, Rect } from '../../domain/types'
@@ -37,7 +36,7 @@ import {
 } from './SlideRenderContext'
 import { ThemeLogoImage } from './ThemeLogoImage'
 import { RichDocView } from './RichDocView'
-import { TitleFitLine } from './TitleFitLine'
+import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
 
@@ -117,18 +116,13 @@ export function SlideView({
         (renderTitle ? (
           renderTitle(geometry.titleRect)
         ) : (
-          <TitleFitLine
-            className="slide-title"
-            fontSize={themeMetrics(theme).titleFontSize}
-            style={{
-              ...absoluteStyle(geometry.titleRect),
-              ...textLookStyle(fillTextLook(colors.background)),
-              fontFamily: theme.headingFontFamily,
-              lineHeight: TITLE_LINE_HEIGHT,
-            }}
+          <SlideTitle
+            rect={geometry.titleRect}
+            align={slide.title ? titleAlign(slide.title) : 'center'}
+            hidePill={!slide.title || isDocEmpty(slide.title)}
           >
             {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />}
-          </TitleFitLine>
+          </SlideTitle>
         ))}
 
       {leaves.map((leaf) => {
