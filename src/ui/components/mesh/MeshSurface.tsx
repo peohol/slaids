@@ -29,6 +29,13 @@ import { arrowStep, type BeginDrag } from '../gradient/useGradientDrag'
 import { useDialogPreviewHeight } from '../Modal'
 import { useAvailableWidth, usePaintedFrame } from './meshCanvas'
 
+/**
+ * Smalere enn dette blir en høy flate ikke, heller ikke i dialogens faste
+ * felt, så punktene i et tett rutenett fortsatt kan treffes. En bred flate
+ * har skjermens bredde å gå på og holder seg alltid innenfor feltet.
+ */
+const MIN_SIDE = 100
+
 export interface MeshSurfaceProps {
   /** Det som vises: utkastet under et drag, ellers fyllet. */
   shown: MeshFill
@@ -70,11 +77,15 @@ export function MeshSurface({
   const areaRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const available = useAvailableWidth(areaRef, GRIP_MARGIN)
-  // I en dialog: aldri høyere enn dialogens faste felt gir plass til (§ 44.6),
-  // med gripekanten og knappene under – heller ikke for en svært høy flate.
+  // I en dialog: ikke høyere enn dialogens faste felt gir plass til (§ 44.6),
+  // med gripekanten og knappene under. Unntaket er en svært smal flate på en
+  // liten skjerm: den får likevel bredden punktene trenger for å kunne treffes
+  // med en finger, og feltet kan da rulles.
   const room = useDialogPreviewHeight()
   const tallest =
-    room === undefined ? maxHeight : Math.min(maxHeight, Math.max(0, room - 2 * GRIP_MARGIN - besideSurface))
+    room === undefined
+      ? maxHeight
+      : Math.min(maxHeight, Math.max(aspect < 1 ? MIN_SIDE / aspect : 0, room - 2 * GRIP_MARGIN - besideSurface))
   const width = Math.max(0, Math.floor(Math.min(available, tallest * aspect)))
   const height = Math.max(0, Math.floor(width / aspect))
   usePaintedFrame(canvasRef, frame, width, height)

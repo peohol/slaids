@@ -190,6 +190,12 @@ for (const size of SIZES) {
       await expectPinned(surface, 'mesh før rulling')
       expect(await scrollSettingsToEnd(dialog), 'mesh-innstillingene har noe å rulle').toBeGreaterThan(0)
       await expectPinned(surface, 'mesh etter rulling')
+      // Flaten og visningsknappene under den får plass i feltet uten å rulles.
+      const area = await dialog.locator('.dialog__preview').evaluate((element) => ({
+        content: element.scrollHeight,
+        shown: element.clientHeight,
+      }))
+      expect(area.content, 'ingenting å rulle i det faste feltet').toBeLessThanOrEqual(area.shown + 1)
       const nodes = surface.locator('[data-mesh-node]')
       const count = await nodes.count()
       await dialog.getByTestId('mesh-rows-more').click()
@@ -199,20 +205,6 @@ for (const size of SIZES) {
       await expect(dialog.getByTestId('mesh-animated-note')).toBeVisible()
       await scrollSettingsToEnd(dialog)
       await expectPinned(surface, 'animert mesh etter rulling')
-      // En svært høy flate (1:3) holder seg også innenfor feltet, med knappene under.
-      await dialog.getByTestId('gradient-aspect').selectOption('custom')
-      await dialog.getByTestId('gradient-aspect-ratio').fill('0,33')
-      await dialog.getByTestId('gradient-aspect-ratio').press('Enter')
-      await expect.poll(async () => {
-        const box = (await surface.boundingBox())!
-        return box.height / box.width
-      }).toBeGreaterThan(2.5)
-      await expectPinned(surface, 'høy mesh')
-      const area = await dialog.locator('.dialog__preview').evaluate((element) => ({
-        content: element.scrollHeight,
-        shown: element.clientHeight,
-      }))
-      expect(area.content, 'ingenting å rulle i det faste feltet').toBeLessThanOrEqual(area.shown + 1)
       await expectFooterReachable(page, done, surface)
       await done.click()
       await expect(dialog).toBeHidden()
