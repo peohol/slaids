@@ -120,7 +120,9 @@ export interface McpToolDefinition {
  * than a second copy of it.
  */
 function describeTool(summary: string, scopes: readonly AgentScope[], mutates: boolean): string {
-  const kind = mutates ? 'Endrer presentasjonen.' : 'Leser bare.'
+  // «Skriver», ikke «endrer presentasjonen»: mapper og gradientbiblioteket er
+  // også skrivbare, og de er ingen presentasjon.
+  const kind = mutates ? 'Skriver til Slaids.' : 'Leser bare.'
   return `${summary}\n\n${kind} Krever ${scopes.join(' + ')}.`
 }
 

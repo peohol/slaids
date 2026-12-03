@@ -125,6 +125,8 @@ export interface HarnessOptions {
    * the registry rather than from a deck.
    */
   refuseContext?: boolean
+  /** Gi eieren et gradientbibliotek i sitt eget lager, som i produksjon. */
+  gradientLibrary?: boolean
 }
 
 export class ContextRequested extends Error {
@@ -155,9 +157,11 @@ export function harness(options: HarnessOptions = {}): Harness {
     if (existing) return existing
     const database = new SlaidsDatabase(`slaids-mcp-${instance}-${contexts.size}`)
     databases.push(database)
+    const repository = new DexieSlaidsRepository(database)
     const built: AgentContext = {
-      repository: new DexieSlaidsRepository(database),
+      repository,
       ...(options.preview ? { preview: options.preview } : {}),
+      ...(options.gradientLibrary ? { gradientLibrary: { repository, owner: null } } : {}),
     }
     contexts.set(ownerId, built)
     return built

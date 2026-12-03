@@ -170,7 +170,7 @@ export const setSectionOperation = defineOperation({
 export const setSectionColorsOperation = defineOperation({
   name: 'set_section_colors',
   summary:
-    'Sett aksentfargen og/eller bakgrunnsfargen på en inndelingsslide. Begge gjelder inndelingen og slidene etter den, fram til neste inndeling: aksentfargen maler pillene her og alle overskrifter, kortheadere og bildetekster uten egen farge; bakgrunnsfargen er sidefargen. Overskrifter som har fått en egen farge, beholder den.',
+    'Sett aksentfargen og/eller bakgrunnsfargen på en inndelingsslide. Begge gjelder inndelingen og slidene etter den, fram til neste inndeling: aksentfargen maler pillene her og alle overskrifter, kortheadere og bildetekster uten egen farge; bakgrunnsfargen er sidefargen. Hver av dem kan være en hex-farge, en lineær eller radiær gradient eller en mesh-gradient (statisk eller animert). Overskrifter som har fått en egen farge, beholder den.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({

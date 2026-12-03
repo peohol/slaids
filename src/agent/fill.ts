@@ -125,10 +125,18 @@ export const agentGradientSchema = domainChecked(anyGradientShape)
  * Typen sier `Fill`, fordi det er det kommandoene tar: de normaliserer selv
  * (`normalizeFill`), så en løs gradient – uten posisjoner, med standardvinkel –
  * blir den ene lagrede formen der.
+ *
+ * `nullable` er her og ikke hos kalleren fordi beskrivelsen må stå ytterst: et
+ * `.nullable()` utenpå en beskrevet union publiseres som `anyOf` med
+ * beskrivelsen gjemt inne i den ene grenen, langt nede i et stort skjema, der en
+ * MCP-klient ikke leter.
  */
-export function agentFillSchema(description: string): z.ZodType<Fill, string | AgentGradientInput> {
-  return domainChecked(z.union([hexColorSchema, anyGradientShape])).describe(description) as unknown as z.ZodType<
-    Fill,
-    string | AgentGradientInput
-  >
+export function agentFillSchema(description: string): z.ZodType<Fill, string | AgentGradientInput>
+export function agentFillSchema(
+  description: string,
+  options: { nullable: true },
+): z.ZodType<Fill | null, string | AgentGradientInput | null>
+export function agentFillSchema(description: string, options?: { nullable: true }): z.ZodType {
+  const fill = domainChecked(z.union([hexColorSchema, anyGradientShape]))
+  return (options?.nullable ? fill.nullable() : fill).describe(description)
 }

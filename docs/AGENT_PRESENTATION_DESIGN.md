@@ -491,6 +491,19 @@ kort. En animert mesh-gradient beveger seg i presentasjonsmodus; bruk den
 sjelden, særlig bak tekst, og da på en side med lite tekst, med små fargeavvik
 og rolig hastighet. Eksport og miniatyrer viser stillbildet.
 
+Kortene kan i tillegg gjøres gjennomsiktige og få bakgrunnen uskarp bak seg
+(§ 14.3). Kortbakgrunnen og korttittelen stilles hver for seg, felles i temaet
+(`cardEffects` i `set_theme`) og ved behov per kort (`surfaceEffects` i
+`set_zone_card`, der `null` går tilbake til temaet). Standard er heldekkende kort
+uten effekt, og det passer de fleste dekk. Effektene er et virkemiddel som henger
+sammen med bakgrunnen: over en gradient eller mesh-gradient kan en svak
+gjennomsiktighet med litt uskarphet la bakgrunnen skimte gjennom uten at teksten
+blir urolig, mens uskarphet over en ensfarget bakgrunn ikke gjør noe. Lav
+dekkevne uten uskarphet over en urolig eller animert bakgrunn går ut over
+lesbarheten. `validate_slide` og `validate_presentation` rapporterer slike flater
+i `contrast`, det samme som kontrastmerket i editoren. Bruk samme effekt i hele
+dekket eller en inndeling, og kontroller med en rendret forhåndsvisning.
+
 ## 9. Kilder går gjennom referansesystemet
 
 Når en faktapåstand støttes av en ekstern kilde, registrer kilden i Slaids sitt innebygde referansesystem og la tekstblokken bruke en citation som peker på den. Slaids sine avledede referansesider genererer selve kildelisten – agenten skriver aldri et nummer eller en bibliografi for hånd.

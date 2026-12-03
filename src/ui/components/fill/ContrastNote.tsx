@@ -5,10 +5,8 @@
  */
 
 import { fillContrast, type Fill } from '../../../domain/fill'
+import { CONTRAST_WARNING } from '../../../domain/fillWarnings'
 import { Icon } from '../Icon'
-
-export const CONTRAST_WARNING =
-  'Verken svart eller hvit tekst får nok kontrast over hele gradienten. Deler av teksten kan bli vanskelige å lese.'
 
 /** `text`: forklaringen, når fyllet ikke er en vanlig flate med tekst på (bildeteksten). */
 export function ContrastNote({ fill, text = CONTRAST_WARNING }: { fill: Fill | null; text?: string }) {

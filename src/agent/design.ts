@@ -243,6 +243,14 @@ export const MESH_GRADIENT_RULE =
   'En gradient kan også være en mesh-gradient (`type: "mesh"`): et rutenett av fargede knutepunkter (2 × 2 til 6 × 6) med myke overganger, gjerne fra en av de innebygde i list_gradients. Bruk dem enda mer nøkternt enn andre gradienter: én mesh-bakgrunn på forsiden eller en inndeling, ikke bak hvert kort. En animert mesh-gradient (`animation`, høyst 3 × 3) beveger seg i presentasjonsmodus; bruk den sjelden, særlig bak tekst – helst på en forside eller en overgangsside med lite tekst, med små fargeavvik og rolig hastighet – og aldri bare for å pynte. Eksport og miniatyrer viser stillbildet.'
 
 /**
+ * Gjennomsiktige og uskarpe kort (§ 14.3): et designvirkemiddel som henger
+ * sammen med bakgrunnen, ikke en standard. Uskarphet synes bare over en
+ * bakgrunn med variasjon, og lesbarheten er det som står på spill.
+ */
+export const CARD_EFFECTS_RULE =
+  'Kortene kan gjøres gjennomsiktige (opacity 0–1) og få bakgrunnen uskarp bak seg (blur 0–24), for kortbakgrunnen og korttittelen hver for seg: felles i temaet (`cardEffects`), og per kort bare når ett kort skal skille seg ut (`surfaceEffects`, der null går tilbake til temaet). Standard er heldekkende kort uten effekt, og det er riktig for de fleste dekk. Bruk effektene som et bevisst designgrep som henger sammen med bakgrunnen: over en gradient eller mesh-gradient kan en svak gjennomsiktighet med litt uskarphet (for eksempel opacity 0.7–0.9, blur 8–16) la bakgrunnen skimte gjennom og samtidig holde teksten rolig; over en ensfarget bakgrunn gjør uskarphet ingenting, og gjennomsiktighet bare blander fargene. Hold lesbarheten: lav opacity uten uskarphet over en urolig eller animert bakgrunn gjør teksten vanskelig å lese, og et funn i `contrast` fra valideringen (kontrastmerket i editoren) betyr at du skal øke opacity, øke uskarpheten eller roe bakgrunnen. Bruk samme effekt på alle kort i dekket eller i en inndeling, ikke ulik effekt kort for kort uten grunn, og sjekk resultatet med en rendret forhåndsvisning.'
+
+/**
  * The self-check, which is about noticing a pattern rather than avoiding one.
  *
  * It asks the agent to re-examine the material, not to make the next slide look

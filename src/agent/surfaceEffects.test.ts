@@ -138,4 +138,50 @@ describe('kortenes effekter gjennom agentverktøyene', () => {
     const view = await ok<PresentationView>(context, 'get_presentation', { presentationId: deck.presentationId })
     expect(view.theme.cardEffects.card).toEqual({ opacity: 0.3, blur: 0 })
   })
+
+  it('leser tilbake kortets farge med samme navn som set_zone_card tar', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const colorOf = async () => {
+      const slide = await ok<ContentSlideInspection>(context, 'inspect_slide', { presentationId: deck.presentationId, slideId: deck.slideId })
+      return slide.zones.find((zone) => zone.nodeId === deck.nodeId)?.color
+    }
+    await ok(context, 'set_zone_card', { ...deck, kind: 'titled-card', title: [{ text: 'Tittel' }] })
+    // Et kort med tittel uten egen farge følger inndelingens aksent.
+    expect(await colorOf()).toBeNull()
+    const gradient = { type: 'linear', stops: [{ color: '#203040' }, { color: '#405060' }] }
+    await ok(context, 'set_zone_card', { ...deck, kind: 'titled-card', color: gradient })
+    expect(await colorOf()).toMatchObject({ type: 'linear', stops: [{ color: '#203040' }, { color: '#405060' }] })
+    await ok(context, 'set_zone_card', { ...deck, kind: 'untitled-card', color: '#abcdef' })
+    expect(await colorOf()).toBe('#abcdef')
+  })
+
+  it('melder lav kontrast i valideringen når et gjennomsiktig kort står over en urolig bakgrunn', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const view = await ok<PresentationView>(context, 'get_presentation', { presentationId: deck.presentationId })
+    await ok(context, 'set_section_colors', {
+      presentationId: deck.presentationId,
+      slideId: view.slides[0].slideId,
+      backgroundColor: { type: 'linear', stops: [{ color: '#000000' }, { color: '#ffffff' }] },
+    })
+    await ok(context, 'set_zone_card', { ...deck, kind: 'untitled-card', color: '#808080' })
+    type Report = { valid: boolean; contrast: { slideId: string; surfaces: string[]; explanations: string[] }[] }
+    const surfaces = async (name: 'validate_slide' | 'validate_presentation') => {
+      const report = await ok<Report>(context, name, { presentationId: deck.presentationId, ...(name === 'validate_slide' ? { slideId: deck.slideId } : {}) })
+      return report.contrast.find((entry) => entry.slideId === deck.slideId)?.surfaces ?? []
+    }
+
+    // Heldekkende: kortet leses mot sin egen farge.
+    expect(await surfaces('validate_slide')).not.toContain('translucentCard')
+
+    await ok(context, 'set_zone_card', { ...deck, kind: 'untitled-card', surfaceEffects: { card: { opacity: 0.05 } } })
+    for (const name of ['validate_slide', 'validate_presentation'] as const) {
+      expect(await surfaces(name)).toContain('translucentCard')
+    }
+    const report = await ok<Report>(context, 'validate_slide', { presentationId: deck.presentationId, slideId: deck.slideId })
+    // Et lesbarhetsfunn, ikke en ugyldig slide – og med forklaringen editoren gir.
+    expect(report.valid).toBe(true)
+    expect(report.contrast[0].explanations.join(' ')).toMatch(/opasitet/)
+  })
 })

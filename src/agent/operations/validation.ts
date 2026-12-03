@@ -31,9 +31,11 @@ import {
   findSlideAdvice,
   type DesignAdvice,
 } from '../../domain/designAdvice'
+import { fillWarningExplanations, fillWarnings, type FillWarning } from '../../domain/fillWarnings'
 import { findPresentationIssues, findSlideIssues, type InvariantIssue } from '../../domain/validation'
 import { findSlide } from '../../domain/presentation'
 import { presentationRevision } from '../../domain/revision'
+import type { Presentation } from '../../domain/types'
 import { defineOperation, presentationIdSchema, slideIdSchema } from '../operation'
 import { loadPresentation, structuralOptions } from '../presentation'
 import { agentErr, agentOk, type AgentResult } from '../types'
@@ -48,12 +50,39 @@ export interface ValidationReport {
   issues: InvariantIssue[]
   /** Legal, but probably not what was meant. Answer these before delivering. */
   advice: DesignAdvice[]
+  /**
+   * Flatene der verken svart eller hvit tekst får nok kontrast – det editoren
+   * viser som kontrastmerket «Lav kontrast» (§ 14.1, § 14.3). Lovlig, så det
+   * gjør ikke `valid` false, men det er et lesbarhetsfunn som skal besvares.
+   */
+  contrast: SlideContrast[]
 }
+
+export interface SlideContrast {
+  slideId: string
+  /** Hvilke flater: background, accent, card, cardTitle, heading, caption, translucentCard, translucentCardTitle. */
+  surfaces: FillWarning[]
+  /** Hva det betyr og hva som hjelper, som i editoren. */
+  explanations: string[]
+}
+
+/** Kontrastfunnene for slidene, bare de som har noen. */
+function contrastFindings(presentation: Presentation, slideIds: readonly string[]): SlideContrast[] {
+  return slideIds.flatMap((slideId) => {
+    const surfaces = fillWarnings(presentation, slideId)
+    return surfaces.length ? [{ slideId, surfaces, explanations: fillWarningExplanations(surfaces) }] : []
+  })
+}
+
+const CONTRAST_HINT =
+  ' `contrast` lister flatene der verken svart eller hvit tekst får nok kontrast – en gradient som går fra lyst til mørkt, eller et gjennomsiktig kort over en urolig bakgrunn. Det er lovlig og gjør ikke `valid` false, men skal rettes før levering: roligere gradient, høyere opacity eller mer uskarphet.'
 
 export const validateSlideOperation = defineOperation({
   name: 'validate_slide',
   summary:
-    'Sjekk én slide mot domenets regler: struktur, geometri, innhold som ikke får plass, manglende filer og ugyldige referanser. Svaret har i tillegg `advice`: komposisjonsmønstre som er lovlige, men sjelden det du mente. De gjør ikke sliden ugyldig, og skal likevel besvares før levering. Endrer ingenting.',
+    'Sjekk én slide mot domenets regler: struktur, geometri, innhold som ikke får plass, manglende filer og ugyldige referanser. Svaret har i tillegg `advice`: komposisjonsmønstre som er lovlige, men sjelden det du mente. De gjør ikke sliden ugyldig, og skal likevel besvares før levering.' +
+    CONTRAST_HINT +
+    ' Endrer ingenting.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({ presentationId: presentationIdSchema, slideId: slideIdSchema }),
@@ -80,6 +109,7 @@ export const validateSlideOperation = defineOperation({
       valid: issues.length === 0,
       issues,
       advice: findSlideAdvice(slide),
+      contrast: contrastFindings(presentation, [slide.id]),
     })
   },
 })
@@ -87,7 +117,9 @@ export const validateSlideOperation = defineOperation({
 export const validatePresentationOperation = defineOperation({
   name: 'validate_presentation',
   summary:
-    'Sjekk hele presentasjonen: lagret form, alle slides og innholdet som ligger i sandkassen. Svaret har i tillegg `advice`: komposisjonsmønstre som er lovlige, men sjelden det du mente. De gjør ikke presentasjonen ugyldig, og skal likevel besvares før levering. Endrer ingenting.',
+    'Sjekk hele presentasjonen: lagret form, alle slides og innholdet som ligger i sandkassen. Svaret har i tillegg `advice`: komposisjonsmønstre som er lovlige, men sjelden det du mente. De gjør ikke presentasjonen ugyldig, og skal likevel besvares før levering.' +
+    CONTRAST_HINT +
+    ' Endrer ingenting.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({ presentationId: presentationIdSchema }),
@@ -102,6 +134,10 @@ export const validatePresentationOperation = defineOperation({
       valid: issues.length === 0,
       issues,
       advice: findPresentationAdvice(loaded.value),
+      contrast: contrastFindings(
+        loaded.value,
+        loaded.value.slides.map((slide) => slide.id),
+      ),
     })
   },
 })

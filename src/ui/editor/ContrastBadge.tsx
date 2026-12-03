@@ -10,15 +10,8 @@
 
 import { useMemo } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import {
-  CAPTION_CONTRAST_WARNING,
-  FILL_WARNING_LABELS,
-  fillWarnings,
-  TRANSLUCENT_CONTRAST_WARNING,
-  TRANSLUCENT_WARNINGS,
-} from '../../domain/fillWarnings'
+import { FILL_WARNING_LABELS, fillWarningExplanations, fillWarnings } from '../../domain/fillWarnings'
 import { useEditorStore } from '../../state/store'
-import { CONTRAST_WARNING } from '../components/fill/ContrastNote'
 import { Icon } from '../components/Icon'
 
 export function ContrastBadge({ slideId }: { slideId: string }) {
@@ -45,9 +38,9 @@ export function ContrastBadge({ slideId }: { slideId: string }) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="popover contrast-badge__detail" sideOffset={6} data-testid="contrast-badge-detail">
-          {warnings.some((what) => what !== 'caption' && !TRANSLUCENT_WARNINGS.includes(what)) && <p>{CONTRAST_WARNING}</p>}
-          {warnings.some((what) => TRANSLUCENT_WARNINGS.includes(what)) && <p>{TRANSLUCENT_CONTRAST_WARNING}</p>}
-          {warnings.includes('caption') && <p>{CAPTION_CONTRAST_WARNING}</p>}
+          {fillWarningExplanations(warnings).map((text) => (
+            <p key={text}>{text}</p>
+          ))}
           <p className="hint">{`Gjelder: ${warnings.map((what) => FILL_WARNING_LABELS[what].toLowerCase()).join(', ')}.`}</p>
         </Popover.Content>
       </Popover.Portal>

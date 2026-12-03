@@ -113,6 +113,17 @@ describe('verktøykatalogen er operasjonskatalogen', () => {
     }
   })
 
+  it('beskriver hvert felt på øverste nivå der en klient leter', () => {
+    // En beskrivelse gjemt inne i en `anyOf`-gren (som når et beskrevet fyll
+    // gjøres nullbart etterpå) når ikke en MCP-klient: den må stå ytterst.
+    const missing = mcpTools().flatMap((tool) =>
+      Object.entries((tool.inputSchema.properties ?? {}) as Record<string, { description?: unknown }>)
+        .filter(([, property]) => typeof property.description !== 'string' || property.description.length === 0)
+        .map(([field]) => `${tool.name}.${field}`),
+    )
+    expect(missing).toEqual([])
+  })
+
   it('utleder annotasjonene, i stedet for å erklære dem på nytt', () => {
     for (const [index, tool] of mcpTools().entries()) {
       expect(tool.annotations.readOnlyHint).toBe(!operations[index].mutates)

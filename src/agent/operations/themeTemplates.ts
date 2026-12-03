@@ -132,7 +132,7 @@ const unavailable = <T,>(): AgentResult<T> =>
 export const listThemeTemplatesOperation = defineOperation({
   name: 'list_theme_templates',
   summary:
-    'Brukerens egne temamaler og alle delte temamaler i Slaids. En temamal er et lagret tema: fonter, luft, skriftstørrelse, skygger, kortutseende, forsidens bakgrunns- og aksentfarge og eventuelt en logo med plassering og størrelse. isDefault markerer brukerens standardmal for nye presentasjoner. Maler lages og slettes i temaeditoren; en agent bruker dem med apply_theme_template.',
+    'Brukerens egne temamaler og alle delte temamaler i Slaids. En temamal er et lagret tema: fonter, luft, skriftstørrelse, skygger, kortutseende, kortenes gjennomsiktighet og bakgrunnsuskarphet, forsidens bakgrunns- og aksentfarge og eventuelt en logo med plassering og størrelse. isDefault markerer brukerens standardmal for nye presentasjoner. Maler lages og slettes i temaeditoren; en agent bruker dem med apply_theme_template.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({}),

@@ -39,6 +39,10 @@ export const FILL_WARNING_LABELS = {
 
 export type FillWarning = keyof typeof FILL_WARNING_LABELS
 
+/** Den vanlige forklaringen: en gradient ingen tekstfarge kan leses over hele. */
+export const CONTRAST_WARNING =
+  'Verken svart eller hvit tekst får nok kontrast over hele gradienten. Deler av teksten kan bli vanskelige å lese.'
+
 /** Advarslene som gjelder en gjennomsiktig kortflate, med sin egen forklaring. */
 export const TRANSLUCENT_WARNINGS: readonly FillWarning[] = ['translucentCard', 'translucentCardTitle']
 
@@ -118,4 +122,16 @@ export function fillWarnings(presentation: Presentation, slideId: string): FillW
   }
   const found = new Set(contrasts.filter(([, contrast]) => !contrast.sufficient).map(([what]) => what))
   return (Object.keys(FILL_WARNING_LABELS) as FillWarning[]).filter((what) => found.has(what))
+}
+
+/**
+ * Forklaringene til et sett advarsler, hver én gang og i fast rekkefølge: den
+ * samme teksten kontrastmerket i editoren viser og agentenes validering gir.
+ */
+export function fillWarningExplanations(warnings: readonly FillWarning[]): string[] {
+  const out: string[] = []
+  if (warnings.some((what) => what !== 'caption' && !TRANSLUCENT_WARNINGS.includes(what))) out.push(CONTRAST_WARNING)
+  if (warnings.some((what) => TRANSLUCENT_WARNINGS.includes(what))) out.push(TRANSLUCENT_CONTRAST_WARNING)
+  if (warnings.includes('caption')) out.push(CAPTION_CONTRAST_WARNING)
+  return out
 }
