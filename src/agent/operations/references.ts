@@ -47,10 +47,10 @@ export function unknownReferenceIds(
 }
 
 const referenceFields = {
-  title: z.string().trim().max(500).default(''),
-  authors: z.string().trim().max(500).default(''),
-  url: z.string().trim().max(1000).default(''),
-  year: z.string().trim().max(20).default(''),
+  title: z.string().trim().max(500).default('').describe('Tittelen på verket.'),
+  authors: z.string().trim().max(500).default('').describe('Forfatterne, slik de skal stå i referanselisten.'),
+  url: z.string().trim().max(1000).default('').describe('Lenken til kilden, gjerne en DOI-lenke.'),
+  year: z.string().trim().max(20).default('').describe('Utgivelsesåret.'),
 }
 
 const referenceIdSchema = z.string().min(1).describe('Id-en til referansen.')

@@ -143,7 +143,7 @@ export const saveGradientOperation = defineOperation({
   scopes: ['presentations:write'],
   input: z.strictObject({
     name: nameSchema,
-    gradient: agentGradientSchema,
+    gradient: agentGradientSchema.describe('Definisjonen: en lineær, radiær eller mesh-gradient, i samme form som fargefeltene tar.'),
   }),
   run(context, input): Promise<AgentResult<{ gradient: GradientView }>> {
     return withLibrary(context, 'Kunne ikke lagre gradienten.', {}, async (library) => {

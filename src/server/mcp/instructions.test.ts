@@ -35,6 +35,7 @@ import {
   COLOR_SEMANTICS_RULE,
   GRADIENT_RULE,
   MESH_GRADIENT_RULE,
+  CARD_EFFECTS_RULE,
   CONTENT_KIND_RULE,
   DECK_SELF_CHECK,
   DESIGN_DOCS_PATH,
@@ -93,6 +94,7 @@ const NORMATIVE = [
   COLOR_SEMANTICS_RULE,
   GRADIENT_RULE,
   MESH_GRADIENT_RULE,
+  CARD_EFFECTS_RULE,
   REPEATED_FALLBACK_RULE,
   CONTENT_KIND_RULE,
   NEGATIVE_SPACE_RULE,
@@ -181,6 +183,16 @@ describe('det agenten vet før første kall', () => {
     expect(MCP_INSTRUCTIONS).toContain(MESH_GRADIENT_RULE)
     expect(MESH_GRADIENT_RULE).toMatch(/animert/)
     expect(MESH_GRADIENT_RULE).toMatch(/bak tekst/)
+  })
+
+  it('forklarer gjennomsiktige og uskarpe kort som et virkemiddel, med lesbarheten først', () => {
+    expect(MCP_INSTRUCTIONS).toContain(CARD_EFFECTS_RULE)
+    expect(CARD_EFFECTS_RULE).toMatch(/cardEffects/)
+    expect(CARD_EFFECTS_RULE).toMatch(/surfaceEffects/)
+    expect(CARD_EFFECTS_RULE).toMatch(/Standard er heldekkende/)
+    expect(CARD_EFFECTS_RULE).toMatch(/ensfarget bakgrunn/)
+    expect(CARD_EFFECTS_RULE).toMatch(/lesbarheten/)
+    expect(CARD_EFFECTS_RULE).toMatch(/`contrast`/)
   })
 
   it('stiller bildespørsmålet per slide, og navngir bildene som er verdt å lete etter', () => {

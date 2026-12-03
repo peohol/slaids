@@ -87,6 +87,7 @@ import {
   LOGO_SECTION_VISIBILITIES,
   LOGO_SLIDE_POSITIONS,
   SLIDE_HEIGHT,
+  SLIDE_WIDTH,
   TITLED_CARD_STYLES,
   type LogoSectionPlacement,
   type LogoSectionVisibility,
@@ -260,6 +261,18 @@ const fontIdSchema = z.enum(GUARANTEED_FONT_IDS)
 /** «quicksand, atkinson, …» — the choices, in the description as well as the enum. */
 const fontChoices = GUARANTEED_FONT_IDS.join(', ')
 
+/** Det samme om effektene der det står: i set_theme og set_zone_card. */
+export const SURFACE_EFFECTS_HINT =
+  'Gjennomsiktighet (opacity) og bakgrunnsuskarphet (blur) på kortflatene – bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom og kan gjøres uskarp. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere, bildetekster og inndelingspiller berøres ikke, og ingenting flytter seg eller endrer størrelse. Uskarpheten synes bare når opacity er under 1 og bakgrunnen har variasjon (en gradient eller mesh-gradient); over en ensfarget bakgrunn gjør den ingenting. Tekstfargen velges mot det som synes gjennom; er kontrasten for lav, får editoren et kontrastmerke.'
+
+/** Grensene for én egenskap, likt i temaet og på hvert kort. */
+export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende).`
+export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}), ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max}.`
+
+/** Flatene, med samme navn i temaet og på hvert kort. */
+export const CARD_SURFACE_HINT = 'Bakgrunnen til kort uten tittel og innholdsflaten i kort med tittel.'
+export const CARD_TITLE_SURFACE_HINT = 'Bakgrunnen til tittelplaten i kort med tittel og i kort med tittel og bilde. Bildet er alltid heldekkende.'
+
 /**
  * Gjennomsiktighet og bakgrunnsuskarphet for én flate (§ 14.3), med domenets
  * egne grenser. Begge kan utelates; de beholder da verdien de har.
@@ -270,23 +283,19 @@ export const themeSurfaceEffectSchema = z.strictObject({
     .min(SURFACE_OPACITY_RANGE.min)
     .max(SURFACE_OPACITY_RANGE.max)
     .optional()
-    .describe('Fyllets dekkevne, 0 (usynlig) til 1 (heldekkende).'),
+    .describe(SURFACE_OPACITY_HINT),
   blur: z
     .number()
     .min(SURFACE_BLUR_RANGE.min)
     .max(SURFACE_BLUR_RANGE.max)
     .optional()
-    .describe(`Bakgrunnsuskarphet i logiske piksler (sliden er 1600 × 900), ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max}.`),
+    .describe(SURFACE_BLUR_HINT),
 })
-
-/** Det samme om effektene der det står: i set_theme og set_zone_card. */
-export const SURFACE_EFFECTS_HINT =
-  'Gjennomsiktighet (opacity) og bakgrunnsuskarphet (blur) på kortflatene: slidens bakgrunn synes gjennom og kan gjøres uskarp. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ikke uskarpheten. Tekstfargen velges mot det som synes gjennom; er kontrasten for lav, får editoren et kontrastmerke.'
 
 export const setThemeOperation = defineOperation({
   name: 'set_theme',
   summary:
-    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel og kortenes gjennomsiktighet og bakgrunnsuskarphet. Temaet er globalt – enkeltslides kan ikke avvike. Farger er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
+    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel og kortenes gjennomsiktighet og bakgrunnsuskarphet. Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes gjennomsiktighet og uskarphet kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -328,12 +337,12 @@ export const setThemeOperation = defineOperation({
       ),
     cardEffects: z
       .strictObject({
-        card: themeSurfaceEffectSchema.optional().describe('Kort uten tittel og innholdet (den hvite flaten) i kort med tittel.'),
-        cardTitle: themeSurfaceEffectSchema.optional().describe('Tittelplaten i kort med tittel og i kort med tittel og bilde.'),
+        card: themeSurfaceEffectSchema.optional().describe(CARD_SURFACE_HINT),
+        cardTitle: themeSurfaceEffectSchema.optional().describe(CARD_TITLE_SURFACE_HINT),
       })
       .optional()
       .describe(
-        `${SURFACE_EFFECTS_HINT} Gjelder alle kort som ikke har valgt noe selv (se surfaceEffects i set_zone_card). Utelatte flater og egenskaper beholder verdien de har.`,
+        `${SURFACE_EFFECTS_HINT} Temaets valg gjelder alle kort som ikke har valgt noe selv; enkeltkort kan overstyre hver egenskap med surfaceEffects i set_zone_card. Utelatte flater og egenskaper beholder verdien de har. Standard er opacity 1 og blur 0: heldekkende kort uten effekt.`,
       ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; theme: ThemeView }>> {

@@ -668,7 +668,7 @@ museklikk eller databasetilgang:
 | Operasjon                                                              | Hva den gjør                                  |
 | ---------------------------------------------------------------------- | --------------------------------------------- |
 | `create_presentation`, `add_slide`, `duplicate_slide`, `move_slide`, `delete_slide` | bygger dekket                     |
-| `inspect_slide`, `get_presentation`, `list_presentations`              | finner id-er, geometri, tekst, tema og revisjon |
+| `inspect_slide`, `get_presentation`, `list_presentations`              | finner id-er, geometri, tekst, tema og revisjon; `inspect_slide` gir også kortets `color` og `surfaceEffects` |
 | `split_zone`, `adjust_split`, `delete_zone`, `clear_zone`              | soneinndelingen                               |
 | `reorder_zone`                                                         | flytter en sone til en annen plass blant søsknene; forholdstallet og alt under den følger med |
 | `move_zone_content`                                                    | flytter et helt innhold fra én sone til en annen, med id-ene i behold |
@@ -686,7 +686,7 @@ museklikk eller databasetilgang:
 | `list_gradients`, `save_gradient`, `update_gradient`, `delete_gradient` | gradientbiblioteket: de innebygde (også mesh) og brukerens egne, i den formen fargefeltene tar |
 | `add_reference`, `update_reference`, `delete_reference`                | referansene citations peker på                |
 | `delete_unused_references`                                             | rydder bort referanser ingenting siterer      |
-| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri         |
+| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren) |
 | `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den |
 
 For bilder finnes det nøyaktig to dører inn, to steder et bilde kan stå, to

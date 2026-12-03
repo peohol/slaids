@@ -50,7 +50,13 @@ import {
   unknownAssetIds,
 } from '../../domain/commands'
 import { SURFACE_BLUR_RANGE, SURFACE_KINDS, SURFACE_OPACITY_RANGE, type SurfaceEffectPatch } from '../../domain/surfaceEffect'
-import { SURFACE_EFFECTS_HINT } from './theme'
+import {
+  CARD_SURFACE_HINT,
+  CARD_TITLE_SURFACE_HINT,
+  SURFACE_BLUR_HINT,
+  SURFACE_EFFECTS_HINT,
+  SURFACE_OPACITY_HINT,
+} from './theme'
 import {
   bodyOf,
   captionPositionsFor,
@@ -270,14 +276,14 @@ const zoneSurfaceEffectSchema = z.strictObject({
     .max(SURFACE_OPACITY_RANGE.max)
     .nullable()
     .optional()
-    .describe('Fyllets dekkevne 0–1, eller null for temaets.'),
+    .describe(`${SURFACE_OPACITY_HINT} null går tilbake til temaets.`),
   blur: z
     .number()
     .min(SURFACE_BLUR_RANGE.min)
     .max(SURFACE_BLUR_RANGE.max)
     .nullable()
     .optional()
-    .describe(`Bakgrunnsuskarphet ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max} px, eller null for temaets.`),
+    .describe(`${SURFACE_BLUR_HINT} null går tilbake til temaets.`),
 })
 
 export const setZoneCard = defineOperation({
@@ -331,9 +337,8 @@ export const setZoneCard = defineOperation({
       'Bakgrunnsfarge (hex eller gradient) på kortet, eller fargen på tittellinjen. Ikke for beholdere. ' +
         '`null` nullstiller et kort med tittel til inndelingens aksentfarge; et kort uten ' +
         'tittel har ingen arvet farge å nullstille til.',
-    )
-      .nullable()
-      .optional(),
+      { nullable: true },
+    ).optional(),
     subfieldCount: z
       .number()
       .int()
@@ -345,14 +350,14 @@ export const setZoneCard = defineOperation({
       .strictObject({
         card: zoneSurfaceEffectSchema
           .optional()
-          .describe('Kortet: hele flaten i et kort uten tittel, den hvite innholdsflaten i et kort med tittel.'),
+          .describe(CARD_SURFACE_HINT),
         cardTitle: zoneSurfaceEffectSchema
           .optional()
-          .describe('Tittelplaten i titled-card og titled-image-card. Bildet er alltid heldekkende.'),
+          .describe(CARD_TITLE_SURFACE_HINT),
       })
       .optional()
       .describe(
-        `${SURFACE_EFFECTS_HINT} Dette kortets egne valg; uten dem følger kortet temaets cardEffects (set_theme). Et tall setter kortets egen verdi, null går tilbake til temaets, og en utelatt egenskap beholder det kortet har. Bare for untitled-card (card), titled-card (card og cardTitle) og titled-image-card (cardTitle).`,
+        `${SURFACE_EFFECTS_HINT} Dette kortets egne valg, som overstyrer temaets cardEffects (set_theme) egenskap for egenskap; uten dem følger kortet temaet. Et tall setter kortets egen verdi, null går tilbake til temaets for den egenskapen, og en utelatt flate eller egenskap beholder det kortet har. Bare for untitled-card (card), titled-card (card og cardTitle) og titled-image-card (cardTitle).`,
       ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; slideId: string; nodeId: string; kind: string; subfieldIds: string[] }>> {
@@ -565,7 +570,7 @@ export const setVerticalAlignment = defineOperation({
     subfieldId: subfieldIdSchema
       .optional()
       .describe('Tekstfeltet som justeres. Utelatt betyr det første, eller filen hvis sonen viser en.'),
-    align: z.enum(['top', 'middle', 'bottom']),
+    align: z.enum(['top', 'middle', 'bottom']).describe('`top` øverst, `middle` midtstilt, `bottom` nederst.'),
   }),
   run(context, input): Promise<AgentResult<ZoneTextView>> {
     return mutatePresentation(context, input, (presentation): Result<Mutation<ZoneTextView>> => {
@@ -673,9 +678,8 @@ export const setImageCaptionOperation = defineOperation({
       .describe('Selve teksten, som én linje som brytes. Utelatt beholder teksten som står der.'),
     color: agentFillSchema(
       'Bakgrunnsfargen, som hex eller gradient. `null` betyr aksentfargen fra inndelingen sliden hører til, som er utgangspunktet. Teksten i en bildetekst er alltid hvit, så fargen bør være mørk nok.',
-    )
-      .nullable()
-      .optional(),
+      { nullable: true },
+    ).optional(),
     remove: z.boolean().optional().describe('Sett til true for å fjerne bildeteksten.'),
   }),
   run(context, input): Promise<AgentResult<ZoneImageResult>> {

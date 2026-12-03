@@ -332,7 +332,7 @@ export function presentationView(presentation: Presentation): PresentationView {
 export const getPresentation = defineOperation({
   name: 'get_presentation',
   summary:
-    'En presentasjon i agenttermer: tittel, revisjon, tema (også logoen, som settes med set_theme_logo, og stripen den tar på slidene), slides og hvor mange filer og referanser den har.',
+    'En presentasjon i agenttermer: tittel, revisjon, tema (også kortenes gjennomsiktighet og bakgrunnsuskarphet, cardEffects, og logoen, som settes med set_theme_logo, og stripen den tar på slidene), slides med inndelingenes farger og gradienter, og hvor mange filer og referanser den har.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({ presentationId: presentationIdSchema }),
@@ -778,6 +778,8 @@ export interface ZoneInspection {
   subfieldWeights?: number[]
   /** The text fields inside the content, addressable in a later call. */
   subfields?: SubfieldInspection[]
+  /** Kortets farge eller gradient; se `ContentInspection.color`. */
+  color?: Fill | null
   /** Kortets egne effekter (§ 14.3); se `ContentInspection.surfaceEffects`. */
   surfaceEffects?: SurfaceEffectOverrides
   /** Files and references this zone shows. */
@@ -889,6 +891,13 @@ export interface ContentInspection {
   /** The text fields inside the content, addressable in a later call. */
   subfields: SubfieldInspection[]
   /**
+   * Kortets farge – hex eller gradient – med samme navn og betydning som
+   * `color` i set_zone_card: bakgrunnen til et kort uten tittel, tittelplaten
+   * til et kort med tittel (også med bilde). `null` betyr at tittelplaten
+   * følger inndelingens aksentfarge. Mangler for innhold uten slik farge.
+   */
+  color?: Fill | null
+  /**
    * Kortets egne valg for gjennomsiktighet og bakgrunnsuskarphet (§ 14.3), per
    * flate og egenskap. En flate eller egenskap som mangler, følger temaets
    * `cardEffects` (get_presentation); hele feltet mangler når kortet ikke har
@@ -898,6 +907,19 @@ export interface ContentInspection {
   /** Files and references this content shows. */
   assetIds: string[]
   referenceIds: string[]
+}
+
+/** Fargen set_zone_card tar som `color`, lest tilbake fra feltet den lagres i. */
+function contentColor(content: ZoneContent): { color?: Fill | null } {
+  switch (content.kind) {
+    case 'untitled-card':
+      return { color: content.backgroundColor }
+    case 'titled-card':
+    case 'titled-image-card':
+      return { color: content.headerColor }
+    default:
+      return {}
+  }
 }
 
 export function inspectContent(content: ZoneContent): ContentInspection {
@@ -938,6 +960,7 @@ export function inspectContent(content: ZoneContent): ContentInspection {
         verticalAlign: field.verticalAlign ?? DEFAULT_VERTICAL_ALIGN,
         blocks: docToBlocks(field.doc),
       })) ?? [],
+    ...contentColor(content),
     ...(hasSurfaces(content) && content.surfaceEffects ? { surfaceEffects: structuredClone(content.surfaceEffects) } : {}),
     assetIds: contentAssetIds(content),
     referenceIds: contentCitationIds(content),
@@ -946,7 +969,8 @@ export function inspectContent(content: ZoneContent): ContentInspection {
 
 export const inspectSlide = defineOperation({
   name: 'inspect_slide',
-  summary: 'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem.',
+  summary:
+    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for gjennomsiktighet og bakgrunnsuskarphet (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({ presentationId: presentationIdSchema, slideId: slideIdSchema }),
