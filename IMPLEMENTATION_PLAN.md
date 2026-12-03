@@ -2459,15 +2459,20 @@ like ut. Det gjelder både kort med tittel og kort med tittel og bilde:
   Alle dekk fra før valget fantes ser slik ut.
 - `tab` – bodyen er et eget kort med avrundede hjørner også øverst, og headeren
   er en farget fane som står opp bak den. Fanen er like bred som tittelteksten
-  pluss polstring, aldri bredere enn bodyen minus én hjørneradius, og løper én
-  radius ned bak bodyen så dens egne nedre hjørner aldri vises.
+  pluss polstring og står aldri inn over bodyens avrundede øvre hjørner: med
+  bodybredde B og hjørneradius r er margen mot hver kortkant minst r og
+  fanen høyst B − 2r bred. Venstrejustert begynner fanen der bodyens venstre
+  hjørnebue møter den rette overkanten (bodyens venstre kant + r),
+  høyrejustert tilsvarende til høyre, midtstilt er den sentrert innenfor de
+  samme grensene. Fanen løper én radius ned bak bodyen så dens egne nedre
+  hjørner aldri vises; den delen ligger helt bak bodyens rette overkant.
 - `floating` – headeren er et eget kort, like bredt som teksten og høyst like
   bredt som bodyen, ett globalt gap over bodykortet.
 
 En header smalere enn kortet står der tittelen er justert. Valget flytter to
 tall i `ThemeMetrics`: hvor langt ned bodyen begynner (`cardBodyOffset`,
 headeren pluss gapet når den svever) og hvor mye av bredden headeren aldri kan
-ta (`cardTitleInset`). Renderer, estimator og bildebrief leser de samme
+ta (`cardTitleInset`, 2r for en fane). Renderer, estimator og bildebrief leser de samme
 tallene. Minstemålet for et kort (`contentSize.ts`) avhenger bevisst *ikke*
 av utseendet, så et bytte kan aldri gjøre en sone ulovlig liten. Tekst et
 bytte gir for lite plass tegnes forminsket, akkurat som i en sone en person
@@ -3500,14 +3505,17 @@ De tre kortstilene:
   filter under begge.
 - `floating`: hver flate er selvstendig; gapet viser den opprinnelige
   slaidbakgrunnen.
-- `tab`: tittelen går i dag en hjørneradius ned bak bodyen. Når bodyen er
-  delvis transparent, skal den ikke få en mørkere eller ekstra uskarp
-  stripe fordi tittelflaten ligger bak. Definer de synlige
-  bakgrunnsflatene uten dobbelt fyll eller dobbelt filter der bodyens
-  faktiske avrundede flate dekker fanen; bevar silhuett, høyde, hjørner,
-  tittelens tekstplass og hit-testing. Prøv løsningen på ekte renderere,
-  også ved brøkdels skalering, fremfor å forutsette at en bestemt CSS-maske
-  virker i alle nettlesere.
+- `tab`: en heldekkende fane over heldekkende body går én hjørneradius ned
+  bak bodyen (§ 13.3). Når fanen eller bodyen er gjennomsiktig, ville den
+  delen gitt en mørkere eller ekstra uskarp stripe, eller fanens farge
+  gjennom bodyen; fanen tegnes da med lag og slutter ved bodyens overkant,
+  også når den selv er heldekkende. Fordi fanen alltid holder minst én
+  hjørneradius fra bodyens kanter (§ 13.3), møter dens rette underkant
+  bodyens rette overkant, og lagene dekker nøyaktig fanens egen boks
+  (`inset: 0`) uten maske. Silhuett, høyde, hjørner, tittelens tekstplass
+  og hit-testing er de samme som for en heldekkende fane; fanens skygge
+  faller på sliden under en gjennomsiktig body. Kontrolleres i en ekte
+  nettleser ved brøkdels skalering (`e2e/card-surface-lab.spec.ts`).
 
 Filtre må ikke hente piksler fra andre slaider, appens grensesnitt eller
 redigeringsmarkeringer. Kontroller også at nabokort ikke gir utilsiktede

@@ -224,7 +224,8 @@ test.describe('kort med tittel og skygger', () => {
     await chooseLook(page, 'tab')
     const tab = await cardParts(page, card)
     // Like bred som tittelen, midtstilt som den, og stående opp bak innholdet:
-    // de nedre hjørnene går én radius ned under innholdets overkant.
+    // de nedre hjørnene går én radius ned under innholdets overkant. Fanen står
+    // aldri inn over innholdets avrundede hjørner (`fanens plass` under).
     expect(tab.titleOverflow).toBeLessThanOrEqual(0)
     expect(tab.header.width).toBeLessThan(tab.body.width / 2)
     expect((tab.header.left + tab.header.right) / 2).toBeCloseTo((tab.body.left + tab.body.right) / 2, 0)
@@ -388,5 +389,175 @@ test.describe('kort med tittel og skygger', () => {
       return (body.getBoundingClientRect().top - header.getBoundingClientRect().bottom) / scale
     })
     expect(gap).toBeCloseTo(G, 0)
+  })
+})
+
+/** Setter den vannrette justeringen av kortets tittel. */
+async function alignTitle(page: Page, nodeId: string, align: 'left' | 'center' | 'right'): Promise<void> {
+  await caretInto(zone(page, nodeId).locator('.card-header .tiptap'))
+  await page.getByTestId(`align-${align}`).click()
+  await expect(zone(page, nodeId).locator('.card-header p').first()).toHaveCSS('text-align', align)
+}
+
+/**
+ * Fanens kanter mot innholdskortets, i slide-enheter: venstre og høyre marg
+ * (fanens kant minus innholdets) og hvor langt fanens midte står fra
+ * innholdets.
+ */
+async function tabMargins(page: Page, nodeId: string) {
+  const parts = await cardParts(page, nodeId)
+  return {
+    parts,
+    left: parts.header.left - parts.body.left,
+    right: parts.body.right - parts.header.right,
+    offCentre: (parts.header.left + parts.header.right) / 2 - (parts.body.left + parts.body.right) / 2,
+  }
+}
+
+/**
+ * Regelen for en fane: venstre kant der innholdets venstre hjørnebue møter den
+ * rette overkanten (innholdets venstre + r) ved venstrejustering, tilsvarende
+ * til høyre, sentrert ellers – og alltid minst r fra begge kanter, så den aldri
+ * er bredere enn innholdet minus 2r.
+ */
+async function expectTabRule(page: Page, nodeId: string, align: 'left' | 'center' | 'right', label: string) {
+  const m = await tabMargins(page, nodeId)
+  const name = `${label}, ${align}`
+  expect(m.left, name).toBeGreaterThan(CARD_RADIUS - 0.5)
+  expect(m.right, name).toBeGreaterThan(CARD_RADIUS - 0.5)
+  expect(m.parts.header.width, name).toBeLessThan(m.parts.body.width - 2 * CARD_RADIUS + 0.5)
+  if (align === 'left') expect(m.left, name).toBeCloseTo(CARD_RADIUS, 0)
+  if (align === 'right') expect(m.right, name).toBeCloseTo(CARD_RADIUS, 0)
+  if (align === 'center') expect(m.offCentre, name).toBeCloseTo(0, 0)
+  return m
+}
+
+const ALIGNS = ['left', 'center', 'right'] as const
+
+test.describe('fanens plass over innholdet', () => {
+  test(
+    'holder fanen én hjørneradius fra innholdets kanter i alle justeringer, også med lang tittel',
+    { tag: '@pr' },
+    async ({ page }) => {
+      const { errors } = watchForErrors(page)
+      const card = await titledCardDeck(page, 'Fanemarg', 'Tittel')
+      await chooseLook(page, 'tab')
+      for (const align of ALIGNS) {
+        await alignTitle(page, card, align)
+        const short = await expectTabRule(page, card, align, 'kort tittel')
+        expect(short.parts.header.width).toBeLessThan(short.parts.body.width / 2)
+      }
+
+      // En tittel lengre enn plassen forminskes, så fanen fyller plassen
+      // innholdet minus 2r gir – aldri mer, og høyst en brøkdel mindre (den
+      // forminskede tittelens egen bredde) – i alle justeringer.
+      await caretInto(zone(page, card).locator('.card-header .tiptap'))
+      await page.keyboard.press('End')
+      await page.keyboard.insertText(' med en svært lang tittel som ikke får plass i fanen')
+      for (const align of ALIGNS) {
+        await alignTitle(page, card, align)
+        await expect.poll(() => titleFit(page, card), align).toBeLessThan(1)
+        const long = await expectTabRule(page, card, align, 'lang tittel')
+        expect(long.parts.header.width, align).toBeGreaterThan(long.parts.body.width - 2 * CARD_RADIUS - 2)
+        const air = await titleAir(page, card)
+        expect(air.right, align).toBeGreaterThan(0)
+        expect(Math.abs(air.left - air.right), align).toBeLessThanOrEqual(1.5)
+      }
+      // Likt i presentasjon.
+      const drawn = await tabMargins(page, card)
+      await page.getByTestId('present').click()
+      const presented = page.locator(`[data-testid="present-view"] .slide-zone[data-node-id="${card}"]`)
+      await expect(presented).toBeVisible()
+      const shown = await presented.evaluate((element) => {
+        const header = element.querySelector('.card-header')!.getBoundingClientRect()
+        const body = element.querySelector('.card-body')!.getBoundingClientRect()
+        return { left: header.left - body.left, right: body.right - header.right, width: body.width }
+      })
+      expect(shown.left / shown.width).toBeCloseTo(drawn.left / drawn.parts.body.width, 3)
+      expect(shown.right / shown.width).toBeCloseTo(drawn.right / drawn.parts.body.width, 3)
+      expect(errors).toEqual([])
+    },
+  )
+
+  test('gjelder også i et smalt kort og over et bilde', async ({ page }) => {
+    const { errors } = watchForErrors(page)
+    await createPresentation(page, 'Smale faner')
+    await enterZoneMode(page)
+    await splitSelected(page, [1, 1, 1, 1], 'x')
+    await enterContentMode(page)
+    const [narrow, , , last] = await zoneRects(page)
+    await addContentToZone(page, narrow.id, 'titled-card')
+    await stage(page).locator(`.slide-zone[data-node-id="${last.id}"] [data-testid="empty-zone-titled-image-card"]`).click()
+    await expect(zone(page, last.id).locator('[data-content-kind="titled-image-card"]')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    for (const id of [narrow.id, last.id]) {
+      await caretInto(zone(page, id).locator('.card-header .tiptap'))
+      await page.keyboard.insertText('En tittel som er for lang for et smalt kort')
+    }
+    await chooseLook(page, 'tab')
+    for (const [id, label] of [
+      [narrow.id, 'smalt kort'],
+      [last.id, 'bildekort'],
+    ] as const) {
+      for (const align of ALIGNS) {
+        await alignTitle(page, id, align)
+        const m = await expectTabRule(page, id, align, label)
+        expect(m.parts.header.width, `${label}, ${align}`).toBeGreaterThan(m.parts.body.width - 2 * CARD_RADIUS - 2)
+      }
+      await expect.poll(() => titleFit(page, id), label).toBeLessThan(1)
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('gjelder også gjennomsiktige flater, der fanen slutter ved innholdets overkant uten maske', { tag: '@pr' }, async ({ page }) => {
+    const { errors } = watchForErrors(page)
+    const card = await titledCardDeck(page, 'Gjennomsiktig fane', 'Tittel')
+    await chooseLook(page, 'tab')
+    const opaque: Record<string, Awaited<ReturnType<typeof tabMargins>>> = {}
+    for (const align of ALIGNS) {
+      await alignTitle(page, card, align)
+      opaque[align] = await tabMargins(page, card)
+    }
+
+    await openTheme(page)
+    const modal = page.getByTestId('theme-modal')
+    for (const [surface, value] of [
+      ['card', '40'],
+      ['cardTitle', '60'],
+    ] as const) {
+      const number = modal.getByTestId(`theme-${surface}-effect-opacity-number`)
+      await number.fill(value)
+      await number.press('Enter')
+    }
+    await closeTheme(page)
+    const header = zone(page, card).locator('.card-header')
+    await expect(header).toHaveClass(/surface--layered/)
+
+    for (const align of ALIGNS) {
+      await alignTitle(page, card, align)
+      const m = await expectTabRule(page, card, align, 'gjennomsiktig')
+      // Samme plass som den heldekkende fanen, men den slutter ved innholdets overkant.
+      expect(m.parts.header.left, align).toBeCloseTo(opaque[align].parts.header.left, 0)
+      expect(m.parts.header.right, align).toBeCloseTo(opaque[align].parts.header.right, 0)
+      expect(m.parts.header.top, align).toBeCloseTo(opaque[align].parts.header.top, 0)
+      expect(m.parts.header.bottom, align).toBeCloseTo(m.parts.body.top, 0)
+      // Lagene dekker nøyaktig fanens boks, uten maske.
+      const layers = await header.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        return [...element.querySelectorAll(':scope > .surface-layer')].map((layer) => {
+          const r = layer.getBoundingClientRect()
+          return {
+            mask: getComputedStyle(layer).maskImage,
+            offsets: [r.left - box.left, r.top - box.top, box.right - r.right, box.bottom - r.bottom].map((v) => Math.abs(v)),
+          }
+        })
+      })
+      expect(layers.length, align).toBeGreaterThan(0)
+      for (const layer of layers) {
+        expect(layer.mask, align).toBe('none')
+        expect(Math.max(...layer.offsets), align).toBeLessThan(0.5)
+      }
+    }
+    expect(errors).toEqual([])
   })
 })
