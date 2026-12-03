@@ -3263,6 +3263,204 @@ står fast. Sperren gjør at ingen etappe viser noe uferdig i produksjon.
 
 ---
 
+## 14.3\. Gjennomsiktige kort og bakgrunnsuskarphet
+
+Planlagt etter at mesh-gradientene (§ 14.2) er ferdigstilt og slått på.
+Hensikten er å la slaidens bakgrunn, særlig en animert mesh-gradient,
+skinne gjennom kortene. Dette er egenskaper ved en synlig flate, ikke en
+ny fylltype, en ny gradientdefinisjon eller en endring av sonegeometrien.
+
+### Omfang og semantikk
+
+- Kort uten tittel og brødtekstflaten i kort med tittel får dekkevne
+  (opasitet) og bakgrunnsuskarphet. Brødtekstflaten i kort med tittel
+  beholder sitt nåværende hvite fyll; et eget fargevalg for denne flaten er
+  ikke del av oppgaven.
+- Tittelplaten i kort med tittel og kort med tittel og bilde får de samme
+  to egenskapene, uavhengig av brødtekstflaten. Bildet i et bildekort er
+  fortsatt et heldekkende bilde, ikke en gjennomsiktig kortbakgrunn.
+- Opasitet 0–100 % (lagret som tall 0–1) gjelder fyllet samlet, enten det
+  er ensfarget, lineært, radiært, statisk mesh eller animert mesh. Ingen
+  endring av fargestopp, gradientbibliotek eller fyllformat.
+- Bakgrunnsuskarphet er radiusen til CSS blur i slaidens logiske
+  koordinatsystem (1600 × 900), foreløpig 0–40 px, med hele px som
+  redigeringstrinn. Fastsett endelig øvre grense etter utprøvingen i første
+  etappe; den skal være felles for alle innganger.
+- Ved 0 % opasitet og positiv uskarphet er fyllet usynlig, men bakgrunnen
+  uskarp. Ved 0 px er bakgrunnen skarp; ved 100 % opasitet er uskarpheten
+  ikke synlig og trenger ikke beregnes. Innstillingene beholdes også når
+  den ene gjør den andre usynlig.
+- Tekst, bilder, skillelinjer, kantlinjer og skygger får ikke redusert
+  opasitet eller uskarphet av innstillingene. De påvirker ikke plassbehov,
+  hit-testing, sonegeometri eller innholdstilpasning.
+- Usynlige beholdere, negativt rom, delingsnoder, videoflater, bilder,
+  aksentpiller og bildetekster omfattes ikke. Bildetekster beholder sin
+  eksisterende effekt (§ 13.5).
+
+### Tema, arv og validering
+
+Temaet får fire innstillinger: kortets opasitet og bakgrunnsuskarphet,
+korttittelens opasitet og bakgrunnsuskarphet. Standardverdier er 1 og 0
+for begge flatetyper. Hver relevant innholdstype kan overstyre hver
+aktuell egenskap separat; utelatt/standard betyr arv fra temaet, mens
+eksplisitt 0 er en verdi. Velg én kanonisk lagret form for arv. Arv er
+ikke en kopi av temaets verdi: å endre temaet endrer alle flater uten
+overstyring, også allerede opprettede kort. Fargearven fra § 14.1 er
+uendret og uavhengig av effektene.
+
+Én domenemodell og felles validering for endelige, gyldige tall innenfor
+grensene, én oppløsning av effektive verdier. Ugyldige verdier avvises før
+lagring. Angre/gjør om, konvertering mellom innholdstyper (behold relevante
+effekter), duplisering, kopiering, sandkasse, layoutmaler, temamaler og deres
+forhåndsvisninger, lokal og ekstern lagring, deling og import/eksport skal
+følge samme regel. Nye kort og kopierte kort som arver, følger temaet i
+måldekket; eksplisitte verdier beholdes. Eldre dokumenter og maler skal se
+ut som før og få nøytrale temaeffekter ved lesing. Ikke skriv om
+gradientbiblioteket. Vurder skjemaøkning med migrering ved utgivelsen,
+etter mesh-versjonen; eldre klienter skal ikke kunne stille miste nye
+innstillinger. Ingen ny databasetabell er planlagt.
+
+### Rendringen: geometrisk hierarki er ikke et laghierarki
+
+Delingsnoder er kun geometri. Slaiden tegner allerede endesonene som
+søskenelementer (`collectLeaves` i `SlideView.tsx`). Bevar dette. Et kort
+på tredje nivå ser samme slaidbakgrunn som et kort på første nivå; ingen
+opasitet, filter eller ny malt flate på delingsnoder. `ZoneContentFrame`
+er felles for editor og statisk renderer og er utgangspunktet for én
+gjenbrukbar bakgrunnseffekt. Ingen egen rendringsvei for redigering,
+presentasjon, deling eller eksport.
+
+For hver synlig kortflate ligger filterlaget bak fargelaget, som igjen
+ligger bak det skarpe innholdet. Filteret får full egen opasitet;
+fargelagets opasitet gjelder hele fyllet samlet. Bruk eksisterende
+`fillCss` og mesh-motorens bakgrunnslag der det passer. For animerte fyll
+skal effekten ikke kreve ny animator, WebGL-kontekst eller et nytt
+gradientbilde per kort per animasjonsbilde. Fyllets egen animasjon følger
+samme tidsbase som ellers. Bruk nettleserens komposisjon så langt den
+oppfyller de visuelle reglene.
+
+Unngå å sette opacity, filter, backdrop-filter, mask, clip-path eller
+tilsvarende som etablerer en backdrop root, på en forfader til filterlaget
+slik at slaidbakgrunnen blir utilgjengelig. Se
+[MDN om backdrop-filter](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/backdrop-filter).
+Ingen filter på en wrapper rundt tittel og body. Bakgrunnseffektens klipp
+følger den faktiske kortflatens avrundede hjørner; innhold, skygge,
+redigeringshåndtak og markeringer skal ikke endre filterets mål eller
+hindre redigering. Ved automatisk innholdsforminsking må blur fortsatt
+være uttrykt i slaidens koordinater, ikke i den forminskede tekstboksens.
+
+De tre kortstilene:
+
+- `joined`: header og body er tilstøtende flater, uten tredje fyll eller
+  filter under begge.
+- `floating`: hver flate er selvstendig; gapet viser den opprinnelige
+  slaidbakgrunnen.
+- `tab`: tittelen går i dag en hjørneradius ned bak bodyen. Når bodyen er
+  delvis transparent, skal den ikke få en mørkere eller ekstra uskarp
+  stripe fordi tittelflaten ligger bak. Definer de synlige
+  bakgrunnsflatene uten dobbelt fyll eller dobbelt filter der bodyens
+  faktiske avrundede flate dekker fanen; bevar silhuett, høyde, hjørner,
+  tittelens tekstplass og hit-testing. Prøv løsningen på ekte renderere,
+  også ved brøkdels skalering, fremfor å forutsette at en bestemt CSS-maske
+  virker i alle nettlesere.
+
+Filtre må ikke hente piksler fra andre slaider, appens grensesnitt eller
+redigeringsmarkeringer. Kontroller også at nabokort ikke gir utilsiktede
+filterartefakter. Hvis native backdrop-filter ikke kan oppfylle reglene
+for fanestilen, undersøk en felles, delt uskarp utgave av bakgrunnslaget
+med utsnitt i slaidkoordinater; ikke lag en separat gradientmotor.
+Nettlesere uten filterstøtte viser fyllet med riktig opasitet uten blur.
+
+### Kontrast
+
+Heldekkende flater følger eksisterende kontrastregler nøyaktig. For en
+gjennomsiktig flate er bakgrunnen den sammensatte fargen av kortfyllet og
+slaidbakgrunnen, ikke kortfyllet alene. Bruk de eksisterende
+farge-/gradientfunksjonene til å vurdere sammensetningen, inkludert
+mulige farger i mesh-animasjonen og uskarphetens blanding av nærliggende
+farger. En konservativ vurdering av spenn/prøver er tilstrekkelig, men
+skal ikke kalles en garanti. Velg svart eller hvit tekst med best laveste
+kontrast; tekstfarge, eventuelle tekstskygger og kontrastbaserte
+skillelinjer skal være stabile gjennom animasjonen. Ved 0 % opasitet
+vurderes den underliggende bakgrunnen. Når kontrasten er utilstrekkelig
+eller usikker, brukes det eksisterende kontrastmerket (og relevant
+forklaring); ikke endre brukerens valgte fyll eller opasitet automatisk.
+Ingen kontrastberegning per animasjonsbilde.
+
+### Editor, API og eksport
+
+Temaeditoren får to glidebrytere for hver av «Kortbakgrunn» og
+«Korttittelbakgrunn»: «Opasitet» i prosent og «Bakgrunnsuskarphet» i px.
+Egenskapspanelet bruker samme kontroller for aktuelle flater med
+«Standard» (arv) per egenskap. Hold fargevalget uendret; brødtekstflaten
+i kort med tittel får effekter selv om den ikke har et fargevalg.
+Vis tallverdier og øyeblikkelig forhåndsvisning, med samme renderer som
+sliden; ett avsluttet drag er ett angresteg, Escape avbryter utkastet.
+Mobilkontrollene må kunne brukes uten dragging, f.eks. via tallfelt.
+Temaets eksisterende miniatyrkomposisjon viser begge typene.
+
+Utvid eksisterende Agent Core-operasjoner for tema, kort og inspeksjon
+(blant annet set_theme, set_zone_card, get_presentation og inspect_slide)
+med de samme fire temaegenskapene og relevante individuelle overstyringer.
+Utelatte argumenter ved endring bevarer gjeldende verdier; eksplisitt
+tilbakestilling gir arv. REST og MCP deler kontrakt, domeneregler og
+validering; ingen nye verktøy dersom de eksisterende er tilstrekkelige.
+Dokumenter hvilke verktøyskjemaer er endret og behov for oppdatering av
+ChatGPTs Slaids Dev MCP-tilkobling.
+
+Redigering, presentasjonsmodus og delte presentasjoner prioriteres.
+Miniatyrer og sekundære visninger benytter fortsatt statiske mesh-fyll;
+bruk blur der ytelsen tillater det. Ikke endre animasjonens eksisterende
+kontinuitet, reduced-motion-regel eller hvile i skjulte visninger.
+
+PDF skal bevare opasiteten. Undersøk gjenbruk av
+`flattenBackdropFilters` i `src/render/chromium.ts` (se
+`docs/PDF_EXPORT.md`), og begge eksportveier med de nye bakgrunnslagene.
+Hvis riktig uskarphet kan oppnås enkelt og innenfor eksisterende
+ressursgrenser, bevar den. Ellers er det et akseptabelt og dokumentert
+avvik at PDF viser samme fyll og opasitet uten uskarphet. Serverens PDF
+skal ikke rasterisere tekst eller hele slaider for å gjenskape blur.
+Ikke utvid PDF-prosjektet for denne funksjonen. Kontroller også at tekst
+fortsatt er lesbar ved det valgte eksportavviket.
+
+### Etapper og aksept
+
+Arbeidet begynner først når § 14.2 er ferdig. Hver etappe har en
+avgrenset PR; uferdige nye dokumentinnstillinger slippes ikke ut i
+produksjon.
+
+1. **Rendring og teknisk utprøving.** Test ekte slaidrenderer med statisk
+   og animert bakgrunn, forskjellig opasitet/blur, alle tre kortstiler
+   (med tekst og bilde), avrundede hjørner, innholdsforminsking og dype
+   sonetrær. Bruk tydelige kontrastmønstre som avslører feil sampling,
+   også sammenligningsbilder ved 0 og 100 % og ulike blur-radier. Undersøk
+   Chrome/Chromium, Safari/WebKit og Firefox; test mobil i praksis der
+   mulig. Mål bildefrekvens, CPU/GPU og minne mot samme presentasjon
+   uten blur, med mange kort (f.eks. 4, 12, 24, så mange geometrien
+   tillater) og med aktiv mesh-animasjon. Fastsett praktisk øvre grense
+   og kvalitetstiltak etter måling, ikke en vilkårlig grense for antall
+   kort. Ingen usynlige eller opake flater skal bruke filterressurser
+   unødig. Hvis nødvendig, prioriter jevn presentasjon med en dokumentert
+   kvalitetsreduksjon uten å endre lagrede innstillinger.
+2. **Ferdig funksjon.** Fullfør domenemodell, felles renderer, arv,
+   editor, kontrast, lagring/temamaler, deling, API, PDF-avklaring og
+   skjemaversjon ved utgivelsen. Hvis omfanget tilsier det, kan
+   agentstøtte skilles ut før produksjonsaktivering, som i § 14.2.
+   Test gamle presentasjoner/maler, nye verdier og grensetilfeller,
+   per-egenskap-arv, angre/gjør om, konvertering og kopiering, roundtrip
+   gjennom lagring/import/REST/MCP, samt visuell likhet mellom
+   editor/presentasjon/deling. Test at filter ikke endrer geometri,
+   fit-måling, tekstens skarphet eller klikkmål. Test begge PDF-veier med
+   transparent fyll og blur og dokumenter valgt avvik. Kjør relevante
+   enhets-, nettleser- og regresjonstester etter AGENTS.md.
+
+Ferdigkriteriet er uavhengige, forutsigbare effekter på alle aktuelle
+kortflater, uten avhengighet av sonetredybde, stabil lesbarhet og
+akseptabel ytelse med animert bakgrunn. Nøyaktig PDF-blur er ikke et
+ferdigkriterium.
+
+---
+
 ## 15\. Presentasjonstema
 
 Når en ny presentasjon opprettes, spørres det bare om **tittelen**. Dekket
