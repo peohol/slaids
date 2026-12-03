@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { stage, waitForSaved } from './helpers'
+import { addContentToZone, stage, waitForSaved, zoneRects } from './helpers'
 
 /**
  * Animerte mesh-gradienter (§ 14.2, etappe 3), prøvd i en ekte nettleser.
@@ -17,14 +17,14 @@ const LAYER = '.mesh-animation-layer'
 const undo = (page: Page) => page.keyboard.press('Control+z')
 const redo = (page: Page) => page.keyboard.press('Control+Shift+z')
 
-/** Et nytt dekk i prøven med editoren åpen på en ny mesh-gradient for forsidens bakgrunn. */
-async function openEditor(page: Page): Promise<Locator> {
+/** Et nytt dekk i prøven med editoren åpen på en ny mesh-gradient for forsidens bakgrunn (eller aksentfarge). */
+async function openEditor(page: Page, field: 'background' | 'accent' = 'background'): Promise<Locator> {
   await page.goto('/?mesh')
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Animasjon')
   await page.getByTestId('create-presentation').click()
   await expect(page.getByTestId('theme-modal')).toBeVisible()
-  await page.getByTestId('theme-front-background').click()
+  await page.getByTestId(`theme-front-${field}`).click()
   const picker = page.locator('.popover').getByTestId('fill-picker')
   await picker.getByTestId('fill-mode-gradient').click()
   await picker.getByTestId('fill-mesh-new').click()
@@ -33,9 +33,9 @@ async function openEditor(page: Page): Promise<Locator> {
   return dialog
 }
 
-/** En forside med en animert mesh-gradient som bakgrunn. */
-async function animatedFront(page: Page): Promise<void> {
-  const dialog = await openEditor(page)
+/** En forside med en animert mesh-gradient som bakgrunn (eller aksentfarge). */
+async function animatedFront(page: Page, field: 'background' | 'accent' = 'background'): Promise<void> {
+  const dialog = await openEditor(page, field)
   await dialog.getByTestId('mesh-animate').click()
   await expect(dialog.getByTestId('mesh-play')).toBeVisible()
   await dialog.getByTestId('gradient-dialog-done').click()
@@ -85,6 +85,38 @@ test.describe('animerte mesh-gradienter', () => {
     await expect(presented).toHaveCount(1)
     await expectMoving(presented)
     if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/animert-presentasjon.png` })
+    await page.keyboard.press('Escape')
+  })
+
+  test('en animert aksentfarge beveger seg også i overskriftene som arver den, i presentasjonen', { tag: '@pr' }, async ({ page }) => {
+    await animatedFront(page, 'accent')
+    const [zone] = await zoneRects(page)
+    await addContentToZone(page, zone.id, 'titled-card')
+    await stage(page).locator('.ProseMirror').last().click()
+    await page.keyboard.type('# Overskrift')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Tekst')
+    // Kortets tittelfelt har fargen i sin egen bakgrunn; overskriften får den fra
+    // en CSS-variabel på sliden, og står stille mens teksten redigeres.
+    await expect(stage(page).locator(`.card-header > ${LAYER}`)).toHaveCount(1)
+    await expect(stage(page).locator(`.rd-heading > ${LAYER}`)).toHaveCount(0)
+    await waitForSaved(page)
+
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('F5')
+    const shown = page.getByTestId('present-view')
+    await expect(shown).toBeVisible()
+    const heading = shown.locator('.rd-heading').first()
+    await expect(heading.locator(`:scope > ${LAYER}`)).toHaveCount(1)
+    await expectMoving(heading.locator(`:scope > ${LAYER}`))
+    // Laget legger seg bak teksten: midt i overskriften er det overskriften som treffes.
+    await expect(heading).toHaveText('Overskrift')
+    const onTop = await heading.evaluate((node) => {
+      const rect = node.getBoundingClientRect()
+      return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === node
+    })
+    expect(onTop).toBe(true)
+    if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/animert-overskrift.png` })
     await page.keyboard.press('Escape')
   })
 

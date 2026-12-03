@@ -94,8 +94,9 @@ export function MeshEditor({
   const surfaceAspect = shown.aspectRatio ?? objectAspect
   const editAspect = Math.min(EDIT_ASPECT.max, Math.max(EDIT_ASPECT.min, surfaceAspect))
   const stretched = editAspect !== surfaceAspect
-  const playback = useEditorPlayback(shown.animation !== null)
-  const frame = useMemo(() => meshFrameAt(shown, playback.time), [shown, playback.time])
+  const playback = useEditorPlayback(shown.animation)
+  const { clock } = playback
+  const frame = useMemo(() => meshFrameAt(shown, clock), [shown, clock])
 
   const resize = (nextRows: number, nextCols: number) => {
     const { fill, dropped } = resizeMesh(value, nextRows, nextCols)
@@ -250,7 +251,7 @@ export function MeshEditor({
             if (simplified) notify.info(`Animasjon bruker høyst ${GRID_LIMITS.animated.max} × ${GRID_LIMITS.animated.max} punkter, så rutenettet er forenklet.`)
           }}
           onFreeze={() => {
-            commit(freezeMesh(value, playback.time))
+            commit(freezeMesh(value, playback.clock))
             playback.restart()
           }}
           onNewSeed={() => commit(setMeshAnimation(value, (a) => ({ ...a, seed: randomSeed() })))}

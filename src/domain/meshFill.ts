@@ -20,7 +20,7 @@ import {
   textChoiceForLuminance,
   type GradientTextChoice,
 } from './gradient'
-import { animatedColors, animatedFrame, animationColorExtremes, clockAt, staticFrame, type MeshFrame } from './mesh/animation'
+import { animatedColors, animatedFrame, animationColorExtremes, clockAt, staticFrame, type AnimationClock, type MeshFrame } from './mesh/animation'
 import { maxChromaInGamut, normalizeHue, oklchToHex, type Oklch } from './mesh/color'
 import { isMeshValid } from './mesh/edit'
 import {
@@ -403,10 +403,10 @@ export function meshStillFrame(fill: MeshFill): MeshFrame {
   return frame
 }
 
-/** Bildet av fyllet ved tidspunktet `time` (sekunder): stillbildet for en statisk gradient og i t = 0. */
-export function meshFrameAt(fill: MeshFill, time: number): MeshFrame {
-  if (!fill.animation || time === 0) return meshStillFrame(fill)
-  return animatedFrame(fill.mesh, fill.animation, clockAt(fill.animation, time))
+/** Bildet av fyllet ved klokkene `clock`: stillbildet for en statisk gradient og ved begynnelsen. */
+export function meshFrameAt(fill: MeshFill, clock: AnimationClock): MeshFrame {
+  if (!fill.animation || (clock.motion === 0 && clock.color === 0)) return meshStillFrame(fill)
+  return animatedFrame(fill.mesh, fill.animation, clock)
 }
 
 /* ------------------------------------------------------------------ *

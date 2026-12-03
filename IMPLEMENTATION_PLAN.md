@@ -3280,7 +3280,10 @@ Slik er den bygd:
   finner animatoren (`src/ui/mesh/meshAnimator.ts`) elementene som viser et
   animert fylls stillbilde (`animatedMeshStill` i `meshRaster.ts` slår opp
   fyllet bak `blob:`-adressen) og legger et lerret bak innholdet i det
-  samme elementet. Ingen flate trenger å vite om animasjonen, og alt annet –
+  samme elementet. Fyllet kan stå i elementets egen bakgrunn eller komme fra
+  en CSS-variabel over det (overskriftenes og bildetekstenes standardfarge,
+  `--slaids-heading-pill`); da leses den beregnede bakgrunnen, men bare under
+  elementer som har en slik variabel. Ingen flate trenger å vite om animasjonen, og alt annet –
   miniatyrer, biblioteket, eksportene, tekst som redigeres – viser
   stillbildet. Et nytt lag tegnes før nettleseren viser det, så stillbildet
   aldri blinker fram.
@@ -3302,7 +3305,9 @@ Slik er den bygd:
 - **Editoren:** «Animer» gir prototypens standardinnstillinger og et nytt
   forløp (et for stort rutenett forenkles, og det sies fra). Avspillingen
   (Pause/Spill av og tiden) er editorens egen og lagres aldri; den står på
-  pause med «redusert bevegelse». «Ny variasjon» gir et nytt forløp med de
+  pause med «redusert bevegelse». Klokkene integreres med hastigheten som
+  gjelder (`advancePlayback`), så en endret hastighet ikke får bildet til å
+  hoppe. «Ny variasjon» gir et nytt forløp med de
   samme innstillingene, og «Frys» gjør bildet som vises, til en statisk
   gradient (`freezeMesh`). Glidebryterne for bevegelse, farger, samspill,
   frastøtning og løkke er ett utkast per bevegelse, som fargene

@@ -216,10 +216,11 @@ describe('animasjonen i editoren', () => {
   it('«Frys» gir bildet som vises, som en gradient som står stille', () => {
     const fill = fillOf(undefined, true)
     for (const time of [0, 3.7, 125]) {
-      const frozen = freezeMesh(fill, time)
+      const clock = clockAt(fill.animation!, time)
+      const frozen = freezeMesh(fill, clock)
       expect(frozen.animation).toBeNull()
       expectCanonical(frozen)
-      const frame = animatedFrame(fill.mesh, fill.animation!, clockAt(fill.animation!, time))
+      const frame = animatedFrame(fill.mesh, fill.animation!, clock)
       frozen.mesh.nodes.forEach((node, i) => {
         expect(node.position.x).toBeCloseTo(frame.positions[i].x, 3)
         expect(node.position.y).toBeCloseTo(frame.positions[i].y, 3)
@@ -227,7 +228,7 @@ describe('animasjonen i editoren', () => {
     }
     // En statisk gradient fryses ikke.
     const still = fillOf()
-    expect(freezeMesh(still, 5)).toBe(still)
+    expect(freezeMesh(still, { motion: 5, color: 5 })).toBe(still)
   })
 
   it('innstillingene endres bare på en animert gradient, og holdes innenfor det som kan lagres', () => {

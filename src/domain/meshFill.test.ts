@@ -335,7 +335,7 @@ describe('text on a mesh gradient', () => {
       // Tidspunkter mellom prøvene: bildet holder seg innenfor spennet tekstfargen er valgt mot
       // (fargetonen alene kan flytte luminansen litt; en tett tilnærming, som for stillbildet).
       for (let k = 0; k < 30; k++) {
-        const range = meshLuminanceRange(meshFrameAt(fill, k * 7.31 + 0.13))
+        const range = meshLuminanceRange(meshFrameAt(fill, clockAt(fill.animation!, k * 7.31 + 0.13)))
         expect(range.min).toBeGreaterThan(min - 0.01)
         expect(range.max).toBeLessThan(max + 0.01)
       }
@@ -352,12 +352,12 @@ describe('text on a mesh gradient', () => {
     expect(meshContrastColorSets(still)).toEqual([meshStillFrame(still).colors])
   })
 
-  it('the frame at a time is the still image at t = 0, and moves after that', () => {
+  it('the frame at given clocks is the still image at the start, and moves after that', () => {
     const fill = meshFill({ type: 'mesh', mesh: preset(PRESETS[0].id).mesh, animation: defaultAnimation(5) })
-    expect(meshFrameAt(fill, 0)).toBe(meshStillFrame(fill))
-    expect(meshFrameAt(fill, 2).colors).not.toEqual(meshStillFrame(fill).colors)
+    expect(meshFrameAt(fill, { motion: 0, color: 0 })).toBe(meshStillFrame(fill))
+    expect(meshFrameAt(fill, { motion: 2, color: 2 }).colors).not.toEqual(meshStillFrame(fill).colors)
     const still = meshFill({ type: 'mesh', mesh: preset(PRESETS[0].id).mesh })
-    expect(meshFrameAt(still, 2)).toBe(meshStillFrame(still))
+    expect(meshFrameAt(still, { motion: 2, color: 2 })).toBe(meshStillFrame(still))
   })
 
   it('treats a mesh with one colour as that colour', () => {

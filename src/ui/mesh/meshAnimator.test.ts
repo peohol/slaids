@@ -35,7 +35,7 @@ function animatedFill(seed: number, aspectRatio: number | null = null): MeshFill
 }
 
 /** Et vindu med en egen bildeløkke og en bryter for «redusert bevegelse». */
-function fakeWindow(reduced = false) {
+function fakeWindow(reduced = false, painted = new Map<Element, string>()) {
   const frames: FrameRequestCallback[] = []
   const listeners = new Set<() => void>()
   const motion = {
@@ -45,7 +45,11 @@ function fakeWindow(reduced = false) {
   const win = {
     document,
     devicePixelRatio: 2,
-    getComputedStyle: (element: Element) => window.getComputedStyle(element),
+    // Bakgrunnen stilarket gir (jsdom løser ikke opp CSS-variabler).
+    getComputedStyle: (element: Element) => {
+      const style = window.getComputedStyle(element)
+      return { display: style.display, position: style.position, backgroundImage: painted.get(element) ?? style.backgroundImage }
+    },
     matchMedia: () => motion,
     requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
     cancelAnimationFrame: () => frames.splice(0),
@@ -160,6 +164,38 @@ describe('MeshAnimator', () => {
     const faded = scope.querySelectorAll<HTMLCanvasElement>(`.${LAYER_CLASS}`)[3]
     expect(faded.style.opacity).toBe('0.5')
     expect(faded.style.objectFit).toBe('cover')
+  })
+
+  it('finds a fill that reaches an element through a CSS variable set above it', async () => {
+    stills.set('blob:a', { fill: animatedFill(1), opacity: 1 })
+    const painted = new Map<Element, string>()
+    const { win } = fakeWindow(false, painted)
+    const animator = new MeshAnimator(noGpu, win)
+    const holder = surface(null, scope)
+    holder.style.setProperty('--pill', 'url("blob:a")')
+    const heading = surface(null, holder)
+    const plain = surface(null, holder)
+    painted.set(heading, 'url("blob:a")')
+    animator.watch(scope)
+    expect(layersIn(heading)).toBe(1)
+    expect(layersIn(plain) + layersIn(holder)).toBe(0)
+
+    // Variabelen satt over det som animeres, gjelder også.
+    const outer = document.createElement('div')
+    outer.style.setProperty('--pill', 'url("blob:a")')
+    document.body.append(outer)
+    const inner = surface(null, outer)
+    const caption = surface(null, inner)
+    painted.set(caption, 'url("blob:a")')
+    animator.watch(inner)
+    expect(layersIn(caption)).toBe(1)
+    outer.remove()
+
+    // Variabelen tas bort: laget forsvinner.
+    holder.style.removeProperty('--pill')
+    painted.delete(heading)
+    await settle()
+    expect(layersIn(heading)).toBe(0)
   })
 
   it('stops when the scope is no longer watched', () => {

@@ -14,7 +14,6 @@ import {
   GRID_LIMITS,
   animatedFrame,
   clampOklch,
-  clockAt,
   createMesh,
   defaultAnimation,
   frameToMesh,
@@ -26,6 +25,7 @@ import {
   resizeGrid,
   setHandle,
   setNodeColor,
+  type AnimationClock,
   type AnimationSettings,
   type ColorInterpolation,
   type HandleAxis,
@@ -172,13 +172,13 @@ export function animateMesh(fill: MeshFill, seed: number): { fill: MeshFill; sim
 }
 
 /**
- * «Frys» (etappe 3): bildet ved tidspunktet `time` (sekunder) som en statisk
- * gradient – posisjonene og fargene der, og håndtakene som var justert for
- * hånd, med sin faktiske verdi (`frameToMesh`).
+ * «Frys» (etappe 3): bildet ved klokkene `clock` som en statisk gradient –
+ * posisjonene og fargene der, og håndtakene som var justert for hånd, med sin
+ * faktiske verdi (`frameToMesh`).
  */
-export function freezeMesh(fill: MeshFill, time: number): MeshFill {
+export function freezeMesh(fill: MeshFill, clock: AnimationClock): MeshFill {
   if (!fill.animation) return fill
-  const frame = animatedFrame(fill.mesh, fill.animation, clockAt(fill.animation, time))
+  const frame = animatedFrame(fill.mesh, fill.animation, clock)
   return withMesh(fill, frameToMesh(frame, fill.mesh), null)
 }
 

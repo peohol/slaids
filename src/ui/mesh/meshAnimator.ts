@@ -25,8 +25,8 @@
  *   bildefrekvensen senkes når tegningen tar for lang tid.
  *
  * Fyllet finnes bak stillbildets `blob:`-adresse (`animatedMeshStill`), i
- * elementets egen stil. Et fyll som bare står i en CSS-variabel, eller i en
- * tekstlinje, eller i tekst som redigeres, viser stillbildet.
+ * elementets egen stil eller i en CSS-variabel over det (`animatedHosts`).
+ * Et fyll i en tekstlinje, eller i tekst som redigeres, viser stillbildet.
  */
 
 import { clockAt, animatedFrame } from '../../domain/mesh/animation'
@@ -153,11 +153,9 @@ export class MeshAnimator {
   refresh(scope: HTMLElement): void {
     const found = new Set<HTMLElement>()
     if (this.enabled) {
-      const candidates = [scope, ...scope.querySelectorAll<HTMLElement>('[style*="blob:"]')]
-      for (const host of candidates) {
-        const url = blobUrlIn(host.style.backgroundImage || host.style.background)
-        const still = url ? animatedMeshStill(url) : null
-        if (!url || !still || !canHost(host, this.win)) continue
+      for (const [host, url] of animatedHosts(scope, this.win)) {
+        const still = animatedMeshStill(url)
+        if (!still || !canHost(host, this.win)) continue
         found.add(host)
         const existing = this.layers.get(host)
         if (existing && existing.url === url && existing.canvas.parentElement === host) continue
@@ -263,6 +261,48 @@ export class MeshAnimator {
   get layerCount(): number {
     return this.layers.size
   }
+}
+
+/** De animerte stillbildene i en stils egne CSS-variabler. */
+function animatedVariables(style: CSSStyleDeclaration): string[] {
+  const urls: string[] = []
+  for (let i = 0; i < style.length; i++) {
+    const name = style[i]
+    if (!name.startsWith('--')) continue
+    const url = blobUrlIn(style.getPropertyValue(name))
+    if (url && animatedMeshStill(url)) urls.push(url)
+  }
+  return urls
+}
+
+/**
+ * Elementene i `scope` som viser et animert fylls stillbilde, med adressen.
+ * Et fyll står enten i elementets egen bakgrunn, eller i en CSS-variabel på
+ * et element over (overskriftenes og bildetekstenes standardfarge,
+ * `--slaids-heading-pill`) som stilarket gir til bakgrunnen. Det siste krever
+ * den beregnede stilen, så den leses bare under elementer som har en slik
+ * variabel.
+ */
+function animatedHosts(scope: HTMLElement, win: Window): Map<HTMLElement, string> {
+  const hosts = new Map<HTMLElement, string>()
+  const holders = new Set<HTMLElement>()
+  for (const element of [scope, ...scope.querySelectorAll<HTMLElement>('[style*="blob:"]')]) {
+    const url = blobUrlIn(element.style.backgroundImage || element.style.background)
+    if (url && animatedMeshStill(url)) hosts.set(element, url)
+    if (animatedVariables(element.style).length > 0) holders.add(element)
+  }
+  // En variabel satt over `scope` arves av alt i den.
+  for (let parent = scope.parentElement; parent; parent = parent.parentElement) {
+    if (animatedVariables(parent.style).length > 0) holders.add(scope)
+  }
+  for (const holder of holders) {
+    for (const element of [holder, ...holder.querySelectorAll<HTMLElement>('*')]) {
+      if (hosts.has(element) || element.classList.contains(LAYER_CLASS)) continue
+      const url = blobUrlIn(win.getComputedStyle(element).backgroundImage)
+      if (url && animatedMeshStill(url)) hosts.set(element, url)
+    }
+  }
+  return hosts
 }
 
 /** En endring animatoren selv har gjort: et lag lagt til eller fjernet, eller lagets stil. */
