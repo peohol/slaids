@@ -8,8 +8,10 @@
  * (`usePresentationSlider`). Tallfeltet lagrer når man er ferdig med det, så
  * alt kan stilles uten å dra – på en telefon også.
  *
- * I egenskapspanelet har hver egenskap «Standard»: den er trykket inn når
- * kortet arver temaets verdi, og et trykk på den gir arven tilbake.
+ * I egenskapspanelet har hver egenskap «Standard» ved navnet: den er trykket
+ * inn når kortet arver temaets verdi, og et trykk på den gir arven tilbake.
+ * Glidebryteren og tallfeltet står på linjen under, så de får plass også i
+ * et smalt panel.
  */
 
 import { useId } from 'react'
@@ -121,37 +123,10 @@ function SurfaceEffectSlider({
   const text = `${formatNumber(shown)} ${view.unit}`
   return (
     <div className="surface-effect__row">
-      <div className="surface-effect__slider">
+      <div className="surface-effect__head">
         <label htmlFor={id} className="surface-effect__label">
           {view.label}
         </label>
-        <input
-          id={id}
-          type="range"
-          className="surface-effect__range"
-          min={0}
-          max={view.max}
-          step={1}
-          value={shown}
-          style={{
-            background: `linear-gradient(to right, var(--chrome-accent) ${filled}%, var(--chrome-swatch-edge) ${filled}%)`,
-          }}
-          aria-valuetext={inherited ? `${text}, standard` : text}
-          onChange={(event) => slider.onAdjust(Number(event.target.value))}
-          {...sliderGestureProps(slider)}
-          data-testid={`${testId}-slider`}
-        />
-      </div>
-      <div className="surface-effect__controls">
-        <NumberField
-          label={view.label}
-          hideLabel
-          value={shown}
-          unit={view.unit}
-          step={1}
-          onCommit={(next) => run(historyLabel, set(next))}
-          testId={`${testId}-number`}
-        />
         {inherited !== undefined && (
           <button
             type="button"
@@ -167,6 +142,31 @@ function SurfaceEffectSlider({
           </button>
         )}
       </div>
+      <input
+        id={id}
+        type="range"
+        className="surface-effect__range"
+        min={0}
+        max={view.max}
+        step={1}
+        value={shown}
+        style={{
+          background: `linear-gradient(to right, var(--chrome-accent) ${filled}%, var(--chrome-swatch-edge) ${filled}%)`,
+        }}
+        aria-valuetext={inherited ? `${text}, standard` : text}
+        onChange={(event) => slider.onAdjust(Number(event.target.value))}
+        {...sliderGestureProps(slider)}
+        data-testid={`${testId}-slider`}
+      />
+      <NumberField
+        label={view.label}
+        hideLabel
+        value={shown}
+        unit={view.unit}
+        step={1}
+        onCommit={(next) => run(historyLabel, set(next))}
+        testId={`${testId}-number`}
+      />
     </div>
   )
 }
