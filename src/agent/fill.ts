@@ -19,7 +19,7 @@ import {
 } from '../domain/gradient'
 import { normalizeFill, type Fill } from '../domain/fill'
 import { GRID_LIMITS } from '../domain/mesh/model'
-import { animationSchema, meshSchema } from '../domain/mesh/serialize'
+import { strictAnimationSchema, strictMeshSchema } from '../domain/mesh/serialize'
 
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
@@ -81,8 +81,9 @@ const gradientShape = z
 const meshShape = z
   .strictObject({
     type: z.literal('mesh'),
-    mesh: meshSchema,
-    animation: animationSchema
+    // Strenge på hvert nivå: en skrivefeil som `motion.sped` avvises, i stedet for å gi standardverdien.
+    mesh: strictMeshSchema,
+    animation: strictAnimationSchema
       .nullable()
       .optional()
       .describe(

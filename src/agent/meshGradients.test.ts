@@ -96,6 +96,18 @@ describe('fargefeltene tar mesh-gradienter', () => {
     expect(await refused({ type: 'mesh', mesh: { ...looseMesh(), nodes: looseMesh().nodes.slice(1) } })).toMatch(/rader × kolonner/)
     // En ukjent nøkkel øverst er en skrivefeil.
     expect(await refused({ ...staticMesh, animated: true })).toMatch(/animated/)
+    // Også dypere nede: en feilstavet innstilling gir ikke stilltiende standardverdien.
+    expect(await refused({ ...animatedMesh, animation: { seed: 7, motion: { sped: 3 }, color: {} } })).toContain(
+      '"path":"backgroundColor.animation.motion"',
+    )
+    const misspelt = looseMesh()
+    expect(
+      await refused({ type: 'mesh', mesh: { ...misspelt, interpolaton: 'linear' } }),
+    ).toMatch(/interpolaton/)
+    const typoNode = looseMesh()
+    expect(
+      await refused({ type: 'mesh', mesh: { ...typoNode, nodes: typoNode.nodes.map((node, i) => (i === 0 ? { ...node, handels: null } : node)) } }),
+    ).toMatch(/handels/)
     // En feil i formen pekes ut der den er, ikke bare som «ingen form passer».
     const colorless = looseMesh()
     const nodes = colorless.nodes.map((node, index) => (index === 0 ? { position: node.position } : node))

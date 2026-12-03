@@ -3349,8 +3349,11 @@ Slik er den bygd:
 - **Samme felt, én form til.** `agentFillSchema` og `agentGradientSchema`
   (`src/agent/fill.ts`) tar en hex-farge eller en gradient skilt på `type`:
   `linear`, `radial` eller `mesh`. Mesh-formen er motorens egne skjemaer
-  (`meshSchema`, `animationSchema` i `mesh/serialize.ts`, med beskrivelser
-  som verktøyskjemaet viser), så agentene og importen leser det samme.
+  (`mesh/serialize.ts`, med beskrivelser som verktøyskjemaet viser), så
+  agentene og importen leser det samme – for agentene i en streng utgave
+  (`strictMeshSchema`, `strictAnimationSchema`) der et ukjent felt på hvilket
+  som helst nivå avvises, så en skrivefeil som `motion.sped` ikke stilltiende
+  gir standardverdien. Importen ser bort fra ukjente felt, som før.
   Utelatte valgfrie felt får standardverdiene (automatiske håndtak, myk
   blanding, rolige animasjonsinnstillinger); domenets kontroll
   (`normalizeFill` → `normalizeMeshFill`) gir den lagrede formen eller en
