@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fillBaseColor } from './fill'
 import { isMeshValid } from './mesh/edit'
 import { GRID_LIMITS, createMesh, defaultAnimation, overrideKey } from './mesh/model'
@@ -27,6 +27,11 @@ import {
   normalizeMeshFill,
   type MeshFill,
 } from './meshFill'
+
+// Egenskapstestene går gjennom mange tilfeldige rutenett og redigeringer, og hver
+// redigering kontrollerer gyldigheten mange ganger på veien; i hele testkjøringen
+// deler de maskinen med de andre filene (som testene i `mesh/`).
+vi.setConfig({ testTimeout: 30_000 })
 
 function fillOf(mesh = createMesh(3, 3, (row, col) => ({ l: 0.3 + 0.2 * row, c: 0.1, h: 60 * col })), animated = false): MeshFill {
   const result = normalizeMeshFill({ type: 'mesh', mesh, animation: animated ? defaultAnimation(3) : null, aspectRatio: null })
