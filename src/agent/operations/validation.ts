@@ -75,7 +75,7 @@ function contrastFindings(presentation: Presentation, slideIds: readonly string[
 }
 
 const CONTRAST_HINT =
-  ' `contrast` lister flatene der verken svart eller hvit tekst får nok kontrast – en gradient som går fra lyst til mørkt, eller et gjennomsiktig kort over en urolig bakgrunn. Det er lovlig og gjør ikke `valid` false, men skal rettes før levering: roligere gradient, høyere opacity eller mer uskarphet.'
+  ' `contrast` lister flatene der verken svart eller hvit tekst får nok kontrast – en gradient som går fra lyst til mørkt, eller et gjennomsiktig kort over en urolig bakgrunn. Det er lovlig og gjør ikke `valid` false, men skal rettes før levering: en roligere gradient eller høyere opacity.'
 
 export const validateSlideOperation = defineOperation({
   name: 'validate_slide',

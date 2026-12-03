@@ -499,9 +499,10 @@ uten effekt, og det passer de fleste dekk. Effektene er et virkemiddel som henge
 sammen med bakgrunnen: over en gradient eller mesh-gradient kan en svak
 gjennomsiktighet med litt uskarphet la bakgrunnen skimte gjennom uten at teksten
 blir urolig, mens uskarphet over en ensfarget bakgrunn ikke gjør noe. Lav
-dekkevne uten uskarphet over en urolig eller animert bakgrunn går ut over
-lesbarheten. `validate_slide` og `validate_presentation` rapporterer slike flater
-i `contrast`, det samme som kontrastmerket i editoren. Bruk samme effekt i hele
+dekkevne over en urolig eller animert bakgrunn går ut over lesbarheten.
+`validate_slide` og `validate_presentation` rapporterer slike flater i
+`contrast`, det samme som kontrastmerket i editoren. Et slikt funn rettes med
+høyere dekkevne eller en roligere bakgrunn; mer uskarphet løser det ikke. Bruk samme effekt i hele
 dekket eller en inndeling, og kontroller med en rendret forhåndsvisning.
 
 ## 9. Kilder går gjennom referansesystemet

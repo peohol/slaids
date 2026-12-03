@@ -110,7 +110,8 @@ function contentContrasts(
 /** Hva på sliden som har for lav kontrast, hver ting én gang, i en fast rekkefølge. */
 export function fillWarnings(presentation: Presentation, slideId: string): FillWarning[] {
   const slide = presentation.slides.find((entry) => entry.id === slideId)
-  if (!slide) return []
+  // En miniapp eller video fyller hele sliden selv: ingen Slaids-tekst står mot bakgrunnen.
+  if (!slide || (slide.kind !== 'content' && slide.kind !== 'section')) return []
   const section = sectionGoverning(presentation, slideId)
   const contrasts: [FillWarning, FillContrast][] = [['background', fillContrast(section.backgroundColor)]]
   if (slide.kind === 'section') contrasts.push(['accent', fillContrast(section.accentColor)])

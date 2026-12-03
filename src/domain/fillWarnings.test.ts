@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeGradient, type Gradient } from './gradient'
 import { fillWarnings } from './fillWarnings'
 import { BUILT_IN_GRADIENTS } from './gradientLibrary'
-import { createPresentation } from './presentation'
+import { createInteractiveSlide, createPresentation } from './presentation'
 import { createCaption, createImage, createTitledImageCard } from './content'
 import type { ContentSlide, Presentation, SectionSlide, ZoneContent } from './types'
 
@@ -118,6 +118,14 @@ describe('fillWarnings', () => {
       surfaceEffects: { card: { opacity: 1 } },
     })
     expect(fillWarnings(presentation, slide.id)).toEqual(['background'])
+  })
+
+  it('sier ingenting om en miniapp-slide, som fyller hele flaten selv', () => {
+    const { presentation: base, front } = deck()
+    front.backgroundColor = UNREADABLE
+    const app = createInteractiveSlide({ name: 'App', fileName: 'app.html', html: '<p>Hei</p>' })
+    const presentation: Presentation = { ...base, slides: [...base.slides, app] }
+    expect(fillWarnings(presentation, app.id)).toEqual([])
   })
 
   it('kjenner ikke en slide som ikke finnes', () => {
