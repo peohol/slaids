@@ -56,6 +56,7 @@ import { VideoLargeView } from '../video/VideoLargeView'
 import { VideoPlaybackProvider } from '../video/VideoPlayback'
 import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
+import { useMeshAnimation } from '../mesh/useMeshAnimation'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -148,6 +149,8 @@ export function PresentationPlayer({
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const scale = useFitScale(stageRef, 1)
+  // Den aktive siden spiller av animerte mesh-gradienter (§ 14.2, etappe 3).
+  useMeshAnimation(stageRef)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   const workspace = useWorkspace()
   /*

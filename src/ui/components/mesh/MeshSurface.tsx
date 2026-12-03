@@ -11,15 +11,17 @@
  * en stiplet ramme viser utsnittet som faktisk blir fyllet (`visible`).
  *
  * Det som vises, er det samme stillbildet fyllet får overalt ellers – samme
- * tegning, samme farger –, også mens et punkt dras. Et drag går gjennom
+ * tegning, samme farger –, også mens et punkt dras. En animert gradient
+ * tegnes der avspillingen er kommet (`frame`); punktene og rutenettet viser
+ * da grunnbildet den beveger seg rundt, med punktene slik de står nå oppå. Et drag går gjennom
  * eierens `begin` (`useGradientDrag`), så hele draget er ett angresteg og
  * Escape legger det tilbake. Med tastaturet flyttes det valgte punktet med
  * piltastene (Shift: ti ganger så langt, Alt: en tidel).
  */
 
 import { useRef, type KeyboardEvent } from 'react'
-import { oklchToHex } from '../../../domain/mesh'
-import { meshStillFrame, type MeshFill } from '../../../domain/meshFill'
+import { oklchToHex, type MeshFrame } from '../../../domain/mesh'
+import type { MeshFill } from '../../../domain/meshFill'
 import { MESH_NUDGE, moveMeshNode, nudgeMeshNode, setMeshHandleEnd } from '../../../domain/meshEdit'
 import { GRIP_MARGIN } from '../../mesh/handleGrip'
 import { MeshOverlay, type MeshOverlayView } from '../../mesh/MeshOverlay'
@@ -29,6 +31,8 @@ import { useAvailableWidth, usePaintedFrame } from './meshCanvas'
 export interface MeshSurfaceProps {
   /** Det som vises: utkastet under et drag, ellers fyllet. */
   shown: MeshFill
+  /** Bildet som tegnes: stillbildet, eller bildet avspillingen er kommet til. */
+  frame: MeshFrame
   /** Det endringene regnes fra (fyllet slik eieren sist ga det). */
   value: MeshFill
   /** Bredde/høyde for flaten slik den vises. */
@@ -47,6 +51,7 @@ export interface MeshSurfaceProps {
 
 export function MeshSurface({
   shown,
+  frame,
   value,
   aspect,
   maxHeight,
@@ -63,7 +68,6 @@ export function MeshSurface({
   const available = useAvailableWidth(areaRef, GRIP_MARGIN)
   const width = Math.max(0, Math.floor(Math.min(available, maxHeight * aspect)))
   const height = Math.max(0, Math.floor(width / aspect))
-  const frame = meshStillFrame(shown)
   usePaintedFrame(canvasRef, frame, width, height)
 
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {

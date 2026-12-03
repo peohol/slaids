@@ -120,6 +120,69 @@ export function surfaceRegion(width: number, height: number, view: SurfaceView):
 }
 
 /**
+ * Tegn bildet i størrelsen `size` med den delte konteksten og kopier det,
+ * skalert, til hvert lerret. Gir lerretene som faktisk fikk bildet – et
+ * lerret uten 2D-kontekst får det ikke –, eller `null` når GPU-en ikke kan:
+ * ingen WebGL 2, bildet er større enn GPU-en tåler, tegnebufferen ble mindre
+ * enn det ble bedt om, eller tegningen feilet.
+ */
+function paintWithGpu(
+  targets: readonly HTMLCanvasElement[],
+  { width, height }: { width: number; height: number },
+  frame: MeshFrame,
+  view: SurfaceView,
+  shared: MeshGpu,
+): HTMLCanvasElement[] | null {
+  const acquired = shared.acquire()
+  if (!acquired) return null
+  const { gpu, canvas } = acquired
+  try {
+    if (Math.max(width, height) > gpu.maxSize) return null
+    canvas.width = width
+    canvas.height = height
+    const buffer = gpu.drawingBufferSize
+    if (buffer.width !== width || buffer.height !== height) return null
+    gpu.takeErrors()
+    gpu.render(frame, { dither: true, region: surfaceRegion(width, height, view) })
+    if (gpu.isContextLost || gpu.takeErrors().length > 0) return null
+    const painted: HTMLCanvasElement[] = []
+    for (const target of targets) {
+      const context = target.getContext('2d')
+      if (!context) continue
+      context.clearRect(0, 0, target.width, target.height)
+      if (target.width === width && target.height === height) context.drawImage(canvas, 0, 0)
+      else {
+        context.imageSmoothingEnabled = true
+        context.imageSmoothingQuality = 'high'
+        context.drawImage(canvas, 0, 0, target.width, target.height)
+      }
+      painted.push(target)
+    }
+    return painted
+  } catch (error) {
+    console.warn('Mesh-gradienten kunne ikke tegnes med GPU-en:', error)
+    return null
+  }
+}
+
+/**
+ * Et bilde av en animert gradient på flere lerreter (animatoren, § 14.2
+ * etappe 3): tegnet én gang i størrelsen `size` med den delte konteksten og
+ * kopiert, skalert, til hvert lerret i dets egen størrelse. Bare med GPU-en.
+ * Gir lerretene som fikk bildet, eller `null` når GPU-en ikke kan; der
+ * bildet mangler, vises stillbildet.
+ */
+export function paintMeshFrameOnGpu(
+  targets: readonly HTMLCanvasElement[],
+  size: { width: number; height: number },
+  frame: MeshFrame,
+  shared: MeshGpu = appMeshGpu,
+): HTMLCanvasElement[] | null {
+  if (targets.length === 0 || size.width === 0 || size.height === 0) return null
+  return paintWithGpu(targets, size, frame, WHOLE_SURFACE, shared)
+}
+
+/**
  * Tegn et bilde av en mesh-gradient på et synlig lerret (editoren), med den
  * delte konteksten: bildet tegnes der og kopieres over, så appen aldri får
  * en kontekst til. `view` er utsnittet av flaten lerretet viser (standard:
@@ -136,29 +199,7 @@ export function paintMeshFrame(
   const { width, height } = target
   const context = target.getContext('2d')
   if (!context || width === 0 || height === 0) return
-  const acquired = shared.acquire()
-  if (acquired) {
-    const { gpu, canvas } = acquired
-    try {
-      if (Math.max(width, height) <= gpu.maxSize) {
-        canvas.width = width
-        canvas.height = height
-        const buffer = gpu.drawingBufferSize
-        if (buffer.width === width && buffer.height === height) {
-          gpu.takeErrors()
-          gpu.render(frame, { dither: true, region: surfaceRegion(width, height, view) })
-          const errors = gpu.takeErrors()
-          if (!gpu.isContextLost && errors.length === 0) {
-            context.clearRect(0, 0, width, height)
-            context.drawImage(canvas, 0, 0)
-            return
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Mesh-gradienten tegnes med programvaretegneren:', error)
-    }
-  }
+  if (paintWithGpu([target], target, frame, view, shared)?.length) return
   const scale = Math.min(1, SOFTWARE_PAINT_SIDE / Math.max(width, height))
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))

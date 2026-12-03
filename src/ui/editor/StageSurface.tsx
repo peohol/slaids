@@ -22,6 +22,7 @@ import type { Rect } from '../../domain/types'
 import { useContainerBox } from '../slide/useFitScale'
 import { useStageGestures, type PinchGesture } from './stageGestures'
 import { FULL_SLIDE, NO_ZOOM, isZoomed, panBy, stageView, viewRect, zoomAbout, type StageZoom } from './stageView'
+import { useMeshAnimation } from '../mesh/useMeshAnimation'
 
 /** What kind of page is on the slide, published for the stylesheets and tests. */
 export type StageKind = 'content' | 'section' | 'interactive' | 'video' | 'readonly'
@@ -139,6 +140,8 @@ export function StageSurface({
 }: StageSurfaceProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const slideElement = useRef<HTMLDivElement>(null)
+  // Scenen spiller av animerte mesh-gradienter (§ 14.2, etappe 3).
+  useMeshAnimation(slideElement)
   const box = useContainerBox(viewportRef)
   const shown = viewRect(base, zoom)
   const view = stageView(box, shown)

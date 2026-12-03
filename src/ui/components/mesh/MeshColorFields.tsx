@@ -18,11 +18,12 @@
  * lagrer det som vises.
  */
 
-import { useId, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { MAX_CHROMA, hexToOklch, isOklchInGamut, oklchToHex, type Oklch } from '../../../domain/mesh'
 import { displayableChroma } from '../../../domain/meshFill'
 import { ColorSwatchGrid } from '../ColorPicker'
+import { MeshSlider } from './MeshSlider'
 
 export interface MeshColorFieldsProps {
   color: Oklch
@@ -43,9 +44,6 @@ function track(steps: number, at: (t: number) => Oklch): string {
   const colors = Array.from({ length: steps }, (_, i) => oklchToHex(at(i / (steps - 1))))
   return `linear-gradient(to right, ${colors.join(', ')})`
 }
-
-/** Tastene som flytter en glidebryter. */
-const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
 
 const decimal = (value: number, digits: number) => value.toFixed(digits).replace('.', ',')
 
@@ -98,7 +96,7 @@ export function MeshColorFields({ color, onStart, onAdjust, onRelease, onCancel,
           />
         </label>
       </div>
-      <Channel
+      <MeshSlider
         label="Lyshet"
         value={color.l}
         max={1}
@@ -109,7 +107,7 @@ export function MeshColorFields({ color, onStart, onAdjust, onRelease, onCancel,
         {...gesture}
         testId="mesh-node-lightness"
       />
-      <Channel
+      <MeshSlider
         label="Fargestyrke"
         value={color.c}
         max={MAX_CHROMA}
@@ -120,7 +118,7 @@ export function MeshColorFields({ color, onStart, onAdjust, onRelease, onCancel,
         {...gesture}
         testId="mesh-node-chroma"
       />
-      <Channel
+      <MeshSlider
         label="Fargetone"
         value={color.h}
         max={359}
@@ -144,64 +142,6 @@ export function MeshColorFields({ color, onStart, onAdjust, onRelease, onCancel,
           </button>
         </p>
       )}
-    </div>
-  )
-}
-
-function Channel({
-  label,
-  value,
-  max,
-  step,
-  shown,
-  background,
-  onStart,
-  onAdjust,
-  onRelease,
-  onCancel,
-  testId,
-}: {
-  label: string
-  value: number
-  max: number
-  step: number
-  shown: ReactNode
-  background: string
-  onStart: () => void
-  onAdjust: (value: number) => void
-  onRelease: () => void
-  onCancel: () => void
-  testId: string
-}) {
-  const id = useId()
-  return (
-    <div className="mesh-color__channel">
-      <label htmlFor={id} className="mesh-color__label">
-        {label}
-      </label>
-      <input
-        id={id}
-        type="range"
-        className="mesh-color__range"
-        min={0}
-        max={max}
-        step={step}
-        value={value}
-        style={{ background }}
-        aria-valuetext={String(shown)}
-        onChange={(event) => onAdjust(Number(event.target.value))}
-        onPointerDown={onStart}
-        onPointerUp={onRelease}
-        onPointerCancel={onCancel}
-        onLostPointerCapture={onCancel}
-        // En tast som holdes, gjentas: bevegelsen begynner bare ved det første trykket.
-        onKeyDown={(event) => SLIDER_KEYS.has(event.key) && !event.repeat && onStart()}
-        // Bare tasten som beveger, slipper; Escape som legger tilbake, gjør det ikke.
-        onKeyUp={(event) => SLIDER_KEYS.has(event.key) && onRelease()}
-        onBlur={onRelease}
-        data-testid={testId}
-      />
-      <span className="mesh-color__value">{shown}</span>
     </div>
   )
 }

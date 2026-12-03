@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fillBaseColor } from './fill'
+import { animatedFrame, clockAt } from './mesh/animation'
 import { isMeshValid } from './mesh/edit'
-import { GRID_LIMITS, createMesh, defaultAnimation, overrideKey } from './mesh/model'
+import { GRID_LIMITS, createMesh, defaultAnimation, nodeVariation, overrideKey } from './mesh/model'
 import { hexToOklch, isOklchInGamut, MAX_CHROMA } from './mesh/color'
 import { randomlyEditedMesh } from './mesh/testUtils'
 import {
+  animateMesh,
+  freezeMesh,
   hasManualHandles,
   meshGridLimits,
   moveMeshNode,
@@ -13,10 +16,12 @@ import {
   resetMeshGeometry,
   resetMeshHandles,
   resizeMesh,
+  setMeshAnimation,
   setMeshAspectRatio,
   setMeshHandleEnd,
   setMeshInterpolation,
   setMeshNodeColor,
+  setMeshNodeRule,
   startingMesh,
 } from './meshEdit'
 import {
@@ -189,5 +194,85 @@ describe('JSON i prototypens format', () => {
     expect(meshFillFileName('Nordlys over Tromsø!')).toBe('nordlys-over-tromsø.json')
     expect(meshFillFileName('a/b\\c:d')).not.toMatch(/[/\\:]/)
     expect(meshFillFileName('   ')).toBe('mesh-gradient.json')
+  })
+})
+
+describe('animasjonen i editoren', () => {
+  it('«Animer» gir standardinnstillingene med forløpet som ble trukket, og forenkler et for stort rutenett', () => {
+    const small = animateMesh(fillOf(), 42)
+    expect(small.simplified).toBe(false)
+    expect(small.fill.animation).toEqual(defaultAnimation(42))
+    expect(small.fill.mesh).toEqual(fillOf().mesh)
+    expectCanonical(small.fill)
+
+    const big = resizeMesh(fillOf(), GRID_LIMITS.static.max, GRID_LIMITS.static.max).fill
+    const animated = animateMesh(big, 7)
+    expect(animated.simplified).toBe(true)
+    expect([animated.fill.mesh.rows, animated.fill.mesh.cols]).toEqual([GRID_LIMITS.animated.max, GRID_LIMITS.animated.max])
+    expectCanonical(animated.fill)
+    // Et fyll som alt er animert, endres ikke.
+    expect(animateMesh(animated.fill, 9).fill).toBe(animated.fill)
+  })
+
+  it('«Frys» gir bildet som vises, som en gradient som står stille', () => {
+    const fill = fillOf(undefined, true)
+    for (const time of [0, 3.7, 125]) {
+      const clock = clockAt(fill.animation!, time)
+      const frozen = freezeMesh(fill, clock)
+      expect(frozen.animation).toBeNull()
+      expectCanonical(frozen)
+      const frame = animatedFrame(fill.mesh, fill.animation!, clock)
+      frozen.mesh.nodes.forEach((node, i) => {
+        expect(node.position.x).toBeCloseTo(frame.positions[i].x, 3)
+        expect(node.position.y).toBeCloseTo(frame.positions[i].y, 3)
+      })
+    }
+    // En statisk gradient fryses ikke.
+    const still = fillOf()
+    expect(freezeMesh(still, { motion: 5, color: 5 })).toBe(still)
+  })
+
+  it('innstillingene endres bare på en animert gradient, og holdes innenfor det som kan lagres', () => {
+    const still = fillOf()
+    expect(setMeshAnimation(still, (a) => ({ ...a, seed: 1 }))).toBe(still)
+    const fill = fillOf(undefined, true)
+    const slower = setMeshAnimation(fill, (a) => ({ ...a, motion: { ...a.motion, speed: 0.25 } }))
+    expect(slower.animation!.motion.speed).toBe(0.25)
+    expectCanonical(slower)
+  })
+})
+
+describe('punktreglene i editoren', () => {
+  it('låser fargen og gir egne verdier felt for felt, og «Felles» tar dem bort igjen', () => {
+    const fill = fillOf(undefined, true)
+    const key = overrideKey(1, 2)
+    const index = 1 * fill.mesh.cols + 2
+    const locked = setMeshNodeRule(fill, index, (rule) => ({ ...rule, locked: true }))
+    expect(locked.animation!.overrides[key]).toEqual({ locked: true })
+    expectCanonical(locked)
+
+    const hue = setMeshNodeRule(locked, index, (rule) => ({ ...rule, locked: undefined, hue: 90 }))
+    expect(hue.animation!.overrides[key]).toEqual({ hue: 90 })
+    const variation = nodeVariation(hue.animation!, 1, 2)
+    expect(variation.values.hue).toBe(90)
+    expect(variation.inherited).toEqual({ hue: false, chroma: true, lightness: true })
+    // De andre punktene følger fortsatt gradienten.
+    expect(nodeVariation(hue.animation!, 0, 0).inherited.hue).toBe(true)
+
+    // Uten regler står punktet ikke i definisjonen.
+    const back = setMeshNodeRule(hue, index, (rule) => ({ ...rule, hue: undefined }))
+    expect(back.animation!.overrides).toEqual({})
+    expectCanonical(back)
+    expect(setMeshNodeRule(fillOf(), index, () => ({ locked: true }))).toEqual(fillOf())
+  })
+
+  it('importerte regler kan endres, og følger punktene når rutenettet endres', () => {
+    const base = fillOf(createMesh(3, 3, () => ({ l: 0.5, c: 0.1, h: 200 })), true)
+    const imported = normalizeMeshFill({ ...base, animation: { ...base.animation!, overrides: { [overrideKey(2, 2)]: { chroma: 0.05, lightness: 0.1 } } } })
+    if (!imported.ok) throw new Error(imported.message)
+    const changed = setMeshNodeRule(imported.value, 8, (rule) => ({ ...rule, chroma: undefined, hue: 30 }))
+    expect(changed.animation!.overrides).toEqual({ [overrideKey(2, 2)]: { lightness: 0.1, hue: 30 } })
+    const smaller = resizeMesh(changed, 2, 2).fill
+    expect(smaller.animation!.overrides).toEqual({ [overrideKey(1, 1)]: { lightness: 0.1, hue: 30 } })
   })
 })
