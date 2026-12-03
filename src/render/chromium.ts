@@ -253,6 +253,11 @@ function servedImages(files: PdfPrintRequest['files']): ServedImages {
  * elementet – med uskarpheten, uten elementets egen farge og tekst – og bildet
  * legges inn som elementets bakgrunn under den opprinnelige fargen. Teksten
  * forblir tekst; bare den uskarpe flaten blir et bilde, i dobbel oppløsning.
+ *
+ * En gjennomsiktig kortflate (§ 14.3) har filteret på et eget lag bak fyllet og
+ * innholdet (`surfaceLayers.tsx`). Da er det hele flaten som skjules mens
+ * bildet tas, unntatt filterlaget selv, og bildet blir filterlagets bakgrunn;
+ * fyllaget over det beholder sin egen dekkevne.
  */
 export async function flattenBackdropFilters(page: Page): Promise<number> {
   const targets = await page.evaluate(() => {
@@ -264,6 +269,10 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
       const rect = element.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return
       element.setAttribute('data-slaids-backdrop', String(index))
+      // Et filterlag bak en gjennomsiktig kortflate (`surfaceLayers.tsx`) har
+      // fyllet og innholdet som søsken over seg; det er flaten som skjules.
+      const host = element.matches('.surface-layer') ? element.closest('.surface--layered') : null
+      ;(host ?? element).setAttribute('data-slaids-backdrop-host', String(index))
       found.push({
         index,
         x: rect.left + window.scrollX,
@@ -279,11 +288,13 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
   const hide = await page.addStyleTag({
     content:
       '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
-      '[data-slaids-backdrop-hidden] * { visibility: hidden !important; }',
+      '[data-slaids-backdrop-hidden] *:not([data-slaids-backdrop-shot]) { visibility: hidden !important; }',
   })
   for (const target of targets) {
     const selector = `[data-slaids-backdrop="${target.index}"]`
-    await page.$eval(selector, (element) => element.setAttribute('data-slaids-backdrop-hidden', ''))
+    const host = `[data-slaids-backdrop-host="${target.index}"]`
+    await page.$eval(selector, (element) => element.setAttribute('data-slaids-backdrop-shot', ''))
+    await page.$eval(host, (element) => element.setAttribute('data-slaids-backdrop-hidden', ''))
     const shot = await page.screenshot({
       type: 'png',
       encoding: 'base64',
@@ -294,7 +305,8 @@ export async function flattenBackdropFilters(page: Page): Promise<number> {
       selector,
       (element, data) => {
         const node = element as HTMLElement
-        node.removeAttribute('data-slaids-backdrop-hidden')
+        node.removeAttribute('data-slaids-backdrop-shot')
+        document.querySelector('[data-slaids-backdrop-hidden]')?.removeAttribute('data-slaids-backdrop-hidden')
         const style = getComputedStyle(node)
         const tint = style.backgroundColor
         // En bildetekst med gradient (§ 14.1) har fargen sin som bakgrunnsbilde,

@@ -39,6 +39,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import { FIT_TOLERANCE } from '../../domain/constants'
@@ -76,6 +77,10 @@ export function drawZoneFit(
   // Et område inne i et kort er et flex-element; den gitte størrelsen gjelder.
   element.style.flex = '0 0 auto'
   element.style.transform = scaled ? `scale(${scale})` : ''
+  // For lagene bak en gjennomsiktig kortflate (`surfaceLayers.tsx`): skalaen
+  // uskarpheten deles på, og bredden boksen legges ut i.
+  element.style.setProperty('--slaids-zone-scale', scaled ? String(scale) : '')
+  element.style.setProperty('--slaids-zone-width', `${width / scale}px`)
   element.parentElement?.classList.toggle('zone-fit__clip--scaled', scaled)
 }
 
@@ -105,7 +110,9 @@ export function fitTarget(element: HTMLElement, width: number, height: number): 
   const region = element.querySelector<HTMLElement>('[data-fit-region]')
   const box = region?.parentElement
   if (!region || !box) return { element, width, height }
-  for (const property of ['width', 'height', 'flex', 'transform']) region.style.removeProperty(property)
+  for (const property of ['width', 'height', 'flex', 'transform', '--slaids-zone-scale', '--slaids-zone-width']) {
+    region.style.removeProperty(property)
+  }
   box.classList.remove('zone-fit__clip--scaled')
   const style = getComputedStyle(box)
   return {
@@ -328,11 +335,15 @@ export function ZoneFitBox({ width, height, onScale, marker, children }: ZoneFit
         <div
           className="zone-fit__inner"
           ref={innerRef}
-          style={{
-            width: width / fit.zone,
-            height: height / fit.zone,
-            transform: zoneScaled ? `scale(${fit.zone})` : undefined,
-          }}
+          style={
+            {
+              width: width / fit.zone,
+              height: height / fit.zone,
+              transform: zoneScaled ? `scale(${fit.zone})` : undefined,
+              '--slaids-zone-scale': zoneScaled ? fit.zone : undefined,
+              '--slaids-zone-width': `${width / fit.zone}px`,
+            } as CSSProperties
+          }
         >
           {children}
         </div>

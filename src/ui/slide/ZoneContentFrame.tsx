@@ -15,8 +15,9 @@ import {
 } from '../../domain/constants'
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
 import { cardShadow, themeMetrics, type ThemeMetrics } from '../../domain/metrics'
+import { NEUTRAL_CARD_SURFACE_EFFECTS, type SurfaceEffect } from '../../domain/surfaceEffect'
 import { WHITE } from '../../domain/color'
-import { fillCss, fillDividerColor, fillTextColor, fillTextShadow } from '../../domain/fill'
+import { fillDividerColor, fillTextColor, fillTextShadow } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
 import type {
   TextAlign,
@@ -31,6 +32,7 @@ import type {
 } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { pillTokenStyle } from './pillTokens'
+import { surfaceBackground, tabLayeredStyle } from './surfaceLayers'
 
 export interface ZoneContentFrameProps {
   content: ZoneContent
@@ -249,9 +251,10 @@ export function ZoneContentFrame({
   renderVideo,
   renderDivider,
 }: ZoneContentFrameProps) {
-  const { theme } = useSlideRender()
+  const { theme, surfaceEffects } = useSlideRender()
   const colors = usePageColors()
   const tokens = themeMetrics(theme)
+  const effects = surfaceEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS
 
   if (content.kind === 'negative-space') {
     /*
@@ -323,19 +326,20 @@ export function ZoneContentFrame({
 
   if (content.kind === 'untitled-card') {
     const color = fillTextColor(content.backgroundColor)
+    const surface = surfaceBackground(content.backgroundColor, effects.card, { shadow: cardShadow(theme) })
     return (
       <div
-        className="zone-content zone-content--card"
+        className={surface.layered ? 'zone-content zone-content--card surface--layered' : 'zone-content zone-content--card'}
         data-content-kind="untitled-card"
         style={{
-          background: fillCss(content.backgroundColor),
+          ...surface.style,
           color,
           borderRadius: CARD_RADIUS,
-          boxShadow: cardShadow(theme),
           padding: tokens.cardPadding,
           textShadow: fillTextShadow(content.backgroundColor),
         }}
       >
+        {surface.layers}
         <SubfieldStack
           body={content.body}
           dividerColor={CARD_DIVIDER_COLOR}
@@ -357,7 +361,16 @@ export function ZoneContentFrame({
   const isImage = titled.kind === 'titled-image-card'
   const headerColor = titled.headerColor ?? colors.accent
   const headerText = fillTextColor(headerColor)
-  const look = titledCardStyles(tokens, cardShadow(theme), titleAlign(titled.title), isImage)
+  const align = titleAlign(titled.title)
+  const look = titledCardStyles(tokens, cardShadow(theme), align, isImage)
+  const { boxShadow: headerShadow, ...headerLook } = look.header
+  const isTab = tokens.titledCardStyle === 'tab'
+  const header = surfaceBackground(headerColor, effects.cardTitle, {
+    shadow: headerShadow,
+    tab: isTab ? { align, margin: tokens.cardTitleInset / 2 } : undefined,
+  })
+  const headerBox =
+    isTab && header.layered ? { ...headerLook, ...tabLayeredStyle(tokens.cardHeaderHeight, tokens.cardPadding) } : headerLook
   return (
     /*
      * The card paints nothing itself: the header and the body each carry their
@@ -392,18 +405,19 @@ export function ZoneContentFrame({
       } as CSSProperties}
     >
       <div
-        className="card-header"
+        className={header.layered ? 'card-header surface--layered' : 'card-header'}
         data-fit-scroll=""
         data-fit-axis="x"
         data-fit-part={CARD_TITLE_PART}
         style={{
-          ...look.header,
-          background: fillCss(headerColor),
+          ...headerBox,
+          ...header.style,
           color: headerText,
           textShadow: fillTextShadow(headerColor),
           fontFamily: theme.headingFontFamily,
         }}
       >
+        {header.layers}
         {renderTitle(titled)}
       </div>
       {titled.kind === 'titled-image-card' ? (
@@ -422,15 +436,7 @@ export function ZoneContentFrame({
           </div>
         </div>
       ) : (
-        <div
-          className="card-body"
-          style={{
-            ...look.body,
-            background: WHITE,
-            padding: tokens.cardPadding,
-            color: '#000',
-          }}
-        >
+        <TitledCardBody look={look.body} effect={effects.card} padding={tokens.cardPadding}>
           {/*
             Innholdet er sitt eget område for forminsking (`ZoneFitBox`): tekst
             som ikke får plass her, tegnes mindre uten at tittelen gjør det.
@@ -444,8 +450,36 @@ export function ZoneContentFrame({
               renderDivider={renderDivider}
             />
           </div>
-        </div>
+        </TitledCardBody>
       )}
+    </div>
+  )
+}
+
+/**
+ * Innholdet i et kort med tittel: en hvit flate, med kortets effekt (§ 14.3).
+ * Fargen er fast hvit; bare dekkevnen og uskarpheten kan endres.
+ */
+function TitledCardBody({
+  look,
+  effect,
+  padding,
+  children,
+}: {
+  look: CSSProperties
+  effect: SurfaceEffect
+  padding: number
+  children: ReactNode
+}) {
+  const { boxShadow, ...rest } = look
+  const surface = surfaceBackground(WHITE, effect, { shadow: boxShadow })
+  return (
+    <div
+      className={surface.layered ? 'card-body surface--layered' : 'card-body'}
+      style={{ ...rest, ...surface.style, padding, color: '#000' }}
+    >
+      {surface.layers}
+      {children}
     </div>
   )
 }
