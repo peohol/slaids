@@ -80,7 +80,7 @@ describe('PDF med gjennomsiktige og uskarpe kort', () => {
           flattenMs,
           pdfKb: Math.round(statSync(pdfPath).size / 1024),
           pdfImages: images,
-          textKept: /Skarp\s+tekst/.test(text) && /Tekst\s+og\s+innhold/.test(text),
+          textKept: /Kort\s+1\b/.test(text) && /Skarp\s+tekst/.test(text),
           meanDiffPdfVsScreen: Number(meanDifference(a.data, pdfPng.data, a.channels, pdfPng.channels, pixels).toFixed(2)),
           meanDiffRasterVsScreen: r.width === 1600 ? Number(meanDifference(a.data, r.data, a.channels, r.channels, pixels).toFixed(2)) : null,
         }

@@ -3442,6 +3442,7 @@ produksjon.
    kort. Ingen usynlige eller opake flater skal bruke filterressurser
    unødig. Hvis nødvendig, prioriter jevn presentasjon med en dokumentert
    kvalitetsreduksjon uten å endre lagrede innstillinger.
+   Resultater og anbefalinger: `docs/CARD_SURFACE_EFFECTS_TRIAL.md`.
 2. **Ferdig funksjon.** Fullfør domenemodell, felles renderer, arv,
    editor, kontrast, lagring/temamaler, deling, API, PDF-avklaring og
    skjemaversjon ved utgivelsen. Hvis omfanget tilsier det, kan
