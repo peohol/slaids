@@ -20,12 +20,13 @@ import { expectMoving } from './meshMotion'
 import { decodePng, type Bitmap } from '../src/render/png'
 import { setSectionAccentColor, setSectionBackgroundColor } from '../src/domain/commands'
 import { animateMesh, startingMesh } from '../src/domain/meshEdit'
-import { createUntitledCard } from '../src/domain/content'
+import { createTitledCard, createUntitledCard } from '../src/domain/content'
 import { createLeaf, createSplit } from '../src/domain/layout'
+import { normalizeGradient } from '../src/domain/gradient'
 import { createPresentation } from '../src/domain/presentation'
 import { titleDoc } from '../src/domain/richdoc'
 import { NEUTRAL_THEME_SURFACE_EFFECTS, withSurfaceOverrides, type ThemeSurfaceEffects } from '../src/domain/surfaceEffect'
-import type { Presentation, RichDoc, UntitledCardContent } from '../src/domain/types'
+import type { Presentation, RichDoc, TitledCardContent, UntitledCardContent } from '../src/domain/types'
 
 const BACKGROUND = [0x44, 0x55, 0x66] as const
 const OPAQUE_CARD = [0x55, 0x66, 0x77] as const
@@ -46,7 +47,7 @@ const headed = (text: string): RichDoc => ({
   ],
 })
 
-function withDoc(card: UntitledCardContent, doc: RichDoc): UntitledCardContent {
+function withDoc<T extends UntitledCardContent | TitledCardContent>(card: T, doc: RichDoc): T {
   return { ...card, body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc }] } }
 }
 
@@ -274,3 +275,99 @@ function animatedPillDeck(): Presentation {
   if (!colored.ok) throw new Error(colored.error.message)
   return colored.value
 }
+
+/**
+ * Et kort med tittel i en liten sone nede til høyre, så fullt at innholdet
+ * tegnes forminsket under tittelen: kortet og pillen i det står i hver sin
+ * skala. Innholdet er helt gjennomsiktig og lysere, aksentpillen likeså, over
+ * en ujevn gradient.
+ */
+function shrunkTitledDeck(): Presentation {
+  const base = createPresentation({ title: 'Forminsket med tittel' })
+  const slide = base.slides[1]
+  if (slide.kind !== 'content') throw new Error('Forventet en innholdsslide')
+  const doc: RichDoc = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Pille' }] },
+      ...Array.from({ length: 8 }, (_, index) => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text: `Avsnitt ${index + 1} som gjør innholdet for høyt for sonen.` }],
+      })),
+    ],
+  }
+  const card = withSurfaceOverrides(withDoc(createTitledCard('Tittel'), doc), { card: { opacity: 0, blur: 0, brightness: 1.5 } })
+  const root = createSplit('y', [1, 1], [
+    createLeaf(withDoc(createUntitledCard('#ffffff'), headed('Øverst'))),
+    createSplit('x', [2, 1], [createLeaf(withDoc(createUntitledCard('#ffffff'), headed('Ved siden av'))), createLeaf(card)]),
+  ])
+  const gradient = normalizeGradient({
+    type: 'linear',
+    angle: 90,
+    stops: [{ color: '#203040' }, { color: '#605030' }, { color: '#304020' }],
+  })
+  if (!gradient.ok) throw new Error(gradient.message)
+  const deck: Presentation = {
+    ...base,
+    theme: {
+      ...base.theme,
+      cardEffects: { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: process.env.NEUTRALPILL ? { opacity: 1, blur: 0, brightness: 1 } : { opacity: 0, blur: 0, brightness: 1.4 }, accent: {} },
+    },
+    slides: [base.slides[0], { ...slide, title: titleDoc('Forminsket'), root }],
+  }
+  const colored = setSectionBackgroundColor(deck, deck.slides[0].id, gradient.value)
+  if (!colored.ok) throw new Error(colored.error.message)
+  return colored.value
+}
+
+test.describe('aksentpiller i «Bilde-PDF»', () => {
+  test('en pille i forminsket innhold under en korttittel har de samme fargene som i presentasjonen', async ({ page }) => {
+    await routeExportFonts(page)
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await openImportedDeck(page, shrunkTitledDeck(), 'forminsket.slaids')
+    await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
+    await expect(stage(page).locator('.zone-content--titled')).toHaveCount(1)
+
+    await page.getByTestId('present').click()
+    const presented = page.getByTestId('present-view').locator('.slide').first()
+    await expect(presented).toBeVisible()
+    const measured = await presented.evaluate((root) => {
+      const origin = root.getBoundingClientRect()
+      const body = root.querySelector<HTMLElement>('.zone-content--titled .card-body')!
+      const pill = body.querySelector<HTMLElement>(':is(h1, .rd-heading)')!
+      const scale = (element: HTMLElement) => element.getBoundingClientRect().width / element.offsetWidth
+      const box = pill.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(pill)
+      const glyphs = range.getBoundingClientRect()
+      const y = (box.top + box.height / 2 - origin.top) / origin.height
+      return {
+        // Pillen står i en mindre skala enn kortflaten den ser gjennom.
+        ratio: scale(pill) / scale(body),
+        points: [
+          { x: ((box.left + glyphs.left) / 2 - origin.left) / origin.width, y },
+          { x: ((glyphs.right + box.right) / 2 - origin.left) / origin.width, y },
+          { x: (box.left + 0.95 * box.width - origin.left) / origin.width, y },
+        ],
+      }
+    })
+    expect(measured.ratio).toBeLessThan(0.9)
+    const png = await presented.screenshot()
+    if (process.env.PILL_SHOTS) await presented.screenshot({ path: `${process.env.PILL_SHOTS}/present.png` })
+    console.log('DEBUG', JSON.stringify(measured))
+    const shown = decodePng(png)
+    const expected = measured.points.map((point) => at(shown, point))
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('present-view')).toHaveCount(0)
+
+    await waitForSaved(page)
+    await backToLibrary(page)
+    const [, content] = pdfImages(await downloadPdf(page, 'forminsket-med-tittel.pdf'))
+    measured.points.forEach((point, index) => {
+      const drawn = at(content, point)
+      const message = JSON.stringify({ point, drawn, expected: expected[index] })
+      drawn.forEach((value, channel) => expect(Math.abs(value - expected[index][channel]), message).toBeLessThanOrEqual(8))
+    })
+  })
+})
+
