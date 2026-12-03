@@ -10,6 +10,9 @@
  * får det først når draget slippes, så hvert mellomtrinn ikke blir et nytt
  * stillbilde i hurtiglageret.
  *
+ * Arbeidsflaten og visningsvalgene står i dialogens faste felt
+ * (`DialogPreview`), så de blir stående mens innstillingene rulles.
+ *
  * Hva hver handling gjør med fyllet, står i `domain/meshEdit.ts`.
  */
 
@@ -34,6 +37,7 @@ import {
 import { notify } from '../../../state/toast'
 import type { MeshOverlayView } from '../../mesh/MeshOverlay'
 import { Icon } from '../Icon'
+import { DialogPreview } from '../Modal'
 import { AspectField } from '../gradient/AspectField'
 import { useGradientDrag } from '../gradient/useGradientDrag'
 import { MeshAnimationPanel } from './MeshAnimationPanel'
@@ -113,34 +117,38 @@ export function MeshEditor({
   return (
     <div className="mesh-editor" data-testid="mesh-editor">
       <div className="mesh-editor__canvas">
-        <MeshSurface
-          shown={shown}
-          frame={frame}
-          value={value}
-          aspect={editAspect}
-          maxHeight={SURFACE_MAX_HEIGHT}
-          visible={visible}
-          view={view}
-          selected={view.nodes ? selected : null}
-          onSelect={setSelection}
-          onDrag={begin}
-          onCommit={commit}
-          label={`${objectLabel} med mesh-gradienten`}
-        />
-        <div className="segmented mesh-editor__view" role="group" aria-label="Vis">
-          {(Object.keys(VIEW_LABELS) as (keyof MeshOverlayView)[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className="btn btn--sm"
-              aria-pressed={view[key]}
-              onClick={() => setView((before) => ({ ...before, [key]: !before[key] }))}
-              data-testid={`mesh-view-${key}`}
-            >
-              {VIEW_LABELS[key]}
-            </button>
-          ))}
-        </div>
+        <DialogPreview>
+          <div className="mesh-editor__stage">
+            <MeshSurface
+              shown={shown}
+              frame={frame}
+              value={value}
+              aspect={editAspect}
+              maxHeight={SURFACE_MAX_HEIGHT}
+              visible={visible}
+              view={view}
+              selected={view.nodes ? selected : null}
+              onSelect={setSelection}
+              onDrag={begin}
+              onCommit={commit}
+              label={`${objectLabel} med mesh-gradienten`}
+            />
+            <div className="segmented mesh-editor__view" role="group" aria-label="Vis">
+              {(Object.keys(VIEW_LABELS) as (keyof MeshOverlayView)[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="btn btn--sm"
+                  aria-pressed={view[key]}
+                  onClick={() => setView((before) => ({ ...before, [key]: !before[key] }))}
+                  data-testid={`mesh-view-${key}`}
+                >
+                  {VIEW_LABELS[key]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </DialogPreview>
         {stretched && (
           <>
             <p className="hint" data-testid="mesh-stretch-note">

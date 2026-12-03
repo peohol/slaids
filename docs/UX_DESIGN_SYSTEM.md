@@ -123,6 +123,7 @@ En knapp som åpner en meny viser ikon, navn og en liten pil ned, og sier `aria-
 - **Malredigeringen:** alle soner er stiplede og svakt tonet; valgt sone har den ene heltrukne, valgtblå kanten. En delt sone får ingen egen ramme.
 - Skillet bæres av heltrukket/stiplet, tykkelse, tall og tekst, ikke farge alene; i tvungne farger blir det Highlight mot GrayText.
 - Forhåndsvisningene ligger i samme avgrensede boks (`BoundedPreview`): begrenset i bredde og høyde, én skala, ingen rulling.
+- I en innstillingsdialog står forhåndsvisningen i dialogens faste felt (`DialogPreview` i `Modal`, § 44.6): over innstillingene, eller ved siden av dem i delingsdialogen og mesh-editoren når vinduet er minst 820 px bredt. Bare innstillingene ruller.
 - Stien skrives likt overalt: «Rot › 2 › 1» i stilinjen, inspektøren, statuslinjen, dialogen og malredigeringen. Undersonene i en deling heter «Sone 1: Tom sone» i inspektøren og malredigeringen.
 - En dialog gir fokus tilbake til kontrollen som åpnet den, også når den ble åpnet fra en menyoppføring (da til knappen menyen ble åpnet fra).
 

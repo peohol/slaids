@@ -125,6 +125,8 @@ export function GradientDialog({
       title={mesh ? 'Mesh-gradient' : 'Gradient'}
       description={`${objectLabel}. Hver endring kan angres med Ctrl+Z.`}
       width={mesh ? 960 : 560}
+      // Mesh-flaten er arbeidsflaten: ved siden av innstillingene der det er plass.
+      previewPlacement={mesh ? 'side' : 'top'}
       testId="gradient-dialog"
       footer={
         <button type="button" className="btn btn--primary" onClick={() => onOpenChange(false)} data-testid="gradient-dialog-done">

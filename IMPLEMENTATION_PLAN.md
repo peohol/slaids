@@ -9989,6 +9989,16 @@ akkurat nå**, fremfor å vise flest mulig handlinger samtidig. Det betyr:
 - **Likeverdig betjening:** ingen nødvendig kommando får bli avhengig av
   hover, høyreklikk eller dragging alene. Alle invariantene for compact og
   berøring i § 44.5 gjelder uendret, inklusive lagring og redigeringstilstand.
+- **Forhåndsvisningen står fast i innstillingsdialoger:** en dialog som viser
+  resultatet av innstillingene sine (tema, gradient, mesh, deling, maler), har
+  forhåndsvisningen i et eget felt som ikke ruller – over innstillingene, eller
+  ved siden av dem i en bred dialog der bildet er arbeidsflaten – og bare
+  innstillingene ruller. Bildet følger hver endring, beholder proporsjonene og
+  tar høyst en fast andel av den synlige høyden (mindre i et lavt vindu), så
+  innstillingene og dialogens knapper alltid kan nås med rulling, tastatur og
+  berøring. Alle slike dialoger bruker den felles løsningen i `Modal`
+  (`DialogPreview`), ikke egne varianter. Unntak: videodialogens
+  forhåndsvisning, som trenger leverandørens minste spillerflate.
 
 Implementeringen skal starte med målbare arbeidsflyter og en visuell baseline,
 deretter et avgrenset designsystem og trinnvis forenkling av desktopeditor,

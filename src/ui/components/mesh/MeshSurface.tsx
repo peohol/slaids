@@ -26,7 +26,14 @@ import { MESH_NUDGE, moveMeshNode, nudgeMeshNode, setMeshHandleEnd } from '../..
 import { GRIP_MARGIN } from '../../mesh/handleGrip'
 import { MeshOverlay, type MeshOverlayView } from '../../mesh/MeshOverlay'
 import { arrowStep, type BeginDrag } from '../gradient/useGradientDrag'
+import { useDialogPreviewHeight } from '../Modal'
 import { useAvailableWidth, usePaintedFrame } from './meshCanvas'
+
+/**
+ * Kortere enn dette blir flatens korteste side ikke i dialogens faste felt, så
+ * punktene i et tett rutenett fortsatt kan treffes.
+ */
+const MIN_SIDE = 100
 
 export interface MeshSurfaceProps {
   /** Det som vises: utkastet under et drag, ellers fyllet. */
@@ -37,7 +44,7 @@ export interface MeshSurfaceProps {
   value: MeshFill
   /** Bredde/høyde for flaten slik den vises. */
   aspect: number
-  /** Høyeste høyde flaten får, i CSS-piksler. */
+  /** Høyeste høyde flaten får, i CSS-piksler; i en dialog også innenfor det faste feltet. */
   maxHeight: number
   /** Utsnittet av flaten som synes på objektet, i brøker av flaten (`visibleSurfaceRegion`). */
   visible: { x: number; y: number; width: number; height: number }
@@ -66,7 +73,12 @@ export function MeshSurface({
   const areaRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const available = useAvailableWidth(areaRef, GRIP_MARGIN)
-  const width = Math.max(0, Math.floor(Math.min(available, maxHeight * aspect)))
+  // I en dialog: ikke høyere enn dialogens faste felt gir plass til (§ 44.6).
+  const room = useDialogPreviewHeight()
+  // En smal, høy flate får likevel bredden den trenger.
+  const tallest =
+    room === undefined ? maxHeight : Math.min(maxHeight, Math.max(MIN_SIDE / Math.min(aspect, 1), room - 2 * GRIP_MARGIN))
+  const width = Math.max(0, Math.floor(Math.min(available, tallest * aspect)))
   const height = Math.max(0, Math.floor(width / aspect))
   usePaintedFrame(canvasRef, frame, width, height)
 
