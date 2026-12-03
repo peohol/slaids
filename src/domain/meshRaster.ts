@@ -195,6 +195,11 @@ export function animatedMeshStill(url: string): AnimatedMeshStill | null {
   return animatedStills.get(url) ?? null
 }
 
+/** Om noe animert fyll har et stillbilde nå. Uten det har en side ingenting å animere. */
+export function hasAnimatedMeshStills(): boolean {
+  return animatedStills.size > 0
+}
+
 interface Tally {
   /** Bildepunktene i hver variant dokumentet bruker selv, etter nøkkel. */
   counted: Map<string, number>

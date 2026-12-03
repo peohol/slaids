@@ -17,6 +17,7 @@ import { createImage, createTitledCard, createTitledImageCard, createUntitledCar
 import { convertContentKind, setTheme } from './commands'
 import { createPresentation } from './presentation'
 import { CURRENT_SCHEMA_VERSION, validatePresentation } from './schema'
+import { normalizeGradient } from './gradient'
 import { migratePresentation } from './migrations'
 
 describe('surfaceEffectRefusal', () => {
@@ -126,7 +127,7 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
   it('gir eldre dekk nøytrale temaeffekter, så de ser ut som før', () => {
     const deck = JSON.parse(JSON.stringify(createPresentation({ title: 'Fra før' })))
     delete deck.theme.cardEffects
-    const migrated = migratePresentation({ ...deck, schemaVersion: 23 })
+    const migrated = migratePresentation({ ...deck, schemaVersion: 24 })
     if (!migrated.ok) throw new Error(migrated.error.message)
     expect(migrated.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
     expect(migrated.value.theme.cardEffects).toEqual(NEUTRAL_CARD_SURFACE_EFFECTS)
@@ -148,7 +149,8 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
     expect(drawnSurfaceEffect(effect, '#123456ff')).toEqual({ opacity: 0.5, blur: 0 })
     // Gjennom en gjennomsiktig farge kan noe synes, og en gradient varierer.
     expect(drawnSurfaceEffect(effect, '#12345600')).toBe(effect)
-    const gradient = createPresentation({ title: 'x' }).slides[0].backgroundColor
-    expect(drawnSurfaceEffect(effect, gradient)).toEqual({ opacity: 0.5, blur: 0 })
+    const gradient = normalizeGradient({ type: 'linear', stops: [{ color: '#000000' }, { color: '#ffffff' }] })
+    if (!gradient.ok) throw new Error(gradient.message)
+    expect(drawnSurfaceEffect(effect, gradient.value)).toBe(effect)
   })
 })

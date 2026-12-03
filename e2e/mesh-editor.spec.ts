@@ -19,9 +19,9 @@ const SCREENSHOTS = process.env.MESH_SCREENSHOTS
 const undo = (page: Page) => page.keyboard.press('Control+z')
 const redo = (page: Page) => page.keyboard.press('Control+Shift+z')
 
-/** Et nytt dekk i prøven, med fargevelgeren for forsidens bakgrunn åpen på gradienter. */
+/** Et nytt dekk, med fargevelgeren for forsidens bakgrunn åpen på gradienter. */
 async function openPicker(page: Page): Promise<Locator> {
-  await page.goto('/?mesh')
+  await page.goto('/')
   return pickerInNewDeck(page)
 }
 
