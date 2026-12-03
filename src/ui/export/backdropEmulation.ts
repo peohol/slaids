@@ -17,8 +17,9 @@
  * Laget, flaten bak og flatene imellom kan være tegnet i hver sin skala: et
  * kort i en sone som er forminsket for å få plass (`ZoneFitBox`), står i en
  * mindre skala enn sliden, og et korts innhold kan forminskes for seg, under
- * kortets tittel. Kopien plasseres derfor i lagets koordinater, og hver flate
- * i den tegnes i sine egne og skaleres på plass (`mirrored`), så størrelse,
+ * kortets tittel. Kopien tegnes derfor i skjermens mål og skaleres inn i
+ * laget, og hver flate i den tegnes i sine egne og skaleres på plass
+ * (`mirrored`), så størrelse,
  * posisjon, bakgrunnens mål og avrundingene stemmer med skjermen gjennom hele
  * kjeden.
  *
@@ -105,12 +106,6 @@ function mirrored(source: HTMLElement, frame: Frame): HTMLElement {
   return element
 }
 
-/** Rammen til et element: dets øvre venstre hjørne, i dets egne CSS-piksler. */
-function frameOf(element: HTMLElement): Frame {
-  const origin = element.getBoundingClientRect()
-  return { origin, scale: element.offsetWidth / origin.width }
-}
-
 /** Hvor mange uskarphetsradier utenfor laget kopien må gå, så kanten av laget får det samme som midten. */
 const BLUR_REACH = 3
 
@@ -121,29 +116,34 @@ function blurRadius(filter: string): number {
 
 /**
  * Det laget ser: bakgrunnen, og over den lagene til flatene det står i,
- * filtrert. Filteret står på en flate i lagets koordinater, så uskarpheten er
- * den laget selv har; det som er i den, er i hver flates egne. Den filtrerte
- * flaten er bare laget og det uskarpheten trenger rundt det: et kort i en
- * sone forminsket til en tredjedel ville ellers fått et filter over en flate
- * ni ganger så stor som sliden, og så store filtrerte flater dropper
- * nettleseren når siden tegnes som bilde.
+ * filtrert. Kopien tegnes i skjermens mål og
+ * skaleres inn i laget, så den har omtrent slidens størrelse uansett hvor
+ * forminsket laget er; uskarpheten regnes om til de samme målene. Den
+ * filtrerte flaten er bare laget og det uskarpheten trenger rundt det. Et
+ * filter over en flate mange ganger større enn sliden – som et lag i en sterkt
+ * forminsket sone ellers ville fått – dropper nettleseren når siden tegnes som
+ * bilde, med teksten i flaten.
  */
 function backdropCopy(layer: HTMLElement, backdrop: HTMLElement, filter: string): HTMLElement {
-  const frame = frameOf(layer)
-  const margin = Math.ceil(BLUR_REACH * blurRadius(filter))
+  const layerBox = layer.getBoundingClientRect()
+  // Lagets egne CSS-piksler per skjermpiksel, også i en forminsket sone.
+  const toLayer = layer.offsetWidth / layerBox.width
   const copy = document.createElement('div')
-  Object.assign(copy.style, {
+  Object.assign(copy.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0', transform: `scale(${toLayer})` })
+  const onScreen = filter.replace(/blur\(\s*([\d.]+)px\s*\)/g, (_, radius: string) => `blur(${Number(radius) / toLayer}px)`)
+  const margin = Math.ceil(BLUR_REACH * blurRadius(onScreen))
+  const filtered = document.createElement('div')
+  Object.assign(filtered.style, {
     position: 'absolute',
     left: `${-margin}px`,
     top: `${-margin}px`,
-    width: `${layer.offsetWidth + 2 * margin}px`,
-    height: `${layer.offsetHeight + 2 * margin}px`,
+    width: `${layerBox.width + 2 * margin}px`,
+    height: `${layerBox.height + 2 * margin}px`,
     overflow: 'hidden',
-    filter,
+    filter: onScreen,
   })
-  // Lagets øvre venstre hjørne, inne i den filtrerte flaten.
-  const origin = document.createElement('div')
-  Object.assign(origin.style, { position: 'absolute', left: `${margin}px`, top: `${margin}px` })
+  // Skjermens koordinater, med null i den filtrerte flatens hjørne.
+  const frame: Frame = { origin: new DOMRect(layerBox.left - margin, layerBox.top - margin), scale: 1 }
   const backdropBox = backdrop.getBoundingClientRect()
   const area = placed(backdropBox, frame)
   const background = mirrored(backdrop, { origin: backdropBox, scale: frame.scale })
@@ -160,8 +160,8 @@ function backdropCopy(layer: HTMLElement, backdrop: HTMLElement, filter: string)
     for (const child of host.children) if (child.matches('.surface-layer')) surface.append(child.cloneNode(true))
     area.append(surface)
   }
-  origin.append(area)
-  copy.append(origin)
+  filtered.append(area)
+  copy.append(filtered)
   return copy
 }
 
