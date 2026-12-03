@@ -21,39 +21,8 @@
  */
 
 import type { CSSProperties, ReactNode } from 'react'
-import { CARD_RADIUS } from '../../domain/constants'
 import { fillCss, type Fill } from '../../domain/fill'
 import { backdropFilterCss, surfaceLayers, type SurfaceEffect, type SurfaceLayerPlan } from '../../domain/surfaceEffect'
-import type { TextAlign } from '../../domain/types'
-
-/**
- * Hvor en fanes to «kiler» står (se `tabShape`), i fanens egne koordinater:
- * venstre kant av kvadratet rundt innholdets venstre og høyre øvre hjørne.
- *
- * `--w` er kortets bredde, `--r` hjørneradiusen og `--m` fanens marg mot
- * kortkanten. En prosent i `mask-position` er av fanens bredde minus
- * kvadratets (`--r`), så fanens bredde er `100% + --r`.
- */
-const TAB_CORNERS = {
-  left: ['calc(-1 * var(--m))', 'calc(var(--w) - var(--r) - var(--m))'],
-  right: ['calc(100% + var(--r) + var(--m) - var(--w))', 'calc(100% + var(--m))'],
-  center: ['calc((100% + var(--r) - var(--w)) / 2)', 'calc((var(--w) + 100% - var(--r)) / 2)'],
-} as const satisfies Record<TextAlign, readonly [string, string]>
-
-/**
- * En fane går én hjørneradius ned bak kortets innhold (`titledCardStyles`).
- * Er fanen eller innholdet gjennomsiktig, ville den delen ha vist seg som en
- * stripe: fanens farge gjennom innholdet, eller dobbelt fyll og dobbelt
- * uskarphet. En fane med lag slutter derfor ved innholdets overkant
- * (`tabLayeredStyle`), og lagene dekker bare det av fanen innholdets avrundede
- * flate ikke dekker: alt over innholdets overkant, og de små kilene utenfor
- * innholdets øvre hjørner der fanen går helt ut mot kortkanten.
- */
-export interface TabShape {
-  align: TextAlign
-  /** Fanens marg mot kortkanten (`cardTitleInset / 2`). */
-  margin: number
-}
 
 export interface SurfaceBackground {
   /** Flatens egen stil: fyllet når den er heldekkende, ellers ingenting. */
@@ -88,38 +57,27 @@ export function surfaceFilterStyle(plan: SurfaceLayerPlan): CSSProperties {
  *
  * `layered` tegner også en heldekkende flate med lag (fullt fyll, intet
  * filter). Det trengs for en heldekkende fane over gjennomsiktig innhold:
- * fanen må da slutte ved innholdets overkant, og kilene tegnes av fyllaget.
+ * fanen må da slutte ved innholdets overkant (`tabLayeredStyle`).
  */
 export function surfaceBackground(
   fill: Fill,
   effect: SurfaceEffect,
-  options: { shadow?: string; tab?: TabShape; layered?: boolean } = {},
+  options: { shadow?: string; layered?: boolean } = {},
 ): SurfaceBackground {
-  const { shadow, tab, layered } = options
+  const { shadow, layered } = options
   const plan = surfaceLayers(effect) ?? (layered ? OPAQUE_LAYERS : null)
   if (!plan) return { style: { background: fillCss(fill), boxShadow: shadow }, layers: null, layered: false }
-  const shape: CSSProperties | undefined = tab
-    ? ({
-        '--r': `${CARD_RADIUS}px`,
-        '--m': `${tab.margin}px`,
-        // Kortets bredde (`ZoneFitBox`); uten den (offscreen måling) ligger kilene utenfor fanen.
-        '--w': 'var(--slaids-zone-width, 100000px)',
-        '--tab-left': TAB_CORNERS[tab.align][0],
-        '--tab-right': TAB_CORNERS[tab.align][1],
-      } as CSSProperties)
-    : undefined
-  const layerClass = tab ? 'surface-layer surface-layer--tab' : 'surface-layer'
   return {
-    style: { background: 'transparent', boxShadow: shadow, ...shape },
+    style: { background: 'transparent', boxShadow: shadow },
     layered: true,
     layers: (
       <>
         {plan.filtered && (
-          <span className={`${layerClass} surface-layer--filter`} aria-hidden="true" style={surfaceFilterStyle(plan)} />
+          <span className="surface-layer surface-layer--filter" aria-hidden="true" style={surfaceFilterStyle(plan)} />
         )}
         {plan.fillOpacity > 0 && (
           <span
-            className={`${layerClass} surface-layer--fill`}
+            className="surface-layer surface-layer--fill"
             aria-hidden="true"
             style={{ background: fillCss(fill), opacity: plan.fillOpacity }}
           />
@@ -130,11 +88,15 @@ export function surfaceBackground(
 }
 
 /**
- * En gjennomsiktig fanes egen boks: den slutter ved innholdets overkant i
- * stedet for å gå én hjørneradius ned bak det. Det synlige av fanen, tittelens
- * plass og høyde er de samme; lagene (`.surface-layer--tab`) går ned til
- * kilene. Fanens skygge faller da på sliden under innholdet, som den ville
- * gjort bak et gjennomsiktig kort, i stedet for å tegne fanens underkant der.
+ * En fanes egen boks når den tegnes med lag: den slutter ved innholdets
+ * overkant i stedet for å gå én hjørneradius ned bak det, ellers ville fanen
+ * ha vist seg gjennom gjennomsiktig innhold som en stripe, eller gitt dobbelt
+ * fyll og dobbelt uskarphet. Det synlige av fanen, tittelens plass og høyde er
+ * de samme. Fanen står aldri inn over innholdets avrundede øvre hjørner
+ * (`cardTitleInset`), så dens rette underkant møter innholdets rette overkant,
+ * og lagene dekker bare fanens egen boks. Fanens skygge faller da på sliden
+ * under innholdet, som den ville gjort bak et gjennomsiktig kort, i stedet for
+ * å tegne fanens underkant der.
  */
 export function tabLayeredStyle(headerHeight: number, padding: number): CSSProperties {
   return { height: headerHeight, padding: `0 ${padding}px`, marginBottom: 0 }

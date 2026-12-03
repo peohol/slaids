@@ -217,28 +217,6 @@
   backdrop-filter: var(--surface-backdrop-sharp);
 }
 
-/*
- * En fane: alt over innholdets overkant, pluss kilene utenfor innholdets
- * avrundede øvre hjørner (`TAB_CORNERS` i `surfaceLayers.tsx`).
- */
-.surface-layer--tab {
-  bottom: calc(-1 * var(--r));
-  -webkit-mask-image:
-    linear-gradient(#000 0 0),
-    radial-gradient(circle at 100% 100%, #0000 calc(var(--r) - 0.5px), #000 calc(var(--r) + 0.5px)),
-    radial-gradient(circle at 0 100%, #0000 calc(var(--r) - 0.5px), #000 calc(var(--r) + 0.5px));
-  mask-image:
-    linear-gradient(#000 0 0),
-    radial-gradient(circle at 100% 100%, #0000 calc(var(--r) - 0.5px), #000 calc(var(--r) + 0.5px)),
-    radial-gradient(circle at 0 100%, #0000 calc(var(--r) - 0.5px), #000 calc(var(--r) + 0.5px));
-  -webkit-mask-size: 100% calc(100% - var(--r)), var(--r) var(--r), var(--r) var(--r);
-  mask-size: 100% calc(100% - var(--r)), var(--r) var(--r), var(--r) var(--r);
-  -webkit-mask-position: 0 0, var(--tab-left) 100%, var(--tab-right) 100%;
-  mask-position: 0 0, var(--tab-left) 100%, var(--tab-right) 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-
 /* Klippet en forminsket sone får, uten margen: innholdet ligger inne i kortet. */
 .card-body.zone-fit__clip--scaled {
   overflow: clip;

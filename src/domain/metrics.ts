@@ -70,7 +70,8 @@ export interface ThemeMetrics {
    * Hvordan et kort med tittel tegner den (`TITLED_CARD_STYLES`), og de to
    * tallene valget flytter: hvor langt under kortets overkant innholdet
    * begynner – headeren, pluss et gap når headeren svever – og hvor mye av
-   * kortets bredde headeren aldri kan ta (én hjørneradius for en fane).
+   * kortets bredde headeren aldri kan ta (to hjørneradier for en fane: én på
+   * hver side, så fanen aldri står inn over innholdets avrundede hjørner).
    *
    * Bevisst *ikke* en del av hvor lite et kort kan være (`contentSize.ts`):
    * det er det samme uansett hvordan tittelen tegnes, så et bytte kan aldri
@@ -187,7 +188,7 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
     cardHeaderHeight,
     titledCardStyle,
     cardBodyOffset: cardHeaderHeight + (titledCardStyle === 'floating' ? gap : 0),
-    cardTitleInset: titledCardStyle === 'tab' ? CARD_RADIUS : 0,
+    cardTitleInset: titledCardStyle === 'tab' ? 2 * CARD_RADIUS : 0,
     // The line the title is set on, and nothing more — see `TITLE_LINE_HEIGHT`.
     titleZoneHeight: titleZoneHeightFor(scaled(TITLE_FONT_SIZE, font)),
     captionFontSize: scaled(CAPTION_FONT_SIZE, font),

@@ -112,7 +112,7 @@ export interface TitledCardStyles {
  * (`TITLED_CARD_STYLES`).
  *
  * Hvert tall er et token: headerens høyde, gapet en svevende header holder,
- * hjørnet en fane lar være fritt (`cardTitleInset`) – de samme estimatoren og
+ * kortbredden en fane aldri tar (`cardTitleInset`) – de samme estimatoren og
  * bildebriefen leser fra `ThemeMetrics`, så det som tegnes her og det de
  * regner med, ikke kan gli fra hverandre. En header smalere enn kortet er
  * nøyaktig like bred som tittelen pluss polstring (`max-content`) og aldri
@@ -149,6 +149,9 @@ export function titledCardStyles(
 
   // Headeren og innholdet er to bokser som hver klipper sitt eget innhold og
   // kaster sin egen skygge – som et klippende kort rundt dem ville kuttet.
+  // En fane holder like stor marg til begge kortkanter (`cardTitleInset / 2`,
+  // én hjørneradius): den står aldri inn over innholdets avrundede øvre
+  // hjørner, men begynner der hjørnebuen møter den rette overkanten.
   const room = `calc(100% - ${tokens.cardTitleInset}px)`
   const titleBox: CSSProperties = {
     alignSelf: TITLE_BOX_ALIGN[align],
@@ -162,7 +165,7 @@ export function titledCardStyles(
   const bodyCard: CSSProperties = { borderRadius: CARD_RADIUS, boxShadow: shadow }
   if (tokens.titledCardStyle === 'tab') {
     // Fanen går én hjørneradius ned bak innholdet, så dens egne nedre hjørner
-    // aldri synes og innholdets avrundede øvre hjørner står foran den.
+    // aldri synes. Den delen ligger helt bak innholdets rette overkant.
     return {
       card: { overflow: 'visible' },
       header: {
@@ -383,7 +386,6 @@ export function ZoneContentFrame({
   const bodyText = surfaceText(WHITE, effects.card, colors.background)
   const header = surfaceBackground(headerColor, drawnSurfaceEffect(effects.cardTitle, colors.background), {
     shadow: headerShadow,
-    tab: isTab ? { align, margin: tokens.cardTitleInset / 2 } : undefined,
     layered: isTab && bodyLayered,
   })
   const headerBox =

@@ -3,11 +3,12 @@
  * prøvesiden (`prototypes/card-effects`) med appens egen slidetegner: effektene
  * kan ennå ikke slås på i appen.
  *
- * En fane går én hjørneradius ned bak kortets innhold. Er innholdet
- * gjennomsiktig, skal fanens farge likevel ikke synes gjennom det som en
- * stripe – heller ikke når fanen selv er heldekkende – og fanens silhuett,
- * høyde og tekstplass skal være som før. Prøves for alle justeringer, kort og
- * fullbredde tittel, med og uten uskarphet, ved en brøkdels skala.
+ * En fane går én hjørneradius ned bak kortets innhold, og holder minst én
+ * hjørneradius fra innholdets kanter. Er innholdet gjennomsiktig, skal fanens
+ * farge likevel ikke synes gjennom det som en stripe – heller ikke når fanen
+ * selv er heldekkende – og fanens silhuett, høyde og tekstplass skal være som
+ * for en heldekkende fane. Prøves for alle justeringer, kort og fullbredde
+ * tittel, med og uten uskarphet, ved en brøkdels skala.
  */
 
 import { expect, test, type Page } from './fixtures'
@@ -147,11 +148,17 @@ test.describe('fanen over gjennomsiktig innhold', () => {
           // Tekstplassen er den samme; fanens egen boks slutter ved innholdets overkant.
           expect(card.title.height, `${name}, kort ${index + 1}`).toBeCloseTo(before[index].title.height, 1)
           expect(card.header.bottom, `${name}, kort ${index + 1}`).toBeCloseTo(card.body.top, 1)
+          // Fanen står aldri inn over innholdets avrundede hjørner: minst én
+          // hjørneradius fra hver kant, og nøyaktig én når tittelen fyller den.
+          const r = RADIUS * SCALE
+          const margins = [card.header.left - card.body.left, card.body.right - card.header.right]
+          for (const margin of margins) expect(margin, `${name}, kort ${index + 1}`).toBeGreaterThan(r - 0.1)
+          if (wide) expect(Math.min(...margins), `${name}, kort ${index + 1}`).toBeCloseTo(r, 0)
         }
         // En flate med lag settes sammen for seg, så kantutjevningen langs hver
         // kant kan lande én piksel annerledes ved en brøkdels skala. Bare avvik
         // som er minst to piksler tykke på begge ledd (2 × 2) telles: en feil
-        // høyde, en manglende kile eller en stripe er det.
+        // høyde, en fane inn over innholdets hjørner eller en stripe er det.
         const thick = thickDifferences(opaque, await shot(page))
         expect(thick.count, `${name}: ${thick.within}`).toBeLessThan(24)
       }

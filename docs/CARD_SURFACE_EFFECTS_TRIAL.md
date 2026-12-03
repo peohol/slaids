@@ -53,8 +53,11 @@ grensene ligger i `src/domain/surfaceEffect.ts`.
   - Det gjelder også en heldekkende fane over gjennomsiktig brødtekst. Den
     tegnes da med et fullt fyllag og uten filter, ellers ville fanens farge
     synes gjennom brødteksten.
-  - Lagene går likevel ned i de små kilene utenfor brødtekstens avrundede
-    hjørner (CSS-maske), så silhuetten er den samme.
+  - Lagene gikk i utprøvingen likevel ned i de små kilene utenfor
+    brødtekstens avrundede hjørner (CSS-maske), så silhuetten var den samme.
+    *Senere endret:* fanen holder nå minst én hjørneradius fra brødtekstens
+    kanter og står aldri inn over hjørnene (§ 13.3). Kilene og masken er
+    derfor fjernet; lagene dekker bare fanens egen boks.
   - Fanens skygge faller da på sliden under brødteksten, som den ville gjort
     bak et gjennomsiktig kort.
   - Bildet i et bildekort er alltid heldekkende, så fanen over det er som før.
@@ -227,7 +230,8 @@ kjøringene, ikke en forskjell.
 4. **Presentasjon og deling** bruker full uskarphet. På svake enheter kan den
    samme utelatelsen brukes dersom testing på ekte telefoner viser behov.
 5. **Fanestilen** beholdes som her. Masken virket i alle tre motorer, så det
-   trengs ingen delt uskarp kopi av bakgrunnen.
+   trengs ingen delt uskarp kopi av bakgrunnen. (Masken er senere fjernet,
+   se over.)
 6. **PDF:** behold server-PDF med uskarphet og godta Bilde-PDF uten. Dette
    dokumenteres i `docs/PDF_EXPORT.md` i etappe 2.
 
@@ -243,8 +247,7 @@ kjøringene, ikke en forskjell.
 
 - Ytelse på en ekte telefon (iPhone/Safari og Android/Chrome) med animert
   bakgrunn og 12–24 uskarpe kort.
-- Ekte Safari og Firefox: at uskarpheten tegnes og at fanens kiler ser riktige
-  ut.
+- Ekte Safari og Firefox: at uskarpheten tegnes og at fanen ser riktig ut.
 
 Testing på egne enheter gjøres på prøvesiden:
 <https://slaids-kort-effekter.vercel.app/>
