@@ -16,7 +16,7 @@
  */
 
 import { memo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { gridLines, oklchCss, type MeshFrame, type MeshGradient, type Vec2 } from '../../domain/mesh'
+import { gridLines, oklchCss, type MeshFrame, type MeshGradient, type Oklch, type Vec2 } from '../../domain/mesh'
 import { editTargets, type EditTarget } from './editTargets'
 import { GRIP_MARGIN } from './handleGrip'
 import { NODE_CORE, pickTarget } from './hitTest'
@@ -44,6 +44,12 @@ export interface MeshOverlayProps {
    * som har forlatt flaten.
    */
   onPress: (event: ReactPointerEvent<SVGSVGElement>, target: EditTarget | null, toUnit: (clientX: number, clientY: number) => Vec2) => void
+  /**
+   * Fargen et punkt males med. Standard er CSS-OKLCH, som viser det skjermen
+   * kan; en vert som tegner flaten i sRGB, gir sin egen kartlegging, så
+   * punktet og flaten under det er like.
+   */
+  paint?: (color: Oklch) => string
   className?: string
 }
 
@@ -56,6 +62,7 @@ export const MeshOverlay = memo(function MeshOverlay({
   selected,
   animated = false,
   onPress,
+  paint = oklchCss,
   className,
 }: MeshOverlayProps) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -157,7 +164,7 @@ export const MeshOverlay = memo(function MeshOverlay({
                 cy={q.y}
                 r={isSelected ? 7 : 5.5}
                 className="mesh-overlay__node-fill"
-                style={{ fill: oklchCss(node.color) }}
+                style={{ fill: paint(node.color) }}
               />
             </g>
           )

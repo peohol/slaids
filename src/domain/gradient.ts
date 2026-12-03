@@ -609,6 +609,23 @@ export function gradientSurface(
 }
 
 /**
+ * Delen av gradientflaten som synes på objektet, som brøker av flaten (0–1):
+ * hele flaten når den følger objektet, ellers det sentrerte utsnittet
+ * `cover` lar stå igjen (`gradientSurface`). Det er utsnittet en editor viser
+ * for å vise hva fyllet faktisk blir.
+ */
+export function visibleSurfaceRegion(
+  aspectRatio: number | null,
+  objectAspect: number,
+): { x: number; y: number; width: number; height: number } {
+  if (!(objectAspect > 0)) return { x: 0, y: 0, width: 1, height: 1 }
+  const surface = gradientSurface(aspectRatio, objectAspect, 1)
+  const width = Math.min(1, objectAspect / surface.width)
+  const height = Math.min(1, 1 / surface.height)
+  return { x: (1 - width) / 2, y: (1 - height) / 2, width, height }
+}
+
+/**
  * Den lineære gradientlinjen på en flate, etter CSS-konvensjonen: gjennom
  * midten, i retning `angle` (0 opp, 90 til høyre), og akkurat så lang at
  * hjørnene på flaten får 0 og 100 %. Koordinater med y nedover.

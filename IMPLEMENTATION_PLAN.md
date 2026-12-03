@@ -3219,14 +3219,27 @@ Slik er den bygd:
 - **Utkastet tegnes bare i editoren.** Under et drag tegnes lerretet for hvert
   trinn; sliden får fyllet når draget slippes, så hurtiglageret ikke fylles
   med mellomtrinn. En glidebryter (lyshet, fargestyrke, fargetone) er ett
-  utkast til den slippes, som et drag.
+  utkast bundet til selve bevegelsen (pekeren eller tasten ned til den
+  slippes): avbryter nettleseren den, lagres ingenting, og etter Escape,
+  angre eller gjør om gjør resten av den samme bevegelsen ingenting.
+- **Egne proporsjoner:** hele gradientflaten kan redigeres, men det som
+  beskjæres bort på objektet (`cover`, `visibleSurfaceRegion`), dempes, og en
+  stiplet ramme viser utsnittet som faktisk blir fyllet.
 - **Farger utenfor sRGB** merkes med fargestyrken skjermen kan vise, og
   «Bruk den» lagrer den – rundet ned, så avrundingen ved lagring aldri
-  skyver den ut igjen.
-- **«Ny»** under Mesh lager et 3 × 3-rutenett rundt fyllets farge; **«Importer
-  …»** tar en definisjon i prototypens JSON-format, limt inn eller som fil,
-  og åpner editoren med definisjonens navn som forslag ved lagring. Editoren
-  kan laste ned og kopiere definisjonen som JSON.
+  skyver den ut igjen. Fargeprøver, spor og punkter males med motorens
+  sRGB-kartlegging, som lerretet; prototypen beholder CSS-OKLCH.
+- **«Ny»** under Mesh lager alltid et nytt 3 × 3-rutenett rundt fyllets
+  representative farge; **«Importer …»** tar en definisjon i prototypens
+  JSON-format, limt inn eller som fil (bare det siste valget gjelder, og
+  ingenting brukes etter at dialogen er lukket), og åpner editoren.
+  Definisjonens navn, kortet ned til bibliotekets grense, foreslås ved
+  lagring og brukes ved eksport så lenge fyllet kommer fra importen (fulgt
+  som opphavet, `fillOrigin.ts`). Editoren kan laste ned og kopiere
+  definisjonen som JSON.
+- **Animerte** mesh-gradienter vises som stillbilde i prøvene (velgeren,
+  biblioteket, kontekstmenyen) og merkes med et avspillingsmerke og
+  «(animert)» i navnet.
 - Proporsjonsfeltet er det samme som i gradienteditoren (`AspectField`).
 
 ### Animasjon (etappe 3)

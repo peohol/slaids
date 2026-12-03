@@ -52,7 +52,7 @@ export interface GradientDialogProps {
    * er lukket innen da. Eieren avgjør selv om svaret ennå gjelder.
    */
   beginSave: () => (entry: SavedGradient) => void
-  /** Navnet som foreslås når fyllet lagres i biblioteket (en importert definisjons eget). */
+  /** Navnet fyllet har uten å være lagret (en importert definisjons eget): forslaget ved lagring og navnet ved eksport. */
   suggestedName?: string
 }
 
@@ -173,7 +173,7 @@ export function GradientDialog({
                 {`Lagre i «${origin.name}»`}
               </button>
             )}
-            {mesh && <MeshJsonActions fill={value} name={origin?.name ?? 'Mesh-gradient'} />}
+            {mesh && <MeshJsonActions fill={value} name={origin?.name ?? (suggestedName || 'Mesh-gradient')} />}
           </div>
         ) : (
           <form className="gradient-dialog__name" onSubmit={saveNew} data-testid="gradient-save-form">

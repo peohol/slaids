@@ -21,6 +21,7 @@ import { bestTextColor } from '../../domain/color'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { fillCss, fillTextColor, sameFill, type Fill } from '../../domain/fill'
+import { AnimatedMark, gradientLabel } from './fill/GradientSwatches'
 import { builtInGradients, type LibraryGradient } from '../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../state/gradientLibrary'
 import { useContextMenu, type MenuAction, type MenuEntry, type MenuSwatches } from './contextMenu'
@@ -371,8 +372,8 @@ function Swatches({ entry }: { entry: MenuSwatches }) {
               value={GRADIENT_SWATCH + gradient.id}
               className="context-menu__swatch context-menu__swatch--gradient"
               style={{ background: fillCss(gradient.gradient) }}
-              aria-label={gradient.name}
-              title={gradient.name}
+              aria-label={gradientLabel(gradient)}
+              title={gradientLabel(gradient)}
               textValue={gradient.name}
               data-gradient-id={gradient.id}
             >
@@ -382,6 +383,8 @@ function Swatches({ entry }: { entry: MenuSwatches }) {
               >
                 <Icon name="check" size={13} />
               </DropdownMenu.ItemIndicator>
+              <AnimatedMark fill={gradient.gradient} />
+              <AnimatedMark fill={gradient.gradient} />
             </DropdownMenu.RadioItem>
           ))}
         </div>

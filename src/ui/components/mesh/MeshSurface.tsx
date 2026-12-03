@@ -3,6 +3,10 @@
  * proporsjoner, tegnet live med appens ene WebGL-kontekst (`paintMeshFrame`),
  * og rutenettet med punktene og håndtakene oppå (`MeshOverlay`).
  *
+ * Har gradienten egne proporsjoner, beskjæres den på objektet (`cover`).
+ * Hele flaten kan fortsatt redigeres, men det som faller utenfor, dempes, og
+ * en stiplet ramme viser utsnittet som faktisk blir fyllet (`visible`).
+ *
  * Det som vises, er det samme stillbildet fyllet får overalt ellers – samme
  * tegning, samme farger –, også mens et punkt dras. Et drag går gjennom
  * eierens `begin` (`useGradientDrag`), så hele draget er ett angresteg og
@@ -11,6 +15,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { oklchToHex } from '../../../domain/mesh'
 import { meshStillFrame, type MeshFill } from '../../../domain/meshFill'
 import { MESH_NUDGE, moveMeshNode, nudgeMeshNode, setMeshHandleEnd } from '../../../domain/meshEdit'
 import { GRIP_MARGIN } from '../../mesh/handleGrip'
@@ -30,6 +35,8 @@ export interface MeshSurfaceProps {
   objectAspect: number
   /** Høyeste høyde flaten får, i CSS-piksler. */
   maxHeight: number
+  /** Utsnittet av flaten som synes på objektet, i brøker av flaten (`visibleSurfaceRegion`). */
+  visible: { x: number; y: number; width: number; height: number }
   view: MeshOverlayView
   selected: number | null
   onSelect: (index: number | null) => void
@@ -43,6 +50,7 @@ export function MeshSurface({
   value,
   objectAspect,
   maxHeight,
+  visible,
   view,
   selected,
   onSelect,
@@ -107,6 +115,7 @@ export function MeshSurface({
         data-testid="mesh-surface"
       >
         <canvas ref={canvasRef} className="mesh-surface__canvas" />
+        {width > 0 && <CropShade width={width} height={height} visible={visible} />}
         {width > 0 && (
           <MeshOverlay
             mesh={shown.mesh}
@@ -116,6 +125,7 @@ export function MeshSurface({
             view={view}
             selected={selected}
             animated={shown.animation !== null}
+            paint={oklchToHex}
             onPress={(event, target, toUnit) => {
               if (!target) {
                 onSelect(null)
@@ -144,5 +154,30 @@ export function MeshSurface({
         )}
       </div>
     </div>
+  )
+}
+
+/** Det som beskjæres bort, dempet, og en stiplet ramme rundt det som synes. Ingenting når alt synes. */
+function CropShade({ width, height, visible }: { width: number; height: number; visible: MeshSurfaceProps['visible'] }) {
+  if (visible.width >= 1 && visible.height >= 1) return null
+  const x = visible.x * width
+  const y = visible.y * height
+  const w = visible.width * width
+  const h = visible.height * height
+  return (
+    <svg
+      className="mesh-surface__crop"
+      width={width}
+      height={height}
+      aria-hidden="true"
+      data-testid="mesh-crop"
+      data-x={x.toFixed(1)}
+      data-y={y.toFixed(1)}
+      data-width={w.toFixed(1)}
+      data-height={h.toFixed(1)}
+    >
+      <path className="mesh-surface__crop-shade" fillRule="evenodd" d={`M0 0H${width}V${height}H0Z M${x} ${y}h${w}v${h}h${-w}Z`} />
+      <rect className="mesh-surface__crop-edge" x={x} y={y} width={w} height={h} />
+    </svg>
   )
 }

@@ -15,6 +15,7 @@ import {
   BUILT_IN_GRADIENTS,
   builtInMeshGradients,
   startingGradient,
+  suggestedGradientName,
   type LibraryGradient,
 } from '../../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../../state/gradientLibrary'
@@ -101,16 +102,20 @@ function FillModes({
   const [aspect, setAspect] = useState(16 / 9)
   const [managing, setManaging] = useState(false)
   const [importing, setImporting] = useState(false)
-  // Navnet en importert definisjon hadde: forslaget når den lagres i biblioteket.
-  const [suggestedName, setSuggestedName] = useState('')
   // Den egne gradienten fyllet kom fra, så endringer kan lagres tilbake i den (`fillOrigin.ts`).
   const [origin, setOrigin] = useState<FillOrigin | null>(null)
-  // Hvert nytt fyllobjekt i dokumentet – også med lik verdi – sies fra om til opphavet.
+  // En importert definisjon, med navnet som id: forslaget når den lagres i
+  // biblioteket. Den følges som opphavet, så navnet gjelder bare så lenge
+  // fyllet kommer fra importen – ikke et annet fyll som velges senere.
+  const [imported, setImported] = useState<FillOrigin | null>(null)
+  // Hvert nytt fyllobjekt i dokumentet – også med lik verdi – sies fra om til opphavene.
   const [lastObserved, setLastObserved] = useState(own)
   if (lastObserved !== own) {
     setLastObserved(own)
     setOrigin((before) => observed(before, own))
+    setImported((before) => observed(before, own))
   }
+  const suggestedName = originFor(imported) ?? ''
   const saved = useGradientLibrary((state) => state.saved)
   const originId = originFor(origin)
   const originEntry = originId === null ? null : (saved.find((entry) => entry.id === originId) ?? null)
@@ -139,11 +144,12 @@ function FillModes({
     if (own === null || !sameFill(own, entry.gradient)) onSelect(entry.gradient)
   }
 
-  /** Et nytt fyll som ikke kommer fra biblioteket, åpnet i editoren. */
+  /** Et nytt fyll som ikke kommer fra biblioteket, åpnet i editoren; `name` er en importert definisjons. */
   const startWith = (fill: GradientFill, name = '') => {
     revision.current += 1
     setOrigin(null)
-    setSuggestedName(name)
+    const suggestion = suggestedGradientName(name)
+    setImported(suggestion ? originOf(suggestion, fill, own) : null)
     onSelect(fill)
     openEditor()
   }
@@ -276,6 +282,7 @@ function FillModes({
             onChange={(gradient: GradientFill) => {
               revision.current += 1
               setOrigin((before) => afterEdit(before, gradient))
+              setImported((before) => afterEdit(before, gradient))
               onSelect(gradient)
             }}
             onPreview={onPreview}

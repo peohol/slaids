@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { toast } from './helpers'
+import { backToLibrary, toast } from './helpers'
+import { createMesh, defaultAnimation } from '../src/domain/mesh/model'
+import { meshFillJson, normalizeMeshFill } from '../src/domain/meshFill'
 
 /**
  * Mesh-editoren (§ 14.2, etappe 2), prøvd i en ekte nettleser.
@@ -20,6 +22,11 @@ const redo = (page: Page) => page.keyboard.press('Control+Shift+z')
 /** Et nytt dekk i prøven, med fargevelgeren for forsidens bakgrunn åpen på gradienter. */
 async function openPicker(page: Page): Promise<Locator> {
   await page.goto('/?mesh')
+  return pickerInNewDeck(page)
+}
+
+/** Et nytt dekk fra biblioteket som står framme, med fargevelgeren for forsidens bakgrunn åpen på gradienter. */
+async function pickerInNewDeck(page: Page): Promise<Locator> {
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Mesh-editor')
   await page.getByTestId('create-presentation').click()
@@ -77,6 +84,65 @@ async function touchDrag(page: Page, target: Locator, dx: number, dy: number): P
 async function expectAt(target: Locator, position: { x: number; y: number }): Promise<void> {
   await expect(target).toHaveAttribute('data-x', position.x.toFixed(1))
   await expect(target).toHaveAttribute('data-y', position.y.toFixed(1))
+}
+
+/**
+ * Fargene i et 5 × 5-rutenett av punkter inne i `region` av elementet (brøker
+ * av elementet), med 15 % avstand fra kantene, så rammer og kantutjevning
+ * ikke er med.
+ */
+async function samples(
+  page: Page,
+  target: Locator,
+  region: { x: number; y: number; width: number; height: number },
+): Promise<number[][]> {
+  const png = await target.screenshot()
+  return page.evaluate(
+    async ({ base64, region }) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const canvas = new OffscreenCanvas(image.width, image.height)
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const out: number[][] = []
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          const fx = region.x + region.width * (0.15 + 0.175 * col)
+          const fy = region.y + region.height * (0.15 + 0.175 * row)
+          const { data } = context.getImageData(Math.floor(fx * image.width), Math.floor(fy * image.height), 1, 1)
+          out.push([data[0], data[1], data[2]])
+        }
+      }
+      return out
+    },
+    { base64: png.toString('base64'), region },
+  )
+}
+
+/**
+ * Sidens bakgrunn alene – det samme bildet, med samme størrelse, plassering
+ * og beskjæring som sliden har det – uten innholdet oppå, i en kopi over alt.
+ */
+async function bareBackground(page: Page, slide: Locator): Promise<Locator> {
+  await slide.evaluate((node) => {
+    const style = getComputedStyle(node)
+    const box = node.getBoundingClientRect()
+    const copy = document.createElement('div')
+    copy.id = 'bare-background'
+    Object.assign(copy.style, {
+      position: 'fixed',
+      left: '0px',
+      top: '0px',
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      zIndex: '2147483647',
+      backgroundImage: style.backgroundImage,
+      backgroundSize: style.backgroundSize,
+      backgroundPosition: style.backgroundPosition,
+      backgroundRepeat: style.backgroundRepeat,
+    })
+    document.body.append(copy)
+  })
+  return page.locator('#bare-background')
 }
 
 /** Hvor mange ulike farger lerretet har: en flat farge har nesten én. */
@@ -185,6 +251,21 @@ test.describe('mesh-editoren', () => {
     await page.getByTestId('mesh-node-chroma').focus()
     await page.keyboard.press('End')
     await expect(page.getByTestId('mesh-node-gamut')).toBeVisible()
+    // Fargeprøven og punktet viser fargen slik lerretet tegner den, ikke sterkere.
+    await page.getByTestId('mesh-node-select').selectOption('4')
+    await page.getByTestId('mesh-node-chroma').focus()
+    await page.keyboard.press('End')
+    await expect(page.getByTestId('mesh-node-gamut')).toBeVisible()
+    const chip = (await samples(page, page.getByTestId('mesh-node-color').locator('.color-trigger__chip'), { x: 0, y: 0, width: 1, height: 1 }))[12]
+    const dot = (await samples(page, page.locator('[data-mesh-node="4"] .mesh-overlay__node-fill'), { x: 0, y: 0, width: 1, height: 1 }))[12]
+    await page.getByTestId('mesh-view-nodes').click()
+    await page.getByTestId('mesh-view-grid').click()
+    const canvas = (await samples(page, page.locator('.mesh-surface__canvas'), { x: 0.4, y: 0.4, width: 0.2, height: 0.2 }))[12]
+    await page.getByTestId('mesh-view-nodes').click()
+    await page.getByTestId('mesh-view-grid').click()
+    expect(Math.hypot(...chip.map((v, k) => v - canvas[k]))).toBeLessThan(12)
+    expect(Math.hypot(...dot.map((v, k) => v - canvas[k]))).toBeLessThan(12)
+    await page.getByTestId('mesh-node-select').selectOption('0')
     await page.getByTestId('mesh-node-gamut-fix').click()
     await expect(page.getByTestId('mesh-node-gamut')).toHaveCount(0)
 
@@ -251,6 +332,11 @@ test.describe('mesh-editoren', () => {
     await expect(importing).toHaveCount(0)
     await expect(dialog.getByTestId('mesh-editor')).toBeVisible()
 
+    // Før den er lagret, eksporteres den under navnet den ble importert med.
+    const again = page.waitForEvent('download')
+    await page.getByTestId('mesh-export-file').click()
+    expect((await again).suggestedFilename()).toBe('nordlys.json')
+
     // Lagret i «Mine», med definisjonens navn som forslag.
     await dialog.getByTestId('gradient-save-new').click()
     await expect(dialog.getByTestId('gradient-save-name')).toHaveValue('Nordlys')
@@ -262,6 +348,111 @@ test.describe('mesh-editoren', () => {
       'aria-pressed',
       'true',
     )
+  })
+
+  test('en animert definisjon velges med tastaturet, lagres og er merket i «Mine» også etter omlasting', { tag: '@pr' }, async ({ page }) => {
+    const animated = normalizeMeshFill({
+      type: 'mesh',
+      mesh: createMesh(3, 3, (row, col) => ({ l: 0.4 + 0.15 * row, c: 0.12, h: 40 + 60 * col })),
+      animation: defaultAnimation(4),
+      aspectRatio: null,
+    })
+    if (!animated.ok) throw new Error(animated.message)
+    const picker = await openPicker(page)
+    await picker.getByTestId('fill-mesh-import').click()
+    const importing = page.getByTestId('mesh-import-dialog')
+
+    // «Velg fil …» er en knapp rett etter tekstfeltet: Tab dit, og Enter åpner filvelgeren.
+    await expect(importing.getByTestId('mesh-import-text')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(importing.getByTestId('mesh-import-choose')).toBeFocused()
+    const choosing = page.waitForEvent('filechooser')
+    await page.keyboard.press('Enter')
+    await (await choosing).setFiles({
+      name: 'levende.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(meshFillJson(animated.value, 'Levende')),
+    })
+    const dialog = page.getByTestId('gradient-dialog')
+    await expect(dialog.getByTestId('mesh-animated-note')).toBeVisible()
+    await dialog.getByTestId('gradient-save-new').click()
+    await expect(dialog.getByTestId('gradient-save-name')).toHaveValue('Levende')
+    await dialog.getByTestId('gradient-save-submit').click()
+    await expect(toast(page, '«Levende» er lagret i biblioteket.')).toBeVisible()
+    await dialog.getByTestId('gradient-dialog-done').click()
+
+    const mine = (at: Locator) => at.getByRole('group', { name: 'Mine gradienter' })
+    await expect(mine(picker).getByRole('button', { name: 'Levende (animert)' })).toBeVisible()
+    await expect(mine(picker).getByTestId('gradient-animated-mark')).toHaveCount(1)
+    if (SCREENSHOTS) await picker.screenshot({ path: `${SCREENSHOTS}/mine-animert.png` })
+
+    // Etter omlasting, i et nytt dekk: fortsatt der, fortsatt merket.
+    await page.keyboard.press('Escape')
+    await page.getByTestId('theme-done').click()
+    await page.reload()
+    await backToLibrary(page)
+    const again = await pickerInNewDeck(page)
+    await expect(mine(again).getByRole('button', { name: 'Levende (animert)' })).toBeVisible()
+    await expect(mine(again).getByTestId('gradient-animated-mark')).toHaveCount(1)
+  })
+
+  test('forhåndsvisningen viser det som faktisk synes når gradienten har egne proporsjoner', { tag: '@pr' }, async ({ page }) => {
+    const dialog = await openEditor(page)
+    // En skjev gradient: sterke farger i tre hjørner, så et feil utsnitt synes.
+    for (const [index, color] of [['0', 'e02020'], ['2', '2040e0'], ['6', '20c040']] as const) {
+      await page.getByTestId('mesh-node-select').selectOption(index)
+      await page.getByTestId('mesh-node-hex').fill(color)
+      await page.getByTestId('mesh-node-hex').press('Enter')
+    }
+    await expect(page.getByTestId('mesh-crop')).toHaveCount(0)
+
+    for (const { choose, width, height } of [
+      // Smalere enn siden (kvadratisk): hele bredden, 9/16 av høyden.
+      { choose: async () => page.getByTestId('gradient-aspect').selectOption('square'), width: 1, height: 9 / 16 },
+      // Bredere enn siden (4:1): hele høyden, (16/9)/4 av bredden.
+      {
+        choose: async () => {
+          await page.getByTestId('gradient-aspect').selectOption('custom')
+          await page.getByTestId('gradient-aspect-ratio').fill('4')
+          await page.getByTestId('gradient-aspect-ratio').press('Enter')
+        },
+        width: 16 / 9 / 4,
+        height: 1,
+      },
+    ]) {
+      await choose()
+      // Punktene og linjene skjules, så bare fargene sammenlignes.
+      await page.getByTestId('mesh-view-nodes').click()
+      await page.getByTestId('mesh-view-grid').click()
+      const crop = page.getByTestId('mesh-crop')
+      await expect(crop).toBeVisible()
+      await expect(page.getByTestId('mesh-crop-note')).toBeVisible()
+      const stage = (await page.getByTestId('mesh-surface').boundingBox())!
+      const frame = {
+        x: Number(await crop.getAttribute('data-x')) / stage.width,
+        y: Number(await crop.getAttribute('data-y')) / stage.height,
+        width: Number(await crop.getAttribute('data-width')) / stage.width,
+        height: Number(await crop.getAttribute('data-height')) / stage.height,
+      }
+      expect(frame.width).toBeCloseTo(width, 1)
+      expect(frame.height).toBeCloseTo(height, 1)
+      if (SCREENSHOTS) await dialog.screenshot({ path: `${SCREENSHOTS}/utsnitt-${width < 1 ? 'bred' : 'smal'}.png` })
+
+      // Fargene inne i rammen er fargene på siden.
+      const shown = await samples(page, page.locator('.mesh-surface__canvas'), frame)
+      await dialog.getByTestId('gradient-dialog-done').click()
+      await page.keyboard.press('Escape')
+      const slide = page.getByTestId('theme-preview').locator('.slide').first()
+      await expect.poll(() => slide.evaluate((node) => getComputedStyle(node).backgroundImage)).toMatch(/^url\("blob:/)
+      const filled = await samples(page, await bareBackground(page, slide), { x: 0, y: 0, width: 1, height: 1 })
+      await page.evaluate(() => document.getElementById('bare-background')?.remove())
+      const alike = shown.filter((color, i) => Math.hypot(...color.map((v, k) => v - filled[i][k])) < 40).length
+      expect(alike).toBeGreaterThanOrEqual(shown.length - 5)
+
+      // Tilbake i editoren for neste runde.
+      await page.getByTestId('theme-front-background').click()
+      await page.locator('.popover').getByTestId('fill-picker').getByTestId('fill-gradient-edit').click()
+    }
   })
 
   test.describe('på en telefon', () => {

@@ -13,6 +13,7 @@
  */
 
 import { useState } from 'react'
+import { visibleSurfaceRegion } from '../../../domain/gradient'
 import type { ColorInterpolation } from '../../../domain/mesh'
 import type { MeshFill } from '../../../domain/meshFill'
 import {
@@ -59,7 +60,12 @@ export function MeshEditor({
   objectLabel = 'Fyllet',
   interruptions,
 }: MeshEditorProps) {
-  const { shown, begin, commit, adjust, release } = useGradientDrag(value, onChange, undefined, interruptions)
+  const { shown, begin, commit, startAdjust, adjust, release, cancelAdjust } = useGradientDrag(
+    value,
+    onChange,
+    undefined,
+    interruptions,
+  )
   const [view, setView] = useState<MeshOverlayView>({ grid: true, nodes: true, handles: true })
   const [selection, setSelection] = useState<number | null>(0)
   const { rows, cols } = shown.mesh
@@ -67,6 +73,8 @@ export function MeshEditor({
   // Et valg som ikke finnes lenger (rutenettet er mindre), blir det siste som gjør det.
   const selected = selection === null ? null : Math.min(selection, count - 1)
   const limits = meshGridLimits(shown)
+  const visible = visibleSurfaceRegion(shown.aspectRatio, objectAspect)
+  const cropped = visible.width < 1 || visible.height < 1
 
   const resize = (nextRows: number, nextCols: number) => {
     const { fill, dropped } = resizeMesh(value, nextRows, nextCols)
@@ -87,6 +95,7 @@ export function MeshEditor({
           value={value}
           objectAspect={objectAspect}
           maxHeight={SURFACE_MAX_HEIGHT}
+          visible={visible}
           view={view}
           selected={view.nodes ? selected : null}
           onSelect={setSelection}
@@ -108,6 +117,11 @@ export function MeshEditor({
             </button>
           ))}
         </div>
+        {cropped && (
+          <p className="hint" data-testid="mesh-crop-note">
+            Gradienten har egne proporsjoner: bare det stiplede feltet blir synlig i fyllet, resten beskjæres.
+          </p>
+        )}
         {shown.animation && (
           <p className="hint" data-testid="mesh-animated-note">
             Gradienten er animert. Her endres grunnbildet den beveger seg rundt; bildet viser starten.
@@ -139,8 +153,10 @@ export function MeshEditor({
               <MeshColorFields
                 key={selected}
                 color={shown.mesh.nodes[selected].color}
+                onStart={startAdjust}
                 onAdjust={(color) => adjust(setMeshNodeColor(value, selected, color))}
                 onRelease={release}
+                onCancel={cancelAdjust}
                 onCommit={(color) => commit(setMeshNodeColor(value, selected, color))}
               />
               <div className="gradient-editor__actions">

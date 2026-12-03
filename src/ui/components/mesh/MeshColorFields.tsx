@@ -3,41 +3,54 @@
  * fargevelger som ellers i Slaids, og lyshet, fargestyrke og fargetone
  * (OKLCH) hver for seg for finjustering, med spor som viser fargene de gir.
  *
- * En glidebryter som dras eller holdes med en piltast, er ett utkast til den
- * slippes (`onAdjust`, `onRelease`): ett angresteg. Paletten, systemets
- * fargevelger og heksadesimalfeltet gir én endring hver. Heksfeltet og
- * systemets velger går via 8-bits sRGB, så de lagrer bare når fargen faktisk
- * er en annen – ellers kunne et klikk alene endret fargen litt.
+ * En glidebryter som dras eller holdes med en piltast, er ett utkast bundet
+ * til selve bevegelsen (`onStart` … `onRelease`): ett angresteg. Avbryter
+ * nettleseren bevegelsen (rulling, tapt grep), lagres ingenting
+ * (`onCancel`). Paletten, systemets fargevelger og heksadesimalfeltet gir én
+ * endring hver. Heksfeltet og systemets velger går via 8-bits sRGB, så de
+ * lagrer bare når fargen faktisk er en annen – ellers kunne et klikk alene
+ * endret fargen litt.
  *
- * En farge skjermen ikke kan vise (utenfor sRGB), merkes; den tegnes med
- * redusert fargestyrke, og «Bruk den» lagrer det som vises.
+ * Fargeprøven og sporene males med motorens egen sRGB-kartlegging
+ * (`oklchToHex`), slik lerretet tegner – ikke med CSS-OKLCH, som en skjerm
+ * med større fargerom kunne vist sterkere. En farge skjermen ikke kan vise
+ * (utenfor sRGB), merkes; den tegnes med redusert fargestyrke, og «Bruk den»
+ * lagrer det som vises.
  */
 
 import { useId, useState, type ReactNode } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { MAX_CHROMA, hexToOklch, isOklchInGamut, oklchCss, oklchToHex, type Oklch } from '../../../domain/mesh'
+import { MAX_CHROMA, hexToOklch, isOklchInGamut, oklchToHex, type Oklch } from '../../../domain/mesh'
 import { displayableChroma } from '../../../domain/meshFill'
 import { ColorSwatchGrid } from '../ColorPicker'
 
 export interface MeshColorFieldsProps {
   color: Oklch
+  /** En glidebryter begynner å bevege seg (pekeren eller en tast ned). */
+  onStart: () => void
   /** Ett trinn i en glidebryter som dras: vises, men lagres ikke ennå. */
   onAdjust: (color: Oklch) => void
   /** Glidebryteren er sluppet: utkastet blir én endring. */
   onRelease: () => void
+  /** Nettleseren avbrøt bevegelsen: utkastet legges tilbake uten å lagres. */
+  onCancel: () => void
   /** Én ferdig endring. */
   onCommit: (color: Oklch) => void
 }
 
 /** Et spor med fargene en kanal gir, fra venstre til høyre. */
 function track(steps: number, at: (t: number) => Oklch): string {
-  const colors = Array.from({ length: steps }, (_, i) => oklchCss(at(i / (steps - 1))))
+  const colors = Array.from({ length: steps }, (_, i) => oklchToHex(at(i / (steps - 1))))
   return `linear-gradient(to right, ${colors.join(', ')})`
 }
 
+/** Tastene som flytter en glidebryter. */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
+
 const decimal = (value: number, digits: number) => value.toFixed(digits).replace('.', ',')
 
-export function MeshColorFields({ color, onAdjust, onRelease, onCommit }: MeshColorFieldsProps) {
+export function MeshColorFields({ color, onStart, onAdjust, onRelease, onCancel, onCommit }: MeshColorFieldsProps) {
+  const gesture = { onStart, onRelease, onCancel }
   const hex = oklchToHex(color)
   const limit = displayableChroma(color)
   const inGamut = isOklchInGamut(color, 'srgb')
@@ -57,7 +70,7 @@ export function MeshColorFields({ color, onAdjust, onRelease, onCommit }: MeshCo
         <Popover.Root>
           <Popover.Trigger asChild>
             <button type="button" className="btn color-trigger" aria-label="Velg farge fra paletten" data-testid="mesh-node-color">
-              <span className="color-trigger__chip" style={{ background: oklchCss(color) }} />
+              <span className="color-trigger__chip" style={{ background: hex }} />
             </button>
           </Popover.Trigger>
           <Popover.Portal>
@@ -93,7 +106,7 @@ export function MeshColorFields({ color, onAdjust, onRelease, onCommit }: MeshCo
         shown={`${Math.round(color.l * 100)} %`}
         background={track(9, (t) => ({ ...color, l: t }))}
         onAdjust={(l) => onAdjust({ ...color, l })}
-        onRelease={onRelease}
+        {...gesture}
         testId="mesh-node-lightness"
       />
       <Channel
@@ -104,7 +117,7 @@ export function MeshColorFields({ color, onAdjust, onRelease, onCommit }: MeshCo
         shown={decimal(color.c, 3)}
         background={track(9, (t) => ({ ...color, c: t * MAX_CHROMA }))}
         onAdjust={(c) => onAdjust({ ...color, c })}
-        onRelease={onRelease}
+        {...gesture}
         testId="mesh-node-chroma"
       />
       <Channel
@@ -115,7 +128,7 @@ export function MeshColorFields({ color, onAdjust, onRelease, onCommit }: MeshCo
         shown={`${Math.round(color.h)}°`}
         background={track(13, (t) => ({ ...color, h: t * 360 }))}
         onAdjust={(h) => onAdjust({ ...color, h })}
-        onRelease={onRelease}
+        {...gesture}
         testId="mesh-node-hue"
       />
       {!inGamut && (
@@ -142,8 +155,10 @@ function Channel({
   step,
   shown,
   background,
+  onStart,
   onAdjust,
   onRelease,
+  onCancel,
   testId,
 }: {
   label: string
@@ -152,8 +167,10 @@ function Channel({
   step: number
   shown: ReactNode
   background: string
+  onStart: () => void
   onAdjust: (value: number) => void
   onRelease: () => void
+  onCancel: () => void
   testId: string
 }) {
   const id = useId()
@@ -173,8 +190,14 @@ function Channel({
         style={{ background }}
         aria-valuetext={String(shown)}
         onChange={(event) => onAdjust(Number(event.target.value))}
+        onPointerDown={onStart}
         onPointerUp={onRelease}
-        onKeyUp={onRelease}
+        onPointerCancel={onCancel}
+        onLostPointerCapture={onCancel}
+        // En tast som holdes, gjentas: bevegelsen begynner bare ved det første trykket.
+        onKeyDown={(event) => SLIDER_KEYS.has(event.key) && !event.repeat && onStart()}
+        // Bare tasten som beveger, slipper; Escape som legger tilbake, gjør det ikke.
+        onKeyUp={(event) => SLIDER_KEYS.has(event.key) && onRelease()}
         onBlur={onRelease}
         data-testid={testId}
       />
