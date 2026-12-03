@@ -3709,10 +3709,15 @@ agentkontrakt som opasitet og uskarphet.
   En flate i en annen gjennomsiktig flate ser den andres ferdige bakgrunn, så
   effektene forsterker hverandre (1,5 × 1,5 = 2,25, med klipping).
 - PDF fra serveren bevarer lysstyrken sammen med uskarpheten (filterlaget
-  tegnes inn som et lite bilde, `flattenBackdropFilters`). «Bilde-PDF» tegner
+  tegnes inn som et lite bilde, `flattenBackdropFilters`). Lesbarheten går
+  foran: flatene med lysstyrke tegnes først. Går eksportens grenser over, kan
+  bare uskarpheten på flater uten lysstyrke utelates (med advarsel); får ikke
+  flatene med lysstyrke plass, avvises PDF-en (`PDF_TOO_LARGE`), og appen
+  lager «Bilde-PDF» i stedet. Teksten forblir tekst. «Bilde-PDF» tegner
   begge filtrene som vanlig `filter` på en kopi av flaten bak kortet
-  (`backdropEmulation.ts`); andre elementer bak kortet filtreres ikke der. Se
-  `docs/PDF_EXPORT.md`.
+  (`backdropEmulation.ts`), plassert i filterlagets koordinater og med
+  bakgrunnen i flatens egne, så et forminsket kort blir riktig; andre
+  elementer bak kortet filtreres ikke der. Se `docs/PDF_EXPORT.md`.
 
 ### Tittelpiller og aksentformatering
 

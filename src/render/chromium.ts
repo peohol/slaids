@@ -53,7 +53,7 @@ import type {
   RasterRequest,
   SlideRasterizer,
 } from './rasterize'
-import { pngPixelSize } from './rasterize'
+import { PdfContentError, pngPixelSize } from './rasterize'
 import { compactImages, requireImages, type ServedImages } from './pdfImages'
 import { exactPageBoxes } from './pdfPageBox'
 import { FALLBACK_FONT_DIR_VAR, installFallbackFonts } from './serverFonts'
@@ -271,16 +271,23 @@ function servedImages(files: PdfPrintRequest['files']): ServedImages {
  *
  * Bildene er en del av eksportens kostnad (`budget`): antallet flater og
  * bildearealet deres regnes ut før noe bilde tas, og bytene telles mens de
- * lages. Går noe over, får ingen flate uskarphet – alle beholder sin
- * dekkevne, slik som i «Bilde-PDF» – og svaret sier fra (`dropped`). Det er
- * forutsigbart: hele dokumentet blir likt, ikke halvveis uskarpt.
+ * lages. Lesbarheten går foran: tekstfargen på en flate med lysstyrke er
+ * valgt mot bakgrunnen gjort lysere eller mørkere, så uten bildet kunne den
+ * stått hvit på hvitt. Flatene med lysstyrke tegnes derfor først. Uskarpheten
+ * alene kan utelates – teksten er valgt så den også kan leses mot den skarpe
+ * bakgrunnen – så går flatene uten lysstyrke over, får ingen av dem
+ * uskarphet, og svaret sier fra (`dropped`). Det er forutsigbart: de blir
+ * like, ikke halvveis uskarpe. Får ikke flatene med lysstyrke plass, før
+ * eller mens bildene tas, avvises PDF-en (`PDF_TOO_LARGE`, se
+ * `BRIGHTNESS_TOO_LARGE`), og appen lager den i nettleseren i stedet, der
+ * lysstyrken etterlignes (`backdropEmulation.ts`).
  */
 export async function flattenBackdropFilters(
   page: Page,
   budget: BackdropBudget = {},
 ): Promise<{ flattened: number; dropped: number }> {
-  const targets = await page.evaluate(() => {
-    const found: Array<{ index: number; x: number; y: number; width: number; height: number }> = []
+  const found = await page.evaluate(() => {
+    const surfaces: Array<{ index: number; x: number; y: number; width: number; height: number; brightened: boolean }> = []
     const all = [...document.querySelectorAll<HTMLElement>('body *')]
     const filtered = (style: CSSStyleDeclaration) => !!style.backdropFilter && style.backdropFilter !== 'none'
     all.forEach((candidate, index) => {
@@ -306,23 +313,36 @@ export async function flattenBackdropFilters(
       // fyllet og innholdet som søsken over seg; det er flaten som skjules.
       const host = element.matches('.surface-layer') ? element.closest('.surface--layered, [data-backdrop-layer]') : null
       ;(host ?? element).setAttribute('data-slaids-backdrop-host', String(index))
-      found.push({
+      // Lysstyrke annet enn 100 %, skrevet som tall eller prosent.
+      const brightened = [...style.backdropFilter.matchAll(/brightness\(\s*([\d.]+)(%?)\s*\)/g)].some(
+        ([, value, percent]) => Number(value) / (percent ? 100 : 1) !== 1,
+      )
+      if (!brightened) element.setAttribute('data-slaids-backdrop-optional', '')
+      surfaces.push({
         index,
         x: rect.left + window.scrollX,
         y: rect.top + window.scrollY,
         width: rect.width,
         height: rect.height,
+        brightened,
       })
     })
-    return found
+    return surfaces
   })
-  if (targets.length === 0) return { flattened: 0, dropped: 0 }
+  if (found.length === 0) return { flattened: 0, dropped: 0 }
 
-  const pixels = targets.reduce((sum, target) => sum + backdropPixels(target), 0)
-  if (targets.length > (budget.maxSurfaces ?? Infinity) || pixels > (budget.maxPixels ?? Infinity)) {
+  const required = found.filter((target) => target.brightened)
+  const optional = found.filter((target) => !target.brightened)
+  const fits = (targets: readonly BackdropRect[]) =>
+    targets.length <= (budget.maxSurfaces ?? Infinity) &&
+    targets.reduce((sum, target) => sum + backdropPixels(target), 0) <= (budget.maxPixels ?? Infinity)
+  if (!fits(required)) {
     await dropBackdropFilters(page)
-    return { flattened: 0, dropped: targets.length }
+    throw new PdfContentError('PDF_TOO_LARGE', BRIGHTNESS_TOO_LARGE)
   }
+  const withBlur = fits(found)
+  if (!withBlur) await dropBackdropFilters(page, OPTIONAL)
+  const targets = withBlur ? [...required, ...optional] : required
 
   const hide = await page.addStyleTag({
     content:
@@ -385,15 +405,31 @@ export async function flattenBackdropFilters(
     bytes += shot.length
     if (bytes > (budget.maxBytes ?? Infinity)) {
       await hide.evaluate((element) => element.remove())
-      await dropBackdropFilters(page)
-      return { flattened: 0, dropped: targets.length }
+      if (target.brightened) {
+        await dropBackdropFilters(page)
+        throw new PdfContentError('PDF_TOO_LARGE', BRIGHTNESS_TOO_LARGE)
+      }
+      // Lysstyrken er alt tegnet; bare uskarpheten alene tas bort igjen.
+      await dropBackdropFilters(page, OPTIONAL)
+      await forgetOriginalStyles(page)
+      return { flattened: required.length, dropped: optional.length }
     }
   }
   await hide.evaluate((element) => element.remove())
+  await forgetOriginalStyles(page)
+  return withBlur ? { flattened: found.length, dropped: 0 } : { flattened: required.length, dropped: optional.length }
+}
+
+/** Det som måles av en flate før bildet tas. */
+type BackdropRect = { width: number; height: number }
+
+/** Flatene med bare uskarphet, som kan utelates uten at teksten blir vanskeligere å lese. */
+const OPTIONAL = '[data-slaids-backdrop-optional]'
+
+async function forgetOriginalStyles(page: Page): Promise<void> {
   await page.evaluate(() =>
     document.querySelectorAll('[data-slaids-backdrop-style]').forEach((node) => node.removeAttribute('data-slaids-backdrop-style')),
   )
-  return { flattened: targets.length, dropped: 0 }
 }
 
 /** Hva eksporten kan bruke på bildene av uskarpheten. Utelatt er ubegrenset. */
@@ -415,16 +451,22 @@ export function backdropPixels(rect: { width: number; height: number }): number 
   return Math.ceil(rect.width * BACKDROP_SCALE) * Math.ceil(rect.height * BACKDROP_SCALE)
 }
 
+/** Uskarpheten alene er utelatt; det som avgjør hvordan teksten leses, er med. */
 export const BACKDROP_DROPPED_WARNING =
-  'Uskarpheten bak de gjennomsiktige flatene er utelatt i denne PDF-en, fordi den ville gått over serverens grenser. Gjennomsiktigheten og teksten er som i presentasjonen.'
+  'Uskarpheten bak de gjennomsiktige flatene er utelatt i denne PDF-en, fordi den ville gått over serverens grenser. Lysstyrken, gjennomsiktigheten og teksten er som i presentasjonen.'
+
+/** Hvorfor en PDF med flater med lysstyrke avvises når bildene av dem ikke får plass. */
+export const BRIGHTNESS_TOO_LARGE =
+  'Lysstyrken bak de gjennomsiktige flatene får ikke plass innenfor serverens grenser, og uten den kunne teksten blitt vanskelig å lese.'
 
 /**
- * Ingen flate får uskarphet: filteret tas bort, og en flate som alt hadde fått
- * sitt bilde, får sin opprinnelige stil tilbake. Fyll og dekkevne er urørt.
+ * Flatene `selector` velger, får ikke filteret: det tas bort, og en flate som
+ * alt hadde fått sitt bilde, får sin opprinnelige stil tilbake. Fyll og
+ * dekkevne er urørt.
  */
-async function dropBackdropFilters(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    for (const node of document.querySelectorAll<HTMLElement>('[data-slaids-backdrop]')) {
+async function dropBackdropFilters(page: Page, selector = '[data-slaids-backdrop]'): Promise<void> {
+  await page.evaluate((selector) => {
+    for (const node of document.querySelectorAll<HTMLElement>(selector)) {
       const original = node.getAttribute('data-slaids-backdrop-style')
       if (original !== null) {
         node.setAttribute('style', original)
@@ -434,7 +476,7 @@ async function dropBackdropFilters(page: Page): Promise<void> {
       node.style.setProperty('-webkit-backdrop-filter', 'none')
     }
     document.querySelector('[data-slaids-backdrop-hidden]')?.removeAttribute('data-slaids-backdrop-hidden')
-  })
+  }, selector)
 }
 
 /** 96 CSS-piksler og 72 PDF-punkter er begge én tomme. */

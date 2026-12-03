@@ -14,6 +14,14 @@
  * effektene ganges sammen som på skjermen. Andre elementer bak flaten er
  * ikke med; det er nok for kort på en side, som er det vanlige.
  *
+ * Laget, flaten bak og flatene imellom kan være tegnet i hver sin skala: et
+ * kort i en sone som er forminsket for å få plass (`ZoneFitBox`), står i en
+ * mindre skala enn sliden, og et korts innhold kan forminskes for seg, under
+ * kortets tittel. Kopien plasseres derfor i lagets koordinater, og hver flate
+ * i den tegnes i sine egne og skaleres på plass (`mirrored`), så størrelse,
+ * posisjon, bakgrunnens mål og avrundingene stemmer med skjermen gjennom hele
+ * kjeden.
+ *
  * En aksentpille har filteret på `::before`. Det gjøres først om til et ekte
  * filterlag, likt kortenes (`data-backdrop-layer` i `slide.css`), så det
  * etterlignes på samme måte.
@@ -40,7 +48,7 @@ function isPainted(style: CSSStyleDeclaration): boolean {
   return style.backgroundImage !== 'none' || !TRANSPARENT.test(style.backgroundColor)
 }
 
-/** Den nærmeste forelderen med egen bakgrunn: det filteret ville sett gjennom flaten. */
+/** Den nærmeste forelderen med egen bakgrunn: det filteret ville sett gjennom kortet. */
 function backdropOf(layer: HTMLElement, boundary: HTMLElement): HTMLElement | null {
   for (let element = layer.parentElement?.parentElement ?? null; element; element = element.parentElement) {
     if (isPainted(getComputedStyle(element))) return element
@@ -58,35 +66,68 @@ function layeredBetween(layer: HTMLElement, backdrop: HTMLElement): HTMLElement[
   return hosts.reverse()
 }
 
-/** Et element plassert som `box`, i lagets egne koordinater. */
-function placed(box: DOMRect, origin: DOMRect, scale: number): HTMLElement {
+/** Skjermens bokser regnet om til et elements egne CSS-piksler: `origin` er null, `scale` er enheter per skjermpiksel. */
+interface Frame {
+  origin: DOMRect
+  scale: number
+}
+
+/** Et element som dekker `box`, i rammens koordinater. */
+function placed(box: DOMRect, frame: Frame): HTMLElement {
   const element = document.createElement('div')
   Object.assign(element.style, {
     position: 'absolute',
-    left: `${(box.left - origin.left) * scale}px`,
-    top: `${(box.top - origin.top) * scale}px`,
-    width: `${box.width * scale}px`,
-    height: `${box.height * scale}px`,
+    left: `${(box.left - frame.origin.left) * frame.scale}px`,
+    top: `${(box.top - frame.origin.top) * frame.scale}px`,
+    width: `${box.width * frame.scale}px`,
+    height: `${box.height * frame.scale}px`,
   })
   return element
 }
 
-/** Det laget ser: bakgrunnen, og over den lagene til flatene det står i. */
+/**
+ * En tom kopi av `source` der `source` står, i rammens koordinater: i
+ * kildens egen størrelse og skalert på plass. Det som legges i kopien, er da
+ * i kildens koordinater – bakgrunnsstørrelser i piksler, avrundinger og mål –
+ * uansett hvor forminsket kilden og laget er tegnet hver for seg.
+ */
+function mirrored(source: HTMLElement, frame: Frame): HTMLElement {
+  const box = source.getBoundingClientRect()
+  const element = placed(box, frame)
+  const width = source.offsetWidth || 1
+  const height = source.offsetHeight || 1
+  Object.assign(element.style, {
+    width: `${width}px`,
+    height: `${height}px`,
+    transformOrigin: '0 0',
+    transform: `scale(${(box.width * frame.scale) / width}, ${(box.height * frame.scale) / height})`,
+  })
+  return element
+}
+
+/** Rammen til et element: dets øvre venstre hjørne, i dets egne CSS-piksler. */
+function frameOf(element: HTMLElement): Frame {
+  const origin = element.getBoundingClientRect()
+  return { origin, scale: element.offsetWidth / origin.width }
+}
+
+/**
+ * Det laget ser: bakgrunnen, og over den lagene til flatene det står i,
+ * filtrert. Filteret står på en flate i lagets koordinater, så uskarpheten er
+ * den laget selv har; det som er i den, er i hver flates egne.
+ */
 function backdropCopy(layer: HTMLElement, backdrop: HTMLElement, filter: string): HTMLElement {
-  const layerBox = layer.getBoundingClientRect()
-  // Fra skjermpiksler til lagets egne CSS-piksler, også i en forminsket sone.
-  const scale = layer.offsetWidth / layerBox.width
+  const frame = frameOf(layer)
   const backdropBox = backdrop.getBoundingClientRect()
-  const copy = placed(backdropBox, layerBox, scale)
+  const copy = placed(backdropBox, frame)
   copy.style.filter = filter
-  const background = document.createElement('div')
-  Object.assign(background.style, { position: 'absolute', inset: '0' })
+  const background = mirrored(backdrop, { origin: backdropBox, scale: frame.scale })
   const source = getComputedStyle(backdrop)
   for (const property of BACKGROUND_PROPERTIES) background.style.setProperty(property, source.getPropertyValue(property))
   copy.append(background)
   for (const host of layeredBetween(layer, backdrop)) {
-    // I kopiens koordinater: kopien står der bakgrunnen står.
-    const surface = placed(host.getBoundingClientRect(), backdropBox, scale)
+    // I flatens egne koordinater, skalert på plass i kopien – også når den er tegnet i en annen skala enn laget.
+    const surface = mirrored(host, { origin: backdropBox, scale: frame.scale })
     surface.style.borderRadius = getComputedStyle(host).borderRadius
     surface.style.isolation = 'isolate'
     // Lagene henter mål og form fra flatens variabler (fanens hjørner).

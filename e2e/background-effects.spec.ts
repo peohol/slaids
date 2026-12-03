@@ -10,8 +10,10 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { stage, watchForErrors } from './helpers'
+import { backToLibrary, stage, waitForSaved, watchForErrors } from './helpers'
 import { openImportedDeck } from './deckArchive'
+import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
+import { decodePng, type Bitmap } from '../src/render/png'
 import { setSectionBackgroundColor } from '../src/domain/commands'
 import { createTitledCard, createUntitledCard } from '../src/domain/content'
 import { normalizeGradient } from '../src/domain/gradient'
@@ -19,7 +21,7 @@ import { createLeaf, createSplit } from '../src/domain/layout'
 import { createPresentation } from '../src/domain/presentation'
 import { paragraphDoc, titleDoc } from '../src/domain/richdoc'
 import { withSurfaceOverrides } from '../src/domain/surfaceEffect'
-import type { Presentation, ZoneContent } from '../src/domain/types'
+import type { Presentation, RichDoc, ZoneContent } from '../src/domain/types'
 
 const SHOTS = process.env.SLAIDS_SHOTS
 
@@ -134,5 +136,103 @@ test.describe('bakgrunnslysstyrke og tekst med kontur', () => {
     expect(presented.map((card) => [card.filter, card.stroke > 0])).toEqual(cards.map((card) => [card.filter, card.stroke > 0]))
     if (SHOTS) await page.getByTestId('present-view').screenshot({ path: `${SHOTS}/2-presentasjon.png` })
     expect(watcher.errors).toEqual([])
+  })
+})
+
+/** Et kort med så mye tekst at sonen det står i, tegnes forminsket (`ZoneFitBox`). */
+function overfull(): RichDoc {
+  return {
+    type: 'doc',
+    content: Array.from({ length: 14 }, (_, index) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text: `Avsnitt ${index + 1} i et kort som må forminskes for å få plass.` }],
+    })),
+  }
+}
+
+/**
+ * En ujevn gradient bak et helt gjennomsiktig kort med lysstyrke, i en liten
+ * sone nede til høyre som tegnes forminsket. Kortet står altså verken øverst
+ * til venstre eller i slidens skala.
+ */
+function shrunkDeck(): Presentation {
+  const base = createPresentation({ title: 'Forminsket' })
+  const slide = base.slides[1]
+  if (slide.kind !== 'content') throw new Error('Forventet en innholdsslide')
+  const plain = withText(createUntitledCard('#ffffff'), 'Et vanlig kort')
+  const shrunk = withSurfaceOverrides(createUntitledCard('#ffffff'), { card: { opacity: 0, blur: 0, brightness: 1.5 } })
+  const overfullCard = { ...shrunk, body: { ...shrunk.body, subfields: [{ ...shrunk.body.subfields[0], doc: overfull() }] } }
+  const root = createSplit('y', [3, 1], [
+    createLeaf(plain),
+    createSplit('x', [2, 1], [createLeaf(withText(createUntitledCard('#ffffff'), 'Ved siden av')), createLeaf(overfullCard)]),
+  ])
+  const gradient = normalizeGradient({
+    type: 'linear',
+    angle: 90,
+    stops: [{ color: '#203040' }, { color: '#a0b080' }, { color: '#402010' }],
+  })
+  if (!gradient.ok) throw new Error(gradient.message)
+  const deck: Presentation = { ...base, slides: [base.slides[0], { ...slide, title: titleDoc('Forminsket kort'), root }] }
+  const colored = setSectionBackgroundColor(deck, deck.slides[0].id, gradient.value)
+  if (!colored.ok) throw new Error(colored.error.message)
+  return colored.value
+}
+
+/** Punkter i det forminskede kortets øvre polstring, der ingen bokstav står, som andeler av sliden. */
+async function paddingPoints(page: Page, root = stage(page)) {
+  return root.locator('.slide').first().evaluate((slide) => {
+    const origin = slide.getBoundingClientRect()
+    const card = [...slide.querySelectorAll<HTMLElement>('[data-content-kind]')].find((element) =>
+      element.querySelector('.surface-layer--filter'),
+    )!
+    const box = card.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(card.querySelector('.rich-doc p')!)
+    const firstLine = range.getClientRects()[0]
+    const y = (box.top + firstLine.top) / 2
+    const scale = card.getBoundingClientRect().width / card.offsetWidth
+    return {
+      scale,
+      points: [0.15, 0.5, 0.85].map((share) => ({
+        x: (box.left + share * box.width - origin.left) / origin.width,
+        y: (y - origin.top) / origin.height,
+      })),
+    }
+  })
+}
+
+const colorAt = (bitmap: Bitmap, point: { x: number; y: number }) =>
+  bitmap.at(Math.floor(point.x * bitmap.width), Math.floor(point.y * bitmap.height)).slice(0, 3)
+
+test.describe('bakgrunnslysstyrke i «Bilde-PDF»', () => {
+  test('et forminsket kort over en gradient har de samme fargene som i presentasjonen', async ({ page }) => {
+    await routeExportFonts(page)
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await openImportedDeck(page, shrunkDeck(), 'forminsket.slaids')
+    await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
+    await expect(stage(page).locator('.surface-layer--filter')).toHaveCount(1)
+
+    await page.getByTestId('present').click()
+    const presented = page.getByTestId('present-view').locator('.slide').first()
+    await expect(presented).toBeVisible()
+    const { scale, points } = await paddingPoints(page, page.getByTestId('present-view'))
+    const slideScale = await presented.evaluate((slide) => slide.getBoundingClientRect().width / (slide as HTMLElement).offsetWidth)
+    // Kortet er tegnet mindre enn sliden rundt det.
+    expect(scale / slideScale).toBeLessThan(0.9)
+    const shown = decodePng(await presented.screenshot())
+    const expected = points.map((point) => colorAt(shown, point))
+    // Gradienten gir ulike farger på tvers av kortet: en feil plassert kopi ville synes.
+    expect(new Set(expected.map((color) => color.join())).size).toBe(points.length)
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('present-view')).toHaveCount(0)
+
+    await waitForSaved(page)
+    await backToLibrary(page)
+    const [, content] = pdfImages(await downloadPdf(page, 'forminsket.pdf'))
+    points.forEach((point, index) => {
+      const drawn = colorAt(content, point)
+      const message = JSON.stringify({ point, drawn, expected: expected[index] })
+      drawn.forEach((value, channel) => expect(Math.abs(value - expected[index][channel]), message).toBeLessThanOrEqual(8))
+    })
   })
 })

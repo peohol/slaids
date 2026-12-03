@@ -71,10 +71,17 @@ appen  ──POST /api/agent/v1/export/pdf { presentationId }──▶  serverfu
   grensene som resten av eksporten: bildearealet deres legges til bildene
   dokumentet allerede har, bytene til dokumentets størrelse, og antallet
   uskarpe flater har en egen grense (`backdropSurfaces`, 400). Areal og
-  antall avgjøres før noe bilde tas. Går noe over, får ingen flate uskarphet,
-  men PDF-en lages likevel, med samme opasitet og tekst, og svaret har en
-  advarsel. Det er det samme resultatet som «Bilde-PDF» gir, og hele
-  dokumentet blir likt i stedet for halvveis uskarpt.
+  antall avgjøres før noe bilde tas. Lesbarheten går foran: på en flate med
+  bakgrunnslysstyrke (§ 14.3) er tekstfargen valgt mot bakgrunnen gjort
+  lysere eller mørkere, så uten bildet kunne teksten stått hvit på hvitt.
+  Flatene med lysstyrke tegnes derfor først. Går flatene med bare uskarphet
+  over grensene, får ingen av dem uskarphet, men PDF-en lages likevel, med
+  lysstyrken, samme opasitet og tekst, og svaret har en advarsel – teksten er
+  valgt så den også kan leses mot den skarpe bakgrunnen. Får ikke flatene med
+  lysstyrke plass, enten før bildene tas eller når bytene går over underveis,
+  avvises PDF-en med `PDF_TOO_LARGE` og en melding om lysstyrken, og appen
+  lager PDF-en i nettleseren i stedet («Bilde-PDF», der lysstyrken
+  etterlignes). En PDF med søkbar tekst og feil tekstfarge lages aldri.
 - **Bilder i riktig størrelse.** Chromium legger JPEG uendret inn, men skriver
   PNG og WEBP om til tapsfri komprimering i full størrelse. Et WEBP-fotografi på
   1 MB ble 9 MB. `pdfImages.ts` tegner hvert rasterbilde i høyst to
@@ -264,14 +271,18 @@ nettleseren (html-to-image) kan ikke tegne `backdrop-filter`. Der får hvert
 filterlag i stedet en kopi av den nærmeste malte flaten bak kortet (som regel
 sidens fyll) i samme størrelse og posisjon, med det samme filteret som vanlig
 `filter`, klippet til kortets form (`src/ui/export/backdropEmulation.ts`).
-Avviket er at kopien bare viser den flatens egen bakgrunn: andre elementer som
+Kopien plasseres i filterlagets egne koordinater og bakgrunnen i den i
+flatens egne, så et kort i en sone som er tegnet forminsket, får kopien i
+riktig størrelse og posisjon (`e2e/background-effects.spec.ts` sammenligner
+fargene med presentasjonen over en gradient). Avviket er at kopien bare viser den flatens egen bakgrunn: andre elementer som
 ligger bak kortet, som en logo eller et annet kort, blir ikke uskarpe eller
 lysere i «Bilde-PDF». For kort på en side er resultatet det samme som på
 skjermen. Tekstfargen er valgt mot bakgrunnen slik filteret gjør den
 (`surfaceStackContrast`), så teksten er like lesbar i begge eksportene.
 `src/render/pdfParity.test.ts` kontrollerer server-PDF-en med gjennomsiktige og
 uskarpe kort, både arvet fra temaet og valgt for enkeltkort, og
-`src/render/backdropBudget.test.ts` grensene for uskarpheten.
+`src/render/backdropBudget.test.ts` grensene for uskarpheten og at lysstyrken
+går foran (tidlig og sent budsjettbrudd, med avvisning).
 `e2e/card-surface-editor.spec.ts` kontrollerer at «Bilde-PDF» beholder
 opasiteten, lysstyrken og den lesbare teksten.
 
