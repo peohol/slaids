@@ -169,6 +169,26 @@ describe('PDF-eksporten', () => {
     TIMEOUT_MS,
   )
 
+  it(
+    'beholder gjennomsiktige og uskarpe kort i PDF-en, med teksten som tekst (§ 14.3)',
+    async () => {
+      const context = testAgentContext()
+      const presentation = withSurfaceEffects(withGradients(await buildSampleDeck(context)))
+      const report = await checkDeck('kortflater', presentation, context.repository, 'author-year')
+      // Bare flaten bak hvert uskarpe kort blir et bilde; ingen side blir ett stort bilde.
+      expect(report.structure.pageCount).toBe(report.pages.length)
+      expect(report.structure.images.some(isWholePageImage)).toBe(false)
+      expect(report.structure.textObjects).toBeGreaterThan(report.pages.length)
+      expect(report.structure.pathPaints).toBeGreaterThan(report.pages.length)
+      if (report.text) expect(report.text).toContain('Søkbar tekst i PDF-en')
+      if (report.diffs) {
+        const failing = report.diffs.filter((diff) => diff.beyondOnePixel > 0)
+        expect(failing.map(({ page, regions }) => ({ page, regions }))).toEqual([])
+      }
+    },
+    TIMEOUT_MS,
+  )
+
   const decksFile = process.env.SLAIDS_PDF_PARITY_DECKS
   it.skipIf(!decksFile)(
     'ekte dekk fra en lokal fil (rapport, ingen terskel)',
@@ -497,6 +517,30 @@ function gradientOf(input: unknown): Gradient {
   const result = normalizeGradient(input)
   if (!result.ok) throw new Error(result.message)
   return result.value
+}
+
+/**
+ * Testdekket med gjennomsiktige og uskarpe kort (§ 14.3): temaet gjør alle
+ * kortflater halvgjennomsiktige og uskarpe, og annethvert kort med tittel har
+ * egne valg – usynlig innhold og en heldekkende tittel – så både arv og
+ * overstyring er med.
+ */
+function withSurfaceEffects(presentation: Presentation): Presentation {
+  let titled = 0
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (typeof value !== 'object' || value === null) return value
+    const node = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, walk(inner)])) as Record<string, unknown>
+    if (node.kind === 'titled-card' && titled++ % 2 === 0) {
+      node.surfaceEffects = { card: { opacity: 0, blur: 16 }, cardTitle: { opacity: 1 } }
+    }
+    return node
+  }
+  const walked = walk(presentation) as Presentation
+  return {
+    ...walked,
+    theme: { ...walked.theme, cardEffects: { card: { opacity: 0.6, blur: 12 }, cardTitle: { opacity: 0.75, blur: 8 } } },
+  }
 }
 
 /**

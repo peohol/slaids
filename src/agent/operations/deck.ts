@@ -14,6 +14,7 @@
  * that read before somebody else wrote is told so instead of overwriting them.
  */
 
+import { hasSurfaces, type SurfaceEffectOverrides } from '../../domain/surfaceEffect'
 import { geometryForDeck } from '../../domain/logo'
 import { z } from 'zod'
 import { agentFillSchema } from '../fill'
@@ -777,6 +778,8 @@ export interface ZoneInspection {
   subfieldWeights?: number[]
   /** The text fields inside the content, addressable in a later call. */
   subfields?: SubfieldInspection[]
+  /** Kortets egne effekter (§ 14.3); se `ContentInspection.surfaceEffects`. */
+  surfaceEffects?: SurfaceEffectOverrides
   /** Files and references this zone shows. */
   assetIds?: string[]
   referenceIds?: string[]
@@ -885,6 +888,13 @@ export interface ContentInspection {
   subfieldWeights?: number[]
   /** The text fields inside the content, addressable in a later call. */
   subfields: SubfieldInspection[]
+  /**
+   * Kortets egne valg for gjennomsiktighet og bakgrunnsuskarphet (§ 14.3), per
+   * flate og egenskap. En flate eller egenskap som mangler, følger temaets
+   * `cardEffects` (get_presentation); hele feltet mangler når kortet ikke har
+   * valgt noe selv. De samme navnene set_zone_card tar.
+   */
+  surfaceEffects?: SurfaceEffectOverrides
   /** Files and references this content shows. */
   assetIds: string[]
   referenceIds: string[]
@@ -928,6 +938,7 @@ export function inspectContent(content: ZoneContent): ContentInspection {
         verticalAlign: field.verticalAlign ?? DEFAULT_VERTICAL_ALIGN,
         blocks: docToBlocks(field.doc),
       })) ?? [],
+    ...(hasSurfaces(content) && content.surfaceEffects ? { surfaceEffects: structuredClone(content.surfaceEffects) } : {}),
     assetIds: contentAssetIds(content),
     referenceIds: contentCitationIds(content),
   }

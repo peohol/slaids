@@ -48,6 +48,7 @@ import { titleDoc } from '../richdoc'
 import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
 import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
+import { cardSurfaceEffectsRefusal } from '../surfaceEffect'
 
 export interface AddSlideInput extends StructuralOptions {
   /** Insert position; defaults to the end of the deck. */
@@ -580,6 +581,15 @@ export function setTheme(
       return err('INVALID_ARGUMENT', 'Ukjent utseende for kort med tittel.')
     }
     next.titledCardStyle = theme.titledCardStyle
+  }
+  if (theme.cardEffects !== undefined) {
+    const refusal = cardSurfaceEffectsRefusal(theme.cardEffects)
+    if (refusal) return err('INVALID_ARGUMENT', refusal)
+    const { card, cardTitle } = theme.cardEffects
+    next.cardEffects = {
+      card: { opacity: card.opacity, blur: card.blur },
+      cardTitle: { opacity: cardTitle.opacity, blur: cardTitle.blur },
+    }
   }
 
   const updated = touch({ ...presentation, theme: next })

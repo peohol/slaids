@@ -1,6 +1,7 @@
 /**
- * Temaeditoren: temamaler, logo, fonter, luft, skriftstørrelse, skygger og
- * kortutseende for hele presentasjonen, og forsidens to farger.
+ * Temaeditoren: temamaler, logo, fonter, luft, skriftstørrelse, skygger,
+ * kortutseende og kortenes gjennomsiktighet for hele presentasjonen, og
+ * forsidens to farger.
  *
  * Fargene er forsidens, ikke globale: de er de samme to forsidens
  * egenskapspanel endrer, og senere inndelinger beholder sine egne (§ 8.5).
@@ -29,6 +30,9 @@ import { ThemeTemplates } from './ThemeTemplates'
 import { useThemeTemplateEdit } from './useThemeTemplateEdit'
 import { deckLogoLayout } from '../../domain/logo'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { SURFACE_LEGENDS, SurfaceEffectControls } from '../components/surface/SurfaceEffectControls'
+import { ok } from '../../domain/result'
+import { SURFACE_KINDS, withThemeSurfaceValue } from '../../domain/surfaceEffect'
 
 /**
  * Which of the named settings is in force.
@@ -114,6 +118,8 @@ export function ThemeModal({
   useEffect(() => busyWith('font', loading !== null), [busyWith, loading])
   if (!presentation) return null
   const theme = presentation.theme
+  // Det som vises: utkastet mens en glidebryter dras, ellers temaet.
+  const shownTheme = shown?.theme ?? theme
   // Dekket har ikke én bakgrunn, så forhåndsvisningene står på den leseren møter
   // først: forsidens.
   const front = presentation.slides[0]
@@ -213,7 +219,7 @@ export function ThemeModal({
     >
       <div className="theme-modal__preview">
         <ThemePreview
-          theme={theme}
+          theme={shownTheme}
           background={previewBackground}
           accent={previewAccent}
           logo={deckLogoLayout(presentation)}
@@ -413,6 +419,34 @@ export function ThemeModal({
         </div>
         <p className="hint">
           Gjelder alle kort med tittel. Tekst som ikke lenger får plass, vises forminsket.
+        </p>
+      </div>
+
+      <div className="field" data-testid="theme-card-effects">
+        <label id="theme-card-effects-label">Gjennomsiktighet</label>
+        <div className="theme-modal__effects" role="group" aria-labelledby="theme-card-effects-label">
+          {SURFACE_KINDS.map((surface) => (
+            <SurfaceEffectControls
+              key={surface}
+              legend={SURFACE_LEGENDS[surface]}
+              value={shownTheme.cardEffects[surface]}
+              command={(current, property, value) =>
+                value === null
+                  ? ok(current)
+                  : setTheme(
+                      current,
+                      { cardEffects: withThemeSurfaceValue(current.theme.cardEffects, surface, property, value) },
+                      HUMAN_EDIT,
+                    )
+              }
+              historyLabel={`theme-${surface}-effect`}
+              testId={`theme-${surface}-effect`}
+            />
+          ))}
+        </div>
+        <p className="hint">
+          Gjelder alle kort og korttitler som ikke har valgt noe selv. Bakgrunnen synes gjennom flaten; teksten er
+          alltid skarp.
         </p>
       </div>
 

@@ -35,9 +35,15 @@ import type { ImageDepositStatus } from './imageDeposit'
 import { MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, gradientRefusal } from './gradient'
 import { MESH_NOT_YET, meshFillsEnabled, type Fill } from './fill'
 import { meshFillRefusal, type MeshFill } from './meshFill'
-import type { LayoutNode, Presentation, RichNode } from './types'
+import {
+  cardSurfaceEffectsRefusal,
+  surfaceOverridesRefusal,
+  type CardSurfaceEffects,
+  type SurfaceEffectOverrides,
+} from './surfaceEffect'
+import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 23
+export const CURRENT_SCHEMA_VERSION = 24
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -203,6 +209,39 @@ export const videoMediaSchema = z
     if (refusal) context.addIssue({ code: 'custom', message: refusal.error.message })
   })
 
+/**
+ * Gjennomsiktighet og uskarphet (§ 14.3). Formen og grensene er
+ * `domain/surfaceEffect.ts` sine, den samme regelen kommandoene, editoren og
+ * agentene følger. Ukjente felt slipper ikke gjennom.
+ */
+export const cardEffectsSchema = z
+  .looseObject({})
+  .superRefine((value, context) => {
+    const refusal = cardSurfaceEffectsRefusal(value)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal })
+  })
+  .transform((value) => {
+    const effects = value as unknown as CardSurfaceEffects
+    return {
+      card: { opacity: effects.card.opacity, blur: effects.card.blur },
+      cardTitle: { opacity: effects.cardTitle.opacity, blur: effects.cardTitle.blur },
+    }
+  }) as unknown as z.ZodType<CardSurfaceEffects>
+
+/**
+ * Et innholds egne effekter, i kanonisk form for innholdstypen: bare flatene
+ * den har, ingen tomme objekter (`surfaceOverridesRefusal`).
+ */
+function surfaceOverridesSchema(kind: ZoneContentKind) {
+  return z
+    .looseObject({})
+    .superRefine((value, context) => {
+      const refusal = surfaceOverridesRefusal(kind, value)
+      if (refusal) context.addIssue({ code: 'custom', message: refusal })
+    })
+    .optional() as unknown as z.ZodOptional<z.ZodType<SurfaceEffectOverrides>>
+}
+
 export const zoneContentSchema = z.discriminatedUnion('kind', [
   /* Deliberate air. An id and a kind and nothing else — «no payload» is what
      this content *is*, so the shape says so rather than leaving room for one.
@@ -223,6 +262,7 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
     kind: z.literal('untitled-card'),
     backgroundColor: fillSchema,
     body: cardBodySchema,
+    surfaceEffects: surfaceOverridesSchema('untitled-card'),
   }),
   z.object({
     id: z.string().min(1),
@@ -230,6 +270,7 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
     headerColor: fillSchema.nullable(),
     title: richDocSchema,
     body: cardBodySchema,
+    surfaceEffects: surfaceOverridesSchema('titled-card'),
   }),
   z.object({
     id: z.string().min(1),
@@ -242,6 +283,7 @@ export const zoneContentSchema = z.discriminatedUnion('kind', [
     headerColor: fillSchema.nullable(),
     title: richDocSchema,
     image: imagePanelSchema,
+    surfaceEffects: surfaceOverridesSchema('titled-image-card'),
   }),
   z.object({
     id: z.string().min(1),
@@ -358,6 +400,7 @@ export const themeSchema = z.object({
   fontScale: z.number().finite().min(FONT_SCALE_RANGE.min).max(FONT_SCALE_RANGE.max),
   boxShadows: z.boolean(),
   titledCardStyle: z.enum(TITLED_CARD_STYLES),
+  cardEffects: cardEffectsSchema,
   logo: themeLogoSchema.optional(),
 })
 

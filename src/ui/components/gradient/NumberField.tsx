@@ -21,6 +21,8 @@ export interface NumberFieldProps {
   step?: number
   disabled?: boolean
   format?: (value: number) => string
+  /** Etiketten står allerede ved siden av (en glidebryter for det samme tallet): bare skjermlesere hører den her. */
+  hideLabel?: boolean
   testId?: string
 }
 
@@ -32,6 +34,7 @@ export function NumberField({
   step = 1,
   disabled = false,
   format = formatNumber,
+  hideLabel = false,
   testId,
 }: NumberFieldProps) {
   const id = useId()
@@ -59,7 +62,7 @@ export function NumberField({
 
   return (
     <label className="gradient-number" htmlFor={id}>
-      <span className="gradient-number__label">{label}</span>
+      {!hideLabel && <span className="gradient-number__label">{label}</span>}
       <span className="gradient-number__box">
         <input
           id={id}
@@ -67,6 +70,7 @@ export function NumberField({
           className="input gradient-number__input"
           type="text"
           inputMode="decimal"
+          aria-label={hideLabel ? label : undefined}
           value={text}
           disabled={disabled}
           data-testid={testId}

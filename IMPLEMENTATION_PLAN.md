@@ -3564,6 +3564,10 @@ produksjon.
    fit-måling, tekstens skarphet eller klikkmål. Test begge PDF-veier med
    transparent fyll og blur og dokumenter valgt avvik. Kjør relevante
    enhets-, nettleser- og regresjonstester etter AGENTS.md.
+   Gjennomført i én PR med skjemaversjon 24: temaets `cardEffects`, kortets
+   `surfaceEffects` (utelatt = arv), øvre grense 24 px, ingen uskarphet over
+   ensfarget bakgrunn eller i filmstripens miniatyrer, og «Bilde-PDF» uten
+   uskarphet som dokumentert avvik (`docs/PDF_EXPORT.md`).
 
 Ferdigkriteriet er uavhengige, forutsigbare effekter på alle aktuelle
 kortflater, uten avhengighet av sonetredybde, stabil lesbarhet og

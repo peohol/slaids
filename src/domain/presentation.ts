@@ -2,6 +2,7 @@
  * Presentation and slide factories plus small pure queries.
  */
 
+import { NEUTRAL_SURFACE_EFFECT } from './surfaceEffect'
 import {
   CURRENT_INTERACTIVE_STYLE_CONTRACT,
   DEFAULT_BACKGROUND_COLOR,
@@ -42,6 +43,7 @@ export function defaultTheme(): PresentationTheme {
     fontScale: DEFAULT_FONT_SCALE,
     boxShadows: true,
     titledCardStyle: DEFAULT_TITLED_CARD_STYLE,
+    cardEffects: { card: { ...NEUTRAL_SURFACE_EFFECT }, cardTitle: { ...NEUTRAL_SURFACE_EFFECT } },
   }
 }
 

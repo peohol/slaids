@@ -209,6 +209,11 @@
   backdrop-filter: blur(var(--surface-blur-radius));
 }
 
+/* Miniatyrer uten uskarphet (`Filmstrip`): fyllet og dekkevnen er de samme. */
+[data-surface-blur='off'] .surface-layer--blur {
+  display: none;
+}
+
 /*
  * En fane: alt over innholdets overkant, pluss kilene utenfor innholdets
  * avrundede øvre hjørner (`TAB_CORNERS` i `surfaceLayers.tsx`).

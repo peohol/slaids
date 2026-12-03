@@ -4058,6 +4058,12 @@
   gap: 8px;
 }
 
+.theme-modal__effects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
 .theme-modal__switch-row {
   display: flex;
   align-items: center;

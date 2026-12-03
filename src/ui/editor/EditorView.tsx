@@ -2379,7 +2379,8 @@ export function EditorView({
   return (
     <SlideRenderProvider
       value={{
-        theme: presentation.theme,
+        // Temaet slik scenen tegner det: et utkast fra temaeditoren vises straks.
+        theme: (shown ?? presentation).theme,
         ...citationLabels,
         sectionColors,
         progress,

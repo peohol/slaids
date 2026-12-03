@@ -673,13 +673,13 @@ museklikk eller databasetilgang:
 | `reorder_zone`                                                         | flytter en sone til en annen plass blant søsknene; forholdstallet og alt under den følger med |
 | `move_zone_content`                                                    | flytter et helt innhold fra én sone til en annen, med id-ene i behold |
 | `copy_zone_content`                                                    | kopierer et helt innhold til en tom sone; kilden blir stående, kopien får nye id-er |
-| `set_zone_text`, `set_zone_card`, `set_vertical_alignment`, `set_slide_title`, `set_slide_has_title` | innholdet          |
+| `set_zone_text`, `set_zone_card`, `set_vertical_alignment`, `set_slide_title`, `set_slide_has_title` | innholdet; `set_zone_card` tar også kortets egen gjennomsiktighet og bakgrunnsuskarphet (`surfaceEffects`, `null` arver temaets) |
 | `adjust_subfields`                                                     | retning, forholdstall og antall subfelt inne i ett kort |
 | `add_interactive_slide`, `set_interactive_slide`                       | en interaktiv slide fra én HTML-fil, og nytt navn eller ny fil på den; listes aldri med kilden |
 | `add_video_slide`, `set_video_slide`, `set_zone_video`                 | Video fra YouTube, Vimeo eller Google Drive som hel slide eller i en sone, fra en vanlig delelenke (leverandøren finnes ut fra lenken; Vimeos og Drives delingsnøkler beholdes) med etikett, start/slutt, autoplay og lyd av (ikke for Google Drive); utelatte felt beholdes, og en sone med annet innhold avvises. Svaret har `provider`. Slaids kontakter aldri leverandøren |
 | `get_interactive_contract`                                             | hva en miniapp skrives mot: designkontraktens versjon, CSS-variablene, flaten, grensene og hva sandkassen nekter |
 | `list_sandbox_items`, `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item` | sandkassen: innhold en strukturendring flyttet ut, i stedet for å slette det |
-| `set_theme`, `set_presentation_title`                                  | typografien og navnet på hele dekket          |
+| `set_theme`, `set_presentation_title`                                  | typografien, kortutseendet, kortenes gjennomsiktighet og bakgrunnsuskarphet (`cardEffects`) og navnet på hele dekket |
 | `set_theme_logo`                                                       | logoen i temaet: fil, plassering og ønsket høyde, eller `null` for å fjerne den |
 | `list_theme_templates`, `apply_theme_template`                         | temamalene brukeren ser, og én brukt på et dekk i ett steg med logoen kopiert inn |
 | `add_section`, `set_section`, `set_section_colors`                     | seksjonene, og fargene delene av dekket arver – hver farge en hex-farge eller en gradient |

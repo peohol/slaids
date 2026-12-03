@@ -1665,8 +1665,9 @@ button.palette__swatch {
   font-variant-numeric: tabular-nums;
 }
 
-/* Sporet viser fargene kanalen gir; tommelen er en hvit ring som synes på dem alle. */
-.mesh-color__range {
+/* Sporet viser fargene kanalen gir (eller hvor langt verdien er kommet); tommelen er en hvit ring som synes på dem alle. */
+.mesh-color__range,
+.surface-effect__range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
@@ -1677,7 +1678,8 @@ button.palette__swatch {
   cursor: pointer;
 }
 
-.mesh-color__range::-webkit-slider-thumb {
+.mesh-color__range::-webkit-slider-thumb,
+.surface-effect__range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 18px;
@@ -1688,7 +1690,8 @@ button.palette__swatch {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
-.mesh-color__range::-moz-range-thumb {
+.mesh-color__range::-moz-range-thumb,
+.surface-effect__range::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -1697,12 +1700,14 @@ button.palette__swatch {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
-:root[data-coarse='true'] .mesh-color__range {
+:root[data-coarse='true'] .mesh-color__range,
+:root[data-coarse='true'] .surface-effect__range {
   height: 24px;
   border-radius: 12px;
 }
 
-:root[data-coarse='true'] .mesh-color__range::-webkit-slider-thumb {
+:root[data-coarse='true'] .mesh-color__range::-webkit-slider-thumb,
+:root[data-coarse='true'] .surface-effect__range::-webkit-slider-thumb {
   width: 28px;
   height: 28px;
 }
@@ -2003,4 +2008,52 @@ button.palette__swatch {
 
 :root[data-compact='true'] .shared-folder {
   padding: 20px 16px;
+}
+
+/* Gjennomsiktighet og uskarphet på kortflatene (§ 14.3): temaeditoren og egenskapspanelet. */
+.surface-effect {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.surface-effect__legend {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.surface-effect__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.surface-effect__slider {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.surface-effect__label {
+  font-size: var(--text-xs);
+  color: var(--chrome-text-dim);
+}
+
+.surface-effect__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.surface-effect__controls .gradient-number__input {
+  width: 64px;
+}
+
+.surface-effect__inherit {
+  white-space: nowrap;
 }

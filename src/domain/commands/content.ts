@@ -47,6 +47,7 @@ import { contentSlide, geometryFor, rectForNode } from './internal'
 import { touch, withSlide } from '../presentation'
 import { err, ok, type Refusal, type Result } from '../result'
 import { normalizeFill, type Fill } from '../fill'
+import { carriedSurfaceOverrides, patchSurfaceOverride, type SurfaceEffectPatch, type SurfaceKind } from '../surfaceEffect'
 import { hasAsset } from './assets'
 import { guardFit } from './fitGuard'
 import type { StructuralOptions } from './types'
@@ -481,6 +482,19 @@ export function resetContentColors(
 }
 
 /**
+ * Én kortflates egen gjennomsiktighet og uskarphet (§ 14.3): et tall setter
+ * innholdets eget valg, `null` går tilbake til temaets, og en utelatt egenskap
+ * beholder det den har. Effekten endrer verken plass eller geometri, men
+ * kommandoen går gjennom den samme veien som alle andre innholdskommandoer.
+ */
+export function setSurfaceEffect(
+  presentation: Presentation,
+  input: { surface: SurfaceKind; patch: SurfaceEffectPatch } & ZoneContentTarget,
+): Result<Presentation> {
+  return updateZoneContent(presentation, input, (content) => patchSurfaceOverride(content, input.surface, input.patch))
+}
+
+/**
  * Convert content from one kind to another **without losing anything**.
  *
  * Every kind is either text in subfields or a picture with a caption, and the
@@ -503,6 +517,11 @@ export function resetContentColors(
  */
 export function convertContentKind(content: ZoneContent, kind: ZoneContentKind): ZoneContent {
   if (content.kind === kind) return content
+  // Effektene på flatene begge typene har, følger med (§ 14.3).
+  return carriedSurfaceOverrides(content, convertedContent(content, kind))
+}
+
+function convertedContent(content: ZoneContent, kind: ZoneContentKind): ZoneContent {
 
   if (kind === 'negative-space') return createNegativeSpace()
   /* Bare en tom sone kommer hit (se `contentConversionRefusal`), så en ny,
