@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fillBaseColor } from './fill'
 import { animatedFrame, clockAt } from './mesh/animation'
 import { isMeshValid } from './mesh/edit'
-import { GRID_LIMITS, createMesh, defaultAnimation, overrideKey } from './mesh/model'
+import { GRID_LIMITS, createMesh, defaultAnimation, nodeVariation, overrideKey } from './mesh/model'
 import { hexToOklch, isOklchInGamut, MAX_CHROMA } from './mesh/color'
 import { randomlyEditedMesh } from './mesh/testUtils'
 import {
@@ -21,6 +21,7 @@ import {
   setMeshHandleEnd,
   setMeshInterpolation,
   setMeshNodeColor,
+  setMeshNodeRule,
   startingMesh,
 } from './meshEdit'
 import {
@@ -238,5 +239,40 @@ describe('animasjonen i editoren', () => {
     const slower = setMeshAnimation(fill, (a) => ({ ...a, motion: { ...a.motion, speed: 0.25 } }))
     expect(slower.animation!.motion.speed).toBe(0.25)
     expectCanonical(slower)
+  })
+})
+
+describe('punktreglene i editoren', () => {
+  it('låser fargen og gir egne verdier felt for felt, og «Felles» tar dem bort igjen', () => {
+    const fill = fillOf(undefined, true)
+    const key = overrideKey(1, 2)
+    const index = 1 * fill.mesh.cols + 2
+    const locked = setMeshNodeRule(fill, index, (rule) => ({ ...rule, locked: true }))
+    expect(locked.animation!.overrides[key]).toEqual({ locked: true })
+    expectCanonical(locked)
+
+    const hue = setMeshNodeRule(locked, index, (rule) => ({ ...rule, locked: undefined, hue: 90 }))
+    expect(hue.animation!.overrides[key]).toEqual({ hue: 90 })
+    const variation = nodeVariation(hue.animation!, 1, 2)
+    expect(variation.values.hue).toBe(90)
+    expect(variation.inherited).toEqual({ hue: false, chroma: true, lightness: true })
+    // De andre punktene følger fortsatt gradienten.
+    expect(nodeVariation(hue.animation!, 0, 0).inherited.hue).toBe(true)
+
+    // Uten regler står punktet ikke i definisjonen.
+    const back = setMeshNodeRule(hue, index, (rule) => ({ ...rule, hue: undefined }))
+    expect(back.animation!.overrides).toEqual({})
+    expectCanonical(back)
+    expect(setMeshNodeRule(fillOf(), index, () => ({ locked: true }))).toEqual(fillOf())
+  })
+
+  it('importerte regler kan endres, og følger punktene når rutenettet endres', () => {
+    const base = fillOf(createMesh(3, 3, () => ({ l: 0.5, c: 0.1, h: 200 })), true)
+    const imported = normalizeMeshFill({ ...base, animation: { ...base.animation!, overrides: { [overrideKey(2, 2)]: { chroma: 0.05, lightness: 0.1 } } } })
+    if (!imported.ok) throw new Error(imported.message)
+    const changed = setMeshNodeRule(imported.value, 8, (rule) => ({ ...rule, chroma: undefined, hue: 30 }))
+    expect(changed.animation!.overrides).toEqual({ [overrideKey(2, 2)]: { lightness: 0.1, hue: 30 } })
+    const smaller = resizeMesh(changed, 2, 2).fill
+    expect(smaller.animation!.overrides).toEqual({ [overrideKey(1, 1)]: { lightness: 0.1, hue: 30 } })
   })
 })

@@ -233,7 +233,12 @@ describe('animatedMeshStill', () => {
 
     expect(animatedMeshStill(meshImageUrl(still)!)).toBeNull()
     const url = meshImageUrl(animated, { opacity: 0.5 })!
-    expect(animatedMeshStill(url)).toEqual({ fill: animated, opacity: 128 / 255 })
+    expect(animatedMeshStill(url)).toEqual({ mesh: animated.mesh, animation: animated.animation, opacity: 128 / 255, width: 8, height: 8 })
+    // Like definisjoner med andre proporsjoner som gir det samme bildet, deler adressen;
+    // derfor sier oppslaget ingenting om proporsjonene, bare om bildet.
+    const square = normalizeMeshFill({ ...animated, aspectRatio: 1 })
+    if (!square.ok) throw new Error(square.message)
+    expect(meshImageUrl(square.value, { opacity: 0.5 })).toBe(url)
     expect(animatedMeshStill('blob:unknown')).toBeNull()
 
     // Når adressen frigis, finnes fyllet ikke lenger bak den.

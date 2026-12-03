@@ -120,13 +120,18 @@ export function surfaceRegion(width: number, height: number, view: SurfaceView):
 }
 
 /**
- * Tegn bildet med den delte konteksten og kopier det til lerretene, som alle
- * har samme størrelse. `false` når GPU-en ikke kan: ingen WebGL 2, lerretet er
- * større enn GPU-en tåler, tegnebufferen ble mindre enn lerretet ba om, eller
- * tegningen feilet.
+ * Tegn bildet i størrelsen `size` med den delte konteksten og kopier det,
+ * skalert, til hvert lerret. `false` når GPU-en ikke kan: ingen WebGL 2,
+ * bildet er større enn GPU-en tåler, tegnebufferen ble mindre enn det ble bedt
+ * om, eller tegningen feilet.
  */
-function paintWithGpu(targets: readonly HTMLCanvasElement[], frame: MeshFrame, view: SurfaceView, shared: MeshGpu): boolean {
-  const { width, height } = targets[0]
+function paintWithGpu(
+  targets: readonly HTMLCanvasElement[],
+  { width, height }: { width: number; height: number },
+  frame: MeshFrame,
+  view: SurfaceView,
+  shared: MeshGpu,
+): boolean {
   const acquired = shared.acquire()
   if (!acquired) return false
   const { gpu, canvas } = acquired
@@ -142,8 +147,13 @@ function paintWithGpu(targets: readonly HTMLCanvasElement[], frame: MeshFrame, v
     for (const target of targets) {
       const context = target.getContext('2d')
       if (!context) continue
-      context.clearRect(0, 0, width, height)
-      context.drawImage(canvas, 0, 0)
+      context.clearRect(0, 0, target.width, target.height)
+      if (target.width === width && target.height === height) context.drawImage(canvas, 0, 0)
+      else {
+        context.imageSmoothingEnabled = true
+        context.imageSmoothingQuality = 'high'
+        context.drawImage(canvas, 0, 0, target.width, target.height)
+      }
     }
     return true
   } catch (error) {
@@ -153,13 +163,19 @@ function paintWithGpu(targets: readonly HTMLCanvasElement[], frame: MeshFrame, v
 }
 
 /**
- * Et bilde av en animert gradient på lerreter med samme størrelse (animatoren,
- * § 14.2 etappe 3): tegnet én gang med den delte konteksten og kopiert til
- * hvert. Bare med GPU-en – `false` når den ikke kan, og da vises stillbildet.
+ * Et bilde av en animert gradient på flere lerreter (animatoren, § 14.2
+ * etappe 3): tegnet én gang i størrelsen `size` med den delte konteksten og
+ * kopiert, skalert, til hvert lerret i dets egen størrelse. Bare med GPU-en –
+ * `false` når den ikke kan, og da vises stillbildet.
  */
-export function paintMeshFrameOnGpu(targets: readonly HTMLCanvasElement[], frame: MeshFrame, shared: MeshGpu = appMeshGpu): boolean {
-  if (targets.length === 0 || targets[0].width === 0 || targets[0].height === 0) return false
-  return paintWithGpu(targets, frame, WHOLE_SURFACE, shared)
+export function paintMeshFrameOnGpu(
+  targets: readonly HTMLCanvasElement[],
+  size: { width: number; height: number },
+  frame: MeshFrame,
+  shared: MeshGpu = appMeshGpu,
+): boolean {
+  if (targets.length === 0 || size.width === 0 || size.height === 0) return false
+  return paintWithGpu(targets, size, frame, WHOLE_SURFACE, shared)
 }
 
 /**
@@ -179,7 +195,7 @@ export function paintMeshFrame(
   const { width, height } = target
   const context = target.getContext('2d')
   if (!context || width === 0 || height === 0) return
-  if (paintWithGpu([target], frame, view, shared)) return
+  if (paintWithGpu([target], target, frame, view, shared)) return
   const scale = Math.min(1, SOFTWARE_PAINT_SIDE / Math.max(width, height))
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))

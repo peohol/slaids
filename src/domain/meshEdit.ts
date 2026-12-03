@@ -19,6 +19,7 @@ import {
   frameToMesh,
   hexToOklch,
   moveNode,
+  overrideKey,
   remapOverrides,
   resetGeometry,
   resetHandles,
@@ -29,6 +30,7 @@ import {
   type AnimationSettings,
   type ColorInterpolation,
   type HandleAxis,
+  type NodeColorOverride,
   type MeshGradient,
   type Oklch,
   type Vec2,
@@ -185,4 +187,22 @@ export function freezeMesh(fill: MeshFill, clock: AnimationClock): MeshFill {
 /** Endre animasjonens innstillinger. En statisk gradient forblir statisk. */
 export function setMeshAnimation(fill: MeshFill, update: (animation: AnimationSettings) => AnimationSettings): MeshFill {
   return fill.animation ? withMesh(fill, fill.mesh, update(fill.animation)) : fill
+}
+
+/**
+ * Endre et knutepunkts egne fargeregler i en animasjon (etappe 3): «Lås
+ * fargen» og egen variasjon i fargetone, fargestyrke og lyshet. Et felt som
+ * tas bort (`undefined`), følger igjen fellesinnstillingene, og et punkt uten
+ * regler står ikke i definisjonen. En statisk gradient har ingen regler.
+ */
+export function setMeshNodeRule(fill: MeshFill, index: number, update: (rule: NodeColorOverride) => NodeColorOverride): MeshFill {
+  if (!fill.animation) return fill
+  const key = overrideKey(Math.floor(index / fill.mesh.cols), index % fill.mesh.cols)
+  const rule = Object.fromEntries(
+    Object.entries(update(fill.animation.overrides[key] ?? {})).filter(([, value]) => value !== undefined && value !== false),
+  ) as NodeColorOverride
+  const overrides = { ...fill.animation.overrides }
+  if (Object.keys(rule).length > 0) overrides[key] = rule
+  else delete overrides[key]
+  return withMesh(fill, fill.mesh, { ...fill.animation, overrides })
 }

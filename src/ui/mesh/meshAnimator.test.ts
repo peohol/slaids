@@ -8,10 +8,20 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMesh, defaultAnimation } from '../../domain/mesh/model'
-import { normalizeMeshFill, type MeshFill } from '../../domain/meshFill'
 import type * as meshRasterModule from '../../domain/meshRaster'
 import type { AnimatedMeshStill } from '../../domain/meshRaster'
-import { ANIMATION_MAX_SIDE, ANIMATION_PIXEL_BUDGET, HOST_ATTRIBUTE, LAYER_CLASS, MeshAnimator, blobUrlIn, frameInterval, layerSizes } from './meshAnimator'
+import {
+  ANIMATION_MAX_SIDE,
+  ANIMATION_PIXEL_BUDGET,
+  DRAWN_ATTRIBUTE,
+  HOST_ATTRIBUTE,
+  LAYER_CLASS,
+  MeshAnimator,
+  blobUrlIn,
+  frameInterval,
+  layerPlan,
+  type GroupPlan,
+} from './meshAnimator'
 import { paintMeshFrameOnGpu, type MeshGpu } from './rasterBackend'
 
 const stills = new Map<string, AnimatedMeshStill>()
@@ -23,16 +33,18 @@ vi.mock('../../domain/meshRaster', async (importOriginal) => {
 vi.mock('./rasterBackend', () => ({ appMeshGpu: { acquire: () => null }, paintMeshFrameOnGpu: vi.fn(() => true) }))
 const paint = vi.mocked(paintMeshFrameOnGpu)
 
-function animatedFill(seed: number, aspectRatio: number | null = null): MeshFill {
-  const result = normalizeMeshFill({
-    type: 'mesh',
+/** Et animert stillbilde, som `meshImageUrl` registrerer det. */
+function still(seed: number, raster = { width: 1024, height: 1024 }, opacity = 1): AnimatedMeshStill {
+  return {
     mesh: createMesh(3, 3, (r, c) => ({ l: 0.4 + 0.1 * r, c: 0.1, h: (seed * 40 + c * 60) % 360 })),
     animation: defaultAnimation(seed),
-    aspectRatio,
-  })
-  if (!result.ok) throw new Error(result.message)
-  return result.value
+    opacity,
+    ...raster,
+  }
 }
+
+/** Synlighetsobservatørene animatoren lager, så testene kan si hva som er på skjermen. */
+const observers: { callback: IntersectionObserverCallback }[] = []
 
 /** Et vindu med en egen bildeløkke og en bryter for «redusert bevegelse». */
 function fakeWindow(reduced = false, painted = new Map<Element, string>()) {
@@ -45,10 +57,15 @@ function fakeWindow(reduced = false, painted = new Map<Element, string>()) {
   const win = {
     document,
     devicePixelRatio: 2,
-    // Bakgrunnen stilarket gir (jsdom løser ikke opp CSS-variabler).
-    getComputedStyle: (element: Element) => {
+    // Bakgrunnen stilarket gir (jsdom løser ikke opp CSS-variabler eller `background`).
+    getComputedStyle: (element: HTMLElement) => {
       const style = window.getComputedStyle(element)
-      return { display: style.display, position: style.position, backgroundImage: painted.get(element) ?? style.backgroundImage }
+      return {
+        display: style.display,
+        position: style.position,
+        backgroundImage: painted.get(element) ?? element.style.backgroundImage,
+        backgroundSize: element.style.backgroundSize || 'auto',
+      }
     },
     matchMedia: () => motion,
     requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
@@ -66,30 +83,48 @@ function fakeWindow(reduced = false, painted = new Map<Element, string>()) {
   }
 }
 
-/** Et element med et stillbilde som bakgrunn. */
-function surface(url: string | null, parent: HTMLElement): HTMLElement {
+/** Et element med et stillbilde som bakgrunn, strukket (`fillCss` uten egne proporsjoner) eller dekkende. */
+function surface(url: string | null, parent: HTMLElement, size: 'stretch' | 'cover' = 'stretch'): HTMLElement {
   const element = document.createElement('div')
-  if (url) element.style.backgroundImage = `url("${url}")`
+  if (url) {
+    element.style.backgroundImage = `url("${url}")`
+    element.style.backgroundSize = size === 'cover' ? 'cover' : '100% 100%'
+  }
   parent.append(element)
   return element
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+const layerOf = (element: HTMLElement) => element.querySelector<HTMLCanvasElement>(`:scope > .${LAYER_CLASS}`)
 const layersIn = (element: HTMLElement) => element.querySelectorAll(`:scope > .${LAYER_CLASS}`).length
 const noGpu: MeshGpu = { acquire: () => null }
+const cost = (plan: GroupPlan[]) =>
+  plan.reduce((sum, group) => sum + group.source.width * group.source.height + group.canvases.reduce((all, size) => all + size.width * size.height, 0), 0)
 
 let scope: HTMLElement
 
 beforeEach(() => {
   stills.clear()
+  observers.length = 0
   paint.mockClear()
   paint.mockImplementation(() => true)
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        observers.push({ callback })
+      }
+      observe() {}
+      unobserve() {}
+    },
+  )
   scope = document.createElement('div')
   document.body.append(scope)
 })
 
 afterEach(() => {
   scope.remove()
+  vi.unstubAllGlobals()
 })
 
 describe('helpers', () => {
@@ -100,12 +135,41 @@ describe('helpers', () => {
     expect(blobUrlIn('')).toBeNull()
   })
 
-  it('draws at screen size, but within the side limit and the shared pixel budget', () => {
-    expect(layerSizes([{ aspectRatio: 2, longestCssSide: 300 }], 2)).toEqual([{ width: 600, height: 300 }])
-    expect(layerSizes([{ aspectRatio: null, longestCssSide: 4000 }], 2)).toEqual([{ width: ANIMATION_MAX_SIDE, height: ANIMATION_MAX_SIDE }])
-    const many = layerSizes(Array.from({ length: 8 }, () => ({ aspectRatio: 16 / 9, longestCssSide: 2000 })), 2)
-    expect(many.reduce((sum, size) => sum + size.width * size.height, 0)).toBeLessThanOrEqual(ANIMATION_PIXEL_BUDGET)
-    for (const size of many) expect(size.width / size.height).toBeCloseTo(16 / 9, 1)
+  it('gives each layer its own surface’s size, and draws each definition once, as large as its largest layer', () => {
+    const square = { width: 1024, height: 1024 }
+    const [stretched] = layerPlan([{ raster: square, cover: false, hosts: [{ width: 300, height: 150 }, { width: 40, height: 40 }] }], 2)
+    expect(stretched.canvases).toEqual([{ width: 600, height: 300 }, { width: 80, height: 80 }])
+    expect(stretched.source).toEqual({ width: 600, height: 300 })
+    // Dekkende: bildet i sine egne proporsjoner, stort nok til å dekke flaten.
+    const [covering] = layerPlan([{ raster: { width: 1024, height: 512 }, cover: true, hosts: [{ width: 100, height: 100 }] }], 2)
+    expect(covering.canvases).toEqual([{ width: 400, height: 200 }])
+    // Aldri over grensen per side.
+    const [huge] = layerPlan([{ raster: square, cover: false, hosts: [{ width: 4000, height: 1000 }] }], 2)
+    expect(huge.canvases).toEqual([{ width: ANIMATION_MAX_SIDE, height: ANIMATION_MAX_SIDE / 4 }])
+  })
+
+  it('keeps everything drawn and copied in one frame within the budget, with many identical and many different fills', () => {
+    const square = { width: 1024, height: 1024 }
+    const small = Array.from({ length: 40 }, () => ({ width: 120, height: 60 }))
+    for (const groups of [
+      // Én stor flate og 40 små med samme fyll.
+      [{ raster: square, cover: false, hosts: [{ width: 1920, height: 1080 }, ...small] }],
+      // 40 ulike fyll.
+      Array.from({ length: 40 }, () => ({ raster: { width: 1024, height: 576 }, cover: true, hosts: [{ width: 900, height: 500 }] })),
+    ]) {
+      const plan = layerPlan(groups, 2)
+      expect(cost(plan)).toBeLessThanOrEqual(ANIMATION_PIXEL_BUDGET)
+      plan.forEach((group, i) =>
+        group.canvases.forEach((size, k) => {
+          const host = groups[i].hosts[k]
+          if (!groups[i].cover) expect(size.width / size.height).toBeCloseTo(host.width / host.height, 0)
+        }),
+      )
+    }
+    // Det store laget får det meste; de små blir små, ikke kopier i full størrelse.
+    const [shared] = layerPlan([{ raster: square, cover: false, hosts: [{ width: 1920, height: 1080 }, ...small] }], 2)
+    expect(shared.canvases[0]).toEqual({ width: ANIMATION_MAX_SIDE, height: 576 })
+    expect(shared.canvases[1]).toEqual({ width: 240, height: 120 })
   })
 
   it('lowers the frame rate when drawing takes too long', () => {
@@ -117,17 +181,17 @@ describe('helpers', () => {
 
 describe('MeshAnimator', () => {
   it('adds a drawn layer only behind an animated fill’s still, and removes it when the fill changes', async () => {
-    stills.set('blob:a', { fill: animatedFill(1), opacity: 1 })
+    stills.set('blob:a', still(1))
     const { win, frame, pending } = fakeWindow()
     const animator = new MeshAnimator(noGpu, win)
     const animated = surface('blob:a', scope)
-    const still = surface('blob:static', scope)
+    const plain = surface('blob:static', scope)
     const editing = surface('blob:a', scope)
     editing.setAttribute('contenteditable', 'true')
     animator.watch(scope)
 
     expect(layersIn(animated)).toBe(1)
-    expect(layersIn(still) + layersIn(editing)).toBe(0)
+    expect(layersIn(plain) + layersIn(editing)).toBe(0)
     expect(animated.getAttribute(HOST_ATTRIBUTE)).toBe('static')
     // Laget har fått sitt første bilde før det vises, og løkken går.
     expect(paint).toHaveBeenCalledTimes(1)
@@ -150,11 +214,12 @@ describe('MeshAnimator', () => {
   })
 
   it('draws each definition once per frame and copies it to every surface that shows it', () => {
-    stills.set('blob:a', { fill: animatedFill(1), opacity: 1 })
-    stills.set('blob:b', { fill: animatedFill(2, 2), opacity: 0.5 })
+    stills.set('blob:a', still(1))
+    stills.set('blob:b', still(2, { width: 1024, height: 512 }, 0.5))
     const { win, frame } = fakeWindow()
     const animator = new MeshAnimator(noGpu, win)
-    for (const url of ['blob:a', 'blob:a', 'blob:a', 'blob:b']) surface(url, scope)
+    for (const url of ['blob:a', 'blob:a', 'blob:a']) surface(url, scope)
+    surface('blob:b', scope, 'cover')
     animator.watch(scope)
     paint.mockClear()
     frame()
@@ -166,8 +231,63 @@ describe('MeshAnimator', () => {
     expect(faded.style.objectFit).toBe('cover')
   })
 
+  it('lays the picture on each surface as that surface’s own background does, whichever was drawn first', async () => {
+    // `null` og 1 deler det samme kvadratiske bildet; adressen sier ikke hvilken.
+    stills.set('blob:a', still(1))
+    for (const order of [['stretch', 'cover'], ['cover', 'stretch']] as const) {
+      const { win } = fakeWindow()
+      const animator = new MeshAnimator(noGpu, win)
+      const hosts = order.map((size) => surface('blob:a', scope, size))
+      const stop = animator.watch(scope)
+      order.forEach((size, i) => expect(layerOf(hosts[i])!.style.objectFit).toBe(size === 'cover' ? 'cover' : 'fill'))
+      // Hver måte å legge bildet på er sin egen tegning.
+      expect(paint).toHaveBeenCalledTimes(2)
+      // Fyllet får egne proporsjoner, men samme bilde: laget følger med.
+      hosts[0].style.backgroundSize = order[0] === 'cover' ? '100% 100%' : 'cover'
+      await settle()
+      expect(layerOf(hosts[0])!.style.objectFit).toBe(order[0] === 'cover' ? 'fill' : 'cover')
+      stop()
+      hosts.forEach((host) => host.remove())
+      paint.mockClear()
+    }
+  })
+
+  it('hides the still only while the layer has a picture, and gives the pixels back off screen', () => {
+    stills.set('blob:a', still(1, undefined, 0.6))
+    const { win, frame } = fakeWindow()
+    const animator = new MeshAnimator(noGpu, win)
+    const host = surface('blob:a', scope)
+    animator.watch(scope)
+    const canvas = layerOf(host)!
+    // Dekkevnen er lagets, og stillbildet under skjules, så den ikke legges dobbelt.
+    expect(canvas.style.opacity).toBe('0.6')
+    expect(host.hasAttribute(DRAWN_ATTRIBUTE)).toBe(true)
+
+    const [visibility] = observers
+    visibility.callback([{ target: host, isIntersecting: false } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
+    expect([canvas.width, canvas.height]).toEqual([0, 0])
+    expect(host.hasAttribute(DRAWN_ATTRIBUTE)).toBe(false)
+    paint.mockClear()
+    frame()
+    expect(paint).not.toHaveBeenCalled()
+
+    // Tilbake på skjermen: tegnet med en gang.
+    visibility.callback([{ target: host, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver)
+    expect(paint).toHaveBeenCalledTimes(1)
+    expect(canvas.width).toBeGreaterThan(0)
+    expect(host.hasAttribute(DRAWN_ATTRIBUTE)).toBe(true)
+
+    // Uten GPU forsvinner laget, og stillbildet vises igjen.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    paint.mockImplementation(() => false)
+    frame()
+    expect(host.hasAttribute(DRAWN_ATTRIBUTE)).toBe(false)
+    expect(layersIn(host)).toBe(0)
+    warn.mockRestore()
+  })
+
   it('finds a fill that reaches an element through a CSS variable set above it', async () => {
-    stills.set('blob:a', { fill: animatedFill(1), opacity: 1 })
+    stills.set('blob:a', still(1))
     const painted = new Map<Element, string>()
     const { win } = fakeWindow(false, painted)
     const animator = new MeshAnimator(noGpu, win)
@@ -199,7 +319,7 @@ describe('MeshAnimator', () => {
   })
 
   it('stops when the scope is no longer watched', () => {
-    stills.set('blob:a', { fill: animatedFill(1), opacity: 1 })
+    stills.set('blob:a', still(1))
     const { win, pending } = fakeWindow()
     const animator = new MeshAnimator(noGpu, win)
     const host = surface('blob:a', scope)
@@ -211,7 +331,7 @@ describe('MeshAnimator', () => {
   })
 
   it('shows the still with reduced motion, and when the GPU cannot draw', () => {
-    stills.set('blob:a', { fill: animatedFill(1), opacity: 1 })
+    stills.set('blob:a', still(1))
     const host = surface('blob:a', scope)
 
     const reduced = fakeWindow(true)

@@ -33,6 +33,7 @@
 
 import { meshStillFrame, stableJson, BoundedCache, type MeshFill } from './meshFill'
 import type { MeshFrame } from './mesh/animation'
+import type { AnimationSettings, MeshGradient } from './mesh/model'
 import { encodePng, toBase64 } from './mesh/png'
 import { renderSoftware } from './mesh/software'
 
@@ -171,10 +172,19 @@ function revoke(entry: Entry): void {
   URL.revokeObjectURL(entry.url)
 }
 
-/** Et animert fyll bak et stillbilde: definisjonen og dekkevnen som er bakt inn i bildet. */
+/**
+ * Et animert fyll bak et stillbilde: det adressen alene avgjør – definisjonen
+ * av bevegelsen, dekkevnen som er bakt inn, og bildets pikselstørrelse.
+ * Proporsjonene i fyllet står ikke her: like definisjoner med ulike
+ * proporsjoner kan dele bildet (`null` og 1 gir det samme kvadratet), så
+ * hvordan bildet legges på en flate, leses fra flatens egen bakgrunn.
+ */
 export interface AnimatedMeshStill {
-  fill: MeshFill
+  mesh: MeshGradient
+  animation: AnimationSettings
   opacity: number
+  width: number
+  height: number
 }
 
 /** De animerte fyllene bak `blob:`-adressene som er delt ut, så lenge adressen virker. */
@@ -297,7 +307,7 @@ function draw(key: string, fill: MeshFill, width: number, height: number, alpha:
       config.url === 'blob'
         ? { key, bytes: png.length, url: URL.createObjectURL(new Blob([png as Uint8Array<ArrayBuffer>], { type: 'image/png' })) }
         : { key, bytes: png.length, png }
-    if (entry.url && fill.animation) animatedStills.set(entry.url, { fill, opacity: alpha / 255 })
+    if (entry.url && fill.animation) animatedStills.set(entry.url, { mesh: fill.mesh, animation: fill.animation, opacity: alpha / 255, width, height })
     images.set(key, entry)
     return entry
   } catch (error) {

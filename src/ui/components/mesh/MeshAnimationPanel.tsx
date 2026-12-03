@@ -8,11 +8,13 @@
  * hver knapp én endring – ett angresteg hver, som resten av editoren.
  */
 
-import { LOOP_DURATION_LIMITS, MAX_CHROMA_VARIATION, MAX_HUE_VARIATION, MAX_LIGHTNESS_VARIATION, MAX_SPEED, type AnimationSettings } from '../../../domain/mesh'
+import { Fragment } from 'react'
+import { LOOP_DURATION_LIMITS, MAX_SPEED, OVERRIDE_FIELDS, type AnimationSettings } from '../../../domain/mesh'
 import type { MeshFill } from '../../../domain/meshFill'
 import { setMeshAnimation } from '../../../domain/meshEdit'
 import type { EditorPlayback } from './useEditorPlayback'
 import { MeshSlider } from './MeshSlider'
+import { COLOR_VARIATION_FIELDS, percent, speed } from './animationFields'
 
 export interface MeshAnimationPanelProps {
   /** Det endringene regnes fra. */
@@ -32,11 +34,6 @@ export interface MeshAnimationPanelProps {
 
 /** Lengste løkke som kan velges med glidebryteren; lengre kan importeres. */
 const LOOP_SLIDER_MAX = 120
-
-const percent = (v: number) => `${Math.round(v * 100)} %`
-const degrees = (v: number) => `±${Math.round(v)}°`
-const speed = (v: number) => (v === 0 ? 'står stille' : `${v.toFixed(2).replace('.', ',')}×`)
-const plusMinus = (v: number, digits: number) => `±${v.toFixed(digits).replace('.', ',')}`
 
 /** Hvor langt avspillingen er kommet, som m:ss. */
 export function playbackTime(seconds: number): string {
@@ -136,9 +133,10 @@ export function MeshAnimationPanel({
       {slider('motion', 'speed', 'Hastighet', MAX_SPEED, 0.05, speed)}
 
       <h4 className="mesh-animation__heading">Farger</h4>
-      {slider('color', 'hue', 'Fargetone', MAX_HUE_VARIATION, 1, degrees)}
-      {slider('color', 'chroma', 'Fargestyrke', MAX_CHROMA_VARIATION, 0.002, (v) => plusMinus(v, 3))}
-      {slider('color', 'lightness', 'Lyshet', MAX_LIGHTNESS_VARIATION, 0.005, (v) => `±${Math.round(v * 100)} %`)}
+      {OVERRIDE_FIELDS.map((field) => {
+        const { label, max, step, format } = COLOR_VARIATION_FIELDS[field]
+        return <Fragment key={field}>{slider('color', field, label, max, step, format)}</Fragment>
+      })}
       {slider('color', 'speed', 'Hastighet', MAX_SPEED, 0.05, speed)}
 
       <details className="mesh-animation__more">

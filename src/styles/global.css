@@ -1541,7 +1541,6 @@ button.palette__swatch {
   border-radius: inherit;
 }
 
-/* Fyllet slik det blir, når arbeidsflaten er strukket: objektet, med gradientflaten beskåret i seg. */
 /*
  * Animerte mesh-gradienter (§ 14.2, etappe 3): animatoren legger et lerret
  * oppå stillbildet i fyllets eget objekt, bak innholdet. Objektet blir en egen
@@ -1556,6 +1555,11 @@ button.palette__swatch {
   position: relative;
 }
 
+/* Mens lerretet har et bilde, skjules stillbildet under det: et fyll med innbakt dekkevne legges ikke dobbelt. */
+[data-mesh-drawn] {
+  background-image: none !important;
+}
+
 .mesh-animation-layer {
   position: absolute;
   inset: 0;
@@ -1568,6 +1572,7 @@ button.palette__swatch {
   object-position: 50% 50%;
 }
 
+/* Fyllet slik det blir, når arbeidsflaten er strukket: objektet, med gradientflaten beskåret i seg. */
 .mesh-result {
   width: 100%;
   display: flex;
@@ -1724,6 +1729,17 @@ button.palette__swatch {
   cursor: pointer;
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.mesh-node-rules__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mesh-node-rules__field > .mesh-color__channel {
+  flex: 1;
+  min-width: 0;
 }
 
 .mesh-animation__toggle {

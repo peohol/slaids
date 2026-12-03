@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { addContentToZone, stage, waitForSaved, zoneRects } from './helpers'
+import { addContentToZone, addPage, stage, waitForSaved, zoneRects } from './helpers'
+import { decodePng } from './png'
 
 /**
  * Animerte mesh-gradienter (§ 14.2, etappe 3), prøvd i en ekte nettleser.
@@ -44,23 +45,32 @@ async function animatedFront(page: Page, field: 'background' | 'accent' = 'backg
   await waitForSaved(page)
 }
 
-/** Et lite utdrag av lagets piksler, til å se om det beveger seg. */
-const pixels = (layer: Locator) =>
-  layer.evaluate((canvas: HTMLCanvasElement) => {
-    const probe = document.createElement('canvas')
-    probe.width = 16
-    probe.height = 16
-    const context = probe.getContext('2d')!
-    context.drawImage(canvas, 0, 0, 16, 16)
-    return Array.from(context.getImageData(0, 0, 16, 16).data)
-  })
+/** De synlige pikslene i et område av siden (16 × 16 prøver), slik de faktisk vises. */
+async function visible(page: Page, area: { x: number; y: number; width: number; height: number }): Promise<number[]> {
+  const image = decodePng(await page.screenshot({ clip: area, animations: 'allow' }))
+  const samples: number[] = []
+  for (let j = 0; j < 16; j++) {
+    for (let i = 0; i < 16; i++) {
+      const [r, g, b] = image.at(Math.floor(((i + 0.5) * image.width) / 16), Math.floor(((j + 0.5) * image.height) / 16))
+      samples.push(r, g, b)
+    }
+  }
+  return samples
+}
+
+/** Et område av elementet på skjermen, som andeler av boksen. */
+async function areaOf(target: Locator, part = { x: 0, y: 0, width: 1, height: 1 }) {
+  const box = (await target.boundingBox())!
+  return { x: box.x + part.x * box.width, y: box.y + part.y * box.height, width: part.width * box.width, height: part.height * box.height }
+}
 
 const difference = (a: number[], b: number[]) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length
 
-/** Laget beveger seg: pikslene endrer seg merkbart over et sekund. */
-async function expectMoving(layer: Locator): Promise<void> {
-  const before = await pixels(layer)
-  await expect.poll(async () => difference(before, await pixels(layer)), { timeout: 5_000 }).toBeGreaterThan(0.5)
+/** Det som vises, beveger seg: de synlige pikslene endrer seg merkbart. */
+async function expectMoving(page: Page, target: Locator): Promise<void> {
+  const area = await areaOf(target)
+  const before = await visible(page, area)
+  await expect.poll(async () => difference(before, await visible(page, area)), { timeout: 5_000 }).toBeGreaterThan(0.5)
 }
 
 test.describe('animerte mesh-gradienter', () => {
@@ -70,9 +80,10 @@ test.describe('animerte mesh-gradienter', () => {
     const layer = slide.locator(`:scope > ${LAYER}`)
     await expect(layer).toHaveCount(1)
     await expect(layer).toBeVisible()
-    await expectMoving(layer)
-    // Stillbildet ligger fortsatt under, for alt som ikke animeres.
-    expect(await slide.evaluate((node) => getComputedStyle(node).backgroundImage)).toMatch(/^url\("blob:/)
+    await expectMoving(page, slide)
+    // Stillbildet står fortsatt i sliden, men skjules mens laget har et bilde.
+    expect(await slide.evaluate((node) => node.style.backgroundImage || node.style.background)).toMatch(/url\("blob:/)
+    expect(await slide.evaluate((node) => getComputedStyle(node).backgroundImage)).toBe('none')
     // Miniatyrene og alt utenfor scenen viser stillbildet.
     await expect(page.locator(LAYER)).toHaveCount(1)
     await expect(page.getByTestId('filmstrip-item').first().locator(LAYER)).toHaveCount(0)
@@ -83,8 +94,68 @@ test.describe('animerte mesh-gradienter', () => {
     await expect(shown).toBeVisible()
     const presented = shown.locator(`:scope > ${LAYER}`)
     await expect(presented).toHaveCount(1)
-    await expectMoving(presented)
+    await expectMoving(page, shown)
     if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/animert-presentasjon.png` })
+    await page.keyboard.press('Escape')
+  })
+
+  test('går videre i samme fase når neste slide arver bakgrunnen, også etter en annen bakgrunn, uten at stillbildet blinker fram', { tag: '@pr' }, async ({ page }) => {
+    await page.clock.install()
+    await animatedFront(page)
+    // Forsiden, en slide som arver bakgrunnen, og en inndeling med sin egen.
+    await addPage(page, 'section')
+    await page.getByTestId('section-title-input').fill('Annen bakgrunn')
+    await page.getByTestId('create-section').click()
+    await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
+    const picker = page.getByTestId('inspector').locator('section').filter({ hasText: 'Bakgrunnsfarge' }).getByTestId('fill-picker')
+    await picker.getByTestId('fill-mode-solid').click()
+    await picker.locator('[data-color]').first().click()
+    await expect(stage(page).locator(LAYER)).toHaveCount(0)
+    await waitForSaved(page)
+
+    await page.keyboard.press('F5')
+    const view = page.getByTestId('present-view')
+    await expect(view).toBeVisible()
+    await page.keyboard.press('Home')
+    const slide = () => view.locator('.slide').first()
+    await expect(slide().locator(`:scope > ${LAYER}`)).toHaveCount(1)
+    // Hver gang siden endres: før nettleseren viser noe, har hver flate med et
+    // animert stillbilde et tegnet lag over det.
+    await view.evaluate((root) => {
+      const record = window as unknown as { stillShown: number }
+      record.stillShown = 0
+      new MutationObserver(() => {
+        for (const host of root.querySelectorAll<HTMLElement>('[style*="blob:"]')) {
+          if (!host.hasAttribute('data-mesh-drawn')) record.stillShown += 1
+        }
+      }).observe(root, { subtree: true, childList: true, attributes: true })
+    })
+
+    // Tiden står stille, så det som vises, kan sammenlignes på tvers av slidene.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5_000)
+    // Ett bilde tegnes på det tidspunktet tiden står stille på.
+    await page.clock.runFor(100)
+    const corner = async () => visible(page, await areaOf(slide(), { x: 0.01, y: 0.02, width: 0.12, height: 0.12 }))
+    const front = await corner()
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(600)
+    const next = await corner()
+    // Samme fase på den felles klokken: den arvede bakgrunnen fortsetter, den begynner ikke på nytt.
+    expect(difference(front, next)).toBeLessThan(1.5)
+
+    // Til inndelingen med en annen bakgrunn, og tilbake mens tiden står stille: det samme bildet.
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(600)
+    expect(difference(next, await corner())).toBeGreaterThan(5)
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(600)
+    expect(difference(next, await corner())).toBeLessThan(1.5)
+
+    // Og den beveger seg når tiden går.
+    await page.clock.runFor(3_000)
+    await page.waitForTimeout(200)
+    expect(difference(next, await corner())).toBeGreaterThan(0.5)
+    expect(await page.evaluate(() => (window as unknown as { stillShown: number }).stillShown)).toBe(0)
     await page.keyboard.press('Escape')
   })
 
@@ -108,7 +179,7 @@ test.describe('animerte mesh-gradienter', () => {
     await expect(shown).toBeVisible()
     const heading = shown.locator('.rd-heading').first()
     await expect(heading.locator(`:scope > ${LAYER}`)).toHaveCount(1)
-    await expectMoving(heading.locator(`:scope > ${LAYER}`))
+    await expectMoving(page, heading)
     // Laget legger seg bak teksten: midt i overskriften er det overskriften som treffes.
     await expect(heading).toHaveText('Overskrift')
     const onTop = await heading.evaluate((node) => {
@@ -154,7 +225,7 @@ test.describe('animerte mesh-gradienter', () => {
     await panel.getByTestId('mesh-animate').click()
     await expect(panel.getByTestId('mesh-play')).toHaveText('Pause')
     await expect(time).not.toHaveText('0:00', { timeout: 5_000 })
-    await expectMoving(dialog.getByTestId('mesh-surface').locator('canvas').first())
+    await expectMoving(page, dialog.getByTestId('mesh-surface').locator('canvas').first())
     if (SCREENSHOTS) await dialog.screenshot({ path: `${SCREENSHOTS}/animasjon-editor.png` })
 
     // Pause holder tiden.
@@ -167,6 +238,7 @@ test.describe('animerte mesh-gradienter', () => {
     // Et drag langs en glidebryter er ett angresteg.
     const speed = panel.getByTestId('mesh-motion-speed')
     const before = await speed.inputValue()
+    await speed.scrollIntoViewIfNeeded()
     const box = (await speed.boundingBox())!
     await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2)
     await page.mouse.down()
@@ -175,6 +247,29 @@ test.describe('animerte mesh-gradienter', () => {
     await expect(speed).not.toHaveValue(before)
     await undo(page)
     await expect(speed).toHaveValue(before)
+
+    // Punktets egne regler: «Lås fargen» og en egen fargetone er ett angresteg hver,
+    // og «Felles» lar punktet følge hele gradienten igjen.
+    const rules = dialog.getByTestId('mesh-node-rules')
+    const inherit = rules.getByTestId('mesh-node-hue-inherit')
+    await expect(inherit).toBeDisabled()
+    await rules.getByTestId('mesh-node-locked').check()
+    await expect(rules.getByTestId('mesh-node-hue')).toHaveCount(0)
+    await undo(page)
+    await expect(rules.getByTestId('mesh-node-locked')).not.toBeChecked()
+    const hue = rules.getByTestId('mesh-node-hue')
+    await hue.scrollIntoViewIfNeeded()
+    await hue.focus()
+    await page.keyboard.press('End')
+    await expect(hue).toHaveValue('180')
+    await expect(inherit).toBeEnabled()
+    await inherit.click()
+    await expect(inherit).toBeDisabled()
+    await expect(hue).not.toHaveValue('180')
+    await undo(page)
+    await expect(hue).toHaveValue('180')
+    await undo(page)
+    await expect(inherit).toBeDisabled()
 
     // «Ny variasjon» er ett angresteg, og gradienten er fortsatt animert etterpå.
     await panel.getByTestId('mesh-new-seed').click()

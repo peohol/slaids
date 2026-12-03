@@ -20,22 +20,30 @@
  * - **Bare det som vises**: lag utenfor skjermen tegnes ikke, og en skjult fane
  *   stopper løkken. Med «redusert bevegelse» i systemet, eller uten WebGL 2,
  *   lages ingen lag, og stillbildet står.
- * - **Tilpasset kvalitet**: lagene tegnes i skjermens størrelse, men aldri over
- *   en øvre grense per side og et samlet pikselbudsjett per bilde, og
- *   bildefrekvensen senkes når tegningen tar for lang tid.
+ * - **Tilpasset kvalitet** (`layerPlan`): hvert lag tegnes i sin egen flates
+ *   størrelse på skjermen, men aldri over en øvre grense per side, og alt som
+ *   tegnes og kopieres i ett bilde – én tegning per definisjon og hvert lag –
+ *   holdes innenfor et samlet pikselbudsjett. Bildefrekvensen senkes når
+ *   tegningen tar for lang tid. Et lag utenfor skjermen gir fra seg pikslene
+ *   sine og viser stillbildet til det synes igjen.
  *
  * Fyllet finnes bak stillbildets `blob:`-adresse (`animatedMeshStill`), i
  * elementets egen stil eller i en CSS-variabel over det (`animatedHosts`).
- * Et fyll i en tekstlinje, eller i tekst som redigeres, viser stillbildet.
+ * Hvordan det legges på flaten – strukket over den, eller dekkende med sine
+ * egne proporsjoner –, leses fra flatens egen bakgrunn, ikke fra adressen,
+ * som like definisjoner med ulike proporsjoner kan dele. Mens laget er tegnet,
+ * skjules stillbildet under det (`DRAWN_ATTRIBUTE`), så et fyll med innbakt
+ * dekkevne ikke legges dobbelt. Et fyll i en tekstlinje, eller i tekst som
+ * redigeres, viser stillbildet.
  */
 
 import { clockAt, animatedFrame } from '../../domain/mesh/animation'
-import { animatedMeshStill, meshRasterSize, type AnimatedMeshStill } from '../../domain/meshRaster'
+import { animatedMeshStill, type AnimatedMeshStill } from '../../domain/meshRaster'
 import { appMeshGpu, paintMeshFrameOnGpu, type MeshGpu } from './rasterBackend'
 
 /** Lengste side et lag tegnes i. Gradientene er glatte; mer gir ingen synlig forskjell. */
 export const ANIMATION_MAX_SIDE = 1024
-/** Samlet antall piksler som tegnes per bilde; flere og større fyll deler dem. */
+/** Samlet antall piksler som tegnes og kopieres per bilde; flere og større fyll deler dem. */
 export const ANIMATION_PIXEL_BUDGET = 2_400_000
 /** Tegnetid (ms, glidende snitt) over denne halverer bildefrekvensen, over det dobbelte tredeles den. */
 const SLOW_FRAME_MS = 12
@@ -43,6 +51,8 @@ const SLOW_FRAME_MS = 12
 /** Klassen og attributtene animatoren setter. */
 export const LAYER_CLASS = 'mesh-animation-layer'
 export const HOST_ATTRIBUTE = 'data-mesh-animated'
+/** Satt mens laget har et bilde: stillbildet under skjules da (`global.css`). */
+export const DRAWN_ATTRIBUTE = 'data-mesh-drawn'
 
 const epoch = typeof performance !== 'undefined' ? performance.now() : 0
 
@@ -58,6 +68,26 @@ interface Layer {
   still: AnimatedMeshStill
   scope: HTMLElement
   visible: boolean
+  /** Bildet dekker flaten med sine egne proporsjoner (`cover`); ellers strekkes det over den. */
+  cover: boolean
+}
+
+export interface Size {
+  width: number
+  height: number
+}
+
+/** Lagene som viser én definisjon: stillbildets størrelse, hvordan det legges på, og flatene (CSS-piksler). */
+export interface PlanGroup {
+  raster: Size
+  cover: boolean
+  hosts: Size[]
+}
+
+/** Hva som tegnes for én definisjon: bildet én gang (`source`), og hvert lag i sin størrelse. */
+export interface GroupPlan {
+  source: Size
+  canvases: Size[]
 }
 
 /** `url("blob:…")` i en bakgrunn, eller `null`. */
@@ -66,20 +96,44 @@ export function blobUrlIn(background: string): string | null {
   return match ? match[1] : null
 }
 
-/** Pikselstørrelsen per definisjon i ett bilde: skjermens størrelse, innenfor grensene og budsjettet. */
-export function layerSizes(
-  groups: readonly { aspectRatio: number | null; longestCssSide: number }[],
-  density: number,
-): { width: number; height: number }[] {
-  const sides = groups.map((group) => Math.max(1, Math.min(ANIMATION_MAX_SIDE, Math.ceil(group.longestCssSide * density))))
-  const sizes = sides.map((side, i) => meshRasterSize(groups[i].aspectRatio, side))
-  const area = (list: { width: number; height: number }[]) => list.reduce((sum, size) => sum + size.width * size.height, 0)
-  let scaled = sizes
-  // Avrundingen av den korte siden kan gi litt mer enn budsjettet; da krympes det litt til.
-  for (let scale = Math.sqrt(ANIMATION_PIXEL_BUDGET / area(sizes)); area(scaled) > ANIMATION_PIXEL_BUDGET && scale > 0; scale *= 0.98) {
-    scaled = sides.map((side, i) => meshRasterSize(groups[i].aspectRatio, Math.max(1, Math.floor(side * Math.min(1, scale)))))
+/** Lagets ønskede størrelse i skjermpiksler: flaten, eller bildet skalert til å dekke den – innenfor grensen per side. */
+function wantedCanvas({ raster, cover }: PlanGroup, host: Size, density: number): Size {
+  const scale = cover ? Math.max(host.width / raster.width, host.height / raster.height) : 0
+  const width = (cover ? raster.width * scale : host.width) * density
+  const height = (cover ? raster.height * scale : host.height) * density
+  const capped = Math.min(1, ANIMATION_MAX_SIDE / Math.max(width, height, 1))
+  return { width: width * capped, height: height * capped }
+}
+
+const area = ({ width, height }: Size) => width * height
+
+/**
+ * Størrelsene i ett bilde: hvert lag i sin flates størrelse, og hver
+ * definisjon tegnet én gang så stor som det største laget trenger. Summen av
+ * alt som tegnes og kopieres holdes innenfor `ANIMATION_PIXEL_BUDGET`; går
+ * den over, krympes alt likt.
+ */
+export function layerPlan(groups: readonly PlanGroup[], density: number): GroupPlan[] {
+  const wanted = groups.map((group) => group.hosts.map((host) => wantedCanvas(group, host, density)))
+  const build = (scale: number): GroupPlan[] =>
+    wanted.map((sizes) => {
+      const canvases = sizes.map((size) => ({
+        width: Math.max(1, Math.floor(size.width * scale)),
+        height: Math.max(1, Math.floor(size.height * scale)),
+      }))
+      const source = {
+        width: Math.max(...canvases.map((size) => size.width)),
+        height: Math.max(...canvases.map((size) => size.height)),
+      }
+      return { source, canvases }
+    })
+  const cost = (plan: GroupPlan[]) => plan.reduce((sum, group) => sum + area(group.source) + group.canvases.reduce((all, size) => all + area(size), 0), 0)
+  let plan = build(1)
+  // Avrundingen gir litt mer eller mindre enn skaleringen sier; da krympes det litt til.
+  for (let scale = Math.sqrt(ANIMATION_PIXEL_BUDGET / cost(plan)); cost(plan) > ANIMATION_PIXEL_BUDGET && scale > 1e-3; scale *= 0.98) {
+    plan = build(Math.min(1, scale))
   }
-  return scaled
+  return plan
 }
 
 /** Hvor mange skjermbilder som går mellom hver tegning, etter tegnetiden. */
@@ -107,10 +161,16 @@ export class MeshAnimator {
       typeof IntersectionObserver === 'undefined'
         ? null
         : new IntersectionObserver((entries) => {
+            let shown = false
             for (const entry of entries) {
               const layer = this.layers.get(entry.target as HTMLElement)
-              if (layer) layer.visible = entry.isIntersecting
+              if (!layer || layer.visible === entry.isIntersecting) continue
+              layer.visible = entry.isIntersecting
+              // Utenfor skjermen gir laget fra seg pikslene, og stillbildet vises.
+              if (!layer.visible) release(layer)
+              shown ||= layer.visible
             }
+            if (shown) this.drawVisible()
             this.update()
           })
     this.motion = typeof win.matchMedia === 'function' ? win.matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -157,35 +217,41 @@ export class MeshAnimator {
         const still = animatedMeshStill(url)
         if (!still || !canHost(host, this.win)) continue
         found.add(host)
+        const cover = coversHost(host, this.win)
         const existing = this.layers.get(host)
-        if (existing && existing.url === url && existing.canvas.parentElement === host) continue
+        if (existing && existing.url === url && existing.canvas.parentElement === host) {
+          // Samme bilde kan legges på annerledes (proporsjonene i fyllet er endret).
+          if (existing.cover !== cover) setCover(existing, cover)
+          continue
+        }
         if (existing) this.removeLayer(existing)
-        this.addLayer(host, url, still, scope)
+        this.addLayer(host, url, still, scope, cover)
       }
     }
-    const fresh: Layer[] = []
+    let fresh = false
     for (const layer of [...this.layers.values()]) {
       if (layer.scope !== scope) continue
       if (!found.has(layer.host)) this.removeLayer(layer)
-      else if (!layer.canvas.width) fresh.push(layer)
+      else fresh ||= layer.visible && !layer.host.hasAttribute(DRAWN_ATTRIBUTE)
     }
-    // Nye lag får bildet for nå med en gang, før nettleseren viser dem.
-    if (fresh.length > 0) this.draw(fresh)
+    // Nye lag får bildet for nå med en gang, før nettleseren viser dem; budsjettet
+    // deles med lagene som alt vises, så de tegnes på nytt sammen.
+    if (fresh) this.drawVisible()
     this.update()
   }
 
-  private addLayer(host: HTMLElement, url: string, still: AnimatedMeshStill, scope: HTMLElement): void {
+  private addLayer(host: HTMLElement, url: string, still: AnimatedMeshStill, scope: HTMLElement, cover: boolean): void {
     const canvas = this.win.document.createElement('canvas')
     canvas.className = LAYER_CLASS
     canvas.setAttribute('aria-hidden', 'true')
     canvas.width = 0
     canvas.height = 0
-    canvas.style.objectFit = still.fill.aspectRatio === null ? 'fill' : 'cover'
     if (still.opacity < 1) canvas.style.opacity = String(still.opacity)
     host.setAttribute(HOST_ATTRIBUTE, this.win.getComputedStyle(host).position === 'static' ? 'static' : '')
     host.prepend(canvas)
     // Synlig til observatøren sier noe annet; det første bildet tegnes med en gang.
-    const layer: Layer = { host, canvas, url, still, scope, visible: true }
+    const layer: Layer = { host, canvas, url, still, scope, visible: true, cover }
+    setCover(layer, cover)
     this.layers.set(host, layer)
     this.visibility?.observe(host)
   }
@@ -194,6 +260,7 @@ export class MeshAnimator {
     this.visibility?.unobserve(layer.host)
     layer.canvas.remove()
     layer.host.removeAttribute(HOST_ATTRIBUTE)
+    layer.host.removeAttribute(DRAWN_ATTRIBUTE)
     this.layers.delete(layer.host)
   }
 
@@ -213,40 +280,43 @@ export class MeshAnimator {
     if (++this.skipped >= interval) {
       this.skipped = 0
       const started = performance.now()
-      this.draw([...this.layers.values()].filter((layer) => layer.visible && layer.host.isConnected), now)
+      this.drawVisible(now)
       this.averageMs = this.averageMs * 0.9 + (performance.now() - started) * 0.1
     }
     this.update()
   }
 
-  /** Tegn bildet for tidspunktet `now` på lagene: hver ulik definisjon én gang. */
-  private draw(layers: readonly Layer[], now: number = performance.now()): void {
+  /** Tegn bildet for tidspunktet `now` på alle lag som vises: hver ulik definisjon én gang, innenfor budsjettet. */
+  private drawVisible(now: number = performance.now()): void {
+    const layers = [...this.layers.values()].filter((layer) => layer.visible && layer.host.isConnected)
     if (layers.length === 0) return
+    // Én tegning per bilde og per måte det legges på: strukket eller dekkende.
     const groups = new Map<string, Layer[]>()
-    for (const layer of layers) groups.set(layer.url, [...(groups.get(layer.url) ?? []), layer])
+    for (const layer of layers) {
+      const key = `${layer.cover ? 'cover' : 'fill'} ${layer.url}`
+      groups.set(key, [...(groups.get(key) ?? []), layer])
+    }
     const entries = [...groups.values()]
-    const sizes = layerSizes(
-      entries.map((group) => {
-        const rects = group.map((layer) => layer.host.getBoundingClientRect())
-        return {
-          // Uten egne proporsjoner strekkes fyllet over flaten; da tegnes det i flatens proporsjoner.
-          aspectRatio: group[0].still.fill.aspectRatio ?? aspectOf(rects[0]),
-          longestCssSide: Math.max(...rects.map((rect) => Math.max(rect.width, rect.height))),
-        }
-      }),
+    const plan = layerPlan(
+      entries.map((group) => ({
+        raster: { width: group[0].still.width, height: group[0].still.height },
+        cover: group[0].cover,
+        hosts: group.map((layer) => layer.host.getBoundingClientRect()),
+      })),
       this.win.devicePixelRatio || 1,
     )
     const t = animationTime(now)
-    entries.forEach((group, i) => {
-      const { fill } = group[0].still
-      const canvases = group.map((layer) => layer.canvas)
-      for (const canvas of canvases) {
-        if (canvas.width !== sizes[i].width) canvas.width = sizes[i].width
-        if (canvas.height !== sizes[i].height) canvas.height = sizes[i].height
-      }
-      const frame = animatedFrame(fill.mesh, fill.animation!, clockAt(fill.animation!, t))
-      if (!paintMeshFrameOnGpu(canvases, frame, this.gpu)) this.fail()
-    })
+    for (const [i, group] of entries.entries()) {
+      const { mesh, animation } = group[0].still
+      group.forEach((layer, k) => {
+        const size = plan[i].canvases[k]
+        if (layer.canvas.width !== size.width) layer.canvas.width = size.width
+        if (layer.canvas.height !== size.height) layer.canvas.height = size.height
+      })
+      const frame = animatedFrame(mesh, animation, clockAt(animation, t))
+      if (!paintMeshFrameOnGpu(group.map((layer) => layer.canvas), plan[i].source, frame, this.gpu)) return this.fail()
+      for (const layer of group) layer.host.setAttribute(DRAWN_ATTRIBUTE, '')
+    }
   }
 
   /** GPU-en kan ikke tegne: alle lag fjernes, og stillbildet står. */
@@ -318,9 +388,21 @@ function canHost(host: HTMLElement, win: Window): boolean {
   return win.getComputedStyle(host).display !== 'inline'
 }
 
-/** Proporsjonene til en flate, eller `null` når den ikke har noen størrelse ennå. */
-function aspectOf(rect: DOMRect): number | null {
-  return rect.width > 0 && rect.height > 0 ? rect.width / rect.height : null
+/** Om flatens bakgrunn dekker den med bildets egne proporsjoner (`cover`), slik `fillCss` legger det på. */
+function coversHost(host: HTMLElement, win: Window): boolean {
+  return win.getComputedStyle(host).backgroundSize.includes('cover')
+}
+
+function setCover(layer: Layer, cover: boolean): void {
+  layer.cover = cover
+  layer.canvas.style.objectFit = cover ? 'cover' : 'fill'
+}
+
+/** Laget gir fra seg pikslene, og stillbildet vises igjen. */
+function release(layer: Layer): void {
+  layer.canvas.width = 0
+  layer.canvas.height = 0
+  layer.host.removeAttribute(DRAWN_ATTRIBUTE)
 }
 
 let shared: MeshAnimator | null = null

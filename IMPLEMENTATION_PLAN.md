@@ -3283,7 +3283,11 @@ Slik er den bygd:
   samme elementet. Fyllet kan stå i elementets egen bakgrunn eller komme fra
   en CSS-variabel over det (overskriftenes og bildetekstenes standardfarge,
   `--slaids-heading-pill`); da leses den beregnede bakgrunnen, men bare under
-  elementer som har en slik variabel. Ingen flate trenger å vite om animasjonen, og alt annet –
+  elementer som har en slik variabel. Hvordan bildet legges på – strukket
+  eller dekkende – leses fra flatens egen bakgrunn, ikke fra adressen, som
+  like definisjoner med ulike proporsjoner kan dele (`null` og 1 gir samme
+  bilde). Mens laget har et bilde, skjules stillbildet under det, så et fyll
+  med innbakt dekkevne ikke legges dobbelt. Ingen flate trenger å vite om animasjonen, og alt annet –
   miniatyrer, biblioteket, eksportene, tekst som redigeres – viser
   stillbildet. Et nytt lag tegnes før nettleseren viser det, så stillbildet
   aldri blinker fram.
@@ -3293,11 +3297,15 @@ Slik er den bygd:
 - **Én tidsbase for hele appen** (`animationTime`): like definisjoner er i
   fase, og en side som arver den samme animerte bakgrunnen, fortsetter der
   forrige slapp.
-- **Kvaliteten:** lagene tegnes i skjermens størrelse, men aldri over 1024
-  piksler på lengste side og 2,4 millioner piksler til sammen per bilde; et
-  fyll uten egne proporsjoner tegnes i flatens proporsjoner. Tar tegningen for
-  lang tid, tegnes bare annethvert eller hvert tredje skjermbilde. Lag utenfor
-  skjermen og skjulte faner tegnes ikke.
+- **Kvaliteten** (`layerPlan`): hvert lag tegnes i sin egen flates størrelse
+  på skjermen, aldri over 1024 piksler på lengste side, og hver definisjon
+  tegnes én gang så stor som det største laget trenger. Alt som tegnes og
+  kopieres i ett bilde holdes innenfor 2,4 millioner piksler. Tar tegningen
+  for lang tid, tegnes bare annethvert eller hvert tredje skjermbilde. Et lag
+  utenfor skjermen gir fra seg pikslene og viser stillbildet, og skjulte faner
+  tegnes ikke.
+- **Bare der mesh finnes:** så lenge mesh-gradientene er sperret, lages
+  animatoren ikke, og ingenting observeres.
 - **Tekstfargen** velges mot 24 stillbilder jevnt over løkken (eller 120
   sekunder uten løkke) og fire ytterpunkter i lyshet og fargestyrke
   (`meshContrastColorSets`). Fargetonen alene kan flytte luminansen litt
@@ -3309,7 +3317,10 @@ Slik er den bygd:
   gjelder (`advancePlayback`), så en endret hastighet ikke får bildet til å
   hoppe. «Ny variasjon» gir et nytt forløp med de
   samme innstillingene, og «Frys» gjør bildet som vises, til en statisk
-  gradient (`freezeMesh`). Glidebryterne for bevegelse, farger, samspill,
+  gradient (`freezeMesh`). Det valgte punktet har prototypens punktregler
+  (`MeshNodeRules`, `setMeshNodeRule`): «Lås fargen», og egen variasjon i
+  fargetone, fargestyrke og lyshet felt for felt, med «Felles» for å følge
+  hele gradienten igjen. Glidebryterne for bevegelse, farger, samspill,
   frastøtning og løkke er ett utkast per bevegelse, som fargene
   (`MeshSlider`), og hver knapp er ett angresteg.
 

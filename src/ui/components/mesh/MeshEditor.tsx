@@ -38,6 +38,7 @@ import { AspectField } from '../gradient/AspectField'
 import { useGradientDrag } from '../gradient/useGradientDrag'
 import { MeshAnimationPanel } from './MeshAnimationPanel'
 import { MeshColorFields } from './MeshColorFields'
+import { MeshNodeRules } from './MeshNodeRules'
 import { MeshResultPreview } from './MeshResultPreview'
 import { MeshSurface } from './MeshSurface'
 import { useEditorPlayback } from './useEditorPlayback'
@@ -189,6 +190,16 @@ export function MeshEditor({
                 onRelease={release}
                 onCancel={cancelAdjust}
                 onCommit={(color) => commit(setMeshNodeColor(value, selected, color))}
+              />
+              <MeshNodeRules
+                value={value}
+                shown={shown}
+                index={selected}
+                onStart={startAdjust}
+                onAdjust={adjust}
+                onRelease={release}
+                onCancel={cancelAdjust}
+                onCommit={commit}
               />
               <div className="gradient-editor__actions">
                 <button
