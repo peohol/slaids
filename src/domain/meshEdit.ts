@@ -1,5 +1,5 @@
 /**
- * Hva hver handling i mesh-editoren gjør med et fyll (§ 14.2, etappe 2).
+ * Hva hver handling i mesh-editoren gjør med et fyll (§ 14.2, etappe 2 og 3).
  *
  * Rene funksjoner over `MeshFill`, som `gradientEdit.ts` er det for de andre
  * gradientene: editoren avgjør bare hvordan en handling tas (et drag, et
@@ -12,18 +12,25 @@
 
 import {
   GRID_LIMITS,
+  animatedFrame,
   clampOklch,
   createMesh,
+  defaultAnimation,
+  frameToMesh,
   hexToOklch,
   moveNode,
+  overrideKey,
   remapOverrides,
   resetGeometry,
   resetHandles,
   resizeGrid,
   setHandle,
   setNodeColor,
+  type AnimationClock,
+  type AnimationSettings,
   type ColorInterpolation,
   type HandleAxis,
+  type NodeColorOverride,
   type MeshGradient,
   type Oklch,
   type Vec2,
@@ -148,4 +155,54 @@ export function startingMesh(fill: Fill): MeshFill {
   const result = normalizeMeshFill({ type: 'mesh', mesh, animation: null, aspectRatio: null })
   if (!result.ok) throw new Error(result.message)
   return result.value
+}
+
+/**
+ * «Animer» (etappe 3): en statisk gradient blir animert med prototypens
+ * standardinnstillinger og forløpet `seed`. Animasjonen tillater færre
+ * punkter enn en statisk gradient, så et større rutenett forenkles
+ * (`resizeGrid`, som bevarer fargene og formen så godt det lar seg gjøre);
+ * `simplified` sier om det skjedde.
+ */
+export function animateMesh(fill: MeshFill, seed: number): { fill: MeshFill; simplified: boolean } {
+  if (fill.animation) return { fill, simplified: false }
+  const { max } = GRID_LIMITS.animated
+  const simplified = fill.mesh.rows > max || fill.mesh.cols > max
+  const mesh = simplified ? resizeGrid(fill.mesh, Math.min(max, fill.mesh.rows), Math.min(max, fill.mesh.cols)) : fill.mesh
+  const next = withMesh(fill, mesh, defaultAnimation(seed))
+  return { fill: next, simplified: simplified && next !== fill }
+}
+
+/**
+ * «Frys» (etappe 3): bildet ved klokkene `clock` som en statisk gradient –
+ * posisjonene og fargene der, og håndtakene som var justert for hånd, med sin
+ * faktiske verdi (`frameToMesh`).
+ */
+export function freezeMesh(fill: MeshFill, clock: AnimationClock): MeshFill {
+  if (!fill.animation) return fill
+  const frame = animatedFrame(fill.mesh, fill.animation, clock)
+  return withMesh(fill, frameToMesh(frame, fill.mesh), null)
+}
+
+/** Endre animasjonens innstillinger. En statisk gradient forblir statisk. */
+export function setMeshAnimation(fill: MeshFill, update: (animation: AnimationSettings) => AnimationSettings): MeshFill {
+  return fill.animation ? withMesh(fill, fill.mesh, update(fill.animation)) : fill
+}
+
+/**
+ * Endre et knutepunkts egne fargeregler i en animasjon (etappe 3): «Lås
+ * fargen» og egen variasjon i fargetone, fargestyrke og lyshet. Et felt som
+ * tas bort (`undefined`), følger igjen fellesinnstillingene, og et punkt uten
+ * regler står ikke i definisjonen. En statisk gradient har ingen regler.
+ */
+export function setMeshNodeRule(fill: MeshFill, index: number, update: (rule: NodeColorOverride) => NodeColorOverride): MeshFill {
+  if (!fill.animation) return fill
+  const key = overrideKey(Math.floor(index / fill.mesh.cols), index % fill.mesh.cols)
+  const rule = Object.fromEntries(
+    Object.entries(update(fill.animation.overrides[key] ?? {})).filter(([, value]) => value !== undefined && value !== false),
+  ) as NodeColorOverride
+  const overrides = { ...fill.animation.overrides }
+  if (Object.keys(rule).length > 0) overrides[key] = rule
+  else delete overrides[key]
+  return withMesh(fill, fill.mesh, { ...fill.animation, overrides })
 }

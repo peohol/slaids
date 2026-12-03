@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { decodePng } from '../render/png'
 import { builtInMeshGradients } from './gradientLibrary'
-import { createMesh } from './mesh/model'
+import { createMesh, defaultAnimation } from './mesh/model'
 import { encodePng } from './mesh/png'
 import { renderSoftware } from './mesh/software'
 import { meshStillFrame, normalizeMeshFill, type MeshFill } from './meshFill'
 import {
   MESH_RASTER_SIDE,
+  animatedMeshStill,
   configureMeshRaster,
   meshImageUrl,
   meshRasterCacheStats,
@@ -214,5 +215,36 @@ describe('meshImageUrl', () => {
     expect(url).toMatch(/^data:image\/png;base64,/)
     expect(decodePng(bytesOf(url!)).width).toBe(16)
     expect(warn).toHaveBeenCalled()
+  })
+})
+
+describe('animatedMeshStill', () => {
+  it('finds the animated fill behind a still’s address, as long as the address works', () => {
+    let next = 0
+    const revoked: string[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:test/${next++}`)
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void revoked.push(url))
+    const tasks: Array<() => void> = []
+    configureMeshRaster({ backend: softwareRasterBackend(8), url: 'blob', level: 0, retain: () => false, schedule: (task) => void tasks.push(task) })
+    const still = fillWith(1)
+    const result = normalizeMeshFill({ ...fillWith(2), animation: defaultAnimation(3) })
+    if (!result.ok) throw new Error(result.message)
+    const animated = result.value
+
+    expect(animatedMeshStill(meshImageUrl(still)!)).toBeNull()
+    const url = meshImageUrl(animated, { opacity: 0.5 })!
+    expect(animatedMeshStill(url)).toEqual({ mesh: animated.mesh, animation: animated.animation, opacity: 128 / 255, width: 8, height: 8 })
+    // Like definisjoner med andre proporsjoner som gir det samme bildet, deler adressen;
+    // derfor sier oppslaget ingenting om proporsjonene, bare om bildet.
+    const square = normalizeMeshFill({ ...animated, aspectRatio: 1 })
+    if (!square.ok) throw new Error(square.message)
+    expect(meshImageUrl(square.value, { opacity: 0.5 })).toBe(url)
+    expect(animatedMeshStill('blob:unknown')).toBeNull()
+
+    // Når adressen frigis, finnes fyllet ikke lenger bak den.
+    for (let seed = 0; seed < 60; seed++) meshImageUrl(fillWith(seed + 10))
+    tasks.splice(0).forEach((task) => task())
+    expect(revoked).toContain(url)
+    expect(animatedMeshStill(url)).toBeNull()
   })
 })

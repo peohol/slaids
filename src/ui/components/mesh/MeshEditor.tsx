@@ -1,6 +1,7 @@
 /**
- * Mesh-editoren (IMPLEMENTATION_PLAN.md § 14.2, etappe 2): prototypens
- * funksjoner i Slaids' utseende, for hvert fyllfelt som kan ha en gradient.
+ * Mesh-editoren (IMPLEMENTATION_PLAN.md § 14.2, etappe 2 og 3): prototypens
+ * funksjoner i Slaids' utseende, for hvert fyllfelt som kan ha en gradient –
+ * også animasjonen, som spilles av i editoren (`MeshAnimationPanel`).
  *
  * Som gradienteditoren (§ 14.1) er den kontrollert: eieren gir fyllet
  * (`value`) og får hver ferdige endring tilbake (`onChange`) – ett kall per
@@ -12,17 +13,21 @@
  * Hva hver handling gjør med fyllet, står i `domain/meshEdit.ts`.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { visibleSurfaceRegion } from '../../../domain/gradient'
 import type { ColorInterpolation } from '../../../domain/mesh'
-import { meshStillFrame, type MeshFill } from '../../../domain/meshFill'
+import { GRID_LIMITS, randomSeed } from '../../../domain/mesh'
+import { meshFrameAt, type MeshFill } from '../../../domain/meshFill'
 import {
+  animateMesh,
+  freezeMesh,
   hasManualHandles,
   meshGridLimits,
   resetMeshGeometry,
   resetMeshHandles,
   resizeMesh,
   setMeshAspectRatio,
+  setMeshAnimation,
   setMeshInterpolation,
   setMeshNodeColor,
 } from '../../../domain/meshEdit'
@@ -31,10 +36,12 @@ import type { MeshOverlayView } from '../../mesh/MeshOverlay'
 import { Icon } from '../Icon'
 import { AspectField } from '../gradient/AspectField'
 import { useGradientDrag } from '../gradient/useGradientDrag'
+import { MeshAnimationPanel } from './MeshAnimationPanel'
 import { MeshColorFields } from './MeshColorFields'
-
+import { MeshNodeRules } from './MeshNodeRules'
 import { MeshResultPreview } from './MeshResultPreview'
 import { MeshSurface } from './MeshSurface'
+import { useEditorPlayback } from './useEditorPlayback'
 
 export interface MeshEditorProps {
   value: MeshFill
@@ -88,7 +95,9 @@ export function MeshEditor({
   const surfaceAspect = shown.aspectRatio ?? objectAspect
   const editAspect = Math.min(EDIT_ASPECT.max, Math.max(EDIT_ASPECT.min, surfaceAspect))
   const stretched = editAspect !== surfaceAspect
-  const frame = meshStillFrame(shown)
+  const playback = useEditorPlayback(shown.animation)
+  const { clock } = playback
+  const frame = useMemo(() => meshFrameAt(shown, clock), [shown, clock])
 
   const resize = (nextRows: number, nextCols: number) => {
     const { fill, dropped } = resizeMesh(value, nextRows, nextCols)
@@ -106,6 +115,7 @@ export function MeshEditor({
       <div className="mesh-editor__canvas">
         <MeshSurface
           shown={shown}
+          frame={frame}
           value={value}
           aspect={editAspect}
           maxHeight={SURFACE_MAX_HEIGHT}
@@ -146,7 +156,7 @@ export function MeshEditor({
         )}
         {shown.animation && (
           <p className="hint" data-testid="mesh-animated-note">
-            Gradienten er animert. Her endres grunnbildet den beveger seg rundt; bildet viser starten.
+            Gradienten er animert. Punktene og linjene viser grunnbildet den beveger seg rundt, og det er det du endrer; de små prikkene viser hvor punktene er nå.
           </p>
         )}
       </div>
@@ -180,6 +190,16 @@ export function MeshEditor({
                 onRelease={release}
                 onCancel={cancelAdjust}
                 onCommit={(color) => commit(setMeshNodeColor(value, selected, color))}
+              />
+              <MeshNodeRules
+                value={value}
+                shown={shown}
+                index={selected}
+                onStart={startAdjust}
+                onAdjust={adjust}
+                onRelease={release}
+                onCancel={cancelAdjust}
+                onCommit={commit}
               />
               <div className="gradient-editor__actions">
                 <button
@@ -225,6 +245,28 @@ export function MeshEditor({
             </button>
           </div>
         </fieldset>
+
+        <MeshAnimationPanel
+          value={value}
+          shown={shown}
+          playback={playback}
+          onStart={startAdjust}
+          onAdjust={adjust}
+          onRelease={release}
+          onCancel={cancelAdjust}
+          onCommit={commit}
+          onAnimate={() => {
+            const { fill, simplified } = animateMesh(value, randomSeed())
+            playback.restart()
+            commit(fill)
+            if (simplified) notify.info(`Animasjon bruker høyst ${GRID_LIMITS.animated.max} × ${GRID_LIMITS.animated.max} punkter, så rutenettet er forenklet.`)
+          }}
+          onFreeze={() => {
+            commit(freezeMesh(value, playback.clock))
+            playback.restart()
+          }}
+          onNewSeed={() => commit(setMeshAnimation(value, (a) => ({ ...a, seed: randomSeed() })))}
+        />
 
         <fieldset className="gradient-editor__panel">
           <legend>Form</legend>

@@ -281,7 +281,17 @@ function animatedPositions(mesh: MeshGradient, animation: AnimationSettings, clo
   return { ...build(lo), motionScale: lo }
 }
 
-function animatedColors(mesh: MeshGradient, animation: AnimationSettings, clock: number): Oklch[] {
+/** Grunnfargen forskjøvet i lyshet, fargestyrke og tone, mettet mykt innenfor det gyldige området. */
+function variedColor(base: Oklch, lightness: number, chroma: number, hue: number): Oklch {
+  return {
+    l: base.l + softOffset(lightness, 1 - base.l, base.l),
+    c: base.c + softOffset(chroma, Math.max(0, MAX_CHROMA - base.c), base.c),
+    h: normalizeHue(base.h + hue),
+  }
+}
+
+/** Fargene i knutepunktene ved fargeklokken `clock`. */
+export function animatedColors(mesh: MeshGradient, animation: AnimationSettings, clock: number): Oklch[] {
   const { color: settings, seed } = animation
   const t = timing(animation, settings.speed)
   return mesh.nodes.map((node, i) => {
@@ -293,13 +303,26 @@ function animatedColors(mesh: MeshGradient, animation: AnimationSettings, clock:
     const { x, y } = node.position
     const noise = (channel: number, amplitude: number) =>
       amplitude > 0 ? amplitude * channelNoise(seed, channel, i, x, y, clock, t, settings.correlation) : 0
-    const base = node.color
-    return {
-      l: base.l + softOffset(noise(CHANNEL.l, lightA), 1 - base.l, base.l),
-      c: base.c + softOffset(noise(CHANNEL.c, chromaA), Math.max(0, MAX_CHROMA - base.c), base.c),
-      h: normalizeHue(base.h + noise(CHANNEL.h, hueA)),
-    }
+    return variedColor(node.color, noise(CHANNEL.l, lightA), noise(CHANNEL.c, chromaA), noise(CHANNEL.h, hueA))
   })
+}
+
+/**
+ * Ytterpunktene for fargene: alle knutepunkter samtidig ved største avvik i
+ * lyshet og fargestyrke, i alle fire kombinasjoner av retning. Støyen holder
+ * seg innenfor ± avviket, så ingen farge i forløpet går lenger ut enn disse.
+ */
+export function animationColorExtremes(mesh: MeshGradient, animation: AnimationSettings): Oklch[][] {
+  const signs = [-1, 1]
+  return signs.flatMap((lightSign) =>
+    signs.map((chromaSign) =>
+      mesh.nodes.map((node, i) => {
+        const variation = nodeVariation(animation, Math.floor(i / mesh.cols), i % mesh.cols)
+        if (variation.locked) return { ...node.color }
+        return variedColor(node.color, lightSign * variation.values.lightness, chromaSign * variation.values.chroma, 0)
+      }),
+    ),
+  )
 }
 
 /** Den animerte gradientens bilde for gitte klokker. */

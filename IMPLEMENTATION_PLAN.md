@@ -3047,8 +3047,9 @@ gradienter brukes nøkternt og med samme betydning som en farge.
 ## 14.2\. Mesh-gradienter
 
 Status 3.12.2026: planlagt i fire etapper; etappe 1 (fundament og statiske
-mesh-gradienter) er slått sammen (PR #188), og etappe 2 (editoren og
-biblioteket) er ferdig til gjennomgang. Begge kan prøves lokalt med `?mesh`.
+mesh-gradienter, PR #188) og etappe 2 (editoren og biblioteket, PR #189) er
+slått sammen, og etappe 3 (animasjonen) er ferdig til gjennomgang. Alle kan
+prøves lokalt med `?mesh`.
 Mesh-gradientene er **av i produksjon** til alle etappene er ferdige (se
 «Innføring»).
 
@@ -3270,6 +3271,62 @@ Slik er den bygd:
 - Editoren har egen avspillingskontroll; «Animer» gjør en statisk gradient
   animert og «Frys» lagrer et stillbilde som statisk gradient, som i
   prototypen.
+
+Slik er den bygd:
+
+- **Lag oppå stillbildet.** Alle flater tegner fyllet som før, som et
+  stillbilde (bildet i t = 0). Der animasjonen spilles – scenen i editoren og
+  sliden i presentasjonsmodus, som melder seg med `useMeshAnimation` –
+  finner animatoren (`src/ui/mesh/meshAnimator.ts`) elementene som viser et
+  animert fylls stillbilde (`animatedMeshStill` i `meshRaster.ts` slår opp
+  fyllet bak `blob:`-adressen) og legger et lerret bak innholdet i det
+  samme elementet. Fyllet kan stå i elementets egen bakgrunn eller komme fra
+  en CSS-variabel over det (overskriftenes og bildetekstenes standardfarge,
+  `--slaids-heading-pill`); da leses den beregnede bakgrunnen, men bare under
+  elementer som har en slik variabel. Hvordan bildet legges på – strukket
+  eller dekkende – leses fra flatens egen bakgrunn, ikke fra adressen, som
+  like definisjoner med ulike proporsjoner kan dele (`null` og 1 gir samme
+  bilde). Mens laget har et bilde, skjules stillbildet under det, så et fyll
+  med innbakt dekkevne ikke legges dobbelt; bare et lag som faktisk fikk
+  bildet, skjuler det. Når fyll fra en CSS-variabel leses på nytt, tas
+  skjulingen bort mens det leses, så et bytte av fyll eller til en farge
+  oppdages. En skjult fane tegner ingenting; når den vises igjen, tegnes
+  bildet for da med en gang. Ingen flate trenger å vite om animasjonen, og alt annet –
+  miniatyrer, biblioteket, eksportene, tekst som redigeres – viser
+  stillbildet. Et nytt lag tegnes før nettleseren viser det, så stillbildet
+  aldri blinker fram.
+- **Én tegning per definisjon per bilde**, med den delte WebGL-konteksten
+  (`paintMeshFrameOnGpu`), kopiert til lagene som viser den. Uten WebGL 2,
+  eller når tegningen feiler, fjernes lagene, og stillbildet står.
+- **Én tidsbase for hele appen** (`animationTime`): like definisjoner er i
+  fase, og en side som arver den samme animerte bakgrunnen, fortsetter der
+  forrige slapp.
+- **Kvaliteten** (`layerPlan`): hvert lag tegnes i sin egen flates størrelse
+  på skjermen, aldri over 1024 piksler på lengste side, og hver definisjon
+  tegnes én gang så stor som det største laget trenger. Alt som tegnes og
+  kopieres i ett bilde holdes innenfor 2,4 millioner piksler. Tar tegningen
+  for lang tid, tegnes bare annethvert eller hvert tredje skjermbilde. Et lag
+  utenfor skjermen gir fra seg pikslene og viser stillbildet, og skjulte faner
+  tegnes ikke.
+- **Bare der mesh finnes:** så lenge mesh-gradientene er sperret, lages
+  animatoren ikke, og ingenting observeres.
+- **Tekstfargen** velges mot 24 stillbilder jevnt over løkken (eller 120
+  sekunder uten løkke) og fire ytterpunkter i lyshet og fargestyrke
+  (`meshContrastColorSets`). Fargetonen alene kan flytte luminansen litt
+  utenfor (målt under 0,01); det er en tett tilnærming, som for stillbildet.
+- **Editoren:** «Animer» gir prototypens standardinnstillinger og et nytt
+  forløp (et for stort rutenett forenkles, og det sies fra). Avspillingen
+  (Pause/Spill av og tiden) er editorens egen og lagres aldri; den står på
+  pause med «redusert bevegelse». Klokkene integreres med hastigheten som
+  gjelder (`advancePlayback`), så en endret hastighet ikke får bildet til å
+  hoppe. «Ny variasjon» gir et nytt forløp med de
+  samme innstillingene, og «Frys» gjør bildet som vises, til en statisk
+  gradient (`freezeMesh`). Det valgte punktet har prototypens punktregler
+  (`MeshNodeRules`, `setMeshNodeRule`): «Lås fargen», og egen variasjon i
+  fargetone, fargestyrke og lyshet felt for felt, med «Felles» for å følge
+  hele gradienten igjen. Glidebryterne for bevegelse, farger, samspill,
+  frastøtning og løkke er ett utkast per bevegelse, som fargene
+  (`MeshSlider`), og hver knapp er ett angresteg.
 
 ### Biblioteket
 

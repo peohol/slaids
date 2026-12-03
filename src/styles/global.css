@@ -1541,6 +1541,37 @@ button.palette__swatch {
   border-radius: inherit;
 }
 
+/*
+ * Animerte mesh-gradienter (§ 14.2, etappe 3): animatoren legger et lerret
+ * oppå stillbildet i fyllets eget objekt, bak innholdet. Objektet blir en egen
+ * stablingskontekst, så lerretet (z-index −1) havner over bakgrunnen og under
+ * alt objektet inneholder.
+ */
+[data-mesh-animated] {
+  isolation: isolate;
+}
+
+[data-mesh-animated='static'] {
+  position: relative;
+}
+
+/* Mens lerretet har et bilde, skjules stillbildet under det: et fyll med innbakt dekkevne legges ikke dobbelt. */
+[data-mesh-drawn] {
+  background-image: none !important;
+}
+
+.mesh-animation-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  display: block;
+  pointer-events: none;
+  border-radius: inherit;
+  object-position: 50% 50%;
+}
+
 /* Fyllet slik det blir, når arbeidsflaten er strukket: objektet, med gradientflaten beskåret i seg. */
 .mesh-result {
   width: 100%;
@@ -1674,6 +1705,48 @@ button.palette__swatch {
 :root[data-coarse='true'] .mesh-color__range::-webkit-slider-thumb {
   width: 28px;
   height: 28px;
+}
+
+/* Animasjonen i mesh-editoren (§ 14.2, etappe 3). */
+.mesh-animation__heading {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.mesh-animation__time {
+  margin: 0;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.mesh-animation__more {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mesh-animation__more > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.mesh-node-rules__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mesh-node-rules__field > .mesh-color__channel {
+  flex: 1;
+  min-width: 0;
+}
+
+.mesh-animation__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
 }
 
 .mesh-color__gamut {

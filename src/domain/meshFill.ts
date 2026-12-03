@@ -20,7 +20,7 @@ import {
   textChoiceForLuminance,
   type GradientTextChoice,
 } from './gradient'
-import { animatedFrame, clockAt, staticFrame, type MeshFrame } from './mesh/animation'
+import { animatedColors, animatedFrame, animationColorExtremes, clockAt, staticFrame, type AnimationClock, type MeshFrame } from './mesh/animation'
 import { maxChromaInGamut, normalizeHue, oklchToHex, type Oklch } from './mesh/color'
 import { isMeshValid } from './mesh/edit'
 import {
@@ -403,6 +403,12 @@ export function meshStillFrame(fill: MeshFill): MeshFrame {
   return frame
 }
 
+/** Bildet av fyllet ved klokkene `clock`: stillbildet for en statisk gradient og ved begynnelsen. */
+export function meshFrameAt(fill: MeshFill, clock: AnimationClock): MeshFrame {
+  if (!fill.animation || (clock.motion === 0 && clock.color === 0)) return meshStillFrame(fill)
+  return animatedFrame(fill.mesh, fill.animation, clock)
+}
+
 /* ------------------------------------------------------------------ *
  * Tekstfarge og kontrast
  * ------------------------------------------------------------------ */
@@ -444,7 +450,7 @@ function refine(probe: Probe, start: { u: number; v: number; value: number }, st
  * rundt den mørkeste og den lyseste prøven. En tett tilnærming, ikke en
  * matematisk garanti.
  */
-export function meshLuminanceRange(frame: MeshFrame): { min: number; max: number } {
+export function meshLuminanceRange(frame: Pick<MeshFrame, 'rows' | 'cols' | 'colors' | 'interpolation'>): { min: number; max: number } {
   const grid = buildColorGrid(frame.rows, frame.cols, frame.colors)
   const probe: Probe = (u, v) => {
     const [r, g, b] = shadeOklab(sampleColor(grid, u, v, frame.interpolation), 'srgb')
@@ -473,22 +479,56 @@ export function meshLuminanceRange(frame: MeshFrame): { min: number; max: number
 
 const textChoices = new BoundedCache<GradientTextChoice>({ maxEntries: 256 })
 
+/** Hvor mange tidspunkter i forløpet tekstfargen til en animert gradient prøves mot. */
+const CONTRAST_TIME_SAMPLES = 24
+/** Tidsrommet som prøves når forløpet ikke går i løkke, i sekunder. */
+const CONTRAST_TIME_WINDOW = 120
+
+/**
+ * Fargesettene tekstfargen til en animert gradient velges mot (§ 14.2,
+ * etappe 3): stillbilder jevnt over hele løkken (eller et langt tidsrom når
+ * forløpet ikke går i løkke), og ytterpunktene der alle knutepunkter samtidig
+ * har største avvik i lyshet og fargestyrke. Fargene i en flate avhenger bare
+ * av knutepunktenes farger, ikke av hvor de står, så bevegelsen spiller ingen
+ * rolle.
+ */
+export function meshContrastColorSets(fill: MeshFill): Oklch[][] {
+  const { mesh, animation } = fill
+  if (!animation) return [meshStillFrame(fill).colors]
+  const duration = animation.loop.enabled ? animation.loop.duration : CONTRAST_TIME_WINDOW
+  const times = Array.from({ length: CONTRAST_TIME_SAMPLES }, (_, k) => (k * duration) / CONTRAST_TIME_SAMPLES)
+  return [
+    ...times.map((t) => animatedColors(mesh, animation, clockAt(animation, t).color)),
+    ...animationColorExtremes(mesh, animation),
+  ]
+}
+
 /**
  * Svart eller hvit tekst på en mesh-gradient: den som har høyest laveste
  * kontrast mot hele den interpolerte flaten – samme regel som for de andre
  * gradientene (`textChoiceForLuminance`). En flate med bare én farge følger
- * regelen for ensfargede bakgrunner.
+ * regelen for ensfargede bakgrunner. For en animert gradient regnes den mot
+ * alle fargesettene i `meshContrastColorSets`, så den er en funksjon av
+ * definisjonen alene og aldri skifter under avspilling.
  */
 export function meshTextChoice(fill: MeshFill): GradientTextChoice {
   const key = stableJson(fill)
   const cached = textChoices.get(key)
   if (cached) return cached
-  const frame = meshStillFrame(fill)
-  const first = frame.colors[0]
-  const uniform = frame.colors.every((c) => c.l === first.l && c.c === first.c && c.h === first.h)
-  const choice = uniform ? solidTextChoice(oklchToHex(first)) : textChoiceForLuminance(meshLuminanceRange(frame))
+  const sets = meshContrastColorSets(fill)
+  const first = sets[0][0]
+  const uniform = sets.every((colors) => colors.every((c) => c.l === first.l && c.c === first.c && c.h === first.h))
+  const choice = uniform ? solidTextChoice(oklchToHex(first)) : textChoiceForLuminance(meshLuminanceRangeOf(fill, sets))
   textChoices.set(key, choice)
   return choice
+}
+
+/** Det mørkeste og det lyseste over alle fargesettene. */
+function meshLuminanceRangeOf(fill: MeshFill, sets: readonly Oklch[][]): { min: number; max: number } {
+  const { rows, cols, interpolation } = fill.mesh
+  return sets
+    .map((colors) => meshLuminanceRange({ rows, cols, colors, interpolation }))
+    .reduce((all, range) => ({ min: Math.min(all.min, range.min), max: Math.max(all.max, range.max) }))
 }
 
 /** Sidelengden i det lille bildet snittfargen regnes av. */
