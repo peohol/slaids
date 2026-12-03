@@ -10,6 +10,7 @@ import {
   SURFACE_OPACITY_RANGE,
   surfaceEffectRefusal,
   surfaceLayers,
+  surfaceOverridesOf,
   withSurfaceOverrides,
   type CardSurfaceEffects,
 } from './surfaceEffect'
@@ -102,8 +103,9 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
 
   it('tar med effektene for flatene begge typene har ved konvertering', () => {
     const own = withSurfaceOverrides(titled(), { card: { opacity: 0.4 }, cardTitle: { blur: 3 } })
-    expect(convertContentKind(own, 'untitled-card').surfaceEffects).toEqual({ card: { opacity: 0.4 } })
-    expect(convertContentKind(own, 'titled-image-card').surfaceEffects).toEqual({ cardTitle: { blur: 3 } })
+    const overridesAfter = (kind: 'untitled-card' | 'titled-image-card') => surfaceOverridesOf(convertContentKind(own, kind))
+    expect(overridesAfter('untitled-card')).toEqual({ card: { opacity: 0.4 } })
+    expect(overridesAfter('titled-image-card')).toEqual({ cardTitle: { blur: 3 } })
     expect('surfaceEffects' in convertContentKind(own, 'container')).toBe(false)
   })
 
