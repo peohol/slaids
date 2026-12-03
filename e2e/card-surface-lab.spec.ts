@@ -48,8 +48,11 @@ async function openLab(page: Page, c: LabCase): Promise<void> {
   await page.goto(`/?${query}`)
   await page.waitForFunction(() => '__lab' in window)
   await page.evaluate(() => document.fonts.ready)
-  // Teksten i innholdet skjules, så bare flatene sammenlignes.
-  await page.addStyleTag({ content: '.card-body .subfields { visibility: hidden }' })
+  // All tekst i kortene skjules, så bare flatene sammenlignes. Tittelens plass
+  // måles fortsatt (`visibility` endrer ikke oppsettet). Glyfene selv kan bli
+  // kantutjevnet litt ulikt når fanen er satt sammen som et eget lag, og det
+  // sier ingenting om fanens form.
+  await page.addStyleTag({ content: '.card-body .subfields, .card-header .rich-doc--title { visibility: hidden }' })
 }
 
 interface CardGeometry {
@@ -74,14 +77,24 @@ async function shot(page: Page): Promise<Bitmap> {
 
 const distance = (a: readonly number[], b: readonly number[]) => Math.max(...[0, 1, 2].map((i) => Math.abs(a[i] - b[i])))
 
-/** Piksler der et 2 × 2-utsnitt avviker mer enn 16 nivåer i hver piksel. */
-function thickDifferences(a: Bitmap, b: Bitmap): number {
+/**
+ * Piksler der et 2 × 2-utsnitt avviker mer enn 16 nivåer i hver piksel, og
+ * rektangelet de ligger i (for feilmeldingen).
+ */
+function thickDifferences(a: Bitmap, b: Bitmap): { count: number; within: string } {
   const differs = (x: number, y: number) => distance(a.at(x, y), b.at(x, y)) > 16
   let count = 0
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
   for (let y = 0; y + 1 < a.height; y += 1)
     for (let x = 0; x + 1 < a.width; x += 1)
-      if (differs(x, y) && differs(x + 1, y) && differs(x, y + 1) && differs(x + 1, y + 1)) count += 1
-  return count
+      if (differs(x, y) && differs(x + 1, y) && differs(x, y + 1) && differs(x + 1, y + 1)) {
+        count += 1
+        box.left = Math.min(box.left, x)
+        box.top = Math.min(box.top, y)
+        box.right = Math.max(box.right, x)
+        box.bottom = Math.max(box.bottom, y)
+      }
+  return { count, within: count ? `x ${box.left}–${box.right}, y ${box.top}–${box.bottom}` : 'ingen' }
 }
 
 test.describe('fanen over gjennomsiktig innhold', () => {
@@ -136,7 +149,8 @@ test.describe('fanen over gjennomsiktig innhold', () => {
         // kant kan lande én piksel annerledes ved en brøkdels skala. Bare avvik
         // som er minst to piksler tykke på begge ledd (2 × 2) telles: en feil
         // høyde, en manglende kile eller en stripe er det.
-        expect(thickDifferences(opaque, await shot(page)), name).toBeLessThan(24)
+        const thick = thickDifferences(opaque, await shot(page))
+        expect(thick.count, `${name}: ${thick.within}`).toBeLessThan(24)
       }
     }
   })
