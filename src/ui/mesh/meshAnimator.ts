@@ -87,6 +87,8 @@ interface Layer {
   visible: boolean
   /** Bildet dekker flaten med sine egne proporsjoner (`cover`); ellers strekkes det over den. */
   cover: boolean
+  /** Dekkevnen satt på lerretet (`setLayerOpacity`), som den ble skrevet. */
+  opacity: string
 }
 
 export interface Size {
@@ -212,7 +214,8 @@ export class MeshAnimator {
         if (records.every((record) => isOwnMutation(record))) return
         this.refresh(scope)
       })
-      observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] })
+      // `data-accent-surface` flytter fyllet i overskriftene mellom elementet og `::after`.
+      observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'data-accent-surface'] })
       this.scopes.set(scope, observer)
     }
     this.refresh(scope)
@@ -242,8 +245,10 @@ export class MeshAnimator {
         const cover = coversHost(host, this.win)
         const existing = this.layers.get(host)
         if (existing && existing.url === url && existing.canvas.parentElement === host) {
-          // Samme bilde kan legges på annerledes (proporsjonene i fyllet er endret).
+          // Samme bilde kan legges på annerledes (proporsjonene i fyllet er endret, eller
+          // overskriften er blitt eller er ikke lenger en aksentpille med lag); fasen beholdes.
           if (existing.cover !== cover) setCover(existing, cover)
+          setLayerOpacity(existing)
           continue
         }
         if (existing) this.removeLayer(existing)
@@ -268,14 +273,12 @@ export class MeshAnimator {
     canvas.setAttribute('aria-hidden', 'true')
     canvas.width = 0
     canvas.height = 0
-    // I en aksentpille har fyllet pillens dekkevne i tillegg til sin egen.
-    if (fillPseudo(host)) canvas.style.opacity = `calc(${still.opacity} * ${ACCENT_LAYER_OPACITY})`
-    else if (still.opacity < 1) canvas.style.opacity = String(still.opacity)
     host.setAttribute(HOST_ATTRIBUTE, this.win.getComputedStyle(host).position === 'static' ? 'static' : '')
     host.prepend(canvas)
     // Synlig til observatøren sier noe annet; det første bildet tegnes med en gang.
-    const layer: Layer = { host, canvas, url, still, scope, visible: true, cover }
+    const layer: Layer = { host, canvas, url, still, scope, visible: true, cover, opacity: '' }
     setCover(layer, cover)
+    setLayerOpacity(layer)
     this.layers.set(host, layer)
     this.visibility?.observe(host)
   }
@@ -433,6 +436,19 @@ function canHost(host: HTMLElement, win: Window): boolean {
 /** Om flatens bakgrunn dekker den med bildets egne proporsjoner (`cover`), slik `fillCss` legger det på. */
 function coversHost(host: HTMLElement, win: Window): boolean {
   return win.getComputedStyle(host, fillPseudo(host)).backgroundSize.includes('cover')
+}
+
+/**
+ * Lagets dekkevne: fyllets egen, og i en aksentpille med lag også pillens.
+ * Pillens leses fra variabelen, så en ny dekkevne i samme modus følger med av
+ * seg selv; et skifte inn i eller ut av pillemodus setter den på nytt her.
+ */
+function setLayerOpacity(layer: Layer): void {
+  const { host, still } = layer
+  const opacity = fillPseudo(host) ? `calc(${still.opacity} * ${ACCENT_LAYER_OPACITY})` : still.opacity < 1 ? String(still.opacity) : ''
+  if (layer.opacity === opacity) return
+  layer.opacity = opacity
+  layer.canvas.style.opacity = opacity
 }
 
 function setCover(layer: Layer, cover: boolean): void {

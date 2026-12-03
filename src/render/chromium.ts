@@ -346,7 +346,9 @@ export async function flattenBackdropFilters(
 
   const hide = await page.addStyleTag({
     content:
-      '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
+      // Teksten i flaten skal ikke inn i bildet bak den – heller ikke konturen
+      // (`-webkit-text-stroke`, § 14) eller en egen fyllfarge for bokstavene.
+      '[data-slaids-backdrop-hidden] { background: transparent !important; color: transparent !important; -webkit-text-fill-color: transparent !important; -webkit-text-stroke: 0 transparent !important; text-decoration-color: transparent !important; box-shadow: none !important; text-shadow: none !important; }' +
       '[data-slaids-backdrop-hidden] *:not([data-slaids-backdrop-shot]) { visibility: hidden !important; }' +
       '[data-slaids-backdrop-hidden]::before, [data-slaids-backdrop-hidden]::after { visibility: hidden !important; }',
   })

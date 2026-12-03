@@ -3769,7 +3769,9 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
   for gjennomsiktige flater; heldekkende er det `accent` og `heading` som
   før. Bildetekstene følger sine egne regler som før.
 - Eksportene: PDF fra serveren gjør pillens `::before` om til et ekte
-  filterlag og tegner det inn som et bilde som kortenes. «Bilde-PDF» gjør det
+  filterlag og tegner det inn som et bilde som kortenes. Mens bildet tas, er
+  teksten i pillen skjult med kontur og egen bokstavfarge, så bare
+  bakgrunnen kommer i bildet; teksten skrives over som tekst, med konturen. «Bilde-PDF» gjør det
   samme og etterligner filteret på en kopi av bakgrunnen med lagene til de
   gjennomsiktige flatene pillen står i, så lysstyrkene ganges sammen også der.
   I forminsket innhold er pillen ikke egen stabel under eksporten, ellers
@@ -3781,7 +3783,10 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
   pillens dekkevne ganget med fyllets, og stillbildet på `::after` skjules
   mens lerretet er tegnet. Felles fase, «redusert bevegelse» og
   pikselbudsjettet gjelder som for alle andre flater. I tekst som redigeres
-  står stillbildet, som før.
+  står stillbildet, som før. Går en overskrift med et lag som alt animeres
+  inn i eller ut av pillemodus (heldekkende ↔ fyll/filter), beholdes laget og
+  fasen, og lerretet får dekkevnen på nytt; innenfor samme modus følger den
+  pillens variabel av seg selv.
 - Kjent begrensning: «Bilde-PDF» filtrerer bare bakgrunnen og kortlagene bak
   en pille, ikke andre elementer.
 - Agentkontrakten: `set_theme` tar `cardEffects.titlePill` og

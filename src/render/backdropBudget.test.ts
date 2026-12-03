@@ -171,6 +171,53 @@ describeWithBrowser('bakgrunnsuskarpheten i server-PDF-en', () => {
       await page.close()
     }
   }, 60_000)
+  it('tar verken teksten eller konturen i en aksentpille med i bildet bak den, og teksten beholder konturen (§ 14.4)', async () => {
+    const css = readFileSync(new URL('../styles/slide.css', import.meta.url), 'utf8')
+    // Hvit tekst med svart kontur, slik `pillTokenStyle` setter den når verken svart eller hvit holder.
+    const html = `<!doctype html><html><head><style>${css}</style><style>body{margin:0;width:800px;height:600px;background:#404040}</style></head>
+      <body><div data-accent-surface="filter" style="--slaids-accent-opacity:0;--slaids-accent-blur:0px;--slaids-accent-brightness:2;--slaids-heading-pill-stroke:4px;--slaids-heading-pill-text:#ffffff;--slaids-heading-font-size:72px;padding:40px">
+        <div class="rich-doc"><h1 style="margin:0">Pille</h1></div>
+      </div></body></html>`
+    opened = await browserProvider()
+    const page = await opened.newPage()
+    try {
+      await page.setViewport({ width: 800, height: 600 })
+      await page.setContent(html)
+      expect(await flattenBackdropFilters(page)).toEqual({ flattened: 1, dropped: 0 })
+      const result = await page.$eval('h1', async (element) => {
+        const layer = element.querySelector<HTMLElement>('.surface-layer--filter')!
+        const url = /url\("?(data:image\/jpeg[^")]+)"?\)/.exec(getComputedStyle(layer).backgroundImage)![1]
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        const canvas = new OffscreenCanvas(image.width, image.height)
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        const data = context.getImageData(0, 0, image.width, image.height).data
+        // Midt i pillen, der bokstavene står – utenfor de runde hjørnene, som viser bakgrunnen uten filter.
+        const { width, height } = image
+        let darkest = 255
+        let lightest = 0
+        for (let y = Math.floor(height / 4); y < (3 * height) / 4; y++) {
+          for (let x = Math.ceil(height / 2); x < width - height / 2; x++) {
+            const i = 4 * (y * width + x)
+            darkest = Math.min(darkest, data[i], data[i + 1], data[i + 2])
+            lightest = Math.max(lightest, data[i], data[i + 1], data[i + 2])
+          }
+        }
+        const style = getComputedStyle(element)
+        return { darkest, lightest, stroke: style.webkitTextStrokeWidth, fill: style.webkitTextFillColor, text: element.textContent }
+      })
+      // Bildet er bare den mørke bakgrunnen gjort dobbelt så lys (#808080): ingen hvit tekst, ingen svart kontur.
+      expect(result.darkest).toBeGreaterThanOrEqual(0x80 - 8)
+      expect(result.lightest).toBeLessThanOrEqual(0x80 + 8)
+      // Teksten over bildet er fortsatt tekst, med konturen.
+      expect(result).toMatchObject({ stroke: '4px', fill: 'rgb(255, 255, 255)', text: 'Pille' })
+    } finally {
+      await page.close()
+    }
+  }, 60_000)
+
   describe('med lysstyrke', () => {
     it('tegner flatene med lysstyrke og utelater uskarpheten alene når ikke alt får plass', async () => {
       for (const budget of [{ maxPixels: backdropPixels(CARD) }, { maxSurfaces: 1 }]) {

@@ -295,7 +295,9 @@ pille) har filteret på `::before`, som ingen av eksportene kan tegne direkte.
 Begge gjør det derfor først om til et ekte filterlag i overskriften, og
 pseudo-elementet slås av (`data-backdrop-layer` i `src/styles/slide.css`).
 Serveren tegner det inn som et bilde i dokumentrekkefølge, så en pille i et
-gjennomsiktig kort ser kortet slik det alt er tegnet. «Bilde-PDF» legger
+gjennomsiktig kort ser kortet slik det alt er tegnet. Mens bildet tas, er
+teksten i flaten skjult, også konturen (`-webkit-text-stroke`) og en egen
+bokstavfarge, så bare bakgrunnen kommer med; teksten skrives over som tekst. «Bilde-PDF» legger
 lagene til de gjennomsiktige flatene pillen står i, over kopien av
 bakgrunnen, så lysstyrkene ganges sammen også der. I forminsket innhold
 (for eksempel under en korttittel) er pillen ikke egen stabel i «Bilde-PDF»,
