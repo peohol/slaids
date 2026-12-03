@@ -6,7 +6,8 @@
  *   node measure.mjs [utmappe] [--quick]    # i en annen terminal
  *
  * Miljøvariabler: LAB_URL (prøvesidens adresse), CHROMIUM_PATH (Chromium som
- * skal brukes i stedet for Playwrights egen), ENGINES (f.eks. "chromium,webkit").
+ * skal brukes i stedet for Playwrights egen), ENGINES (f.eks. "chromium,webkit")
+ * og CHECKS (bare disse kontrollene, f.eks. "visibility,performance").
  *
  * Resultatet skrives som `results.json` og skjermbilder i utmappen. Tallene og
  * vurderingen står i `docs/CARD_SURFACE_EFFECTS_TRIAL.md`.
@@ -22,6 +23,8 @@ const OUT = process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? 'trial
 const QUICK = process.argv.includes('--quick')
 const ENGINE_NAMES = (process.env.ENGINES ?? 'chromium,webkit,firefox').split(',')
 const ENGINES = { chromium, webkit, firefox }
+const CHECKS = process.env.CHECKS?.split(',')
+const wanted = (check) => !CHECKS || CHECKS.includes(check)
 const DESKTOP = { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }
 /** Pixel 7: 412 × 915 CSS-piksler, tetthet 2,625. */
 const PHONE = { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true }
@@ -210,61 +213,89 @@ async function engineBasics(browser, engine) {
   const rendered = middle.some((v) => v > 20 && v < 235)
   // A og B skal være like inne i flaten hvis radiusen følger transformen (B er
   // tegnet i halv størrelse med dobbel radius). Kantene holdes utenfor.
-  // Andelen piksler som avviker tas med: hodeløs Chromium med programvare-GPU
-  // tegner en smal mørk skjøt midt i den transformerte flaten (se rapporten).
-  let maxScaled = 0
-  let off = 0
-  let total = 0
+  // Medianen tas med: hodeløs Chromium med programvare-GPU tegner en smal
+  // mørk skjøt midt i den transformerte flaten og forskyver stripene litt til
+  // høyre for den (se rapporten), så største avvik alene sier lite om radiusen.
+  const distances = []
   for (let y = 75; y < 125; y += 1)
-    for (let x = 125; x < 275; x += 1) {
-      const d = colourDistance(shot.at(x, y), shot.at(x, y + 220))
-      maxScaled = Math.max(maxScaled, d)
-      total += 1
-      if (d > 8) off += 1
-    }
+    for (let x = 125; x < 275; x += 1) distances.push(colourDistance(shot.at(x, y), shot.at(x, y + 220)))
+  distances.sort((a, b) => a - b)
+  const scaled = {
+    maxDifference: distances.at(-1),
+    medianDifference: distances[Math.floor(distances.length / 2)],
+    shareOver8: Number((distances.filter((d) => d > 8).length / distances.length).toFixed(3)),
+  }
   // C: filteret står på den hvite halvdelen, 10 px fra den svarte. Grått innenfor kanten = piksler hentet utenfor.
   const edge = shot.at(450 + 212, 100)
   await writeFile(join(OUT, `${engine}-engine-basics.png`), await page.screenshot())
   await context.close()
   return {
     backdropFilterRendered: rendered,
-    blurFollowsTransform: rendered ? { maxDifference: maxScaled, shareOver8: Number((off / total).toFixed(3)), ok: off / total < 0.1 } : null,
+    blurFollowsTransform: rendered ? scaled : null,
     edgeSample: rendered ? { colourInsideEdge: edge, samplesOutside: edge[0] < 245 } : null,
   }
 }
 
 /**
  * Hvor mye uskarpheten faktisk synes: gjennomsnittlig og største forskjell
- * innenfor kortene mellom radius r og 0, med fyllet helt gjennomsiktig. Bak et
- * kort er det bare slidens bakgrunn, så dette avhenger av bakgrunnen.
+ * innenfor kortene mellom radius r og 0, med fyllet helt gjennomsiktig. Bare
+ * pikslene innenfor kortenes rektangler (minus 2 px langs kanten) telles, så
+ * den uendrede bakgrunnen mellom kortene ikke trekker snittet ned. Bak et kort
+ * er det bare slidens bakgrunn, så dette avhenger av bakgrunnen.
  */
 async function visibility(browser) {
   const results = []
   for (const bg of ['mesh', 'pattern']) {
     const base = { bg, style: 'joined', cards: 4, kinds: 'untitled', o: 0, to: 0, scale: 1 }
     const shots = {}
+    let rects = []
     for (const r of [0, 8, 16, 24, 32, 40]) {
       const { page, context } = await openLab(browser, { ...base, b: r, tb: r })
       // Teksten skjules, så bare flaten sammenlignes.
       await page.addStyleTag({ content: '.subfields { visibility: hidden }' })
+      if (r === 0) rects = await cardRects(page)
       shots[r] = await slideShot(page, bg === 'mesh' && r % 16 === 0 ? `visibility-${bg}-${r}` : undefined)
       await context.close()
     }
     for (const r of [8, 16, 24, 32, 40]) {
-      let sum = 0
-      let max = 0
-      const a = shots[0]
-      const b = shots[r]
-      for (let i = 0; i < a.data.length; i += a.channels) {
-        const d = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2]))
-        sum += d
-        if (d > max) max = d
-      }
-      const vs40 = difference(shots[r], shots[40])
-      results.push({ bg, radius: r, meanVsSharp: Number((sum / (a.data.length / a.channels)).toFixed(2)), maxVsSharp: max, maxVs40: vs40.max })
+      const sharp = regionDifference(shots[0], shots[r], rects)
+      const vs40 = regionDifference(shots[r], shots[40], rects)
+      results.push({ bg, radius: r, meanVsSharp: sharp.mean, maxVsSharp: sharp.max, maxVs40: vs40.max, pixels: sharp.pixels })
     }
   }
   return results
+}
+
+/** Kortenes rektangler i slidens skjermbilde, 2 px inn fra kanten. */
+async function cardRects(page) {
+  return page.evaluate(() => {
+    const slide = document.querySelector('.slide').getBoundingClientRect()
+    return [...document.querySelectorAll('.zone-content--card')].map((card) => {
+      const box = card.getBoundingClientRect()
+      return {
+        left: Math.ceil(box.left - slide.left) + 2,
+        top: Math.ceil(box.top - slide.top) + 2,
+        right: Math.floor(box.right - slide.left) - 2,
+        bottom: Math.floor(box.bottom - slide.top) - 2,
+      }
+    })
+  })
+}
+
+/** Gjennomsnittlig og største fargeavstand mellom to skjermbilder innenfor `rects`. */
+function regionDifference(a, b, rects) {
+  let sum = 0
+  let max = 0
+  let pixels = 0
+  for (const { left, top, right, bottom } of rects)
+    for (let y = Math.max(0, top); y < Math.min(a.height, bottom); y += 1)
+      for (let x = Math.max(0, left); x < Math.min(a.width, right); x += 1) {
+        const d = colourDistance(a.at(x, y), b.at(x, y))
+        sum += d
+        pixels += 1
+        if (d > max) max = d
+      }
+  return { mean: Number((sum / Math.max(1, pixels)).toFixed(2)), max, pixels }
 }
 
 /* ------------------------------------------------------------------ *
@@ -308,6 +339,9 @@ async function processUsage() {
 
 const EFFECTS = {
   heldekkende: { o: 1, to: 1, b: 0, tb: 0 },
+  // Så godt som heldekkende, men tegnet med fyllag: referansen for animerte
+  // kortfyll, som bare har et lag å tegne i når flaten har lag.
+  'heldekkende (lag)': { o: 0.999, to: 0.999, b: 0, tb: 0 },
   gjennomsiktig: { o: 0.6, to: 0.7, b: 0, tb: 0 },
   'uskarp 8': { o: 0.6, to: 0.7, b: 8, tb: 8 },
   'uskarp 16': { o: 0.6, to: 0.7, b: 16, tb: 16 },
@@ -329,6 +363,7 @@ async function perfRun(browser, engine, settings, device, throttle) {
   const meta = await page.evaluate(() => ({
     animator: window.__lab.animator,
     filters: document.querySelectorAll('.surface-layer--blur').length,
+    animatedFills: document.querySelectorAll('.lab-fill-canvas').length,
     cards: document.querySelectorAll('.zone-content--card').length,
   }))
   await context.close()
@@ -345,7 +380,7 @@ async function perfRun(browser, engine, settings, device, throttle) {
 async function performance(browser, engine) {
   const runs = []
   const counts = [4, 12, 24, 48]
-  const effects = Object.keys(EFFECTS)
+  const effects = Object.keys(EFFECTS).filter((effect) => effect !== 'heldekkende (lag)')
   for (const cards of counts) {
     for (const effect of effects) {
       const settings = { bg: 'mesh-animated', style: 'tab', cards, kinds: 'mixed', ...EFFECTS[effect] }
@@ -353,7 +388,7 @@ async function performance(browser, engine) {
     }
   }
   if (engine === 'chromium') {
-    for (const effect of ['heldekkende', 'uskarp 16']) {
+    for (const effect of ['heldekkende (lag)', 'uskarp 16']) {
       const settings = { bg: 'mesh-animated', style: 'tab', cards: 12, kinds: 'untitled', acards: 1, ...EFFECTS[effect] }
       runs.push({ device: 'pc', bg: 'animert + animerte kortfyll', cards: 12, effect, ...(await perfRun(browser, engine, settings, DESKTOP)) })
     }
@@ -380,14 +415,14 @@ for (const engine of ENGINE_NAMES) {
   process.stdout.write(`${engine} ${browser.version()}\n`)
   const r = { version: browser.version() }
   r.engineBasics = await engineBasics(browser, engine)
-  r.backdropRoots = await backdropRoots(browser)
-  r.zoneScale = await zoneScale(browser)
-  r.tabStripe = await tabStripe(browser)
-  r.parity = await parity(browser, engine)
+  if (wanted('backdropRoots')) r.backdropRoots = await backdropRoots(browser)
+  if (wanted('zoneScale')) r.zoneScale = await zoneScale(browser)
+  if (wanted('tabStripe')) r.tabStripe = await tabStripe(browser)
+  if (wanted('parity')) r.parity = await parity(browser, engine)
   // Ytelse og synlighet måles bare der motoren faktisk tegner uskarpheten.
   if (r.engineBasics.backdropFilterRendered) {
-    r.visibility = await visibility(browser)
-    r.performance = await performance(browser, engine)
+    if (wanted('visibility')) r.visibility = await visibility(browser)
+    if (wanted('performance')) r.performance = await performance(browser, engine)
   }
   results.engines[engine] = r
   await browser.close()

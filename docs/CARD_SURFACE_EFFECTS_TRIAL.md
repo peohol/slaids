@@ -13,11 +13,11 @@ bare slås på fra prøvesiden.
 - **Gjennomsiktighet alene koster ingenting** målbart, heller ikke med 48 kort
   over animert mesh.
 - **Uskarphet koster** når bakgrunnen er animert: med programvaretegning falt
-  bildefrekvensen fra ~27 til 12–19 bilder/s ved 4–24 kort, og til 7–13 ved
-  48 kort. Over en statisk bakgrunn kostet den ingenting (60 bilder/s).
+  bildefrekvensen fra ~25–28 til 11–18 bilder/s ved 4–24 kort, og til 7–13
+  ved 48 kort. Over en statisk bakgrunn kostet den ingenting (60 bilder/s).
 - **Uskarpheten synes lite i Slaids.** Bak et kort ligger bare slidens
   bakgrunn (ensfarget, gradient eller mesh). Over en mesh endrer 40 px
-  uskarphet bildet med i snitt under 1 av 255 nivåer; den synes bare over
+  uskarphet kortflaten med i snitt rundt 1 av 255 nivåer; den synes bare over
   skarpe overganger. Over ensfarget bakgrunn er den helt usynlig.
 - **PDF fra serveren beholder uskarpheten** (gjenbruk av
   `flattenBackdropFilters`), og teksten forblir tekst. «Bilde-PDF» beholder
@@ -81,6 +81,9 @@ hånd og aldri av `npm test`.
 
 Målt med Playwright 1.62: Chromium 158, WebKit 26.5 og Firefox 153 på Linux,
 uten skjermkort (programvaretegning). Slide 1600 × 900.
+Synligheten og ytelsen ble målt på nytt etter kodegjennomgangen. Nå telles
+bare kortflatene, og de animerte kortfyllene har en riktig referanse. De andre
+tallene er fra første kjøring.
 
 ### Nettleserstøtte
 
@@ -98,11 +101,16 @@ opasitet uten uskarphet. Planen krever nettopp det. Ekte Safari og Firefox på
 Mac og Windows støtter egenskapen, men er ikke målt her.
 
 **Uskarphet under en transform.** Sliden skaleres på skjermen med en
-transform. Et kontrollmønster i halv størrelse med dobbel radius ble identisk
-med originalen i hele flaten, utenom én smal mørk skjøt midt i den transformerte
-flaten. Skjøten finnes bare i rå HTML med programvaretegning i hodeløs Chromium
-(trolig en flisskjøt). Den ble ikke sett i Slaids-sliden. Målet viser derfor
-andelen avvikende piksler, ikke bare største avvik.
+transform. Et kontrollmønster i halv størrelse med dobbel radius ble
+piksel for piksel identisk med originalen fram til en smal mørk skjøt (~20 px)
+midt i den transformerte flaten. Til høyre for skjøten er mønsteret likt, men
+forskjøvet et par piksler (avvik opptil 19 nivåer). Radiusen følger altså
+transformen. Skjøten og forskyvningen ser ut som en flisskjøt i Chromiums
+programvaretegning:
+- Medianavviket er 3 nivåer, største avvik 91, og 45 % av pikslene avviker mer
+  enn 8 nivåer.
+- Skjøten ble ikke sett i skjermbilder av Slaids-sliden (bilde 1–6).
+- Den bør likevel ses etter på en maskin med ekte skjermkort.
 
 ### Riktig tegning
 
@@ -121,13 +129,14 @@ andelen avvikende piksler, ikke bare største avvik.
 
 ### Hvor mye uskarpheten synes
 
-Gjennomsnittlig og største avvik innenfor kortene mot 0 px, med helt
-gjennomsiktig fyll:
+Gjennomsnittlig og største avvik mot 0 px, med helt gjennomsiktig fyll og
+teksten skjult. Bare pikslene innenfor kortene telles (fire kort, 2 px inn fra
+kanten, ~0,9 millioner piksler):
 
 | Bakgrunn | 8 px | 16 px | 24 px | 40 px | 24 mot 40 px (størst) |
 |---|---|---|---|---|---|
-| Mesh | 0,4 / 13 | 0,4 / 14 | 0,5 / 16 | 0,8 / 16 | 5 |
-| Stripemønster | 35 / 202 | 36 / 204 | 37 / 203 | 38 / 202 | 21 |
+| Mesh | 0,6 / 13 | 0,6 / 11 | 0,7 / 12 | 1,2 / 13 | 5 |
+| Stripemønster | 54 / 198 | 57 / 204 | 58 / 203 | 59 / 202 | 21 |
 
 Over en mesh er uskarpheten nesten usynlig. Fra 24 til 40 px endres nesten
 ingenting. Den synes bare der bakgrunnen har skarpe overganger, som i en
@@ -142,19 +151,28 @@ forholdet mellom tilfellene, ikke det en bruker vil se.
 
 | Kort | Heldekkende | Gjennomsiktig | Uskarp 8 px | 16 px | 40 px |
 |---|---|---|---|---|---|
-| 4 | 26,5 | 27,8 | 16,4 | 15,4 | 13,4 |
-| 12 | 27,5 | 27,4 | 19,3 | 17,5 | 14,4 |
-| 24 | 27,8 | 27,8 | 19,2 | 16,2 | 11,8 |
-| 48 | 28,4 | 28,1 | 13,3 | 12,0 | 7,3 |
+| 4 | 28,1 | 26,6 | 15,1 | 15,3 | 14,0 |
+| 12 | 26,9 | 27,0 | 18,3 | 16,9 | 12,5 |
+| 24 | 24,6 | 27,8 | 18,3 | 15,4 | 10,9 |
+| 48 | 24,3 | 27,1 | 12,8 | 11,6 | 6,8 |
+
+Variasjonen mellom heldekkende og gjennomsiktig (24–28) er støy mellom
+kjøringene, ikke en forskjell.
 
 - **Animerte kortfyll** (12 kort, samme animator og WebGL-kontekst som
-  bakgrunnen): 27,6 heldekkende, 13,1 med 16 px uskarphet.
+  bakgrunnen):
+  - 22,4 bilder/s uten uskarphet og 13,1 med 16 px.
+  - Referansen er tegnet med opasitet 0,999, så den også har et fyllag å
+    animere i. En heldekkende flate har ikke noe slikt lag.
+  - Kopieringen av gradienten til 12 kort koster alene ~5 bilder/s.
 - **Statisk bakgrunn** (24 kort): 60 bilder/s både med og uten uskarphet, og
-  0,03–0,04 prosessorkjerner. Uskarpheten beregnes bare når bakgrunnen endres.
+  0,05–0,06 prosessorkjerner. Uskarpheten beregnes bare når bakgrunnen endres.
 - **Prosessor og minne:**
-  - Prosessorbruken var 1,2–1,3 kjerner heldekkende og 1,5–1,75 med uskarphet.
-  - Minnet var ~975 MB heldekkende og opptil ~1025 MB med 64 filterlag (+5 %).
-- **Telefon (emulert, 4× tregere prosessor):** 22–25 bilder/s i alle tilfeller.
+  - Prosessorbruken var 1,3–1,35 kjerner heldekkende og 1,25–1,8 med
+    uskarphet. Den synker ved 40 px fordi færre bilder blir tegnet.
+  - Minnet var ~940–955 MB heldekkende og opptil ~985 MB med 64 filterlag
+    (+4 %).
+- **Telefon (emulert, 4× tregere prosessor):** 21–24 bilder/s i alle tilfeller.
   - Emuleringen bremser ikke komposisjonen, så den skiller ikke tilfellene.
   - Ekte telefon må prøves.
 
@@ -178,8 +196,8 @@ forholdet mellom tilfellene, ikke det en bruker vil se.
 ## Anbefalinger for etappe 2
 
 1. **Øvre grense 24 px.** Over mesh er forskjellen fra 24 til 40 px høyst 5
-   nivåer, mens kostnaden fortsetter å stige med radiusen (48 kort: 12 bilder/s
-   ved 16 px, 7 ved 40 px). Grensen settes i `SURFACE_BLUR_RANGE`, som alle
+   nivåer, mens kostnaden fortsetter å stige med radiusen (48 kort: 11,6
+   bilder/s ved 16 px, 6,8 ved 40 px). Grensen settes i `SURFACE_BLUR_RANGE`, som alle
    innganger deler.
 2. **Ingen filter der det ikke synes.** Over ensfarget slidebakgrunn er
    uskarpheten en ren kostnad uten synlig virkning. Lagret verdi beholdes; bare
