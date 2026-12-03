@@ -261,10 +261,21 @@ export function surfaceEffectOrNeutral(value: unknown): SurfaceEffect {
 }
 
 /**
+ * Kortflatenes lagrede effekter (kortbakgrunn og korttittel), med nøytral
+ * verdi for hver flate og egenskap som mangler eller er ugyldig – slik temaer
+ * fra før innstillingene så ut. Brukt av migreringene fra før tittelpillene
+ * fikk effekter, og av `themeSurfaceEffectsOrNeutral`.
+ */
+export function cardSurfaceEffectsOrNeutral(value: unknown): CardSurfaceEffects {
+  const stored = isRecord(value) ? value : {}
+  return { card: surfaceEffectOrNeutral(stored.card), cardTitle: surfaceEffectOrNeutral(stored.cardTitle) }
+}
+
+/**
  * Temaets lagrede effekter med nøytral verdi for hver gruppe og egenskap som
  * mangler eller er ugyldig, og bare aksentformateringens gyldige egne valg –
- * slik temaer fra før gruppene fantes, så ut. Delt av migreringene og
- * reparasjonen av lagrede dekk.
+ * slik temaer fra før gruppene fantes, så ut. Delt av migreringene,
+ * reparasjonen av lagrede dekk og temamalene.
  */
 export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffects {
   const stored = isRecord(value) ? value : {}
@@ -274,8 +285,7 @@ export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffect
     if (isSurfaceValue(property, accent[property])) ownAccent[property] = accent[property]
   }
   return {
-    card: surfaceEffectOrNeutral(stored.card),
-    cardTitle: surfaceEffectOrNeutral(stored.cardTitle),
+    ...cardSurfaceEffectsOrNeutral(stored),
     titlePill: surfaceEffectOrNeutral(stored.titlePill),
     accent: ownAccent,
   }
