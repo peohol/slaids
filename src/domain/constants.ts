@@ -154,9 +154,10 @@ export const CARD_SHADOW = '0 5px 16px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0,
  *
  *  - `joined`: header og innhold er ett kort, headeren over hele bredden.
  *  - `tab`: innholdet er et eget kort, avrundet hele veien rundt, og headeren
- *    er en farget fane like bred som tittelen, som står opp bak det. Aldri
- *    bredere enn innholdet minus én hjørneradius (`CARD_RADIUS`), så
- *    innholdets avrundede hjørner alltid synes.
+ *    er en farget fane like bred som tittelen, som står opp bak det. Den
+ *    holder minst én hjørneradius (`CARD_RADIUS`) fra hver kortkant og er
+ *    dermed aldri bredere enn innholdet minus to, så den aldri står inn over
+ *    innholdets avrundede hjørner.
  *  - `floating`: headeren er et eget kort like bredt som tittelen, høyst hele
  *    bredden, ett globalt gap over innholdet.
  *
