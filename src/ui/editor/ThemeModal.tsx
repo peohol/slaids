@@ -20,7 +20,7 @@ import type { PresentationTheme } from '../../domain/types'
 import { notify } from '../../state/toast'
 import { useEditorStore, useShownPresentation } from '../../state/store'
 import { ensureWebFonts } from '../fonts'
-import { Modal } from '../components/Modal'
+import { DialogPreview, Modal } from '../components/Modal'
 import { presentationFill } from '../components/fill/presentationFill'
 import { FillPickerButton } from '../components/fill/FillPickerButton'
 import { measuredAspect, PILL_ASPECT, sectionPillInStrip } from '../components/fill/FillPicker'
@@ -217,14 +217,14 @@ export function ThemeModal({
         )
       }
     >
-      <div className="theme-modal__preview">
+      <DialogPreview>
         <ThemePreview
           theme={shownTheme}
           background={previewBackground}
           accent={previewAccent}
           logo={deckLogoLayout(presentation)}
         />
-      </div>
+      </DialogPreview>
 
       <ThemeTemplates presentation={presentation} edit={edit} />
 

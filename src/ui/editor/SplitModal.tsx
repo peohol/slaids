@@ -33,7 +33,7 @@ import { countContent, createLeaf } from '../../domain/layout'
 import { quantizeRatios } from '../../domain/ratios'
 import type { Axis, LayoutNode, PresentationTheme, Rect, ZoneContent } from '../../domain/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { Modal } from '../components/Modal'
+import { DialogPreview, Modal } from '../components/Modal'
 import { Icon } from '../components/Icon'
 import { InspectorFold } from './InspectorParts'
 import { SplitPreview } from './SplitPreview'
@@ -336,6 +336,7 @@ export function SplitModal({
         }
         testId="split-modal"
         width={940}
+        previewPlacement="side"
         footer={
           <>
             <button type="button" className="btn" onClick={() => onOpenChange(false)}>
@@ -358,63 +359,65 @@ export function SplitModal({
         </p>
 
         <div className="split-layout">
-          <figure className="split-figure">
-            <SplitPreview
-              size={targetSize}
-              model={previewModel}
-              description={previewDescription}
-              activeIndex={activeZone}
-              contentIndex={contentFate?.state === 'placed' ? contentFate.index : null}
-              onZoneHover={setHoveredZone}
-              onZoneSelect={(index) => weightFields.current[index]?.focus()}
-            />
-            <figcaption className="split-figure__caption">
-              {previewModel ? (
-                <>
-                  <span data-testid="split-legend">
-                    Heltrukket: sonene du endrer.
-                    {previewModel.dividers.length > 0 && ' Stiplet: underinndelinger som beholdes.'}
+          <DialogPreview>
+            <figure className="split-figure">
+              <SplitPreview
+                size={targetSize}
+                model={previewModel}
+                description={previewDescription}
+                activeIndex={activeZone}
+                contentIndex={contentFate?.state === 'placed' ? contentFate.index : null}
+                onZoneHover={setHoveredZone}
+                onZoneSelect={(index) => weightFields.current[index]?.focus()}
+              />
+              <figcaption className="split-figure__caption">
+                {previewModel ? (
+                  <>
+                    <span data-testid="split-legend">
+                      Heltrukket: sonene du endrer.
+                      {previewModel.dividers.length > 0 && ' Stiplet: underinndelinger som beholdes.'}
+                    </span>
+                    <span>Du endrer fordelingen mellom {count} direkte subsoner.</span>
+                    {keptLines.map((line) => (
+                      <span key={line} data-testid="split-kept">
+                        {line}
+                      </span>
+                    ))}
+                    {contentLine && (
+                      <span data-testid="split-content-line" data-state={contentFate?.state}>
+                        {contentLine}
+                      </span>
+                    )}
+                  </>
+                ) : null}
+                {(!previewModel || tooSmallLabels.length > 0) && (
+                  <span className="split-figure__invalid" data-testid="split-invalid" role="status">
+                    {previewModel
+                      ? tooSmallMessage(tooSmallLabels)
+                      : 'Alle forholdstall må være tall større enn 0.'}
                   </span>
-                  <span>Du endrer fordelingen mellom {count} direkte subsoner.</span>
-                  {keptLines.map((line) => (
-                    <span key={line} data-testid="split-kept">
-                      {line}
-                    </span>
-                  ))}
-                  {contentLine && (
-                    <span data-testid="split-content-line" data-state={contentFate?.state}>
-                      {contentLine}
-                    </span>
-                  )}
-                </>
-              ) : null}
-              {(!previewModel || tooSmallLabels.length > 0) && (
-                <span className="split-figure__invalid" data-testid="split-invalid" role="status">
-                  {previewModel
-                    ? tooSmallMessage(tooSmallLabels)
-                    : 'Alle forholdstall må være tall større enn 0.'}
-                </span>
-              )}
-              {refused && (
-                <span className="split-figure__invalid" data-testid="split-check" role="status">
-                  {refused.message}
-                  {refused.zones.length > 0 &&
-                    ` Gjelder sone ${listed(refused.zones.map((index) => String(index + 1)))} (skravert).`}
-                </span>
-              )}
-              {contentFate?.state === 'sandbox' && (
-                <span className="split-figure__warning" data-testid="split-check" role="status">
-                  Innholdet får ikke plass i sone {contentFate.index + 1}, så det flyttes til
-                  sandkassen når du trykker «Bruk».
-                </span>
-              )}
-              {shownRefusal && (
-                <span className="split-figure__invalid" data-testid="split-refusal" role="alert">
-                  Ikke endret: {shownRefusal}
-                </span>
-              )}
-            </figcaption>
-          </figure>
+                )}
+                {refused && (
+                  <span className="split-figure__invalid" data-testid="split-check" role="status">
+                    {refused.message}
+                    {refused.zones.length > 0 &&
+                      ` Gjelder sone ${listed(refused.zones.map((index) => String(index + 1)))} (skravert).`}
+                  </span>
+                )}
+                {contentFate?.state === 'sandbox' && (
+                  <span className="split-figure__warning" data-testid="split-check" role="status">
+                    Innholdet får ikke plass i sone {contentFate.index + 1}, så det flyttes til
+                    sandkassen når du trykker «Bruk».
+                  </span>
+                )}
+                {shownRefusal && (
+                  <span className="split-figure__invalid" data-testid="split-refusal" role="alert">
+                    Ikke endret: {shownRefusal}
+                  </span>
+                )}
+              </figcaption>
+            </figure>
+          </DialogPreview>
 
           <div className="split-form">
             <div className="field">

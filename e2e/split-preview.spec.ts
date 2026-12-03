@@ -276,11 +276,13 @@ test.describe('split preview', () => {
       await expect(page.getByTestId('split-apply')).toBeInViewport()
 
       // The picture is in view as the dialog opens — beside the controls where
-      // there is width, above them where there is not — never below them.
-      const visible = await body.evaluate((element) => {
-        const area = element.getBoundingClientRect()
-        const picture = element.querySelector('[data-testid="split-preview"]')!.getBoundingClientRect()
-        return element.scrollTop === 0 && picture.top >= area.top && picture.bottom <= area.bottom
+      // there is width, above them where there is not — never below them: in
+      // the dialog's fixed area, which does not scroll with the controls (§ 44.6).
+      const visible = await dialog.evaluate((element) => {
+        const fixed = element.querySelector('.dialog__preview')!
+        const area = fixed.getBoundingClientRect()
+        const picture = fixed.querySelector('[data-testid="split-preview"]')!.getBoundingClientRect()
+        return fixed.scrollTop === 0 && picture.top >= area.top && picture.bottom <= area.bottom
       })
       expect(visible, `preview in view at ${size.width}×${size.height}`).toBe(true)
       const measure = await measurePreview(page)
@@ -348,7 +350,10 @@ test.describe('split preview', () => {
       )
     expect(cells).toHaveLength(2)
     const [upper, lower] = cells
-    expect(Math.abs((upper.bottom - upper.top) / pictureScale - expected[0].height)).toBeLessThanOrEqual(3)
-    expect(Math.abs((lower.top - upper.bottom) / pictureScale - geometry.gap)).toBeLessThanOrEqual(3)
+    // Each cell is drawn half a screen pixel inside its rect on every side
+    // (`LayoutPreview`), so a pixel is added back to its height and taken off
+    // the gap: what is left is the geometry, at whatever scale the picture has.
+    expect(Math.abs((upper.bottom - upper.top + 1) / pictureScale - expected[0].height)).toBeLessThanOrEqual(3)
+    expect(Math.abs((lower.top - upper.bottom - 1) / pictureScale - geometry.gap)).toBeLessThanOrEqual(3)
   })
 })
