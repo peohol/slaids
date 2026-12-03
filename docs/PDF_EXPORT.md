@@ -274,7 +274,10 @@ sidens fyll) i samme størrelse og posisjon, med det samme filteret som vanlig
 Kopien plasseres i filterlagets egne koordinater og bakgrunnen i den i
 flatens egne, så et kort i en sone som er tegnet forminsket, får kopien i
 riktig størrelse og posisjon (`e2e/background-effects.spec.ts` sammenligner
-fargene med presentasjonen over en gradient). Avviket er at kopien bare viser den flatens egen bakgrunn: andre elementer som
+fargene med presentasjonen over en gradient). Den filtrerte kopien er bare
+lagets flate og det uskarpheten trenger rundt den: en kopi av hele sliden i
+en sterkt forminsket sone ble så stor at nettleseren droppet den, med
+teksten i flaten. Avviket er at kopien bare viser den flatens egen bakgrunn: andre elementer som
 ligger bak kortet, som en logo eller et annet kort, blir ikke uskarpe eller
 lysere i «Bilde-PDF». For kort på en side er resultatet det samme som på
 skjermen. Tekstfargen er valgt mot bakgrunnen slik filteret gjør den
