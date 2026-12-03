@@ -48,7 +48,7 @@ export interface GradientStripeProps {
   selection: GradientSelection
   onSelect: (selection: GradientSelection) => void
   /** Start et drag; gradienten regnes ut fra stripens bredde i piksler. */
-  onDrag: BeginDrag
+  onDrag: BeginDrag<Gradient>
   /** Én endring fra tastaturet: ett angresteg per tastetrykk. */
   onCommit: (gradient: Gradient) => void
   onAdd: (position: number) => void

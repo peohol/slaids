@@ -9,12 +9,13 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { fillCss, isGradientFill, isStopGradient, meshFillsEnabled, sameFill, type Fill } from '../../../domain/fill'
-import type { Gradient } from '../../../domain/gradient'
+import { fillCss, isGradientFill, meshFillsEnabled, sameFill, type Fill, type GradientFill } from '../../../domain/fill'
+import { startingMesh } from '../../../domain/meshEdit'
 import {
   BUILT_IN_GRADIENTS,
   builtInMeshGradients,
   startingGradient,
+  suggestedGradientName,
   type LibraryGradient,
 } from '../../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../../state/gradientLibrary'
@@ -24,6 +25,7 @@ import { ContrastNote } from './ContrastNote'
 import { GradientDialog } from './GradientDialog'
 import { GradientLibraryDialog } from './GradientLibraryDialog'
 import { GradientSwatches } from './GradientSwatches'
+import { MeshImportDialog } from './MeshImportDialog'
 import { afterEdit, observed, originFor, originOf, type FillOrigin } from './fillOrigin'
 
 export type FillMode = 'standard' | 'solid' | 'gradient'
@@ -99,14 +101,21 @@ function FillModes({
   const [editing, setEditing] = useState(false)
   const [aspect, setAspect] = useState(16 / 9)
   const [managing, setManaging] = useState(false)
+  const [importing, setImporting] = useState(false)
   // Den egne gradienten fyllet kom fra, så endringer kan lagres tilbake i den (`fillOrigin.ts`).
   const [origin, setOrigin] = useState<FillOrigin | null>(null)
-  // Hvert nytt fyllobjekt i dokumentet – også med lik verdi – sies fra om til opphavet.
+  // En importert definisjon, med navnet som id: forslaget når den lagres i
+  // biblioteket. Den følges som opphavet, så navnet gjelder bare så lenge
+  // fyllet kommer fra importen – ikke et annet fyll som velges senere.
+  const [imported, setImported] = useState<FillOrigin | null>(null)
+  // Hvert nytt fyllobjekt i dokumentet – også med lik verdi – sies fra om til opphavene.
   const [lastObserved, setLastObserved] = useState(own)
   if (lastObserved !== own) {
     setLastObserved(own)
     setOrigin((before) => observed(before, own))
+    setImported((before) => observed(before, own))
   }
+  const suggestedName = originFor(imported) ?? ''
   const saved = useGradientLibrary((state) => state.saved)
   const originId = originFor(origin)
   const originEntry = originId === null ? null : (saved.find((entry) => entry.id === originId) ?? null)
@@ -133,19 +142,30 @@ function FillModes({
     setOrigin(originOf(entry.id, entry.gradient, own))
     // Det som alt gjelder, velges ikke på nytt: ingen endring, intet angresteg.
     if (own === null || !sameFill(own, entry.gradient)) onSelect(entry.gradient)
+    // Men valget er gjort: et importert navn gjelder ikke lenger, heller ikke
+    // når gradienten har nøyaktig samme definisjon. Et annet fyll sier fra om
+    // seg selv (`observed`), så angre kan legge det importerte tilbake.
+    else setImported(null)
   }
 
-  const startNew = () => {
+  /** Et nytt fyll som ikke kommer fra biblioteket, åpnet i editoren; `name` er en importert definisjons. */
+  const startWith = (fill: GradientFill, name = '') => {
     revision.current += 1
     setOrigin(null)
-    onSelect(startingGradient(value))
+    const suggestion = suggestedGradientName(name)
+    setImported(suggestion ? originOf(suggestion, fill, own) : null)
+    onSelect(fill)
     openEditor()
   }
 
   const modes: FillMode[] = inherited ? ['standard', 'solid', 'gradient'] : ['solid', 'gradient']
 
   return (
-    <div className="fill-picker" data-testid="fill-picker" data-dialog-open={editing || managing ? '' : undefined}>
+    <div
+      className="fill-picker"
+      data-testid="fill-picker"
+      data-dialog-open={editing || managing || importing ? '' : undefined}
+    >
       <div className="segmented fill-picker__modes" role="group" aria-label="Fyll">
         {modes.map((entry) => (
           <button
@@ -181,15 +201,17 @@ function FillModes({
             {own !== null && isGradientFill(own) ? (
               <>
                 <span className="fill-picker__chip" style={{ background: fillCss(own) }} />
-                {/* Mesh-gradientene får sin egen editor i neste etappe (§ 14.2). */}
-                {isStopGradient(own) && (
-                  <button type="button" className="btn btn--sm" onClick={openEditor} data-testid="fill-gradient-edit">
-                    <Icon name="edit" /> Rediger …
-                  </button>
-                )}
+                <button type="button" className="btn btn--sm" onClick={openEditor} data-testid="fill-gradient-edit">
+                  <Icon name="edit" /> Rediger …
+                </button>
               </>
             ) : (
-              <button type="button" className="btn btn--sm" onClick={startNew} data-testid="fill-gradient-new">
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => startWith(startingGradient(value))}
+                data-testid="fill-gradient-new"
+              >
                 <Icon name="plus" /> Ny gradient
               </button>
             )}
@@ -199,7 +221,27 @@ function FillModes({
           <GradientSwatches entries={BUILT_IN_GRADIENTS} value={own} label="Innebygde gradienter" onSelect={choose} />
           {meshFillsEnabled() && (
             <>
-              <h4 className="fill-picker__heading">Mesh</h4>
+              <div className="fill-picker__heading-row">
+                <h4 className="fill-picker__heading">Mesh</h4>
+                <div className="fill-picker__heading-actions">
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--ghost"
+                    onClick={() => startWith(startingMesh(value))}
+                    data-testid="fill-mesh-new"
+                  >
+                    <Icon name="plus" size={14} /> Ny
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--ghost"
+                    onClick={() => setImporting(true)}
+                    data-testid="fill-mesh-import"
+                  >
+                    <Icon name="upload" size={14} /> Importer …
+                  </button>
+                </div>
+              </div>
               <GradientSwatches
                 entries={builtInMeshGradients()}
                 value={own}
@@ -236,14 +278,15 @@ function FillModes({
         få det.
       */}
       <div className="fill-picker__dialogs" onMouseDown={(event) => event.stopPropagation()}>
-        {editing && isStopGradient(own) && (
+        {editing && own !== null && isGradientFill(own) && (
           <GradientDialog
             open
             onOpenChange={setEditing}
             value={own}
-            onChange={(gradient: Gradient) => {
+            onChange={(gradient: GradientFill) => {
               revision.current += 1
               setOrigin((before) => afterEdit(before, gradient))
+              setImported((before) => afterEdit(before, gradient))
               onSelect(gradient)
             }}
             onPreview={onPreview}
@@ -251,6 +294,7 @@ function FillModes({
             objectAspect={aspect}
             objectLabel={objectLabel}
             origin={originEntry}
+            suggestedName={suggestedName}
             // En lagring som svarer etter at fyllet er endret eller valgt på
             // nytt – også til noe med lik verdi – gjør ikke den lagrede
             // gradienten til opphavet for det som gjelder da.
@@ -263,6 +307,16 @@ function FillModes({
           />
         )}
         {managing && <GradientLibraryDialog open onOpenChange={setManaging} />}
+        {importing && (
+          <MeshImportDialog
+            open
+            onOpenChange={setImporting}
+            onImport={(fill, name) => {
+              setImporting(false)
+              startWith(fill, name)
+            }}
+          />
+        )}
       </div>
     </div>
   )

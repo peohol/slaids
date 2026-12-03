@@ -10,7 +10,7 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { test as base, expect, type Locator, type Page } from '@playwright/test'
+import { test as base, expect, type FileChooser, type Locator, type Page } from '@playwright/test'
 
 const LOCAL_FACE = '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'
 
@@ -69,4 +69,4 @@ export const test = base.extend<{ localFonts: void }>({
 })
 
 export { expect }
-export type { Locator, Page }
+export type { FileChooser, Locator, Page }

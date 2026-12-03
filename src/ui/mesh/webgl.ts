@@ -112,6 +112,11 @@ export class WebGLMeshRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
 
+  /** Tegnebufferen nettleseren faktisk ga lerretet; den kan være mindre enn lerretets størrelse. */
+  get drawingBufferSize(): { width: number; height: number } {
+    return { width: this.gl.drawingBufferWidth, height: this.gl.drawingBufferHeight }
+  }
+
   /** Største bildestørrelse GPU-en kan tegne i én omgang. */
   get maxSize(): number {
     const dims = this.gl.getParameter(this.gl.MAX_VIEWPORT_DIMS) as Int32Array

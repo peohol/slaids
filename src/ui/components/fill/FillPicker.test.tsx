@@ -1,12 +1,24 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Fill } from '../../../domain/fill'
-import type { Gradient } from '../../../domain/gradient'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Fill, GradientFill } from '../../../domain/fill'
 import { BUILT_IN_GRADIENTS, type SavedGradient } from '../../../domain/gradientLibrary'
 import type * as Library from '../../../state/gradientLibrary'
 import { saveNewGradient, updateSavedGradient, useGradientLibrary } from '../../../state/gradientLibrary'
+import { downloadBlob } from '../../../state/libraryActions'
+import type * as LibraryActions from '../../../state/libraryActions'
+import { enableMeshFillsTrial } from '../../../domain/fill'
+import { GRADIENT_NAME_MAX } from '../../../domain/gradientLibrary'
+import { createMesh } from '../../../domain/mesh/model'
+import { meshFillJson, normalizeMeshFill } from '../../../domain/meshFill'
+import { MESH_RASTER_SIDE, configureMeshRaster, softwareRasterBackend } from '../../../domain/meshRaster'
 import { FillPicker } from './FillPicker'
+
+// Nedlastinger fanges, så navnet kan kontrolleres.
+vi.mock('../../../state/libraryActions', async (original) => ({
+  ...(await original<typeof LibraryActions>()),
+  downloadBlob: vi.fn(),
+}))
 
 // Lageret holdes: hver lagring svarer først når testen sier det.
 vi.mock('../../../state/gradientLibrary', async (original) => ({
@@ -17,7 +29,7 @@ vi.mock('../../../state/gradientLibrary', async (original) => ({
 }))
 
 const hav = BUILT_IN_GRADIENTS[0].gradient
-function entry(id: string, name: string, gradient: Gradient): SavedGradient {
+function entry(id: string, name: string, gradient: GradientFill): SavedGradient {
   return { id, name, gradient, createdAt: '2026-12-02T00:00:00Z', updatedAt: '2026-12-02T00:00:00Z' }
 }
 
@@ -211,5 +223,98 @@ describe('nytt navn i biblioteket', () => {
     expect(vi.mocked(updateSavedGradient).mock.calls.map(([, change]) => change.name)).toEqual(['Fjorden', 'Mitt hav'])
     await act(async () => answer())
     expect(field().value).toBe('Mitt hav')
+  })
+})
+
+describe('en importert mesh-gradient', () => {
+  const imported = (() => {
+    const result = normalizeMeshFill({
+      type: 'mesh',
+      mesh: createMesh(3, 3, (row, col) => ({ l: 0.35 + 0.15 * row, c: 0.1, h: 30 + 50 * col })),
+      animation: null,
+      aspectRatio: null,
+    })
+    if (!result.ok) throw new Error(result.message)
+    return result.value
+  })()
+
+  function importDefinition(name: string): void {
+    click(byTestId('fill-mode-gradient'))
+    click(byTestId('fill-mesh-import'))
+    const text = byTestId('mesh-import-text') as HTMLTextAreaElement
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(text, meshFillJson(imported, name))
+      text.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    click(byTestId('mesh-import-submit'))
+  }
+
+  const suggestion = () => {
+    click(byTestId('gradient-save-new'))
+    const value = (byTestId('gradient-save-name') as HTMLInputElement).value
+    click(Array.from(document.querySelectorAll<HTMLElement>('[data-testid="gradient-save-form"] button')).find((b) => b.textContent === 'Avbryt')!)
+    return value
+  }
+
+  // Prøvene tegnes, men små: testene gjelder navnene, ikke bildene.
+  beforeEach(() => configureMeshRaster({ backend: softwareRasterBackend(16) }))
+  afterEach(() => {
+    enableMeshFillsTrial(false)
+    configureMeshRaster({ backend: softwareRasterBackend(MESH_RASTER_SIDE) })
+    vi.mocked(downloadBlob).mockReset()
+  })
+
+  it('foreslår definisjonens navn, kortet ned til bibliotekets grense, og eksporterer under det', () => {
+    enableMeshFillsTrial()
+    render()
+    const long = `Nordlys ${'over fjellet '.repeat(12)}`.trim()
+    importDefinition(long)
+    expect(byTestId('gradient-dialog')).not.toBeNull()
+    const name = suggestion()
+    expect(name.length).toBeLessThanOrEqual(GRADIENT_NAME_MAX)
+    expect(long.startsWith(name)).toBe(true)
+
+    click(byTestId('mesh-export-file'))
+    expect(vi.mocked(downloadBlob).mock.calls[0][1]).toMatch(/^nordlys-over-fjellet/)
+  })
+
+  it('et valg fra biblioteket avslutter navnet, også når gradienten der er nøyaktig lik', () => {
+    enableMeshFillsTrial()
+    render([mine, entry('lik', 'Lik', imported)])
+    importDefinition('Nordlys')
+    expect(suggestion()).toBe('Nordlys')
+    click(byTestId('gradient-dialog-done'))
+    const before = current()
+
+    click(document.querySelector('[data-gradient-id="lik"]'))
+    // Samme definisjon: ingen endring i dokumentet, og dermed intet angresteg.
+    expect(current()).toBe(before)
+    click(byTestId('fill-gradient-edit'))
+    expect(suggestion()).toBe('')
+  })
+
+  it('navnet følger ikke med til et annet fyll, men kommer tilbake med angre', () => {
+    enableMeshFillsTrial()
+    render()
+    importDefinition('Nordlys')
+    expect(suggestion()).toBe('Nordlys')
+    const importedFill = current()
+    click(byTestId('gradient-dialog-done'))
+
+    click(document.querySelector(`[data-gradient-id="${mine.id}"]`))
+    click(byTestId('fill-gradient-edit'))
+    expect(suggestion()).toBe('')
+    click(byTestId('gradient-dialog-done'))
+
+    // Et annet fyll fra utsiden – kontekstmenyen – heller ikke.
+    setFromOutside(sameValue(importedFill))
+    click(byTestId('fill-gradient-edit'))
+    expect(suggestion()).toBe('')
+    click(byTestId('gradient-dialog-done'))
+
+    // Angre legger tilbake nettopp det importerte fyllet: navnet gjelder igjen.
+    setFromOutside(importedFill)
+    click(byTestId('fill-gradient-edit'))
+    expect(suggestion()).toBe('Nordlys')
   })
 })

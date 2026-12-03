@@ -95,6 +95,11 @@ export function isMeshFill(fill: Fill | null): fill is MeshFill {
   return typeof fill === 'object' && fill !== null && fill.type === 'mesh'
 }
 
+/** Om fyllet er en animert mesh-gradient (§ 14.2): prøver og miniatyrer viser stillbildet, og merker det. */
+export function isAnimatedFill(fill: Fill | null): boolean {
+  return isMeshFill(fill) && fill.animation !== null
+}
+
 /**
  * Om en ukjent verdi er en gyldig, normalisert gradient av noen type. En
  * mesh-gradient bare når de er slått på (`meshFillsEnabled`). Kaster aldri.

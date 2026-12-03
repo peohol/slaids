@@ -1,0 +1,98 @@
+/*
+ * Rutenettet, punktene og håndtakene oppå en mesh-gradient (`MeshOverlay`),
+ * delt av Slaids og prototypen. Lyse streker med mørk skygge, så de synes på
+ * alle farger. Fargen på det valgte følger vertens aksent
+ * (`--mesh-overlay-accent`).
+ */
+
+.mesh-overlay {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mesh-overlay--can-grab {
+  cursor: grab;
+}
+
+.mesh-overlay--can-grab:active {
+  cursor: grabbing;
+}
+
+.mesh-overlay__line-shadow {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 3;
+}
+
+.mesh-overlay__line-ink {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.25;
+}
+
+.mesh-overlay__live-node {
+  fill: #fff;
+  stroke: rgba(0, 0, 0, 0.5);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.mesh-overlay__node-ring {
+  fill: #fff;
+  stroke: rgba(0, 0, 0, 0.45);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.mesh-overlay__node--base .mesh-overlay__node-ring {
+  fill: rgba(255, 255, 255, 0.25);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.mesh-overlay__node--selected .mesh-overlay__node-ring {
+  fill: var(--mesh-overlay-accent, #3b7ff0);
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.mesh-overlay__node-fill {
+  pointer-events: none;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1;
+}
+
+.mesh-overlay__handle-line {
+  pointer-events: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
+}
+
+.mesh-overlay__handle-lead {
+  pointer-events: none;
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-opacity: 0.6;
+  stroke-dasharray: 1 3;
+}
+
+.mesh-overlay__handle--manual .mesh-overlay__handle-line {
+  stroke-dasharray: none;
+}
+
+.mesh-overlay__handle-knob {
+  fill: #fff;
+  stroke: var(--mesh-overlay-accent, #3b7ff0);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.mesh-overlay__handle--manual .mesh-overlay__handle-knob {
+  fill: var(--mesh-overlay-accent, #3b7ff0);
+  stroke: #fff;
+}

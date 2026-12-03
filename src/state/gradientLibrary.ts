@@ -18,7 +18,7 @@
 
 import { create } from 'zustand'
 import { normalizeGradientName, type GradientChange, type SavedGradient } from '../domain/gradientLibrary'
-import type { Gradient } from '../domain/gradient'
+import type { GradientFill } from '../domain/fill'
 import { newSavedGradientId } from '../domain/ids'
 import { gradientLibrary } from '../persistence/activeRepository'
 import { RepositoryError, RepositoryNotFoundError, type GradientLibraryRepository } from '../persistence/repository'
@@ -158,7 +158,7 @@ function requiredName(name: string): string {
 /** Lagre en gradient som ny i biblioteket, med et navn. */
 export async function saveNewGradient(
   name: string,
-  gradient: Gradient,
+  gradient: GradientFill,
   repository: GradientLibraryRepository = gradientLibrary,
 ): Promise<SavedGradient> {
   const from = session

@@ -145,6 +145,21 @@ export function normalizeLibraryFill(value: unknown): { ok: true; value: Gradien
     : { ok: true, value: result.value }
 }
 
+/**
+ * Et navn som foreslås for biblioteket – fra en importert definisjon, som kan
+ * ha et lengre navn enn biblioteket tillater: ryddet og kortet ned til
+ * grensen (målt som `normalizeGradientName` måler, uten å dele et tegn), eller
+ * tomt.
+ */
+export function suggestedGradientName(name: string): string {
+  let out = ''
+  for (const character of name.replace(/\s+/g, ' ').trim()) {
+    if (out.length + character.length > GRADIENT_NAME_MAX) break
+    out += character
+  }
+  return out.trim()
+}
+
 /** Et navn slik det lagres, eller `null` når det er tomt eller for langt. */
 export function normalizeGradientName(name: unknown): string | null {
   if (typeof name !== 'string') return null

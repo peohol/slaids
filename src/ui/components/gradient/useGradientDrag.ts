@@ -25,8 +25,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { sameFill } from '../../../domain/fill'
-import type { Gradient } from '../../../domain/gradient'
+import { sameFill, type GradientFill } from '../../../domain/fill'
 import { claimEscape } from './claimEscape'
 
 /** Hvor pekeren er, og hvor langt den er flyttet siden draget begynte, i skjermpiksler. */
@@ -38,7 +37,7 @@ export interface DragPointer {
   shift: boolean
 }
 
-export type DragCompute = (base: Gradient, pointer: DragPointer) => Gradient
+export type DragCompute<T extends GradientFill> = (base: T, pointer: DragPointer) => T
 
 export interface DragOptions {
   /** Regn ut gradienten for selve trykket også, ikke bare for bevegelsene etter. */
@@ -47,39 +46,63 @@ export interface DragOptions {
   onTap?: (point: { x: number; y: number }) => void
 }
 
-export type BeginDrag = (event: ReactPointerEvent<Element>, compute: DragCompute, options?: DragOptions) => void
+export type BeginDrag<T extends GradientFill> = (
+  event: ReactPointerEvent<Element>,
+  compute: DragCompute<T>,
+  options?: DragOptions,
+) => void
 
-export interface GradientDrag {
+export interface GradientDrag<T extends GradientFill> {
   /** Gradienten slik den skal vises nå: utkastet under et drag, ellers verdien. */
-  shown: Gradient
+  shown: T
   dragging: boolean
   /** Start et drag fra et trykk. */
-  begin: BeginDrag
+  begin: BeginDrag<T>
   /** Én ferdig endring som ikke er et drag; ingenting skjer om den ikke endrer noe. */
-  commit: (gradient: Gradient) => void
+  commit: (gradient: T) => void
+  /**
+   * En glidende endring som ikke er et pekerdrag – en glidebryter som dras
+   * eller holdes med en piltast – bundet til selve bevegelsen:
+   *
+   * - `startAdjust` når bevegelsen begynner (pekeren ned, en tast ned);
+   * - `adjust` for hvert trinn: vises som utkast, som et drag;
+   * - `release` når den slutter (pekeren opp, tasten opp, fokus borte): én endring;
+   * - `cancelAdjust` når nettleseren avbryter den (rulling, tapt grep): ingenting lagres.
+   *
+   * Escape, angre og gjør om eller en endring utenfra legger utkastet
+   * tilbake, og resten av den samme bevegelsen gjør ingenting før den er
+   * avsluttet; den neste virker som vanlig.
+   */
+  startAdjust: () => void
+  adjust: (gradient: T) => void
+  release: () => void
+  cancelAdjust: () => void
 }
 
 /** Så langt pekeren kan flytte seg (i piksler) og likevel være et trykk. */
 const TAP_SLOP = 4
 
-interface Active {
-  base: Gradient
+interface Active<T extends GradientFill> {
+  base: T
   startX: number
   startY: number
-  compute: DragCompute
-  latest: Gradient
+  /** `null` for en glidende endring (`adjust`), som ikke regnes fra en peker. */
+  compute: DragCompute<T> | null
+  latest: T
   onTap?: (point: { x: number; y: number }) => void
   detach: () => void
 }
 
-export function useGradientDrag(
-  value: Gradient,
-  onChange: (gradient: Gradient) => void,
-  onPreview?: (gradient: Gradient | null) => void,
+export function useGradientDrag<T extends GradientFill>(
+  value: T,
+  onChange: (gradient: T) => void,
+  onPreview?: (gradient: T | null) => void,
   interruptions = 0,
-): GradientDrag {
-  const [draft, setDraft] = useState<Gradient | null>(null)
-  const active = useRef<Active | null>(null)
+): GradientDrag<T> {
+  const [draft, setDraft] = useState<T | null>(null)
+  const active = useRef<Active<T> | null>(null)
+  // En glidende endring er avbrutt, og resten av bevegelsen skal ikke telle.
+  const adjustCancelled = useRef(false)
   // Lest av lytterne, som lever lenger enn renderen som laget dem.
   const latest = useRef({ onChange, onPreview })
   useEffect(() => {
@@ -92,9 +115,9 @@ export function useGradientDrag(
    * Den siste endringen som er sendt til eieren og ennå ikke har kommet
    * tilbake som `value`. Et drag som begynner i mellomtiden, regner fra den.
    */
-  const sent = useRef<Gradient | null>(null)
+  const sent = useRef<T | null>(null)
 
-  const commit = useCallback((next: Gradient) => {
+  const commit = useCallback((next: T) => {
     const current = sent.current ?? latestValue.current
     if (sameFill(next, current)) return
     sent.current = next
@@ -109,6 +132,7 @@ export function useGradientDrag(
       state.detach()
       setDraft(null)
       latest.current.onPreview?.(null)
+      if (!save && state.compute === null) adjustCancelled.current = true
       if (!save) return
       if (!sameFill(state.latest, state.base)) commit(state.latest)
       else if (tap && Math.hypot(tap.x - state.startX, tap.y - state.startY) <= TAP_SLOP) state.onTap?.(tap)
@@ -131,7 +155,7 @@ export function useGradientDrag(
   // Et drag som pågår når editoren forsvinner, slippes uten å lagre.
   useEffect(() => () => finish(false), [finish])
 
-  const begin = useCallback<BeginDrag>(
+  const begin = useCallback<BeginDrag<T>>(
     (event, compute, options = {}) => {
       if (active.current || (event.pointerType === 'mouse' && event.button !== 0)) return
       // Et tall som er skrevet og ikke lagret, lagres nå – på det det ble
@@ -146,7 +170,7 @@ export function useGradientDrag(
       const base = sent.current ?? latestValue.current
       const step = (clientX: number, clientY: number, shift: boolean) => {
         const state = active.current
-        if (!state) return
+        if (!state?.compute) return
         const next = state.compute(state.base, {
           x: clientX,
           y: clientY,
@@ -198,7 +222,59 @@ export function useGradientDrag(
     [finish],
   )
 
-  return { shown: draft ?? value, dragging: draft !== null, begin, commit }
+  const startAdjust = useCallback(() => {
+    // En ny bevegelse: en glidende endring som ikke er avsluttet, blir én endring først.
+    if (active.current && !active.current.compute) finish(true)
+    adjustCancelled.current = false
+  }, [finish])
+
+  const adjust = useCallback(
+    (next: T) => {
+      // Et pekerdrag som pågår, eier utkastet; en avbrutt bevegelse er over til den slutter.
+      if (active.current?.compute || adjustCancelled.current) return
+      if (!active.current) {
+        const base = sent.current ?? latestValue.current
+        active.current = {
+          base,
+          startX: 0,
+          startY: 0,
+          compute: null,
+          latest: base,
+          detach: claimEscape(() => {
+            finish(false)
+            return true
+          }),
+        }
+      }
+      const state = active.current
+      if (sameFill(next, state.latest)) return
+      active.current = { ...state, latest: next }
+      setDraft(next)
+      latest.current.onPreview?.(next)
+    },
+    [finish],
+  )
+
+  const release = useCallback(() => {
+    if (adjustCancelled.current) adjustCancelled.current = false
+    else if (active.current && !active.current.compute) finish(true)
+  }, [finish])
+
+  const cancelAdjust = useCallback(() => {
+    if (active.current && !active.current.compute) finish(false)
+    adjustCancelled.current = false
+  }, [finish])
+
+  return {
+    shown: draft ?? value,
+    dragging: draft !== null,
+    begin,
+    commit,
+    startAdjust,
+    adjust,
+    release,
+    cancelAdjust,
+  }
 }
 
 /**
