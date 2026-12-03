@@ -45,14 +45,17 @@ async function openLab(page: Page, c: LabCase): Promise<void> {
     bare: '1',
   })
   if (c.wide) query.set('wide', '1')
-  await page.goto(`/?${query}`)
+  // Fontene hentes etter at sliden er tegnet; `fonts.ready` alene kan svare før
+  // hentingen har begynt.
+  await page.goto(`/?${query}`, { waitUntil: 'networkidle' })
   await page.waitForFunction(() => '__lab' in window)
   await page.evaluate(() => document.fonts.ready)
-  // All tekst i kortene skjules, så bare flatene sammenlignes. Tittelens plass
-  // måles fortsatt (`visibility` endrer ikke oppsettet). Glyfene selv kan bli
-  // kantutjevnet litt ulikt når fanen er satt sammen som et eget lag, og det
-  // sier ingenting om fanens form.
-  await page.addStyleTag({ content: '.card-body .subfields, .card-header .rich-doc--title { visibility: hidden }' })
+  // All tekst skjules, så bare flatene sammenlignes: på GitHub-runneren kunne
+  // tekst avvike mellom to innlastinger, og det sier ingenting om fanens form.
+  // Tittelens plass måles fortsatt (`visibility` endrer ikke oppsettet).
+  await page.addStyleTag({
+    content: '.slide-title, .card-body .subfields, .card-header .rich-doc--title { visibility: hidden }',
+  })
 }
 
 interface CardGeometry {
