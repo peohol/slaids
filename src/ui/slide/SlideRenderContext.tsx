@@ -8,6 +8,7 @@ import { DEFAULT_BACKGROUND_COLOR, DEFAULT_PILL_COLOR } from '../../domain/const
 import { renderFontStack } from '../../domain/fonts'
 import type { DeckProgress, DeckSectionColors, SectionColors } from '../../domain/pages'
 import type { CitationLabelContext } from '../../domain/references'
+import type { CardSurfaceEffects } from '../../domain/surfaceEffect'
 import type { PresentationTheme } from '../../domain/types'
 import { defaultTheme } from '../../domain/presentation'
 
@@ -41,6 +42,15 @@ export interface SlideRenderValue extends CitationLabelContext {
    * måling og forhåndsvisninger som ikke er en side i et dekk.
    */
   logo: DeckLogoLayout | null
+  /**
+   * Gjennomsiktighet og uskarphet på kortflatene (§ 14.3). Utelatt betyr
+   * heldekkende og skarpt, som før.
+   *
+   * Etappe 1 (teknisk utprøving): bare prøvesiden setter dette. I etappe 2
+   * kommer verdiene fra temaet og hvert korts overstyringer, og tegningen
+   * leser dem på samme sted (`ZoneContentFrame`).
+   */
+  surfaceEffects?: CardSurfaceEffects
   /** Rendering is static (presentation mode, thumbnails, measurement). */
   isStatic: boolean
   /**
