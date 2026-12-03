@@ -152,6 +152,7 @@ describe('å lese temaet', () => {
       fontScale: DEFAULT_FONT_SCALE,
       boxShadows: true,
       titledCardStyle: 'joined',
+      cardEffects: { card: { opacity: 1, blur: 0 }, cardTitle: { opacity: 1, blur: 0 } },
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
@@ -230,7 +231,10 @@ describe('set_theme', () => {
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
+      cardEffects: { card: { opacity: 0.6, blur: 12 }, cardTitle: { blur: 8 } },
     })
+    // Det som ble utelatt (korttittelens dekkevne), beholder verdien det hadde.
+    const cardEffects = { card: { opacity: 0.6, blur: 12 }, cardTitle: { opacity: 1, blur: 8 } }
     expect(result.theme).toMatchObject({
       headingFont: { fontId: 'space-grotesk' },
       bodyFont: { fontId: 'source-sans' },
@@ -238,6 +242,7 @@ describe('set_theme', () => {
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
+      cardEffects,
     })
 
     const document = await stored(context, deck.presentationId)
@@ -248,6 +253,7 @@ describe('set_theme', () => {
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
+      cardEffects,
     })
     // And the answer is a reading an agent can write against straight away.
     expect(result.revision).toBe(

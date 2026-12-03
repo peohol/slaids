@@ -134,12 +134,15 @@ export async function compactImages(page: Page, options: CompactImagesOptions = 
  * Bakgrunnsbilder i CSS – stillbildene av mesh-gradientene (§ 14.2) – er med:
  * de dekodes på samme måte og regnes med i bildearealet, hver ulik adresse
  * én gang, også når samme bilde står både som `<img>` og som bakgrunn.
+ *
+ * Svarer med det samlede bildearealet, så det som lages etterpå
+ * (`flattenBackdropFilters`), kan regnes inn i den samme grensen.
  */
 export async function requireImages(
   page: Page,
   maxPixels = Number.POSITIVE_INFINITY,
   served: ServedImages = {},
-): Promise<void> {
+): Promise<number> {
   const report = await page.evaluate(async (served: ServedImages) => {
     const broken: string[] = []
     const pixels = new Map<string, number>()
@@ -190,4 +193,5 @@ export async function requireImages(
       `Bildene i presentasjonen har ${Math.round(report.pixels / 1_000_000)} millioner bildepunkter. Serveren lager PDF med høyst ${Math.round(maxPixels / 1_000_000)} millioner om gangen.`,
     )
   }
+  return report.pixels
 }

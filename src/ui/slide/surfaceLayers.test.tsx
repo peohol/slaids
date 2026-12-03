@@ -1,7 +1,8 @@
 /**
- * Gjennomsiktige og uskarpe kortflater (§ 14.3, etappe 1) i den ekte
- * slidetegneren: hvilke lag hver flate får, og at en heldekkende flate tegnes
- * nøyaktig som før.
+ * Gjennomsiktige og uskarpe kortflater (§ 14.3) i den ekte slidetegneren:
+ * hvilke lag hver flate får, at en heldekkende flate tegnes nøyaktig som før,
+ * at et innholds egne valg går foran temaets, og hvilken tekstfarge en
+ * gjennomsiktig flate får.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -9,27 +10,44 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { CARD_RADIUS, TITLED_CARD_STYLES, type TitledCardStyle } from '../../domain/constants'
 import { createTitledCard, createTitledImageCard, createUntitledCard } from '../../domain/content'
 import { createPresentation } from '../../domain/presentation'
-import { NEUTRAL_CARD_SURFACE_EFFECTS, type CardSurfaceEffects } from '../../domain/surfaceEffect'
+import { NEUTRAL_CARD_SURFACE_EFFECTS, withSurfaceOverrides, type CardSurfaceEffects } from '../../domain/surfaceEffect'
+import type { Fill } from '../../domain/fill'
 import type { ZoneContent } from '../../domain/types'
 import { PageColorsProvider, SlideRenderProvider } from './SlideRenderContext'
 import { ZoneContentView } from './ZoneContentView'
 
-function render(content: ZoneContent, surfaceEffects?: CardSurfaceEffects, style: TitledCardStyle = 'joined'): HTMLElement {
+/** En mørk bakgrunn med variasjon, så uskarpheten har noe å vise. */
+const DARK_GRADIENT: Fill = {
+  type: 'linear',
+  angle: 90,
+  stops: [
+    { color: '#101828', start: 0, end: 0 },
+    { color: '#24304a', start: 100, end: 100 },
+  ],
+  midpoints: [50],
+  aspectRatio: null,
+}
+
+function render(
+  content: ZoneContent,
+  cardEffects?: CardSurfaceEffects,
+  style: TitledCardStyle = 'joined',
+  background: Fill = DARK_GRADIENT,
+): HTMLElement {
   const presentation = createPresentation({ title: 'Dekk' })
   const host = document.createElement('div')
   host.innerHTML = renderToStaticMarkup(
     <SlideRenderProvider
       value={{
-        theme: { ...presentation.theme, titledCardStyle: style },
+        theme: { ...presentation.theme, titledCardStyle: style, cardEffects: cardEffects ?? presentation.theme.cardEffects },
         numbering: new Map(),
         sectionColors: new Map(),
         progress: new Map(),
         logo: null,
         isStatic: true,
-        surfaceEffects,
       }}
     >
-      <PageColorsProvider colors={{ accent: '#3d5a80', background: '#101828' }}>
+      <PageColorsProvider colors={{ accent: '#3d5a80', background }}>
         <ZoneContentView content={content} />
       </PageColorsProvider>
     </SlideRenderProvider>,
@@ -130,5 +148,29 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
     const image = (effects?: CardSurfaceEffects) =>
       render(createTitledImageCard(null, 'Bilde'), effects, 'tab').querySelector('.card-header')!.outerHTML
     expect(image({ card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 1, blur: 0 } })).toBe(image())
+  })
+
+  it('lar et innholds egne valg gå foran temaets, egenskap for egenskap', () => {
+    const own = withSurfaceOverrides(createUntitledCard('#123456'), { card: { blur: 0 } })
+    const card = render(own, EFFECTS).querySelector('.zone-content--card')
+    // Dekkevnen arves (0,5), uskarpheten er kortets egen (0).
+    expect(layersOf(card)).toEqual(['surface-layer surface-layer--fill'])
+    const titled = createTitledCard('Tittel')
+    const opaque = withSurfaceOverrides(titled, { card: { opacity: 1 }, cardTitle: { opacity: 1 } })
+    expect(render(opaque, EFFECTS).innerHTML).toBe(render(titled).innerHTML)
+  })
+
+  it('bruker ikke filter over en ensfarget bakgrunn, men beholder dekkevnen', () => {
+    const card = render(createUntitledCard('#123456'), EFFECTS, 'joined', '#101828').querySelector('.zone-content--card')
+    expect(layersOf(card)).toEqual(['surface-layer surface-layer--fill'])
+  })
+
+  it('velger teksten mot det som synes gjennom en gjennomsiktig flate', () => {
+    const textOf = (effects: CardSurfaceEffects) =>
+      render(createTitledCard('Tittel'), effects).querySelector<HTMLElement>('.card-body')!.style.color
+    // Hvitt innhold er hvitt: svart tekst, som før.
+    expect(textOf(NEUTRAL_CARD_SURFACE_EFFECTS)).toBe('rgb(0, 0, 0)')
+    // Usynlig hvitt over en mørk bakgrunn: teksten leses mot bakgrunnen.
+    expect(textOf({ ...NEUTRAL_CARD_SURFACE_EFFECTS, card: { opacity: 0, blur: 12 } })).toBe('rgb(255, 255, 255)')
   })
 })

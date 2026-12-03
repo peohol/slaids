@@ -96,6 +96,13 @@ import {
 import type { LogoReservation } from '../../domain/geometry'
 import { deckLogoLayout, type LogoDeck, type ThemeLogoPatch } from '../../domain/logo'
 import { ok, type Result } from '../../domain/result'
+import {
+  SURFACE_BLUR_RANGE,
+  SURFACE_KINDS,
+  SURFACE_OPACITY_RANGE,
+  type CardSurfaceEffects,
+  type SurfaceEffectOverrides,
+} from '../../domain/surfaceEffect'
 import type { Presentation, PresentationTheme } from '../../domain/types'
 import { assetIdSchema, defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
 import { mutatePresentation, structuralOptions } from '../presentation'
@@ -141,6 +148,12 @@ export interface ThemeView {
   boxShadows: boolean
   /** Hvordan et kort med tittel tegner tittelen. */
   titledCardStyle: TitledCardStyle
+  /**
+   * Gjennomsiktighet (opacity 0–1) og bakgrunnsuskarphet (blur i px) på
+   * kortene (`card`) og korttitlene (`cardTitle`), for alle flater som ikke
+   * har valgt noe selv (§ 14.3).
+   */
+  cardEffects: CardSurfaceEffects
   /**
    * Logoen i temaet, eller `null` uten logo. Den settes med `set_theme_logo`,
    * eller i editorens temaeditor; her leses den, så det er tydelig hvorfor
@@ -218,6 +231,10 @@ export function themeView(deck: LogoDeck): ThemeView {
     fontScale: theme.fontScale,
     boxShadows: theme.boxShadows,
     titledCardStyle: theme.titledCardStyle,
+    cardEffects: {
+      card: { ...theme.cardEffects.card },
+      cardTitle: { ...theme.cardEffects.cardTitle },
+    },
     logo: logoView(deck),
   }
 }
@@ -243,10 +260,33 @@ const fontIdSchema = z.enum(GUARANTEED_FONT_IDS)
 /** «quicksand, atkinson, …» — the choices, in the description as well as the enum. */
 const fontChoices = GUARANTEED_FONT_IDS.join(', ')
 
+/**
+ * Gjennomsiktighet og bakgrunnsuskarphet for én flate (§ 14.3), med domenets
+ * egne grenser. Begge kan utelates; de beholder da verdien de har.
+ */
+export const themeSurfaceEffectSchema = z.strictObject({
+  opacity: z
+    .number()
+    .min(SURFACE_OPACITY_RANGE.min)
+    .max(SURFACE_OPACITY_RANGE.max)
+    .optional()
+    .describe('Fyllets dekkevne, 0 (usynlig) til 1 (heldekkende).'),
+  blur: z
+    .number()
+    .min(SURFACE_BLUR_RANGE.min)
+    .max(SURFACE_BLUR_RANGE.max)
+    .optional()
+    .describe(`Bakgrunnsuskarphet i logiske piksler (sliden er 1600 × 900), ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max}.`),
+})
+
+/** Det samme om effektene der det står: i set_theme og set_zone_card. */
+export const SURFACE_EFFECTS_HINT =
+  'Gjennomsiktighet (opacity) og bakgrunnsuskarphet (blur) på kortflatene: slidens bakgrunn synes gjennom og kan gjøres uskarp. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ikke uskarpheten. Tekstfargen velges mot det som synes gjennom; er kontrasten for lav, får editoren et kontrastmerke.'
+
 export const setThemeOperation = defineOperation({
   name: 'set_theme',
   summary:
-    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger og utseendet på kort med tittel. Temaet er globalt – enkeltslides kan ikke avvike. Farger er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
+    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel og kortenes gjennomsiktighet og bakgrunnsuskarphet. Temaet er globalt – enkeltslides kan ikke avvike. Farger er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -286,6 +326,15 @@ export const setThemeOperation = defineOperation({
       .describe(
         'Hvordan kort med tittel tegnes: joined = tittel og innhold i ett kort med tittelfeltet over hele bredden; tab = innholdet er et eget kort og tittelen en farget fane bak det, like bred som tittelteksten og høyst kortbredden minus én hjørneradius; floating = tittelen er et eget kort, like bredt som teksten og høyst like bredt som innholdet, ett gap over innholdskortet. tab gir tittelen litt mindre bredde, floating gir innholdet ett gap mindre høyde, så en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
       ),
+    cardEffects: z
+      .strictObject({
+        card: themeSurfaceEffectSchema.optional().describe('Kort uten tittel og innholdet (den hvite flaten) i kort med tittel.'),
+        cardTitle: themeSurfaceEffectSchema.optional().describe('Tittelplaten i kort med tittel og i kort med tittel og bilde.'),
+      })
+      .optional()
+      .describe(
+        `${SURFACE_EFFECTS_HINT} Gjelder alle kort som ikke har valgt noe selv (se surfaceEffects i set_zone_card). Utelatte flater og egenskaper beholder verdien de har.`,
+      ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; theme: ThemeView }>> {
     return mutatePresentation(context, input, (presentation) => {
@@ -293,7 +342,7 @@ export const setThemeOperation = defineOperation({
       // in the only sense that matters here: a bigger type size that hides text
       // is refused *together with* the font that came with it, so a deck never
       // ends up half-way into a theme nobody asked for.
-      const themed = setTheme(presentation, patchFrom(input), structuralOptions(context))
+      const themed = setTheme(presentation, patchFrom(input, presentation.theme), structuralOptions(context))
       if (!themed.ok) return themed
       return ok({
         presentation: themed.value,
@@ -304,15 +353,20 @@ export const setThemeOperation = defineOperation({
 })
 
 /** The domain's own field names, for the fields the caller actually sent. */
-function patchFrom(input: {
-  headingFont?: FontId
-  bodyFont?: FontId
-  spacing?: number
-  fontScale?: number
-  boxShadows?: boolean
-  titledCardStyle?: TitledCardStyle
-}): Partial<PresentationTheme> {
+function patchFrom(
+  input: {
+    headingFont?: FontId
+    bodyFont?: FontId
+    spacing?: number
+    fontScale?: number
+    boxShadows?: boolean
+    titledCardStyle?: TitledCardStyle
+    cardEffects?: SurfaceEffectOverrides
+  },
+  current: PresentationTheme,
+): Partial<PresentationTheme> {
   return {
+    ...(input.cardEffects === undefined ? {} : { cardEffects: mergedCardEffects(current.cardEffects, input.cardEffects) }),
     ...(input.headingFont === undefined
       ? {}
       : { headingFontFamily: fontStackFor(input.headingFont) }),
@@ -322,6 +376,13 @@ function patchFrom(input: {
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
   }
+}
+
+/** Temaets effekter med det som ble sendt lagt over; det som ble utelatt, beholdes. */
+function mergedCardEffects(current: CardSurfaceEffects, sent: SurfaceEffectOverrides): CardSurfaceEffects {
+  const merged = { ...current }
+  for (const surface of SURFACE_KINDS) merged[surface] = { ...current[surface], ...sent[surface] }
+  return merged
 }
 
 /* ------------------------------------------------------------------ *

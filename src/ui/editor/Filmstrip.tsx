@@ -175,9 +175,12 @@ function Thumb({ width, children }: { width: number; children: React.ReactNode }
   // what the page holds that could take focus — a link in its text — is not a
   // tab stop inside the button either, where Enter would follow the link
   // instead of opening the slide.
+  // Kortenes bakgrunnsuskarphet tegnes ikke i miniatyrene (§ 14.3): den koster
+  // mest der mange sider står samtidig, og synes knapt i denne størrelsen.
   return (
     <div
       inert
+      data-surface-blur="off"
       style={{
         width: SLIDE_WIDTH,
         height: SLIDE_HEIGHT,

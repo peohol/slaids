@@ -62,7 +62,19 @@ appen  ──POST /api/agent/v1/export/pdf { presentationId }──▶  serverfu
 - **Uskarp bakgrunn.** Chromium kan ikke skrive `backdrop-filter` til PDF og
   dropper den. Bildetekster med frostet glass over et bilde ble da skarpe.
   `flattenBackdropFilters` tegner den uskarpe flaten inn som et lite bilde bak
-  elementet; teksten forblir tekst.
+  elementet; teksten forblir tekst. Det samme gjelder kort og korttitler med
+  bakgrunnsuskarphet (§ 14.3): hvert uskarpe filterlag blir et lite bilde av
+  bakgrunnen bak kortet, og fyllet og teksten over det er vektor og tekst.
+  Over en ensfarget bakgrunn tegnes uskarpheten ikke i det hele tatt, fordi
+  den ikke synes der. Bildene tas i flatens egen størrelse og som JPEG – et
+  uskarpt bilde har ingen detaljer å miste – og regnes inn i de samme
+  grensene som resten av eksporten: bildearealet deres legges til bildene
+  dokumentet allerede har, bytene til dokumentets størrelse, og antallet
+  uskarpe flater har en egen grense (`backdropSurfaces`, 400). Areal og
+  antall avgjøres før noe bilde tas. Går noe over, får ingen flate uskarphet,
+  men PDF-en lages likevel, med samme opasitet og tekst, og svaret har en
+  advarsel. Det er det samme resultatet som «Bilde-PDF» gir, og hele
+  dokumentet blir likt i stedet for halvveis uskarpt.
 - **Bilder i riktig størrelse.** Chromium legger JPEG uendret inn, men skriver
   PNG og WEBP om til tapsfri komprimering i full størrelse. Et WEBP-fotografi på
   1 MB ble 9 MB. `pdfImages.ts` tegner hvert rasterbilde i høyst to
@@ -243,6 +255,20 @@ skyggen under fargeemoji.
 | Bilder litt ulikt skalert | inne i bilder | PDF-leseren og nettleseren skalerer bilder med ulike filtre; JPEG i kvalitet 0,9 | Telles som `inPictures` |
 | Skyggen under fargeemoji mangler | titler og etiketter med `text-shadow` og emoji | Fargeemoji er bilder i fonten (Type 3 i PDF-en), og Chromium tegner ikke tekstskygge for dem; gjennom halvgjennomsiktige deler av emojien (røyk) blir fargen da litt lysere | Reelt, men lite: 1–3 piksler under emojien. Vanlig tekst har skyggen |
 | Nederste kant av frostet bildetekst | bildetekster over bilder | Den uskarpe flaten er tegnet inn som et bilde, og overgangen mot bildets nederste kant blir litt annerledes | Én–to piksler i nederste kant |
+
+**Gjennomsiktige og uskarpe kort i de to eksportene (§ 14.3).** Opasiteten
+bevares i begge. PDF fra serveren bevarer også uskarpheten, som et lite bilde
+per uskarpe flate (omtrent 70 ms per flate i utprøvingen,
+`docs/CARD_SURFACE_EFFECTS_TRIAL.md`). «Bilde-PDF» i nettleseren
+(html-to-image) mister uskarpheten og viser samme fyll og opasitet over en
+skarp bakgrunn. Det er et valgt og akseptert avvik. Tekstfargen på en
+gjennomsiktig flate er valgt mot både den skarpe og den uskarpe bakgrunnen
+(`surfaceContrast`), så teksten er like lesbar i begge eksportene.
+`src/render/pdfParity.test.ts` kontrollerer server-PDF-en med gjennomsiktige og
+uskarpe kort, både arvet fra temaet og valgt for enkeltkort, og
+`src/render/backdropBudget.test.ts` grensene for uskarpheten.
+`e2e/card-surface-editor.spec.ts` kontrollerer at «Bilde-PDF» beholder
+opasiteten og den lesbare teksten.
 
 Rettet underveis (var reelle avvik): hvit stripe nederst på hver side
 (sidestørrelse), frostet glass bak bildetekster (skarp i PDF), manglende emoji

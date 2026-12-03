@@ -15,7 +15,15 @@ import {
   setCardColor,
   setImageCaption,
   setSubfieldCount,
+  setSurfaceEffect,
 } from '../../domain/commands'
+import {
+  effectiveSurfaceEffect,
+  inheritedSurfaceProperties,
+  NEUTRAL_CARD_SURFACE_EFFECTS,
+  surfacesOfKind,
+} from '../../domain/surfaceEffect'
+import { SURFACE_LEGENDS, SurfaceEffectControls } from '../components/surface/SurfaceEffectControls'
 import { HUMAN_EDIT, setBodyWeightsByHand } from '../../domain/commands/manualLayout'
 import {
   bodyOf,
@@ -32,7 +40,7 @@ import { aspectRatioLabel } from '../../domain/imagePlan'
 import { themeMetrics } from '../../domain/metrics'
 import { sectionGoverning } from '../../domain/presentation'
 import { INHERITS_FROM_SECTION, inheritedPill, standardLabel } from './colorInheritance'
-import { useEditorStore } from '../../state/store'
+import { useEditorStore, useShownPresentation } from '../../state/store'
 import type { Axis, ContentSlide, ZoneContentKind } from '../../domain/types'
 import { FillPicker, measuredAspect } from '../components/fill/FillPicker'
 import { presentationFill } from '../components/fill/presentationFill'
@@ -116,6 +124,9 @@ export function Inspector({
 }) {
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId)
   const theme = useEditorStore((state) => state.presentation?.theme)
+  // Det som vises mens en glidebryter dras: utkastet, ikke dokumentet slik det er lagret.
+  const shown = useShownPresentation()
+  const themeEffects = shown?.theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS
   const geometryOptions = useSlideGeometryOptions()
   const assets = useEditorStore((state) => state.presentation?.assets)
   // The colours a swatch offers as "the default" are the governing section's:
@@ -129,6 +140,9 @@ export function Inspector({
   const node = selectedNodeId ? findNode(slide.root, selectedNodeId) : null
   const leaf = selectedNodeId ? findLeaf(slide.root, selectedNodeId) : null
   const content = leaf?.content ?? null
+  const shownSlide = shown?.slides.find((entry) => entry.id === slide.id)
+  const shownContent =
+    (shownSlide?.kind === 'content' && selectedNodeId ? findLeaf(shownSlide.root, selectedNodeId)?.content : null) ?? content
   const body = content ? bodyOf(content) : null
   const panel = content ? imagePanelOf(content) : null
   const file = panel?.assetId ? (assets?.find((asset) => asset.id === panel.assetId) ?? null) : null
@@ -291,6 +305,31 @@ export function Inspector({
                       }
                 }
               />
+            </div>
+          )}
+
+          {content && surfacesOfKind(content.kind).length > 0 && (
+            <div className="inspector__group" data-testid="inspector-surface-effects">
+              <h3 className="inspector__subheading">Gjennomsiktighet</h3>
+              {surfacesOfKind(content.kind).map((surface) => (
+                <SurfaceEffectControls
+                  key={surface}
+                  legend={SURFACE_LEGENDS[surface]}
+                  value={effectiveSurfaceEffect(themeEffects, shownContent ?? content, surface)}
+                  inherited={inheritedSurfaceProperties(shownContent ?? content, surface)}
+                  command={(current, property, value) =>
+                    setSurfaceEffect(current, {
+                      slideId: slide.id,
+                      nodeId: selectedNodeId,
+                      surface,
+                      patch: { [property]: value },
+                    })
+                  }
+                  target={`${slide.id}/${selectedNodeId}/${surface}`}
+                  historyLabel={`zone-${surface}-effect`}
+                  testId={`inspector-${surface}-effect`}
+                />
+              ))}
             </div>
           )}
 

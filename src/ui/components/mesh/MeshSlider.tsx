@@ -9,9 +9,7 @@
  */
 
 import { useId, type ReactNode } from 'react'
-
-/** Tastene som flytter en glidebryter. */
-const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])
+import { sliderGestureProps } from '../sliderGesture'
 
 export interface MeshSliderProps {
   label: string
@@ -56,15 +54,7 @@ export function MeshSlider({ label, value, min = 0, max, step, shown, background
         }}
         aria-valuetext={String(shown)}
         onChange={(event) => onAdjust(Number(event.target.value))}
-        onPointerDown={onStart}
-        onPointerUp={onRelease}
-        onPointerCancel={onCancel}
-        onLostPointerCapture={onCancel}
-        // En tast som holdes, gjentas: bevegelsen begynner bare ved det første trykket.
-        onKeyDown={(event) => SLIDER_KEYS.has(event.key) && !event.repeat && onStart()}
-        // Bare tasten som beveger, slipper; Escape som legger tilbake, gjør det ikke.
-        onKeyUp={(event) => SLIDER_KEYS.has(event.key) && onRelease()}
-        onBlur={onRelease}
+        {...sliderGestureProps({ onStart, onRelease, onCancel })}
         data-testid={testId}
       />
       <span className="mesh-color__value">{shown}</span>

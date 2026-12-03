@@ -207,9 +207,19 @@ export function fillContrast(fill: Fill): FillContrast {
   return { text, minContrast, sufficient: minContrast >= MIN_TEXT_CONTRAST }
 }
 
+/** Dekorativ skygge under tekst i fargen `text` – bare hvit tekst får en. */
+export function textShadowForText(text: string): string | undefined {
+  return text === WHITE ? '0 1px 2px rgba(0,0,0,0.45)' : undefined
+}
+
+/** En diskret skillelinje mellom tekst i fargen `text`. */
+export function dividerColorForText(text: string): string {
+  return text === WHITE ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.16)'
+}
+
 /** Dekorativ skygge under hvit tekst – lesbarheten avhenger aldri av den. */
 export function fillTextShadow(fill: Fill): string | undefined {
-  return fillTextColor(fill) === WHITE ? '0 1px 2px rgba(0,0,0,0.45)' : undefined
+  return textShadowForText(fillTextColor(fill))
 }
 
 export function isDarkFill(fill: Fill): boolean {
@@ -218,7 +228,7 @@ export function isDarkFill(fill: Fill): boolean {
 
 /** En diskret skillelinje som syns på fyllet. */
 export function fillDividerColor(fill: Fill): string {
-  return isDarkFill(fill) ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.16)'
+  return dividerColorForText(fillTextColor(fill))
 }
 
 /**

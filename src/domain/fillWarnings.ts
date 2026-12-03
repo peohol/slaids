@@ -5,15 +5,26 @@
  * kortene, korttitlene og bildetekstene – og hvert med fargen som faktisk
  * tegnes, arvet eller valgt.
  *
- * Bare en gradient kan komme under kravet; en heldekkende farge får alltid en
- * tekstfarge som når det.
+ * Bare en gradient, eller en gjennomsiktig kortflate over en bakgrunn med
+ * variasjon (§ 14.3), kan komme under kravet; en heldekkende farge får alltid
+ * en tekstfarge som når det.
  */
 
+import { WHITE } from './color'
 import { hasCardTitle, imagePanelOf } from './content'
-import { fillContrast, parseFill, type Fill } from './fill'
+import { fillContrast, parseFill, type Fill, type FillContrast } from './fill'
 import { collectLeaves } from './layout'
 import { sectionGoverning } from './presentation'
+import { surfaceContrast } from './surfaceContrast'
+import {
+  effectiveSurfaceEffects,
+  isTranslucent,
+  NEUTRAL_CARD_SURFACE_EFFECTS,
+  type CardSurfaceEffects,
+} from './surfaceEffect'
 import type { Presentation, ZoneContent } from './types'
+
+type SectionColors = Pick<ReturnType<typeof sectionGoverning>, 'backgroundColor' | 'accentColor'>
 
 export const FILL_WARNING_LABELS = {
   background: 'Bakgrunnen',
@@ -22,9 +33,21 @@ export const FILL_WARNING_LABELS = {
   cardTitle: 'En korttittel',
   heading: 'En overskrift',
   caption: 'En bildetekst',
+  translucentCard: 'Et gjennomsiktig kort',
+  translucentCardTitle: 'En gjennomsiktig korttittel',
 } as const
 
 export type FillWarning = keyof typeof FILL_WARNING_LABELS
+
+/** Advarslene som gjelder en gjennomsiktig kortflate, med sin egen forklaring. */
+export const TRANSLUCENT_WARNINGS: readonly FillWarning[] = ['translucentCard', 'translucentCardTitle']
+
+/**
+ * En gjennomsiktig kortflate (§ 14.3): teksten leses mot fyllet og det som
+ * synes gjennom det, så forklaringen sier hva brukeren selv kan endre.
+ */
+export const TRANSLUCENT_CONTRAST_WARNING =
+  'Teksten leses mot det som synes gjennom et gjennomsiktig kort eller en gjennomsiktig korttittel. Bakgrunnen bak varierer så mye at verken svart eller hvit tekst får nok kontrast overalt. Høyere opasitet eller en roligere bakgrunn gjør teksten lettere å lese.'
 
 /**
  * Bildeteksten er et eget tilfelle: teksten er alltid hvit med skygge, over
@@ -47,18 +70,36 @@ function headingFills(value: unknown, inherited: Fill, out: Fill[]): void {
   for (const entry of Object.values(value)) headingFills(entry, inherited, out)
 }
 
-/** Fyllene i ett innhold, med hva de er. */
-function contentFills(content: ZoneContent, accent: Fill): [FillWarning, Fill][] {
-  const out: [FillWarning, Fill][] = []
-  if (content.kind === 'untitled-card') out.push(['card', content.backgroundColor])
-  const pill = hasCardTitle(content) ? (content.headerColor ?? accent) : accent
-  if (hasCardTitle(content)) out.push(['cardTitle', pill])
+/**
+ * Hvor lesbar teksten er på hver flate i ett innhold, med hva flaten er.
+ * Kortflatene leses mot det som synes gjennom dem når de er gjennomsiktige
+ * (`surfaceContrast`); det hvite innholdet i et kort med tittel telles bare da.
+ */
+function contentContrasts(
+  content: ZoneContent,
+  section: SectionColors,
+  theme: CardSurfaceEffects,
+): [FillWarning, FillContrast][] {
+  const out: [FillWarning, FillContrast][] = []
+  const effects = effectiveSurfaceEffects(theme, content)
+  const card = isTranslucent(effects.card) ? 'translucentCard' : 'card'
+  if (content.kind === 'untitled-card') {
+    out.push([card, surfaceContrast(content.backgroundColor, effects.card, section.backgroundColor)])
+  }
+  if (content.kind === 'titled-card' && card === 'translucentCard') {
+    out.push([card, surfaceContrast(WHITE, effects.card, section.backgroundColor)])
+  }
+  const pill = hasCardTitle(content) ? (content.headerColor ?? section.accentColor) : section.accentColor
+  if (hasCardTitle(content)) {
+    const title = isTranslucent(effects.cardTitle) ? 'translucentCardTitle' : 'cardTitle'
+    out.push([title, surfaceContrast(pill, effects.cardTitle, section.backgroundColor)])
+  }
   const headings: Fill[] = []
   headingFills(content, pill, headings)
-  for (const fill of headings) out.push(['heading', fill])
+  for (const fill of headings) out.push(['heading', fillContrast(fill)])
   // En bildetekst uten egen farge har tonen til pillen den hører til.
   const caption = imagePanelOf(content)?.caption
-  if (caption) out.push(['caption', caption.color ?? pill])
+  if (caption) out.push(['caption', fillContrast(caption.color ?? pill)])
   return out
 }
 
@@ -67,13 +108,14 @@ export function fillWarnings(presentation: Presentation, slideId: string): FillW
   const slide = presentation.slides.find((entry) => entry.id === slideId)
   if (!slide) return []
   const section = sectionGoverning(presentation, slideId)
-  const fills: [FillWarning, Fill][] = [['background', section.backgroundColor]]
-  if (slide.kind === 'section') fills.push(['accent', section.accentColor])
+  const contrasts: [FillWarning, FillContrast][] = [['background', fillContrast(section.backgroundColor)]]
+  if (slide.kind === 'section') contrasts.push(['accent', fillContrast(section.accentColor)])
   if (slide.kind === 'content') {
+    const theme = presentation.theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS
     for (const leaf of collectLeaves(slide.root)) {
-      if (leaf.content) fills.push(...contentFills(leaf.content, section.accentColor))
+      if (leaf.content) contrasts.push(...contentContrasts(leaf.content, section, theme))
     }
   }
-  const found = new Set(fills.filter(([, fill]) => !fillContrast(fill).sufficient).map(([what]) => what))
+  const found = new Set(contrasts.filter(([, contrast]) => !contrast.sufficient).map(([what]) => what))
   return (Object.keys(FILL_WARNING_LABELS) as FillWarning[]).filter((what) => found.has(what))
 }

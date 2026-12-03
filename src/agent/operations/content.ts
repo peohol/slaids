@@ -44,10 +44,13 @@ import {
   setImageFocus,
   setSubfieldCount,
   setSubfieldDoc,
+  setSurfaceEffect,
   setVerticalAlign,
   setZoneContent,
   unknownAssetIds,
 } from '../../domain/commands'
+import { SURFACE_BLUR_RANGE, SURFACE_KINDS, SURFACE_OPACITY_RANGE, type SurfaceEffectPatch } from '../../domain/surfaceEffect'
+import { SURFACE_EFFECTS_HINT } from './theme'
 import {
   bodyOf,
   captionPositionsFor,
@@ -256,6 +259,27 @@ export const setZoneText = defineOperation({
  * set_zone_card
  * ------------------------------------------------------------------ */
 
+/**
+ * Ett korts egne effekter på én flate: et tall setter, `null` arver temaets,
+ * utelatt beholder. Domenets grenser, så et tall utenfor avvises før kallet.
+ */
+const zoneSurfaceEffectSchema = z.strictObject({
+  opacity: z
+    .number()
+    .min(SURFACE_OPACITY_RANGE.min)
+    .max(SURFACE_OPACITY_RANGE.max)
+    .nullable()
+    .optional()
+    .describe('Fyllets dekkevne 0–1, eller null for temaets.'),
+  blur: z
+    .number()
+    .min(SURFACE_BLUR_RANGE.min)
+    .max(SURFACE_BLUR_RANGE.max)
+    .nullable()
+    .optional()
+    .describe(`Bakgrunnsuskarphet ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max} px, eller null for temaets.`),
+})
+
 export const setZoneCard = defineOperation({
   name: 'set_zone_card',
   summary:
@@ -317,6 +341,19 @@ export const setZoneCard = defineOperation({
       .max(6)
       .optional()
       .describe('Hvor mange tekstfelt innholdet deles i. Felt som fjernes må være tomme.'),
+    surfaceEffects: z
+      .strictObject({
+        card: zoneSurfaceEffectSchema
+          .optional()
+          .describe('Kortet: hele flaten i et kort uten tittel, den hvite innholdsflaten i et kort med tittel.'),
+        cardTitle: zoneSurfaceEffectSchema
+          .optional()
+          .describe('Tittelplaten i titled-card og titled-image-card. Bildet er alltid heldekkende.'),
+      })
+      .optional()
+      .describe(
+        `${SURFACE_EFFECTS_HINT} Dette kortets egne valg; uten dem følger kortet temaets cardEffects (set_theme). Et tall setter kortets egen verdi, null går tilbake til temaets, og en utelatt egenskap beholder det kortet har. Bare for untitled-card (card), titled-card (card og cardTitle) og titled-image-card (cardTitle).`,
+      ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; slideId: string; nodeId: string; kind: string; subfieldIds: string[] }>> {
     return mutatePresentation(context, input, (presentation) => {
@@ -337,7 +374,7 @@ export const setZoneCard = defineOperation({
       // about what was asked for rather than something to ignore.
       if (
         input.kind === 'negative-space' &&
-        (input.color !== undefined || input.subfieldCount !== undefined)
+        (input.color !== undefined || input.subfieldCount !== undefined || input.surfaceEffects !== undefined)
       ) {
         return err(
           'INVALID_ARGUMENT',
@@ -386,6 +423,11 @@ export const setZoneCard = defineOperation({
           input.color === undefined
             ? ok(current)
             : setCardColor(current, { ...target, color: input.color }),
+        // Hver flate med sin egen endring, gjennom den samme kommandoen egenskapspanelet bruker.
+        ...SURFACE_KINDS.map((surface) => (current: Presentation) => {
+          const patch: SurfaceEffectPatch | undefined = input.surfaceEffects?.[surface]
+          return patch === undefined ? ok(current) : setSurfaceEffect(current, { ...target, surface, patch })
+        }),
       ])
       if (!applied.ok) return applied
 

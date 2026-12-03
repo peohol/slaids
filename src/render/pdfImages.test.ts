@@ -105,10 +105,10 @@ describeWithBrowser('bildene i PDF-en', () => {
       }
 
       await documentWith([png, svg])
-      await expect(requireImages(page, 5000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 5000)).resolves.toBe(5000)
       // Samme bilde to ganger regnes én gang.
       await documentWith([png, png])
-      await expect(requireImages(page, 5000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 5000)).resolves.toBe(5000)
       await expect(requireImages(page, 4999)).rejects.toMatchObject({ code: 'PDF_TOO_LARGE' })
 
       for (const broken of ['data:image/png;base64,iVBORw0KGgoAAAAA', 'data:image/jpeg;base64,']) {
@@ -147,11 +147,11 @@ describeWithBrowser('bildene i PDF-en', () => {
 
       // Samme bakgrunn på flere flater, og det samme bildet som <img>, regnes én gang; SVG og gradienter ikke.
       await documentWith([opaque, opaque, svg], [opaque])
-      await expect(requireImages(page, 5000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 5000)).resolves.toBe(5000)
       await expect(requireImages(page, 4999)).rejects.toMatchObject({ code: 'PDF_TOO_LARGE' })
       // To varianter er to bilder.
       await documentWith([opaque, translucent])
-      await expect(requireImages(page, 10_000)).resolves.toBeUndefined()
+      await expect(requireImages(page, 10_000)).resolves.toBe(10_000)
       await expect(requireImages(page, 9999)).rejects.toMatchObject({ code: 'PDF_TOO_LARGE' })
       // En bakgrunn som ikke kan dekodes, gir ingen PDF.
       await documentWith([opaque, 'data:image/png;base64,iVBORw0KGgoAAAAA'])

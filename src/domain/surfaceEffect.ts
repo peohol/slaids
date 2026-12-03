@@ -7,10 +7,26 @@
  * skillelinjer, kantlinjer og skygger tegnes som før, og den endrer verken
  * plassbehov, sonegeometri eller hvor man kan klikke.
  *
- * Etappe 1 (teknisk utprøving) har bare tegningen og grensene her. Temaets
- * fire innstillinger, overstyringer per kort, arv og lagring kommer i etappe
- * 2 og skal lese de samme grensene og den samme valideringen.
+ * Temaet har én effekt per type flate (`CardSurfaceEffects`). Hvert innhold kan
+ * overstyre hver egenskap for hver flate det har, hver for seg
+ * (`SurfaceEffectOverrides`). Den kanoniske formen for arv er at egenskapen
+ * mangler: et innhold uten overstyring har ingen `surfaceEffects`, en flate
+ * uten overstyring har ingen nøkkel, og et tomt objekt lagres aldri. Arv er
+ * ikke en kopi – å endre temaet endrer alle flater uten overstyring.
+ *
+ * Alt som leser eller skriver effekter – lagring, kommandoer, editor og
+ * agentverktøy – bruker grensene, valideringen og oppløsningen her.
  */
+
+import { isGradientFill, type Fill } from './fill'
+import { err, ok, type Result } from './result'
+import type {
+  TitledCardContent,
+  TitledImageCardContent,
+  UntitledCardContent,
+  ZoneContent,
+  ZoneContentKind,
+} from './types'
 
 /** Effekten på én kortflate. */
 export interface SurfaceEffect {
@@ -20,13 +36,33 @@ export interface SurfaceEffect {
   blur: number
 }
 
-/** Effektene på de to typene kortflater. */
-export interface CardSurfaceEffects {
-  /** Kort uten tittel og innholdet i kort med tittel. */
-  card: SurfaceEffect
-  /** Tittelplaten i kort med tittel og kort med tittel og bilde. */
-  cardTitle: SurfaceEffect
-}
+/** De to typene kortflater. */
+export const SURFACE_KINDS = ['card', 'cardTitle'] as const
+export type SurfaceKind = (typeof SURFACE_KINDS)[number]
+
+/** Egenskapene en flate har, i fast rekkefølge. */
+export const SURFACE_PROPERTIES = ['opacity', 'blur'] as const satisfies readonly (keyof SurfaceEffect)[]
+export type SurfaceProperty = (typeof SURFACE_PROPERTIES)[number]
+
+/**
+ * Effektene på de to typene kortflater, slik temaet lagrer dem.
+ *
+ * `card`: kort uten tittel og innholdet i kort med tittel. `cardTitle`:
+ * tittelplaten i kort med tittel og kort med tittel og bilde.
+ */
+export type CardSurfaceEffects = Record<SurfaceKind, SurfaceEffect>
+
+/** Det et innhold har valgt selv for én flate. En manglende egenskap arves. */
+export type SurfaceEffectOverride = Partial<SurfaceEffect>
+
+/** Det et innhold har valgt selv. En manglende flate arver begge egenskapene. */
+export type SurfaceEffectOverrides = Partial<Record<SurfaceKind, SurfaceEffectOverride>>
+
+/**
+ * En endring av én flates overstyring: et tall setter egen verdi, `null` går
+ * tilbake til temaets, og en utelatt egenskap beholder det den har.
+ */
+export type SurfaceEffectPatch = Partial<Record<SurfaceProperty, number | null>>
 
 /** Ingen effekt: heldekkende fyll, skarp bakgrunn. Temaets standard. */
 export const NEUTRAL_SURFACE_EFFECT: SurfaceEffect = Object.freeze({ opacity: 1, blur: 0 })
@@ -41,26 +77,231 @@ export const SURFACE_OPACITY_RANGE = Object.freeze({ min: 0, max: 1 })
 /**
  * Uskarphetens grenser, felles for alle innganger.
  *
- * Øvre grense er foreløpig 40 px; den fastsettes etter målingene i etappe 1
- * (se `docs/CARD_SURFACE_EFFECTS_TRIAL.md`).
+ * 24 px etter målingene i etappe 1 (`docs/CARD_SURFACE_EFFECTS_TRIAL.md`):
+ * over en animert bakgrunn koster uskarpheten mer jo større radiusen er, og
+ * over omtrent 24 px gir mer radius knapt synlig forskjell på en mesh-gradient.
  */
-export const SURFACE_BLUR_RANGE = Object.freeze({ min: 0, max: 40 })
+export const SURFACE_BLUR_RANGE = Object.freeze({ min: 0, max: 24 })
 
-function inRange(value: unknown, range: { min: number; max: number }): value is number {
+const RANGES: Record<SurfaceProperty, { min: number; max: number }> = {
+  opacity: SURFACE_OPACITY_RANGE,
+  blur: SURFACE_BLUR_RANGE,
+}
+
+/** Hva en egenskap kan være, slik en feilmelding sier det. */
+const RANGE_TEXT: Record<SurfaceProperty, string> = {
+  opacity: `opacity må være et tall fra ${SURFACE_OPACITY_RANGE.min} til ${SURFACE_OPACITY_RANGE.max}.`,
+  blur: `blur må være et tall fra ${SURFACE_BLUR_RANGE.min} til ${SURFACE_BLUR_RANGE.max} px.`,
+}
+
+/** Om `value` er en gyldig verdi for egenskapen. */
+export function isSurfaceValue(property: SurfaceProperty, value: unknown): value is number {
+  const range = RANGES[property]
   return typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max
 }
 
-/** Hvorfor en verdi ikke er en gyldig effekt, eller `null` når den er det. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Hvorfor en verdi ikke er en gyldig, fullstendig effekt, eller `null` når den er det. */
 export function surfaceEffectRefusal(value: unknown): string | null {
-  if (typeof value !== 'object' || value === null) return 'Effekten må være et objekt med opacity og blur.'
-  const { opacity, blur } = value as Record<string, unknown>
-  if (!inRange(opacity, SURFACE_OPACITY_RANGE)) {
-    return `opacity må være et tall fra ${SURFACE_OPACITY_RANGE.min} til ${SURFACE_OPACITY_RANGE.max}.`
-  }
-  if (!inRange(blur, SURFACE_BLUR_RANGE)) {
-    return `blur må være et tall fra ${SURFACE_BLUR_RANGE.min} til ${SURFACE_BLUR_RANGE.max} px.`
+  if (!isRecord(value)) return 'Effekten må være et objekt med opacity og blur.'
+  for (const property of SURFACE_PROPERTIES) {
+    if (!isSurfaceValue(property, value[property])) return RANGE_TEXT[property]
   }
   return null
+}
+
+/** Hvorfor temaets effekter ikke er gyldige, eller `null` når de er det. */
+export function cardSurfaceEffectsRefusal(value: unknown): string | null {
+  if (!isRecord(value)) return 'Kortflatenes effekter må være et objekt med card og cardTitle.'
+  for (const surface of SURFACE_KINDS) {
+    const refusal = surfaceEffectRefusal(value[surface])
+    if (refusal) return `${surface}: ${refusal}`
+  }
+  return null
+}
+
+/** Temaets effekter med én egenskap på én flate endret. */
+export function withThemeSurfaceValue(
+  effects: CardSurfaceEffects,
+  surface: SurfaceKind,
+  property: SurfaceProperty,
+  value: number,
+): CardSurfaceEffects {
+  return { ...effects, [surface]: { ...effects[surface], [property]: value } }
+}
+
+/* ------------------------------------------------------------------ *
+ * Hvilke flater et innhold har
+ * ------------------------------------------------------------------ */
+
+/**
+ * Kortflatene hver innholdstype har. Beholdere, bilder, video og negativt rom
+ * har ingen: de omfattes ikke (§ 14.3). Bildet i et bildekort er heldekkende;
+ * bare tittelplaten over det har en flate.
+ */
+const SURFACES_BY_KIND: Record<ZoneContentKind, readonly SurfaceKind[]> = {
+  'untitled-card': ['card'],
+  'titled-card': ['card', 'cardTitle'],
+  'titled-image-card': ['cardTitle'],
+  container: [],
+  image: [],
+  video: [],
+  'negative-space': [],
+}
+
+export function surfacesOfKind(kind: ZoneContentKind): readonly SurfaceKind[] {
+  return SURFACES_BY_KIND[kind]
+}
+
+/** Innhold som kan ha egne effekter. */
+export type SurfaceContent = UntitledCardContent | TitledCardContent | TitledImageCardContent
+
+export function hasSurfaces(content: ZoneContent): content is SurfaceContent {
+  return surfacesOfKind(content.kind).length > 0
+}
+
+/** Innholdets egne valg, eller et tomt sett når det ikke har noen. */
+export function surfaceOverridesOf(content: ZoneContent): SurfaceEffectOverrides {
+  return hasSurfaces(content) ? (content.surfaceEffects ?? {}) : {}
+}
+
+/* ------------------------------------------------------------------ *
+ * Kanonisk form og validering av overstyringer
+ * ------------------------------------------------------------------ */
+
+/**
+ * Hvorfor lagrede overstyringer ikke er gyldige for en innholdstype, eller
+ * `null`. Den kanoniske formen er en del av regelen: et tomt objekt, en flate
+ * typen ikke har, eller en ukjent egenskap er ikke en annen skrivemåte for arv,
+ * men en feil.
+ */
+export function surfaceOverridesRefusal(kind: ZoneContentKind, value: unknown): string | null {
+  if (!isRecord(value)) return 'surfaceEffects må være et objekt.'
+  const surfaces = surfacesOfKind(kind)
+  const keys = Object.keys(value)
+  if (keys.length === 0) return 'surfaceEffects kan ikke være tomt; utelat det for å arve temaet.'
+  for (const key of keys) {
+    if (!surfaces.includes(key as SurfaceKind)) return `Denne innholdstypen har ingen flate «${key}».`
+    const override = value[key]
+    if (!isRecord(override)) return `${key} må være et objekt.`
+    const properties = Object.keys(override)
+    if (properties.length === 0) return `${key} kan ikke være tomt; utelat det for å arve temaet.`
+    for (const property of properties) {
+      if (!SURFACE_PROPERTIES.includes(property as SurfaceProperty)) return `Ukjent egenskap «${property}».`
+      if (!isSurfaceValue(property as SurfaceProperty, override[property])) return RANGE_TEXT[property as SurfaceProperty]
+    }
+  }
+  return null
+}
+
+/**
+ * Overstyringene i kanonisk form: bare flater innholdstypen har, uten tomme
+ * objekter. `undefined` når ingenting er igjen – da arves alt.
+ */
+function canonicalOverrides(
+  kind: ZoneContentKind,
+  overrides: SurfaceEffectOverrides,
+): SurfaceEffectOverrides | undefined {
+  const kept: SurfaceEffectOverrides = {}
+  for (const surface of surfacesOfKind(kind)) {
+    const override = overrides[surface]
+    if (!override) continue
+    const properties: SurfaceEffectOverride = {}
+    for (const property of SURFACE_PROPERTIES) {
+      if (override[property] !== undefined) properties[property] = override[property]
+    }
+    if (Object.keys(properties).length > 0) kept[surface] = properties
+  }
+  return Object.keys(kept).length > 0 ? kept : undefined
+}
+
+/** Innholdet med disse overstyringene, i kanonisk form. Det samme objektet når ingenting endres. */
+export function withSurfaceOverrides<T extends ZoneContent>(content: T, overrides: SurfaceEffectOverrides): T {
+  if (!hasSurfaces(content)) return content
+  const next = canonicalOverrides(content.kind, overrides)
+  if (sameOverrides(content.surfaceEffects, next)) return content
+  const { surfaceEffects: _previous, ...rest } = content
+  return (next ? { ...rest, surfaceEffects: next } : rest) as T
+}
+
+function sameOverrides(a: SurfaceEffectOverrides | undefined, b: SurfaceEffectOverrides | undefined): boolean {
+  return SURFACE_KINDS.every((surface) =>
+    SURFACE_PROPERTIES.every((property) => a?.[surface]?.[property] === b?.[surface]?.[property]),
+  )
+}
+
+/**
+ * Én flates overstyring endret: et tall settes, `null` arver, utelatt beholdes.
+ * Avvist når innholdet ikke har flaten, eller et tall er utenfor grensene.
+ */
+export function patchSurfaceOverride<T extends ZoneContent>(
+  content: T,
+  surface: SurfaceKind,
+  patch: SurfaceEffectPatch,
+): Result<T> {
+  if (!surfacesOfKind(content.kind).includes(surface)) {
+    return err('INVALID_CONTENT', SURFACE_MISSING[surface])
+  }
+  const current = surfaceOverridesOf(content)[surface] ?? {}
+  const next: SurfaceEffectOverride = { ...current }
+  for (const property of SURFACE_PROPERTIES) {
+    const value = patch[property]
+    if (value === undefined) continue
+    if (value === null) {
+      delete next[property]
+      continue
+    }
+    if (!isSurfaceValue(property, value)) return err('INVALID_ARGUMENT', RANGE_TEXT[property])
+    next[property] = value
+  }
+  return ok(withSurfaceOverrides(content, { ...surfaceOverridesOf(content), [surface]: next }))
+}
+
+const SURFACE_MISSING: Record<SurfaceKind, string> = {
+  card: 'Denne innholdstypen har ingen kortbakgrunn med gjennomsiktighet eller uskarphet.',
+  cardTitle: 'Denne innholdstypen har ingen korttittel med gjennomsiktighet eller uskarphet.',
+}
+
+/**
+ * Overstyringene en konvertering tar med til en ny innholdstype: de for
+ * flatene begge typene har. Et kort med tittel som blir et kort uten tittel,
+ * beholder innholdsflatens valg; tittelplatens har ingen flate å følge med.
+ */
+export function carriedSurfaceOverrides<T extends ZoneContent>(from: ZoneContent, to: T): T {
+  return withSurfaceOverrides(to, surfaceOverridesOf(from))
+}
+
+/* ------------------------------------------------------------------ *
+ * Oppløsning
+ * ------------------------------------------------------------------ */
+
+/** Effekten en flate tegnes med: innholdets eget valg per egenskap, ellers temaets. */
+export function effectiveSurfaceEffect(
+  theme: CardSurfaceEffects,
+  content: ZoneContent,
+  surface: SurfaceKind,
+): SurfaceEffect {
+  const own = surfaceOverridesOf(content)[surface]
+  const inherited = theme[surface]
+  if (!own) return inherited
+  return { opacity: own.opacity ?? inherited.opacity, blur: own.blur ?? inherited.blur }
+}
+
+/** Hvilke av flatens egenskaper innholdet arver fra temaet. */
+export function inheritedSurfaceProperties(content: ZoneContent, surface: SurfaceKind): Record<SurfaceProperty, boolean> {
+  const own = surfaceOverridesOf(content)[surface]
+  return { opacity: own?.opacity === undefined, blur: own?.blur === undefined }
+}
+
+/** Effektene på begge typer flater for ett innhold. */
+export function effectiveSurfaceEffects(theme: CardSurfaceEffects, content: ZoneContent): CardSurfaceEffects {
+  return {
+    card: effectiveSurfaceEffect(theme, content, 'card'),
+    cardTitle: effectiveSurfaceEffect(theme, content, 'cardTitle'),
+  }
 }
 
 /**
@@ -75,4 +316,27 @@ export function surfaceEffectRefusal(value: unknown): string | null {
 export function surfaceLayers(effect: SurfaceEffect): { fillOpacity: number; blur: number } | null {
   if (effect.opacity >= SURFACE_OPACITY_RANGE.max) return null
   return { fillOpacity: Math.max(0, effect.opacity), blur: Math.max(0, effect.blur) }
+}
+
+/** Om flaten er gjennomsiktig, så det bak den synes og teksten må leses mot det. */
+export function isTranslucent(effect: SurfaceEffect): boolean {
+  return surfaceLayers(effect) !== null
+}
+
+/**
+ * Effekten slik den tegnes over slidens bakgrunn `background`. Bak et kort
+ * ligger bare bakgrunnen, og en ensfarget, heldekkende bakgrunn er den samme
+ * uskarp som skarp – da brukes ingen filterressurser på den. Den lagrede innstillingen
+ * endres ikke.
+ */
+export function drawnSurfaceEffect(effect: SurfaceEffect, background: Fill): SurfaceEffect {
+  return effect.blur > 0 && isOpaqueSolid(background) ? { ...effect, blur: 0 } : effect
+}
+
+/** En ensfarget, heldekkende bakgrunn: ingenting bak den kan synes gjennom og gjøres uskarpt. */
+function isOpaqueSolid(fill: Fill): boolean {
+  if (isGradientFill(fill)) return false
+  const digits = fill.replace('#', '')
+  if (digits.length === 3 || digits.length === 6) return true
+  return (digits.length === 4 || digits.length === 8) && /f$/i.test(digits) && (digits.length === 4 || /ff$/i.test(digits))
 }

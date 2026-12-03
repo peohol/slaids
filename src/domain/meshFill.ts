@@ -19,6 +19,7 @@ import {
   solidTextChoice,
   textChoiceForLuminance,
   type GradientTextChoice,
+  type Rgb as GradientRgb,
 } from './gradient'
 import { animatedColors, animatedFrame, animationColorExtremes, clockAt, staticFrame, type AnimationClock, type MeshFrame } from './mesh/animation'
 import { maxChromaInGamut, normalizeHue, oklchToHex, type Oklch } from './mesh/color'
@@ -529,6 +530,40 @@ function meshLuminanceRangeOf(fill: MeshFill, sets: readonly Oklch[][]): { min: 
   return sets
     .map((colors) => meshLuminanceRange({ rows, cols, colors, interpolation }))
     .reduce((all, range) => ({ min: Math.min(all.min, range.min), max: Math.max(all.max, range.max) }))
+}
+
+/** Prøver per celle og akse i `meshSampleColors`. */
+const SAMPLES_PER_CELL = 3
+const sampleSets = new BoundedCache<GradientRgb[]>({ maxEntries: 256 })
+
+/**
+ * Fargeprøver jevnt over hele flaten, i hvert av fargesettene
+ * `meshContrastColorSets` gir – også et animert forløp og dets ytterpunkter.
+ * Grunnlaget for kontrasten mot en gjennomsiktig kortflate (§ 14.3), der
+ * fargene blandes med det som ligger bak og derfor trengs, ikke bare
+ * luminansen. Fargene avhenger bare av knutepunktenes farger, så prøvene tas i
+ * flatens egne parametre uten å tegne den.
+ */
+export function meshSampleColors(fill: MeshFill): GradientRgb[] {
+  const key = stableJson(fill)
+  const cached = sampleSets.get(key)
+  if (cached) return cached
+  const { rows, cols, interpolation } = fill.mesh
+  const steps = (cells: number) => Math.max(1, (cells - 1) * SAMPLES_PER_CELL)
+  const samples: GradientRgb[] = []
+  for (const colors of meshContrastColorSets(fill)) {
+    const grid = buildColorGrid(rows, cols, colors)
+    for (let j = 0; j <= steps(rows); j++) {
+      for (let i = 0; i <= steps(cols); i++) {
+        const u = ((cols - 1) * i) / steps(cols)
+        const v = ((rows - 1) * j) / steps(rows)
+        const [r, g, b] = shadeOklab(sampleColor(grid, u, v, interpolation), 'srgb')
+        samples.push({ r: r * 255, g: g * 255, b: b * 255 })
+      }
+    }
+  }
+  sampleSets.set(key, samples)
+  return samples
 }
 
 /** Sidelengden i det lille bildet snittfargen regnes av. */

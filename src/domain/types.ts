@@ -12,6 +12,7 @@ import type { Fill } from './fill'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
 import type { PlannedImage } from './imagePlan'
+import type { CardSurfaceEffects, SurfaceEffectOverrides } from './surfaceEffect'
 import type {
   InteractiveStyleContract,
   LogoSectionPlacement,
@@ -205,6 +206,11 @@ export interface UntitledCardContent {
   kind: 'untitled-card'
   backgroundColor: Fill
   body: CardBody
+  /**
+   * Kortets egen gjennomsiktighet og uskarphet (§ 14.3), per egenskap.
+   * Fraværende betyr temaets – se `domain/surfaceEffect.ts`.
+   */
+  surfaceEffects?: SurfaceEffectOverrides
 }
 
 export interface TitledCardContent {
@@ -219,6 +225,8 @@ export interface TitledCardContent {
   headerColor: Fill | null
   title: TitleDoc
   body: CardBody
+  /** Innholdsflatens og tittelplatens egne effekter (§ 14.3). Fraværende arver temaet. */
+  surfaceEffects?: SurfaceEffectOverrides
 }
 
 /** A picture filling a whole zone: a card whose entire face is the picture. */
@@ -243,6 +251,8 @@ export interface TitledImageCardContent {
   headerColor: Fill | null
   title: TitleDoc
   image: ImagePanel
+  /** Tittelplatens egne effekter (§ 14.3); bildet er alltid heldekkende. Fraværende arver temaet. */
+  surfaceEffects?: SurfaceEffectOverrides
 }
 
 /* ------------------------------------------------------------------ *
@@ -515,6 +525,12 @@ export interface PresentationTheme {
   boxShadows: boolean
   /** Hvordan et kort med tittel tegner tittelen. Se `TITLED_CARD_STYLES`. */
   titledCardStyle: TitledCardStyle
+  /**
+   * Gjennomsiktighet og bakgrunnsuskarphet på kortene og korttitlene (§ 14.3).
+   * Gjelder alle flater som ikke har valgt noe selv. Heldekkende og skarpt er
+   * standard, og slik ser alle dekk fra før innstillingen fantes ut.
+   */
+  cardEffects: CardSurfaceEffects
   /**
    * Presentasjonens logo, eller fraværende når den ikke har noen (§ 15.2).
    *

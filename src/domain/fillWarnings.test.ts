@@ -101,6 +101,25 @@ describe('fillWarnings', () => {
     expect(fillWarnings(presentation, slide.id)).toEqual(['caption'])
   })
 
+  it('leser gjennomsiktige kort mot bakgrunnen bak dem', () => {
+    const { presentation, front, slide } = deck()
+    withContent(slide, { id: 'c', kind: 'untitled-card', backgroundColor: '#ffffff', body: { fields: [] } })
+    expect(fillWarnings(presentation, slide.id)).toEqual([])
+    // Et nesten usynlig kort over en bakgrunn fra svart til hvitt kan ikke leses overalt.
+    front.backgroundColor = UNREADABLE
+    presentation.theme.cardEffects = { card: { opacity: 0.1, blur: 0 }, cardTitle: { opacity: 1, blur: 0 } }
+    expect(fillWarnings(presentation, slide.id)).toEqual(['background', 'translucentCard'])
+    // Kortets eget valg går foran temaet.
+    withContent(slide, {
+      id: 'c',
+      kind: 'untitled-card',
+      backgroundColor: '#ffffff',
+      body: { fields: [] },
+      surfaceEffects: { card: { opacity: 1 } },
+    })
+    expect(fillWarnings(presentation, slide.id)).toEqual(['background'])
+  })
+
   it('kjenner ikke en slide som ikke finnes', () => {
     expect(fillWarnings(deck().presentation, 'borte')).toEqual([])
   })

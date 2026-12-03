@@ -21,6 +21,7 @@ import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
+import { NEUTRAL_SURFACE_EFFECT, SURFACE_KINDS, surfaceEffectRefusal, type CardSurfaceEffects } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
 import {
   DEFAULT_FONT_SCALE,
@@ -754,6 +755,38 @@ const migrate22to23: MigrationFn = (data) => ({ ...data, schemaVersion: 23 })
 const migrate23to24: MigrationFn = (data) => ({ ...data, schemaVersion: 24 })
 
 /**
+ * v24 → v25: gjennomsiktige og uskarpe kort (§ 14.3, etappe 2).
+ *
+ * Temaet får kortflatenes effekter, og hvert kort kan overstyre dem. Alle dekk
+ * fra før var heldekkende og skarpe, så det er det som fylles inn; ingen kort
+ * får egne valg. En eldre Slaids avviser et dekk lagret med effektene på
+ * versjonsnummeret, i stedet for å lese det og stille miste dem ved neste
+ * lagring.
+ */
+const migrate24to25: MigrationFn = (data) => {
+  const theme = (data.theme ?? {}) as Raw
+  return { ...data, schemaVersion: 25, theme: { ...theme, cardEffects: cardEffectsOf(theme) } }
+}
+
+/**
+ * Temaets kortflateeffekter slik de er lagret, eller nøytrale for en flate som
+ * mangler eller har en ugyldig verdi – slik alle dekk før innstillingen så
+ * ut. Delt av migreringen og `repairPresentation`, som for `cardLookOf`.
+ */
+function cardEffectsOf(theme: Raw): CardSurfaceEffects {
+  const stored = (typeof theme.cardEffects === 'object' && theme.cardEffects !== null ? theme.cardEffects : {}) as Raw
+  const effects = {} as CardSurfaceEffects
+  for (const surface of SURFACE_KINDS) {
+    const value = stored[surface] as { opacity: number; blur: number } | undefined
+    effects[surface] =
+      surfaceEffectRefusal(value) === null && value
+        ? { opacity: value.opacity, blur: value.blur }
+        : { ...NEUTRAL_SURFACE_EFFECT }
+  }
+  return effects
+}
+
+/**
  * De to utseendevalgene et tema lagrer, slik et lagret tema har dem – eller
  * slik alle dekk før dem så ut, der en verdi mangler eller er ukjent for
  * temaet. Delt av migreringen som innførte dem og av `repairPresentation`, så
@@ -793,6 +826,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   21: migrate21to22,
   22: migrate22to23,
   23: migrate23to24,
+  24: migrate24to25,
 }
 
 /**
@@ -821,6 +855,7 @@ export function repairPresentation(data: Raw): Raw {
     spacing: clampScale(theme.spacing, SPACING_RANGE, DEFAULT_SPACING),
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
+    cardEffects: cardEffectsOf(theme),
   }
 
   const repairColors = (value: unknown): unknown => {
