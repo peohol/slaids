@@ -16,6 +16,7 @@ import { inlineFontFaces } from '../../fonts/inlineFaces'
 import type { SlaidsRepository } from '../../persistence/repository'
 import { AssetSourceProvider, type AssetUrlSource } from '../../state/assetSource'
 import { DeckPageView } from '../slide/DeckPageView'
+import { emulateBackdropFilters } from './backdropEmulation'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
 
 export interface PresentationPdfOptions {
@@ -116,6 +117,9 @@ export async function exportPresentationPdf(
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       })
 
+      // html-to-image tegner ikke `backdrop-filter`: lysstyrken og uskarpheten
+      // bak gjennomsiktige kort tegnes som vanlige filtre (§ 14.4).
+      const restoreBackdrops = emulateBackdropFilters(stage)
       const canvas = await toCanvas(stage, {
         width: SLIDE_WIDTH,
         height: SLIDE_HEIGHT,
@@ -126,7 +130,7 @@ export async function exportPresentationPdf(
         // Bare grunnfargen under siden: en gradient tegnes av siden selv, så
         // den får ikke et ekstra fyll over seg (§ 14.1).
         backgroundColor: baseOf(colors.get(page.id)?.background),
-      })
+      }).finally(restoreBackdrops)
       try {
         if (index > 0) pdf.addPage([SLIDE_WIDTH, SLIDE_HEIGHT], 'landscape')
         pdf.addImage(canvas, 'PNG', 0, 0, SLIDE_WIDTH, SLIDE_HEIGHT, undefined, 'FAST')

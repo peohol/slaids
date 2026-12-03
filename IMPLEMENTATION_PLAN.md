@@ -3633,7 +3633,8 @@ produksjon.
    Gjennomført i én PR med skjemaversjon 25: temaets `cardEffects`, kortets
    `surfaceEffects` (utelatt = arv), øvre grense 24 px, ingen uskarphet over
    ensfarget bakgrunn eller i filmstripens miniatyrer, og «Bilde-PDF» uten
-   uskarphet som dokumentert avvik (`docs/PDF_EXPORT.md`).
+   uskarphet som dokumentert avvik (`docs/PDF_EXPORT.md`). Avviket er fjernet
+   i § 14.4: «Bilde-PDF» tegner nå både uskarpheten og lysstyrken.
 
 Ferdigkriteriet er uavhengige, forutsigbare effekter på alle aktuelle
 kortflater, uten avhengighet av sonetredybde, stabil lesbarhet og
@@ -3673,8 +3674,10 @@ agentkontrakt som opasitet og uskarphet.
   En flate i en annen gjennomsiktig flate ser den andres ferdige bakgrunn, så
   effektene forsterker hverandre (1,5 × 1,5 = 2,25, med klipping).
 - PDF fra serveren bevarer lysstyrken sammen med uskarpheten (filterlaget
-  tegnes inn som et lite bilde, `flattenBackdropFilters`). «Bilde-PDF» mister
-  begge filtrene; se `docs/PDF_EXPORT.md`.
+  tegnes inn som et lite bilde, `flattenBackdropFilters`). «Bilde-PDF» tegner
+  begge filtrene som vanlig `filter` på en kopi av flaten bak kortet
+  (`backdropEmulation.ts`); andre elementer bak kortet filtreres ikke der. Se
+  `docs/PDF_EXPORT.md`.
 
 ---
 
