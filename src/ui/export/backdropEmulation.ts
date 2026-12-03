@@ -93,20 +93,46 @@ function frameOf(element: HTMLElement): Frame {
   return { origin, scale: element.offsetWidth / origin.width }
 }
 
+/** Hvor mange uskarphetsradier utenfor laget kopien må gå, så kanten av laget får det samme som midten. */
+const BLUR_REACH = 3
+
+/** Den største uskarpheten i et beregnet filter, i px. */
+function blurRadius(filter: string): number {
+  return Math.max(0, ...[...filter.matchAll(/blur\(\s*([\d.]+)px\s*\)/g)].map(([, radius]) => Number(radius)))
+}
+
 /**
  * Det laget ser: bakgrunnen, filtrert. Filteret står på en flate i lagets
  * koordinater, så uskarpheten er den laget selv har; bakgrunnen i den er i
- * flatens egne.
+ * flatens egne. Den filtrerte flaten er bare laget og det uskarpheten
+ * trenger rundt det: et kort i en sone forminsket til en tredjedel ville
+ * ellers fått et filter over en flate ni ganger så stor som sliden, og så
+ * store filtrerte flater dropper nettleseren når siden tegnes som bilde.
  */
 function backdropCopy(layer: HTMLElement, backdrop: HTMLElement, filter: string): HTMLElement {
   const frame = frameOf(layer)
+  const margin = Math.ceil(BLUR_REACH * blurRadius(filter))
+  const copy = document.createElement('div')
+  Object.assign(copy.style, {
+    position: 'absolute',
+    left: `${-margin}px`,
+    top: `${-margin}px`,
+    width: `${layer.offsetWidth + 2 * margin}px`,
+    height: `${layer.offsetHeight + 2 * margin}px`,
+    overflow: 'hidden',
+    filter,
+  })
+  // Lagets øvre venstre hjørne, inne i den filtrerte flaten.
+  const origin = document.createElement('div')
+  Object.assign(origin.style, { position: 'absolute', left: `${margin}px`, top: `${margin}px` })
   const backdropBox = backdrop.getBoundingClientRect()
-  const copy = placed(backdropBox, frame)
-  copy.style.filter = filter
+  const area = placed(backdropBox, frame)
   const background = mirrored(backdrop, { origin: backdropBox, scale: frame.scale })
   const source = getComputedStyle(backdrop)
   for (const property of BACKGROUND_PROPERTIES) background.style.setProperty(property, source.getPropertyValue(property))
-  copy.append(background)
+  area.append(background)
+  origin.append(area)
+  copy.append(origin)
   return copy
 }
 
