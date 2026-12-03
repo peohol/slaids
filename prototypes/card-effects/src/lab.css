@@ -125,6 +125,16 @@ input[type='number'] {
   border-radius: inherit;
 }
 
+/* En heldekkende flate: lerretet ligger bak innholdet, over flatens egen bakgrunn. */
+.lab-fill-host {
+  position: relative;
+  z-index: 0;
+}
+
+.lab-fill-canvas--under {
+  z-index: -1;
+}
+
 .lab-scaled > div:last-child {
   position: relative;
 }

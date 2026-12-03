@@ -110,7 +110,8 @@ async function rasterize(): Promise<string> {
 
 function slideBackground(kind: BackgroundKind): Fill {
   if (kind === 'mesh' && staticMesh) return staticMesh
-  if (kind === 'color') return '#3D5A80'
+  // En annen farge enn kortenes tittelfarge (aksenten), så en fane som synes gjennom innholdet, avsløres.
+  if (kind === 'color') return '#C8642A'
   return TRANSPARENT
 }
 
@@ -245,22 +246,30 @@ export function Lab() {
     return animator.mount(host)
   }, [settings.background, animator])
 
-  // Animerte kortfyll: et lerret i fyllaget til hvert kort uten tittel.
+  // Animerte kortfyll: et lerret i fyllet til hvert kort uten tittel. En
+  // gjennomsiktig flate har fyllet i sitt fyllag; en heldekkende har det som
+  // sin egen bakgrunn, så lerretet legges da bak innholdet i selve kortet. En
+  // flate uten fyllag (0 % dekkevne) har ikke noe synlig fyll å animere.
   useEffect(() => {
     const host = slideHost.current
     if (!settings.animatedCards || !host) return
-    const detach = [...host.querySelectorAll<HTMLElement>('[data-content-kind="untitled-card"] .surface-layer--fill')].map(
-      (layer) => {
-        const canvas = document.createElement('canvas')
-        canvas.className = 'lab-fill-canvas'
-        layer.append(canvas)
-        const stop = animator.attach(canvas)
-        return () => {
+    const detach = [...host.querySelectorAll<HTMLElement>('[data-content-kind="untitled-card"]')].flatMap((card) => {
+      const layered = card.classList.contains('surface--layered')
+      const target = layered ? card.querySelector<HTMLElement>(':scope > .surface-layer--fill') : card
+      if (!target) return []
+      const canvas = document.createElement('canvas')
+      canvas.className = layered ? 'lab-fill-canvas' : 'lab-fill-canvas lab-fill-canvas--under'
+      if (!layered) card.classList.add('lab-fill-host')
+      target.prepend(canvas)
+      const stop = animator.attach(canvas)
+      return [
+        () => {
           stop()
           canvas.remove()
-        }
-      },
-    )
+          card.classList.remove('lab-fill-host')
+        },
+      ]
+    })
     return () => detach.forEach((stop) => stop())
   }, [settings.animatedCards, slide, value, animator])
 

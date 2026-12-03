@@ -104,4 +104,31 @@ describe('kortflater med gjennomsiktighet og uskarphet', () => {
     // Skyggen blir på fanen selv.
     expect(layered.style.boxShadow).toBe(opaque.style.boxShadow)
   })
+
+  it('lar også en heldekkende fane slutte ved et gjennomsiktig innholds overkant, med fullt fyll og uten filter', () => {
+    const opaque = render(createTitledCard('Tittel'), undefined, 'tab').querySelector<HTMLElement>('.card-header')!
+    for (const card of [
+      { opacity: 0, blur: 0 },
+      { opacity: 0.5, blur: 0 },
+      { opacity: 0.5, blur: 20 },
+    ]) {
+      const header = render(createTitledCard('Tittel'), { card, cardTitle: { opacity: 1, blur: 20 } }, 'tab').querySelector<HTMLElement>(
+        '.card-header',
+      )!
+      expect(parseFloat(opaque.style.height) - parseFloat(header.style.height), JSON.stringify(card)).toBe(CARD_RADIUS)
+      expect(header.style.marginBottom).toBe('0px')
+      expect(layersOf(header)).toEqual(['surface-layer surface-layer--tab surface-layer--fill'])
+      expect(header.querySelector<HTMLElement>('.surface-layer--fill')!.style.opacity).toBe('1')
+      expect(header.style.boxShadow).toBe(opaque.style.boxShadow)
+    }
+  })
+
+  it('lar fanen være som før når innholdet er heldekkende, og over et bilde', () => {
+    const opaque = render(createTitledCard('Tittel'), undefined, 'tab').querySelector('.card-header')!.outerHTML
+    const titleOnlyOpaque = { card: { opacity: 1, blur: 30 }, cardTitle: { opacity: 1, blur: 0 } }
+    expect(render(createTitledCard('Tittel'), titleOnlyOpaque, 'tab').querySelector('.card-header')!.outerHTML).toBe(opaque)
+    const image = (effects?: CardSurfaceEffects) =>
+      render(createTitledImageCard(null, 'Bilde'), effects, 'tab').querySelector('.card-header')!.outerHTML
+    expect(image({ card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 1, blur: 0 } })).toBe(image())
+  })
 })

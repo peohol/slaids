@@ -15,7 +15,7 @@ import {
 } from '../../domain/constants'
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
 import { cardShadow, themeMetrics, type ThemeMetrics } from '../../domain/metrics'
-import { NEUTRAL_CARD_SURFACE_EFFECTS, type SurfaceEffect } from '../../domain/surfaceEffect'
+import { NEUTRAL_CARD_SURFACE_EFFECTS, surfaceLayers, type SurfaceEffect } from '../../domain/surfaceEffect'
 import { WHITE } from '../../domain/color'
 import { fillDividerColor, fillTextColor, fillTextShadow } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
@@ -365,9 +365,17 @@ export function ZoneContentFrame({
   const look = titledCardStyles(tokens, cardShadow(theme), align, isImage)
   const { boxShadow: headerShadow, ...headerLook } = look.header
   const isTab = tokens.titledCardStyle === 'tab'
+  /*
+   * En fane går ned bak innholdet. Er innholdet gjennomsiktig, ville fanens
+   * farge ha synt gjennom det som en stripe, så fanen tegnes da med lag og
+   * slutter ved innholdets overkant – også når den selv er heldekkende. Bildet
+   * i et bildekort er alltid heldekkende.
+   */
+  const bodyLayered = !isImage && surfaceLayers(effects.card) !== null
   const header = surfaceBackground(headerColor, effects.cardTitle, {
     shadow: headerShadow,
     tab: isTab ? { align, margin: tokens.cardTitleInset / 2 } : undefined,
+    layered: isTab && bodyLayered,
   })
   const headerBox =
     isTab && header.layered ? { ...headerLook, ...tabLayeredStyle(tokens.cardHeaderHeight, tokens.cardPadding) } : headerLook

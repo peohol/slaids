@@ -48,11 +48,16 @@ grensene ligger i `src/domain/surfaceEffect.ts`.
   temaforhåndsvisningen og presentasjonsmodus. Den fant ingen slike forfedre.
 - **Forminskede soner** (`ZoneFitBox`): uskarpheten deles på sonens skala
   (`--slaids-zone-scale`), så radiusen er i slidens koordinater.
-- **Fanestilen:** en gjennomsiktig fane slutter ved brødtekstens overkant i
-  stedet for å gå én hjørneradius ned bak den. Lagene går likevel ned i de små
-  kilene utenfor brødtekstens avrundede hjørner (CSS-maske), så silhuetten er
-  den samme. Fanens skygge faller da på sliden under brødteksten, som den ville
-  gjort bak et gjennomsiktig kort.
+- **Fanestilen:** en fane slutter ved brødtekstens overkant i stedet for å gå
+  én hjørneradius ned bak den, når fanen eller brødteksten er gjennomsiktig.
+  - Det gjelder også en heldekkende fane over gjennomsiktig brødtekst. Den
+    tegnes da med et fullt fyllag og uten filter, ellers ville fanens farge
+    synes gjennom brødteksten.
+  - Lagene går likevel ned i de små kilene utenfor brødtekstens avrundede
+    hjørner (CSS-maske), så silhuetten er den samme.
+  - Fanens skygge faller da på sliden under brødteksten, som den ville gjort
+    bak et gjennomsiktig kort.
+  - Bildet i et bildekort er alltid heldekkende, så fanen over det er som før.
 - **Server-PDF:** `flattenBackdropFilters` i `src/render/chromium.ts` er
   utvidet til de nye lagene. Hvert filterlag tegnes inn som et bilde av den
   uskarpe bakgrunnen; resten av siden forblir vektor og tekst.
@@ -67,7 +72,8 @@ egen slidetegner. Den ligger ute på
 <https://slaids-kort-effekter.vercel.app/> og er ikke koblet til appen eller
 databasen.
 
-Den har bakgrunnene stripemønster, statisk mesh, animert mesh og ensfarget.
+Den har bakgrunnene stripemønster, statisk mesh, animert mesh og ensfarget
+(oransje, en annen farge enn titlene, så en fane som synes gjennom, avsløres).
 Den har alle tre kortstiler, 1–64 kort i rutenett eller dyp kjede, og blanding
 av kort med og uten tittel og bildekort. Den har alle justeringer, lang tekst
 (forminsking) og animerte kortfyll. Glidebrytere og tallfelt styrer opasitet og
@@ -120,10 +126,20 @@ programvaretegning:
     piksler avviker mer enn 16 nivåer.
   - Alle avvikene ligger i kantutjevningen langs avrundede hjørner.
   - Fanen har flest, fordi skyggen nå faller under brødteksten.
-- **Ingen stripe under fanen:** fargen under fanen mot fargen ved siden av,
-  under en halvgjennomsiktig brødtekst, avviker med 5–9 nivåer (Chromium) og
-  6–14 (WebKit/Firefox).
-  - Det er fanens skygge, ikke dobbelt fyll eller dobbelt filter.
+- **Ingen stripe under fanen:** fargen under fanen ble sammenlignet med fargen
+  ved siden av, under gjennomsiktig brødtekst (0 og 0,5) på ensfarget bakgrunn.
+  Tittelen var gjennomsiktig eller heldekkende.
+  - Avviket var 7–14 nivåer i Chromium og 10–22 i WebKit og Firefox. Det er
+    fanens skygge, ikke dobbelt fyll eller dobbelt filter.
+  - Med en heldekkende fane som går ned bak brødteksten, slik den gjorde før
+    rettingen, er avviket 70–77.
+  - Nettlesertesten `e2e/card-surface-lab.spec.ts` (@pr) prøver dette på
+    prøvesiden ved skala 0,73. Den dekker:
+    - alle justeringer
+    - kort og fullbredde tittel
+    - brødtekst 0 og 0,5 med og uten uskarphet
+  - Testen viser også at fanens kant, topp, tittelens plass og silhuett er de
+    samme som før. Den feiler uten rettingen.
 - **Tekst og bilder:** skarpe og heldekkende i alle tilfeller (bilde 1–6).
   Uskarphet og opasitet ligger bare i lagene bak innholdet.
 
@@ -161,10 +177,13 @@ kjøringene, ikke en forskjell.
 
 - **Animerte kortfyll** (12 kort, samme animator og WebGL-kontekst som
   bakgrunnen):
-  - 22,4 bilder/s uten uskarphet og 13,1 med 16 px.
-  - Referansen er tegnet med opasitet 0,999, så den også har et fyllag å
-    animere i. En heldekkende flate har ikke noe slikt lag.
-  - Kopieringen av gradienten til 12 kort koster alene ~5 bilder/s.
+  - Heldekkende: 21,1 bilder/s.
+  - Gjennomsiktig (0,6) uten uskarphet: 19,9.
+  - Samme dekkevne med 16 px uskarphet: 13,3.
+  - Alle tre har 12 animerte fyll. Det animerte fyllet virker også på
+    heldekkende kort; et usynlig fyll (0 %) animeres ikke.
+  - Uskarpheten alene koster altså ~6,6 bilder/s (en tredjedel) med samme fyll
+    og dekkevne.
 - **Statisk bakgrunn** (24 kort): 60 bilder/s både med og uten uskarphet, og
   0,05–0,06 prosessorkjerner. Uskarpheten beregnes bare når bakgrunnen endres.
 - **Prosessor og minne:**
@@ -211,6 +230,14 @@ kjøringene, ikke en forskjell.
    trengs ingen delt uskarp kopi av bakgrunnen.
 6. **PDF:** behold server-PDF med uskarphet og godta Bilde-PDF uten. Dette
    dokumenteres i `docs/PDF_EXPORT.md` i etappe 2.
+
+## Kjente begrensninger
+
+- Prøvesiden har sin egen animator (én WebGL-kontekst, kopier til kortene).
+  Den bruker ikke den faktiske sceneanimatoren fra mesh-etappe 3 (PR #192).
+  Samspillet med den må verifiseres før produksjonsaktivering.
+- PDF-prøven måler tid og filstørrelse for én slide. Ressursbruken for store
+  dekk (mange slider med mange gjennomsiktige kort) er ikke målt.
 
 ## Åpne spørsmål til testing på ekte enheter
 

@@ -41,11 +41,12 @@ const TAB_CORNERS = {
 
 /**
  * En fane går én hjørneradius ned bak kortets innhold (`titledCardStyles`).
- * Er innholdet gjennomsiktig, ville den delen ha vist seg som en mørkere og
- * dobbelt uskarp stripe. En gjennomsiktig fane slutter derfor ved innholdets
- * overkant (`tabLayeredStyle`), og lagene dekker bare det av fanen innholdets
- * avrundede flate ikke dekker: alt over innholdets overkant, og de små kilene
- * utenfor innholdets øvre hjørner der fanen går helt ut mot kortkanten.
+ * Er fanen eller innholdet gjennomsiktig, ville den delen ha vist seg som en
+ * stripe: fanens farge gjennom innholdet, eller dobbelt fyll og dobbelt
+ * uskarphet. En fane med lag slutter derfor ved innholdets overkant
+ * (`tabLayeredStyle`), og lagene dekker bare det av fanen innholdets avrundede
+ * flate ikke dekker: alt over innholdets overkant, og de små kilene utenfor
+ * innholdets øvre hjørner der fanen går helt ut mot kortkanten.
  */
 export interface TabShape {
   align: TextAlign
@@ -62,19 +63,26 @@ export interface SurfaceBackground {
   layered: boolean
 }
 
+/** Lagene til en heldekkende flate som likevel tegnes med lag: fullt fyll, intet filter. */
+const OPAQUE_LAYERS = Object.freeze({ fillOpacity: 1, blur: 0 })
+
 /**
  * Bakgrunnen til en kortflate med fyllet `fill` og effekten `effect`.
  *
  * `shadow` er flatens skygge. Den blir på flaten, utenfor dens kant, så den
  * aldri ligger under en gjennomsiktig flate.
+ *
+ * `layered` tegner også en heldekkende flate med lag (fullt fyll, intet
+ * filter). Det trengs for en heldekkende fane over gjennomsiktig innhold:
+ * fanen må da slutte ved innholdets overkant, og kilene tegnes av fyllaget.
  */
 export function surfaceBackground(
   fill: Fill,
   effect: SurfaceEffect,
-  options: { shadow?: string; tab?: TabShape } = {},
+  options: { shadow?: string; tab?: TabShape; layered?: boolean } = {},
 ): SurfaceBackground {
-  const { shadow, tab } = options
-  const plan = surfaceLayers(effect)
+  const { shadow, tab, layered } = options
+  const plan = surfaceLayers(effect) ?? (layered ? OPAQUE_LAYERS : null)
   if (!plan) return { style: { background: fillCss(fill), boxShadow: shadow }, layers: null, layered: false }
   const shape: CSSProperties | undefined = tab
     ? ({

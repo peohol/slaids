@@ -62,6 +62,17 @@ const SUPABASE_APP_URL = `http://${HOST}:${SUPABASE_PORT}`
 const SUPABASE_OUT_DIR = 'dist-e2e-supabase'
 
 /**
+ * Prøvesiden for gjennomsiktige og uskarpe kort (§ 14.3, `prototypes/card-effects`).
+ * Effektene kan ennå ikke slås på i appen, så fanens tegning prøves der: den
+ * tegner med appens egen slidetegner. Bygget og servert ved siden av appen;
+ * bare spesifikasjonene her bruker den.
+ */
+const LAB_SPECS = /card-surface-lab\.spec\.ts$/
+const LAB_PORT = PORT + 2
+const LAB_URL = `http://${HOST}:${LAB_PORT}`
+const LAB_CONFIG = 'prototypes/card-effects/vite.config.ts'
+
+/**
  * A modern phone, in both orientations.
  *
  * Written out rather than taken from `devices[...]`: what the compact layout
@@ -122,7 +133,12 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: [INTERACTIVE_SPECS, COMPACT_SPECS, SUPABASE_SPECS],
+      testIgnore: [INTERACTIVE_SPECS, COMPACT_SPECS, SUPABASE_SPECS, LAB_SPECS],
+    },
+    {
+      name: 'card-effects-lab',
+      testMatch: LAB_SPECS,
+      use: { ...devices['Desktop Chrome'], baseURL: LAB_URL },
     },
     {
       name: 'supabase-auth',
@@ -209,6 +225,12 @@ export default defineConfig({
         VITE_VIDEO_PLAYER_ORIGIN: VIDEO_PLAYER_E2E_ORIGIN,
         VITE_VIDEO_APP_ORIGINS: SUPABASE_APP_URL,
       },
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+    {
+      command: `npx vite build -c ${LAB_CONFIG} && npx vite preview -c ${LAB_CONFIG} --host ${HOST} --port ${LAB_PORT}`,
+      url: LAB_URL,
       reuseExistingServer: false,
       timeout: 180_000,
     },

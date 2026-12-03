@@ -122,7 +122,16 @@ async function parity(browser, engine) {
  */
 async function tabStripe(browser) {
   const results = []
-  for (const [o, b, to, tb] of [[0.5, 0, 0.7, 0], [0.5, 20, 0.7, 20], [0, 20, 0.5, 20]]) {
+  // Bakgrunnen er ensfarget og en annen farge enn fanen, så en fane som synes
+  // gjennom innholdet, gir et stort avvik. Også en heldekkende fane over
+  // gjennomsiktig innhold prøves.
+  for (const [o, b, to, tb] of [
+    [0.5, 0, 0.7, 0],
+    [0.5, 20, 0.7, 20],
+    [0, 20, 0.5, 20],
+    [0.5, 0, 1, 0],
+    [0, 20, 1, 0],
+  ]) {
     const { page, context } = await openLab(browser, { bg: 'color', style: 'tab', cards: 4, kinds: 'titled', align: 'center', o, b, to, tb, scale: 1 })
     const geometry = await page.evaluate(() => {
       const slide = document.querySelector('.slide').getBoundingClientRect()
@@ -339,9 +348,6 @@ async function processUsage() {
 
 const EFFECTS = {
   heldekkende: { o: 1, to: 1, b: 0, tb: 0 },
-  // Så godt som heldekkende, men tegnet med fyllag: referansen for animerte
-  // kortfyll, som bare har et lag å tegne i når flaten har lag.
-  'heldekkende (lag)': { o: 0.999, to: 0.999, b: 0, tb: 0 },
   gjennomsiktig: { o: 0.6, to: 0.7, b: 0, tb: 0 },
   'uskarp 8': { o: 0.6, to: 0.7, b: 8, tb: 8 },
   'uskarp 16': { o: 0.6, to: 0.7, b: 16, tb: 16 },
@@ -377,10 +383,24 @@ async function perfRun(browser, engine, settings, device, throttle) {
   }
 }
 
+/**
+ * Animerte kortfyll: uskarphet av og på med samme dekkevne, samme fyll og like
+ * mange animerte lerreter. Den heldekkende er referansen uten lag; den har
+ * også et animert fyll, men intet filter.
+ */
+async function animatedFills(browser, engine) {
+  const runs = []
+  for (const effect of ['heldekkende', 'gjennomsiktig', 'uskarp 16']) {
+    const settings = { bg: 'mesh-animated', style: 'tab', cards: 12, kinds: 'untitled', acards: 1, ...EFFECTS[effect] }
+    runs.push({ device: 'pc', bg: 'animert + animerte kortfyll', cards: 12, effect, ...(await perfRun(browser, engine, settings, DESKTOP)) })
+  }
+  return runs
+}
+
 async function performance(browser, engine) {
   const runs = []
   const counts = [4, 12, 24, 48]
-  const effects = Object.keys(EFFECTS).filter((effect) => effect !== 'heldekkende (lag)')
+  const effects = Object.keys(EFFECTS)
   for (const cards of counts) {
     for (const effect of effects) {
       const settings = { bg: 'mesh-animated', style: 'tab', cards, kinds: 'mixed', ...EFFECTS[effect] }
@@ -388,10 +408,6 @@ async function performance(browser, engine) {
     }
   }
   if (engine === 'chromium') {
-    for (const effect of ['heldekkende (lag)', 'uskarp 16']) {
-      const settings = { bg: 'mesh-animated', style: 'tab', cards: 12, kinds: 'untitled', acards: 1, ...EFFECTS[effect] }
-      runs.push({ device: 'pc', bg: 'animert + animerte kortfyll', cards: 12, effect, ...(await perfRun(browser, engine, settings, DESKTOP)) })
-    }
     for (const effect of ['heldekkende', 'uskarp 16']) {
       const settings = { bg: 'mesh', style: 'tab', cards: 24, kinds: 'mixed', ...EFFECTS[effect] }
       runs.push({ device: 'pc', bg: 'statisk', cards: 24, effect, ...(await perfRun(browser, engine, settings, DESKTOP)) })
@@ -423,6 +439,7 @@ for (const engine of ENGINE_NAMES) {
   if (r.engineBasics.backdropFilterRendered) {
     if (wanted('visibility')) r.visibility = await visibility(browser)
     if (wanted('performance')) r.performance = await performance(browser, engine)
+    if (wanted('animatedFills')) r.animatedFills = await animatedFills(browser, engine)
   }
   results.engines[engine] = r
   await browser.close()
