@@ -106,11 +106,10 @@ import type { LogoReservation } from '../../domain/geometry'
 import { deckLogoLayout, type LogoDeck, type ThemeLogoPatch } from '../../domain/logo'
 import { err, ok, type Result } from '../../domain/result'
 import {
-  SURFACE_BLUR_RANGE,
-  SURFACE_BRIGHTNESS_RANGE,
   SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
   SURFACE_RANGES,
+  surfaceStepList,
   THEME_SURFACE_GROUPS,
   themeGroupEffect,
   withSharedSurfaceValue,
@@ -369,12 +368,23 @@ const boxShadowInputSchema = z.strictObject({
 
 /** Det samme om effektene der det står: i set_theme og set_zone_card. */
 export const SURFACE_EFFECTS_HINT =
-  'Bakgrunnseffektene på kortflatene – opasitet (opacity), bakgrunnsuskarphet (blur) og bakgrunnslysstyrke (brightness) på bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom, kan gjøres uskarp og kan gjøres lysere eller mørkere. Lagene legges i fast rekkefølge: bakgrunnen, uskarpheten, lysstyrken og øverst kortets fyll med sin opasitet. Lysstyrken er multiplikativ (brightness 1.8 gjør det bak 80 % lysere, med klipping; en fargerik mesh-gradient kan da gløde gjennom), og den virker også uten uskarphet og når opacity er 0. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere og bildetekster berøres ikke, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ingen av filtrene, men verdiene beholdes. Uskarpheten synes bare når bakgrunnen har variasjon (en gradient eller mesh-gradient). Tekstfargen velges mot det som synes gjennom; når verken svart eller hvit når kontrastkravet, blir teksten hvit med tynn svart kontur og skygge, og editoren viser et kontrastmerke.'
+  'Bakgrunnseffektene på kortflatene – opasitet (opacity), bakgrunnsuskarphet (blur) og bakgrunnslysstyrke (brightness) på bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom, kan gjøres uskarp og kan gjøres lysere. Lagene legges i fast rekkefølge: bakgrunnen, uskarpheten, lysstyrken og øverst kortets fyll med sin opasitet. Lysstyrken er multiplikativ (brightness 1.8 gjør det bak 80 % lysere, med klipping; en fargerik mesh-gradient kan da gløde gjennom), og den virker også uten uskarphet og når opacity er 0. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere og bildetekster berøres ikke, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ingen av filtrene, men verdiene beholdes. Uskarpheten synes bare når bakgrunnen har variasjon (en gradient eller mesh-gradient). Tekstfargen velges mot det som synes gjennom; når verken svart eller hvit når kontrastkravet, blir teksten hvit med tynn svart kontur og skygge, og editoren viser et kontrastmerke.'
 
-/** Grensene for én egenskap, likt i temaet og på hvert kort. */
-export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende).`
-export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}), ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max}.`
-export const SURFACE_BRIGHTNESS_HINT = `Bakgrunnslysstyrke som faktor, ${SURFACE_BRIGHTNESS_RANGE.min}–${SURFACE_BRIGHTNESS_RANGE.max} (0–${SURFACE_BRIGHTNESS_RANGE.max * 100} %), der 1 er nøytral: fargekanalene bak flaten ganges med den, aldri en innblanding av svart eller hvitt.`
+/**
+ * Hvilke tall et kall kan sende for én egenskap (§ 15.6 D), avledet av
+ * domenets trinn (`SURFACE_STEPS`) og lagringsgrenser (`SURFACE_RANGES`).
+ * Skjemaet godtar hele lagringsintervallet, så en eldre verdi kan sendes
+ * uendret; domenet avviser et nytt tall som ikke er et trinn.
+ */
+function surfaceStepHint(property: SurfaceProperty, unit = ''): string {
+  const range = SURFACE_RANGES[property]
+  return `Et nytt valg må være ett av trinnene ${surfaceStepList(property)}${unit}. Et annet tall mellom ${range.min} og ${range.max} godtas bare når det er verdien flaten allerede viser – en eldre verdi som beholdes, eller frikobling på den – og avvises ellers med INVALID_ARGUMENT.`
+}
+
+/** Grensene og trinnene for én egenskap, likt i temaet og på hvert kort. */
+export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende). ${surfaceStepHint('opacity')}`
+export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}). ${surfaceStepHint('blur', ' px')}`
+export const SURFACE_BRIGHTNESS_HINT = `Bakgrunnslysstyrke som faktor, der 1 er nøytral og høyere gjør det bak flaten lysere: fargekanalene bak flaten ganges med den, aldri en innblanding av svart eller hvitt. ${surfaceStepHint('brightness')}`
 
 /** Grensene og forklaringen for hver egenskap, de samme i temaet og på hvert kort. */
 export const SURFACE_PROPERTY_HINTS: Readonly<Record<SurfaceProperty, string>> = {

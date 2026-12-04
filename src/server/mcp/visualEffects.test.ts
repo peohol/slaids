@@ -16,6 +16,8 @@ import {
   SURFACE_BLUR_RANGE,
   SURFACE_KINDS,
   SURFACE_OPACITY_RANGE,
+  SURFACE_PROPERTIES,
+  surfaceStepList,
   THEME_SURFACE_GROUPS,
 } from '../../domain/surfaceEffect'
 import {
@@ -111,6 +113,30 @@ describe('tools/list publiserer de nye designfeltene', () => {
       }
       const blur = numeric(effects.properties![surface].properties!.blur)
       expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
+    }
+  })
+
+  it('beskriver de aktive trinnene og unntaket for verdien flaten har, i begge verktøyene', async () => {
+    // Skjemaets grenser er lagringsområdet; trinnene et nytt valg må treffe står i beskrivelsen.
+    const tools = await listedTools()
+    const fields: [string, Schema][] = [
+      ...THEME_SURFACE_GROUPS.map((group): [string, Schema] => [
+        `set_theme.cardEffects.${group}`,
+        tools.get('slaids_set_theme')!.inputSchema.properties!.cardEffects.properties![group],
+      ]),
+      ...SURFACE_KINDS.map((surface): [string, Schema] => [
+        `set_zone_card.surfaceEffects.${surface}`,
+        tools.get('slaids_set_zone_card')!.inputSchema.properties!.surfaceEffects.properties![surface],
+      ]),
+    ]
+    for (const [where, schema] of fields) {
+      for (const property of SURFACE_PROPERTIES) {
+        const field = schema.properties![property]
+        if (!field) continue
+        expect(field.description, `${where}.${property}`).toContain(surfaceStepList(property))
+        expect(field.description, `${where}.${property}`).toMatch(/allerede viser/)
+        expect(field.description, `${where}.${property}`).toMatch(/INVALID_ARGUMENT/)
+      }
     }
   })
 
