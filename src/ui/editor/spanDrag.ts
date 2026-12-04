@@ -478,30 +478,46 @@ export interface EdgeGrip {
 }
 
 /**
- * The outer edges of the zone `nodeId` that can be dragged inwards to compress
- * it — every edge that does not border other content in the zone's own split.
+ * En av sonens fire kanter, og hva et drag i den gjør.
  *
- * An edge along the parent's direction is the edge of the block the zone
- * belongs to, so it has a grip when the block ends there: at the split's own
- * edge, or at air. An edge across it has nothing beside it at this level, so it
- * always does — compressing it wraps the zone in a split of the right
- * orientation. Air itself has no grips: there is nothing in it to compress.
+ * `grip`: bare luft eller delingens egen kant ligger inntil, så kanten dras
+ * innover for å komprimere sonen fra den siden.
+ *
+ * `divider`: annet innhold ligger inntil i sonens egen deling. Delestreken
+ * mellom de to (`boundary` i `splitId`) er håndtaket der — den flytter grensen,
+ * og dratt på tvers komprimerer den de to som én blokk.
  */
-export function edgeGrips(root: LayoutNode, nodeId: NodeId): EdgeGrip[] {
+export type ZoneEdge = EdgeGrip &
+  ({ kind: 'grip' } | { kind: 'divider'; splitId: NodeId; boundary: number })
+
+/**
+ * Alle kantene til sonen `nodeId` som et drag kan ta tak i — alle fire, som
+ * eget håndtak eller som delestreken mot naboen — slik at en markert sone
+ * alltid har et håndtak på hver side. Luft har ingen: der er det ingenting å
+ * komprimere.
+ *
+ * En kant langs foreldrens retning er kanten av blokken sonen hører til, så den
+ * er et eget håndtak der blokken slutter: ved delingens egen kant eller mot
+ * luft. En kant på tvers har ingenting ved siden av seg på dette nivået, så den
+ * er alltid et eget håndtak — å komprimere den legger sonen i en deling med
+ * riktig retning.
+ */
+export function zoneEdges(root: LayoutNode, nodeId: NodeId): ZoneEdge[] {
   const node = findNode(root, nodeId)
   if (!node || isNegativeSpace(node)) return []
   const parent = findParent(root, nodeId)
   const index = parent ? parent.children.findIndex((child) => child.id === nodeId) : -1
-  const grips: EdgeGrip[] = []
+  const edges: ZoneEdge[] = []
   for (const axis of ['x', 'y'] as const) {
     for (const side of ['start', 'end'] as const) {
-      if (!parent || parent.axis !== axis) {
-        grips.push({ axis, side })
-        continue
+      const neighbourIndex = side === 'start' ? index - 1 : index + 1
+      const neighbour = parent && parent.axis === axis ? parent.children[neighbourIndex] : undefined
+      if (parent && neighbour && !isNegativeSpace(neighbour)) {
+        edges.push({ kind: 'divider', axis, side, splitId: parent.id, boundary: Math.min(index, neighbourIndex) })
+      } else {
+        edges.push({ kind: 'grip', axis, side })
       }
-      const neighbour = parent.children[side === 'start' ? index - 1 : index + 1]
-      if (!neighbour || isNegativeSpace(neighbour)) grips.push({ axis, side })
     }
   }
-  return grips
+  return edges
 }

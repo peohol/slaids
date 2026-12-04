@@ -1335,50 +1335,70 @@
 }
 
 /*
- * A selected zone's outer edges compress it inwards. The grip is a strip just
- * inside the edge with a short bar in its middle — visible only on the selected
- * zone, so the slide is not covered in handles — and it says which way it
- * works with its cursor.
+ * En markert sone har et håndtak på hver kant: et eget like innenfor kanten der
+ * den komprimeres innover, eller — der innhold ligger inntil — delestreken mot
+ * naboen. Begge har den samme korte streken på midten, synlig bare på den
+ * markerte sonen så sliden ikke dekkes av håndtak, og pekeren sier hvilken vei
+ * de virker.
+ *
+ * Streken har samme størrelse på skjermen uansett slidens skala
+ * (`--zone-unscale`), og en lys kant og en myk skygge så den synes like godt på
+ * et hvitt kort som på en mørk tittel eller bakgrunn.
  */
 .zone-edge-grip {
   position: absolute;
   pointer-events: auto;
   touch-action: none;
+}
+
+.zone-edge-grip,
+.zone-handle--edge {
   display: flex;
   align-items: center;
   justify-content: center;
+  --zone-grip-length: calc(44px * var(--zone-unscale, 1));
+  --zone-grip-thickness: calc(5px * var(--zone-unscale, 1));
 }
 
-.zone-edge-grip::after {
+.zone-edge-grip::after,
+.zone-handle--edge::after {
   content: '';
+  flex: none;
   border-radius: 999px;
   background: var(--zone-outline-selected);
-  opacity: 0.55;
-  transition: opacity 120ms ease;
+  box-shadow:
+    0 0 0 calc(1.5px * var(--zone-unscale, 1)) #fff,
+    0 calc(1px * var(--zone-unscale, 1)) calc(4px * var(--zone-unscale, 1)) rgb(0 0 0 / 0.35);
+  opacity: 0.85;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
 }
 
-.zone-edge-grip:hover::after {
+.zone-edge-grip:hover::after,
+.zone-handle--edge:hover::after {
   opacity: 1;
+  transform: scale(1.15);
 }
 
 .zone-edge-grip--x {
   cursor: ew-resize;
 }
 
-.zone-edge-grip--x::after {
-  width: 30%;
-  max-width: 6px;
-  height: min(40%, 64px);
-}
-
 .zone-edge-grip--y {
   cursor: ns-resize;
 }
 
-.zone-edge-grip--y::after {
-  height: 30%;
-  max-height: 6px;
-  width: min(40%, 64px);
+.zone-edge-grip--x::after,
+.zone-handle--edge.zone-handle--x::after {
+  width: min(var(--zone-grip-thickness), 50%);
+  height: min(var(--zone-grip-length), 40%);
+}
+
+.zone-edge-grip--y::after,
+.zone-handle--edge.zone-handle--y::after {
+  height: min(var(--zone-grip-thickness), 50%);
+  width: min(var(--zone-grip-length), 40%);
 }
 
 /* The zones a drag is acting on as one block. */

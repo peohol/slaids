@@ -21,7 +21,7 @@ import { pressedButton } from '../components/pressed'
 import { Tooltip } from '../components/Tooltip'
 import { unavailable } from '../components/unavailable'
 import { ZoneBreadcrumb } from './ZoneBreadcrumb'
-import { edgeGrips, type EdgeGrip } from './spanDrag'
+import { zoneEdges, type EdgeGrip } from './spanDrag'
 import type { ZoneDragStart } from './zoneGesture'
 
 export interface ZoneActionMenuItem {
@@ -114,6 +114,13 @@ const EDGE_GRIP_PX = 12
 
 const EDGE_GRIP_HINT = 'Dra innover for å komprimere fra denne siden. Hold Shift for å komprimere fra begge sider.'
 
+const DIVIDER_EDGE_HINT = 'Dra for å flytte grensen mot nabosonen. Dra på tvers for å komprimere begge.'
+
+/** Nøkkelen til delestreken etter barn nr. `boundary` i `splitId`. */
+function dividerKey(splitId: NodeId, boundary: number): string {
+  return `${splitId}:${boundary}`
+}
+
 /** The strip just inside `rect` along one of its edges. */
 function gripRect(rect: Rect, grip: EdgeGrip, thickness: number): Rect {
   const across = Math.min(thickness, (grip.axis === 'x' ? rect.width : rect.height) / 3)
@@ -168,12 +175,22 @@ export function ZoneOverlay({
   const nodes = collectNodes(slide.root)
   const selectedRect = selectedNodeId ? geometry.rects.get(selectedNodeId) : undefined
   const handles = !selectionOnly && !dragging
-  const grips =
-    handles && selectedNodeId && selectedRect ? edgeGrips(slide.root, selectedNodeId) : []
+  // Hver kant av den markerte sonen får et synlig håndtak: et eget der den kan
+  // komprimeres innover, ellers delestreken mot naboen.
+  const edges = handles && selectedNodeId && selectedRect ? zoneEdges(slide.root, selectedNodeId) : []
+  const grips = edges.filter((edge) => edge.kind === 'grip')
+  const edgeDividers = new Set(
+    edges.flatMap((edge) => (edge.kind === 'divider' ? [dividerKey(edge.splitId, edge.boundary)] : [])),
+  )
   const activeRect = dragging ? unionOf(dragging.ids.map((id) => dragging.rects.get(id))) : null
 
   return (
-    <div className="zone-overlay" data-testid="zone-overlay">
+    <div
+      className="zone-overlay"
+      data-testid="zone-overlay"
+      // Håndtakene tegnes like store på skjermen uansett hvor stor sliden er.
+      style={{ '--zone-unscale': 1 / scale } as React.CSSProperties}
+    >
       {nodes.map((node) => {
         const rect = geometry.rects.get(node.id)
         // Air a drag is fading in or out has no room yet, and no outline.
@@ -216,14 +233,17 @@ export function ZoneOverlay({
                 node.axis === 'x'
                   ? { x: a.x + a.width, y: parentRect.y, width: handleGap, height: parentRect.height }
                   : { x: parentRect.x, y: a.y + a.height, width: parentRect.width, height: handleGap }
+              const edge = edgeDividers.has(dividerKey(node.id, index))
               return (
                 <div
                   key={`${node.id}-${index}`}
-                  className={`zone-handle zone-handle--${node.axis}`}
+                  className={`zone-handle zone-handle--${node.axis}${edge ? ' zone-handle--edge' : ''}`}
                   style={absoluteStyle(rect)}
                   data-testid="ratio-handle"
                   data-split-id={node.id}
                   data-boundary={index}
+                  data-selected-edge={edge || undefined}
+                  title={edge ? DIVIDER_EDGE_HINT : undefined}
                   onPointerDown={(event) =>
                     onHandleDown(
                       { kind: 'boundary', splitId: node.id, boundary: index, shift: event.shiftKey },
