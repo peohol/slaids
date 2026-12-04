@@ -415,6 +415,73 @@ test.describe('compressing zones into air', () => {
     },
   )
 
+  test(
+    'a selected zone has a visible handle that a press reaches on every edge',
+    { tag: '@pr' },
+    async ({ page }) => {
+      const guard = watchForErrors(page)
+      await createPresentation(page, 'Alle kanter')
+      await enterZoneMode(page)
+      await splitSelected(page, [1, 1, 1], 'y')
+      const zones = await zoneRects(page)
+      await page.getByTestId('mode-content').click()
+      for (const zone of zones) await addContentToZone(page, zone.id, 'untitled-card')
+      await enterZoneMode(page)
+
+      for (const zone of zones) {
+        await select(page, zone)
+        const handles = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-testid="edge-grip"], [data-selected-edge]')].map(
+            (handle) => {
+              const box = handle.getBoundingClientRect()
+              const bar = getComputedStyle(handle, '::after')
+              const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+              return {
+                box: { x: box.left, y: box.top, width: box.width, height: box.height },
+                // Streken måles i slidens målestokk og regnes om til skjermen under.
+                bar: { width: parseFloat(bar.width), height: parseFloat(bar.height), opacity: Number(bar.opacity) },
+                reached: document.elementFromPoint(centre.x, centre.y) === handle,
+              }
+            },
+          ),
+        )
+        expect(handles).toHaveLength(4)
+        const scale = await scaleOf(page)
+        const topLeft = await slidePoint(page, zone.x, zone.y)
+        const bottomRight = await slidePoint(page, zone.x + zone.w, zone.y + zone.h)
+        const screen = { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y }
+        const near = (a: number, b: number) => Math.abs(a - b) < 40
+        const sides = handles.map(({ box }) => {
+          const x = box.x + box.width / 2
+          const y = box.y + box.height / 2
+          if (box.width < box.height) return near(x, screen.left) ? 'left' : near(x, screen.right) ? 'right' : '?'
+          return near(y, screen.top) ? 'top' : near(y, screen.bottom) ? 'bottom' : '?'
+        })
+        expect(sides.sort()).toEqual(['bottom', 'left', 'right', 'top'])
+        for (const handle of handles) {
+          expect(handle.reached).toBe(true)
+          expect(handle.bar.opacity).toBeGreaterThan(0.5)
+          const long = Math.max(handle.bar.width, handle.bar.height) * scale
+          const thick = Math.min(handle.bar.width, handle.bar.height) * scale
+          expect(long).toBeGreaterThanOrEqual(30)
+          expect(thick).toBeGreaterThanOrEqual(4)
+        }
+      }
+
+      // Den midterste sonens underkant er delestreken mot naboen: dratt opp
+      // blir sonen lavere og naboen høyere.
+      await select(page, zones[1])
+      const bottom = page.locator('[data-selected-edge][data-boundary="1"]')
+      const box = (await bottom.boundingBox())!
+      await dragFrom(page, centreOf(box), 0, -60)
+      const after = await zoneRects(page)
+      const byId = (id: string) => after.find((zone) => zone.id === id)!
+      expect(byId(zones[1].id).h).toBeLessThan(zones[1].h)
+      expect(byId(zones[2].id).h).toBeGreaterThan(zones[2].h)
+      expect(guard.errors).toEqual([])
+    },
+  )
+
   test('an outer edge compresses from its own side, and Shift from both', async ({ page }) => {
     await createPresentation(page, 'Ytterkant')
     await enterZoneMode(page)
