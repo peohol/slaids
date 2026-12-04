@@ -515,6 +515,8 @@ test.describe('fanens plass over innholdet', () => {
       ['card', '40'],
       ['cardTitle', '60'],
     ] as const) {
+      // Gruppene følger fellesverdien til de frikobles (§ 15.6 D).
+      await modal.getByTestId(`theme-${surface}-effect-opacity-link`).click()
       const number = modal.getByTestId(`theme-${surface}-effect-opacity-number`)
       await number.fill(value)
       await number.press('Enter')
