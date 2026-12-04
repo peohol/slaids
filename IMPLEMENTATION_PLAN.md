@@ -4387,6 +4387,18 @@ utseendet skaleres med sliden. Av beholder verdiene. Migrer gamle
 dekk og maler til eksakt dagens aktive skygge eller ingen skygge.
 Én avledning i metrics/rendering; ingen påvirkning på geometri/fit.
 
+*Løsning:* `theme.boxShadow` (`src/domain/boxShadow.ts`), ved siden av
+bryteren `boxShadows`. Felles grenser for alle innganger: uskarphet 0–64 px,
+spredning −32–32 px, forskyvning −64–64 px hver vei og opasitet 0–100 %;
+editoren går i hele px og hele prosent. Standard er x 0, y 5, uskarphet 16,
+spredning 0, svart og 28 %. `boxShadowCss` tegner hovedskyggen og under den en
+kontaktskygge avledet av den (forskyvning og spredning × 0,2, uskarphet × 3/16,
+opasitet × 5/7, tonet inn med uskarpheten opp til 16 px). Standardverdien gir
+dermed nøyaktig den gamle tolagsskyggen, og en skarp skygge får ett lag. Gamle
+dekk og maler får standardverdien. Effekter-fanens gruppe «Skygger» har
+bryteren, et eksempel i slidens målestokk, fem glidebrytere med tallfelt og
+fargevelgeren; agentens `set_theme.boxShadow` er delvis.
+
 ### D. Bakgrunnseffekter og fellesjustering
 
 - Fire eksisterende grupper (§ 14.4): Kortbakgrunn,
