@@ -20,7 +20,7 @@
  * `domain/fonts.ts`.
  */
 
-import { findFontByFamily, googleFontsHref, webFontFaces, webFontsFor } from '../domain/fonts'
+import { findFontByFamily, googleFontsHref, webFontSpecs, webFontsFor } from '../domain/fonts'
 import { fontCoverageText } from './fontSamples'
 
 /**
@@ -117,6 +117,21 @@ function stylesheetReady(link: HTMLLinkElement): Promise<void> {
   })
 }
 
+/**
+ * Last flatene for akkurat denne teksten, og svar om de er der.
+ *
+ * Google deler en familie i filer etter tegnområde, så det er teksten som
+ * avgjør hvilke filer som trengs: `load()` uten tekst laster bare filen for
+ * mellomrom. En flate som ikke dekker noen av tegnene, lastes ikke og teller
+ * ikke. Uten tekst velger nettleseren, slik den alltid har gjort. Brukes også
+ * av PDF-eksporten, med teksten siden faktisk tegner.
+ */
+export async function facesReady(fonts: FontFaceSet, specs: readonly string[], text: string): Promise<boolean> {
+  const sample = text === '' ? undefined : text
+  await Promise.all(specs.map((spec) => fonts.load(spec, sample)))
+  return specs.every((spec) => fonts.check(spec, sample))
+}
+
 async function loadFamily(family: string, text: string): Promise<boolean> {
   if (typeof document === 'undefined') return false
   const link = injectStylesheet(family)
@@ -127,9 +142,7 @@ async function loadFamily(family: string, text: string): Promise<boolean> {
   // to verify; the stylesheet is as far as this environment goes.
   if (!fonts) return true
 
-  const specs = webFontFaces(family).flatMap(({ family: face, weights }) =>
-    weights.map((weight) => `${weight} 16px "${face}"`),
-  )
+  const specs = webFontSpecs([family]).map(({ spec }) => spec)
   /*
    * Lastet og kontrollert, og lastet på nytt så lenge kontrollen sier nei.
    *
@@ -142,11 +155,8 @@ async function loadFamily(family: string, text: string): Promise<boolean> {
    * gjelder hele løkken; rundene er begrenset bare så et `check()` som aldri
    * sier ja, ikke kan gå i ring.
    */
-  // Uten kjente tegn får nettleseren velge, slik den alltid har gjort.
-  const sample = text === '' ? undefined : text
   for (let round = 0; round < LOAD_ROUNDS; round += 1) {
-    await Promise.all(specs.map((spec) => fonts.load(spec, sample)))
-    if (specs.every((spec) => fonts.check(spec, sample))) return true
+    if (await facesReady(fonts, specs, text)) return true
   }
   return false
 }
@@ -172,7 +182,7 @@ function withTimeout(work: Promise<boolean>, ms: number): Promise<boolean> {
  * dem fonten er laget for. En familie som allerede har alle tegnene, svarer
  * straks.
  */
-export function ensureWebFonts(stacks: string[], text = ''): Promise<FontLoadOutcome> {
+export function ensureWebFonts(stacks: readonly string[], text = ''): Promise<FontLoadOutcome> {
   const families = webFontsFor(stacks)
   if (families.length === 0 || typeof document === 'undefined') {
     return Promise.resolve({ ready: [], failed: [] })
@@ -208,9 +218,13 @@ export function ensureWebFonts(stacks: string[], text = ''): Promise<FontLoadOut
   })
 }
 
-/** Whether every web font in these stacks is already usable, with no waiting. */
-export function webFontsReady(stacks: string[]): boolean {
-  return webFontsFor(stacks).every((family) => usable.has(family))
+/**
+ * Om hver webfont i stablene allerede kan tegne teksten, uten å vente: familien
+ * er lastet, og hvert tegn i teksten er bekreftet. Et nytt tegn i samme familie
+ * er ikke klart før filen for det er lastet.
+ */
+export function webFontsReady(stacks: readonly string[], text = ''): boolean {
+  return webFontsFor(stacks).every((family) => usable.has(family) && missingText(family, text) === '')
 }
 
 /** Test seam: forget what has been loaded so a case can start from nothing. */

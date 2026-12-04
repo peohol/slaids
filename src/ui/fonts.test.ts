@@ -134,7 +134,22 @@ describe('ensureWebFonts', () => {
     await first
     ok = false
     expect(await ensureWebFonts([INTER], 'Ж')).toEqual({ ready: [], failed: ['Inter'] })
+    // Klar for det som var lastet, men ikke for tegnet som feilet.
     expect(webFontsReady([INTER])).toBe(true)
+    expect(webFontsReady([INTER], 'Ж')).toBe(false)
+  })
+
+  it('er ikke klar for et nytt tegn i en lastet familie før filen for det er lastet', async () => {
+    stubFontFaceSet()
+    const first = ensureWebFonts([INTER], 'Hei')
+    linkFor('Inter').dispatchEvent(new Event('load'))
+    await first
+    expect(webFontsReady([INTER], 'Hei')).toBe(true)
+    expect(webFontsReady([INTER], 'Hei Ж')).toBe(false)
+    const more = ensureWebFonts([INTER], 'Hei Ж')
+    expect(webFontsReady([INTER], 'Hei Ж')).toBe(false)
+    await more
+    expect(webFontsReady([INTER], 'Hei Ж')).toBe(true)
   })
 
   it('gives up on a request that never answers', async () => {

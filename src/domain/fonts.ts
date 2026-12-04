@@ -538,6 +538,29 @@ export function webFontFaces(family: string): WebFontFaceRequest[] {
   ]
 }
 
+/** Én flate og vekt som CSS-fontangivelse, slik `document.fonts.load/check` tar den. */
+export interface WebFontSpec {
+  family: string
+  spec: string
+}
+
+/**
+ * Hver vekt av hver flate som fullfører disse familiene, med den delte
+ * symbolfonten én gang. Én regel for hva «lastet» betyr, i nettleseren
+ * (`ui/fonts.ts`), i PDF-en derfra og i den hodeløse tegningen
+ * (`render/chromium.ts`).
+ */
+export function webFontSpecs(families: readonly string[]): WebFontSpec[] {
+  const specs = new Map<string, WebFontSpec>()
+  for (const face of families.flatMap(webFontFaces)) {
+    for (const weight of face.weights) {
+      const spec = `${weight} 16px "${face.family}"`
+      specs.set(spec, { family: face.family, spec })
+    }
+  }
+  return [...specs.values()]
+}
+
 function googleFamilyQuery(family: string, weights: readonly number[]): string {
   const encoded = encodeURIComponent(family).replace(/%20/g, '+')
   return weights.length === 1 && weights[0] === 400

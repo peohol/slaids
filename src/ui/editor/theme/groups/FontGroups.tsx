@@ -13,7 +13,7 @@
  * tegnes med reservefonten – endringen avvises og det sies høyt.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   findFontById,
   findFontByStack,
@@ -27,7 +27,8 @@ import {
 import { FONT_SCALE_PRESETS } from '../../../../domain/metrics'
 import type { PresentationTheme } from '../../../../domain/types'
 import { useEditorStore } from '../../../../state/store'
-import { FontPicker, categoryLabel, useFontCommit } from '../../FontPicker'
+import { FontPicker, categoryLabel, fontLimitations, useFontCommit } from '../../FontPicker'
+import { useWebFonts } from '../../../useWebFonts'
 import { ThemeGroup } from '../ThemeGroup'
 import { applyThemePatch, themeGroupReset } from '../themeChange'
 import { useThemeTask } from '../themeWorkspaceContext'
@@ -179,24 +180,54 @@ export function FontFamilyGroup({ presentation }: ThemeTabProps) {
  * Titler, korttitler og brødtekst i temaets egne skrifter, så valget kan
  * bedømmes uten å lete etter en slide som har alle (§ 15.6 B).
  */
+/** Eksempelet for hver rolle, i den størrelsen og vekten rollen har på sliden. */
+const FONT_SAMPLES: readonly { role: ThemeFontRole; className: string; text: string }[] = [
+  { role: 'titles', className: 'theme-font-sample__title', text: 'Ærlige svar på store spørsmål' },
+  { role: 'cardTitles', className: 'theme-font-sample__card-title', text: 'Tre funn fra høstens måling' },
+  {
+    role: 'body',
+    className: 'theme-font-sample__body',
+    text: 'Brødteksten bærer innholdet. Den skal være lett å lese på avstand, også med æ, ø og å – og tall som 1 234,56.',
+  },
+]
+
 export function FontSampleGroup({ shown }: ThemeTabProps) {
-  const theme = shown.theme
-  const sample = (role: ThemeFontRole) => ({ fontFamily: renderFontStack(themeFont(theme, role)) })
   return (
     <ThemeGroup id="font-sample" title="Eksempel">
       <div className="theme-font-sample" data-testid="theme-font-sample">
-        <p className="theme-font-sample__title" style={sample('titles')}>
-          Ærlige svar på store spørsmål
-        </p>
-        <p className="theme-font-sample__card-title" style={sample('cardTitles')}>
-          Tre funn fra høstens måling
-        </p>
-        <p className="theme-font-sample__body" style={sample('body')}>
-          Brødteksten bærer innholdet. Den skal være lett å lese på avstand, også med æ, ø og å – og tall som
-          1 234,56.
-        </p>
+        {FONT_SAMPLES.map(({ role, className, text }) => (
+          <FontSample key={role} role={role} stack={themeFont(shown.theme, role)} className={className} text={text} />
+        ))}
       </div>
     </ThemeGroup>
+  )
+}
+
+/**
+ * Ett eksempel, med det skriften ikke kan sagt rett under: mangler den tegn,
+ * eller er den ennå ikke lastet eller kunne ikke lastes, står det der – og
+ * teksten, som da er tegnet med reservefonten, vises nedtonet, så den ikke
+ * kan forveksles med den valgte skriften.
+ */
+function FontSample({ role, stack, className, text }: { role: ThemeFontRole; stack: string; className: string; text: string }) {
+  const stacks = useMemo(() => [stack], [stack])
+  const { state } = useWebFonts(stacks, text)
+  const font = findFontByStack(stack)
+  const notes = [
+    ...(font ? fontLimitations(font) : []),
+    ...(state === 'pending' ? ['lastes …'] : state === 'failed' ? ['kunne ikke lastes, vises med reservefonten'] : []),
+  ]
+  return (
+    <div className="theme-font-sample__item" data-font-state={state} data-testid={`theme-font-sample-${role}`}>
+      <p className={className} style={{ fontFamily: renderFontStack(stack) }}>
+        {text}
+      </p>
+      {notes.length > 0 && (
+        <p className="theme-font-sample__note" data-testid={`theme-font-sample-${role}-note`}>
+          {fontLabelFor(stack)}: {notes.join(', ')}
+        </p>
+      )}
+    </div>
   )
 }
 

@@ -3,6 +3,7 @@ import { createUntitledCard } from './content'
 import { createLeaf } from './layout'
 import {
   QR_PAGE_ID,
+  deckCharacters,
   deckSectionColors,
   deckPages,
   deckProgress,
@@ -216,5 +217,31 @@ describe('deckSectionColors', () => {
     for (const page of pages) {
       expect(colors.get(page.id)).toEqual({ accent: '#abcdef', background: '#fedcba' })
     }
+  })
+})
+
+describe('deckCharacters', () => {
+  it('tar med referansenes forfatter, tittel, år og adresse, som blir tekst på referansesiden', () => {
+    const deck = withCitation()
+    const cited = {
+      ...deck,
+      references: [{ id: 'r1', title: 'Исследование', authors: 'Παπαδόπουλος', url: 'https://例え.jp/ŝ', year: '२०२६' }],
+    }
+    const chars = deckCharacters(cited, deckPages(cited, { citationStyle: 'author-year' }))
+    for (const char of 'ИсΠπ例ŝ२') expect(chars).toContain(char)
+    // Dekkets egen tekst er med, og ingen mellomrom.
+    expect(chars).toContain('å')
+    expect(chars).not.toMatch(/\s/)
+  })
+
+  it('tar ikke med en referanse som ikke er sitert, for den tegnes ikke', () => {
+    const deck = { ...withCitation(), references: [{ id: 'r9', title: 'Ж', authors: '', url: '', year: '' }] }
+    expect(deckCharacters(deck)).not.toContain('Ж')
+  })
+
+  it('tar med adressen på QR-siden', () => {
+    const deck = createPresentation({ title: 'Delt' })
+    const chars = deckCharacters(deck, deckPages(deck, { shareUrl: 'https://slaids.example/ŝ' }))
+    expect(chars).toContain('ŝ')
   })
 })

@@ -290,6 +290,15 @@ lokale fontene Slaids alltid har hatt (§ 15.6 B):
   som ikke kan lastes, avvises med en melding. For en familie lastes de nærmeste
   vektene den faktisk har til 400, 600 og 700; mangler fet, lager nettleseren
   den.
+- **Klar betyr klar for tegnene som tegnes.** Google deler en familie i filer
+  etter tegnområde, så skriftene lastes og kontrolleres for tegnene sidene
+  faktisk viser, også referansesidene (forfatter, tittel, år og adresse) og
+  QR-sidens adresse (`deckCharacters`). Editoren og framvisningen er ikke klare
+  før filen for et nytt tegn er lastet (`useWebFonts`), et skriftvalg laster
+  også tegn som skrives mens det venter, og PDF-eksporten og den hodeløse
+  tegningen kontrollerer teksten på hver side. En fil som ikke kan lastes, gir
+  feil, ikke en side i reservefonten. Eksemplene i Skrift-fanen sier fra når en
+  skrift mangler tegn, lastes eller ikke kunne lastes.
 - **Én felles skrift, og egne skrifter der man vil.** Temaet har en felles
   skrift og kan gi titler, korttitler og brødtekst hver sin (`theme.fonts`). En
   rolle uten egen skrift står som «Følger felles» og følger med når den felles

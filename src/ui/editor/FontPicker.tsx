@@ -42,8 +42,8 @@ import { repository } from '../../persistence/activeRepository'
 import { notify } from '../../state/toast'
 import { updateUserSettings, useUserSettings } from '../../state/userSettings'
 import { Icon } from '../components/Icon'
-import { ensureWebFonts } from '../fonts'
-import { textCharacters } from '../../domain/richdoc'
+import { ensureWebFonts, webFontsReady } from '../fonts'
+import { deckCharacters, deckPages } from '../../domain/pages'
 import { useEditorStore } from '../../state/store'
 import { beginFontChoice } from './fontChoice'
 import {
@@ -151,6 +151,23 @@ interface RowProps {
   onToggleFavorite: (font: FontOption) => void
 }
 
+/**
+ * Det en skrift ikke kan, kort sagt: en lokal skrift avhenger av maskinen, en
+ * skrift uten latinske bokstaver har bare sine egne skriftsystemer, og en
+ * latinsk webfont uten målt bredde mangler æ, ø eller å. Vises både i
+ * velgeren og under temaets eksempel.
+ */
+export function fontLimitations(font: FontOption): string[] {
+  return [
+    ...(isWebFont(font) ? [] : ['lokal, avhenger av maskinen']),
+    ...(!fontHasLatin(font)
+      ? [`bare ${font.subsets.map(subsetLabel).join(', ')}`]
+      : isWebFont(font) && font.advance === undefined
+        ? ['mangler æ, ø eller å']
+        : []),
+  ]
+}
+
 function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick, onToggleFavorite }: RowProps) {
   const [element, setElement] = useState<HTMLLIElement | null>(null)
   const text = fontSampleText(font, subset)
@@ -158,15 +175,7 @@ function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick
   const ready = state === 'ready'
   const family = text === null ? undefined : fontSampleFamily(font, text)
   const latin = fontHasLatin(font)
-  const notes = [
-    categoryLabel(font.category),
-    ...(isWebFont(font) ? [] : ['lokal, avhenger av maskinen']),
-    ...(!latin
-      ? [`bare ${font.subsets.map(subsetLabel).join(', ')}`]
-      : isWebFont(font) && font.advance === undefined
-        ? ['mangler æ, ø eller å']
-        : []),
-  ]
+  const notes = [categoryLabel(font.category), ...fontLimitations(font)]
   return (
     <li ref={setElement} className="font-row" data-selected={selected || undefined}>
       <button
@@ -461,6 +470,13 @@ export function FontPicker({
  * som ikke kan lastes, avvises og sies høyt. Et valg som ble tatt i bruk,
  * havner øverst i «Nylig brukt».
  */
+/** Tegnene dekket i editoren tegner nå, med referansesidene (`deckCharacters`). */
+function deckText(): string {
+  const deck = useEditorStore.getState().presentation
+  if (!deck) return ''
+  return deckCharacters(deck, deckPages(deck, { citationStyle: useUserSettings.getState().citationStyle }))
+}
+
 export function useFontCommit() {
   const [pendingId, setPendingId] = useState<string | null>(null)
 
@@ -472,16 +488,21 @@ export function useFontCommit() {
       if (font.stack === current) return true
       setPendingId(font.id)
       try {
-        // Også tegnene dekket faktisk bruker, så fit måles mot dem.
-        const deck = useEditorStore.getState().presentation
-        const { failed } = await ensureWebFonts([font.stack], textCharacters(deck))
-        if (!choice.current()) return false
-        if (failed.length > 0) {
-          notify.error(
-            `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,
-          )
-          return false
-        }
+        // Også tegnene dekket faktisk tegner, så fit måles mot dem. Fikk
+        // teksten nye tegn mens skriften lastet, lastes de også før valget
+        // tas i bruk; en fil som ikke kunne lastes, gjør valget mislykket.
+        let text = deckText()
+        do {
+          const { failed } = await ensureWebFonts([font.stack], text)
+          if (!choice.current()) return false
+          if (failed.length > 0) {
+            notify.error(
+              `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,
+            )
+            return false
+          }
+          text = deckText()
+        } while (!webFontsReady([font.stack], text))
         apply(font.stack)
         if (useUserSettings.getState().status === 'ready') {
           // Nylig brukt er en bekvemmelighet: et valg som ikke kunne huskes, står likevel.
