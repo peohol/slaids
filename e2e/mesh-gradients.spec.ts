@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures'
 import { decodePng } from '../src/render/png'
-import { showThemeTab, themeWorkspace, backToLibrary, choosePresentationAction, stage, toast, waitForSaved } from './helpers'
+import { showThemeTab, themeWorkspace, backToLibrary, choosePresentationAction, stage, toast, waitForSaved, closeTheme, showThemeExample } from './helpers'
 import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 
 /**
@@ -64,13 +64,14 @@ test.describe('mesh-gradienter', () => {
 
   test('fyller forsiden med et stillbilde som står seg etter omlasting og i presentasjonsmodus', { tag: '@pr' }, async ({ page }) => {
     await newDeck(page, '/')
+    await showThemeExample(page)
     const preview = page.getByTestId('theme-preview').locator('.slide').first()
     await chooseAuroraForFront(page)
     // Fargeprøvene og forhåndsvisningen er bilder fra den delte tegneren.
     await expect.poll(() => backgroundImage(preview)).toMatch(/^url\("blob:/)
     if (SCREENSHOTS) await page.locator('.popover').screenshot({ path: `${SCREENSHOTS}/velger-mesh.png` })
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await waitForSaved(page)
 
     const slide = stage(page).locator('.slide').first()
@@ -96,7 +97,7 @@ test.describe('mesh-gradienter', () => {
     await newDeck(page, '/')
     await chooseAuroraForFront(page)
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await waitForSaved(page)
     // Forsiden på scenen, til sammenligning.
     await page.getByTestId('filmstrip-item').first().click()
@@ -125,7 +126,7 @@ test.describe('mesh-gradienter', () => {
     await newDeck(page, '/')
     await chooseAuroraForFront(page)
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await waitForSaved(page)
     const slide = stage(page).locator('.slide').first()
     await expect.poll(() => backgroundImage(slide)).toMatch(/^url\("blob:/)
@@ -151,7 +152,7 @@ test.describe('mesh-gradienter', () => {
       await newDeck(page, '/')
       await chooseAuroraForFront(page)
       await page.keyboard.press('Escape')
-      await page.getByTestId('theme-done').click()
+      await closeTheme(page)
       const slide = stage(page).locator('.slide').first()
       await expect.poll(() => backgroundImage(slide)).toMatch(/^url\("blob:/)
       expect(await distinctColors(page, slide)).toBeGreaterThan(40)

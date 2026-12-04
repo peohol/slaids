@@ -11,6 +11,8 @@ import {
   stage,
   waitForSaved,
   zoneRects,
+  closeTheme,
+  showThemeExample,
 } from './helpers'
 
 /**
@@ -311,6 +313,7 @@ test.describe('gradienteditoren', () => {
 
   test('fyller forsiden fra biblioteket, og egne gradienter lagres, får nytt navn og slettes', { tag: '@pr' }, async ({ page }) => {
     await newDeck(page)
+    await showThemeExample(page)
     const preview = page.getByTestId('theme-preview').locator('.slide').first()
     const backgroundImage = () => preview.evaluate((node) => getComputedStyle(node).backgroundImage)
     await page.getByTestId('theme-front-background').click()
@@ -356,7 +359,7 @@ test.describe('gradienteditoren', () => {
     await picker.getByTestId('palette').locator('[data-color]').first().click()
     await expect.poll(backgroundImage).toBe('none')
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     // Biblioteket er lagret: det er der etter en omlasting.
     await page.reload()
@@ -387,7 +390,7 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('gradient-dialog').getByTestId('contrast-note')).toBeVisible()
     await page.getByTestId('gradient-dialog-done').click()
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     const badge = page.getByTestId('contrast-badge')
     await expect(badge).toBeVisible()
@@ -408,7 +411,7 @@ test.describe('gradienteditoren', () => {
     await page.locator('.popover').getByTestId('fill-mode-gradient').click()
     await page.locator('.popover [data-gradient-id="builtin:hav"]').click()
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await waitForSaved(page)
 
     await page.reload()
@@ -504,7 +507,7 @@ test.describe('gradienteditoren', () => {
     await page.getByTestId('fill-mode-solid').click()
     await page.locator('.popover').screenshot({ path: `${SCREENSHOTS}/velger-ensfarget.png` })
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await page.screenshot({ path: `${SCREENSHOTS}/editor-med-gradient.png` })
   })
 })

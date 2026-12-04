@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type FileChooser, type Locator, type Page } from './fixtures'
-import { showThemeTab, themeWorkspace, addContentToZone, backToLibrary, stage, toast, zoneRects } from './helpers'
+import { showThemeTab, themeWorkspace, addContentToZone, backToLibrary, stage, toast, zoneRects, closeTheme, showThemeExample } from './helpers'
 import { createMesh, defaultAnimation } from '../src/domain/mesh/model'
 import { meshFillJson, normalizeMeshFill } from '../src/domain/meshFill'
 
@@ -394,7 +394,7 @@ test.describe('mesh-editoren', () => {
 
     // Etter omlasting, i et nytt dekk: fortsatt der, fortsatt merket.
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await page.reload()
     await backToLibrary(page)
     const again = await pickerInNewDeck(page)
@@ -403,7 +403,7 @@ test.describe('mesh-editoren', () => {
 
     // Kontekstmenyen for en korttittel: den animerte gradienten har ett merke.
     await page.keyboard.press('Escape')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
     await stage(page).locator('.card-header').click({ button: 'right' })
@@ -461,6 +461,7 @@ test.describe('mesh-editoren', () => {
       const shown = await samples(page, page.locator('.mesh-surface__canvas'), frame)
       await dialog.getByTestId('gradient-dialog-done').click()
       await page.keyboard.press('Escape')
+      await showThemeExample(page)
       const slide = page.getByTestId('theme-preview').locator('.slide').first()
       await expect.poll(() => slide.evaluate((node) => getComputedStyle(node).backgroundImage)).toMatch(/^url\("blob:/)
       const filled = await samples(page, await bareBackground(page, slide), { x: 0, y: 0, width: 1, height: 1 })
@@ -523,6 +524,7 @@ test.describe('mesh-editoren', () => {
           // … og er det fyllet sliden faktisk får.
           await dialog.getByTestId('gradient-dialog-done').click()
           await page.keyboard.press('Escape')
+          await showThemeExample(page)
           const slide = page.getByTestId('theme-preview').locator('.slide').first()
           await expect.poll(() => slide.evaluate((node) => getComputedStyle(node).backgroundImage)).toMatch(/^url\("blob:/)
           const filled = await samples(page, await bareBackground(page, slide), { x: 0, y: 0, width: 1, height: 1 })

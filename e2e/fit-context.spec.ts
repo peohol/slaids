@@ -32,6 +32,7 @@ import {
   chooseFromToolbarMenu,
   createFromLibrary,
   chooseThemeFont,
+  closeTheme,
 } from './helpers'
 
 /* ------------------------------------------------------------------ *
@@ -252,7 +253,7 @@ test.describe('restoring a slide title', () => {
     await openTheme(page, 'fonts')
     await chooseThemeFont(page, 'titles', 'Consolas')
     await expect.poll(() => renderedHeadingFont(page)).toContain('Consolas')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     // The text comes back whole, in the wider font, set smaller to fit its line.
     await page.getByTestId('toggle-title').click()

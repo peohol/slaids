@@ -79,7 +79,6 @@ export interface TopToolbarProps
   onShowShortcuts: () => void
   onEditAutocorrect: () => void
   onPresent: () => void
-  onOpenTheme: () => void
   /** The deck's shared visual premise for its pictures; see `ImageBriefModal`. */
   onOpenImageBrief: () => void
   /** Analyse and shrink every picture in the deck; see `ImageOptimizeModal`. */

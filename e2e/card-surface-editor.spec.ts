@@ -228,7 +228,7 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
       await modal.getByTestId(`theme-shared-effect-${property}-number`).fill(value)
       await modal.getByTestId(`theme-shared-effect-${property}-number`).press('Enter')
     }
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await stage(page).getByTestId('empty-zone-untitled-card').first().click()
     await caretInto(card(page).locator('.subfield .tiptap').first())
     await page.keyboard.insertText('Lesbar tekst på et gjennomsiktig kort')

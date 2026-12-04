@@ -18,6 +18,8 @@ import {
   watchForErrors,
   chooseThemeFont,
   themeWorkspace,
+  closeTheme,
+  showThemeExample,
 } from './helpers'
 
 const PREVIEW_TEXTS = [
@@ -92,6 +94,7 @@ test.describe('temaeditoren', () => {
 
     const modal = page.getByTestId('theme-workspace')
     await expect(modal).toBeVisible()
+    await showThemeExample(page)
     const preview = modal.getByTestId('theme-preview')
     await expect(preview).toBeVisible()
 
@@ -123,9 +126,8 @@ test.describe('temaeditoren', () => {
     await expect(preview).toBeInViewport({ ratio: 1 })
     expect(await preview.evaluate((node) => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true)
 
-    // Lukking beholder dekket.
-    await modal.getByTestId('theme-done').click()
-    await expect(modal).toHaveCount(0)
+    // Sammenfolding beholder dekket.
+    await closeTheme(page)
     await expect(page.getByTestId('presentation-title')).toHaveText('Temaprøve')
     expect(guard.errors).toEqual([])
   })
@@ -135,6 +137,7 @@ test.describe('temaeditoren', () => {
     await createFromLibrary(page, 'Følger temaet')
     await openTheme(page, 'fonts')
     const modal = page.getByTestId('theme-workspace')
+    await showThemeExample(page)
     await expect(modal.getByTestId('theme-preview')).toBeVisible()
     const preview = modal.getByTestId('theme-preview').locator('.slide')
 
@@ -177,12 +180,13 @@ test.describe('temaeditoren', () => {
     await openTheme(page, 'colors')
     await pickThemeColor(page, 'theme-front-background', background)
     await pickThemeColor(page, 'theme-front-accent', accent)
+    await showThemeExample(page)
     const preview = page.getByTestId('theme-preview').locator('.slide')
     await expect.poll(() => backgroundOf(preview)).toBe(rgb(background))
     await expect
       .poll(() => backgroundOf(preview.locator('.card-header').first()))
       .toBe(rgb(accent))
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     // Forsiden og sliden etter den har de nye fargene; den senere inndelingen har sin egen.
     await expect.poll(() => backgroundOf(thumbPage(page, 0))).toBe(rgb(background))
@@ -208,6 +212,7 @@ test.describe('temaeditoren', () => {
     }
     await openImportedDeck(page, deck, 'roller.slaids')
     const workspace = await openTheme(page, 'fonts')
+    await showThemeExample(page)
     const preview = themeWorkspace(page).getByTestId('theme-preview')
     const family = (target: Locator) => target.first().evaluate((node) => getComputedStyle(node).fontFamily)
     await expect(workspace.getByTestId('theme-titles-font')).toHaveAttribute('data-font-id', 'merriweather')

@@ -21,6 +21,8 @@ import {
   stage,
   watchForErrors,
   zoneRects,
+  showThemeExample,
+  closeTheme,
 } from './helpers'
 import { openImportedDeck } from './deckArchive'
 
@@ -80,11 +82,9 @@ async function titleParts(page: Page): Promise<TitleParts> {
 /** Velger en tittelstil i temaflaten og lukker den. */
 async function chooseTitleStyle(page: Page, style: SlideTitleStyle): Promise<void> {
   await openTheme(page, 'layout')
-  const modal = page.getByTestId('theme-workspace')
   await page.getByTestId(`theme-slide-title-${style}`).click()
   await expect(page.getByTestId(`theme-slide-title-${style}`)).toBeChecked()
-  await modal.getByTestId('theme-done').click()
-  await expect(modal).toHaveCount(0)
+  await closeTheme(page)
 }
 
 async function choosePill(page: Page): Promise<void> {
@@ -95,14 +95,14 @@ async function choosePill(page: Page): Promise<void> {
   const pill = modal.getByRole('radio', { name: 'Slidetittel i en tittelpille', exact: true })
   await expect(plain).toBeChecked()
   // Eksempelslidens tittel tegnes av slidens egen rendrer: pille først når den er valgt.
+  await showThemeExample(page)
   const previewPill = modal.getByTestId('theme-preview').locator('[data-title-style]')
   await expect(modal.getByTestId('theme-preview-section-pill')).toBeVisible()
   await expect(previewPill).toHaveCount(0)
   await page.getByTestId('theme-slide-title-pill').click()
   await expect(pill).toBeChecked()
   await expect(previewPill).toHaveAttribute('data-title-style', 'pill')
-  await modal.getByTestId('theme-done').click()
-  await expect(modal).toHaveCount(0)
+  await closeTheme(page)
 }
 
 async function typeTitle(page: Page, text: string): Promise<void> {

@@ -48,7 +48,7 @@ test.describe('the toolbar fits the window', () => {
       // Sharing and presenting are always in reach, by name.
       await expect(page.getByTestId('present')).toBeInViewport({ ratio: 1 })
       await expect(page.getByTestId('toggle-share')).toBeInViewport({ ratio: 1 })
-      await expect(page.getByRole('button', { name: 'Vis' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Vis', exact: true })).toBeVisible()
     })
   }
 })
@@ -146,10 +146,12 @@ test.describe('presentation and tools menus', () => {
     await createPresentation(page, 'Menyer')
 
     await page.getByTestId('toolbar-menu-presentation').click()
-    for (const id of ['menu-rename', 'open-theme', 'open-templates', 'open-references', 'open-image-brief', 'optimize-images']) {
+    for (const id of ['menu-rename', 'open-templates', 'open-references', 'open-image-brief', 'optimize-images']) {
       await expect(menu(page).getByTestId(id)).toBeVisible()
     }
-    await menu(page).getByTestId('open-theme').click()
+    // Temaet har sin egen flate nederst, ikke en menyoppføring.
+    await expect(menu(page).getByTestId('open-theme')).toHaveCount(0)
+    await menu(page).getByTestId('open-templates').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toBeHidden()

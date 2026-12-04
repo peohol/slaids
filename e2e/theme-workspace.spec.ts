@@ -1,13 +1,15 @@
 /**
- * Temaarbeidsflaten (IMPLEMENTATION_PLAN.md § 15.6 A): en ikke-modal flate
- * under gjeldende slide, med seks faner, et eksempel som kan skjules, og
- * «Opprinnelig» som viser temaet fra åpningen uten å endre dokumentet.
+ * Temaarbeidsflaten (IMPLEMENTATION_PLAN.md § 15.6 A): en flate som alltid står
+ * under gjeldende slide, sammenfoldet til fanerekken som utgangspunkt, med seks
+ * faner, et eksempel som er skjult til det vises, «Opprinnelig» som viser
+ * temaet fra da presentasjonen ble åpnet, og «Gjenopprett» som setter det
+ * tilbake.
  *
- * Det som prøves her, er selve flaten: fanene, høyden, sammenfolding mot
- * lukking, at sliden og navigasjonen virker mens den er åpen, at endringer
- * vises straks og kan angres også etter lukking, og at telefonen får den
- * samme flaten med sammenleggbare grupper. Det hver fane inneholder, prøves i
- * sine egne spesifikasjoner.
+ * Det som prøves her, er selve flaten: fanene, høyden, sammenfolding, at
+ * pekeren folder den ut og sammen (og at det kan slås av), at sliden og
+ * navigasjonen virker mens den er åpen, at endringer vises straks og kan
+ * angres, og at telefonen får den samme flaten med sammenleggbare grupper. Det
+ * hver fane inneholder, prøves i sine egne spesifikasjoner.
  */
 
 import { expect, test, type Page } from './fixtures'
@@ -43,10 +45,13 @@ async function workspaceHeight(page: Page): Promise<number> {
 }
 
 test.describe('temaflaten på stor skjerm', () => {
-  test('fanene nås med mus og tastatur, og statuslinjen er borte', { tag: '@pr' }, async ({ page }) => {
+  test('fanene nås med mus og tastatur, og statuslinjen og Presentasjon → Tema er borte', { tag: '@pr' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Faner')
     await expect(page.getByTestId('statusbar')).toHaveCount(0)
+    await page.getByTestId('toolbar-menu-presentation').click()
+    await expect(page.getByTestId('open-theme')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     for (const tab of TABS) {
       const panel = await showThemeTab(page, tab)
       await expect(panel).toBeVisible()
@@ -60,7 +65,7 @@ test.describe('temaflaten på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('en endring vises straks, «Opprinnelig» endrer ingenting, og angre virker etter lukking', { tag: '@pr' }, async ({ page }) => {
+  test('en endring vises straks, «Opprinnelig» endrer ingenting, «Gjenopprett» setter tilbake, og angre virker', { tag: '@pr' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Endringer')
     // Et nytt dekk har forsiden og én slide med overskrift; den vises.
@@ -75,6 +80,7 @@ test.describe('temaflaten på stor skjerm', () => {
     await page.getByTestId('theme-slide-title-pill').click()
     await expect(stagePill(page)).toHaveCount(1)
     // Eksemplet tegnes av den samme rendreren og følger med.
+    await page.getByTestId('theme-example-toggle').click()
     await expect(themeWorkspace(page).getByTestId('theme-preview').locator('.slide-title--pill')).toHaveCount(1)
 
     // «Opprinnelig» viser temaet fra åpningen, uten å bli et angresteg.
@@ -88,15 +94,21 @@ test.describe('temaflaten på stor skjerm', () => {
     await expect(origin).toHaveAttribute('aria-pressed', 'false')
     await expect(stagePill(page)).toHaveCount(1)
 
-    // Lukket mens «Opprinnelig» er inne: endringen står, utkastet forsvinner.
+    // «Gjenopprett» setter temaet tilbake som ett steg, også mens «Opprinnelig» er inne.
+    const restore = page.getByTestId('theme-restore-origin')
     await origin.click()
     await expect(stagePill(page)).toHaveCount(0)
-    await closeTheme(page)
-    await expect(stagePill(page)).toHaveCount(1)
-
-    // Angre virker etter lukking.
-    await page.keyboard.press('Control+z')
+    await restore.click()
+    await expect(origin).toHaveAttribute('aria-pressed', 'false')
     await expect(stagePill(page)).toHaveCount(0)
+    await expect(origin).toBeDisabled()
+    await expect(restore).toBeDisabled()
+
+    // Angre tar endringen tilbake, også med flaten sammenfoldet.
+    await closeTheme(page)
+    await page.keyboard.press('Control+z')
+    await expect(stagePill(page)).toHaveCount(1)
+    await expect(restore).toBeEnabled()
     expect(watcher.errors).toEqual([])
   })
 
@@ -140,26 +152,73 @@ test.describe('temaflaten på stor skjerm', () => {
     await expect(page.getByTestId('theme-tab-fonts')).toBeVisible()
   })
 
-  test('eksemplet kan skjules og vises, og valget og fanen huskes', async ({ page }) => {
+  test('eksemplet er skjult til det vises, og står stort til høyre over Eksempel-knappen', async ({ page }) => {
     await newDeck(page, 'Eksempel')
     const example = page.getByTestId('theme-example')
     const toggle = page.getByTestId('theme-example-toggle')
-    await expect(example).toBeVisible()
-    await page.getByTestId('theme-example-hide').click()
     await expect(example).toHaveCount(0)
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await toggle.click()
+    await expect(example).toBeVisible()
+
+    // Til høyre, over knappen, og om lag fire ganger så bred som filmstripens miniatyrer.
+    const exampleBox = (await example.boundingBox())!
+    const toggleBox = (await toggle.boundingBox())!
+    const thumbBox = (await page.getByTestId('filmstrip-thumb').first().boundingBox())!
+    expect(exampleBox.y + exampleBox.height).toBeLessThanOrEqual(toggleBox.y)
+    expect(exampleBox.x + exampleBox.width).toBeGreaterThanOrEqual(toggleBox.x + toggleBox.width)
+    expect(exampleBox.width).toBeGreaterThan(thumbBox.width * 3)
+
+    await page.getByTestId('theme-example-hide').click()
+    await expect(example).toHaveCount(0)
     await showThemeTab(page, 'effects')
 
+    // Fanen huskes; eksemplet er skjult igjen neste gang presentasjonen åpnes.
+    await toggle.click()
     await page.reload()
     await openTheme(page)
     await expect(page.getByTestId('theme-tab-effects')).toBeVisible()
     await expect(example).toHaveCount(0)
-    await toggle.click()
-    await expect(example).toBeVisible()
-    // Eksemplet dekker ikke sliden: det står i filmstripens spalte.
-    const exampleBox = (await example.boundingBox())!
-    const slideBox = (await stage(page).locator('.slide').first().boundingBox())!
-    expect(exampleBox.x + exampleBox.width).toBeLessThanOrEqual(slideBox.x)
+  })
+
+  test('pekeren folder flaten ut over sliden og sammen igjen, og det kan slås av', { tag: '@pr' }, async ({ page }) => {
+    const watcher = watchForErrors(page)
+    await newDeck(page, 'Peker')
+    await closeTheme(page)
+    const workspace = themeWorkspace(page)
+    const slide = stage(page).locator('.slide').first()
+    await page.mouse.move(10, 10)
+    const before = (await slide.boundingBox())!
+
+    // Over fanerekken: flaten folder seg ut over sliden, og sliden står stille.
+    await page.getByTestId('theme-tab-button-colors').hover()
+    await expect(workspace).toHaveAttribute('data-peeking', '')
+    await expect(workspace).not.toHaveAttribute('data-collapsed')
+    await expect.poll(() => workspaceHeight(page)).toBeGreaterThan(150)
+    expect(await slide.boundingBox()).toEqual(before)
+
+    // Pekeren ut: sammenfoldet igjen.
+    await page.mouse.move(10, 10)
+    await expect(workspace).toHaveAttribute('data-collapsed', '')
+    await expect.poll(() => workspaceHeight(page)).toBeLessThan(80)
+
+    // Slått av: pekeren gjør ingenting, og valget huskes.
+    const hoverToggle = page.getByTestId('theme-hover-toggle')
+    await hoverToggle.click()
+    await expect(hoverToggle).toHaveAttribute('aria-pressed', 'false')
+    // Flaten pekeren hadde ute, blir stående til personen folder den sammen.
+    await expect(workspace).not.toHaveAttribute('data-peeking')
+    await expect(workspace).not.toHaveAttribute('data-collapsed')
+    await closeTheme(page)
+    await page.mouse.move(10, 10)
+    await page.getByTestId('theme-tab-button-colors').hover()
+    await expect(workspace).toHaveAttribute('data-collapsed', '')
+    await page.reload()
+    await expect(themeWorkspace(page)).toHaveAttribute('data-collapsed', '')
+    await page.getByTestId('theme-tab-button-colors').hover()
+    await expect(themeWorkspace(page)).toHaveAttribute('data-collapsed', '')
+    await expect(page.getByTestId('theme-hover-toggle')).toHaveAttribute('aria-pressed', 'false')
+    expect(watcher.errors).toEqual([])
   })
 })
 
@@ -185,10 +244,11 @@ test.describe('temaflaten på telefon', () => {
     // Hver fane nås i fanerekken, som ruller sidelengs.
     for (const tab of TABS) await expect(await showThemeTab(page, tab)).toBeVisible()
 
-    // Eksemplet kan slås på også her.
+    // Eksemplet kan slås på også her, og flaten foldes sammen, men forsvinner ikke.
     await page.getByTestId('theme-example-toggle').click()
     await expect(page.getByTestId('theme-example')).toBeVisible()
     await closeTheme(page)
+    await expect(themeWorkspace(page)).toBeVisible()
     expect(watcher.errors).toEqual([])
   })
 })

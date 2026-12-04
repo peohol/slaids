@@ -337,22 +337,17 @@ test.describe('temamaler', () => {
       await expect(page.getByTestId('theme-template-edit-cancel')).toBeEnabled()
     })
 
-    test('spør før temaflaten lukkes midt i en endring', async ({ page }) => {
+    test('en sammenfoldet flate holder malendringen, og den kan lagres fra fanerekken', async ({ page }) => {
       await templateAndFreshDeck(page)
       await templateNamed(page, 'Firma').getByTestId('theme-template-edit').click()
       await expect(page.getByTestId('theme-template-edit-form')).toBeVisible()
       await toggleShadows(page)
 
-      await page.getByTestId('theme-done').click()
-      const dialog = page.getByTestId('confirm-dialog')
-      await expect(dialog).toBeVisible()
-      await dialog.getByRole('button', { name: 'Fortsett å endre' }).click()
-      await expect(dialog).toHaveCount(0)
-      await expect(page.getByTestId('theme-template-edit-form')).toBeVisible()
-
-      await page.getByTestId('theme-done').click()
-      await dialog.getByRole('button', { name: 'Lagre i malen' }).click()
-      await expect(themeWorkspace(page)).toHaveCount(0)
+      // Sammenfolding er ikke å avslutte: ingen spørsmål, og «Lagre i malen» står i fanerekken.
+      await closeTheme(page)
+      await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+      await page.getByTestId('theme-template-edit-save').click()
+      await expect(page.getByTestId('theme-template-edit-save')).toHaveCount(0)
 
       // Lagret: et nytt dekk i malen får skyggene som ble slått på.
       await backToLibrary(page)

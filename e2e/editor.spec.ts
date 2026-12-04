@@ -18,6 +18,7 @@ import {
   chooseSlideAction,
   openSlideMenu,
   chooseThemeFont,
+  closeTheme,
 } from './helpers'
 
 test.describe('slides and content', () => {
@@ -461,7 +462,7 @@ test.describe('slides and content', () => {
     // the two typefaces and the two scales.
     await expect(page.locator('[data-testid="theme-workspace"] [data-testid="palette"]')).toHaveCount(0)
     await chooseThemeFont(page, 'body', 'Merriweather')
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     const font = await page.evaluate(
       () => getComputedStyle(document.querySelector('.slide') as HTMLElement).fontFamily,

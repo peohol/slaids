@@ -15,7 +15,6 @@ const noop = (): void => {}
 const presentation = (overrides: Partial<PresentationToolHandlers> = {}): PresentationToolHandlers => ({
   canEditZones: true,
   onRename: noop,
-  onOpenTheme: noop,
   onOpenTemplates: noop,
   onOpenReferences: noop,
   onOpenImageBrief: noop,
@@ -29,7 +28,6 @@ describe('presentationToolEntries', () => {
   it('offers every presentation tool under the id its button had', () => {
     expect(presentationToolEntries(presentation()).map((entry) => entry.testId)).toEqual([
       'menu-rename',
-      'open-theme',
       'open-templates',
       'open-references',
       'open-image-brief',
@@ -42,7 +40,6 @@ describe('presentationToolEntries', () => {
     const ran: string[] = []
     const handlers = presentation({
       onRename: () => ran.push('rename'),
-      onOpenTheme: () => ran.push('theme'),
       onOpenTemplates: () => ran.push('templates'),
       onOpenReferences: () => ran.push('references'),
       onOpenImageBrief: () => ran.push('image-brief'),
@@ -50,7 +47,7 @@ describe('presentationToolEntries', () => {
       onToggleShareQrPage: () => ran.push('share-qr-page'),
     })
     for (const entry of presentationToolEntries(handlers)) entry.onSelect()
-    expect(ran).toEqual(['rename', 'theme', 'templates', 'references', 'image-brief', 'optimize', 'share-qr-page'])
+    expect(ran).toEqual(['rename', 'templates', 'references', 'image-brief', 'optimize', 'share-qr-page'])
   })
 
   it('viser om QR-kodesiden er på, og bare den er et valg', () => {
