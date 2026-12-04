@@ -221,6 +221,37 @@ export function docToPlainText(doc: RichDoc | null | undefined): string {
   return parts.join('').replace(/\n+/g, '\n').trim()
 }
 
+/**
+ * De ulike tegnene i all tekst et dokument eller en verdi inneholder, sortert
+ * og uten mellomrom – for eksempel et helt dekk.
+ *
+ * Verdien gjennomgås uten å kjenne formen sin: hver tekstnode som finnes et
+ * sted i den, teller. Slik følger nye tekstfelt med uten at noe her må endres.
+ * Svaret er det samme så lenge tegnsettet er det samme, så det kan brukes som
+ * avhengighet for å laste skrifttegn (`ensureWebFonts`).
+ */
+export function textCharacters(value: unknown): string {
+  const chars = new Set<string>()
+  const go = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) go(item)
+      return
+    }
+    if (node === null || typeof node !== 'object') return
+    const record = node as { type?: unknown; text?: unknown }
+    if (record.type === 'text' && typeof record.text === 'string') {
+      for (const char of record.text) chars.add(char)
+      return
+    }
+    for (const child of Object.values(node)) go(child)
+  }
+  go(value)
+  return [...chars]
+    .filter((char) => !/\s/.test(char))
+    .sort()
+    .join('')
+}
+
 const BLOCK_NODES = new Set([
   'paragraph',
   'heading',

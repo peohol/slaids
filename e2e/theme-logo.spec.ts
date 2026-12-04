@@ -9,6 +9,10 @@ import {
   backToLibrary,
   chooseFromToolbarMenu,
   choosePresentationAction,
+  closeTheme,
+  openTheme,
+  showThemeTab,
+  themeWorkspace,
   stage,
   titleRect,
   toast,
@@ -31,23 +35,19 @@ async function uploadLogo(page: Page, svg = LOGO_SVG): Promise<void> {
   })
 }
 
-/** Et nytt dekk med temaeditoren åpen, slik det står rett etter at det er opprettet. */
+/** Et nytt dekk med temaflatens logofane åpen, slik det står rett etter at det er opprettet. */
 async function newDeckWithThemeOpen(page: Page, title: string): Promise<void> {
   await page.goto('/')
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill(title)
   await page.getByTestId('create-presentation').click()
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+  await expect(themeWorkspace(page)).toBeVisible()
+  await showThemeTab(page, 'logo')
 }
 
-async function closeTheme(page: Page): Promise<void> {
-  await page.getByTestId('theme-done').click()
-  await expect(page.getByTestId('theme-modal')).toHaveCount(0)
-}
-
-async function openTheme(page: Page): Promise<void> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+/** Temaflaten, på logofanen. */
+async function openLogoTab(page: Page): Promise<void> {
+  await openTheme(page, 'logo')
 }
 
 async function showSlide(page: Page, index: number): Promise<void> {
@@ -121,7 +121,7 @@ test.describe('logo i temaet', () => {
       await newDeckWithThemeOpen(page, 'Med logo')
       await uploadLogo(page)
       await expect(page.getByTestId('theme-logo-thumb').locator('img')).toBeVisible()
-      // Forhåndsvisningen i dialogen tegner logoen også.
+      // Eksempelsliden tegner logoen også.
       await expect(page.getByTestId('theme-preview').getByTestId('slide-logo')).toBeVisible()
       await closeTheme(page)
 
@@ -248,7 +248,7 @@ test.describe('logo i temaet', () => {
     // Tittelen har flyttet seg ned under logoen.
     expect(title.y).toBeGreaterThan(logo.y + logo.h)
 
-    await openTheme(page)
+    await openLogoTab(page)
     await page.getByTestId('theme-logo-slides-visible').click()
     await closeTheme(page)
     await expect(stageLogo(page)).toHaveCount(0)
@@ -257,7 +257,7 @@ test.describe('logo i temaet', () => {
     await page.keyboard.press('Control+z')
     await expect(stageLogo(page)).toBeVisible()
 
-    await openTheme(page)
+    await openLogoTab(page)
     await page.getByTestId('theme-logo-remove').click()
     await expect(page.getByTestId('theme-logo-thumb')).toHaveCount(0)
     await closeTheme(page)
@@ -281,7 +281,7 @@ test.describe('logo i temaet', () => {
     await showSlide(page, 2)
     await expect(stageLogo(page)).toHaveCount(0)
 
-    await openTheme(page)
+    await openLogoTab(page)
     await page.getByTestId('theme-logo-sections-all').click()
     await page.getByTestId('theme-logo-placement-below').click()
     await closeTheme(page)
@@ -333,7 +333,7 @@ test.describe('logo i temaet', () => {
       expect(moved.h).toBeCloseTo(before.h, 0)
       await expect.poll(async () => (await titleRect(page)).y).toBeGreaterThan(moved.y + moved.h)
       // Det samme står i temaeditoren.
-      await openTheme(page)
+      await openLogoTab(page)
       await expect(page.getByTestId('theme-logo-position-top-left')).toHaveAttribute('data-checked', '')
       await closeTheme(page)
 
@@ -375,7 +375,7 @@ test.describe('logo i temaet', () => {
     // Fortsatt midtstilt.
     const below = await logoRect(page)
     expect(below.x + below.w / 2).toBeCloseTo(800, 0)
-    await openTheme(page)
+    await openLogoTab(page)
     await expect(page.getByTestId('theme-logo-placement-below')).toHaveClass(/btn--active/)
   })
 

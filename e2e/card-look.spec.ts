@@ -166,7 +166,7 @@ test.describe('kort med tittel og skygger', () => {
     const card = await titledCardDeck(page, 'Skygger', 'Tittel')
     expect((await cardParts(page, card)).cardShadow).not.toBe('none')
 
-    await openTheme(page)
+    await openTheme(page, 'effects')
     const toggle = page.getByTestId('theme-shadows')
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await toggle.click()
@@ -180,14 +180,14 @@ test.describe('kort med tittel og skygger', () => {
     expect([tab.headerShadow, tab.bodyShadow]).toEqual(['none', 'none'])
 
     // … og begge boksene i et delt kort kaster skygge når de er på.
-    await openTheme(page)
+    await openTheme(page, 'effects')
     await page.getByTestId('theme-shadows').click()
     await closeTheme(page)
     const shaded = await cardParts(page, card)
     expect(shaded.headerShadow).not.toBe('none')
     expect(shaded.bodyShadow).not.toBe('none')
 
-    await openTheme(page)
+    await openTheme(page, 'effects')
     await page.getByTestId('theme-shadows').click()
     await closeTheme(page)
     await waitForSaved(page)
@@ -277,7 +277,7 @@ test.describe('kort med tittel og skygger', () => {
   test('lar kortutseendet velges med tastaturet', { tag: '@pr' }, async ({ page }) => {
     const { errors } = watchForErrors(page)
     const card = await titledCardDeck(page, 'Tastatur', 'Tittel')
-    await openTheme(page)
+    await openTheme(page, 'layout')
     // Fokus på valget som gjelder; gruppen er ett tabulatorstopp.
     await lookChoice(page, 'joined').focus()
     await expect(lookChoice(page, 'joined')).toBeChecked()
@@ -509,12 +509,14 @@ test.describe('fanens plass over innholdet', () => {
       opaque[align] = await tabMargins(page, card)
     }
 
-    await openTheme(page)
-    const modal = page.getByTestId('theme-modal')
+    await openTheme(page, 'effects')
+    const modal = page.getByTestId('theme-workspace')
     for (const [surface, value] of [
       ['card', '40'],
       ['cardTitle', '60'],
     ] as const) {
+      // Gruppene følger fellesverdien til de frikobles (§ 15.6 D).
+      await modal.getByTestId(`theme-${surface}-effect-opacity-link`).click()
       const number = modal.getByTestId(`theme-${surface}-effect-opacity-number`)
       await number.fill(value)
       await number.press('Enter')

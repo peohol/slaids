@@ -30,6 +30,8 @@ import type { Presentation, ThemeLogo } from '../../domain/types'
 import { useAssetUrl } from '../../state/assetSource'
 import { uploadThemeLogo } from './logoUpload'
 import { useEditorStore } from '../../state/store'
+import { ThemeGroup } from './theme/ThemeGroup'
+import { useThemeTask } from './theme/themeWorkspaceContext'
 
 const VISIBILITY_LABELS: Record<LogoSectionVisibility, string> = {
   none: 'Ingen',
@@ -76,27 +78,20 @@ type Group = 'sections' | 'slides'
  */
 const sizeLabel = (group: Group) => `typing:theme-logo-size:${group}`
 
-export function ThemeLogoSettings({
-  presentation,
-  onBusyChange,
-}: {
-  presentation: Presentation
-  /** Sier fra mens en logo lastes opp, så det som venter på den, kan vente. */
-  onBusyChange?: (busy: boolean) => void
-}) {
+export function ThemeLogoSettings({ presentation }: { presentation: Presentation }) {
   const run = useEditorStore((state) => state.run)
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  // Sier fra mens en logo lastes opp, så det som venter på den (en mal som lagres), kan vente.
+  const track = useThemeTask()
   const logo = presentation.theme.logo ?? null
 
   const upload = async (file: File): Promise<void> => {
     setBusy(true)
-    onBusyChange?.(true)
     try {
-      await uploadThemeLogo(file)
+      await track(uploadThemeLogo(file))
     } finally {
       setBusy(false)
-      onBusyChange?.(false)
     }
   }
 
@@ -105,49 +100,50 @@ export function ThemeLogoSettings({
   }
 
   return (
-    <div className="field theme-logo" data-testid="theme-logo">
-      <label id="theme-logo-label">Logo</label>
-      <div className="theme-logo__file" role="group" aria-labelledby="theme-logo-label">
-        {logo && <LogoThumbnail assetId={logo.assetId} />}
-        <button
-          type="button"
-          className="btn btn--sm"
-          data-testid="theme-logo-upload"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-        >
-          {busy ? 'Laster opp …' : logo ? 'Bytt logo …' : 'Last opp logo …'}
-        </button>
-        {logo && (
+    <>
+      <ThemeGroup
+        id="logo-file"
+        title="Logo"
+        hint="Logoen gjelder hele presentasjonen. Den tar aldri plass fra overskrifter, titler eller fremdriftsindikatoren, og blir mindre av seg selv når det trengs."
+      >
+        <div className="theme-logo__file" data-testid="theme-logo">
+          {logo && <LogoThumbnail assetId={logo.assetId} />}
           <button
             type="button"
             className="btn btn--sm"
-            data-testid="theme-logo-remove"
+            data-testid="theme-logo-upload"
             disabled={busy}
-            onClick={() => run('theme-logo-remove', removeThemeLogo)}
+            onClick={() => input.current?.click()}
           >
-            Fjern
+            {busy ? 'Laster opp …' : logo ? 'Bytt logo …' : 'Last opp logo …'}
           </button>
-        )}
-        <input
-          ref={input}
-          type="file"
-          accept={IMAGE_FILE_ACCEPT}
-          hidden
-          data-testid="theme-logo-file"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) void upload(file)
-          }}
-        />
-      </div>
-      <p className="hint">
-        Logoen gjelder hele presentasjonen. Den tar aldri plass fra overskrifter, titler eller
-        fremdriftsindikatoren, og blir mindre av seg selv når det trengs.
-      </p>
+          {logo && (
+            <button
+              type="button"
+              className="btn btn--sm"
+              data-testid="theme-logo-remove"
+              disabled={busy}
+              onClick={() => run('theme-logo-remove', removeThemeLogo)}
+            >
+              Fjern
+            </button>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept={IMAGE_FILE_ACCEPT}
+            hidden
+            data-testid="theme-logo-file"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void upload(file)
+            }}
+          />
+        </div>
+      </ThemeGroup>
       {logo && <LogoPlacement presentation={presentation} logo={logo} patch={patch} />}
-    </div>
+    </>
   )
 }
 
@@ -173,40 +169,9 @@ function LogoPlacement({
   const sectionsShown = logo.sections.visibility !== 'none'
 
   return (
-    <div className="theme-logo__groups">
-      <fieldset className="theme-logo__group">
-        <legend>På inndelinger</legend>
-        <RadioRow
-          label="Hvilke inndelinger"
-          name="theme-logo-sections"
-          options={LOGO_SECTION_VISIBILITIES}
-          labels={VISIBILITY_LABELS}
-          value={logo.sections.visibility}
-          testId="theme-logo-sections"
-          onChange={(visibility) => patch('theme-logo-sections', { sections: { visibility } })}
-        />
-        <RadioRow
-          label="Plassering på inndelinger"
-          name="theme-logo-placement"
-          options={LOGO_SECTION_PLACEMENTS}
-          labels={PLACEMENT_LABELS}
-          value={logo.sections.placement}
-          disabled={!sectionsShown}
-          testId="theme-logo-placement"
-          onChange={(placement) => patch('theme-logo-placement', { sections: { placement } })}
-        />
-        <SizeSlider
-          group="sections"
-          stored={logo.sections.height}
-          limit={limits.sections}
-          disabled={!sectionsShown}
-          onChange={(height) => patch(sizeLabel('sections'), { sections: { height } })}
-        />
-      </fieldset>
-
-      <fieldset className="theme-logo__group">
-        <legend>På slides</legend>
-        <div className="theme-modal__switch-row">
+    <>
+      <ThemeGroup id="logo-slides" title="På slides">
+        <div className="theme-switch-row">
           <label htmlFor="theme-logo-slides-visible">Vis logoen på slides</label>
           <button
             id="theme-logo-slides-visible"
@@ -257,8 +222,36 @@ function LogoPlacement({
           disabled={!logo.slides.visible}
           onChange={(height) => patch(sizeLabel('slides'), { slides: { height } })}
         />
-      </fieldset>
-    </div>
+      </ThemeGroup>
+      <ThemeGroup id="logo-sections" title="På inndelinger">
+        <RadioRow
+          label="Hvilke inndelinger"
+          name="theme-logo-sections"
+          options={LOGO_SECTION_VISIBILITIES}
+          labels={VISIBILITY_LABELS}
+          value={logo.sections.visibility}
+          testId="theme-logo-sections"
+          onChange={(visibility) => patch('theme-logo-sections', { sections: { visibility } })}
+        />
+        <RadioRow
+          label="Plassering på inndelinger"
+          name="theme-logo-placement"
+          options={LOGO_SECTION_PLACEMENTS}
+          labels={PLACEMENT_LABELS}
+          value={logo.sections.placement}
+          disabled={!sectionsShown}
+          testId="theme-logo-placement"
+          onChange={(placement) => patch('theme-logo-placement', { sections: { placement } })}
+        />
+        <SizeSlider
+          group="sections"
+          stored={logo.sections.height}
+          limit={limits.sections}
+          disabled={!sectionsShown}
+          onChange={(height) => patch(sizeLabel('sections'), { sections: { height } })}
+        />
+      </ThemeGroup>
+    </>
   )
 }
 

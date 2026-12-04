@@ -23,6 +23,7 @@
 import { buildReferenceSlides } from './referenceSlides'
 import type { CitationStyle } from './references'
 import { collectLeaves } from './layout'
+import { textCharacters } from './richdoc'
 import type { DeckSource, SectionSlide, Slide, VideoMedia } from './types'
 import type { Fill } from './fill'
 
@@ -136,6 +137,22 @@ export function derivedPages(deck: DeckSource, options: DeckPageOptions = {}): D
 /** Derived pages are read-only by construction: nothing stores them. */
 export function isDerivedPage(page: DeckPage): boolean {
   return page.kind === 'reference-slide' || page.kind === 'qr'
+}
+
+/**
+ * Tegnene dekket tegner, til å laste skriftfilene for (`ui/fonts.ts`).
+ *
+ * Dekkets egen tekst og de avledede sidenes: referanseslidene slik de settes –
+ * forfatter, tittel, år og adresse er egne strenger i `references`, men blir
+ * tekst på siden – og QR-sidens adresse. Henvisningene i teksten bygges av de
+ * samme forfatterne og årene, pluss sifre og tegnsetting. `pages` er sidene
+ * som vises, når de allerede er regnet ut; ellers regnes de her.
+ */
+export function deckCharacters(deck: DeckSource, pages: readonly DeckPage[] = deckPages(deck)): string {
+  const derived = pages.filter(isDerivedPage).map((page) =>
+    page.kind === 'qr' ? { type: 'text', text: page.shareUrl } : pageSlide(page),
+  )
+  return textCharacters([deck, derived])
 }
 
 /** The slide a page draws, or `null` for a page that is not a slide. */

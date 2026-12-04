@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { FONT_OPTIONS } from '../src/domain/fonts'
 import { expect, familiesFrom, localFaceCss, test, type Locator, type Page } from './fixtures'
 import {
+  openTheme,
   addContentToZone,
   caretInto,
   closeReferenceModal,
@@ -30,6 +31,7 @@ import {
   zoneRects,
   chooseFromToolbarMenu,
   createFromLibrary,
+  chooseThemeFont,
 } from './helpers'
 
 /* ------------------------------------------------------------------ *
@@ -117,11 +119,11 @@ test.describe('fit measurement and web fonts', () => {
     await fillZoneToCapacity(page, zones[0].id)
     const zone = stage(page).locator(`.slide-zone[data-node-id="${zones[0].id}"]`)
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'fonts')
     // Inter's fallback is the system font the zone was just filled with, so a
     // zone fitted before the face loads would be left at normal size. The face
     // that actually arrives is monospace and far too wide.
-    await page.getByTestId('theme-body-font').selectOption({ label: 'Inter' })
+    await chooseThemeFont(page, 'body', 'Inter')
 
     await expect.poll(() => renderedBodyFont(page)).toContain('Inter')
     await expect(zone.locator('.zone-fit')).toHaveAttribute('data-fit-scale', /^0\.\d+$/)
@@ -139,8 +141,8 @@ test.describe('fit measurement and web fonts', () => {
     await page.keyboard.insertText('Kort.')
 
     const before = await renderedBodyFont(page)
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    await page.getByTestId('theme-body-font').selectOption({ label: 'Inter' })
+    await openTheme(page, 'fonts')
+    await chooseThemeFont(page, 'body', 'Inter')
 
     // While the stylesheet is held back the app says so and changes nothing.
     await expect(page.getByTestId('font-loading')).toBeVisible()
@@ -158,8 +160,8 @@ test.describe('fit measurement and web fonts', () => {
     await createPresentation(page, 'Fontfeil')
     const before = await renderedBodyFont(page)
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    await page.getByTestId('theme-body-font').selectOption({ label: 'Inter' })
+    await openTheme(page, 'fonts')
+    await chooseThemeFont(page, 'body', 'Inter')
 
     // Avvisningen av valget, ikke varselet om at dekkets egne fonter ikke lastet.
     await expect(toast(page, 'kan ikke tas i bruk')).toBeVisible()
@@ -231,8 +233,8 @@ test.describe('restoring a slide title', () => {
     const title = stage(page).getByTestId('slide-title')
     await expect(title).not.toHaveAttribute('data-title-fit')
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    await page.getByTestId('theme-heading-font').selectOption({ label: 'Consolas' })
+    await openTheme(page, 'fonts')
+    await chooseThemeFont(page, 'titles', 'Consolas')
     await expect.poll(() => renderedHeadingFont(page)).toContain('Consolas')
     await expect(title).toHaveAttribute('data-title-fit', /^0\.\d+$/)
     await expect(toast(page, 'Denne fonten')).toHaveCount(0)
@@ -247,10 +249,10 @@ test.describe('restoring a slide title', () => {
 
     await removeTitle(page)
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    await page.getByTestId('theme-heading-font').selectOption({ label: 'Consolas' })
+    await openTheme(page, 'fonts')
+    await chooseThemeFont(page, 'titles', 'Consolas')
     await expect.poll(() => renderedHeadingFont(page)).toContain('Consolas')
-    await page.getByRole('button', { name: 'Ferdig' }).click()
+    await page.getByTestId('theme-done').click()
 
     // The text comes back whole, in the wider font, set smaller to fit its line.
     await page.getByTestId('toggle-title').click()

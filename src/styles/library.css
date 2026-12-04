@@ -431,12 +431,6 @@
   appearance: none;
 }
 
-.theme-modal__fonts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-
 /* ------------------------------------------------------------------ *
  * Agent tokens
  * ------------------------------------------------------------------ */
@@ -741,11 +735,6 @@
   align-items: flex-start;
   gap: 2px;
   padding: 8px 14px calc(8px + var(--safe-bottom));
-}
-
-/* The fonts preview pair stacks rather than squeezing two columns into one. */
-:root[data-compact='true'] .theme-modal__fonts {
-  grid-template-columns: 1fr;
 }
 
 :root[data-compact='true'] .auth__actions {

@@ -11,7 +11,7 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { chooseFromToolbarMenu, nestedContentDeck, stage, watchForErrors } from './helpers'
+import { openTheme, nestedContentDeck, stage, watchForErrors } from './helpers'
 
 /** Forfedrene til kortflatene (og flatene selv) som ville skjult slidens bakgrunn for et filter. */
 async function backdropRoots(page: Page): Promise<{ surfaces: number; roots: string[] }> {
@@ -47,11 +47,11 @@ test.describe('kortflater og slidens bakgrunn', () => {
     expect(editor.surfaces).toBeGreaterThanOrEqual(6)
     expect(editor.roots, 'editoren og filmstripen').toEqual([])
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page)
     await expect(page.getByTestId('theme-preview')).toBeVisible()
     const theme = await backdropRoots(page)
     expect(theme.roots, 'temaforhåndsvisningen').toEqual([])
-    await page.getByTestId('theme-modal').getByRole('button', { name: 'Ferdig' }).click()
+    await page.getByTestId('theme-done').click()
 
     await page.getByTestId('present').click()
     await expect(page.getByTestId('present-view')).toBeVisible()

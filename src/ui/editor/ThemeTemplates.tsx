@@ -4,7 +4,7 @@
  * standard for nye presentasjoner; egne maler kan endres og slettes. Gjeldende
  * tema lagres som ny mal med navn og synlighet.
  *
- * Å endre en mal (`useThemeTemplateEdit`) styres av temaeditoren, som eier
+ * Å endre en mal (`useThemeTemplateEdit`) styres av temaarbeidsflaten, som eier
  * knappene for å lagre og avbryte; her står skjemaet for navn og synlighet.
  *
  * Mine maler er brukerens private maler. Delte maler er alle delte, også
@@ -25,8 +25,9 @@ import { useUserSettings } from '../../state/userSettings'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { RadioRow } from './ThemeLogoSettings'
+import { ThemeGroup } from './theme/ThemeGroup'
+import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import {
-  applyThemeTemplateToOpenDeck,
   chooseDefaultThemeTemplate,
   saveThemeAsTemplate,
   type SavedThemeTemplate,
@@ -51,9 +52,9 @@ function errorText(error: unknown, fallback: string): string {
 export function ThemeTemplates({ presentation, edit }: { presentation: Presentation; edit: ThemeTemplateEdit }) {
   const [templates, setTemplates] = useState<ThemeTemplate[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [tab, setTab] = useState<ThemeTemplateVisibility>('private')
+  const tab = useThemeWorkspace((state) => state.templateList)
+  const setTab = useThemeWorkspace((state) => state.setTemplateList)
   const [saving, setSaving] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ThemeTemplate | null>(null)
   const defaultId = useUserSettings((state) => state.defaultThemeTemplateId)
   const settingsReady = useUserSettings((state) => state.status === 'ready')
@@ -78,16 +79,13 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
     }
   }, [reloadToken])
 
-  // En endret mal kan ha byttet synlighet; listen henter seg inn og viser den.
-  // Justert under rendringen, slik React anbefaler for tilstand som følger en
-  // annen: ingen ekstra runde gjennom en effekt.
+  // En endret mal kan ha endret navn og synlighet; listen henter seg inn igjen.
+  // (Hvilken liste som vises, styrer `ThemeWorkspaceScope`.) Justert under
+  // rendringen, slik React anbefaler for tilstand som følger en annen.
   const [shownSaved, setShownSaved] = useState(edit.saved)
   if (edit.saved !== shownSaved) {
     setShownSaved(edit.saved)
-    if (edit.saved) {
-      setTab(edit.saved.visibility)
-      setReloadToken((token) => token + 1)
-    }
+    if (edit.saved) setReloadToken((token) => token + 1)
   }
 
   const editingId = edit.editing?.template.id ?? null
@@ -98,26 +96,12 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
   )
 
   const apply = async (template: ThemeTemplate): Promise<void> => {
-    setBusy(template.id)
-    edit.busyWith('template', true)
-    try {
-      if ((await applyThemeTemplateToOpenDeck(template)) === 'set') {
-        notify.success(`Malen «${template.name}» er brukt.`)
-      }
-    } finally {
-      setBusy(null)
-      edit.busyWith('template', false)
-    }
+    if (await edit.apply(template)) notify.success(`Malen «${template.name}» er brukt.`)
   }
 
   const startEditing = async (template: ThemeTemplate): Promise<void> => {
-    setBusy(template.id)
     setSaving(false)
-    try {
-      await edit.start(template)
-    } finally {
-      setBusy(null)
-    }
+    await edit.start(template)
   }
 
   const toggleDefault = async (template: ThemeTemplate): Promise<void> => {
@@ -148,9 +132,11 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
   }
 
   return (
-    <div className="field theme-templates" data-testid="theme-templates">
-      <div className="theme-templates__head">
-        <label id="theme-templates-label">Temamaler</label>
+    <ThemeGroup
+      id="templates"
+      title="Temamaler"
+      wide
+      actions={
         <button
           type="button"
           className="btn btn--sm"
@@ -161,7 +147,10 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
         >
           Lagre som mal …
         </button>
-      </div>
+      }
+      hint="En mal setter tema, forsidens farger og logo i ett steg, som kan angres. Senere endringer i malen endrer ikke presentasjoner som allerede har brukt den. Stjernen velger malen nye presentasjoner starter i. Blyanten endrer en av dine egne maler."
+    >
+      <div className="theme-templates" data-testid="theme-templates">
 
       {edit.editing && <EditTemplateForm edit={edit} />}
 
@@ -178,7 +167,7 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
         />
       )}
 
-      <div className="inspector__actions" role="group" aria-labelledby="theme-templates-label">
+      <div className="segmented theme-templates__tabs" role="group" aria-label="Hvilke maler">
         {TABS.map((entry) => (
           <button
             key={entry.visibility}
@@ -214,10 +203,10 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
               template={template}
               isDefault={template.id === defaultId}
               canChooseDefault={settingsReady}
-              busy={busy === template.id}
-              disabled={busy !== null}
+              busy={edit.applying === template.id}
+              disabled={!edit.idle}
               editing={template.id === editingId}
-              canEdit={editingId === null && !edit.pending}
+              canEdit={editingId === null}
               onApply={() => void apply(template)}
               onEdit={() => void startEditing(template)}
               onToggleDefault={() => void toggleDefault(template)}
@@ -226,11 +215,6 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
           ))}
         </ul>
       )}
-      <p className="hint">
-        En mal setter tema, forsidens farger og logo i ett steg, som kan angres. Senere endringer i
-        malen endrer ikke presentasjoner som allerede har brukt den. Stjernen velger malen nye
-        presentasjoner starter i. Blyanten endrer en av dine egne maler.
-      </p>
 
       <ConfirmDialog
         open={deleting !== null}
@@ -245,7 +229,8 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
         onConfirm={() => deleting && void remove(deleting)}
         onCancel={() => setDeleting(null)}
       />
-    </div>
+      </div>
+    </ThemeGroup>
   )
 }
 

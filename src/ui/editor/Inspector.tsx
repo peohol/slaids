@@ -313,7 +313,16 @@ export function Inspector({
                   key={surface}
                   legend={SURFACE_LEGENDS[surface]}
                   value={effectiveSurfaceEffect(themeEffects, shownContent ?? content, surface)}
-                  inherited={inheritedSurfaceProperties(shownContent ?? content, surface)}
+                  link={{
+                    linked: inheritedSurfaceProperties(shownContent ?? content, surface),
+                    source: 'temaet',
+                    effectOf: (current) => {
+                      const currentSlide = current.slides.find((entry) => entry.id === slide.id)
+                      const currentContent =
+                        currentSlide?.kind === 'content' ? findLeaf(currentSlide.root, selectedNodeId)?.content : null
+                      return effectiveSurfaceEffect(themeCardSurfaceEffects(current.theme), currentContent ?? content, surface)
+                    },
+                  }}
                   command={(current, property, value) =>
                     setSurfaceEffect(current, {
                       slideId: slide.id,

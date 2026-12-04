@@ -11,10 +11,13 @@ import { createPresentation } from '../src/domain/presentation'
 import { openImportedDeck } from './deckArchive'
 import { FONT_SCALE_PRESETS } from '../src/domain/metrics'
 import {
+  showThemeTab,
+  openTheme,
   addPage,
-  chooseFromToolbarMenu,
   createFromLibrary,
   watchForErrors,
+  chooseThemeFont,
+  themeWorkspace,
 } from './helpers'
 
 const PREVIEW_TEXTS = [
@@ -87,7 +90,7 @@ test.describe('temaeditoren', () => {
     await page.getByTestId('presentation-title-input').fill('Temaprøve')
     await page.getByTestId('create-presentation').click()
 
-    const modal = page.getByTestId('theme-modal')
+    const modal = page.getByTestId('theme-workspace')
     await expect(modal).toBeVisible()
     const preview = modal.getByTestId('theme-preview')
     await expect(preview).toBeVisible()
@@ -121,7 +124,7 @@ test.describe('temaeditoren', () => {
     expect(await preview.evaluate((node) => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true)
 
     // Lukking beholder dekket.
-    await page.keyboard.press('Escape')
+    await modal.getByTestId('theme-done').click()
     await expect(modal).toHaveCount(0)
     await expect(page.getByTestId('presentation-title')).toHaveText('Temaprøve')
     expect(guard.errors).toEqual([])
@@ -130,21 +133,23 @@ test.describe('temaeditoren', () => {
   test('forhåndsvisningen følger temaet, og menyen åpner den samme editoren', async ({ page }) => {
     await page.goto('/')
     await createFromLibrary(page, 'Følger temaet')
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    const modal = page.getByTestId('theme-modal')
+    await openTheme(page, 'fonts')
+    const modal = page.getByTestId('theme-workspace')
     await expect(modal.getByTestId('theme-preview')).toBeVisible()
     const preview = modal.getByTestId('theme-preview').locator('.slide')
 
     const georgia = FONT_OPTIONS.find((font) => font.id === 'georgia')!
-    await modal.getByTestId('theme-body-font').selectOption({ value: georgia.stack })
+    await chooseThemeFont(page, 'body', georgia.label)
     await expect
       .poll(() => preview.getByText('Her er mer brødtekst.').evaluate((node) => getComputedStyle(node).fontFamily))
       .toContain(georgia.stack.split(',')[0].replaceAll("'", ''))
 
     const card = preview.locator('.zone-content--card:not(.zone-content--titled)')
     await expect.poll(() => card.evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe('none')
+    await showThemeTab(page, 'effects')
     await modal.getByTestId('theme-shadows').click()
     await expect.poll(() => card.evaluate((node) => getComputedStyle(node).boxShadow)).toBe('none')
+    await showThemeTab(page, 'fonts')
 
     const before = await preview.locator('.zone-content--titled h1').boundingBox()
     await modal.getByTestId(`theme-font-scale-${FONT_SCALE_PRESETS.at(-1)!.value}`).click()
@@ -169,7 +174,7 @@ test.describe('temaeditoren', () => {
     await inspectorPalettes.nth(1).locator(`[data-color="${later}"]`).click()
     await expect.poll(() => backgroundOf(thumbPage(page, 2))).toBe(rgb(later))
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'colors')
     await pickThemeColor(page, 'theme-front-background', background)
     await pickThemeColor(page, 'theme-front-accent', accent)
     const preview = page.getByTestId('theme-preview').locator('.slide')
@@ -194,7 +199,7 @@ test.describe('temaeditoren', () => {
     expect(await backgroundOf(thumbPage(page, 2))).toBe(rgb(later))
   })
 
-  test('«Font for titler» endrer titlene i et dekk der titlene har egen skrift, og ikke korttitlene', async ({ page }) => {
+  test('«Titler» i skriftvelgeren endrer titlene i et dekk der titlene har egen skrift, og ikke korttitlene', async ({ page }) => {
     const watcher = watchForErrors(page)
     const deck = createPresentation({ title: 'Egne roller' })
     deck.theme = {
@@ -202,17 +207,15 @@ test.describe('temaeditoren', () => {
       fonts: { base: fontStackFor('quicksand'), titles: fontStackFor('merriweather'), body: fontStackFor('atkinson') },
     }
     await openImportedDeck(page, deck, 'roller.slaids')
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    const modal = page.getByTestId('theme-modal')
-    const preview = modal.getByTestId('theme-preview')
+    const workspace = await openTheme(page, 'fonts')
+    const preview = themeWorkspace(page).getByTestId('theme-preview')
     const family = (target: Locator) => target.first().evaluate((node) => getComputedStyle(node).fontFamily)
-    await expect(modal.getByTestId('theme-heading-font')).toHaveValue(fontStackFor('merriweather'))
+    await expect(workspace.getByTestId('theme-titles-font')).toHaveAttribute('data-font-id', 'merriweather')
     // Inndelingspillen tegnes i titlenes skrift, korttittelen i korttitlenes.
     await expect.poll(() => family(preview.getByText('Inndeling', { exact: true }))).toContain('Merriweather')
 
-    const georgia = FONT_OPTIONS.find((font) => font.id === 'georgia')!
-    await modal.getByTestId('theme-heading-font').selectOption({ value: georgia.stack })
-    await expect(modal.getByTestId('theme-heading-font')).toHaveValue(georgia.stack)
+    await chooseThemeFont(page, 'titles', 'Georgia')
+    await expect(workspace.getByTestId('theme-titles-font')).toHaveAttribute('data-font-id', 'georgia')
     await expect.poll(() => family(preview.getByText('Inndeling', { exact: true }))).toContain('Georgia')
     // Korttitlene fulgte den felles skriften, og gjør det fortsatt.
     expect(await family(preview.locator('.card-header'))).toContain('Quicksand')

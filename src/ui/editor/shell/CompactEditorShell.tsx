@@ -209,6 +209,13 @@ export function CompactEditorShell(props: EditorShellProps) {
           )}
         </div>
 
+        {/*
+          Temaflaten er også en stor flate, så den følger én-om-gangen-regelen:
+          mens et panel eller et verktøyvindu er oppe, står den til side, og den
+          kommer tilbake slik den var når panelet lukkes.
+        */}
+        {panel === null && !ideasOpen && !sandboxOpen && props.themeWorkspace}
+
         {props.textToolbar}
 
         <CompactTabBar

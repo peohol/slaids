@@ -28,7 +28,7 @@ import { unavailable } from '../components/unavailable'
 import { ContentKindMenuButton } from './ContentKindMenuButton'
 import type { ContentKindOption } from './contentKinds'
 import { ShareToggle } from './ShareToggle'
-import { SaveIndicator } from './StatusBar'
+import { SaveIndicator } from './SaveIndicator'
 import {
   helperToolEntries,
   pictureFileEntry,

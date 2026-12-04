@@ -13,13 +13,14 @@
  *    global, small, and needed by anything that plans a slide. An agent that has
  *    read the presentation has read its theme, and a second read-only operation
  *    would be one more call for something already in hand.
- *  - **Fonts are catalogue ids, not CSS stacks**, and only the guaranteed ones.
- *    `domain/fonts.ts` is the one catalogue and the published JSON Schema is an
- *    enum generated from it, so the valid choices are discoverable from
- *    `tools/list` and cannot drift. The list is the *web fonts* — the ones
- *    Slaids fetches itself — because those are the ones a headless renderer can
- *    also be given; see "Web fonts" below. The stored value is still the stack;
- *    the id is the name it goes by.
+ *  - **Skrifter er katalog-id-er, ikke CSS-stabler**, og bare de garanterte.
+ *    `domain/fonts.ts` er den ene katalogen. Med hele Google Fonts i den
+ *    (§ 15.6 B) finnes valgene med `list_fonts` og kontrolleres mot katalogen
+ *    når inndataene leses (`operations/fonts.ts`), i stedet for å stå som en
+ *    enum med tusenvis av verdier i hvert skjema. Garantert betyr en *nettfont*
+ *    – en Slaids henter selv, så også en hodeløs rendrer kan få den; se «Web
+ *    fonts» under – med målt bredde. Den lagrede verdien er fortsatt stabelen;
+ *    id-en er navnet den går under.
  *  - **The scales are the domain's interval, not the chooser's four buttons.**
  *    `SPACING_RANGE` and `FONT_SCALE_RANGE` are the real limits, and the fit
  *    guard decides what is usable inside them: an agent that wants 1.12 has
@@ -40,9 +41,10 @@
  * restricted:
  *
  *  - **In the browser** the fit gate measures the real DOM, so the answer is
- *    whichever face is loaded at that moment. That is why `ThemeModal` waits for
- *    `ensureWebFonts` before it calls `setTheme`: measured mid-download, a theme
- *    would be approved against the fallback and then drawn in something else.
+ *    whichever face is loaded at that moment. Derfor venter skriftvelgeren
+ *    (`useFontCommit`) på `ensureWebFonts` før den kaller `setTheme`: målt midt
+ *    i nedlastingen ville et tema blitt godkjent mot reservefonten og så tegnet
+ *    i noe annet.
  *  - **Headless — which is every agent call** — nothing is measured. The
  *    estimator reads `advanceRatioFor(stack)`, a number the catalogue states for
  *    *that* font, and it is the same number whether the font's bytes ever arrive
@@ -55,19 +57,18 @@
  *    Calibri while the picture showed something else, and `fontsReady` would say
  *    the picture was fine.
  *
- * That last case is why `set_theme` publishes `GUARANTEED_FONT_IDS` rather than
- * the whole catalogue: an agent cannot choose a font whose preview would be a
- * quiet substitution. A deck can still *hold* one, because a person can pick it
- * in the editor, so both other ends stay honest about it — the reading marks it
- * `guaranteed: false`, and `render_slide_preview` reports `fontsReady: false`
- * with a warning naming it, rather than a picture that claims to be the deck's
- * own type.
+ * Det siste tilfellet er grunnen til at `set_theme` bare tar garanterte fonter,
+ * ikke hele katalogen: en agent kan ikke velge en font der previewet stille
+ * ville brukt en annen. Et dekk kan likevel *ha* en slik font, fordi en person
+ * kan velge den i editoren, så begge de andre endene er ærlige om det: lesingen
+ * merker den `guaranteed: false`, og `render_slide_preview` melder
+ * `fontsReady: false` med en advarsel som nevner den, i stedet for et bilde som
+ * gir seg ut for å være dekkets egen skrift.
  */
 
 import { z } from 'zod'
 import { removeThemeLogo, setTheme, setThemeLogo, updateThemeLogo } from '../../domain/commands'
 import {
-  GUARANTEED_FONT_IDS,
   THEME_FONT_ROLES,
   findFontByStack,
   fontStackFor,
@@ -78,7 +79,7 @@ import {
   themeFont,
   withChosenFont,
 } from '../../domain/fonts'
-import { applyBoxShadowPatch, BOX_SHADOW_NUMBERS, BOX_SHADOW_RANGES, type BoxShadow, type BoxShadowNumber } from '../../domain/boxShadow'
+import { applyBoxShadowPatch, BOX_SHADOW_RANGES, DEFAULT_BOX_SHADOW, type BoxShadow, type BoxShadowPatch } from '../../domain/boxShadow'
 import {
   FONT_SCALE_PRESETS,
   FONT_SCALE_RANGE,
@@ -125,6 +126,7 @@ import {
 import type { Presentation, PresentationTheme } from '../../domain/types'
 import { assetIdSchema, defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
 import { mutatePresentation, structuralOptions } from '../presentation'
+import { agentFontIdSchema, FONT_ID_HINT } from './fonts'
 import type { AgentResult } from '../types'
 
 /* ------------------------------------------------------------------ *
@@ -326,54 +328,38 @@ export function themeView(deck: LogoDeck): ThemeView {
  * set_theme
  * ------------------------------------------------------------------ */
 
+/** En skygges tall slik beskrivelsene skriver dem: «blur 16, spread 0, …». */
+function shadowText(shadow: BoxShadow): string {
+  return `blur ${shadow.blur}, spread ${shadow.spread}, offsetX ${shadow.offsetX}, offsetY ${shadow.offsetY}, color ${shadow.color}, opacity ${shadow.opacity}`
+}
+
+/** Ett av skyggens tall, med grensene fra domenet. */
+function shadowNumber(property: keyof typeof BOX_SHADOW_RANGES, text: string) {
+  const range = BOX_SHADOW_RANGES[property]
+  return z.number().min(range.min).max(range.max).optional().describe(`${text} ${range.min}–${range.max}.`)
+}
+
+/** Det et kall kan sende for skyggen: hver egenskap for seg, utelatte beholdes. */
+const boxShadowInputSchema = z.strictObject({
+  blur: shadowNumber('blur', 'Uskarphetsradius i px; 0 er en skarp skygge.'),
+  spread: shadowNumber('spread', 'Spredning i px; negativ krymper skyggen innenfor boksen.'),
+  offsetX: shadowNumber('offsetX', 'Vannrett forskyvning i px; positiv mot høyre.'),
+  offsetY: shadowNumber('offsetY', 'Loddrett forskyvning i px; positiv nedover.'),
+  color: z
+    .string()
+    .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
+    .optional()
+    .describe('Skyggens farge som #rrggbb.'),
+  opacity: shadowNumber('opacity', 'Hovedskyggens dekkevne;'),
+})
+
 /** «tett 0.75, normal 1, …» — the chooser's own vocabulary, from its own list. */
 function presetHint(presets: readonly ThemeScalePreset[]): string {
   return presets.map((preset) => `${preset.label.toLowerCase()} ${preset.value}`).join(', ')
 }
 
-/**
- * The fonts an agent may pick: the catalogue's guaranteed half, generated.
- *
- * Not the whole catalogue. The editor's local fonts are ones Slaids cannot hand
- * a renderer, so choosing one would mean a preview drawn in a substitute while
- * the fit answer described the font that was asked for.
- */
-const fontIdSchema = z.enum(GUARANTEED_FONT_IDS)
-
 /** En rolles egen skrift: en id setter den, `null` lar rollen følge den felles skriften. */
-const roleFontSchema = fontIdSchema.nullable().optional()
-
-/** «quicksand, atkinson, …» — the choices, in the description as well as the enum. */
-const fontChoices = GUARANTEED_FONT_IDS.join(', ')
-
-/** Hva hvert tall i skyggen er, med domenets grenser. */
-const BOX_SHADOW_HINTS: Readonly<Record<BoxShadowNumber, string>> = {
-  offsetX: 'Vannrett forskyvning i logiske px, positiv mot høyre',
-  offsetY: 'Loddrett forskyvning i logiske px, positiv nedover',
-  blur: 'Uskarphetsradius i logiske px; 0 er en skarp skygge',
-  spread: 'Spredning i logiske px; negativ gjør skyggen mindre enn flaten',
-  opacity: 'Skyggefargens dekkevne, 0 (usynlig) til 1',
-}
-
-/** Én skyggeverdi: et tall innenfor domenets grenser (`BOX_SHADOW_RANGES`). */
-function boxShadowNumber(property: BoxShadowNumber) {
-  const range = BOX_SHADOW_RANGES[property]
-  return z
-    .number()
-    .min(range.min)
-    .max(range.max)
-    .optional()
-    .describe(`${BOX_SHADOW_HINTS[property]}, ${range.min}–${range.max}.`)
-}
-
-/** Skyggen som delvis endring: utelatte verdier beholdes. */
-const boxShadowInputSchema = z.strictObject({
-  ...(Object.fromEntries(BOX_SHADOW_NUMBERS.map((property) => [property, boxShadowNumber(property)])) as Record<
-    BoxShadowNumber,
-    ReturnType<typeof boxShadowNumber>
-  >),
-  color: z.string().optional().describe('Skyggefargen som hex, #rrggbb eller #rgb. Dekkevnen står i opacity.'),
-})
+const roleFontSchema = agentFontIdSchema.nullable().optional()
 
 /** Det samme om effektene der det står: i set_theme og set_zone_card. */
 export const SURFACE_EFFECTS_HINT =
@@ -452,7 +438,7 @@ export const setThemeOperation = defineOperation({
     expectedRevision: expectedRevisionSchema,
     fonts: z
       .strictObject({
-        base: fontIdSchema
+        base: agentFontIdSchema
           .optional()
           .describe('Den felles skriften: alt som ikke har en egen skrift, tegnes i den og følger den når den endres.'),
         titles: roleFontSchema.describe(
@@ -463,7 +449,7 @@ export const setThemeOperation = defineOperation({
       })
       .optional()
       .describe(
-        `Skriftene: én felles skrift (base) og eventuelt en egen for titler, korttitler og brødtekst. Utvalget: ${fontChoices}. Dette er fontene Slaids henter selv, og dermed de eneste et rendret preview kan tegne. Editoren tilbyr i tillegg lokale fonter som Calibri og Segoe UI; et dekk kan være satt i en av dem, men den kan ikke velges herfra. Utelatte roller beholder det de har.`,
+        `Skriftene: én felles skrift (base) og eventuelt en egen for titler, korttitler og brødtekst. Hver verdi er en font-id: ${FONT_ID_HINT} Bare garanterte fonter: dem Slaids henter selv, og dermed de eneste et rendret preview kan tegne og fit-målingen har en målt bredde for. Et dekk en person har laget, kan være satt i en lokal font som Calibri; den kan ikke velges herfra. Utelatte roller beholder det de har.`,
       ),
     spacing: z
       .number()
@@ -481,22 +467,24 @@ export const setThemeOperation = defineOperation({
       .describe(
         `Skriftstørrelse: én multiplikator på all typografi, inkludert tittelsonen og kortheaderen. Editorens trinn: ${presetHint(FONT_SCALE_PRESETS)}. Alt mellom ${FONT_SCALE_RANGE.min} og ${FONT_SCALE_RANGE.max} er lov.`,
       ),
-    headingFont: fontIdSchema
+    headingFont: agentFontIdSchema
       .optional()
       .describe(
         'Utgått: bruk fonts. Beholdt for eldre klienter. Setter skriften for slidetitler og korttitler slik overskriftsskriften alltid har gjort (den felles skriften, uten egne valg for titles og cardTitles); brødteksten beholder skriften den har. Kan ikke sendes sammen med fonts.',
       ),
-    bodyFont: fontIdSchema
+    bodyFont: agentFontIdSchema
       .optional()
       .describe('Utgått: bruk fonts.body. Beholdt for eldre klienter. Kan ikke sendes sammen med fonts.'),
     boxShadows: z
       .boolean()
       .optional()
-      .describe('Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. Endrer ingen geometri.'),
+      .describe(
+        'Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. false skjuler skyggene og beholder boxShadow, så true gir dem tilbake som de var. Endrer ingen geometri.',
+      ),
     boxShadow: boxShadowInputSchema
       .optional()
       .describe(
-        'Skyggen kort, bilder, inndelingspiller og miniapp-rammer kaster når boxShadows er på: forskyvning, uskarphet, spredning, farge og dekkevne, i logiske px (sliden er 1600 × 900). Utelatte verdier beholdes, og verdiene beholdes også mens skyggene er av. Standard er offsetX 0, offsetY 5, blur 16, spread 0, color #000000 og opacity 0.28. Endrer ingen geometri.',
+        `Skyggen boksene kaster når boxShadows er true, i logiske px på sliden (1600 × 900), så den skaleres med sliden. blur er uskarpheten, spread spredningen (negativ krymper skyggen), offsetX/offsetY forskyvningen (positiv mot høyre/nedover, negativ motsatt vei), color fargen som #rrggbb og opacity dekkevnen 0–1. Under hovedskyggen tegnes en kort kontaktskygge avledet av den samme skyggen; den forsvinner når blur er 0. Standard (dagens skygge) er ${shadowText(DEFAULT_BOX_SHADOW)}. Utelatte egenskaper beholder det de har. Bare maling: endrer ingen geometri og avvises aldri for plass.`,
       ),
     titledCardStyle: z
       .enum(TITLED_CARD_STYLES)
@@ -556,7 +544,7 @@ function patchFrom(
     spacing?: number
     fontScale?: number
     boxShadows?: boolean
-    boxShadow?: Partial<BoxShadow>
+    boxShadow?: BoxShadowPatch
     titledCardStyle?: TitledCardStyle
     slideTitleStyle?: SlideTitleStyle
     cardEffects?: ThemeEffectsInput

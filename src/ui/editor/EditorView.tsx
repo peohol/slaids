@@ -58,6 +58,7 @@ import { isDocEmpty } from '../../domain/richdoc'
 import { VIDEO_PROVIDERS, providerList } from '../../domain/video'
 import { TITLE_NODE_ID, computeSlideGeometry } from '../../domain/geometry'
 import {
+  deckCharacters,
   deckPages,
   deckProgress,
   deckSectionColors,
@@ -84,7 +85,7 @@ import { hasStructuralClipboard } from '../../state/clipboard'
 import { useSharingStore, useShareUrl } from '../../state/sharing'
 import { useEditorStore, useShownPresentation, type ActiveField } from '../../state/store'
 import { notify } from '../../state/toast'
-import { ensureWebFonts, webFontsReady } from '../fonts'
+import { useWebFonts } from '../useWebFonts'
 import { copyZoneToClipboard, cutZoneToClipboard, pasteClipboardIntoZone } from './zoneClipboard'
 import { imageTransferFiles, uploadZoneImage, zoneImageRequest, type ZoneImageRequest } from './zoneImage'
 import type { InteractiveSource } from '../../domain/interactive'
@@ -156,14 +157,15 @@ import { defaultSplitAxis, splitCheck, type SplitCheck } from './splitDraft'
 import { ShortcutsModal } from './ShortcutsModal'
 import { editorShortcutFor, splitAxisFor } from './editorShortcuts'
 import { AutocorrectModal } from './AutocorrectModal'
-import { StatusBar } from './StatusBar'
 import { TemplateModal } from './TemplateModal'
 import { TextToolbar } from './TextToolbar'
 import { depositIsWaiting } from '../../domain/imageDeposit'
 import { ImageBriefModal } from './ImageBriefModal'
 import { ImageDepositIntroModal } from './ImageDepositIntroModal'
 import { ImageDepositModal } from './ImageDepositModal'
-import { ThemeModal } from './ThemeModal'
+import { ThemeWorkspace } from './theme/ThemeWorkspace'
+import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
+import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import { useUserSettings } from '../../state/userSettings'
 import { PresentView } from '../present/PresentView'
 import { useSurfacePointerSensor } from './dragActivation'
@@ -242,16 +244,28 @@ const WHEEL_GESTURE_GAP_MS = 150
  */
 type ImageStep = null | 'intro' | 'brief' | 'deposit'
 
-export function EditorView({
-  presentationId,
-  onClose,
-  openThemeOnLoad = false,
-}: {
+interface EditorViewProps {
   presentationId: string
   onClose: () => void
-  /** Åpne temaeditoren straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
+  /** Åpne temaflaten straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
   openThemeOnLoad?: boolean
-}) {
+}
+
+/**
+ * Editoren, med temaflatens felles tilstand rundt seg. `ThemeWorkspaceScope`
+ * står utenfor alt editoren kan bytte bort – skallene og presentasjonsmodus –
+ * så en malendring som pågår (og det den venter på), overlever en
+ * presentasjon midt i redigeringen.
+ */
+export function EditorView(props: EditorViewProps) {
+  return (
+    <ThemeWorkspaceScope>
+      <EditorSurface {...props} />
+    </ThemeWorkspaceScope>
+  )
+}
+
+function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: EditorViewProps) {
   const presentation = useEditorStore((state) => state.presentation)
   /**
    * Dokumentet slik lerretet tegner det: med et utkast, om et er i gang (en
@@ -289,7 +303,6 @@ export function EditorView({
   /** Reference to scroll to and highlight when the list is opened from a pill. */
   const [focusedReference, setFocusedReference] = useState<string | null>(null)
   const [templatesOpen, setTemplatesOpen] = useState(false)
-  const [themeOpen, setThemeOpen] = useState(openThemeOnLoad)
   /**
    * Where the deck's picture errand is on screen, as one value.
    *
@@ -328,8 +341,6 @@ export function EditorView({
   const [removingTitle, setRemovingTitle] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [autocorrectOpen, setAutocorrectOpen] = useState(false)
-  /** Settled web font loads, keyed by the theme they belong to. */
-  const [fontLoad, setFontLoad] = useState<{ fonts: string; failed: number } | null>(null)
   /** Titles removed in this session, so toggling the zone back on restores the text. */
   const removedTitles = useRef(new Map<string, TitleDoc>())
   const [dropTargets, setDropTargets] = useState<ReadonlySet<string>>(() => new Set())
@@ -396,7 +407,8 @@ export function EditorView({
    * the slide is, and nothing opens until it is asked for.
    */
   const [compactPanel, setCompactPanel] = useState<CompactPanel | null>(() =>
-    workspace.compact && workspace.orientation === 'portrait' ? 'content' : null,
+    // Et nytt dekk åpner i temaflaten, og den er den ene store flaten da.
+    workspace.compact && workspace.orientation === 'portrait' && !openThemeOnLoad ? 'content' : null,
   )
 
   /* -------------------------------------------------------------- *
@@ -413,6 +425,8 @@ export function EditorView({
         if (cancelled) return
         setPresentation(loaded)
         setLoading(false)
+        // Et nettopp opprettet dekk åpner rett i temaarbeidsflaten (§ 15.1, § 15.6 A).
+        if (openThemeOnLoad) useThemeWorkspace.getState().openFor(loaded)
         /*
          * A deck that is waiting for its pictures says so as it opens.
          *
@@ -432,7 +446,10 @@ export function EditorView({
     return () => {
       cancelled = true
     }
-  }, [presentationId, setLoadError, setLoading, setPresentation])
+  }, [presentationId, openThemeOnLoad, setLoadError, setLoading, setPresentation])
+
+  // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
+  useEffect(() => () => useThemeWorkspace.getState().close(), [])
 
   /**
    * How many pictures the deck is still waiting for, or 0.
@@ -507,11 +524,17 @@ export function EditorView({
    * editor stays open until the write lands, and the save error already on
    * screen explains why. Pressing again tries once more.
    */
-  const handleBack = useCallback(async (): Promise<void> => {
-    setLeaving(true)
-    const saved = await leaveWhenSaved(autosaveRef.current, onClose)
-    if (!saved) setLeaving(false)
-  }, [onClose])
+  const leaveTheme = useLeaveTheme()
+  const handleBack = useCallback((): void => {
+    // En malendring som pågår, avsluttes først (lagres i malen eller settes
+    // tilbake), slik som når temaflaten lukkes; ellers går editoren rett ut.
+    leaveTheme(() => {
+      setLeaving(true)
+      void leaveWhenSaved(autosaveRef.current, onClose).then((saved) => {
+        if (!saved) setLeaving(false)
+      })
+    })
+  }, [leaveTheme, onClose])
 
   useEffect(() => {
     return () => {
@@ -527,46 +550,6 @@ export function EditorView({
     writePref('sandboxOpen', sandboxOpen)
   }, [sandboxOpen])
 
-  const themeFonts = presentation ? themeFontStacks(presentation.theme).join('|') : ''
-
-  /**
-   * Web fonts are loaded and waited for.
-   *
-   * A presentation that already uses a web font renders with the fallback for
-   * the first frames and swaps when the real faces arrive. Text that no longer
-   * fits at normal size after the swap is drawn smaller and marked, like any
-   * other text that does not fit (`ZoneFitBox`, `titleFit.ts`), so there is
-   * nothing to warn about — only a font that could not be loaded at all.
-   */
-  useEffect(() => {
-    if (!themeFonts) return
-    let cancelled = false
-    void ensureWebFonts(themeFonts.split('|')).then((loaded) => {
-      if (cancelled) return
-      setFontLoad({ fonts: themeFonts, failed: loaded.failed.length })
-      if (loaded.failed.length > 0) {
-        notify.warning(
-          `Fonten «${loaded.failed.join('», «')}» kunne ikke lastes. Slidene vises med reservefonten.`,
-        )
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [themeFonts])
-
-  /**
-   * Derived rather than synchronised: a theme change makes the previous load
-   * irrelevant the moment it renders, without an effect to reset it.
-   */
-  const fontState =
-    fontLoad?.fonts === themeFonts
-      ? fontLoad.failed > 0
-        ? 'failed'
-        : 'ready'
-      : webFontsReady(themeFonts.split('|'))
-        ? 'ready'
-        : 'pending'
 
   const slide = useMemo(
     () => presentation?.slides.find((entry) => entry.id === currentSlideId) ?? null,
@@ -611,6 +594,32 @@ export function EditorView({
     [shown, shareUrl, citationStyle],
   )
   const derived = useMemo(() => pages.filter(isDerivedPage), [pages])
+
+  /**
+   * Web fonts are loaded and waited for.
+   *
+   * A presentation that already uses a web font renders with the fallback for
+   * the first frames and swaps when the real faces arrive. Text that no longer
+   * fits at normal size after the swap is drawn smaller and marked, like any
+   * other text that does not fit (`ZoneFitBox`, `titleFit.ts`), so there is
+   * nothing to warn about — only a font that could not be loaded at all.
+   *
+   * Klar betyr klar for tegnene det viste dekket tegner, også på de avledede
+   * sidene (`deckCharacters`): et nytt tegn lastes, og til det er lastet, er
+   * skriftene ikke klare.
+   */
+  const themeFonts = useMemo(() => (shown ? themeFontStacks(shown.theme) : []), [shown])
+  const deckText = useMemo(() => (shown ? deckCharacters(shown, pages) : ''), [shown, pages])
+  const { state: fontState, failed: failedFonts } = useWebFonts(themeFonts, deckText)
+  const warnedFonts = useRef('')
+  useEffect(() => {
+    // Én advarsel per skriftvalg, ikke én for hvert nytt tegn som skrives.
+    const fonts = themeFonts.join('|')
+    if (fontState === 'ready') warnedFonts.current = ''
+    if (fontState !== 'failed' || warnedFonts.current === fonts) return
+    warnedFonts.current = fonts
+    notify.warning(`Fonten «${failedFonts.join('», «')}» kunne ikke lastes. Slidene vises med reservefonten.`)
+  }, [fontState, failedFonts, themeFonts])
   /**
    * The editor draws the same progress indicator the audience sees, on the
    * stage and on every thumbnail — a deck being edited is a deck, and the strip
@@ -1857,6 +1866,9 @@ export function EditorView({
        * about.
        */
       if (target?.closest?.('[role="dialog"]')) return
+      // Det samme gjelder temaflaten: fanene, høydehåndtaket og valgene der
+      // har sine egne piltaster, og et trykk der skal ikke bla i dekket.
+      if (target?.closest?.('[data-theme-workspace]')) return
 
       /*
        * Up and down move through the deck — but not over the shoulder of
@@ -2249,7 +2261,7 @@ export function EditorView({
       selectedKind: viewedDerivedPage === null ? (selectedLeaf?.content?.kind ?? null) : null,
       canEditZones: viewedDerivedPage === null && contentSlide !== null,
       sandboxCount: presentation.sandbox.length + (presentation.sandboxSlides?.length ?? 0),
-      onBack: () => void handleBack(),
+      onBack: handleBack,
       backPending: leaving,
       onRename: () => {
         setRenameValue(presentation.title)
@@ -2278,7 +2290,17 @@ export function EditorView({
       onShowShortcuts: () => setShortcutsOpen(true),
       onEditAutocorrect: () => setAutocorrectOpen(true),
       onPresent: () => setPresenting(true),
-      onOpenTheme: () => setThemeOpen(true),
+      onOpenTheme: () => {
+        // Temaflaten er en stor flate: på en kompakt skjerm viker det som ellers
+        // fyller bunnen for den – panelet, sonemodusens panel, Ideer og Sandkassen.
+        if (compact) {
+          setCompactPanel(null)
+          setMode('content')
+          setIdeasOpen(false)
+          setSandboxOpen(false)
+        }
+        useThemeWorkspace.getState().openFor(presentation)
+      },
       onOpenImageBrief: () => setImageStep('brief'),
       onOptimizeImages: () => setOptimizeScope({ kind: 'all' }),
       onToggleShare: toggleShare,
@@ -2324,9 +2346,7 @@ export function EditorView({
     ),
     stage: stageNode,
     inspector: inspectorNode,
-    statusBar: (
-      <StatusBar presentation={presentation} onShowShortcuts={() => setShortcutsOpen(true)} />
-    ),
+    themeWorkspace: <ThemeWorkspace shell={compact ? 'compact' : 'desktop'} />,
     ideas: <IdeasWindow open={ideasOpen} onClose={() => setIdeasOpen(false)} />,
     sandbox: (
       <SandboxWindow
@@ -2494,7 +2514,6 @@ export function EditorView({
         currentSlide={contentSlide}
         onApplyTemplate={createSlideFromTemplate}
       />
-      <ThemeModal open={themeOpen} onOpenChange={setThemeOpen} />
       {imageStep === 'intro' && depositCount > 0 && (
         <ImageDepositIntroModal
           expectedCount={depositCount}

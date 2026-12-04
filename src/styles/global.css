@@ -119,7 +119,6 @@
      their labels intact; the thumbnails are narrower and simply centre. */
   --filmstrip-width: 232px;
   --inspector-width: 244px;
-  --statusbar-height: 36px;
 
   --zone-outline: rgba(255, 255, 255, 0.55);
   --zone-outline-selected: var(--chrome-accent);
@@ -2122,24 +2121,27 @@ button.palette__swatch {
   padding: 20px 16px;
 }
 
-/* Gjennomsiktighet og uskarphet på kortflatene (§ 14.3): temaeditoren og egenskapspanelet. */
+/* Bakgrunnseffektene for én flate (§ 14.3, § 15.6 D): egenskapspanelet og
+   temaflatens effektgruppe. Én felles kompakt kontroll per egenskap. */
 .surface-effect {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
 .surface-effect__legend {
-  padding: 0;
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-.surface-effect__inherit {
-  white-space: nowrap;
+/* I temaflaten: en smal kolonne per gruppe, side om side på stor skjerm. */
+.theme-group .surface-effect {
+  width: 216px;
+  max-width: 100%;
+}
+
+.theme-workspace[data-shell='compact'] .theme-group .surface-effect {
+  width: auto;
 }
 
 /* Felles kompakte kontroller i temaarbeidsflaten (§ 15.6 A): navnet med

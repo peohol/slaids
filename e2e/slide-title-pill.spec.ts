@@ -13,9 +13,9 @@ import { createPresentation as createDeck, defaultTheme } from '../src/domain/pr
 import { titleDoc } from '../src/domain/richdoc'
 import type { Presentation, TextAlign } from '../src/domain/types'
 import {
+  openTheme,
   G,
   caretInto,
-  chooseFromToolbarMenu,
   createPresentation,
   stage,
   watchForErrors,
@@ -77,18 +77,19 @@ async function titleParts(page: Page): Promise<TitleParts> {
 }
 
 async function choosePill(page: Page): Promise<void> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  const modal = page.getByTestId('theme-modal')
+  await openTheme(page, 'layout')
+  const modal = page.getByTestId('theme-workspace')
   await expect(modal).toBeVisible()
   const plain = modal.getByRole('radio', { name: 'Slidetittel som ren tekst' })
   const pill = modal.getByRole('radio', { name: 'Slidetittel i en tittelpille' })
   await expect(plain).toBeChecked()
-  // Forhåndsvisningen har inndelingspillen, og slidetittelens pille først når den er valgt.
+  // Eksemplet har inndelingspillen, og slidetittelen tegnes som pille først når den er valgt.
+  const examplePill = modal.getByTestId('theme-preview').locator('.slide-title--pill')
   await expect(modal.getByTestId('theme-preview-section-pill')).toBeVisible()
-  await expect(modal.getByTestId('theme-preview-title-pill')).toHaveCount(0)
+  await expect(examplePill).toHaveCount(0)
   await page.getByTestId('theme-slide-title-pill').click()
   await expect(pill).toBeChecked()
-  await expect(modal.getByTestId('theme-preview-title-pill')).toBeVisible()
+  await expect(examplePill).toBeVisible()
   await modal.getByTestId('theme-done').click()
   await expect(modal).toHaveCount(0)
 }
@@ -204,7 +205,7 @@ test.describe('slidetitler i pilleformat', () => {
     await expect(title).not.toHaveClass(/slide-title--pill/)
     expect(await title.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'layout')
     await expect(page.getByRole('radio', { name: 'Slidetittel som ren tekst' })).toBeChecked()
     expect(guard.errors).toEqual([])
   })

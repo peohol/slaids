@@ -40,6 +40,29 @@ export async function saveUserSettings(
   if (request === generation) useUserSettings.setState(patch)
 }
 
+let queued: Promise<unknown> = Promise.resolve()
+
+/**
+ * Endre innstillingene ut fra slik de er når endringen får sin tur, én endring
+ * om gangen. To raske endringer av samme liste (to stjerner, to skriftvalg)
+ * bygger da på hverandre i stedet for at den siste overskriver den første.
+ * En endring som venter når brukeren byttes, forkastes.
+ */
+export function updateUserSettings(
+  repository: SlaidsRepository,
+  change: (current: UserSettings) => Partial<UserSettings>,
+): Promise<void> {
+  // En endring hører til brukerøkten den ble gjort i: er noen logget ut eller
+  // inn før den får sin tur, lagres den ikke på den nye kontoen.
+  const session = generation
+  const next = queued.then(() => {
+    if (session !== generation) throw new Error('Brukeren er byttet; endringen ble ikke lagret.')
+    return saveUserSettings(repository, change(useUserSettings.getState()))
+  })
+  queued = next.catch(() => {})
+  return next
+}
+
 export function resetUserSettings(): void {
   generation += 1
   useUserSettings.setState({ ...DEFAULT_USER_SETTINGS, ownerId: null, status: 'loading' })

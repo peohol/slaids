@@ -18,7 +18,12 @@
  *    even trying to write someone else's row.
  */
 
-import type { UserSettings } from '../domain/userSettings'
+import {
+  FAVORITE_FONTS_MAX,
+  RECENT_FONTS_MAX,
+  normalizeFontIdList,
+  type UserSettings,
+} from '../domain/userSettings'
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import {
   defaultAutocorrectRules,
@@ -1517,6 +1522,8 @@ export class SupabaseSlaidsRepository
       citationStyle: row.citation_style === 'author-year' ? 'author-year' : 'numbered',
       defaultThemeTemplateId:
         typeof row.default_theme_template_id === 'string' ? row.default_theme_template_id : null,
+      favoriteFonts: normalizeFontIdList(row.favorite_fonts, FAVORITE_FONTS_MAX),
+      recentFonts: normalizeFontIdList(row.recent_fonts, RECENT_FONTS_MAX),
     }
   }
 
@@ -1529,6 +1536,8 @@ export class SupabaseSlaidsRepository
       citationStyle: 'citation_style',
       fewerDialogs: 'fewer_dialogs',
       defaultThemeTemplateId: 'default_theme_template_id',
+      favoriteFonts: 'favorite_fonts',
+      recentFonts: 'recent_fonts',
     }
     const row: Record<string, unknown> = { owner_id: activeOwnerId, updated_at: new Date().toISOString() }
     for (const [key, value] of Object.entries(patch) as [keyof UserSettings, unknown][]) {

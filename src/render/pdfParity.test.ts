@@ -641,7 +641,13 @@ async function buildSampleDeck(context: TestDeckContext): Promise<Presentation> 
   const op = <T,>(name: string, input: Record<string, unknown>) =>
     agentOperation<T>(context, name, { presentationId: id, ...input })
 
-  await op('set_theme', { fonts: { base: 'quicksand', body: 'atkinson' }, boxShadows: true })
+  // En skarp, farget skygge forskjøvet begge veier (§ 15.6 C): PDF-en skal tegne
+  // temaets skygge, ikke standardskyggen, og like skarpt som skjermen.
+  await op('set_theme', {
+    fonts: { base: 'quicksand', body: 'atkinson' },
+    boxShadows: true,
+    boxShadow: { blur: 0, spread: 2, offsetX: -8, offsetY: 10, color: '#203a5c', opacity: 0.6 },
+  })
   const reference = await op<{ reference: { id: string } }>('add_reference', {
     title: 'Om søkbare PDF-filer',
     authors: 'Nordmann, K., Hansen, P.',

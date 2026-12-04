@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { createPresentation, stage, chooseSlideAction } from './helpers'
+import { expectCurrentPage, createPresentation, stage, chooseSlideAction } from './helpers'
 
 /**
  * How far the shown page's thumbnail sits from the middle of the strip, in CSS
@@ -33,7 +33,7 @@ test('the filmstrip keeps the shown slide in its middle without fighting a manua
     await page.getByTestId('add-slide').click()
     await page.getByTestId('new-slide-without-title').click()
   }
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 10 av 10')
+  await expectCurrentPage(page, 'Slide 10 av 10')
 
   // At the bottom of the deck the strip cannot centre the last slide; it stops
   // at its end instead.
@@ -41,13 +41,13 @@ test('the filmstrip keeps the shown slide in its middle without fighting a manua
 
   // Paging up with the arrows brings each page to the middle of the strip.
   for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowUp')
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 6 av 10')
+  await expectCurrentPage(page, 'Slide 6 av 10')
   await expectCentred(page)
 
   // So does the wheel over the stage.
   await stage(page).hover()
   await page.mouse.wheel(0, -120)
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 5 av 10')
+  await expectCurrentPage(page, 'Slide 5 av 10')
   await expectCentred(page)
 
   // Scrolling the strip by hand is left alone.
@@ -59,23 +59,23 @@ test('the filmstrip keeps the shown slide in its middle without fighting a manua
 
   // …until the user moves on, which brings the shown page back to the middle.
   await page.keyboard.press('ArrowDown')
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 6 av 10')
+  await expectCurrentPage(page, 'Slide 6 av 10')
   await expectCentred(page)
 
   // A click on another thumbnail centres that one.
   await page.getByTestId('filmstrip-thumb').nth(4).click()
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 5 av 10')
+  await expectCurrentPage(page, 'Slide 5 av 10')
   await expectCentred(page)
 
   // Moving the shown slide keeps following it as it goes.
   for (let i = 0; i < 3; i += 1) {
     await chooseSlideAction(page, 4 + i, 'move-slide-down')
-    await expect(page.getByTestId('statusbar')).toContainText(`Slide ${6 + i} av 10`)
+    await expectCurrentPage(page, `Slide ${6 + i} av 10`)
   }
   await expectCentred(page)
 
   // At the top of the deck the strip stops at its start.
   await page.getByTestId('filmstrip-thumb').first().click()
-  await expect(page.getByTestId('statusbar')).toContainText('Forside 1 av 10')
+  await expectCurrentPage(page, 'Forside 1 av 10')
   await expect.poll(async () => (await stripState(page)).top).toBeLessThan(1)
 })

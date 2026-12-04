@@ -9,10 +9,11 @@
  * nøyaktig de samme reglene, og forhåndsvisningen kan ikke gli fra resultatet.
  * Se § 15.1.
  *
- * Under sliden står tittelpillene (`ThemePillStrip`): en pille som på en
- * inndelingsside, og slidetittelen som pille når temaet tegner den slik. De
- * tegnes av den samme komponenten som på slidene (`TitlePill`), på forsidens
- * bakgrunn og i forsidens aksent.
+ * Sliden har en ekte slidetittel, venstrejustert: da vises alle slidetittelens
+ * utseender (også en pille festet til kanten, som bare finnes ved venstre- og
+ * høyrejustering) og logoen på tittelens rad nøyaktig slik dekket tegner dem. Under sliden står inndelingspillen
+ * (`ThemePillStrip`), tegnet av den samme komponenten som på inndelingssidene
+ * (`TitlePill`), på forsidens bakgrunn og i forsidens aksent.
  *
  * Boksen er `BoundedPreview`, så komposisjonen alltid er helt synlig: den
  * krymper med dialogen og vinduet, og verken scroller eller klippes.
@@ -44,7 +45,7 @@ function pillStripHeight(theme: PresentationTheme): number {
   return titlePillZoneHeightFor(metrics.titleFontSize) + metrics.gap * 2
 }
 
-/** Tittelpillene slik dekket tegner dem, på forsidens bakgrunn. */
+/** Inndelingspillen slik dekket tegner den, på forsidens bakgrunn. */
 function ThemePillStrip({ theme, background, accent }: { theme: PresentationTheme; background: Fill; accent: Fill }) {
   const metrics = themeMetrics(theme)
   return (
@@ -66,16 +67,6 @@ function ThemePillStrip({ theme, background, accent }: { theme: PresentationThem
         >
           <RichDocView doc={titleDoc('Inndeling')} className="rich-doc--title" field="title" />
         </TitlePill>
-        {theme.slideTitleStyle === 'pill' && (
-          <TitlePill
-            className="slide-title slide-title--pill"
-            data-testid="theme-preview-title-pill"
-            fill={accent}
-            fontSize={metrics.titleFontSize}
-          >
-            <RichDocView doc={titleDoc('Slidetittel')} className="rich-doc--title" field="title" />
-          </TitlePill>
-        )}
       </div>
     </PageColorsProvider>
   )
@@ -98,10 +89,14 @@ function centredBody(...blocks: RichNode[]): CardBody {
   }
 }
 
+/** Slidetittelen i eksemplet. */
+export const PREVIEW_SLIDE_TITLE = 'Slidetittel'
+
 /**
- * Komposisjonen: til venstre et kort med tittel, til høyre en sone delt i en
- * beholder over et kort uten tittel. Bygd av domenets egne fabrikker, så den er
- * et gyldig sonetre og tegnes som ethvert annet.
+ * Komposisjonen: en slidetittel, og under den til venstre et kort med tittel,
+ * til høyre en sone delt i en beholder over et kort uten tittel. Bygd av
+ * domenets egne fabrikker, så den er et gyldig sonetre og tegnes som ethvert
+ * annet.
  */
 export function themePreviewSlide(): ContentSlide {
   const titled = createTitledCard()
@@ -120,6 +115,7 @@ export function themePreviewSlide(): ContentSlide {
   }
   return {
     ...createSlide({ hasTitle: false }),
+    title: { type: 'doc', content: [{ type: 'paragraph', attrs: { textAlign: 'left' }, content: [{ type: 'text', text: PREVIEW_SLIDE_TITLE }] }] },
     root: createSplit('x', [1, 1], [
       createLeaf(card),
       createSplit('y', [1, 1], [createLeaf(container), createLeaf(untitled)]),
@@ -140,7 +136,7 @@ export function ThemePreview({
   /** Dekkets logo, i den størrelsen og på den plassen den har på dekkets slides. */
   logo?: DeckLogoLayout | null
 }) {
-  // Én komposisjon per åpning av dialogen: id-ene er dens egne og betyr ingenting.
+  // Én komposisjon per visning: id-ene er dens egne og betyr ingenting.
   const [slide] = useState(themePreviewSlide)
   const value = useMemo(
     () => ({
@@ -155,7 +151,7 @@ export function ThemePreview({
     [theme, slide.id, background, accent, logo],
   )
 
-  // Komposisjonen er en hel slide uten fremdriftsindikator, med tittelpillene under.
+  // Komposisjonen er en hel slide uten fremdriftsindikator, med inndelingspillen under.
   const size = { width: SLIDE_WIDTH, height: SLIDE_HEIGHT + PILL_STRIP_SEPARATION + pillStripHeight(theme) }
 
   return (

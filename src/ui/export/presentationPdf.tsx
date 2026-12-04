@@ -7,12 +7,13 @@ import { createRoot } from 'react-dom/client'
 import { deckAssetIds } from '../../domain/commands/assets'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { fillBaseColor, type Fill } from '../../domain/fill'
-import { webFontFaces, webFontsFor, themeFontStacks } from '../../domain/fonts'
+import { webFontSpecs, webFontsFor, themeFontStacks } from '../../domain/fonts'
 import { deckLogoLayout } from '../../domain/logo'
 import { deckPages, deckProgress, deckSectionColors, pageSlide, type DeckPage } from '../../domain/pages'
 import { citationLabelsFor } from '../../domain/references'
 import type { Presentation } from '../../domain/types'
 import { inlineFontFaces } from '../../fonts/inlineFaces'
+import { facesReady } from '../fonts'
 import type { SlaidsRepository } from '../../persistence/repository'
 import { AssetSourceProvider, type AssetUrlSource } from '../../state/assetSource'
 import { DeckPageView } from '../slide/DeckPageView'
@@ -72,7 +73,7 @@ export async function exportPresentationPdf(
   const root = createRoot(stage)
 
   try {
-    await waitForFonts(families)
+    const fontSpecs = webFontSpecs(families).map(({ spec }) => spec)
     const colors = deckSectionColors(pages)
     const renderValue = {
       theme: presentation.theme,
@@ -107,7 +108,7 @@ export async function exportPresentationPdf(
       // måte: html-to-image fortsetter stille uten et bilde den ikke kan hente.
       await Promise.all([...stage.querySelectorAll('img')].map(waitForImage))
       await Promise.all(backgroundImageSources(stage).map(waitForBackground))
-      await document.fonts.ready
+      await waitForFonts(fontSpecs, stage, index)
       // Tilpasningen av soner og titler reagerer på bilder og fonter i neste
       // bildeframe. Den påfølgende framen gir React tid til å tegne svaret.
       await new Promise<void>((resolve) => {
@@ -166,16 +167,15 @@ function exactFontSizes(stage: HTMLElement): string {
   ).join('\n')
 }
 
-async function waitForFonts(families: readonly string[]): Promise<void> {
-  const specs = families.flatMap((family) =>
-    webFontFaces(family).flatMap((face) =>
-      face.weights.map((weight) => `${weight} 16px "${face.family}"`),
-    ),
-  )
-  await Promise.all(specs.map((spec) => document.fonts.load(spec)))
-  if (specs.some((spec) => !document.fonts.check(spec))) {
-    throw new Error('Skrifttypene er ikke klare. Prøv PDF-eksporten igjen.')
-  }
+/**
+ * Vent på skriftfilene for teksten siden faktisk tegner, også referanser og
+ * andre skriftsystemer (`facesReady`), og stopp eksporten om en av dem ikke
+ * kunne lastes: en side i reservefonten er ikke en riktig PDF.
+ */
+async function waitForFonts(specs: readonly string[], stage: HTMLElement, index: number): Promise<void> {
+  const ready = await facesReady(document.fonts, specs, stage.textContent ?? '').catch(() => false)
+  if (!ready) throw new Error(`Skrifttypene for side ${index + 1} er ikke klare. Prøv PDF-eksporten igjen.`)
+  await document.fonts.ready
 }
 
 async function pageAssets(

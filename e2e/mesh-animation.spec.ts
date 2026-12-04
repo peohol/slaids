@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { addContentToZone, addPage, stage, waitForSaved, zoneRects } from './helpers'
+import { showThemeTab, themeWorkspace, addContentToZone, addPage, stage, waitForSaved, zoneRects } from './helpers'
 import { areaOf, difference, expectMoving, visible } from './meshMotion'
 
 /**
@@ -24,7 +24,8 @@ async function openEditor(page: Page, field: 'background' | 'accent' = 'backgrou
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Animasjon')
   await page.getByTestId('create-presentation').click()
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+  await expect(themeWorkspace(page)).toBeVisible()
+  await showThemeTab(page, 'colors')
   await page.getByTestId(`theme-front-${field}`).click()
   const picker = page.locator('.popover').getByTestId('fill-picker')
   await picker.getByTestId('fill-mode-gradient').click()
