@@ -235,6 +235,38 @@ tre måles i den tilstanden som faktisk kommer til å vises:
   Kommandoer som endrer den rekkefølgen valideres mot konsekvensene i hele
   presentasjonen, ikke bare i sonen som ble redigert.
 
+## Skrifter
+
+Skriftvelgeren i temaets Skrift-fane tilbyr hele Google Fonts-katalogen og de
+lokale fontene Slaids alltid har hatt (§ 15.6 B):
+
+- **Én felles katalog.** `src/domain/fontCatalogue.json` er generert av
+  `npm run fonts:update` (`scripts/update-font-catalogue.mjs`) fra Google Fonts'
+  offentlige metadata, uten nøkkel. For hver familie står kategori, tegnsett,
+  popularitet, faktiske vekter og en glyfbredde målt i Chromium med en
+  sikkerhetsmargin. Editoren, delte dekk, den hodeløse rendreren, PDF-eksporten
+  og agentene leser den samme filen. Katalogen oppdateres ved å kjøre kommandoen
+  og levere endringen som en vanlig PR; feiler hentingen, står den kjente
+  katalogen uendret.
+- **Gamle id-er og stabler virker som før.** De 18 kuraterte fontene beholder
+  id, stabel og bredde. En ny familie får id-en `roboto-slab` (navnet i små
+  bokstaver med bindestrek) og stabelen `'Roboto Slab', 'Noto Sans Symbols',
+  Georgia, serif`. Dokumentet lagrer fortsatt stabelen, og en stabel kjennes
+  igjen på første familie selv om reservefontene er andre.
+- **Søk, filtre og sortering** – kategori, skriftsystem (latin som utgangspunkt),
+  mest brukt eller A–Å – har én regel (`src/domain/fontSearch.ts`) for både
+  editoren og `list_fonts`. **Favoritter** og **nylig brukte** følger brukeren
+  (`slaids_user_settings.favorite_fonts` og `recent_fonts`).
+- **Hver familie vises i seg selv.** Bare rader som er synlige, henter et lite
+  eksempel med akkurat tegnene som vises (`&text=`), høyst fire om gangen, under
+  et eget navn så det aldri blandes med dekkets fonter. Mens eksempelet lastes,
+  viser raden at det lastes, ikke teksten i en reservefont.
+- **En skrift tas i bruk først når den er lastet.** Valget venter på
+  `ensureWebFonts`, så fit måles mot skriften og ikke reservefonten; en skrift
+  som ikke kan lastes, avvises med en melding. For en familie lastes de nærmeste
+  vektene den faktisk har til 400, 600 og 700; mangler fet, lager nettleseren
+  den.
+
 ## Lagring
 
 Slaids har to lagringsmoduser, og valget tas ett sted –
@@ -532,6 +564,7 @@ npm run dev          # http://localhost:5173
 | `npm run lint`      | ESLint                                        |
 | `npm test`          | Vitest (domene, geometri, schema, persistens, agent-API, MCP og rendret preview) |
 | `npm run e2e`       | Playwright (bygger og serverer selv)          |
+| `npm run fonts:update` | Henter Google Fonts-katalogen på nytt og måler nye familier i Chromium (se «Skrifter») |
 
 En installasjon som allerede kjører sjekkes utenfra, over ekte HTTP:
 
@@ -680,6 +713,7 @@ museklikk eller databasetilgang:
 | `get_interactive_contract`                                             | hva en miniapp skrives mot: designkontraktens versjon, CSS-variablene, flaten, grensene og hva sandkassen nekter |
 | `list_sandbox_items`, `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item` | sandkassen: innhold en strukturendring flyttet ut, i stedet for å slette det |
 | `set_theme`, `set_presentation_title`                                  | typografien, kortutseendet, slidetittelens utseende (ren tekst eller tittelpille), kortenes gjennomsiktighet og bakgrunnsuskarphet (`cardEffects`) og navnet på hele dekket |
+| `list_fonts`                                                           | søker i fontkatalogen (hele Google Fonts og Slaids' egne) etter id-ene `set_theme` tar: fritekst, kategori, tegnsett, sortering og sider; som standard bare garanterte fonter |
 | `set_theme_logo`                                                       | logoen i temaet: fil, plassering og ønsket høyde, eller `null` for å fjerne den |
 | `list_theme_templates`, `apply_theme_template`                         | temamalene brukeren ser, og én brukt på et dekk i ett steg med logoen kopiert inn |
 | `add_section`, `set_section`, `set_section_colors`                     | seksjonene, og fargene delene av dekket arver – hver farge en hex-farge eller en gradient (lineær, radiær eller mesh) |
@@ -896,23 +930,32 @@ Noen ting til er verdt å vite om hvordan laget oppfører seg:
   borte – et kort bruker headeren og paddingen sin uansett hvor kort teksten
   er. Tomme soner og soner satt til negativt rom har ingen minstestørrelse, så
   de stopper ingenting: de tegner ingenting som kunne blitt skjult.
-- **Agenten får bare fonter Slaids kan garantere.** Katalogen skiller mellom
-  webfonter, som Slaids henter selv og kan gi til hvem som helst som tegner
-  dekket, og lokale fonter som Calibri og Segoe UI, som maskinen enten har eller
-  ikke har. Editoren tilbyr begge – der ser forfatteren resultatet selv – mens
-  `set_theme` publiserer webfontene, generert fra katalogen. Ellers kunne en
-  agent valgt en font den hodeløse fit-målingen regnet på, previewet byttet ut i
-  stillhet, og `fontsReady: true` sa var i orden. Et dekk kan fortsatt være satt
+- **Agenten får bare fonter Slaids kan garantere.** Katalogen
+  (`src/domain/fonts.ts`) har Slaids' korte, kuraterte liste og hele Google
+  Fonts-katalogen, generert inn i `src/domain/fontCatalogue.json` (§ 15.6 B).
+  Den skiller mellom webfonter, som Slaids henter selv og kan gi til hvem som
+  helst som tegner dekket, og lokale fonter som Calibri og Segoe UI, som
+  maskinen enten har eller ikke har. En font er *garantert* for agenter når den
+  er en webfont **og** katalogen har en målt glyfbredde for den – det tallet den
+  hodeløse fit-målingen regner med. Familier som mangler tegn i prøveteksten
+  (blant annet æ, ø og å), har ingen målt bredde: de kan velges i editoren, der
+  Slaids måler den ekte teksten, men ikke av en agent. Editoren tilbyr alle;
+  der ser forfatteren resultatet selv. Ellers kunne en agent valgt en font den
+  hodeløse fit-målingen gjettet på, eller en som previewet byttet ut i stillhet
+  mens `fontsReady: true` sa at alt var i orden. Et dekk kan fortsatt være satt
   i en lokal font: `get_presentation` markerer den med `guaranteed: false`, og et
   preview av det dekket rapporterer `fontsReady: false` med en advarsel som
-  navngir fonten. Fonter velges med id fra Slaids' egen fontkatalog, og de gyldige
-  valgene er publisert som et enum i operasjonens JSON Schema, generert fra
-  katalogen selv. Luft og skriftstørrelse publiseres med domenets eget intervall;
-  editorens fire trinn («tett», «normal», «luftig», «ekstra luftig») siteres som
-  navn en agent kan bruke, ikke som grensene den må holde seg til. En hodeløs
-  fit-måling dømmer alltid den fonten som ble navngitt – aldri en reservefont
-  som tilfeldigvis er lastet – så et tema som ble godkjent er det samme temaet
-  et senere preview tegner.
+  navngir fonten. Fonter velges med id fra katalogen. Med nesten to tusen
+  familier er de gyldige valgene ikke lenger en enum i skjemaet: `list_fonts`
+  søker i katalogen (fritekst, kategori, tegnsett, sortering, sider) med samme
+  regel som editorens skriftvelger, og fontfeltene i `set_theme` er strenger
+  som kontrolleres mot katalogen – en id som ikke er garantert, avvises med de
+  nærmeste garanterte i feilmeldingen. Luft og skriftstørrelse publiseres med
+  domenets eget intervall; editorens fire trinn («tett», «normal», «luftig»,
+  «ekstra luftig») siteres som navn en agent kan bruke, ikke som grensene den
+  må holde seg til. En hodeløs fit-måling dømmer alltid den fonten som ble
+  navngitt – aldri en reservefont som tilfeldigvis er lastet – så et tema som
+  ble godkjent er det samme temaet et senere preview tegner.
 - **Agenten kan dele opp innsiden av et kort, ikke bare sliden.** Et kort deler
   seg i subfelt på samme måte som en slide deler seg i soner, og
   `adjust_subfields` setter retningen (`x` gir kolonner, `y` gir rader),
