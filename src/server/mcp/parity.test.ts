@@ -33,6 +33,7 @@ import type { SlidePreviewRenderer } from '../../agent/preview'
 import { AGENT_TOOL_PREFIX, operations } from '../../agent/registry'
 import type { AgentScope } from '../../agent/types'
 import { newFolderId } from '../../domain/ids'
+import { SURFACE_STEPS, surfaceStepList } from '../../domain/surfaceEffect'
 import { realImageBase64, realImages } from '../../domain/testImages'
 import type { Folder } from '../../domain/types'
 import type { AgentPrincipal, AuthOutcome } from '../agent/tokens'
@@ -483,6 +484,39 @@ describe('feilene er de samme feilene', () => {
     expect(both.rest.code).toBe('INVALID_INPUT')
     expect(both.envelope).toBe('protocol')
     expect(both.status).toBe(400)
+  })
+
+  it('et nytt mellomtrinn i effektene avvises likt begge veier, i temaet og på kortet', async () => {
+    // Skjemaet tar hele lagringsområdet (en eldre verdi kan stå der fra før);
+    // det er operasjonen som holder et nytt valg til de aktive trinnene.
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed)
+    const between = SURFACE_STEPS.blur[SURFACE_STEPS.blur.length - 1] - 1
+    expect(SURFACE_STEPS.blur).not.toContain(between)
+
+    const theme = await refusedBothWays(harnessed, 'set_theme', {
+      presentationId: deck.presentationId,
+      cardEffects: { shared: { blur: between } },
+    })
+    await rest(harnessed, 'set_zone_card', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      kind: 'titled-card',
+    })
+    const card = await refusedBothWays(harnessed, 'set_zone_card', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      kind: 'titled-card',
+      surfaceEffects: { card: { blur: between } },
+    })
+    for (const both of [theme, card]) {
+      expect(both.rest).toEqual(both.mcp)
+      expect(both.rest.code).toBe('INVALID_ARGUMENT')
+      expect(both.rest.message).toContain(surfaceStepList('blur'))
+      expect(both.envelope).toBe('result')
+    }
   })
 
   it('et manglende scope gir samme kode og de samme manglene, som verktøyresultat', async () => {

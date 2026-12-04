@@ -290,6 +290,27 @@ test.describe('temamaler', () => {
       await expect(stage(page).getByTestId('slide-logo')).toHaveCount(0)
     })
 
+    test('en malendring overlever en presentasjon midt i redigeringen', async ({ page }) => {
+      await templateAndFreshDeck(page)
+      await templateNamed(page, 'Firma').getByTestId('theme-template-edit').click()
+      await page.getByTestId('theme-template-name').fill('Firma etter visning')
+      await toggleShadows(page)
+
+      await page.getByTestId('present').click()
+      await expect(page.getByTestId('present-view')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('present-view')).toHaveCount(0)
+
+      // Flaten, skjemaet og endringene står der de stod, og kan lagres.
+      await expect(page.getByTestId('theme-template-edit-save')).toBeVisible()
+      await showThemeTab(page, 'templates')
+      await expect(page.getByTestId('theme-template-name')).toHaveValue('Firma etter visning')
+      await expectShadows(page, true)
+      await page.getByTestId('theme-template-edit-save').click()
+      await expect(page.getByTestId('theme-template-edit-save')).toHaveCount(0)
+      await expect(templateNamed(page, 'Firma etter visning')).toBeVisible()
+    })
+
     test('venter med «Lagre i malen» og «Avbryt» til en font er ferdig lastet', async ({ page }) => {
       let release = (): void => {}
       const held = new Promise<void>((resolve) => {

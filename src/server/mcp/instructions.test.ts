@@ -27,6 +27,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { SURFACE_PROPERTIES, surfaceStepList } from '../../domain/surfaceEffect'
 import {
   ACCENT_RULE,
   AUDIENCE_CONTENT_RULE,
@@ -194,6 +195,10 @@ describe('det agenten vet før første kall', () => {
     expect(CARD_EFFECTS_RULE).toMatch(/Standard er heldekkende/)
     expect(CARD_EFFECTS_RULE).toMatch(/ensfarget bakgrunn/)
     expect(CARD_EFFECTS_RULE).toMatch(/lesbarheten/)
+    // Trinnene kommer fra domenet, og lysstyrken kan bare gjøre bakgrunnen lysere.
+    for (const property of SURFACE_PROPERTIES) expect(CARD_EFFECTS_RULE).toContain(surfaceStepList(property))
+    expect(CARD_EFFECTS_RULE).toMatch(/allerede viser/)
+    expect(CARD_EFFECTS_RULE).not.toMatch(/mørkere/)
     expect(CARD_EFFECTS_RULE).toMatch(/`contrast`/)
   })
 

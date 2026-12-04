@@ -43,6 +43,7 @@ import { notify } from '../../state/toast'
 import { updateUserSettings, useUserSettings } from '../../state/userSettings'
 import { Icon } from '../components/Icon'
 import { ensureWebFonts } from '../fonts'
+import { beginFontChoice } from './fontChoice'
 import {
   fontSampleFamily,
   fontSampleText,
@@ -449,17 +450,17 @@ export function FontPicker({
  */
 export function useFontCommit() {
   const [pendingId, setPendingId] = useState<string | null>(null)
-  /** Ett valg om gangen, også før knappene rekker å bli avslått. */
-  const inFlight = useRef(false)
 
   const commit = useCallback(
     async (font: FontOption, current: string, apply: (stack: string) => void): Promise<boolean> => {
+      // Et valg som fortsatt laster, tas bare i bruk om det ikke er forkastet
+      // imens (`fontChoice.ts`) – heller ikke av et valg av skriften som står.
+      const choice = beginFontChoice()
       if (font.stack === current) return true
-      if (inFlight.current) return false
-      inFlight.current = true
       setPendingId(font.id)
       try {
         const { failed } = await ensureWebFonts([font.stack])
+        if (!choice.current()) return false
         if (failed.length > 0) {
           notify.error(
             `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,
@@ -475,8 +476,7 @@ export function useFontCommit() {
         }
         return true
       } finally {
-        inFlight.current = false
-        setPendingId(null)
+        setPendingId((shown) => (shown === font.id ? null : shown))
       }
     },
     [],

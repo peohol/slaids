@@ -309,7 +309,7 @@ En sone med innhold har to grenser, og de betyr forskjellige ting
 person kan lagre innhold under den myke grensen, og en person kan gjøre det på
 alle måter: dra eller skrive en sone mindre, skrive eller lime inn mer tekst
 enn det er plass til (§17, «Skriving i en sone»), velge en annen font, mer
-luft, større skriftstørrelse eller et annet kortutseende i temadialogen,
+luft, større skriftstørrelse eller et annet kortutseende i temaflaten,
 plassere innhold fra sandkassen eller flytte, kopiere og lime inn innhold i en
 for liten sone, dele en sone eller endre en deling (retning, antall,
 forholdstall), legge til delfelt, bytte innholdstype, legge til en bildetekst,
@@ -1775,7 +1775,7 @@ fil (velg eller dra), viser navn og størrelse, foreslår filnavnet uten endelse
 som navn, viser avvisningen der den står og oppretter ingenting før filen har
 passert og «Opprett» er trykket; avbryt oppretter ingenting. Sliden settes inn
 etter gjeldende slide, som en vanlig slide. Panelet ved scenen gir nytt navn og
-bytter fil (en fil som avvises beholder appen); begge er angrbare. Statuslinjen
+bytter fil (en fil som avvises beholder appen); begge er angrbare. Filmstripen
 kaller den «Interaktiv».
 
 ### Tester
@@ -2512,7 +2512,7 @@ tallene. Minstemålet for et kort (`contentSize.ts`) avhenger bevisst *ikke*
 av utseendet, så et bytte kan aldri gjøre en sone ulovlig liten. Tekst et
 bytte gir for lite plass tegnes forminsket, akkurat som i en sone en person
 har dratt liten (§ «Forminsket visning»): en person som endrer noe i
-temadialogen får det alltid (`HUMAN_EDIT`), mens agentens `set_theme`
+temaflaten får det alltid (`HUMAN_EDIT`), mens agentens `set_theme`
 måler dekket og avviser.
 
 **Skygger** kan slås av for hele dekket (`boxShadows`) og justeres
@@ -3915,9 +3915,10 @@ allerede er lagret lokalt, gjelder til brukeren velger en mal som standard.
 
 > § 15.6 A erstatter ThemeModal med en ikke-modal arbeidsflate; felles opprettelsesflyt og ekte renderer består.
 
-**Én editor.** Temaeditoren (`ThemeModal`) er den samme komponenten uansett hvor
-den åpnes fra: rett etter at et dekk er opprettet, og fra **Presentasjon → Tema**.
-Det finnes ingen egen «ny presentasjon»-variant av den.
+**Én editor.** Temaflaten (`ThemeWorkspace`, § 15.6 A) er den samme
+komponenten uansett hvor den åpnes fra: rett etter at et dekk er opprettet, og
+fra **Presentasjon → Tema**. Det finnes ingen egen «ny presentasjon»-variant av
+den.
 
 **Opprettelse er tittel og ingenting annet.** Dialogen for ny presentasjon har
 tittelfeltet, **Avbryt** og **Opprett**. **Opprett** gjør tre ting i rekkefølge:
@@ -3925,25 +3926,24 @@ tittelfeltet, **Avbryt** og **Opprett**. **Opprett** gjør tre ting i rekkefølg
 1. lager dekket med `createDeck` i gjeldende standardtema og standardfargene
    (`DEFAULT_BACKGROUND_COLOR`, `DEFAULT_PILL_COLOR`) og lagrer det;
 2. åpner det i editoren;
-3. åpner temaeditoren over det.
+3. åpner temaflaten under det.
 
-Dekket finnes fra trinn 1. Å lukke temaeditoren – med **Ferdig**, Escape eller
-krysset – er å beholde dekket slik det er, aldri å angre opprettelsen. Hver
-endring i temaeditoren er en vanlig, angrebar dokumentendring, akkurat som når
-den åpnes fra menyen.
+Dekket finnes fra trinn 1. Å lukke temaflaten med krysset er å beholde dekket
+slik det er, aldri å angre opprettelsen. Hver endring i temaflaten er en
+vanlig, angrebar dokumentendring, akkurat som når den åpnes fra menyen.
 
-**Forsidens farger.** Temaeditoren har en liten del med forsidens
+**Forsidens farger.** Temaflatens Farger-fane har forsidens
 bakgrunnsfarge og aksentfarge. De er *forsidens* (`slides[0]`), ikke nye globale
 farger: kontrollene kjører de samme kommandoene som forsidens egenskapspanel
 (`setSectionBackgroundColor`, `setSectionAccentColor`), og senere inndelinger
 beholder sine egne farger. Modellen i § 8.5 er uendret.
 
-**Forhåndsvisningen er den ekte rendreren.** Temaeditoren viser en
-miniatyrkomposisjon tegnet med de samme komponentene som stage, miniatyrbilder,
+**Forhåndsvisningen er den ekte rendreren.** Temaflaten viser en
+miniatyrkomposisjon (eksemplet, § 15.6 A) tegnet med de samme komponentene som stage, miniatyrbilder,
 presentasjonsmodus og headless rendering bruker (`SlideView` med
 `ZoneContentView` og `ZoneFitBox`), aldri en løs etterligning. Komposisjonen er
-en vanlig innholdsslide uten tittelsone og uten fremdriftsindikator, bygd av
-domenets egne fabrikker:
+en vanlig innholdsslide med en venstrejustert slidetittel «Slidetittel» og uten
+fremdriftsindikator, bygd av domenets egne fabrikker:
 
 - **venstre:** et kort med tittel, tittel «Tittel», innhold først en aksent
   «Aksent» og så brødteksten «Slik ser brødtekst ut.»;
@@ -3951,21 +3951,21 @@ domenets egne fabrikker:
   brødtekst.», nederst et kort uten tittel med «Og her er atter mer
   brødtekst.».
 
-All tekst er midtstilt både vannrett (`textAlign: 'center'`) og loddrett
+All tekst i kortene er midtstilt både vannrett (`textAlign: 'center'`) og loddrett
 (`verticalAlign: 'middle'`). Komposisjonen tegnes i dekkets gjeldende tema og
 forsidens farger, så fonter, størrelser, luft, skygger, aksentformatering og
 kortutseende er nøyaktig det slidene får. Den ligger i en `BoundedPreview`, så
-den alltid er helt synlig i et avgrenset område – den krymper med dialogen og
+den alltid er helt synlig i et avgrenset område – den krymper med vinduet og
 scroller eller klippes aldri. Tekst som ikke får plass i normal størrelse
 forminskes av `ZoneFitBox` slik den ville blitt på en slide; forhåndsvisningen
 viser ikke den oransje markeringen, som er redigeringshjelp og ikke resultat.
 
-Under komposisjonen står tittelpillene på forsidens bakgrunn og i forsidens
-aksent, tegnet av den samme komponenten som slidene bruker (`TitlePill`): alltid
-en pille som på en inndelingsside, og slidetittelen som pille når temaet tegner
-den slik (§ 8). Valget mellom ren tekst og tittelpille gjøres i temaeditoren
-under «Slidetittel», med små forhåndsvisninger som etiketter, slik som for
-«Kort med tittel».
+Slidetittelen tegnes av sliden selv, så den står som ren tekst eller pille slik
+temaet tegner den (§ 8), med logoen der dekket har den. Under komposisjonen står
+inndelingspillen på forsidens bakgrunn og i forsidens aksent, tegnet av den
+samme komponenten som slidene bruker (`TitlePill`). Valget av slidetittelens
+utseende gjøres i Utforming-fanen under «Slidetittel», med små
+forhåndsvisninger som etiketter, slik som for «Kort med tittel».
 
 Komposisjonen lagres aldri og er ikke en del av dokumentet.
 
@@ -4340,6 +4340,22 @@ løsning under implementeringen, slik at spesifikasjonen igjen er entydig.
 - Samme arbeidsflate ved opprettelse: dagens titteldialog lager
   dekket og åpner temaet direkte i editoren. Ingen egen variant.
   Andre dialoger som gradienteditoren kan fortsatt være modale.
+
+*Løsning:* `src/ui/editor/theme/`. `ThemeWorkspace` tegnes av begge skallene
+der statuslinjen stod (som er fjernet; sidenummeret står i filmstripen).
+Tilstanden (åpen, fane, høyde per skall, sammenfoldet, eksempel per skall,
+lukkede grupper, bildet av temaet ved åpning) står i en egen liten butikk
+(`themeWorkspaceStore.ts`), så den overlever skallbytte og navigasjon; fane,
+høyde og eksempelvalg huskes med `prefs.ts`. Høyden begrenses så sliden alltid
+beholder minst 30 % av plassen. Fanene er en liste (`themeTabs.ts` +
+`tabs/`) av små grupper (`ThemeGroup`, med tilbakestilling per gruppe via
+`themeChange.ts`), så en ny gruppe er én komponent og én linje i sin fane.
+Endringer går gjennom `setTheme` med `HUMAN_EDIT`; «Opprinnelig» er et utkast
+(`showPreview`) av `applyThemeTemplate` med temaet fra åpningen, og ryddes ved
+lukking. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
+meldes med `useThemeTask`, så «Lagre i malen» venter på det også om fanen
+byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i filmstripens spalte;
+filmstripen får like mye luft nederst som eksemplet tar.
 
 ### B. Skriftvelger og Google Fonts
 
@@ -5084,8 +5100,8 @@ Editoren skal minst ha:
 - top toolbar;
 - slide-filmstrip/sidebar;
 - sentral slide stage;
-- bottom toolbar/statusområde;
-- enkel indikator for innholdsmodus vs sonemodus;
+- temaflaten nederst når den er åpen (§ 15.6 A); ingen statuslinje;
+- enkel indikator for innholdsmodus vs sonemodus (Innhold/Soner i verktøylinjen);
 - autosave-status.
 
 UI er desktop-først: den romslige trekolonneflaten er standarden, ikke en
@@ -7930,7 +7946,7 @@ mot?» må ha ett svar – og bildet agenten deretter ser på må være i den sa
 fonten. Tre mekanismer, og de er bare enige fordi inndataene er begrenset:
 
 - **I nettleseren** måler fit-gaten den ekte DOM-en, altså den fonten som er
-  lastet i det øyeblikket. Derfor venter `ThemeModal` på `ensureWebFonts` før
+  lastet i det øyeblikket. Derfor venter temaflatens skriftvelger på `ensureWebFonts` før
   den kaller `setTheme`: måles endringen midt i nedlastingen, godkjennes den mot
   reservefonten og tegnes i noe annet et øyeblikk senere.
 - **Hodeløst – som er hvert eneste agentkall** – måles ingenting. Estimatoren

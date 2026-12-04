@@ -1,17 +1,17 @@
 /**
  * The controlled font catalogue shared by the editor, Agent API and renderer.
  *
- * Two halves. The *curated* fonts are the short list Slaids has always offered,
- * with their ids, stacks and hand-set glyph advances unchanged, so every deck
- * and every agent call written against them means exactly what it did. The
- * *Google Fonts* half is the rest of Google's catalogue (§ 15.6 B), generated
- * into `fontCatalogue.json`; a new family gets the id `fontSlug(family)` and the
- * stack `'Family', 'Noto Sans Symbols', <generic fallback>`.
+ * To halvdeler. De *kuraterte* fontene er den korte listen Slaids alltid har
+ * tilbudt, med id-er, stabler og håndsatte glyfbredder uendret, så hvert dekk og
+ * hvert agentkall skrevet mot dem betyr nøyaktig det samme som før. *Google
+ * Fonts*-halvdelen er resten av Googles katalog (§ 15.6 B), generert inn i
+ * `fontCatalogue.json`; en ny familie får id-en `fontSlug(family)` og stabelen
+ * `'Family', 'Noto Sans Symbols', <generisk reserve>`.
  *
- * Web fonts can be drawn anywhere because Slaids loads their bytes itself;
- * local fonts are offered only in the editor and may depend on the machine
- * drawing them. A web font is *guaranteed* to an agent only when the catalogue
- * also has a measured glyph advance for it — see `isGuaranteedFont`.
+ * Nettfonter kan tegnes overalt, fordi Slaids laster filene selv; lokale fonter
+ * tilbys bare i editoren og kan avhenge av maskinen som tegner dem. En nettfont
+ * er *garantert* for en agent bare når katalogen også har en målt glyfbredde for
+ * den – se `isGuaranteedFont`.
  */
 
 import { FONT_WEIGHTS, GOOGLE_FAMILIES, fontSlug, loadedWeights } from './fontCatalogue'
@@ -24,20 +24,21 @@ export interface FontOption {
   stack: string
   webFont?: string
   /**
-   * Average glyph advance used only by the headless fit estimator, or absent
-   * when Slaids has no reliable estimate (a family that lacks æ, ø, å or other
-   * common letters). See `scripts/update-font-catalogue.mjs`.
+   * Gjennomsnittlig glyfbredde, brukt bare av den hodeløse fit-estimatoren,
+   * eller utelatt når Slaids ikke har et pålitelig estimat (en familie som
+   * mangler æ, ø, å eller andre vanlige bokstaver). Se
+   * `scripts/update-font-catalogue.mjs`.
    */
   advance?: number
-  /** `sans-serif`, `serif`, `display`, `handwriting`, `monospace` … (Google's own). */
+  /** `sans-serif`, `serif`, `display`, `handwriting`, `monospace` … (Googles egne). */
   category: string
-  /** Character sets the font covers: `latin`, `latin-ext`, `cyrillic` … */
+  /** Tegnsettene fonten dekker: `latin`, `latin-ext`, `cyrillic` … */
   subsets: readonly string[]
-  /** Upright weights the family really has. */
+  /** De opprette vektene familien faktisk har. */
   weights: readonly number[]
-  /** Rank on Google's popularity list, 1 most used; absent for local fonts. */
+  /** Plass på Googles popularitetsliste, 1 mest brukt; mangler for lokale fonter. */
   popularity?: number
-  /** One of the short list Slaids recommends, shown first in the chooser. */
+  /** I den korte listen Slaids anbefaler, vist først i velgeren. */
   curated: boolean
 }
 
@@ -53,7 +54,7 @@ export const DEFAULT_ADVANCE_RATIO = 0.5
 export const SYMBOL_FALLBACK_WEB_FONT = 'Noto Sans Symbols'
 export const SYMBOL_FALLBACK_WEIGHTS: readonly number[] = [400]
 
-/** Western local fonts: what the chooser files them under. */
+/** Vestlige lokale fonter: tegnsettene velgeren fører dem under. */
 const LOCAL_SUBSETS: readonly string[] = ['latin', 'latin-ext']
 
 interface CuratedEntry {
@@ -172,17 +173,17 @@ const CATALOGUE = [
   },
 ] as const satisfies readonly CuratedEntry[]
 
-/** The ids of the curated half, which code and tests may name directly. */
+/** Id-ene i den kuraterte halvdelen, som kode og tester kan nevne direkte. */
 export type CuratedFontId = (typeof CATALOGUE)[number]['id']
-/** Any font id: a curated one, or `fontSlug` of a Google family. */
+/** Enhver font-id: en kuratert, eller `fontSlug` av en Google-familie. */
 export type FontId = string
 export type CatalogueFont = FontOption
 
 /**
- * The generic fallback after the symbol font in a generated stack.
+ * Den generiske reserven etter symbolfonten i en generert stabel.
  *
- * Only ever drawn while the family is loading or when it failed, and the
- * chooser says so rather than presenting it as the choice (§ 15.6 B).
+ * Tegnes bare mens familien lastes eller når den feilet, og velgeren sier fra
+ * om det i stedet for å vise den som valget (§ 15.6 B).
  */
 const CATEGORY_FALLBACK: Readonly<Record<string, string>> = {
   'sans-serif': "'Segoe UI', system-ui, sans-serif",
@@ -191,7 +192,7 @@ const CATEGORY_FALLBACK: Readonly<Record<string, string>> = {
   handwriting: 'cursive',
 }
 
-/** The stack Slaids stores for a Google family that is not on the curated list. */
+/** Stabelen Slaids lagrer for en Google-familie som ikke står på den kuraterte listen. */
 export function googleFontStack(family: string, category: string): string {
   const fallback = CATEGORY_FALLBACK[category] ?? 'system-ui, sans-serif'
   return `'${family}', '${SYMBOL_FALLBACK_WEB_FONT}', ${fallback}`
@@ -233,7 +234,7 @@ function buildCatalogue(): FontOption[] {
   return [...curated, ...rest]
 }
 
-/** Every font Slaids offers: the curated list first, then Google's, alphabetically. */
+/** Alle fontene Slaids tilbyr: den kuraterte listen først, så Googles, alfabetisk. */
 export const FONT_OPTIONS: readonly FontOption[] = buildCatalogue()
 export const CURATED_FONT_OPTIONS: readonly FontOption[] = FONT_OPTIONS.filter((font) => font.curated)
 
@@ -288,7 +289,7 @@ export function findFontById(id: string): FontOption | undefined {
   return byId.get(id)
 }
 
-/** A web font by its Google Fonts family name, exactly as Google spells it. */
+/** En nettfont etter familienavnet i Google Fonts, stavet nøyaktig som Google gjør. */
 export function findFontByFamily(family: string): FontOption | undefined {
   return byWebFont.get(family)
 }
@@ -298,10 +299,10 @@ export function isWebFont(font: FontOption): boolean {
 }
 
 /**
- * Whether an agent may choose this font: Slaids can hand its bytes to any
- * renderer *and* the headless estimator has a measured advance for it. A web
- * font without one is still drawn correctly everywhere — the editor measures
- * the real DOM — but an agent's fit answer for it would be a guess.
+ * Om en agent kan velge fonten: Slaids kan gi filene til enhver rendrer, *og*
+ * den hodeløse estimatoren har en målt bredde for den. En nettfont uten målt
+ * bredde tegnes likevel riktig overalt – editoren måler det faktiske DOM-et –
+ * men en agents fit-svar for den ville vært en gjetning.
  */
 export function isGuaranteedFont(font: FontOption): boolean {
   return font.webFont !== undefined && font.advance !== undefined
@@ -443,19 +444,19 @@ export function themeFontsOrDefault(theme: Record<string, unknown>): ThemeFonts 
   return body === heading ? { base: heading } : { base: heading, body }
 }
 
-/** The first family a CSS stack names, unquoted: what the stack is drawn in. */
+/** Den første familien en CSS-stabel nevner, uten anførselstegn: det stabelen tegnes i. */
 export function leadingFontFamily(stack: string): string {
   const first = stack.split(',')[0]?.trim() ?? ''
   return first.replace(/^(['"])(.*)\1$/, '$2')
 }
 
 /**
- * The catalogue font a persisted stack means.
+ * Katalogfonten en lagret stabel betyr.
  *
- * Exact stacks first — the curated ones, their legacy spellings and the
- * generated Google ones. Then the leading family, so a Google stack written
- * with other fallbacks (an older catalogue that filed the family under another
- * category, or a stack from outside) is still that family.
+ * Eksakte stabler først – de kuraterte, deres eldre skrivemåter og de genererte
+ * Google-stablene. Deretter den første familien, så en Google-stabel skrevet med
+ * andre reservefonter (fra en eldre katalog som førte familien under en annen
+ * kategori, eller en stabel utenfra) fortsatt er den familien.
  */
 export function findFontByStack(stack: string): FontOption | undefined {
   return byStack.get(stack) ?? byWebFont.get(leadingFontFamily(stack))
@@ -479,7 +480,7 @@ export function renderThemeFonts(fonts: ThemeFonts): ThemeFonts {
   return same ? fonts : rendered
 }
 
-/** What a stack is called: the catalogue's label, or the stack's own first family. */
+/** Hva en stabel heter: katalogens navn, eller stabelens egen første familie. */
 export function fontLabelFor(stack: string): string {
   return findFontByStack(stack)?.label ?? (leadingFontFamily(stack) || stack)
 }
@@ -499,7 +500,7 @@ export function webFontsFor(stacks: readonly string[]): string[] {
   return [...families]
 }
 
-/** The fonts in these stacks that no renderer can be handed. */
+/** Fontene i disse stablene som ingen rendrer kan få. */
 export function localFontsFor(stacks: readonly string[]): string[] {
   const names = new Set<string>()
   for (const stack of stacks) {
@@ -516,9 +517,9 @@ export interface WebFontFaceRequest {
 }
 
 /**
- * The weights loaded for a family: the nearest it really has to each of
- * `FONT_WEIGHTS` (see `loadedWeights`). A family the catalogue does not know
- * is asked for all three, as before.
+ * Vektene som lastes for en familie: de nærmeste den faktisk har til hver av
+ * `FONT_WEIGHTS` (se `loadedWeights`). En familie katalogen ikke kjenner, bes
+ * om alle tre, som før.
  */
 export function webFontWeights(family: string): readonly number[] {
   if (family === SYMBOL_FALLBACK_WEB_FONT) return SYMBOL_FALLBACK_WEIGHTS
@@ -553,9 +554,9 @@ export function googleFontsHref(family: string): string {
 }
 
 /**
- * A stylesheet with only the glyphs `text` needs, in the family's regular
- * weight: what the chooser uses to show each family's own sample, a few
- * kilobytes instead of the whole font.
+ * Et stilark med bare glyfene `text` trenger, i familiens vanlige vekt: det
+ * velgeren bruker til å vise hver families eget eksempel, noen få kilobyte i
+ * stedet for hele fonten.
  */
 export function googleFontSampleHref(family: string, text: string): string {
   const [regular] = loadedWeights(findFontByFamily(family)?.weights ?? [400])

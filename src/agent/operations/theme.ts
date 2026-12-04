@@ -13,14 +13,14 @@
  *    global, small, and needed by anything that plans a slide. An agent that has
  *    read the presentation has read its theme, and a second read-only operation
  *    would be one more call for something already in hand.
- *  - **Fonts are catalogue ids, not CSS stacks**, and only the guaranteed ones.
- *    `domain/fonts.ts` is the one catalogue. With the whole of Google Fonts in
- *    it (§ 15.6 B) the choices are found with `list_fonts` and checked against
- *    the catalogue as the input is parsed (`operations/fonts.ts`), not listed
- *    as an enum of thousands in every schema. Guaranteed means a *web font* —
- *    one Slaids fetches itself, so a headless renderer can also be given it;
- *    see "Web fonts" below — with a measured advance. The stored value is
- *    still the stack; the id is the name it goes by.
+ *  - **Skrifter er katalog-id-er, ikke CSS-stabler**, og bare de garanterte.
+ *    `domain/fonts.ts` er den ene katalogen. Med hele Google Fonts i den
+ *    (§ 15.6 B) finnes valgene med `list_fonts` og kontrolleres mot katalogen
+ *    når inndataene leses (`operations/fonts.ts`), i stedet for å stå som en
+ *    enum med tusenvis av verdier i hvert skjema. Garantert betyr en *nettfont*
+ *    – en Slaids henter selv, så også en hodeløs rendrer kan få den; se «Web
+ *    fonts» under – med målt bredde. Den lagrede verdien er fortsatt stabelen;
+ *    id-en er navnet den går under.
  *  - **The scales are the domain's interval, not the chooser's four buttons.**
  *    `SPACING_RANGE` and `FONT_SCALE_RANGE` are the real limits, and the fit
  *    guard decides what is usable inside them: an agent that wants 1.12 has
@@ -41,9 +41,10 @@
  * restricted:
  *
  *  - **In the browser** the fit gate measures the real DOM, so the answer is
- *    whichever face is loaded at that moment. That is why the font chooser
- *    (`useFontCommit`) waits for `ensureWebFonts` before it calls `setTheme`: measured mid-download, a theme
- *    would be approved against the fallback and then drawn in something else.
+ *    whichever face is loaded at that moment. Derfor venter skriftvelgeren
+ *    (`useFontCommit`) på `ensureWebFonts` før den kaller `setTheme`: målt midt
+ *    i nedlastingen ville et tema blitt godkjent mot reservefonten og så tegnet
+ *    i noe annet.
  *  - **Headless — which is every agent call** — nothing is measured. The
  *    estimator reads `advanceRatioFor(stack)`, a number the catalogue states for
  *    *that* font, and it is the same number whether the font's bytes ever arrive
@@ -56,13 +57,13 @@
  *    Calibri while the picture showed something else, and `fontsReady` would say
  *    the picture was fine.
  *
- * That last case is why `set_theme` takes only guaranteed fonts rather than the
- * whole catalogue: an agent cannot choose a font whose preview would be a
- * quiet substitution. A deck can still *hold* one, because a person can pick it
- * in the editor, so both other ends stay honest about it — the reading marks it
- * `guaranteed: false`, and `render_slide_preview` reports `fontsReady: false`
- * with a warning naming it, rather than a picture that claims to be the deck's
- * own type.
+ * Det siste tilfellet er grunnen til at `set_theme` bare tar garanterte fonter,
+ * ikke hele katalogen: en agent kan ikke velge en font der previewet stille
+ * ville brukt en annen. Et dekk kan likevel *ha* en slik font, fordi en person
+ * kan velge den i editoren, så begge de andre endene er ærlige om det: lesingen
+ * merker den `guaranteed: false`, og `render_slide_preview` melder
+ * `fontsReady: false` med en advarsel som nevner den, i stedet for et bilde som
+ * gir seg ut for å være dekkets egen skrift.
  */
 
 import { z } from 'zod'
@@ -106,11 +107,10 @@ import type { LogoReservation } from '../../domain/geometry'
 import { deckLogoLayout, type LogoDeck, type ThemeLogoPatch } from '../../domain/logo'
 import { err, ok, type Result } from '../../domain/result'
 import {
-  SURFACE_BLUR_RANGE,
-  SURFACE_BRIGHTNESS_RANGE,
   SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
   SURFACE_RANGES,
+  surfaceStepList,
   THEME_SURFACE_GROUPS,
   themeGroupEffect,
   withSharedSurfaceValue,
@@ -358,12 +358,23 @@ const roleFontSchema = agentFontIdSchema.nullable().optional()
 
 /** Det samme om effektene der det står: i set_theme og set_zone_card. */
 export const SURFACE_EFFECTS_HINT =
-  'Bakgrunnseffektene på kortflatene – opasitet (opacity), bakgrunnsuskarphet (blur) og bakgrunnslysstyrke (brightness) på bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom, kan gjøres uskarp og kan gjøres lysere eller mørkere. Lagene legges i fast rekkefølge: bakgrunnen, uskarpheten, lysstyrken og øverst kortets fyll med sin opasitet. Lysstyrken er multiplikativ (brightness 1.8 gjør det bak 80 % lysere, med klipping; en fargerik mesh-gradient kan da gløde gjennom), og den virker også uten uskarphet og når opacity er 0. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere og bildetekster berøres ikke, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ingen av filtrene, men verdiene beholdes. Uskarpheten synes bare når bakgrunnen har variasjon (en gradient eller mesh-gradient). Tekstfargen velges mot det som synes gjennom; når verken svart eller hvit når kontrastkravet, blir teksten hvit med tynn svart kontur og skygge, og editoren viser et kontrastmerke.'
+  'Bakgrunnseffektene på kortflatene – opasitet (opacity), bakgrunnsuskarphet (blur) og bakgrunnslysstyrke (brightness) på bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom, kan gjøres uskarp og kan gjøres lysere. Lagene legges i fast rekkefølge: bakgrunnen, uskarpheten, lysstyrken og øverst kortets fyll med sin opasitet. Lysstyrken er multiplikativ (brightness 1.8 gjør det bak 80 % lysere, med klipping; en fargerik mesh-gradient kan da gløde gjennom), og den virker også uten uskarphet og når opacity er 0. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere og bildetekster berøres ikke, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ingen av filtrene, men verdiene beholdes. Uskarpheten synes bare når bakgrunnen har variasjon (en gradient eller mesh-gradient). Tekstfargen velges mot det som synes gjennom; når verken svart eller hvit når kontrastkravet, blir teksten hvit med tynn svart kontur og skygge, og editoren viser et kontrastmerke.'
 
-/** Grensene for én egenskap, likt i temaet og på hvert kort. */
-export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende).`
-export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}), ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max}.`
-export const SURFACE_BRIGHTNESS_HINT = `Bakgrunnslysstyrke som faktor, ${SURFACE_BRIGHTNESS_RANGE.min}–${SURFACE_BRIGHTNESS_RANGE.max} (0–${SURFACE_BRIGHTNESS_RANGE.max * 100} %), der 1 er nøytral: fargekanalene bak flaten ganges med den, aldri en innblanding av svart eller hvitt.`
+/**
+ * Hvilke tall et kall kan sende for én egenskap (§ 15.6 D), avledet av
+ * domenets trinn (`SURFACE_STEPS`) og lagringsgrenser (`SURFACE_RANGES`).
+ * Skjemaet godtar hele lagringsintervallet, så en eldre verdi kan sendes
+ * uendret; domenet avviser et nytt tall som ikke er et trinn.
+ */
+function surfaceStepHint(property: SurfaceProperty, unit = ''): string {
+  const range = SURFACE_RANGES[property]
+  return `Et nytt valg må være ett av trinnene ${surfaceStepList(property)}${unit}. Et annet tall mellom ${range.min} og ${range.max} godtas bare når det er verdien flaten allerede viser – en eldre verdi som beholdes, eller frikobling på den – og avvises ellers med INVALID_ARGUMENT.`
+}
+
+/** Grensene og trinnene for én egenskap, likt i temaet og på hvert kort. */
+export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende). ${surfaceStepHint('opacity')}`
+export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}). ${surfaceStepHint('blur', ' px')}`
+export const SURFACE_BRIGHTNESS_HINT = `Bakgrunnslysstyrke som faktor, der 1 er nøytral og høyere gjør det bak flaten lysere: fargekanalene bak flaten ganges med den, aldri en innblanding av svart eller hvitt. ${surfaceStepHint('brightness')}`
 
 /** Grensene og forklaringen for hver egenskap, de samme i temaet og på hvert kort. */
 export const SURFACE_PROPERTY_HINTS: Readonly<Record<SurfaceProperty, string>> = {

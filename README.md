@@ -83,6 +83,30 @@ layoutet er nestet.
 - opprett med eller uten overskriftssone, dupliser, slett, endre rekkefølge (DnD)
 - overskriftssonen er deterministisk: én linje, fast høyde; tekst som ikke får plass settes i mindre skrift og merkes i editoren
 
+**Tema**
+
+- temaet redigeres i **temaflaten**, en ikke-modal flate under gjeldende slide
+  (Presentasjon → Tema, og straks etter at et nytt dekk er opprettet). Sliden
+  over krymper til plassen som er igjen, beskjæres aldri, og navigasjon
+  mellom slides virker mens flaten er åpen
+- seks faner: Maler, Logo, Utforming, Skrift, Farger og Effekter, med små
+  grupper side om side (fanen ruller sidelengs ved behov) og tilbakestilling
+  per gruppe. Fargefanen endrer forsidens farger og sier fra når gjeldende
+  slide styres av en annen inndeling
+- hver endring vises straks på sliden og er vanlige angresteg, også etter at
+  flaten er lukket; ett dra i en glidebryter er ett angresteg
+- «Opprinnelig» viser temaet slik det var da flaten ble åpnet, uten å endre
+  dokumentet eller historikken
+- et eksempel tegnet av den ekte rendreren (slidetittel, begge korttyper,
+  aksent, brødtekst, inndelingspille og logo) står som en liten skjerm over
+  flaten, i filmstripens spalte; det kan skjules
+- høyden dras eller stilles med piltastene, og flaten kan foldes sammen til
+  fanerekken uten å lukkes. På telefon står gruppene under hverandre og kan
+  legges sammen, og eksemplet er skjult til det slås på. Fane, høyde og
+  eksempelvalg huskes som innstillinger i nettleseren, ikke i dekket
+- editoren har ingen statuslinje: sidenummeret står i filmstripen, og
+  hurtigtastene under Verktøy
+
 **Seksjoner**
 
 - `+ Ny seksjon` ved siden av `+ Ny slide`: en side med en stor overskrift og en
@@ -942,7 +966,7 @@ Noen ting til er verdt å vite om hvordan laget oppfører seg:
 
 - **Agenten styrer temaet, ikke bare innholdet.** `get_presentation` bærer
   de to fontene, luften og skriftstørrelsen, og `set_theme`
-  setter dem – gjennom den samme kommandoen som temamodalen, så en temaendring
+  setter dem – gjennom den samme kommandoen som temaflaten, så en temaendring
   som ville skjult innhold blir avvist på samme måte, i sin helhet, uten at noe
   lagres. Luft og skriftstørrelse flytter i tillegg geometrien, så de måles to
   ganger: en endring som ville gjort soner mindre enn det innholdet i dem
