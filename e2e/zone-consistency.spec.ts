@@ -133,9 +133,9 @@ test.describe('soneredigering som ett verktøy', () => {
         await expect(page.getByTestId(opener), name).toBeFocused()
       }
 
-      // A leaf, «Rot › 2 › 3»: the dialog is «Avansert deling …» in the zone
-      // menu. The inspector and the icon row divide it in two at once, under
-      // the zone menu's name, and undo takes it back.
+      // Et blad, «Rot › 2 › 3»: dialogen er «Avansert deling …» i sonemenyen.
+      // Inspektøren og ikonraden deler det i to med en gang, under sonemenyens
+      // navn, og angre tar det tilbake.
       await page.getByTestId('inspector-child-2').click()
       await openZoneMenuEntry(page, 'split-advanced', 'split')
       await expect(page.getByRole('dialog', { name: 'Del sone' })).toBeVisible()
@@ -189,8 +189,8 @@ test.describe('soneredigering som ett verktøy', () => {
   test('the split dialog is used from the keyboard alone, start to finish', async ({ page }) => {
     await createPresentation(page, 'Tastaturdeling')
     await enterZoneMode(page)
-    // The inspector's «Del sone» splits at once; the dialog is the menu's
-    // «Avansert deling …», reached from the keyboard alone.
+    // Inspektørens «Del sone» deler med en gang; dialogen er menyens
+    // «Avansert deling …», nådd med tastaturet alene.
     await page.getByTestId('inspector-action-more').focus()
     await page.keyboard.press('Enter')
     await page.getByTestId('menu-split').focus()
@@ -221,8 +221,8 @@ test.describe('soneredigering som ett verktøy', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('split-modal')).toBeHidden()
     expect(await zoneRects(page)).toHaveLength(2)
-    // Back on the control the menu was opened from; «Del sone» is now named
-    // for what the zone is.
+    // Tilbake på knappen menyen ble åpnet fra; «Del sone» heter nå det sonen
+    // er blitt.
     await expect(page.getByTestId('inspector-action-more')).toBeFocused()
     await expect(page.getByTestId('inspector-action-split')).toContainText('Rediger deling …')
   })

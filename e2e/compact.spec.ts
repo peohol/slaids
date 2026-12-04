@@ -126,7 +126,7 @@ async function exitFocus(page: Page): Promise<void> {
   await expect(page.getByTestId('editor')).toHaveAttribute('data-focus', 'slide')
 }
 
-/** Split the selected zone in two from the panel: «Del sone» does it at once. */
+/** Del den valgte sonen i to fra panelet: «Del sone» gjør det med en gang. */
 async function splitSelectedZone(page: Page): Promise<void> {
   await openPanel(page, 'zone')
   await page.getByTestId('inspector-action-split').click()

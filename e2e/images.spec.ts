@@ -349,7 +349,7 @@ test.describe('pictures', () => {
     await expect(stage(page).locator('.image-caption')).toHaveCount(0)
   })
 
-  test('the inspector removes a caption with words in it at once, as the menu does, and undo brings it back', async ({ page }) => {
+  test('inspektøren fjerner en bildetekst med ord i med en gang, slik menyen gjør, og angre henter den tilbake', async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fjern bildetekst')
     await fillZoneWithPicture(page)

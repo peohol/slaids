@@ -135,7 +135,7 @@ describe('SplitModal as a draft', () => {
     expect(byTestId('split-removed')).toBeNull()
   })
 
-  it('applies the chosen disposition at once — rescuing by default, deleting when chosen', () => {
+  it('bruker det valgte utfallet med en gang – redder som standard, sletter når det er valgt', () => {
     const onApply = vi.fn<(result: SplitModalResult) => string | null>(() => null)
     render(editThree(onApply))
     click('split-count-decrease')

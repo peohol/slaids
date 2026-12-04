@@ -132,8 +132,8 @@ function captionPositionEntries(input: ContentMenuInput, content: ZoneContent, p
 }
 
 /**
- * Removing a picture's caption, straight away: it can be undone. The inspector
- * offers this same entry.
+ * Fjerner et bildes bildetekst med en gang; det kan angres. Inspektøren tilbyr
+ * det samme valget.
  */
 export function removeCaptionEntry(
   input: Pick<ContentMenuInput, 'slide' | 'nodeId' | 'commit'>,

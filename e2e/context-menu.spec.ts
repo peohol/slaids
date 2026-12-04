@@ -145,7 +145,7 @@ test.describe('context menu in zone mode', () => {
     expect(a.w + b.w).toBeCloseTo(left.w + right.w, 0)
   })
 
-  test('deletes a zone at once, and undo brings it back', async ({ page }) => {
+  test('sletter en sone med en gang, og angre henter den tilbake', async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -255,7 +255,7 @@ test.describe('context menu in content mode', () => {
     await expect(stage(page).locator('.subfield strong')).toHaveText('Fet tekst')
   })
 
-  test('edits a table from a cell, and deletes it', async ({ page }) => {
+  test('redigerer en tabell fra en celle, og sletter den', async ({ page }) => {
     await createPresentation(page, 'Tabellmeny')
     await writeInContainer(page, 'Tabell')
     await leaveField(page)

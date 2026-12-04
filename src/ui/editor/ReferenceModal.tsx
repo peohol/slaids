@@ -2,9 +2,11 @@
  * Reference manager.
  *
  * References are stable ids; the numbers the reader sees are derived. Deleting
- * a live reference removes every citation that points at it; like every other
- * deletion in the editor it is undone with Ctrl+Z rather than asked about.
- * The deck's own citation style (numbered or author–year) is chosen here.
+ * a live reference removes every citation that points at it.
+ *
+ * Som all annen sletting i editoren angres den med Ctrl+Z i stedet for å spørre
+ * først. Presentasjonens egen henvisningsstil (nummerert eller forfatter–år)
+ * velges her.
  */
 
 import { useEffect, useRef, useState } from 'react'

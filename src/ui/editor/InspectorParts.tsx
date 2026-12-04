@@ -188,8 +188,8 @@ export function InspectorButton({
 }
 
 /**
- * A context-menu entry as an inspector button: the same name, icon and
- * refusal, so an action is exactly the same from the panel as from the menu.
+ * Et valg fra høyreklikkmenyen som knapp i inspektøren: samme navn, ikon og
+ * avvisning, så en handling er nøyaktig den samme fra panelet som fra menyen.
  */
 export function InspectorEntryButton({ entry, testId }: { entry: MenuAction; testId?: string }) {
   return (

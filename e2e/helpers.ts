@@ -295,10 +295,9 @@ export async function splitSelected(
  * Open the split dialog for the selected zone — from the zone panel on a
  * compact workspace, where the inspector lives.
  *
- * «Del sone» on a zone that is not split yet divides it in two at once, so
- * the dialog is reached as a person reaches it: «Avansert deling …» in the
- * zone menu behind «Flere valg». A split zone's «Rediger deling …» opens it
- * directly.
+ * «Del sone» på en sone som ikke er delt ennå, deler den i to med en gang, så
+ * dialogen nås slik en person når den: «Avansert deling …» i sonemenyen bak
+ * «Flere valg». En delt sones «Rediger deling …» åpner den direkte.
  */
 export async function openSplitDialog(page: Page): Promise<void> {
   const tab = page.getByTestId('compact-tab-zone')
@@ -319,8 +318,8 @@ export async function openSplitDialog(page: Page): Promise<void> {
 }
 
 /**
- * A new slide has a title zone. Take it away, for a test that wants the whole
- * slide for its zones.
+ * En ny slide har en tittelsone. Fjern den for en test som vil ha hele sliden
+ * til sonene sine.
  */
 export async function removeSlideTitle(page: Page): Promise<void> {
   await expect(stage(page).getByTestId('slide-title')).toBeVisible()

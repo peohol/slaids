@@ -89,7 +89,7 @@ test.describe('split dialog flow', () => {
     },
   )
 
-  test('deletes content when that is chosen, at «Bruk», and undo brings it back', async ({ page }) => {
+  test('sletter innhold når det er valgt, ved «Bruk», og angre henter det tilbake', async ({ page }) => {
     await nestedContentDeck(page, 'Sletting')
     await openSplitDialog(page)
     await page.getByTestId('split-count').fill('2')

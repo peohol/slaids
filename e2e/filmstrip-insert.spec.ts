@@ -68,7 +68,7 @@ test('«Ny slide» is the strip\'s button, says where the page goes, and the oth
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
 
-  // The slide comes at once, where the button said it would.
+  // Sliden kommer med en gang, der knappen sa den skulle komme.
   await add.click()
   await expectCurrentPage(page, 'Slide 2 av 3')
 

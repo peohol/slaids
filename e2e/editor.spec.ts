@@ -344,7 +344,7 @@ test.describe('slides and content', () => {
     expect(again.h).toBeCloseTo(withTitle.h, 0)
   })
 
-  test('removes a title that has text without asking, and restores it', async ({ page }) => {
+  test('fjerner en tittel med tekst uten å spørre, og henter den tilbake', async ({ page }) => {
     await createPresentation(page, 'Overskriftstekst')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Tekst som ikke skal forsvinne')
