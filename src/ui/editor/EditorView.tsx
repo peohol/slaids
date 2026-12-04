@@ -611,8 +611,8 @@ export function EditorView({
    * it takes is reserved on every slide whether or not anyone is watching.
    */
   const progress = useMemo(
-    () => deckProgress(pages, presentation?.theme),
-    [pages, presentation?.theme],
+    () => deckProgress(pages),
+    [pages],
   )
   /**
    * Which colours each page inherits, from the section that governs it.

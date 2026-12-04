@@ -176,12 +176,6 @@ describe('deckProgress', () => {
     expect(deckProgress(pages).get(front.id)).toBe(1)
   })
 
-  it('gir ingen side fremdrift når temaet har slått indikatoren av', () => {
-    const presentation = withCitation()
-    const pages = deckPages(presentation, { shareUrl: SHARE_URL })
-    expect(deckProgress(pages, { progressIndicator: false }).size).toBe(0)
-    expect(deckProgress(pages, { progressIndicator: true }).size).toBe(2)
-  })
 })
 
 describe('deckSectionColors', () => {

@@ -139,8 +139,8 @@ export function PresentationPlayer({
     [deck, shareUrl, citationStyle],
   )
   const progress = useMemo(
-    () => deckProgress(pages, deck.theme),
-    [pages, deck.theme],
+    () => deckProgress(pages),
+    [pages],
   )
   const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
   const citationLabels = useMemo(() => citationLabelsFor(deck, citationStyle), [deck, citationStyle])

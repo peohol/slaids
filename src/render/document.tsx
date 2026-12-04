@@ -228,7 +228,7 @@ function renderValue(
     // `operations/preview.ts` — so a preview draws the indicator and the
     // section colours the audience sees on that page.
     sectionColors: deckSectionColors(pages),
-    progress: deckProgress(pages, presentation.theme),
+    progress: deckProgress(pages),
     logo: deckLogoLayout(presentation),
     isStatic: true,
   }

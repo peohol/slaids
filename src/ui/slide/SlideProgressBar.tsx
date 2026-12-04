@@ -32,6 +32,7 @@ import {
 } from '../../domain/constants'
 import { useSectionColorsFor, useSlideRender } from './SlideRenderContext'
 import { fillCss } from '../../domain/fill'
+import { showsProgressIndicator } from '../../domain/metrics'
 
 /**
  * The fill, in per cent of the slide.
@@ -59,12 +60,14 @@ function fillRadius(progress: number): string {
 }
 
 export function SlideProgressBar({ pageId }: { pageId: string }) {
-  const { progress } = useSlideRender()
+  // Temaet i konteksten er det samme som gir sidens geometri, også når
+  // editoren viser et annet tema enn det lagrede (utkast, «Opprinnelig»).
+  const { progress, theme } = useSlideRender()
   // The indicator is drawn in the accent of the section the page belongs to,
   // so it changes colour with the part of the deck it is measuring.
   const { accent } = useSectionColorsFor(pageId)
   const position = progress.get(pageId)
-  if (position === undefined) return null
+  if (position === undefined || !showsProgressIndicator(theme)) return null
   const filled = clampProgress(position)
 
   return (

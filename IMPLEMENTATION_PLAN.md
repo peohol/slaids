@@ -1384,14 +1384,20 @@ G
 - Den voksende delen beveger seg til sin nye posisjon over 600 ms med
   `ease-in-out` i stedet for å hoppe dit.
 
-**Telling.** `deckProgress(pages, theme)` i `domain/pages.ts` er den ene
+**Telling.** `deckProgress(pages)` i `domain/pages.ts` er den ene
 beregningen. Den teller bare ordinære sider i dokumentets siderekke – forsiden
 og senere inndelinger med – slik at første side er 1/N og siste N/N = 100 %.
 Om en side er avledet, avgjøres av sidemodellen (`isDerivedPage`), aldri av
 tittel eller plass. Avledede sider er aldri med i teller eller nevner og får
-ingen verdi, så de tegner ingen indikator. Er valget av, får ingen side noen
-verdi. Resultatet ligger i `SlideRenderContext` ved siden av `numbering`, og
-`SlideProgressBar` slår opp siden selv.
+ingen verdi, så de tegner ingen indikator. Resultatet ligger i
+`SlideRenderContext` ved siden av `numbering`, og `SlideProgressBar` slår opp
+siden selv. Om indikatoren vises, avgjør `SlideProgressBar` ut fra temaet i den
+samme konteksten som gir sidens geometri, så stripen og plassen den tar alltid
+følger det viste temaet (også et utkast eller «Opprinnelig» i temaflaten).
+
+Logoen på inndelinger regner sitt gulv med samme reservasjon
+(`sectionFloor(theme)` i `domain/logo.ts`), og logoens største høyde på vanlige
+slides bruker geometriens `progressHeight`.
 
 Ordinære spesialsider teller med: en videoslide teller, men tegner ingen
 indikator over videoen; en miniapp tegner indikatoren på forsiden sin, og en

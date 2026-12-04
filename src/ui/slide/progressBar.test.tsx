@@ -44,7 +44,7 @@ function deck(slideCount = 3): Presentation {
 /** Every page of a deck, drawn exactly as presentation mode draws it. */
 function pageMarkup(presentation: Presentation, shareUrl: string | null = null): string[] {
   const pages = deckPages(presentation, { shareUrl })
-  const progress = deckProgress(pages, presentation.theme)
+  const progress = deckProgress(pages)
   return pages.map((page) =>
     renderToStaticMarkup(
       <SlideRenderProvider
@@ -80,7 +80,7 @@ function Deck({
         theme: presentation.theme,
         numbering: new Map(),
         sectionColors: deckSectionColors(pages),
-        progress: deckProgress(pages, presentation.theme),
+        progress: deckProgress(pages),
         logo: null,
         isStatic: true,
       }}

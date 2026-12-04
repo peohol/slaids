@@ -23,8 +23,7 @@
 import { buildReferenceSlides } from './referenceSlides'
 import type { CitationStyle } from './references'
 import { collectLeaves } from './layout'
-import type { DeckSource, PresentationTheme, SectionSlide, Slide, VideoMedia } from './types'
-import { showsProgressIndicator } from './metrics'
+import type { DeckSource, SectionSlide, Slide, VideoMedia } from './types'
 import type { Fill } from './fill'
 
 /** Deterministic, so React reconciles the same page across renders. */
@@ -69,23 +68,18 @@ export function deckPages(deck: DeckSource, options: DeckPageOptions = {}): Deck
  * Bare de ordinære sidene telles – forsiden og senere inndelinger med –
  * slik at første side er 1/N og siste N/N, altså full. Avledede sider
  * (referanseslides og QR-siden) er aldri med i teller eller nevner og får
- * ingen verdi, så de tegner ingen indikator. Når temaet har slått
- * indikatoren av, får ingen side en verdi.
+ * ingen verdi, så de tegner ingen indikator.
  *
  * Hvilke sider som er avledet, avgjøres av sidemodellen (`isDerivedPage`),
- * aldri av tittel eller plass i rekka.
+ * aldri av tittel eller plass i rekka. Om indikatoren vises i det hele tatt,
+ * er temaets sak og avgjøres der siden tegnes (`SlideProgressBar`), av det
+ * samme temaet som gir geometrien – så tellingen avhenger bare av siderekka.
  */
 export type DeckProgress = ReadonlyMap<string, number>
 
-export function deckProgress(
-  pages: readonly DeckPage[],
-  theme?: Pick<Partial<PresentationTheme>, 'progressIndicator'>,
-): DeckProgress {
-  const progress = new Map<string, number>()
-  if (!showsProgressIndicator(theme)) return progress
+export function deckProgress(pages: readonly DeckPage[]): DeckProgress {
   const counted = pages.filter((page) => !isDerivedPage(page))
-  counted.forEach((page, index) => progress.set(page.id, (index + 1) / counted.length))
-  return progress
+  return new Map(counted.map((page, index) => [page.id, (index + 1) / counted.length]))
 }
 
 /**
