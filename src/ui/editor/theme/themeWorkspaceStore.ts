@@ -20,6 +20,7 @@ import type { ThemeTemplateVisibility } from '../../../domain/themeTemplate'
 import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
 import { useEditorStore } from '../../../state/store'
+import { cancelFontChoices } from '../fontChoice'
 import { themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
 
@@ -129,11 +130,15 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
       if (state.collapsed) set({ collapsed: false })
       return
     }
+    // Et skriftvalg som venter, hørte til forrige åpning eller et annet dekk.
+    cancelFontChoices()
     set({ open: true, collapsed: false, origin: themeRestorePoint(presentation), showingOrigin: false })
   },
   close: () => {
     // Det opprinnelige temaet er bare et utkast på skjermen; det skal ikke bli stående etter lukking.
     if (get().showingOrigin) useEditorStore.getState().showPreview(null)
+    // Et skriftvalg som fortsatt laster, er avbrutt når flaten lukkes.
+    cancelFontChoices()
     set({ open: false, origin: null, showingOrigin: false })
   },
   setTab: (tab) => {
