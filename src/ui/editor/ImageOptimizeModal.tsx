@@ -284,6 +284,11 @@ function describeProgress(progress: ProgressReport): string {
   }
 }
 
+/** What the storage is estimated to save; negative when it grows. */
+function estimatedSaving({ summary }: ImageAnalysis): number {
+  return summary.before - summary.after
+}
+
 /** The whole deck: totals first, then how many pictures each step touches. */
 function WholeDeckSummary({ analysis }: { analysis: ImageAnalysis }) {
   const { summary } = analysis
@@ -300,7 +305,7 @@ function WholeDeckSummary({ analysis }: { analysis: ImageAnalysis }) {
       </p>
     )
   }
-  const saving = summary.before - summary.after
+  const saving = estimatedSaving(analysis)
   return (
     <>
       <dl className="optimize-summary" data-testid="optimize-summary">
@@ -356,13 +361,15 @@ function SingleFileSummary({ analysis }: { analysis: ImageAnalysis }) {
             ))}
           </ul>
           <dl className="optimize-summary" data-testid="optimize-summary">
-            <dt>Størrelse</dt>
+            <dt>{plan.mode === 'fork' ? 'Den nye filen' : 'Filen'}</dt>
             <dd>
               <strong>{formatBytes(outcome.before)}</strong> → <strong>{formatBytes(outcome.after)}</strong>
             </dd>
-            <dt>Besparelse</dt>
+            {/* Det lagringen faktisk merker, etter samme regel som resultatet: en
+                egen kopi kommer i tillegg til originalen, som beholdes. */}
+            <dt>Lagringen</dt>
             <dd>
-              <strong data-testid="optimize-saving">{formatPercent((outcome.before - outcome.after) / outcome.before)}</strong>
+              <strong data-testid="optimize-saving">ca. {storageChangeText(estimatedSaving(analysis))}</strong>
             </dd>
           </dl>
           {plan.mode === 'fork' && (

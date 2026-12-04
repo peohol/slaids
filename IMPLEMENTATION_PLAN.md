@@ -5479,7 +5479,11 @@ Ved ukjent utfall leser editoren ikke, sier at det er uklart og ber om å laste
 inn siden; den gamle versjonen står, så en lagring serveren gjør etterpå, gjør
 editorens neste lagring til en konflikt i stedet for at den blir skrevet over.
 I lokal modus kjører operasjonen mot en egen leser av den samme databasen, slik
-serveren har sitt eget lager. Resultatet skiller filer der bytene er slettet,
+serveren har sitt eget lager. Optimaliseringen leser det lagrede dokumentet
+tilbake gjennom en slik egen leser, men sletter de erstattede filene gjennom
+editorens aktive lager: en sletting rører ikke versjonsminnet, og en fysisk
+sletting som feiler, blir liggende i det lagerets vanlige kø for nye forsøk
+(`deleteOrphanAssets`) i stedet for å forsvinne med en kortlivet leser. Resultatet skiller filer der bytene er slettet,
 fra filer som bare er tatt ut av presentasjonen.
 
 **Deduplisering.** Hver fil-id har sine egne bytes (stien er
@@ -5502,8 +5506,9 @@ gjenopprettingspunkt holder den hel), legger til hele kopien. Resultatet teller
 bare det som faktisk skjedde i lagringen – slettede gamle filer minus nye filer
 (`ApplyReport.freedBytes`, `addedBytes`, `savedBytes`) – så en gammel fil som
 ikke kunne slettes, eller som venter på lagringen, er ikke regnet som spart, og
-en økning vises som økning. Presentasjonens størrelse (filene dokumentet viser
-til) vises for seg.
+en økning vises som økning. Det gjelder også for én sone: der vises filens
+størrelse før og etter for seg, og lagringens endring etter regelen over.
+Presentasjonens størrelse (filene dokumentet viser til) vises for seg.
 
 Ikke dekket: rader i fillageret som presentasjonens dokument ikke nevner (rester
 etter avbrutte opplastinger). De ser ut som en opplasting som pågår, og

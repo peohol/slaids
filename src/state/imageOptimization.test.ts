@@ -40,7 +40,8 @@ import {
   type RasterProcessor,
 } from './imageOptimization'
 import type { RasterJob, RasterResult } from './imagePipeline'
-import { createVersionedPresentations } from '../persistence/supabaseTestClient'
+import { createVersionedPresentations, TEST_OWNER_ID } from '../persistence/supabaseTestClient'
+import { ASSETS_TABLE } from '../persistence/supabaseRepository'
 import { deleteUnusedFiles } from './fileCleanup'
 
 let counter = 0
@@ -631,7 +632,7 @@ describe('applying', () => {
     // The editor was left with the write still pending, so the store never got
     // the rewrite. Running the deferred work anyway must not touch a file the
     // stored document is still showing.
-    await reclaimReplacedAssets(repository, deck.id, ['a_big'])
+    await reclaimReplacedAssets({ reader: repository, repository }, deck.id, ['a_big'])
 
     expect(panelAssetIds(await repository.loadPresentation(deck.id))).toEqual(['a_big'])
     expect(await repository.getAsset('a_big')).not.toBeNull()
@@ -752,8 +753,48 @@ describe('applying', () => {
     const theirs = await elsewhere.loadPresentation(deck.id)
     await elsewhere.savePresentation({ ...theirs, title: 'Endret et annet sted' })
     // … and only then are the replaced files checked.
-    await reclaimReplacedAssets(rows.repository(), deck.id, ['a_big'])
+    await reclaimReplacedAssets({ reader: rows.repository(), repository: editorRepository }, deck.id, ['a_big'])
 
+    await expect(
+      editorRepository.savePresentation({ ...opened, title: 'Fra editoren' }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    expect(rows.stored(deck.id).title).toBe('Endret et annet sted')
+  })
+
+  it('leaves a failed removal with the editor\'s own repository, whose ordinary retry clears it without lifting the write guard', async () => {
+    const deck = deckWith(createLeaf(createImage('a_new')), [ref('a_new', bigFile(2))])
+    const objectPath = `${TEST_OWNER_ID}/${deck.id}/a_big`
+    let storageWorks = false
+    const removed: string[][] = []
+    const rows = createVersionedPresentations([deck], {
+      assets: [{ id: 'a_big', presentation_id: deck.id, object_path: objectPath }],
+      storage: {
+        remove: (paths) => {
+          removed.push(paths)
+          return storageWorks ? { data: [] } : { error: { message: 'Storage svarte ikke.' } }
+        },
+      },
+    })
+    const editorRepository = rows.repository()
+    const opened = await editorRepository.loadPresentation(deck.id)
+    await editorRepository.savePresentation(opened)
+
+    // The row goes, the bytes stay for now: the file is reported as left behind …
+    expect(
+      await reclaimReplacedAssets({ reader: rows.repository(), repository: editorRepository }, deck.id, ['a_big']),
+    ).toEqual(['a_big'])
+    expect(rows.tables[ASSETS_TABLE]).toEqual([])
+
+    // … and another session saves a change before the store is well again.
+    const elsewhere = rows.repository()
+    const theirs = await elsewhere.loadPresentation(deck.id)
+    await elsewhere.savePresentation({ ...theirs, title: 'Endret et annet sted' })
+
+    // The editor's ordinary cleanup still knows the path and takes the bytes …
+    storageWorks = true
+    expect(await editorRepository.deleteOrphanAssets()).toBeGreaterThanOrEqual(1)
+    expect(removed).toEqual([[objectPath], [objectPath]])
+    // … without having read anything that would let its next save overwrite.
     await expect(
       editorRepository.savePresentation({ ...opened, title: 'Fra editoren' }),
     ).rejects.toBeInstanceOf(RepositoryConflictError)
@@ -775,7 +816,7 @@ describe('applying', () => {
 
     // Not knowing what the document says is a reason to keep a file, never to
     // delete one.
-    expect(await reclaimReplacedAssets(unreadable, deck.id, ['a_big'])).toEqual(['a_big'])
+    expect(await reclaimReplacedAssets({ reader: unreadable, repository }, deck.id, ['a_big'])).toEqual(['a_big'])
     expect(await repository.getAsset('a_big')).not.toBeNull()
   })
 
@@ -874,7 +915,7 @@ describe('applying', () => {
       },
     })
     const editor = editorFor(repository, deck)
-    const report = await applyImageOptimization(analysis, { ...editor.deps, reader: stubborn })
+    const report = await applyImageOptimization(analysis, { ...editor.deps, repository: stubborn })
 
     expect(report.orphaned).toEqual(['a_big'])
     expect(report).toMatchObject({ freedBytes: 0, addedBytes: realImages.png().byteLength })

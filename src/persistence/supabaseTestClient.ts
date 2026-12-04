@@ -14,6 +14,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Presentation } from '../domain/types'
 import {
+  ASSETS_TABLE,
   DELETE_FOLDER_FUNCTION,
   FOLDERS_TABLE,
   PRESENTATIONS_TABLE,
@@ -368,9 +369,13 @@ export function createFakeDatabase(seed: Record<string, Row[]>): {
  * matches the version it names, and every update counts the version up (the
  * trigger's job in Postgres). Each `repository()` is a client of its own – an
  * editor, another tab, a server – over the same rows, so a test can make two of
- * them race the way two sessions do.
+ * them race the way two sessions do. `assets` seeds file rows, and `storage`
+ * answers for the bucket in every client.
  */
-export function createVersionedPresentations(documents: Presentation[]): {
+export function createVersionedPresentations(
+  documents: Presentation[],
+  options: { assets?: Row[]; storage?: Pick<FakeSupabaseOptions, 'remove' | 'list'> } = {},
+): {
   tables: Record<string, Row[]>
   repository: () => SupabaseSlaidsRepository
   stored: (id: string) => Presentation
@@ -386,6 +391,7 @@ export function createVersionedPresentations(documents: Presentation[]): {
       is_published: false,
       deleted_at: null,
     })),
+    [ASSETS_TABLE]: (options.assets ?? []).map((row) => ({ owner_id: TEST_OWNER_ID, ...row })),
   })
   const resolve: QueryResolver = (record) => {
     const outcome = database.resolve(record)
@@ -396,7 +402,8 @@ export function createVersionedPresentations(documents: Presentation[]): {
   }
   return {
     tables: database.tables,
-    repository: () => new SupabaseSlaidsRepository(() => createFakeSupabase({ resolve }).client),
+    repository: () =>
+      new SupabaseSlaidsRepository(() => createFakeSupabase({ ...options.storage, resolve }).client),
     stored: (id) => database.tables[PRESENTATIONS_TABLE].find((row) => row.id === id)?.document as Presentation,
   }
 }

@@ -36,8 +36,9 @@ gjenopprettingspunkt holder den hel), legger til hele kopien. Resultatet teller
 bare det som faktisk skjedde i lagringen – slettede gamle filer minus nye filer
 (`ApplyReport.freedBytes`, `addedBytes`, `savedBytes`) – så en gammel fil som
 ikke kunne slettes, eller som venter på lagringen, er ikke regnet som spart, og
-en økning vises som økning. Presentasjonens størrelse (filene dokumentet viser
-til) vises for seg.
+en økning vises som økning. Det gjelder også for én sone: der vises filens
+størrelse før og etter for seg, og lagringens endring etter regelen over.
+Presentasjonens størrelse (filene dokumentet viser til) vises for seg.
 
 SVG forblir SVG og rasteriseres aldri. Animerte GIF/APNG/WebP røres ikke, fordi
 et redraw bare ville beholdt første bilde. Et resultat som ikke er mindre enn
