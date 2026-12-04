@@ -600,9 +600,15 @@ export function EditorView({
    * ever put it in `presentation.slides`.
    */
   const citationStyle = useUserSettings((state) => state.citationStyle)
+  /*
+   * Pagineres fra det viste dekket (`shown`): et utkast fra temaflaten eller
+   * «Opprinnelig» flytter logo og fremdriftsstripe, og referansesidene må
+   * brytes med den samme geometrien scenen tegner. Uten utkast er `shown`
+   * dokumentet selv. Kommandoene leser fortsatt det lagrede dokumentet.
+   */
   const pages = useMemo(
-    () => (presentation ? deckPages(presentation, { shareUrl, citationStyle }) : []),
-    [presentation, shareUrl, citationStyle],
+    () => (shown ? deckPages(shown, { shareUrl, citationStyle }) : []),
+    [shown, shareUrl, citationStyle],
   )
   const derived = useMemo(() => pages.filter(isDerivedPage), [pages])
   /**
@@ -622,17 +628,14 @@ export function EditorView({
    * renderer under the provider reads it instead of counting backwards for
    * itself.
    */
-  const shownPages = useMemo(
-    () => (shown && shown !== presentation ? deckPages(shown, { shareUrl, citationStyle }) : pages),
-    [shown, presentation, pages, shareUrl, citationStyle],
-  )
-  const sectionColors = useMemo(() => deckSectionColors(shownPages), [shownPages])
+  const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
   /** Den viste siden slik scenen tegner den, med utkastet – eller siden selv. */
   const shownSlide = useMemo(
     () => (shown === presentation ? slide : (shown?.slides.find((entry) => entry.id === slide?.id) ?? slide)),
     [shown, presentation, slide],
   )
-  const logo = presentation ? deckLogoLayout(presentation) : null
+  // Logoen tegnes etter det viste temaet, som stripen og sonene: et utkast kan endre hvor høy den får være.
+  const logo = useMemo(() => (shown ? deckLogoLayout(shown) : null), [shown])
 
   /**
    * Derived by construction rather than synchronised. Selecting an authored
