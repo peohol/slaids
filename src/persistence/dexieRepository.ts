@@ -6,7 +6,13 @@
  * clear error instead of a broken editor.
  */
 
-import { DEFAULT_USER_SETTINGS, type UserSettings } from '../domain/userSettings'
+import {
+  DEFAULT_USER_SETTINGS,
+  FAVORITE_FONTS_MAX,
+  RECENT_FONTS_MAX,
+  normalizeFontIdList,
+  type UserSettings,
+} from '../domain/userSettings'
 import {
   defaultAutocorrectRules,
   normalizeAutocorrectRules,
@@ -370,18 +376,22 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
   }
 
   async getUserSettings(_ownerId: string | null): Promise<UserSettings> {
-    const [progress, dialogs, citation, template] = await this.database.settings.bulkGet([
+    const [progress, dialogs, citation, template, favorites, recent] = await this.database.settings.bulkGet([
       'includeReferencesInProgress',
       'fewerDialogs',
       'citationStyle',
       DEFAULT_THEME_TEMPLATE_SETTING,
-    ])
+      'favoriteFonts',
+      'recentFonts',
+    ] satisfies (keyof UserSettings)[])
     return {
       ...DEFAULT_USER_SETTINGS,
       citationStyle: citation?.value === 'author-year' ? 'author-year' : 'numbered',
       includeReferencesInProgress: progress?.value === true,
       fewerDialogs: dialogs?.value === true,
       defaultThemeTemplateId: typeof template?.value === 'string' ? template.value : null,
+      favoriteFonts: normalizeFontIdList(favorites?.value, FAVORITE_FONTS_MAX),
+      recentFonts: normalizeFontIdList(recent?.value, RECENT_FONTS_MAX),
     }
   }
 
