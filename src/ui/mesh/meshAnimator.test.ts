@@ -81,6 +81,10 @@ function fakeWindow(reduced = false, painted = new Map<Element, string>()) {
       motion.matches = value
       listeners.forEach((listener) => listener())
     },
+    /** Endre innstillingen uten at `change` kommer fram, slik Chromium av og til gjør. */
+    setReducedSilently: (value: boolean) => {
+      motion.matches = value
+    },
   }
 }
 
@@ -456,6 +460,15 @@ describe('MeshAnimator', () => {
     expect(layersIn(host)).toBe(1)
     reduced.setReduced(true)
     expect(layersIn(host)).toBe(0)
+
+    // Kommer ikke `change` fram, ser neste bilde i løkken det og gir stillbildet tilbake.
+    reduced.setReduced(false)
+    expect(layersIn(host)).toBe(1)
+    reduced.setReducedSilently(true)
+    expect(reduced.pending()).toBeGreaterThan(0)
+    reduced.frame()
+    expect(layersIn(host)).toBe(0)
+    expect(reduced.pending()).toBe(0)
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     paint.mockImplementation(() => null)
