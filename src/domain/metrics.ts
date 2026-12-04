@@ -35,6 +35,7 @@ import {
   HEADING_SPACING,
   LIST_INDENT,
   PARAGRAPH_SPACING,
+  PROGRESS_BAR_HEIGHT,
   QUOTE_INDENT_EM,
   REFERENCE_ENTRY_GAP,
   SUBFIELD_GAP,
@@ -259,6 +260,29 @@ export function scaledZoneClipMargin(theme?: Partial<PresentationTheme>): number
 }
 
 /**
+ * Om temaet viser fremdriftsindikatoren (§ 15.6 F). Et tema uten feltet –
+ * et dokument fra før valget fantes – viser den, slik det alltid gjorde.
+ */
+export function showsProgressIndicator(theme?: Pick<Partial<PresentationTheme>, 'progressIndicator'>): boolean {
+  return theme?.progressIndicator !== false
+}
+
+/**
+ * Stripen fremdriftsindikatoren reserverer nederst på en ordinær side i dette
+ * temaet: `PROGRESS_BAR_HEIGHT`, eller ingenting når indikatoren er av.
+ * Avledede sider reserverer aldri noe (`DERIVED_PAGE_GEOMETRY`).
+ */
+export function progressReservation(theme?: Pick<Partial<PresentationTheme>, 'progressIndicator'>): number {
+  return showsProgressIndicator(theme) ? PROGRESS_BAR_HEIGHT : 0
+}
+
+/**
+ * Det en avledet side (referanseslide, QR-side) legger over temaets geometri:
+ * den har aldri indikator, så den reserverer ingen stripe for den.
+ */
+export const DERIVED_PAGE_GEOMETRY = { progressHeight: 0 } as const
+
+/**
  * Geometry options for a section slide.
  *
  * A section has no zone tree, so what a theme moves there is the gap between
@@ -270,11 +294,13 @@ export function sectionGeometryForTheme(theme?: Partial<PresentationTheme>): {
   inset: number
   titleFontSize: number
   subtitleFontSize: number
+  progressHeight: number
 } {
   const metrics = themeMetrics(theme)
   return {
     gap: metrics.gap,
     inset: metrics.gap,
+    progressHeight: progressReservation(theme),
     titleFontSize: metrics.titleFontSize,
     subtitleFontSize: metrics.sectionSubtitleFontSize,
   }
@@ -294,12 +320,14 @@ export function geometryForTheme(theme?: Partial<PresentationTheme>): {
   inset: number
   titleHeight: number
   titlePill: TitlePillMetrics | null
+  progressHeight: number
   metrics: ThemeMetrics
 } {
   const metrics = themeMetrics(theme)
   return {
     gap: metrics.gap,
     inset: metrics.gap,
+    progressHeight: progressReservation(theme),
     titleHeight: metrics.titleZoneHeight,
     titlePill: metrics.titlePill,
     metrics,

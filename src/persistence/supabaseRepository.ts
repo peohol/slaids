@@ -1518,7 +1518,6 @@ export class SupabaseSlaidsRepository
     if (error) fail('Kunne ikke hente brukerinnstillingene', error)
     const row = (data ?? {}) as Record<string, unknown>
     return {
-      includeReferencesInProgress: row.include_references_in_progress === true,
       fewerDialogs: row.fewer_dialogs === true,
       citationStyle: row.citation_style === 'author-year' ? 'author-year' : 'numbered',
       defaultThemeTemplateId:
@@ -1535,7 +1534,6 @@ export class SupabaseSlaidsRepository
     }
     const columns: Record<keyof UserSettings, string> = {
       citationStyle: 'citation_style',
-      includeReferencesInProgress: 'include_references_in_progress',
       fewerDialogs: 'fewer_dialogs',
       defaultThemeTemplateId: 'default_theme_template_id',
       favoriteFonts: 'favorite_fonts',

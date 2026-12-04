@@ -226,35 +226,47 @@ describe('logo på vanlige slides', () => {
   })
 })
 
+describe('logoens største høyde og fremdriftsindikatoren', () => {
+  it('gir vanlige slides stripen tilbake når indikatoren er av', () => {
+    // En høy, smal logo øverst: høyden, ikke bredden, setter grensen.
+    const on = withLogo(deck(), logo({ aspect: 0.1, slides: { visible: true, position: 'top-left', height: SLIDE_HEIGHT } }))
+    const off = { ...on, theme: { ...on.theme, progressIndicator: false } }
+    expect(logoLimits(off)!.slides - logoLimits(on)!.slides).toBe(PROGRESS_BAR_HEIGHT)
+  })
+})
+
 describe('logo på inndelinger', () => {
   const placements: LogoSectionPlacement[] = ['above', 'below']
 
   for (const placement of placements) {
     for (const aspect of [0.1, 0.5, 2, 8, 20]) {
       it(`${placement}, forhold ${aspect}: midtstilt og klar av begge linjene og indikatoren`, () => {
-        const presentation = withLogo(
-          deck(),
-          logo({ aspect, sections: { visibility: 'all', placement, height: SLIDE_HEIGHT } }),
-        )
-        const layout = deckLogoLayout(presentation)
-        const options = sectionGeometryForTheme(presentation.theme)
-        const geometry = computeSectionGeometry(options)
-        for (const index of [0, 2]) {
-          const floor = sectionFloor(index === 0)
-          const section = sectionAt(presentation, index)
-          const rect = sectionLogoRect(layout, section, presentation.theme)!
-          expect(rect.height).toBeGreaterThanOrEqual(LOGO_MIN_HEIGHT)
-          expect(rect.x + rect.width / 2).toBeCloseTo(SLIDE_WIDTH / 2)
-          expect(rect.x).toBeGreaterThanOrEqual(options.inset! - EPSILON)
-          expect(rect.y).toBeGreaterThanOrEqual(options.inset! - EPSILON)
-          expect(rect.y + rect.height).toBeLessThanOrEqual(floor - options.inset! + EPSILON)
-          // Begge linjene slik editoren tegner dem, også den tomme plassholderen.
-          const block = {
-            ...geometry.blockRect,
-            y: geometry.blockRect.y - options.gap!,
-            height: geometry.blockRect.height + options.gap! * 2,
+        for (const progressIndicator of [true, false]) {
+          const logoDeck = withLogo(
+            deck(),
+            logo({ aspect, sections: { visibility: 'all', placement, height: SLIDE_HEIGHT } }),
+          )
+          const presentation = { ...logoDeck, theme: { ...logoDeck.theme, progressIndicator } }
+          const layout = deckLogoLayout(presentation)
+          const options = sectionGeometryForTheme(presentation.theme)
+          const geometry = computeSectionGeometry(options)
+          for (const index of [0, 2]) {
+            const floor = sectionFloor(presentation.theme)
+            const section = sectionAt(presentation, index)
+            const rect = sectionLogoRect(layout, section, presentation.theme)!
+            expect(rect.height).toBeGreaterThanOrEqual(LOGO_MIN_HEIGHT)
+            expect(rect.x + rect.width / 2).toBeCloseTo(SLIDE_WIDTH / 2)
+            expect(rect.x).toBeGreaterThanOrEqual(options.inset! - EPSILON)
+            expect(rect.y).toBeGreaterThanOrEqual(options.inset! - EPSILON)
+            expect(rect.y + rect.height).toBeLessThanOrEqual(floor - options.inset! + EPSILON)
+            // Begge linjene slik editoren tegner dem, også den tomme plassholderen.
+            const block = {
+              ...geometry.blockRect,
+              y: geometry.blockRect.y - options.gap!,
+              height: geometry.blockRect.height + options.gap! * 2,
+            }
+            expect(overlaps(rect, block)).toBe(false)
           }
-          expect(overlaps(rect, block)).toBe(false)
         }
       })
     }
@@ -269,10 +281,17 @@ describe('logo på inndelinger', () => {
     const geometry = computeSectionGeometry(sectionGeometryForTheme(presentation.theme))
     const centre = (rect: Rect) => rect.y + rect.height / 2
 
-    // Forsiden har underoverskrift og ingen fremdriftsindikator: slidens bunn.
+    // Forsiden har underoverskrift og fremdriftsindikator som de andre sidene
+    // (§ 15.6 F): oversiden av indikatoren.
     const front = sectionLogoRect(layout, sectionAt(presentation, 0), presentation.theme)!
     const frontBottom = geometry.blockRect.y + geometry.blockRect.height
-    expect(centre(front)).toBeCloseTo((frontBottom + SLIDE_HEIGHT) / 2, 9)
+    expect(centre(front)).toBeCloseTo((frontBottom + SLIDE_HEIGHT - PROGRESS_BAR_HEIGHT) / 2, 9)
+
+    // Uten indikator i temaet er gulvet slidens bunn.
+    const off = { ...presentation, theme: { ...presentation.theme, progressIndicator: false } }
+    const offGeometry = computeSectionGeometry(sectionGeometryForTheme(off.theme))
+    const frontOff = sectionLogoRect(deckLogoLayout(off), sectionAt(off, 0), off.theme)!
+    expect(centre(frontOff)).toBeCloseTo((offGeometry.blockRect.y + offGeometry.blockRect.height + SLIDE_HEIGHT) / 2, 9)
 
     // En senere inndeling uten underoverskrift: overskriftens underkant, og
     // oversiden av indikatoren.

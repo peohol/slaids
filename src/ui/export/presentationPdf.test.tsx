@@ -85,7 +85,7 @@ describe('PDF-eksport', () => {
     expect(canvases.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true)
   })
 
-  it('tegner brukerens forfatter–år-henvisning og teller referansesiden med når det er valgt', async () => {
+  it('tegner brukerens forfatter–år-henvisning og lar referansesiden stå utenfor fremdriften', async () => {
     const presentation = deck()
     const card = createUntitledCard()
     card.body.subfields[0].doc = {
@@ -101,7 +101,6 @@ describe('PDF-eksport', () => {
     store.methods.getUserSettings.mockResolvedValue({
       ...DEFAULT_USER_SETTINGS,
       citationStyle: 'author-year',
-      includeReferencesInProgress: true,
     })
     const photograph = vi.mocked(toCanvas).getMockImplementation()!
     const text: string[] = []
@@ -116,7 +115,7 @@ describe('PDF-eksport', () => {
     expect(text).toHaveLength(3)
     expect(text[1]).toContain('Hansen, 2026')
     expect(text[2]).toContain('Kilde')
-    expect(progress).toEqual(['', '50%', '100%'])
+    expect(progress).toEqual(['50%', '100%', ''])
   })
 
   it('bevarer nøyaktige beregnede skriftstørrelser også med desimaler', async () => {

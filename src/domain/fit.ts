@@ -32,7 +32,7 @@ import {
 } from './constants'
 import { advanceRatioFor, DEFAULT_ADVANCE_RATIO, THEME_FONT_ROLES, themeFont } from './fonts'
 import type { LogoReservation } from './geometry'
-import { themeMetrics, type ThemeMetrics } from './metrics'
+import { showsProgressIndicator, themeMetrics, type ThemeMetrics } from './metrics'
 import { citationLabel, type CitationLabelContext, type ReferenceNumbering } from './references'
 import { inlineImageOf } from './richdoc'
 import type {
@@ -156,7 +156,8 @@ function doesNotFitAtAll(parts: readonly string[]): FitResult {
 /**
  * Theme fields that can change how much space content needs.
  *
- * The fonts, the air, the type size and how a card draws its title all can —
+ * The fonts, the air, the type size, how a card draws its title and whether
+ * the progress indicator takes its strip all can —
  * each of them changes either how wide a glyph is, how much room is left for
  * glyphs, or both. Colours and shadows cannot, so a background change must not trigger a full re-measure of the deck.
  */
@@ -166,7 +167,9 @@ export function sameFitRelevantTheme(a: PresentationTheme, b: PresentationTheme)
     a.spacing === b.spacing &&
     a.fontScale === b.fontScale &&
     a.titledCardStyle === b.titledCardStyle &&
-    a.slideTitleStyle === b.slideTitleStyle
+    a.slideTitleStyle === b.slideTitleStyle &&
+    // Fremdriftsindikatoren tar en stripe av hovedsonen (§ 15.6 F).
+    showsProgressIndicator(a) === showsProgressIndicator(b)
   )
 }
 

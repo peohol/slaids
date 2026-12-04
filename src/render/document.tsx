@@ -47,8 +47,6 @@ import { PREVIEW_STYLESHEETS } from './styles'
 
 export interface PreviewDocumentRequest {
   presentation: Presentation
-  /** Eierens visningsvalg når dokumentet rendres utenfor editoren. */
-  includeReferencesInProgress?: boolean
   citationStyle?: CitationStyle
   page: DeckPage
   /** Already resolved; see `assets.ts` for why it has to be synchronous. */
@@ -230,10 +228,7 @@ function renderValue(
     // `operations/preview.ts` — so a preview draws the indicator and the
     // section colours the audience sees on that page.
     sectionColors: deckSectionColors(pages),
-    progress: deckProgress(
-      pages,
-      request.includeReferencesInProgress ?? presentation.includeReferencesInProgress,
-    ),
+    progress: deckProgress(pages),
     logo: deckLogoLayout(presentation),
     isStatic: true,
   }
