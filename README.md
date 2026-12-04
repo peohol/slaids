@@ -266,6 +266,26 @@ lokale fontene Slaids alltid har hatt (§ 15.6 B):
   som ikke kan lastes, avvises med en melding. For en familie lastes de nærmeste
   vektene den faktisk har til 400, 600 og 700; mangler fet, lager nettleseren
   den.
+- **Én felles skrift, og egne skrifter der man vil.** Temaet har en felles
+  skrift og kan gi titler, korttitler og brødtekst hver sin (`theme.fonts`). En
+  rolle uten egen skrift står som «Følger felles» og følger med når den felles
+  endres; «Følg felles» tar en egen skrift bort igjen.
+
+Begrensninger:
+
+- Lokale fonter (Arial, Georgia, Consolas …) tegnes med maskinens egen kopi og
+  kan se annerledes ut på en annen maskin, i en delt lenke og i PDF. Agenter kan
+  ikke velge dem.
+- Familier uten æ, ø eller å, eller som ikke kunne måles, kan velges av en
+  person (raden sier fra), men ikke av en agent: fit-estimatoren har ingen bredde
+  for dem.
+- Eksemplene og nye skrifter hentes fra Google. Uten nett vises «Prøv igjen» i
+  stedet for eksempelet, og et nytt valg avvises til skriften kan lastes.
+- Fet og halvfet lages av nettleseren når familien ikke har dem, og blir da
+  grovere enn en ekte fet.
+- Katalogen er et øyeblikksbilde (datoen står i `list_fonts`). Nye
+  Google-familier kommer med når `npm run fonts:update` kjøres og leveres.
+- Ingen skrift per slide eller per tekstfelt; skriftene er temaets.
 
 ## Lagring
 
