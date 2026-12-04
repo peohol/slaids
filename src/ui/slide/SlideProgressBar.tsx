@@ -1,7 +1,7 @@
 /**
  * The progress indicator.
  *
- * A low stripe along the bottom edge of every ordinary page, cover included,
+ * A low stripe along the bottom edge of every ordinary page after the cover,
  * when the theme has it on (§ 15.6 F): a track in
  * the deck's own pill colour at reduced opacity, and a fill in the same colour
  * at full opacity that grows to the right as the deck advances. Nothing else —
@@ -9,8 +9,8 @@
  *
  * How far through the deck a page sits is deck-wide knowledge, so the fraction
  * is looked up here from the render context rather than passed in: a host says
- * *which page* it is drawing, and a page the deck does not list — a derived
- * page, any page when the theme has the indicator off, and a slide being
+ * *which page* it is drawing, and a page the deck does not list — the cover, a
+ * derived page, any page when the theme has the indicator off, and a slide being
  * measured offscreen — draws nothing.
  *
  * The track and the fill are siblings rather than parent and child, and that is

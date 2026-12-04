@@ -75,20 +75,25 @@ export function deckPages(deck: DeckSource, options: DeckPageOptions = {}): Deck
 /**
  * Fremdrift fra 0 til 1 per side-ID (§ 15.6 F).
  *
- * Bare de ordinære sidene telles – forsiden og senere inndelinger med –
- * slik at første side er 1/N og siste N/N, altså full. Avledede sider
- * (referanseslides og QR-siden) er aldri med i teller eller nevner og får
- * ingen verdi, så de tegner ingen indikator.
+ * Forsiden – dekkets første side – er tittelsiden og ikke en del av
+ * fremdriften: den har ingen verdi og tegner aldri indikatoren. Fremdriften
+ * begynner på sliden etter den. Av de andre telles bare de ordinære sidene –
+ * senere inndelinger med – slik at første side etter forsiden er 1/N og siste
+ * N/N, altså full. Avledede sider (referanseslides og QR-siden) er aldri med i
+ * teller eller nevner og får heller ingen verdi.
+ *
+ * Forsiden beholder likevel samme plassering som inndelingene etter den
+ * (`sectionGeometryForTheme`), så den ser ut som før; bare stripen mangler.
  *
  * Hvilke sider som er avledet, avgjøres av sidemodellen (`isDerivedPage`),
- * aldri av tittel eller plass i rekka. Om indikatoren vises i det hele tatt,
+ * aldri av tittel; forsiden er alltid den første (`DeckSlides`). Om indikatoren vises i det hele tatt,
  * er temaets sak og avgjøres der siden tegnes (`SlideProgressBar`), av det
  * samme temaet som gir geometrien – så tellingen avhenger bare av siderekka.
  */
 export type DeckProgress = ReadonlyMap<string, number>
 
 export function deckProgress(pages: readonly DeckPage[]): DeckProgress {
-  const counted = pages.filter((page) => !isDerivedPage(page))
+  const counted = pages.slice(1).filter((page) => !isDerivedPage(page))
   return new Map(counted.map((page, index) => [page.id, (index + 1) / counted.length]))
 }
 

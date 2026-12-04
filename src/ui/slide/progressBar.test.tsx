@@ -99,15 +99,16 @@ function fillPercent(markup: string): number | null {
 }
 
 describe('fremdriftsindikatoren', () => {
-  it('tegnes på forsiden, som er side 1', () => {
+  it('tegnes aldri på forsiden', () => {
     const [front] = pageMarkup(deck())
     expect(front).toContain('data-testid="section-page"')
-    expect(fillPercent(front)).toBe(25)
+    expect(front).not.toContain('data-testid="slide-progress"')
   })
 
-  it('tegnes på hver ordinær side og lar den siste være full', () => {
-    const pages = pageMarkup(deck())
-    expect(pages.map(fillPercent)).toEqual([25, 50, 75, 100])
+  it('begynner på første slide etter forsiden og lar den siste være full', () => {
+    const [, ...after] = pageMarkup(deck())
+    const percents = after.map(fillPercent)
+    ;[100 / 3, 200 / 3, 100].forEach((expected, index) => expect(percents[index]).toBeCloseTo(expected, 5))
   })
 
   it('tegnes aldri på QR-siden, og den teller ikke med', () => {
@@ -195,25 +196,31 @@ describe('fremdriftsindikatoren over et sidebytte', () => {
     // The animation is a CSS transition, and a transition needs a previous
     // computed width to run from. A brand new element has none — so an
     // indicator that lived inside the page view would jump on exactly the page
-    // turn where the deck changes kind: the front section to the first slide.
-    const presentation = deck()
-    const pages = deckPages(presentation)
-    const [front, first] = pages
-    expect(front.kind === 'authored-slide' && front.slide.kind).toBe('section')
+    // turn where the deck changes kind: a slide to the section after it.
+    const base = deck(1)
+    const presentation: Presentation = {
+      ...base,
+      slides: [...base.slides, { ...sectionAt(base, 0), id: 'del-2' }],
+    }
+    const [front, first, section] = deckPages(presentation)
     expect(first.kind === 'authored-slide' && first.slide.kind).toBe('content')
+    expect(section.kind === 'authored-slide' && section.slide.kind).toBe('section')
 
+    // Forsiden har ingen indikator; den kommer på første slide etter den.
     const host = mount(<Deck presentation={presentation} page={front} shareUrl={null} />)
-    const before = fillElement(host)
-    expect(before?.style.width).toBe('25%')
-
+    expect(fillElement(host)).toBeNull()
     act(() => root!.render(<Deck presentation={presentation} page={first} shareUrl={null} />))
+    const before = fillElement(host)
+    expect(before?.style.width).toBe('50%')
+
+    act(() => root!.render(<Deck presentation={presentation} page={section} shareUrl={null} />))
 
     // The page itself was replaced — a section is another component.
-    expect(host.querySelector('[data-testid="section-page"]')).toBeNull()
+    expect(host.querySelector('[data-testid="section-page"]')).not.toBeNull()
     // The indicator was not: same node, new width, so the browser has something
     // to animate from.
     expect(fillElement(host)).toBe(before)
-    expect(fillElement(host)?.style.width).toBe('50%')
+    expect(fillElement(host)?.style.width).toBe('100%')
   })
 
   it('tar indikatoren bort når siste slide går over i QR-siden', () => {

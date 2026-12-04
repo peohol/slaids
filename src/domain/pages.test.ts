@@ -148,7 +148,7 @@ describe('derivedPageNote', () => {
 })
 
 describe('deckProgress', () => {
-  it('teller forsiden med: første side er 1/N og siste N/N', () => {
+  it('teller ikke forsiden: første slide etter den er 1/N og siste N/N', () => {
     const presentation = createPresentation({ title: 'Fire sider' })
     const withSlides: Presentation = {
       ...presentation,
@@ -161,9 +161,9 @@ describe('deckProgress', () => {
     }
     const progress = deckProgress(deckPages(withSlides))
 
-    expect(progress.get(withSlides.slides[0].id)).toBe(1 / 4)
-    expect(progress.get(withSlides.slides[1].id)).toBe(2 / 4)
-    expect(progress.get('s2')).toBe(3 / 4)
+    expect(progress.has(withSlides.slides[0].id)).toBe(false)
+    expect(progress.get(withSlides.slides[1].id)).toBe(1 / 3)
+    expect(progress.get('s2')).toBe(2 / 3)
     expect(progress.get('s3')).toBe(1)
   })
 
@@ -173,18 +173,29 @@ describe('deckProgress', () => {
     const reference = pages.find((page) => page.kind === 'reference-slide')!
     const progress = deckProgress(pages)
 
-    expect(progress.get(presentation.slides[0].id)).toBe(1 / 2)
+    expect(progress.has(presentation.slides[0].id)).toBe(false)
     expect(progress.get(presentation.slides[1].id)).toBe(1)
     expect(progress.has(reference.id)).toBe(false)
     expect(progress.has(QR_PAGE_ID)).toBe(false)
-    expect(progress.size).toBe(2)
+    expect(progress.size).toBe(1)
   })
 
-  it('gir en presentasjon med bare en forside full indikator', () => {
+  it('gir en presentasjon med bare en forside ingen indikator', () => {
     const presentation = createPresentation({ title: 'x' })
     const front = sectionAt(presentation, 0)
     const pages = deckPages({ ...presentation, slides: [front] })
-    expect(deckProgress(pages).get(front.id)).toBe(1)
+    expect(deckProgress(pages).size).toBe(0)
+  })
+
+  it('teller en senere inndeling som en vanlig side', () => {
+    const presentation = createPresentation({ title: 'Inndelt' })
+    const deck: Presentation = {
+      ...presentation,
+      slides: [sectionAt(presentation, 0), contentAt(presentation, 1), { ...sectionAt(presentation, 0), id: 'del2' }],
+    }
+    const progress = deckProgress(deckPages(deck))
+    expect(progress.get(deck.slides[1].id)).toBe(1 / 2)
+    expect(progress.get('del2')).toBe(1)
   })
 
 })

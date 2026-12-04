@@ -25,7 +25,7 @@ async function presentedFill(page: Page): Promise<number | null> {
 
 const SHOTS = process.env.PROGRESS_SHOTS
 
-test('fremdriftsindikatoren slås av og på i Utforming, og forsiden teller med', { tag: '@pr' }, async ({ page }) => {
+test('fremdriftsindikatoren slås av og på i Utforming, og forsiden har den aldri', { tag: '@pr' }, async ({ page }) => {
   const guard = watchForErrors(page)
   await createPresentation(page, 'Fremdrift')
   await page.getByTestId('add-slide').click()
@@ -61,11 +61,14 @@ test('fremdriftsindikatoren slås av og på i Utforming, og forsiden teller med'
   await expect.poll(async () => (await zoneRects(page))[0].h).toBeCloseTo(before.h, 0)
   await closeTheme(page)
 
-  // Forsiden er side 1 av 3.
+  // Forsiden har ingen indikator; fremdriften begynner på sliden etter den (1 av 2).
   await page.getByTestId('present').click()
   await page.keyboard.press('Home')
-  await expect.poll(() => presentedFill(page)).toBeCloseTo(1600 / 3, 0)
+  await expect(page.getByTestId('present-view').locator('[data-testid="section-page"]')).toBeVisible()
+  await expect.poll(() => presentedFill(page)).toBeNull()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-presentasjon-forside.png` })
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => presentedFill(page)).toBeCloseTo(1600 / 2, 0)
   await page.keyboard.press('End')
   await expect.poll(() => presentedFill(page)).toBeCloseTo(1600, 0)
   await page.keyboard.press('Escape')

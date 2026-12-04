@@ -324,7 +324,7 @@ test.describe('presentation mode', () => {
     await expect(page.getByTestId('filmstrip-derived')).toHaveCount(0)
   })
 
-  test('draws a progress indicator on every ordinary page, cover included', async ({ page }) => {
+  test('draws a progress indicator on every ordinary page after the cover', async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fremdrift')
     await page.getByTestId('add-slide').click()
@@ -335,13 +335,13 @@ test.describe('presentation mode', () => {
     await page.getByTestId('present').click()
     await page.keyboard.press('Home')
     await expect.poll(() => presentedPage(page)).toEqual({ index: 1, count: 4 })
-    // The cover is page 1 of 4 (§ 15.6 F).
-    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 4, 0)
+    // The cover carries no indicator; progress starts after it (§ 15.6 F, Peder 2026-12-04).
+    await expect.poll(async () => (await progressBar(page))?.present ?? false).toBe(false)
 
-    // The first slide after the cover is half of the way.
+    // The first slide after the cover is the first of three.
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => presentedPage(page)).toEqual({ index: 2, count: 4 })
-    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 2, 0)
+    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 3, 0)
     const first = await progressBar(page)
     expect(first?.present).toBe(true)
     // Flush with the bottom and with both sides; only the gap above it is air.

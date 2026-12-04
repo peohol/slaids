@@ -1387,8 +1387,13 @@ G
   `ease-in-out` i stedet for å hoppe dit.
 
 **Telling.** `deckProgress(pages)` i `domain/pages.ts` er den ene
-beregningen. Den teller bare ordinære sider i dokumentets siderekke – forsiden
-og senere inndelinger med – slik at første side er 1/N og siste N/N = 100 %.
+beregningen. Forsiden er tittelsiden og ikke en del av fremdriften: den viser
+aldri indikatoren, og fremdriften begynner på første slide etter den (Peder
+2026-12-04, endrer § 15.6 F). Etter forsiden teller den bare ordinære sider i
+dokumentets siderekke – senere inndelinger med – slik at første slide etter
+forsiden er 1/N og siste N/N = 100 %. Forsiden beholder samme plassering av
+pillene og logoen som inndelingene etter den, så utseendet er uendret; bare
+stripen mangler.
 Om en side er avledet, avgjøres av sidemodellen (`isDerivedPage`), aldri av
 tittel eller plass. Avledede sider er aldri med i teller eller nevner og får
 ingen verdi, så de tegner ingen indikator. Resultatet ligger i
@@ -4541,7 +4546,8 @@ gjeldende) som får egen stripe. Agent: `slideTitleStyle` i `set_theme`,
   automatisk genererte referanser og QR-kode, inngår aldri i
   teller eller nevner og viser aldri indikatoren.
 - Beregn sentralt fra ordinære slides i dokumentets siderekke,
-  inkludert forside og ordinære seksjoner: første 1/N, siste
+  inkludert ordinære seksjoner, men ikke forsiden, som aldri viser
+  indikatoren (Peder 2026-12-04): første slide etter forsiden 1/N, siste
   N/N = 100 %. Bruk typet sidemodell, ikke tittel eller posisjon
   for å avgjøre avledet. Ordinære spesialsider med eksplisitt
   fullskjermsinvariant (f.eks. kjørende miniapp/video) teller
