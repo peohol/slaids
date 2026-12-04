@@ -70,9 +70,10 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await expectOpacity(card(page), 1)
 
     const modal = await openTheme(page)
+    // Glidebryteren går i trinnene (§ 15.6 D); tallet den står på, vises i tallfeltet.
     const slider = modal.getByTestId('theme-card-effect-opacity-slider')
     const number = modal.getByTestId('theme-card-effect-opacity-number')
-    await expect(slider).toHaveValue('100')
+    await expect(number).toHaveValue('100')
 
     // Under draget vises utkastet både i forhåndsvisningen og på sliden bak.
     await pressAndMove(page, slider, 0.98, 0.5)
@@ -80,10 +81,10 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await expect.poll(() => drawnOpacity(card(page))).toBeLessThan(0.7)
     await expect.poll(() => drawnOpacity(preview)).toBeLessThan(0.7)
     await page.mouse.up()
-    const dragged = Number(await slider.inputValue())
+    const dragged = Number(await number.inputValue())
     expect(dragged).toBeGreaterThan(30)
     expect(dragged).toBeLessThan(70)
-    await expect(number).toHaveValue(String(dragged))
+    expect(dragged % 10).toBe(0)
 
     // Escape midt i et drag legger det tilbake og lukker ikke dialogen.
     await pressAndMove(page, slider, dragged / 100, 0.1)
@@ -94,18 +95,18 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
     await expect(modal).toBeVisible()
-    await expect(slider).toHaveValue(String(dragged))
+    await expect(number).toHaveValue(String(dragged))
     await expectOpacity(card(page), dragged / 100)
 
     // Tallfeltet lagrer uten noe drag.
     await number.fill('30')
     await number.press('Enter')
-    await expect(slider).toHaveValue('30')
+    await expect(number).toHaveValue('30')
     await expectOpacity(card(page), 0.3)
 
     // Uskarpheten har sin egen rad, i piksler.
     await expect(modal.getByTestId('theme-card-effect-blur-number')).toHaveValue('0')
-    await expect(modal.getByTestId('theme-cardTitle-effect-opacity-slider')).toHaveValue('100')
+    await expect(modal.getByTestId('theme-cardTitle-effect-opacity-number')).toHaveValue('100')
 
     // To angresteg – tallfeltet og draget – og kortet er heldekkende igjen.
     await closeTheme(page)
@@ -132,30 +133,31 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await expectOpacity(card(page), 0.4)
     await expect(standard).toHaveAttribute('aria-pressed', 'false')
 
-    // Piltastene: ett angresteg per trykk.
+    // Piltastene: ett trinn og ett angresteg per trykk.
     const slider = group.getByTestId('inspector-card-effect-opacity-slider')
+    const number = group.getByTestId('inspector-card-effect-opacity-number')
     await slider.focus()
     await page.keyboard.press('ArrowLeft')
-    await expect(slider).toHaveValue('39')
-    await expectOpacity(card(page), 0.39)
+    await expect(number).toHaveValue('30')
+    await expectOpacity(card(page), 0.3)
 
     // Temaet endrer ikke et kort med eget valg.
     const modal = await openTheme(page)
     await modal.getByTestId('theme-card-effect-opacity-number').fill('70')
     await modal.getByTestId('theme-card-effect-opacity-number').press('Enter')
     await closeTheme(page)
-    await expectOpacity(card(page), 0.39)
+    await expectOpacity(card(page), 0.3)
 
     // «Standard» gir arven tilbake – nå temaets 70 %.
     await standard.click()
     await expect(standard).toHaveAttribute('aria-pressed', 'true')
     await expectOpacity(card(page), 0.7)
-    await expect(slider).toHaveValue('70')
+    await expect(number).toHaveValue('70')
 
     await undo(page)
-    await expectOpacity(card(page), 0.39)
+    await expectOpacity(card(page), 0.3)
     await undo(page)
-    await expectOpacity(card(page), 0.39)
+    await expectOpacity(card(page), 0.3)
     await undo(page)
     await expectOpacity(card(page), 0.4)
     expect(watcher.errors).toEqual([])
@@ -176,7 +178,7 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
     await picker.getByTestId('fill-mode-gradient').click()
     await picker.locator('[data-gradient-id="builtin:mesh-aurora"]').click()
     await page.keyboard.press('Escape')
-    for (const [property, value] of [['opacity', '30'], ['blur', '12'], ['brightness', '60']]) {
+    for (const [property, value] of [['opacity', '30'], ['blur', '16'], ['brightness', '120']]) {
       await modal.getByTestId(`theme-card-effect-${property}-number`).fill(value)
       await modal.getByTestId(`theme-card-effect-${property}-number`).press('Enter')
     }
@@ -187,7 +189,7 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
     await waitForSaved(page)
 
     // Kortet slik det vises, med lysstyrken men uten uskarpheten: «Bilde-PDF» tegner begge som
-    // vanlige filtre (§ 14.4), og en uskarphet på 12 px endrer lite i en jevn mesh-gradient.
+    // vanlige filtre (§ 14.4), og en uskarphet på 16 px endrer lite i en jevn mesh-gradient.
     // Skjermbildet tas uten uskarphet: Chromium i testmiljøet (uten grafikkort) tegner
     // bakgrunnsuskarphet over en mesh-gradient fra feil sted i bakgrunnen.
     const slide = stage(page).locator('.slide').first()
@@ -235,12 +237,12 @@ test.describe('kortenes gjennomsiktighet på en telefon', () => {
     await openPanel(page, 'zone')
     const number = page.getByTestId('inspector-card-effect-opacity-number')
     await number.scrollIntoViewIfNeeded()
-    await number.fill('25')
+    await number.fill('30')
     await number.press('Enter')
-    await expectOpacity(card(page), 0.25)
+    await expectOpacity(card(page), 0.3)
     await page.getByTestId('inspector-card-effect-blur-number').fill('8')
     await page.getByTestId('inspector-card-effect-blur-number').press('Enter')
-    await expect(page.getByTestId('inspector-card-effect-blur-slider')).toHaveValue('8')
+    await expect(page.getByTestId('inspector-card-effect-blur-number')).toHaveValue('8')
     await page.getByTestId('inspector-card-effect-opacity-standard').tap()
     await expectOpacity(card(page), 1)
     expect(watcher.errors).toEqual([])

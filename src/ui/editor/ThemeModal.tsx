@@ -19,7 +19,7 @@ import {
   type SlideTitleStyle,
   type TitledCardStyle,
 } from '../../domain/constants'
-import { FONT_OPTIONS, findFontByStack, themeFont } from '../../domain/fonts'
+import { FONT_OPTIONS, findFontByStack, themeFont, withChosenFont } from '../../domain/fonts'
 import { FONT_SCALE_PRESETS, SPACING_PRESETS, type ThemeScalePreset } from '../../domain/metrics'
 import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 import type { PresentationTheme } from '../../domain/types'
@@ -42,6 +42,7 @@ import {
   linkedSurfaceProperties,
   THEME_SURFACE_GROUPS,
   themeGroupEffect,
+  withSharedSurfaceValue,
   withThemeSurfaceValue,
 } from '../../domain/surfaceEffect'
 
@@ -209,14 +210,14 @@ export function ThemeModal({
         )
         return
       }
-      // Titlene er den felles skriften; brødteksten holdes fast på sin egen, så
-      // et nytt valg for titlene ikke også endrer brødteksten.
-      const fonts = theme.fonts
-      const patch =
-        field === 'titles'
-          ? { fonts: { ...fonts, base: stack, body: themeFont(theme, 'body') } }
-          : { fonts: { ...fonts, body: stack } }
-      applyTheme(`theme-${field === 'titles' ? 'heading' : 'body'}-font`, patch)
+      // Regnet ut mot temaet slik det er når skriften er lastet, ikke slik det
+      // var da valget ble gjort: et nyere valg i mellomtiden skal ikke
+      // overskrives. «Font for titler» tar korttitlene med når de følger den
+      // felles skriften, som overskriftsskriften alltid har gjort.
+      const follows = field === 'titles' ? (['cardTitles'] as const) : []
+      run(`theme-${field === 'titles' ? 'heading' : 'body'}-font`, (current) =>
+        setTheme(current, { fonts: withChosenFont(current.theme.fonts, field, stack, follows) }, HUMAN_EDIT),
+      )
     } finally {
       setLoading(null)
     }
@@ -529,6 +530,22 @@ export function ThemeModal({
       <div className="field" data-testid="theme-card-effects">
         <label id="theme-card-effects-label">Bakgrunnseffekter</label>
         <div className="theme-modal__effects" role="group" aria-labelledby="theme-card-effects-label">
+          <SurfaceEffectControls
+            legend="Felles"
+            value={shownTheme.cardEffects.shared}
+            command={(current, property, value) =>
+              value === null || value === current.theme.cardEffects.shared[property]
+                ? ok(current)
+                : setTheme(
+                    current,
+                    { cardEffects: withSharedSurfaceValue(current.theme.cardEffects, property, value) },
+                    HUMAN_EDIT,
+                  )
+            }
+            target="theme/shared"
+            historyLabel="theme-shared-effect"
+            testId="theme-shared-effect"
+          />
           {THEME_SURFACE_GROUPS.map((group) => (
             <SurfaceEffectControls
               key={group}
@@ -549,9 +566,9 @@ export function ThemeModal({
           ))}
         </div>
         <p className="hint">
-          Gjelder alle kort og korttitler som ikke har valgt noe selv, alle tittelpiller og aksentformateringen i
-          teksten, som følger tittelpillene til du endrer den. Bakgrunnen synes gjennom flaten; teksten er alltid
-          skarp.
+          «Felles» gjelder alle gruppene for det de følger («Standard» trykket inn). En gruppe du endrer, står fast
+          til du trykker «Standard» igjen. Kortene gjelder alle kort og korttitler som ikke har valgt noe selv.
+          Bakgrunnen synes gjennom flaten; teksten er alltid skarp.
         </p>
       </div>
 

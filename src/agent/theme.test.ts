@@ -161,6 +161,9 @@ describe('å lese temaet', () => {
           followsBase: false,
         },
       },
+      // De utgåtte navnene fra før rollene, for eldre klienter.
+      headingFont: { fontId: 'quicksand', label: 'Quicksand', stack: expect.any(String), guaranteed: true },
+      bodyFont: { fontId: 'atkinson', label: 'Atkinson Hyperlegible Next', stack: expect.any(String), guaranteed: true },
       spacing: DEFAULT_SPACING,
       fontScale: DEFAULT_FONT_SCALE,
       boxShadows: true,
@@ -180,7 +183,6 @@ describe('å lese temaet', () => {
           accent: { opacity: 1, blur: 0, brightness: 1 },
         },
       },
-      progressIndicator: true,
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
@@ -314,6 +316,63 @@ describe('set_theme', () => {
         })
       ).revision,
     )
+  })
+
+  it('endrer skyggen delvis og beholder resten, også mens skyggene er av', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const first = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadow: { blur: 8, color: '#336699' },
+    })
+    expect(first.theme.boxShadow).toEqual({ offsetX: 0, offsetY: 5, blur: 8, spread: 0, color: '#336699', opacity: 0.28 })
+    const off = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadows: false,
+      boxShadow: { offsetX: -4 },
+    })
+    expect(off.theme.boxShadows).toBe(false)
+    expect(off.theme.boxShadow).toEqual({ offsetX: -4, offsetY: 5, blur: 8, spread: 0, color: '#336699', opacity: 0.28 })
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(off.theme.boxShadow)
+
+    for (const boxShadow of [{ blur: 999 }, { color: 'blå' }, { glow: 1 }]) {
+      const refused = await fails(context, 'set_theme', { presentationId: deck.presentationId, boxShadow })
+      expect(['INVALID_INPUT', 'INVALID_ARGUMENT'], JSON.stringify(boxShadow)).toContain(refused.code)
+    }
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(off.theme.boxShadow)
+  })
+
+  it('tar fortsatt imot de utgåtte headingFont og bodyFont, med den gamle betydningen', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    // Korttitlene hadde egen skrift; overskriftsskriften gjaldt både titler og korttitler.
+    await ok(context, 'set_theme', { presentationId: deck.presentationId, fonts: { cardTitles: 'merriweather' } })
+    const legacy = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      headingFont: 'space-grotesk',
+    })
+    expect(legacy.theme.fonts.titles.fontId).toBe('space-grotesk')
+    expect(legacy.theme.fonts.cardTitles.fontId).toBe('space-grotesk')
+    // Brødteksten står der den sto.
+    expect(legacy.theme.fonts.body.fontId).toBe('atkinson')
+    expect(legacy.theme.headingFont.fontId).toBe('space-grotesk')
+
+    const body = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      bodyFont: 'source-sans',
+    })
+    expect(body.theme.bodyFont.fontId).toBe('source-sans')
+    expect(body.theme.fonts.titles.fontId).toBe('space-grotesk')
+
+    // Gamle og nye navn i samme kall gir to svar på det samme, og avvises uten å skrive.
+    const before = await stored(context, deck.presentationId)
+    const both = await fails(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      headingFont: 'quicksand',
+      fonts: { base: 'inter' },
+    })
+    expect(both.code).toBe('INVALID_ARGUMENT')
+    expect(await stored(context, deck.presentationId)).toEqual(before)
   })
 
   it('lar utelatte felter stå', async () => {
