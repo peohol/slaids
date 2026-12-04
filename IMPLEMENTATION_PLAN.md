@@ -4363,7 +4363,10 @@ løsning under implementeringen, slik at spesifikasjonen igjen er entydig.
   dette av, så den bare åpnes og lukkes for hånd. Eksempelet er skjult
   som standard og vises, omtrent fire ganger større enn før, til høyre
   over Eksempel-knappen. «Gjenopprett» setter temaet tilbake til
-  tilstanden da presentasjonen ble åpnet.
+  tilstanden da presentasjonen ble åpnet. I det kompakte skallet er et
+  åpent panel den store flaten: temaflaten står da bare som fanerekken
+  under det (en fane folder den ut og lukker panelet), og er det bredt
+  nok, står navn, faner og knapper på én rad.
 
 *Løsning:* `src/ui/editor/theme/`. `ThemeWorkspace` tegnes av begge skallene
 der statuslinjen stod (som er fjernet; sidenummeret står i filmstripen).

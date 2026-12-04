@@ -3660,6 +3660,11 @@
   touch-action: none;
 }
 
+/* Plassen temaflaten står på: bare en holder, ikke en boks i kolonnen. */
+.compact-theme-slot:not([hidden]) {
+  display: contents;
+}
+
 .compact-panel {
   display: flex;
   flex-direction: column;
@@ -4355,6 +4360,10 @@
   cursor: pointer;
 }
 
+:root[data-coarse='true'] .theme-group__toggle {
+  min-height: var(--touch-target);
+}
+
 .theme-group__toggle:focus-visible {
   outline: 2px solid var(--chrome-accent);
   outline-offset: 2px;
@@ -4622,6 +4631,28 @@ span.theme-shadow__color {
 
 .theme-workspace[data-shell='compact'] .theme-workspace__tool-label {
   display: none;
+}
+
+/* Bred nok (telefon på tvers, nettbrett): navn, faner og knapper på én rad. */
+@container theme-head (min-width: 720px) {
+  .theme-workspace[data-shell='compact'] .theme-tabs {
+    order: 0;
+    flex-basis: auto;
+    border-top: none;
+  }
+}
+
+/*
+ * Med et panel oppe er panelet den store flaten, og temaflaten er bare veien
+ * tilbake til temavalgene: fanerekken alene, uten navn og knapper. En fane
+ * folder den ut og lukker panelet, og da er alt der igjen.
+ */
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] :is(.theme-workspace__title, .theme-workspace__tools) {
+  display: none;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .theme-tabs {
+  border-top: none;
 }
 
 .theme-workspace[data-shell='compact'] .theme-workspace__groups {
