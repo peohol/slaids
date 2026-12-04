@@ -49,6 +49,7 @@ describe('setShareQrPage', () => {
     const hidden = setShareQrPage(createPresentation({ title: 'Dekk' }), false)
     if (!hidden.ok) throw new Error('kunne ikke skjule')
     const read = validatePresentation(JSON.parse(JSON.stringify(hidden.value)))
-    expect(read.ok && read.value.shareQrPage).toBe(false)
+    expect(read.ok).toBe(true)
+    expect(read.value?.shareQrPage).toBe(false)
   })
 })
