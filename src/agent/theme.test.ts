@@ -36,7 +36,7 @@ import { DEFAULT_LOGO_SECTION_HEIGHT, DEFAULT_LOGO_SLIDE_HEIGHT } from '../domai
 import { contentAt } from '../domain/testDecks'
 import type { PresentationView, ContentSlideInspection } from './operations/deck'
 import type { ThemeView } from './operations/theme'
-import { describeOperations, runOperation } from './registry'
+import { describeOperations, findOperation, runOperation } from './registry'
 import type { AgentContext, AgentError, AgentResult } from './types'
 
 let counter = 0
@@ -367,28 +367,39 @@ describe('kontrakten set_theme publiserer', () => {
     return entry.inputSchema.properties as Record<string, unknown>
   }
 
-  it('gjør de gyldige fontvalgene oppdagbare, fra fontkatalogen selv', () => {
-    // Generated from `domain/fonts.ts`, so a web font added to the editor's
-    // chooser is a font an agent can pick in the same commit — and a
-    // hand-written list here would be the copy that falls behind.
+  it('gjør fontvalgene oppdagbare uten tusenvis av enumverdier i skjemaet', () => {
+    // Hele Google Fonts-katalogen er i domenet (§ 15.6 B). Skjemaet er en
+    // streng som peker til list_fonts og nevner Slaids' anbefalte, ikke en enum.
     const properties = described()
-    expect(properties.headingFont).toMatchObject({ type: 'string', enum: GUARANTEED_FONT_IDS })
-    expect(properties.bodyFont).toMatchObject({ type: 'string', enum: GUARANTEED_FONT_IDS })
-    expect(GUARANTEED_FONT_IDS).toContain('quicksand')
+    for (const field of ['headingFont', 'bodyFont']) {
+      const schema = properties[field] as { type: string; enum?: unknown; description: string }
+      expect(schema.type).toBe('string')
+      expect(schema.enum).toBeUndefined()
+      expect(schema.description).toContain('list_fonts')
+      expect(schema.description).toContain('quicksand')
+    }
+    expect(JSON.stringify(properties).length).toBeLessThan(40_000)
   })
 
-  it('tilbyr bare fonter Slaids kan hente selv, ikke editorens lokale', () => {
-    // The contract that keeps a fit answer and a rendered preview describing the
-    // same font: an agent cannot name a font the renderer would substitute.
-    const enumerated = described().headingFont as { enum: string[] }
+  it('tar nøyaktig de garanterte fontene, og avviser lokale med forslag', async () => {
+    // Kontrakten som holder et fit-svar og et rendret preview om samme font:
+    // en agent kan ikke navngi en font rendreren ville byttet ut, eller en font
+    // estimatoren ikke har en målt bredde for.
+    const input = findOperation('set_theme')!.input
     for (const font of FONT_OPTIONS) {
-      expect(enumerated.enum.includes(font.id), font.id).toBe(isGuaranteedFont(font))
+      const parsed = input.safeParse({ presentationId: 'p', headingFont: font.id })
+      expect(parsed.success, font.id).toBe(isGuaranteedFont(font))
     }
-    // Named out loud, because these are the ones that used to be selectable:
-    // a container that draws a preview has no Calibri and no Segoe UI.
-    expect(enumerated.enum).not.toContain('calibri')
-    expect(enumerated.enum).not.toContain('segoe')
-    expect(enumerated.enum).not.toContain('times')
+    expect(GUARANTEED_FONT_IDS).toContain('quicksand')
+    expect(GUARANTEED_FONT_IDS).toContain('playfair-display')
+    // Navngitt høyt, fordi disse en gang kunne velges: en container som tegner
+    // et preview, har ingen Calibri og ingen Segoe UI.
+    for (const local of ['calibri', 'segoe', 'times']) {
+      expect(GUARANTEED_FONT_IDS).not.toContain(local)
+    }
+    const refused = input.safeParse({ presentationId: 'p', bodyFont: 'playfair' + '-dispaly' })
+    expect(refused.success).toBe(false)
+    expect(JSON.stringify(refused.error?.issues)).toContain('playfair-display')
   })
 
   it('publiserer domenets egne grenser for de to skalaene', () => {

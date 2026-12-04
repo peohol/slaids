@@ -1,16 +1,44 @@
 /**
  * The controlled font catalogue shared by the editor, Agent API and renderer.
- * Web fonts are guaranteed because Slaids loads their bytes itself; local fonts
- * are offered only in the editor and may depend on the machine drawing them.
+ *
+ * Two halves. The *curated* fonts are the short list Slaids has always offered,
+ * with their ids, stacks and hand-set glyph advances unchanged, so every deck
+ * and every agent call written against them means exactly what it did. The
+ * *Google Fonts* half is the rest of Google's catalogue (§ 15.6 B), generated
+ * into `fontCatalogue.json`; a new family gets the id `fontSlug(family)` and the
+ * stack `'Family', 'Noto Sans Symbols', <generic fallback>`.
+ *
+ * Web fonts can be drawn anywhere because Slaids loads their bytes itself;
+ * local fonts are offered only in the editor and may depend on the machine
+ * drawing them. A web font is *guaranteed* to an agent only when the catalogue
+ * also has a measured glyph advance for it — see `isGuaranteedFont`.
  */
+
+import { FONT_WEIGHTS, GOOGLE_FAMILIES, fontSlug, loadedWeights } from './fontCatalogue'
+
+export { FONT_WEIGHTS } from './fontCatalogue'
 
 export interface FontOption {
   id: string
   label: string
   stack: string
   webFont?: string
-  /** Average glyph advance used only by the headless fit estimator. */
-  advance: number
+  /**
+   * Average glyph advance used only by the headless fit estimator, or absent
+   * when Slaids has no reliable estimate (a family that lacks æ, ø, å or other
+   * common letters). See `scripts/update-font-catalogue.mjs`.
+   */
+  advance?: number
+  /** `sans-serif`, `serif`, `display`, `handwriting`, `monospace` … (Google's own). */
+  category: string
+  /** Character sets the font covers: `latin`, `latin-ext`, `cyrillic` … */
+  subsets: readonly string[]
+  /** Upright weights the family really has. */
+  weights: readonly number[]
+  /** Rank on Google's popularity list, 1 most used; absent for local fonts. */
+  popularity?: number
+  /** One of the short list Slaids recommends, shown first in the chooser. */
+  curated: boolean
 }
 
 export const DEFAULT_ADVANCE_RATIO = 0.5
@@ -25,6 +53,18 @@ export const DEFAULT_ADVANCE_RATIO = 0.5
 export const SYMBOL_FALLBACK_WEB_FONT = 'Noto Sans Symbols'
 export const SYMBOL_FALLBACK_WEIGHTS: readonly number[] = [400]
 
+/** Western local fonts: what the chooser files them under. */
+const LOCAL_SUBSETS: readonly string[] = ['latin', 'latin-ext']
+
+interface CuratedEntry {
+  id: string
+  label: string
+  stack: string
+  webFont?: string
+  advance: number
+  category: string
+}
+
 const CATALOGUE = [
   {
     id: 'quicksand',
@@ -32,6 +72,7 @@ const CATALOGUE = [
     stack: "'Quicksand', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif",
     webFont: 'Quicksand',
     advance: 0.52,
+    category: 'sans-serif',
   },
   {
     id: 'atkinson',
@@ -39,6 +80,7 @@ const CATALOGUE = [
     stack: "'Atkinson Hyperlegible Next', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif",
     webFont: 'Atkinson Hyperlegible Next',
     advance: 0.52,
+    category: 'sans-serif',
   },
   {
     id: 'open-sans',
@@ -46,20 +88,29 @@ const CATALOGUE = [
     stack: "'Open Sans', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif",
     webFont: 'Open Sans',
     advance: 0.51,
+    category: 'sans-serif',
   },
   {
     id: 'system',
     label: 'System',
     stack: "system-ui, 'Segoe UI', Roboto, Arial, sans-serif",
     advance: 0.5,
+    category: 'sans-serif',
   },
-  { id: 'segoe', label: 'Segoe UI', stack: "'Segoe UI', system-ui, sans-serif", advance: 0.5 },
+  {
+    id: 'segoe',
+    label: 'Segoe UI',
+    stack: "'Segoe UI', system-ui, sans-serif",
+    advance: 0.5,
+    category: 'sans-serif',
+  },
   {
     id: 'inter',
     label: 'Inter',
     stack: "'Inter', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif",
     webFont: 'Inter',
     advance: 0.52,
+    category: 'sans-serif',
   },
   {
     id: 'plus-jakarta-sans',
@@ -67,21 +118,41 @@ const CATALOGUE = [
     stack: "'Plus Jakarta Sans', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif",
     webFont: 'Plus Jakarta Sans',
     advance: 0.51,
+    category: 'sans-serif',
   },
-  { id: 'arial', label: 'Arial', stack: 'Arial, Helvetica, sans-serif', advance: 0.5 },
-  { id: 'calibri', label: 'Calibri', stack: 'Calibri, Candara, Segoe, sans-serif', advance: 0.46 },
-  { id: 'verdana', label: 'Verdana', stack: 'Verdana, Geneva, sans-serif', advance: 0.58 },
-  { id: 'tahoma', label: 'Tahoma', stack: 'Tahoma, Verdana, sans-serif', advance: 0.52 },
-  { id: 'georgia', label: 'Georgia', stack: "Georgia, 'Times New Roman', serif", advance: 0.51 },
-  { id: 'times', label: 'Times New Roman', stack: "'Times New Roman', Times, serif", advance: 0.45 },
-  { id: 'cambria', label: 'Cambria', stack: 'Cambria, Georgia, serif', advance: 0.49 },
-  { id: 'consolas', label: 'Consolas', stack: "Consolas, 'Courier New', monospace", advance: 0.55 },
+  { id: 'arial', label: 'Arial', stack: 'Arial, Helvetica, sans-serif', advance: 0.5, category: 'sans-serif' },
+  {
+    id: 'calibri',
+    label: 'Calibri',
+    stack: 'Calibri, Candara, Segoe, sans-serif',
+    advance: 0.46,
+    category: 'sans-serif',
+  },
+  { id: 'verdana', label: 'Verdana', stack: 'Verdana, Geneva, sans-serif', advance: 0.58, category: 'sans-serif' },
+  { id: 'tahoma', label: 'Tahoma', stack: 'Tahoma, Verdana, sans-serif', advance: 0.52, category: 'sans-serif' },
+  { id: 'georgia', label: 'Georgia', stack: "Georgia, 'Times New Roman', serif", advance: 0.51, category: 'serif' },
+  {
+    id: 'times',
+    label: 'Times New Roman',
+    stack: "'Times New Roman', Times, serif",
+    advance: 0.45,
+    category: 'serif',
+  },
+  { id: 'cambria', label: 'Cambria', stack: 'Cambria, Georgia, serif', advance: 0.49, category: 'serif' },
+  {
+    id: 'consolas',
+    label: 'Consolas',
+    stack: "Consolas, 'Courier New', monospace",
+    advance: 0.55,
+    category: 'monospace',
+  },
   {
     id: 'source-sans',
     label: 'Source Sans 3',
     stack: "'Source Sans 3', 'Noto Sans Symbols', 'Segoe UI', sans-serif",
     webFont: 'Source Sans 3',
     advance: 0.48,
+    category: 'sans-serif',
   },
   {
     id: 'merriweather',
@@ -89,6 +160,7 @@ const CATALOGUE = [
     stack: "'Merriweather', 'Noto Sans Symbols', Georgia, serif",
     webFont: 'Merriweather',
     advance: 0.56,
+    category: 'serif',
   },
   {
     id: 'space-grotesk',
@@ -96,12 +168,74 @@ const CATALOGUE = [
     stack: "'Space Grotesk', 'Noto Sans Symbols', 'Segoe UI', sans-serif",
     webFont: 'Space Grotesk',
     advance: 0.53,
+    category: 'sans-serif',
   },
-] as const satisfies readonly FontOption[]
+] as const satisfies readonly CuratedEntry[]
 
-export type FontId = (typeof CATALOGUE)[number]['id']
-export type CatalogueFont = FontOption & { id: FontId }
-export const FONT_OPTIONS: readonly CatalogueFont[] = CATALOGUE
+/** The ids of the curated half, which code and tests may name directly. */
+export type CuratedFontId = (typeof CATALOGUE)[number]['id']
+/** Any font id: a curated one, or `fontSlug` of a Google family. */
+export type FontId = string
+export type CatalogueFont = FontOption
+
+/**
+ * The generic fallback after the symbol font in a generated stack.
+ *
+ * Only ever drawn while the family is loading or when it failed, and the
+ * chooser says so rather than presenting it as the choice (§ 15.6 B).
+ */
+const CATEGORY_FALLBACK: Readonly<Record<string, string>> = {
+  'sans-serif': "'Segoe UI', system-ui, sans-serif",
+  serif: 'Georgia, serif',
+  monospace: "Consolas, 'Courier New', monospace",
+  handwriting: 'cursive',
+}
+
+/** The stack Slaids stores for a Google family that is not on the curated list. */
+export function googleFontStack(family: string, category: string): string {
+  const fallback = CATEGORY_FALLBACK[category] ?? 'system-ui, sans-serif'
+  return `'${family}', '${SYMBOL_FALLBACK_WEB_FONT}', ${fallback}`
+}
+
+function buildCatalogue(): FontOption[] {
+  const google = new Map(GOOGLE_FAMILIES.map((entry) => [entry.family, entry]))
+  const curated: FontOption[] = CATALOGUE.map((entry) => {
+    const source = 'webFont' in entry ? google.get(entry.webFont) : undefined
+    return {
+      ...entry,
+      subsets: source?.subsets ?? LOCAL_SUBSETS,
+      weights: source?.weights ?? FONT_WEIGHTS,
+      ...(source ? { popularity: source.popularity } : {}),
+      curated: true,
+    }
+  })
+  const taken = new Set(curated.map((font) => font.id))
+  const curatedFamilies = new Set(curated.flatMap((font) => (font.webFont ? [font.webFont] : [])))
+  const rest: FontOption[] = GOOGLE_FAMILIES.filter((entry) => !curatedFamilies.has(entry.family)).map(
+    (entry) => {
+      const slug = fontSlug(entry.family)
+      const id = taken.has(slug) ? `google-${slug}` : slug
+      taken.add(id)
+      return {
+        id,
+        label: entry.family,
+        stack: googleFontStack(entry.family, entry.category),
+        webFont: entry.family,
+        ...(entry.advance === undefined ? {} : { advance: entry.advance }),
+        category: entry.category,
+        subsets: entry.subsets,
+        weights: entry.weights,
+        popularity: entry.popularity,
+        curated: false,
+      }
+    },
+  )
+  return [...curated, ...rest]
+}
+
+/** Every font Slaids offers: the curated list first, then Google's, alphabetically. */
+export const FONT_OPTIONS: readonly FontOption[] = buildCatalogue()
+export const CURATED_FONT_OPTIONS: readonly FontOption[] = FONT_OPTIONS.filter((font) => font.curated)
 
 /**
  * Font stacks are persisted presentation data. These aliases keep decks written
@@ -109,7 +243,7 @@ export const FONT_OPTIONS: readonly CatalogueFont[] = CATALOGUE
  * version recognizable as the same catalogue font. Rendering canonicalizes them
  * without rewriting the stored document.
  */
-const LEGACY_WEB_STACKS: Partial<Record<FontId, readonly string[]>> = {
+const LEGACY_WEB_STACKS: Partial<Record<CuratedFontId, readonly string[]>> = {
   quicksand: [
     "'Quicksand', 'Segoe UI', system-ui, sans-serif",
     "'Quicksand', 'Noto Sans Symbols 2', 'Segoe UI', system-ui, sans-serif",
@@ -140,15 +274,40 @@ const LEGACY_WEB_STACKS: Partial<Record<FontId, readonly string[]>> = {
   ],
 }
 
-export function findFontById(id: string): CatalogueFont | undefined {
-  return FONT_OPTIONS.find((font) => font.id === id)
+const byId = new Map(FONT_OPTIONS.map((font) => [font.id, font]))
+const byWebFont = new Map(
+  FONT_OPTIONS.flatMap((font) => (font.webFont ? [[font.webFont, font] as const] : [])),
+)
+const byStack = new Map<string, FontOption>()
+for (const font of FONT_OPTIONS) {
+  byStack.set(font.stack, font)
+  for (const legacy of LEGACY_WEB_STACKS[font.id as CuratedFontId] ?? []) byStack.set(legacy, font)
 }
 
-export function isGuaranteedFont(font: FontOption): boolean {
+export function findFontById(id: string): FontOption | undefined {
+  return byId.get(id)
+}
+
+/** A web font by its Google Fonts family name, exactly as Google spells it. */
+export function findFontByFamily(family: string): FontOption | undefined {
+  return byWebFont.get(family)
+}
+
+export function isWebFont(font: FontOption): boolean {
   return font.webFont !== undefined
 }
 
-export const GUARANTEED_FONT_IDS: FontId[] = FONT_OPTIONS.filter(isGuaranteedFont).map(
+/**
+ * Whether an agent may choose this font: Slaids can hand its bytes to any
+ * renderer *and* the headless estimator has a measured advance for it. A web
+ * font without one is still drawn correctly everywhere — the editor measures
+ * the real DOM — but an agent's fit answer for it would be a guess.
+ */
+export function isGuaranteedFont(font: FontOption): boolean {
+  return font.webFont !== undefined && font.advance !== undefined
+}
+
+export const GUARANTEED_FONT_IDS: readonly FontId[] = FONT_OPTIONS.filter(isGuaranteedFont).map(
   (font) => font.id,
 )
 
@@ -158,18 +317,34 @@ export function fontStackFor(id: FontId): string {
   return font.stack
 }
 
-export const DEFAULT_HEADING_FONT = fontStackFor('quicksand')
-export const DEFAULT_BODY_FONT = fontStackFor('atkinson')
+export const DEFAULT_HEADING_FONT = fontStackFor('quicksand' satisfies CuratedFontId)
+export const DEFAULT_BODY_FONT = fontStackFor('atkinson' satisfies CuratedFontId)
 
-export function findFontByStack(stack: string): CatalogueFont | undefined {
-  return (
-    FONT_OPTIONS.find((font) => font.stack === stack) ??
-    FONT_OPTIONS.find((font) => LEGACY_WEB_STACKS[font.id]?.includes(stack))
-  )
+/** The first family a CSS stack names, unquoted: what the stack is drawn in. */
+export function leadingFontFamily(stack: string): string {
+  const first = stack.split(',')[0]?.trim() ?? ''
+  return first.replace(/^(['"])(.*)\1$/, '$2')
+}
+
+/**
+ * The catalogue font a persisted stack means.
+ *
+ * Exact stacks first — the curated ones, their legacy spellings and the
+ * generated Google ones. Then the leading family, so a Google stack written
+ * with other fallbacks (an older catalogue that filed the family under another
+ * category, or a stack from outside) is still that family.
+ */
+export function findFontByStack(stack: string): FontOption | undefined {
+  return byStack.get(stack) ?? byWebFont.get(leadingFontFamily(stack))
 }
 
 export function renderFontStack(stack: string): string {
   return findFontByStack(stack)?.stack ?? stack
+}
+
+/** What a stack is called: the catalogue's label, or the stack's own first family. */
+export function fontLabelFor(stack: string): string {
+  return findFontByStack(stack)?.label ?? (leadingFontFamily(stack) || stack)
 }
 
 export function advanceRatioFor(stack: string | undefined): number {
@@ -178,7 +353,7 @@ export function advanceRatioFor(stack: string | undefined): number {
 }
 
 /** Authored Google Fonts families named by the supplied persisted stacks. */
-export function webFontsFor(stacks: string[]): string[] {
+export function webFontsFor(stacks: readonly string[]): string[] {
   const families = new Set<string>()
   for (const stack of stacks) {
     const font = findFontByStack(stack)
@@ -187,21 +362,31 @@ export function webFontsFor(stacks: string[]): string[] {
   return [...families]
 }
 
+/** The fonts in these stacks that no renderer can be handed. */
 export function localFontsFor(stacks: readonly string[]): string[] {
   const names = new Set<string>()
   for (const stack of stacks) {
     const font = findFontByStack(stack)
-    if (font && isGuaranteedFont(font)) continue
+    if (font && isWebFont(font)) continue
     names.add(font?.label ?? stack)
   }
   return [...names]
 }
 
-export const FONT_WEIGHTS: readonly number[] = [400, 600, 700]
-
 export interface WebFontFaceRequest {
   family: string
   weights: readonly number[]
+}
+
+/**
+ * The weights loaded for a family: the nearest it really has to each of
+ * `FONT_WEIGHTS` (see `loadedWeights`). A family the catalogue does not know
+ * is asked for all three, as before.
+ */
+export function webFontWeights(family: string): readonly number[] {
+  if (family === SYMBOL_FALLBACK_WEB_FONT) return SYMBOL_FALLBACK_WEIGHTS
+  const font = findFontByFamily(family)
+  return font ? loadedWeights(font.weights) : FONT_WEIGHTS
 }
 
 /** Every face that completes one authored web font. */
@@ -210,22 +395,32 @@ export function webFontFaces(family: string): WebFontFaceRequest[] {
     return [{ family, weights: SYMBOL_FALLBACK_WEIGHTS }]
   }
   return [
-    { family, weights: FONT_WEIGHTS },
+    { family, weights: webFontWeights(family) },
     { family: SYMBOL_FALLBACK_WEB_FONT, weights: SYMBOL_FALLBACK_WEIGHTS },
   ]
 }
 
-export function webFontWeights(family: string): readonly number[] {
-  return family === SYMBOL_FALLBACK_WEB_FONT ? SYMBOL_FALLBACK_WEIGHTS : FONT_WEIGHTS
+function googleFamilyQuery(family: string, weights: readonly number[]): string {
+  const encoded = encodeURIComponent(family).replace(/%20/g, '+')
+  return weights.length === 1 && weights[0] === 400
+    ? `family=${encoded}`
+    : `family=${encoded}:wght@${weights.join(';')}`
 }
 
 /** One Google Fonts stylesheet containing the authored family and symbol fallback. */
 export function googleFontsHref(family: string): string {
-  const queries = webFontFaces(family).map(({ family: face, weights }) => {
-    const encoded = encodeURIComponent(face).replace(/%20/g, '+')
-    return weights.length === 1 && weights[0] === 400
-      ? `family=${encoded}`
-      : `family=${encoded}:wght@${weights.join(';')}`
-  })
+  const queries = webFontFaces(family).map(({ family: face, weights }) =>
+    googleFamilyQuery(face, weights),
+  )
   return `https://fonts.googleapis.com/css2?${queries.join('&')}&display=swap`
+}
+
+/**
+ * A stylesheet with only the glyphs `text` needs, in the family's regular
+ * weight: what the chooser uses to show each family's own sample, a few
+ * kilobytes instead of the whole font.
+ */
+export function googleFontSampleHref(family: string, text: string): string {
+  const [regular] = loadedWeights(findFontByFamily(family)?.weights ?? [400])
+  return `https://fonts.googleapis.com/css2?${googleFamilyQuery(family, [regular])}&text=${encodeURIComponent(text)}`
 }
