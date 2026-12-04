@@ -301,9 +301,8 @@ function TitleRowChoice({
       {conflicts.length > 0 && (
         <p className="hint" data-testid="theme-logo-title-row-conflicts">
           {conflicts.length === 1 ? 'På én slide' : `På ${conflicts.length} slides`}
-          {currentSlideId && conflicts.includes(currentSlideId) ? ', blant dem denne,' : ''} står logoen i egen
-          rad, fordi tittelpillen der går ut til kanten på logoens side. Midtstill tittelen eller juster den
-          mot den andre siden for å dele rad.
+          {currentSlideId && conflicts.includes(currentSlideId) ? ' (også denne)' : ''} står logoen i egen rad,
+          fordi tittelpillen går ut til samme kant. Midtstill tittelen eller flytt den til motsatt side.
         </p>
       )}
     </>

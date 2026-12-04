@@ -28,7 +28,7 @@ const HINTS: Record<SlideTitleStyle, string> = {
   text: 'Gjelder titlene på alle vanlige slides.',
   pill: 'Gjelder titlene på alle vanlige slides. En tittelpille har aksentfargen og står der tittelen er justert.',
   'edge-pill':
-    'Gjelder titlene på alle vanlige slides. Venstre- og høyrejusterte titler får pillen helt ut til slidekanten; midtstilte titler vises som vanlig pille.',
+    'Gjelder titlene på alle vanlige slides. Venstre- og høyrejusterte titler får pillen ut til slidekanten; midtstilte vises som vanlig pille.',
 }
 
 export function SlideTitleGroup({ presentation, shown }: ThemeTabProps) {
@@ -47,7 +47,7 @@ export function SlideTitleGroup({ presentation, shown }: ThemeTabProps) {
       title="Slidetittel"
       hint={
         centred
-          ? `${HINTS[theme.slideTitleStyle]} Tittelen på denne sliden er midtstilt og vises derfor som vanlig pille.`
+          ? `${HINTS[theme.slideTitleStyle]} Tittelen på denne sliden er midtstilt.`
           : HINTS[theme.slideTitleStyle]
       }
       {...themeGroupReset(theme, ['slideTitleStyle'], 'theme-slide-title-reset')}
