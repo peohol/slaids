@@ -222,7 +222,7 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
               busy={busy === template.id}
               disabled={busy !== null}
               editing={template.id === editingId}
-              canEdit={editingId === null && !edit.pending}
+              canEdit={editingId === null && !edit.settling}
               onApply={() => void apply(template)}
               onEdit={() => void startEditing(template)}
               onToggleDefault={() => void toggleDefault(template)}

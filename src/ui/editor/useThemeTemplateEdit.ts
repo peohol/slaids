@@ -15,6 +15,12 @@
  * lastes, en annen mal tas i bruk – venter både «Lagre i malen» og «Avbryt»:
  * ellers ville malen bli lagret uten det som var på vei, eller presentasjonen
  * endret igjen etter at den var satt tilbake.
+ *
+ * Mens endringen starter (malen tas i bruk, logoen kopieres) eller lagres,
+ * står økten i en overgang (`settling`). Da kan den verken avbrytes eller
+ * forlates: ellers kunne malen bli tatt i bruk etter at personen var gått, uten
+ * å kunne lagres eller settes tilbake, eller dekket satt tilbake midt i en
+ * lagring av malen.
  */
 
 import { useCallback, useState } from 'react'
@@ -29,7 +35,7 @@ import {
   type ThemeRestorePoint,
 } from './themeTemplates'
 
-const WAIT_MESSAGE = 'Vent litt: temaeditoren er ikke ferdig med forrige endring.'
+export const WAIT_MESSAGE = 'Vent litt: temaeditoren er ikke ferdig med forrige endring.'
 
 export interface ThemeTemplateEditing {
   template: ThemeTemplate
@@ -47,6 +53,8 @@ export interface ThemeTemplateEdit {
   saved: ThemeTemplate | null
   /** Sant mens noe i temaeditoren fortsatt endrer presentasjonen. */
   busy: boolean
+  /** Sant mens endringen starter eller lagres: den kan da verken avbrytes eller forlates. */
+  settling: boolean
   /** Meld fra at et arbeid (`key`) pågår eller er ferdig. */
   busyWith: (key: string, busy: boolean) => void
   start: (template: ThemeTemplate) => Promise<void>
@@ -61,8 +69,10 @@ export function useThemeTemplateEdit(): ThemeTemplateEdit {
   const [editing, setEditing] = useState<ThemeTemplateEditing | null>(null)
   const [pending, setPending] = useState(false)
   const [saved, setSaved] = useState<ThemeTemplate | null>(null)
+  const [starting, setStarting] = useState(false)
   const [working, setWorking] = useState<ReadonlySet<string>>(() => new Set())
   const busy = working.size > 0
+  const settling = starting || pending
 
   const busyWith = useCallback((key: string, on: boolean): void => {
     setWorking((current) => {
@@ -78,8 +88,13 @@ export function useThemeTemplateEdit(): ThemeTemplateEdit {
     const presentation = useEditorStore.getState().presentation
     if (!presentation || !template.own) return
     const restore = themeRestorePoint(presentation)
-    if ((await applyThemeTemplateToOpenDeck(template)) !== 'set') return
-    setEditing({ template, restore, name: template.name, visibility: template.visibility })
+    setStarting(true)
+    try {
+      if ((await applyThemeTemplateToOpenDeck(template)) !== 'set') return
+      setEditing({ template, restore, name: template.name, visibility: template.visibility })
+    } finally {
+      setStarting(false)
+    }
   }, [])
 
   const change = useCallback<ThemeTemplateEdit['change']>((patch) => {
@@ -87,18 +102,18 @@ export function useThemeTemplateEdit(): ThemeTemplateEdit {
   }, [])
 
   const cancel = useCallback((): boolean => {
-    if (busy) {
+    if (busy || settling) {
       notify.info(WAIT_MESSAGE)
       return false
     }
     if (editing) restoreTheme(editing.restore)
     setEditing(null)
     return true
-  }, [editing, busy])
+  }, [editing, busy, settling])
 
   const save = useCallback(async (): Promise<boolean> => {
     const presentation = useEditorStore.getState().presentation
-    if (!editing || pending) return false
+    if (!editing || settling) return false
     if (busy) {
       notify.info(WAIT_MESSAGE)
       return false
@@ -121,7 +136,7 @@ export function useThemeTemplateEdit(): ThemeTemplateEdit {
     } finally {
       setPending(false)
     }
-  }, [editing, pending, busy])
+  }, [editing, settling, busy])
 
-  return { editing, pending, saved, busy, busyWith, start, change, cancel, save }
+  return { editing, pending, saved, busy, settling, busyWith, start, change, cancel, save }
 }

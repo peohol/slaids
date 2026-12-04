@@ -11,13 +11,14 @@
  *   lastes, en logo som lastes opp) melder fra, så «Lagre i malen» venter på den.
  * - `useLeaveTheme`: én regel for alle veier ut av en malendring – å lukke
  *   flaten og å gå tilbake til biblioteket. Mens en mal endres, spørres det
- *   først om endringen skal lagres i malen eller settes tilbake; ellers går
- *   personen rett ut.
+ *   først om endringen skal lagres i malen eller settes tilbake. Mens den
+ *   starter eller lagres, venter utgangen. Ellers går personen rett ut.
  */
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { useThemeTemplateEdit, type ThemeTemplateEdit } from '../useThemeTemplateEdit'
+import { notify } from '../../../state/toast'
+import { WAIT_MESSAGE, useThemeTemplateEdit, type ThemeTemplateEdit } from '../useThemeTemplateEdit'
 import { useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 
 const ShellContext = createContext<ThemeShell>('desktop')
@@ -37,13 +38,14 @@ export function ThemeWorkspaceScope({ children }: { children: ReactNode }) {
 
   // Hvor personen skal når malendringen er avsluttet; `null` når ingen spør.
   const [leaving, setLeaving] = useState<{ then: () => void } | null>(null)
-  const { editing, save, cancel } = edit
+  const { editing, settling, save, cancel } = edit
   const leave = useCallback<LeaveTheme>(
     (then) => {
-      if (editing) setLeaving({ then })
+      if (settling) notify.info(WAIT_MESSAGE)
+      else if (editing) setLeaving({ then })
       else then()
     },
-    [editing],
+    [editing, settling],
   )
   // Lagring og tilbakesetting venter selv på arbeid som pågår (en skrift som
   // lastes, en logo som lastes opp) og sier fra; da står personen der de var.
