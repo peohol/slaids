@@ -106,16 +106,27 @@ async function loadSample(font: FontOption, text: string): Promise<void> {
   if (!family || typeof document === 'undefined' || !document.fonts || typeof FontFace === 'undefined') {
     throw new Error('ingen fontlasting her')
   }
+  // Tidsfristen gjelder hele lastingen, også fontfilen: en fil som henger,
+  // skal gi «Prøv igjen» og frigjøre plassen i køen, ikke stå og laste.
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('eksempelet brukte for lang tid'))
+    }, TIMEOUT_MS)
+  })
+  const load = async (): Promise<FontFace> => {
     const href = googleFontSampleHref(family, `${font.label}${text}`)
     const response = await fetch(href, { signal: controller.signal })
     if (!response.ok) throw new Error(`stilarket svarte ${response.status}`)
     const url = FONT_FILE.exec(await response.text())?.[1]
     if (!url) throw new Error('stilarket hadde ingen fontfil')
     const face = new FontFace(`slaids-sample-${sampleKey(font, text)}`, `url(${url})`)
-    await face.load()
+    return face.load()
+  }
+  try {
+    const face = await Promise.race([load(), expired])
     document.fonts.add(face)
   } finally {
     clearTimeout(timer)
