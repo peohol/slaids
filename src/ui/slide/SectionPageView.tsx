@@ -103,8 +103,8 @@ export function SectionFrame({
           // The page has no zone tree for the geometry engine to reserve the
           // indicator's strip in, so the one column it does have is kept clear
           // of it here instead — the same number `computeSectionGeometry`
-          // subtracts, so the centred block and the measured area agree. Zero
-          // when the theme has the indicator off.
+          // subtracts, so the centred block and the measured area agree.
+          // Null når temaet har slått indikatoren av.
           paddingBottom: options.progressHeight,
           boxSizing: 'border-box',
           ...slideTokenStyle(theme, accentColor),

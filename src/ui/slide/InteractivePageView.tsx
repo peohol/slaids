@@ -84,7 +84,7 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
           gap,
           // The page has no zone tree for the geometry engine to reserve the
           // indicator's strip in, so the column is kept clear of it here — the
-          // same number a section subtracts (zero when the theme has it off).
+          // same number a section subtracts (null når temaet har slått den av).
           paddingBottom: progressHeight,
           boxSizing: 'border-box',
           ...slideTokenStyle(theme, colors.accent),
