@@ -4494,7 +4494,12 @@ logo på raden tar høyst halve raden (`LOGO_TITLE_ROW_MAX_SHARE`), så tittelen
 alltid har plass; ellers tegnes logoen lavere, som før. Kantpillen har
 polstring bare innvendig (`titleLineRectIn`) og tegnes av `TitlePill` med
 negativ marg ut til kanten. Fit-vakten måler alle slides på nytt når logoens
-rad endres. Temaflaten forklarer avvik: Utforming sier fra når gjeldende slide
+rad endres. Håndtakene på stagen regner høyden av den samme geometrien
+(`resizedLogoHeight` finner høyden der den dratte kanten står ved pekeren, og
+`logoHandlesFor` tilbyr bare kanter som flytter seg i høyden logoen har nå), så
+en logo lavere enn tittelen vokser opp og ned fra midten av raden, en høyere
+står fast mot overkanten, og håndtaket følger pekeren over grensen begge veier.
+Temaflaten forklarer avvik: Utforming sier fra når gjeldende slide
 har midtstilt tittel med kantpille, og Logo sier hvor mange slides (og om
 gjeldende) som får egen stripe. Agent: `slideTitleStyle` i `set_theme`,
 `slides.titleRow` i `set_theme_logo`, og `logoSharesTitleRow` per slide i
