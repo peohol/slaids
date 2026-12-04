@@ -7,11 +7,11 @@
  *   `ThemeWorkspaceScope` rundt hele editoren, ikke av flaten: å snu et
  *   nettbrett over grensen mellom skallene tegner flaten på nytt et annet sted,
  *   og en halvferdig malendring skal ikke forsvinne med det.
- * - `useThemeBusy`: en gruppe som fortsatt endrer presentasjonen (en font som
+ * - `useThemeTask`: en gruppe som fortsatt endrer presentasjonen (en font som
  *   lastes, en logo som lastes opp) melder fra, så «Lagre i malen» venter på den.
  */
 
-import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react'
 import { useThemeTemplateEdit, type ThemeTemplateEdit } from '../useThemeTemplateEdit'
 import { useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 
@@ -44,11 +44,26 @@ export function useThemeEdit(): ThemeTemplateEdit {
   return edit
 }
 
-/** Meld fra at noe i en gruppe fortsatt endrer presentasjonen (`key` er gruppens eget navn). */
-export function useThemeBusy(key: string, busy: boolean): void {
+let taskCount = 0
+
+/**
+ * Kjør et arbeid som endrer presentasjonen (en skrift som lastes, en logo som
+ * lastes opp), og meld fra at temaet er opptatt til arbeidet er ferdig. Det
+ * gjelder også om gruppen som startet det, forsvinner underveis – personen kan
+ * bytte fane mens en skrift lastes – så «Lagre i malen» venter uansett på det.
+ */
+export function useThemeTask(): <T>(work: Promise<T>) => Promise<T> {
   const { busyWith } = useThemeEdit()
-  useEffect(() => {
-    busyWith(key, busy)
-    return () => busyWith(key, false)
-  }, [busyWith, key, busy])
+  return useCallback(
+    async <T,>(work: Promise<T>): Promise<T> => {
+      const key = `task-${++taskCount}`
+      busyWith(key, true)
+      try {
+        return await work
+      } finally {
+        busyWith(key, false)
+      }
+    },
+    [busyWith],
+  )
 }

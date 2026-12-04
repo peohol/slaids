@@ -30,7 +30,7 @@ import { useEditorStore } from '../../../../state/store'
 import { FontPicker, categoryLabel, useFontCommit } from '../../FontPicker'
 import { ThemeGroup } from '../ThemeGroup'
 import { applyThemePatch, themeGroupReset } from '../themeChange'
-import { useThemeBusy } from '../themeWorkspaceContext'
+import { useThemeTask } from '../themeWorkspaceContext'
 import type { ThemeTabProps } from '../themeTabs'
 import { PresetButtons } from './PresetButtons'
 
@@ -105,7 +105,7 @@ export function FontFamilyGroup({ presentation }: ThemeTabProps) {
   const value = slotStack(theme, view.slot)
   const following = followsBase(theme, view.slot)
   const { pendingId, commit } = useFontCommit()
-  useThemeBusy('font', pendingId !== null)
+  const track = useThemeTask()
 
   return (
     <ThemeGroup id="fonts" title="Skrifter" wide {...themeGroupReset(theme, ['fonts'], 'theme-fonts-reset')}>
@@ -168,7 +168,7 @@ export function FontFamilyGroup({ presentation }: ThemeTabProps) {
               </p>
             )
           }
-          onPick={(font) => void commit(font, following ? '' : value, (stack) => applySlot(view, stack, theme.fonts))}
+          onPick={(font) => void track(commit(font, following ? '' : value, (stack) => applySlot(view, stack, theme.fonts)))}
         />
       </div>
     </ThemeGroup>

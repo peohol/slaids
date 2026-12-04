@@ -549,6 +549,10 @@ function reconcile(presentation: Presentation): Result<Presentation> {
  * Theme values are validated here, not only in the schema: an invalid colour
  * would be autosaved and then rejected on load, leaving the presentation
  * permanently unopenable.
+ *
+ * Dette er kommandoen for et aktivt valg – i temaeditoren og fra agentene – så
+ * endrede bakgrunnseffekter må ta trinnene (`themeSurfaceChoiceRefusal`). En
+ * temamal tas i bruk med `applyThemeTemplate`, som beholder verdiene den har.
  */
 export function setTheme(
   presentation: Presentation,

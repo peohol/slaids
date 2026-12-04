@@ -359,6 +359,30 @@ export function themeFont(theme: { fonts: ThemeFonts }, role: ThemeFontRole): st
   return theme.fonts[role] ?? theme.fonts.base
 }
 
+/**
+ * Skriftene etter et valg i en velger for én rolle, uten at andre roller endres
+ * mer enn velgeren lover.
+ *
+ * Har rollen en egen skrift, settes den, og ingenting annet endres. Følger den
+ * den felles skriften, settes den felles: da følger også rollene i `follows`
+ * med, mens alle andre roller som fulgte, holdes fast på skriften de viste.
+ * Temaeditorens «Font for titler» tar korttitlene med på den måten, slik
+ * overskriftsskriften alltid har gjort, og holder brødteksten fast.
+ */
+export function withChosenFont(
+  fonts: ThemeFonts,
+  role: ThemeFontRole,
+  stack: string,
+  follows: readonly ThemeFontRole[] = [],
+): ThemeFonts {
+  if (fonts[role] !== undefined) return { ...fonts, [role]: stack }
+  const next: ThemeFonts = { ...fonts, base: stack }
+  for (const other of THEME_FONT_ROLES) {
+    if (other !== role && !follows.includes(other) && fonts[other] === undefined) next[other] = fonts.base
+  }
+  return next
+}
+
 /** Skriften hver rolle tegnes i. */
 export function themeFontsByRole(theme: { fonts: ThemeFonts }): Record<ThemeFontRole, string> {
   return { titles: themeFont(theme, 'titles'), cardTitles: themeFont(theme, 'cardTitles'), body: themeFont(theme, 'body') }

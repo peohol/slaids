@@ -20,7 +20,6 @@
  */
 
 import {
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -72,17 +71,6 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   const showingOrigin = workspace.showingOrigin && preview !== null && preview.base === presentation
   const unchanged =
     !origin || !presentation || sameValue(themeTemplateContent(presentation), { content: origin.content, logoAssetId: origin.logoAssetId })
-
-  // Et utkast av opprinnelig tema skal ikke bli stående etter at flaten er lukket.
-  useEffect(
-    () => () => {
-      if (useThemeWorkspace.getState().showingOrigin) {
-        useEditorStore.getState().showPreview(null)
-        useThemeWorkspace.getState().setShowingOrigin(false)
-      }
-    },
-    [],
-  )
 
   if (!presentation || !shown || !workspace.open) return null
 
