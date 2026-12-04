@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { boxShadowCss, DEFAULT_BOX_SHADOW } from './boxShadow'
-import { fontStackFor, themeFont, themeFontsOrDefault, themeFontStacks, THEME_FONT_ROLES } from './fonts'
+import { fontStackFor, themeFont, themeFontsOrDefault, themeFontStacks, THEME_FONT_ROLES, withChosenFont } from './fonts'
 import { cardShadow } from './metrics'
 import { migratePresentation, themeInCurrentShape } from './migrations'
 import { createPresentation, defaultTheme } from './presentation'
@@ -74,6 +74,20 @@ describe('skriftene (§ 15.6 B)', () => {
     const theme = { fonts: { base: 'A', cardTitles: 'B', body: 'A' } }
     expect(THEME_FONT_ROLES.map((role) => themeFont(theme, role))).toEqual(['A', 'B', 'A'])
     expect(themeFontStacks(theme)).toEqual(['A', 'B'])
+  })
+
+  it('lar en velger for én rolle endre den rollen og ikke mer enn den lover', () => {
+    const fonts = { base: 'A', body: 'B' }
+    // Titlene følger den felles: valget setter den, korttitlene følger med, brødteksten står.
+    expect(withChosenFont(fonts, 'titles', 'C', ['cardTitles'])).toEqual({ base: 'C', body: 'B' })
+    // En brødtekst som fulgte den felles, holdes fast når titlene byttes.
+    expect(withChosenFont({ base: 'A' }, 'titles', 'C', ['cardTitles'])).toEqual({ base: 'C', body: 'A' })
+    // Har titlene en egen skrift, endres bare den: korttitlene og den felles står.
+    const separate = { base: 'A', titles: 'T', body: 'B' }
+    expect(withChosenFont(separate, 'titles', 'C', ['cardTitles'])).toEqual({ base: 'A', titles: 'C', body: 'B' })
+    expect(withChosenFont(separate, 'body', 'D')).toEqual({ base: 'A', titles: 'T', body: 'D' })
+    // En brødtekst som fulgte den felles, endrer ikke titlene når den velges.
+    expect(withChosenFont({ base: 'A', titles: 'T' }, 'body', 'D')).toEqual({ base: 'D', titles: 'T', cardTitles: 'A' })
   })
 
   it('lar setTheme ta bare gyldige skrifter', () => {
