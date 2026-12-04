@@ -16,11 +16,11 @@
  */
 
 import { create } from 'zustand'
+import type { ThemeTemplateVisibility } from '../../../domain/themeTemplate'
 import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
 import { themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
-
 
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
 export type ThemeShell = 'desktop' | 'compact'
@@ -94,6 +94,8 @@ export interface ThemeWorkspaceState {
   origin: ThemeRestorePoint | null
   /** Om «Vis opprinnelig» er trykket inn. Se `ThemeWorkspace` for når det gjelder. */
   showingOrigin: boolean
+  /** Hvilken malliste Maler-fanen viser; står til personen bytter, også når fanen byttes. */
+  templateList: ThemeTemplateVisibility
 
   /** Åpne flaten over denne presentasjonen, eller folde den ut om den allerede er åpen. */
   openFor: (presentation: Presentation) => void
@@ -104,6 +106,7 @@ export interface ThemeWorkspaceState {
   setExample: (shell: ThemeShell, visible: boolean) => void
   toggleGroup: (id: string) => void
   setShowingOrigin: (showing: boolean) => void
+  setTemplateList: (list: ThemeTemplateVisibility) => void
 }
 
 export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
@@ -115,6 +118,7 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
   closedGroups: new Set(),
   origin: null,
   showingOrigin: false,
+  templateList: 'private',
 
   openFor: (presentation) => {
     const state = get()
@@ -150,4 +154,5 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     set({ closedGroups: next })
   },
   setShowingOrigin: (showingOrigin) => set({ showingOrigin }),
+  setTemplateList: (templateList) => set({ templateList }),
 }))

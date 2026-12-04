@@ -158,6 +158,15 @@ export async function expectCurrentPage(page: Page, text: string): Promise<void>
 }
 
 /**
+ * Hvor den valgte sonen står i sonetreet, slik inspektørens sti viser det:
+ * `'Rot › 1'`. (Stien stod før også i statuslinjen, som er fjernet, § 15.6 A.)
+ */
+export async function expectZonePath(page: Page, path: string): Promise<void> {
+  const items = page.getByTestId('inspector-breadcrumb').getByRole('button')
+  await expect.poll(async () => (await items.allTextContents()).join(' › ')).toBe(path)
+}
+
+/**
  * Opprett et dekk fra biblioteket som står framme, slik en person gjør det:
  * bare tittelen, og så åpner temaflaten seg under det nye dekket (§ 15.1,
  * § 15.6 A). Flaten lukkes, som beholder dekket slik det ble laget.
