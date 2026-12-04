@@ -209,13 +209,14 @@ export function ThemeModal({
         )
         return
       }
-      // Titlene er den felles skriften; brødteksten holdes fast på sin egen, så
-      // et nytt valg for titlene ikke også endrer brødteksten.
-      const fonts = theme.fonts
+      // Titlene er den felles skriften: et valg her setter den og fjerner en
+      // egen titteloverstyring, så titlene faktisk følger valget. Brødteksten
+      // holdes fast på sin egen, så den ikke endres med.
+      const { titles: _titles, ...fonts } = theme.fonts
       const patch =
         field === 'titles'
           ? { fonts: { ...fonts, base: stack, body: themeFont(theme, 'body') } }
-          : { fonts: { ...fonts, body: stack } }
+          : { fonts: { ...theme.fonts, body: stack } }
       applyTheme(`theme-${field === 'titles' ? 'heading' : 'body'}-font`, patch)
     } finally {
       setLoading(null)
