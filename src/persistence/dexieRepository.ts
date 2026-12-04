@@ -376,8 +376,7 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
   }
 
   async getUserSettings(_ownerId: string | null): Promise<UserSettings> {
-    const [progress, dialogs, citation, template, favorites, recent] = await this.database.settings.bulkGet([
-      'includeReferencesInProgress',
+    const [dialogs, citation, template, favorites, recent] = await this.database.settings.bulkGet([
       'fewerDialogs',
       'citationStyle',
       DEFAULT_THEME_TEMPLATE_SETTING,
@@ -387,7 +386,6 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
     return {
       ...DEFAULT_USER_SETTINGS,
       citationStyle: citation?.value === 'author-year' ? 'author-year' : 'numbered',
-      includeReferencesInProgress: progress?.value === true,
       fewerDialogs: dialogs?.value === true,
       defaultThemeTemplateId: typeof template?.value === 'string' ? template.value : null,
       favoriteFonts: normalizeFontIdList(favorites?.value, FAVORITE_FONTS_MAX),

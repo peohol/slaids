@@ -1343,18 +1343,22 @@ er hvor fargen kan endres fra.
 
 ## 8.6\. Fremdriftsindikator
 
-> § 15.6 F erstatter obligatorisk indikator og tidligere telleregler. Nedenfor beskrives dagens løsning frem til implementering.
+Fremdriftsindikatoren er et temavalg (`theme.progressIndicator`, § 15.6 F),
+på som standard for nye og gamle dekk. Den slås av og på i temaarbeidsflatens
+fane **Utforming** («Vis fremdriftsindikator») og med `progressIndicator` i
+agentens `set_theme`.
 
-Hver side unntatt forsiden har en fremdriftsindikator, og den er **obligatorisk**.
-Forsiden er dekkets første slide, så «unntatt forsiden» er «unntatt den første
-siden» – senere seksjoner er sider i flyten som alle andre og har en indikator.
-
-At den ikke kan slås av er ikke en forenkling, det er hele poenget. Et valg
-ville betydd at et dekk kunne bygges uten den og få den på etterpå – og da
-mister hver eneste slide en stripe med plass de allerede er fulle av, på en
-gang, uten at noen har redigert dem. Er den alltid der, reserverer
-geometrimotoren stripen én gang, før noe innhold er plassert, og spørsmålet kan
-ikke oppstå.
+Plassen reserveres av geometrimotoren før noe innhold plasseres, men bare når
+valget er på: `progressReservation(theme)` i `domain/metrics.ts` gir
+`PROGRESS_BAR_HEIGHT` eller `0`, og `geometryForTheme`/`sectionGeometryForTheme`
+gir den videre som `progressHeight`. Avledede sider (referanseslides og
+QR-siden) har aldri indikator og reserverer aldri noe: de legger
+`DERIVED_PAGE_GEOMETRY` over temaets geometri, både når referansene pagineres
+og når siden tegnes. Å slå indikatoren på er en vanlig temaendring
+(`guardThemeChange`): den måles mot hele dekket, en sone som da ville blitt
+mindre enn minstemålet avvises med `ZONE_TOO_SMALL` for både person og agent,
+og agenten avvises i tillegg med `CONTENT_DOES_NOT_FIT` hvis tekst ville
+blitt skjult. Feilmeldingen nevner fremdriftsindikatoren.
 
 Formen er en lav stripe i bunnen av sliden:
 
@@ -1373,37 +1377,42 @@ G
   `PROGRESS_BAR_HEIGHT + G`: gapet over den er bunninnrykket innholdsområdet
   allerede hadde.
 - Høyden er en tykkelse og ikke en avstand mellom to ting, så `spacing` skalerer
-  den ikke – på samme måte som den ikke skalerer en kortradius eller en
-  skillestrek.
+  den ikke.
 - En beholder i seksjonens aksentfarge med 30 % opacity, og en voksende del i den
   samme fargen med full opacity. De to er søsken i DOM-en, ikke forelder og
-  barn: `opacity` gjelder for hele gruppen, så en voksende del inni en beholder
-  på 30 % ville selv blitt 30 %.
+  barn: `opacity` gjelder for hele gruppen.
 - Rund i den enden som vokser, rett i den den vokser fra. Ingen skygge, ingen
   tall, ingen tekst.
 - Den voksende delen beveger seg til sin nye posisjon over 600 ms med
   `ease-in-out` i stedet for å hoppe dit.
 
-Hvor langt ut i dekket en side er, er noe bare dekket vet – nøyaktig som et
-citation-nummer – så det ligger i `SlideRenderContext` ved siden av
-`numbering`, utledet av `deckProgress` fra siderekka og presentasjonens valg
-for referanseslides. Komponenten slår det opp selv, så et kallsted sier bare
-*hvilken side* den tegner.
+**Telling.** `deckProgress(pages)` i `domain/pages.ts` er den ene
+beregningen. Den teller bare ordinære sider i dokumentets siderekke – forsiden
+og senere inndelinger med – slik at første side er 1/N og siste N/N = 100 %.
+Om en side er avledet, avgjøres av sidemodellen (`isDerivedPage`), aldri av
+tittel eller plass. Avledede sider er aldri med i teller eller nevner og får
+ingen verdi, så de tegner ingen indikator. Resultatet ligger i
+`SlideRenderContext` ved siden av `numbering`, og `SlideProgressBar` slår opp
+siden selv. Om indikatoren vises, avgjør `SlideProgressBar` ut fra temaet i den
+samme konteksten som gir sidens geometri, så stripen og plassen den tar alltid
+følger det viste temaet (også et utkast eller «Opprinnelig» i temaflaten).
 
-Indikatoren henger i sidens egen boks (`DeckPageView`), ikke inne i sliden. Det
-er dét som holder den montert gjennom et sidebytte: sidetypene er forskjellige
-komponenter, så React bytter ut selve visningen når dekket går fra siste slide
-til QR-siden – og en indikator som fulgte med ville vært et nytt element uten
-noen forrige bredde å animere fra. Nøyaktig det sidebyttet ville hoppet.
+Logoen på inndelinger regner sitt gulv med samme reservasjon
+(`sectionFloor(theme)` i `domain/logo.ts`), og logoens største høyde på vanlige
+slides bruker geometriens `progressHeight`.
 
-Forsiden telles ikke. Første ordinære slide etter forsiden er side 1, og
-QR-siden teller når den vises. Automatisk genererte referanseslides beholder
-fremdriften fra forrige side som standard. Eieren kan telle dem med i
-**Brukerinnstillinger** i biblioteket. Valget gjelder alle eierens
-presentasjoner. Når en delt presentasjon åpnes, får publikum eierens
-gjeldende visningsvalg sammen med den publiserte kopien. Den siste siden
-som telles, fyller indikatoren. Agentens `render_slide_preview` bruker også
-eierens gjeldende valg uten å endre den lagrede presentasjonen eller revisjonen.
+Ordinære spesialsider teller med: en videoslide teller, men tegner ingen
+indikator over videoen; en miniapp tegner indikatoren på forsiden sin, og en
+kjørende miniapp dekker den.
+
+Indikatoren henger i sidens egen boks (`DeckPageView`), ikke inne i sliden, så
+den forblir montert når sidetypen bytter (f.eks. fra forsiden til første
+slide) og animasjonen har en forrige bredde å gå fra.
+
+Den tidligere brukerinnstillingen «Tell med referanseslides i
+fremdriftslinjen» er fjernet sammen med all virkning i rendering, deling,
+PDF og agentens forhåndsvisning. Kolonnen `include_references_in_progress` i
+`slaids_user_settings` leses ikke lenger.
 
 ---
 

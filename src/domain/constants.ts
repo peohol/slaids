@@ -480,11 +480,11 @@ export const MAX_INTERACTIVE_HTML_TOTAL_BYTES = 3 * MAX_INTERACTIVE_HTML_BYTES
 /**
  * The progress indicator.
  *
- * Every page but the front page carries one, and it is not optional: a deck that
- * could be laid out without it and have it switched on later would be a deck
- * whose slides suddenly lost a strip of room they were already full of. Making
- * it unconditional is what lets the geometry engine reserve the strip once, for
- * every slide, before any content is ever placed.
+ * Et temavalg (§ 15.6 F), på som standard. Hver ordinær side – forsiden med –
+ * bærer den; avledede sider (referanser, QR) gjør det aldri. Geometrimotoren
+ * reserverer stripen gjennom `progressReservation` i `domain/metrics.ts`, før
+ * noe innhold plasseres, så å slå den på er en temaendring som gates for hele
+ * dekket som enhver annen (`guardThemeChange`).
  *
  * The bar is flush with the bottom edge and with both sides — it has no gap
  * below it and none beside it — and exactly one gap above it, which is the

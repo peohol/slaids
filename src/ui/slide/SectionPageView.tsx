@@ -22,7 +22,7 @@
  */
 
 import type { ReactNode } from 'react'
-import { PROGRESS_BAR_HEIGHT, SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
+import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { fillCss, type Fill } from '../../domain/fill'
 import { computeSectionGeometry } from '../../domain/geometry'
 import { sectionGeometryForTheme, themeMetrics } from '../../domain/metrics'
@@ -104,7 +104,8 @@ export function SectionFrame({
           // indicator's strip in, so the one column it does have is kept clear
           // of it here instead — the same number `computeSectionGeometry`
           // subtracts, so the centred block and the measured area agree.
-          paddingBottom: PROGRESS_BAR_HEIGHT,
+          // Null når temaet har slått indikatoren av.
+          paddingBottom: options.progressHeight,
           boxSizing: 'border-box',
           ...slideTokenStyle(theme, accentColor),
         }}

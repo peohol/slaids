@@ -14,6 +14,7 @@
  */
 
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
+import { DERIVED_PAGE_GEOMETRY } from '../../domain/metrics'
 import type { DeckPage } from '../../domain/pages'
 import { InteractivePageView } from './InteractivePageView'
 import { SectionPageView } from './SectionPageView'
@@ -35,13 +36,21 @@ function PageBody({ page }: { page: DeckPage }) {
     case 'interactive':
       return <InteractivePageView slide={page.slide} />
     case 'content':
-      return <SlideView slide={page.slide} />
+      return page.kind === 'reference-slide' ? (
+        <SlideView slide={page.slide} geometryOptions={DERIVED_PAGE_GEOMETRY} />
+      ) : (
+        <SlideView slide={page.slide} />
+      )
     case 'video':
       return <VideoPageView slide={page.slide} />
   }
 }
 
-/** En videoslide har ingen tegnet fremdriftslinje over videoen, men teller med. */
+/**
+ * En videoslide teller med, men tegner ingen indikator over videoen. Avledede
+ * sider har ingen verdi i fremdriften (`deckProgress`) og tegner derfor
+ * ingenting – det avgjør indikatoren selv.
+ */
 function drawsProgress(page: DeckPage): boolean {
   return !(page.kind === 'authored-slide' && page.slide.kind === 'video')
 }

@@ -133,7 +133,6 @@ export const renderSlidePreviewOperation = defineOperation({
 
     const rendered = await renderer({
       presentation,
-      includeReferencesInProgress: context.userSettings?.includeReferencesInProgress,
       citationStyle,
       page,
       scale: input.scale,

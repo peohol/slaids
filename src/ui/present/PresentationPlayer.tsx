@@ -114,7 +114,6 @@ function PlayerPage({ page, scale }: { page: DeckPage; scale: number }) {
 }
 
 export interface PresentationPlayerProps {
-  includeReferencesInProgress?: boolean
   deck: DeckSource
   citationStyle?: CitationStyle
   /** The share link, when sharing is on: what the derived QR page points at. */
@@ -133,7 +132,6 @@ export function PresentationPlayer({
   citationStyle,
   shareUrl = null,
   startIndex = 0,
-  includeReferencesInProgress = deck.includeReferencesInProgress,
   onExit = null,
 }: PresentationPlayerProps) {
   const pages = useMemo(
@@ -141,8 +139,8 @@ export function PresentationPlayer({
     [deck, shareUrl, citationStyle],
   )
   const progress = useMemo(
-    () => deckProgress(pages, includeReferencesInProgress),
-    [pages, includeReferencesInProgress],
+    () => deckProgress(pages),
+    [pages],
   )
   const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
   const citationLabels = useMemo(() => citationLabelsFor(deck, citationStyle), [deck, citationStyle])

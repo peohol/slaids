@@ -22,7 +22,7 @@ export function UserSettingsModal({
    * Feiler lagringen, viser kontrollene igjen det som faktisk er lagret.
    */
   const [pending, setPending] = useState<Partial<UserSettings>>({})
-  const { citationStyle, includeReferencesInProgress, fewerDialogs } = { ...stored, ...pending }
+  const { citationStyle, fewerDialogs } = { ...stored, ...pending }
 
   async function changeSettings(patch: Partial<UserSettings>): Promise<void> {
     setSaving(true)
@@ -61,17 +61,6 @@ export function UserSettingsModal({
         </>
       ) : (
         <>
-          <label className="user-settings-option">
-            <input
-              type="checkbox"
-              checked={includeReferencesInProgress}
-              disabled={status !== 'ready' || saving}
-              onChange={(event) =>
-                void changeSettings({ includeReferencesInProgress: event.currentTarget.checked })
-              }
-            />
-            Tell med referanseslides i fremdriftslinjen
-          </label>
           <label className="field">
             <span className="field__label">Henvisninger på slides</span>
             <select

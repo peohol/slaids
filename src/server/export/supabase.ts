@@ -26,7 +26,6 @@ export function supabasePdfExportLookups(client: SupabaseClient): Pick<PdfExport
         return {
           presentation,
           citationStyle: settings.citationStyle,
-          includeReferencesInProgress: settings.includeReferencesInProgress,
           assets: repository,
         }
       } catch (error) {
