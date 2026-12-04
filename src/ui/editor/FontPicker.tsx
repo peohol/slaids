@@ -43,6 +43,7 @@ import { notify } from '../../state/toast'
 import { updateUserSettings, useUserSettings } from '../../state/userSettings'
 import { Icon } from '../components/Icon'
 import { ensureWebFonts } from '../fonts'
+import { beginFontChoice } from './fontChoice'
 import {
   fontSampleFamily,
   fontSampleText,
@@ -447,23 +448,19 @@ export function FontPicker({
  * som ikke kan lastes, avvises og sies høyt. Et valg som ble tatt i bruk,
  * havner øverst i «Nylig brukt».
  */
-/** Nummeret på det siste skriftvalget, felles for alle velgere (se `useFontCommit`). */
-let latestFontChoice = 0
-
 export function useFontCommit() {
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   const commit = useCallback(
     async (font: FontOption, current: string, apply: (stack: string) => void): Promise<boolean> => {
-      // Hvert valg får et nummer. Bare det siste tas i bruk: et eldre valg som
-      // fortsatt laster (også fra en velger som er borte fordi fanen ble byttet),
-      // skal ikke overskrive et nyere – heller ikke et valg av skriften som står.
-      const ticket = ++latestFontChoice
+      // Et valg som fortsatt laster, tas bare i bruk om det ikke er forkastet
+      // imens (`fontChoice.ts`) – heller ikke av et valg av skriften som står.
+      const choice = beginFontChoice()
       if (font.stack === current) return true
       setPendingId(font.id)
       try {
         const { failed } = await ensureWebFonts([font.stack])
-        if (ticket !== latestFontChoice) return false
+        if (!choice.current()) return false
         if (failed.length > 0) {
           notify.error(
             `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,

@@ -243,16 +243,28 @@ const WHEEL_GESTURE_GAP_MS = 150
  */
 type ImageStep = null | 'intro' | 'brief' | 'deposit'
 
-export function EditorView({
-  presentationId,
-  onClose,
-  openThemeOnLoad = false,
-}: {
+interface EditorViewProps {
   presentationId: string
   onClose: () => void
-  /** Åpne temaeditoren straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
+  /** Åpne temaflaten straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
   openThemeOnLoad?: boolean
-}) {
+}
+
+/**
+ * Editoren, med temaflatens felles tilstand rundt seg. `ThemeWorkspaceScope`
+ * står utenfor alt editoren kan bytte bort – skallene og presentasjonsmodus –
+ * så en malendring som pågår (og det den venter på), overlever en
+ * presentasjon midt i redigeringen.
+ */
+export function EditorView(props: EditorViewProps) {
+  return (
+    <ThemeWorkspaceScope>
+      <EditorSurface {...props} />
+    </ThemeWorkspaceScope>
+  )
+}
+
+function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: EditorViewProps) {
   const presentation = useEditorStore((state) => state.presentation)
   /**
    * Dokumentet slik lerretet tegner det: med et utkast, om et er i gang (en
@@ -2420,9 +2432,7 @@ export function EditorView({
           setDropTargets(new Set())
         }}
       >
-        <ThemeWorkspaceScope>
-          <Shell {...shellProps} />
-        </ThemeWorkspaceScope>
+        <Shell {...shellProps} />
 
         <DragOverlay dropAnimation={null}>
           {draggedItem && (
