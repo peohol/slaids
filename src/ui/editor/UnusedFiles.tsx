@@ -60,21 +60,29 @@ export function deleteUnusedFilesInEditor(
 
 /** Hva opprydningen faktisk gjorde, i én eller to setninger. */
 export function CleanupResult({ outcome }: { outcome: CleanupOutcome }) {
-  const removed = outcome.deleted.length
+  // Slettet betyr at bytene er borte fra lagringen. En fil som bare ble tatt ut
+  // av presentasjonen, telles for seg.
+  const erased = outcome.deleted.length - outcome.orphaned
   return (
     <>
       <p data-testid="unused-files-result">
-        {removed === 0
+        {erased === 0
           ? 'Ingen filer ble slettet.'
-          : `${plural(removed, 'ubrukt fil', 'ubrukte filer')} ble slettet. ${formatBytes(outcome.freedBytes)} ble frigjort.`}
+          : `${plural(erased, 'ubrukt fil', 'ubrukte filer')} ble slettet. ${formatBytes(outcome.freedBytes)} ble frigjort.`}
       </p>
       {outcome.keptInUse.length > 0 && (
         <p className="hint" data-testid="unused-files-kept">
           {plural(outcome.keptInUse.length, 'fil', 'filer')} ble tatt i bruk i mellomtiden og er beholdt.
         </p>
       )}
+      {outcome.notFound.length > 0 && (
+        <p className="hint" data-testid="unused-files-gone">
+          {plural(outcome.notFound.length, 'fil', 'filer')} var allerede borte fra presentasjonen, trolig etter et
+          tidligere forsøk.
+        </p>
+      )}
       {outcome.orphaned > 0 && (
-        <p className="hint">
+        <p className="hint" data-testid="unused-files-orphaned">
           {plural(outcome.orphaned, 'fil', 'filer')} er fjernet fra presentasjonen, men lagringen fikk ikke slettet
           selve dataene. De teller ikke lenger med i presentasjonens størrelse.
         </p>

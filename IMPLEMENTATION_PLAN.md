@@ -5418,11 +5418,21 @@ brukerens vanlige innlogging (som PDF-eksporten); i lokal modus kjøres den
 samme operasjonen i nettleseren mot det lokale lageret. Editoren lagrer det
 den har før kallet, og tar det lagrede dokumentet inn igjen etterpå
 (`replaceDocument`), som tømmer angrehistorikken – et angresteg som pekte på en
-slettet fil, ville vært en slide med et hull. Går svaret tapt (nettfeil eller
-tidsavbrudd), er utfallet ukjent: editoren leser da det lagrede dokumentet og
-tar det inn hvis noen av filene er borte der, og sier hvor mange som ble
-slettet. Et nytt forsøk der filene allerede er borte (`notFound`), tar også det
-lagrede dokumentet inn, så editoren aldri står igjen med en utdatert versjon.
+slettet fil, ville vært en slide med et hull.
+
+*Samtidig redigering og tapte svar.* Hver lesning gjennom editorens lager
+flytter lagerets minne om hvilken versjon editoren bygger på, så editoren leser
+bare når den også tar det leste inn: etter en sletting, og når filene allerede
+er borte (`notFound`, typisk et nytt forsøk etter et tapt svar). Ellers leses
+ingenting. Et kall uten resultat er enten et *avslag* (operasjonen svarte nei,
+4xx – ingenting er lagret, «Ingen filer er slettet») eller et *ukjent utfall*
+(nettfeil, tidsavbrudd, 5xx – serveren kan ha lagret, eller gjøre det senere).
+Ved ukjent utfall leser editoren ikke, sier at det er uklart og ber om å laste
+inn siden; den gamle versjonen står, så en lagring serveren gjør etterpå, gjør
+editorens neste lagring til en konflikt i stedet for at den blir skrevet over.
+I lokal modus kjører operasjonen mot en egen leser av den samme databasen, slik
+serveren har sitt eget lager. Resultatet skiller filer der bytene er slettet,
+fra filer som bare er tatt ut av presentasjonen.
 
 **Deduplisering.** Hver fil-id har sine egne bytes (stien er
 `eier/presentasjon/id`); identiske bytes slås sammen til én id ved opplasting og

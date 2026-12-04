@@ -15,15 +15,15 @@
  *  2. opprydningen kjøres;
  *  3. det lagrede dokumentet leses inn igjen og erstatter editorens. Det
  *     tømmer angrehistorikken, som optimaliseringen gjør: et angresteg som
- *     pekte på en slettet fil, ville vært en slide med et hull. Det gjelder
- *     også når svaret fra serveren går tapt: da er det lagrede dokumentet
- *     fasiten for om noe ble slettet.
+ *     pekte på en slettet fil, ville vært en slide med et hull. Går svaret
+ *     tapt, leses ingenting (se `CleanupFailure`).
  */
 
 import { pruneAssets } from '../domain/commands'
 import type { Presentation } from '../domain/types'
 import type { DeletedUnusedAssets } from '../agent/operations/assets'
 import { repository as activeRepository, storageMode } from '../persistence/activeRepository'
+import { DexieSlaidsRepository } from '../persistence/dexieRepository'
 import type { SlaidsRepository } from '../persistence/repository'
 import { FILE_CLEANUP_PATH } from '../routing'
 import { sessionAccessToken } from '../supabase/client'
@@ -39,12 +39,31 @@ export interface CleanupOutcome extends DeletedUnusedAssets {
   orphaned: number
 }
 
+/**
+ * Hvordan et kall uten resultat endte.
+ *
+ *  - `rejected`: operasjonen svarte og sa nei (innlogging, konflikt, ugyldig
+ *    liste). Ingenting er lagret, så editoren kan fortsette som før.
+ *  - `unknown`: svaret kom aldri (nettfeil, tidsavbrudd, en serverfeil uten
+ *    avslag). Serveren kan ha lagret, kan gjøre det om et øyeblikk, eller
+ *    aldri. Én lesning nå beviser ingenting, så editoren leser ikke – den
+ *    beholder lagringsversjonen den har, og den vakten gjør at neste lagring
+ *    blir avvist i stedet for å skrive over et resultat som kommer senere.
+ */
+export type CleanupFailure = 'rejected' | 'unknown'
+
 export class FileCleanupError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly outcome: CleanupFailure = 'rejected',
+  ) {
     super(message)
     this.name = 'FileCleanupError'
   }
 }
+
+const UNKNOWN_OUTCOME_MESSAGE =
+  'Fikk ikke svar på slettingen, så det er uklart om filene ble slettet. Last inn siden på nytt før du redigerer videre; da ser du det som faktisk er lagret.'
 
 /** Lengre enn et vanlig kall; en sletting av mange filer er mange kall mot lageret. */
 const CLEANUP_TIMEOUT_MS = 120_000
@@ -80,54 +99,44 @@ export async function deleteUnusedFiles(input: {
   try {
     result = await run({ presentationId: input.presentationId, assetIds: [...input.assetIds] })
   } catch (error) {
-    // Uten svar vet vi ikke om serveren rakk å lagre. Det lagrede dokumentet
-    // avgjør: er filer borte der, tar editoren det inn, ellers er ingenting gjort.
-    const removed = await reconcile(input, repository).catch(() => null)
-    throw new FileCleanupError(unknownOutcomeMessage(error, removed))
+    if (error instanceof FileCleanupError && error.outcome === 'rejected') {
+      throw new FileCleanupError(`${error.message} Ingen filer er slettet.`, 'rejected')
+    }
+    // Ingen lesning her: se `CleanupFailure`.
+    throw new FileCleanupError(UNKNOWN_OUTCOME_MESSAGE, 'unknown')
   }
   for (const file of result.deleted) forgetCachedAsset(file.assetId)
 
-  // `notFound` betyr at filene allerede er borte fra det lagrede dokumentet,
-  // for eksempel etter et forsøk der svaret gikk tapt. Editoren må da også få
-  // det lagrede dokumentet, ellers står den igjen med en utdatert versjon.
+  // Er noe tatt ut av det lagrede dokumentet – nå, eller av et tidligere forsøk
+  // der svaret gikk tapt (`notFound`) – leses det inn og tas inn i editoren.
+  // Lesningen flytter lagerets versjon, så den tas *alltid* inn: en ny versjon
+  // under et gammelt editordokument ville latt neste lagring skrive over det
+  // som er lagret. Ble ingenting endret, leses ingenting, og versjonen står.
   if (result.deleted.length > 0 || result.notFound.length > 0) {
+    let stored: Presentation
     try {
-      await reconcile(input, repository)
+      stored = await repository.loadPresentation(input.presentationId)
     } catch {
       throw new FileCleanupError(
         'Filene er slettet, men presentasjonen kunne ikke lastes inn på nytt. Last inn siden på nytt før du fortsetter.',
+        'unknown',
       )
     }
+    for (const id of result.notFound) forgetCachedAsset(id)
+    input.adopt(stored)
   }
   return { ...result, orphaned: result.deleted.filter((file) => !file.fileRemoved).length }
 }
 
 /**
- * Leser det lagrede dokumentet og tar det inn i editoren hvis noen av de
- * forespurte filene er borte fra det. Svarer med hvor mange som er borte.
+ * Serveren når presentasjonene ligger i Supabase, ellers lokalt – lokalt mot en
+ * egen leser av den samme databasen. Operasjonen leser og lagrer selv, og
+ * gjorde den det gjennom editorens lager, ville lagerets minne om hvilken
+ * versjon editoren bygger på, flyttet seg uten at editorens dokument fulgte
+ * med. Slik er det også på serveren, som har sitt eget lager.
  */
-async function reconcile(
-  input: { presentationId: string; assetIds: readonly string[]; adopt: (presentation: Presentation) => void },
-  repository: SlaidsRepository,
-): Promise<number> {
-  const stored = await repository.loadPresentation(input.presentationId)
-  const kept = new Set(stored.assets.map((file) => file.id))
-  const removed = input.assetIds.filter((id) => !kept.has(id))
-  for (const id of removed) forgetCachedAsset(id)
-  if (removed.length > 0) input.adopt(stored)
-  return removed.length
-}
-
-function unknownOutcomeMessage(error: unknown, removed: number | null): string {
-  const reason = error instanceof FileCleanupError ? error.message : 'Opprydningen ble avbrutt.'
-  if (removed === null) return `${reason} Last inn siden på nytt før du fortsetter, så du ser hva som er lagret.`
-  if (removed === 0) return `${reason} Ingen filer er slettet.`
-  return `${reason} ${removed} ${removed === 1 ? 'fil' : 'filer'} ble likevel slettet, og oversikten viser nå det som er lagret.`
-}
-
-/** Serveren når presentasjonene ligger i Supabase, ellers lokalt. */
 export function defaultCleanupRunner(): CleanupRunner {
-  return storageMode() === 'supabase' ? serverCleanupRunner() : localCleanupRunner(activeRepository)
+  return storageMode() === 'supabase' ? serverCleanupRunner() : localCleanupRunner(new DexieSlaidsRepository())
 }
 
 export function serverCleanupRunner(
@@ -146,15 +155,19 @@ export function serverCleanupRunner(
         signal: AbortSignal.timeout(CLEANUP_TIMEOUT_MS),
       })
     } catch {
-      throw new FileCleanupError('Fikk ikke svar fra serveren.')
+      throw new FileCleanupError('Fikk ikke svar fra serveren.', 'unknown')
     }
     const envelope = (await response.json().catch(() => null)) as
       | { ok: true; data: DeletedUnusedAssets }
       | { ok: false; error?: { message?: string } }
       | null
+    if (envelope && !envelope.ok && response.status >= 400 && response.status < 500) {
+      // Et avslag: operasjonen sa nei før den lagret noe.
+      throw new FileCleanupError(envelope.error?.message ?? 'Serveren kunne ikke slette filene.', 'rejected')
+    }
     if (!response.ok || !envelope || !envelope.ok) {
-      const message = envelope && !envelope.ok ? envelope.error?.message : undefined
-      throw new FileCleanupError(message ?? 'Serveren kunne ikke slette filene.')
+      // En serverfeil eller et svar vi ikke kan lese, kan ha kommet etter lagringen.
+      throw new FileCleanupError('Serveren svarte ikke som ventet.', 'unknown')
     }
     return envelope.data
   }
@@ -169,7 +182,7 @@ export function localCleanupRunner(repository: SlaidsRepository): CleanupRunner 
   return async ({ presentationId, assetIds }) => {
     const { runOperation } = await import('../agent/registry')
     const result = await runOperation({ repository }, 'delete_unused_assets', { presentationId, assetIds })
-    if (!result.ok) throw new FileCleanupError(result.error.message)
+    if (!result.ok) throw new FileCleanupError(result.error.message, 'rejected')
     return result.value as DeletedUnusedAssets
   }
 }
