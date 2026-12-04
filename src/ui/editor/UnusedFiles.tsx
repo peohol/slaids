@@ -11,6 +11,16 @@ import { deleteUnusedFiles, withoutFiles, type CleanupOutcome } from '../../stat
 import { useEditorStore } from '../../state/store'
 import { formatBytes } from '../format'
 
+/**
+ * En endring i lagringen i ord: «X mindre», «X mer» eller «uendret». Positiv
+ * betyr at det ble mindre – samme fortegn som `savedBytes` og `freedBytes`.
+ */
+export function storageChangeText(saved: number): string {
+  if (saved > 0) return `${formatBytes(saved)} mindre`
+  if (saved < 0) return `${formatBytes(-saved)} mer`
+  return 'uendret'
+}
+
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }

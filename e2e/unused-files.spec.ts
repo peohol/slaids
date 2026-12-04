@@ -223,6 +223,7 @@ test.describe('ubrukte filer', () => {
     await page.getByTestId('optimize-confirm').click()
     await expect(page.getByTestId('optimize-done')).toBeVisible()
     await expect(page.getByTestId('unused-files-result')).toContainText('1 ubrukt fil ble slettet')
+    await expect(page.getByTestId('optimize-total-size')).toContainText('Presentasjonen er nå')
     await page.getByTestId('optimize-close').click()
 
     await waitForSaved(page)
@@ -248,6 +249,7 @@ test.describe('ubrukte filer', () => {
     await page.getByTestId('optimize-confirm').click()
     await expect(page.getByTestId('optimize-done')).toBeVisible()
     await expect(page.getByTestId('unused-files-result')).toHaveCount(0)
+    await expect(page.getByTestId('optimize-result')).toContainText(/Lagringen bruker .* mindre plass/)
     await page.getByTestId('optimize-close').click()
     await waitForSaved(page)
 

@@ -493,11 +493,11 @@ function summarize(
     optimal: 0,
     failed: 0,
   }
-  for (const { outcome } of items) {
+  for (const { plan, outcome } of items) {
     if (outcome.kind === 'optimal') summary.optimal += 1
     else if (outcome.kind === 'failed') summary.failed += 1
     else {
-      saved += outcome.before - outcome.after
+      saved += storageChange(plan, outcome)
       if (outcome.operations.includes('crop')) summary.cropped += 1
       if (outcome.operations.includes('downscale')) summary.downscaled += 1
       if (outcome.operations.includes('recompress')) summary.recompressed += 1
@@ -506,6 +506,15 @@ function summarize(
   }
   summary.after = Math.max(0, before - saved)
   return summary
+}
+
+/**
+ * What one new file does to the storage, by the same rule the estimate and the
+ * result use: a replacement swaps the original for the new file; a fork adds the
+ * new file and keeps the original, which other uses still need – so it grows.
+ */
+function storageChange(plan: AssetPlan, outcome: { before: number; after: number }): number {
+  return plan.mode === 'fork' ? -outcome.after : outcome.before - outcome.after
 }
 
 /** Whether applying the analysis would change anything at all. */
@@ -580,8 +589,20 @@ export interface ApplyReport {
    * They are deleted by `onceSaved` when it does, and kept when it never does.
    */
   deferred: string[]
-  /** Bytes gone from the store, counting only what actually happened. */
+  /**
+   * The storage's net change, counting only what actually happened: bytes of
+   * old files really deleted (`freedBytes`) minus bytes of new files stored
+   * and kept (`addedBytes`). Negative when the storage grew – a fork keeps its
+   * original, and an old file that could not be deleted, or whose deletion
+   * waits for the save, has freed nothing yet.
+   */
   savedBytes: number
+  /** Bytes of the new files the document now shows, all of them stored. */
+  addedBytes: number
+  /** Bytes of the old files that are confirmed gone from the store. */
+  freedBytes: number
+  /** New files that were added beside an original that stays (forks). */
+  forked: number
   /**
    * Every file the document no longer names, to the file now shown in its
    * place — for whoever kept an id from before (the theme's restore point).
@@ -622,6 +643,9 @@ export async function applyImageOptimization(
     orphaned: [],
     deferred: [],
     savedBytes: 0,
+    addedBytes: 0,
+    freedBytes: 0,
+    forked: 0,
     replacements: new Map(),
   }
   const presentationId = analysis.source.id
@@ -647,7 +671,8 @@ export async function applyImageOptimization(
   // 2. Rewrite the document: every stored file takes its original's place.
   let next = analysis.presentation
   const toDelete: string[] = analysis.duplicates.map((duplicate) => duplicate.ref.id)
-  let savedBytes = analysis.duplicates.reduce((sum, duplicate) => sum + duplicate.ref.byteSize, 0)
+  // The size of every file that may go, for counting what really went.
+  const sizes = new Map(analysis.duplicates.map((duplicate) => [duplicate.ref.id, duplicate.ref.byteSize]))
   for (const duplicate of analysis.duplicates) report.replacements.set(duplicate.ref.id, duplicate.keptId)
   for (const entry of stored) {
     const { plan } = entry.item
@@ -671,15 +696,16 @@ export async function applyImageOptimization(
       next = { ...next, assets: [...next.assets, plan.ref] }
     }
     primeAssetCache(entry.ref.id, { ref: entry.ref, blob: entry.blob })
-    if (entry.item.outcome.kind === 'optimized') {
-      savedBytes += entry.item.outcome.before - entry.item.outcome.after
-    }
+    report.addedBytes += entry.ref.byteSize
     report.replaced += 1
     // A fork leaves the original in use; a replacement leaves it referenced by
     // nothing, which is when — and only when — its bytes may go.
     if (!next.assets.some((asset) => asset.id === plan.ref.id)) {
       toDelete.push(plan.ref.id)
+      sizes.set(plan.ref.id, plan.ref.byteSize)
       report.replacements.set(plan.ref.id, entry.ref.id)
+    } else {
+      report.forked += 1
     }
   }
   report.replaced += analysis.duplicates.length
@@ -701,6 +727,7 @@ export async function applyImageOptimization(
     // they go with whichever attempt lands. If none ever does, the stored
     // document is still the old one and they are still exactly what it needs.
     report.deferred = toDelete
+    report.savedBytes = -report.addedBytes
     deps.onceSaved?.(async () => {
       await reclaimReplacedAssets(deps.reader, presentationId, toDelete)
     })
@@ -712,7 +739,9 @@ export async function applyImageOptimization(
   report.orphaned = await reclaimReplacedAssets(deps.reader, presentationId, toDelete, (done) =>
     progress({ phase: 'cleaning', done, total: toDelete.length }),
   )
-  report.savedBytes = savedBytes
+  const kept = new Set(report.orphaned)
+  report.freedBytes = toDelete.reduce((sum, id) => sum + (kept.has(id) ? 0 : (sizes.get(id) ?? 0)), 0)
+  report.savedBytes = report.freedBytes - report.addedBytes
   return report
 }
 

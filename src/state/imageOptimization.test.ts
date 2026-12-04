@@ -510,8 +510,11 @@ describe('applying', () => {
 
     const report = await applyImageOptimization(analysis, editor.deps)
 
-    expect(report).toMatchObject({ replaced: 1, failed: [], saved: true, orphaned: [] })
+    expect(report).toMatchObject({ replaced: 1, failed: [], saved: true, orphaned: [], forked: 0 })
+    expect(report).toMatchObject({ freedBytes: original.byteLength, addedBytes: realImages.png().byteLength })
     expect(report.savedBytes).toBe(original.byteLength - realImages.png().byteLength)
+    // The estimate and the result use the same rule.
+    expect(analysis.summary.before - analysis.summary.after).toBe(report.savedBytes)
 
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([newId])
@@ -577,7 +580,9 @@ describe('applying', () => {
     const report = await applyImageOptimization(analysis, editor.deps)
 
     expect(report.saved).toBe(false)
-    expect(report.savedBytes).toBe(0)
+    // Nothing is freed yet; the new file is already stored, so the storage has grown by it.
+    expect(report).toMatchObject({ freedBytes: 0, addedBytes: realImages.png().byteLength })
+    expect(report.savedBytes).toBe(-realImages.png().byteLength)
     // The editor holds the new document; the store still holds the old one and
     // every file either of them points at.
     expect(panelAssetIds(editor.current())).toEqual([newId])
@@ -843,10 +848,39 @@ describe('applying', () => {
     const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
 
     expect(report.replacements.size).toBe(0)
+    // The original stays for the restore point: the storage grows by the copy,
+    // and the estimate said so before it was applied.
+    const forkSize = realImages.png().byteLength
+    expect(report).toMatchObject({ forked: 1, addedBytes: forkSize, freedBytes: 0, savedBytes: -forkSize })
+    expect(analysis.summary.after - analysis.summary.before).toBe(forkSize)
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([forkId])
     expect(stored.assets.map((asset) => asset.id).sort()).toEqual([forkId, 'a_logo'].sort())
     expect(await repository.getAsset('a_logo')).not.toBeNull()
+  })
+
+  it('counts nothing as freed when the old file cannot be deleted from the store', async () => {
+    const repository = freshRepository()
+    const original = bigFile(1)
+    const deck = deckWith(createLeaf(createImage('a_big')), [ref('a_big', original)])
+    await seed(repository, deck, { a_big: original })
+    const analysis = await analyzeImages(deck, { kind: 'all' }, { repository, processor: fakeProcessor() })
+    // The store refuses to let go of the old file.
+    const stubborn: SlaidsRepository = new Proxy(repository, {
+      get(target, key, receiver) {
+        if (key === 'deleteAsset') return async () => false
+        const value = Reflect.get(target, key, receiver)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+    const editor = editorFor(repository, deck)
+    const report = await applyImageOptimization(analysis, { ...editor.deps, reader: stubborn })
+
+    expect(report.orphaned).toEqual(['a_big'])
+    expect(report).toMatchObject({ freedBytes: 0, addedBytes: realImages.png().byteLength })
+    expect(report.savedBytes).toBe(-realImages.png().byteLength)
+    // The estimate assumed the old file would go; the result only counts what went.
+    expect(analysis.summary.before - analysis.summary.after).toBe(original.byteLength - realImages.png().byteLength)
   })
 
   it('replaces a shared file everywhere at once, sized by its largest use', async () => {
@@ -929,6 +963,9 @@ describe('applying', () => {
       orphaned: [],
       deferred: [],
       savedBytes: 0,
+      addedBytes: 0,
+      freedBytes: 0,
+      forked: 0,
       replacements: new Map(),
     })
     expect(commit).not.toHaveBeenCalled()

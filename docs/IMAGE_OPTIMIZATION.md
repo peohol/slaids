@@ -29,6 +29,16 @@ Presentasjon-menyen bruker – også her er det serveren som avgjør hva som kan
 slettes. Etterpå viser dialogen hva som faktisk ble spart. Se
 `IMPLEMENTATION_PLAN.md` §26, «Opprydding av ubrukte filer».
 
+**Hva som telles som spart.** Estimat og resultat bruker samme regel: et nytt
+bilde som erstatter originalen, sparer forskjellen; en egen beskåret kopi der
+originalen beholdes (den brukes et annet sted, eller temaets
+gjenopprettingspunkt holder den hel), legger til hele kopien. Resultatet teller
+bare det som faktisk skjedde i lagringen – slettede gamle filer minus nye filer
+(`ApplyReport.freedBytes`, `addedBytes`, `savedBytes`) – så en gammel fil som
+ikke kunne slettes, eller som venter på lagringen, er ikke regnet som spart, og
+en økning vises som økning. Presentasjonens størrelse (filene dokumentet viser
+til) vises for seg.
+
 SVG forblir SVG og rasteriseres aldri. Animerte GIF/APNG/WebP røres ikke, fordi
 et redraw bare ville beholdt første bilde. Et resultat som ikke er mindre enn
 originalen forkastes, og en ren omkoding uten pikselendring må spare minst 10 %.

@@ -43,7 +43,14 @@ import { retainedAssetIds, useEditorStore } from '../../state/store'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { formatBytes, formatPercent, formatPixels } from '../format'
-import { CleanupResult, IrreversibleNote, UnusedFileList, deleteUnusedFilesInEditor, plural } from './UnusedFiles'
+import {
+  CleanupResult,
+  IrreversibleNote,
+  UnusedFileList,
+  deleteUnusedFilesInEditor,
+  plural,
+  storageChangeText,
+} from './UnusedFiles'
 
 type Phase =
   | { kind: 'analyzing'; progress: ProgressReport | null }
@@ -301,7 +308,7 @@ function WholeDeckSummary({ analysis }: { analysis: ImageAnalysis }) {
         <dd>
           <strong>{formatBytes(summary.before)}</strong> → ca. <strong>{formatBytes(summary.after)}</strong>{' '}
           <span className="hint" data-testid="optimize-saving">
-            ({formatPercent(saving / summary.before)} mindre)
+            ({formatPercent(Math.abs(saving) / summary.before)} {saving >= 0 ? 'mindre' : 'mer'})
           </span>
         </dd>
       </dl>
@@ -524,7 +531,7 @@ function CleanupChoices({
       <dl className="optimize-summary" data-testid="optimize-totals">
         <dt>Bildeoptimalisering</dt>
         <dd data-testid="optimize-total-optimize" data-chosen={choices.optimize}>
-          {choices.canOptimize ? `ca. ${formatBytes(choices.optimizeSaving)}` : 'Ingenting å spare'}
+          {choices.canOptimize ? `ca. ${storageChangeText(choices.optimizeSaving)}` : 'Ingenting å spare'}
         </dd>
         <dt>Ubrukte bilder</dt>
         <dd data-testid="optimize-total-delete" data-chosen={choices.delete.length > 0}>
@@ -532,7 +539,7 @@ function CleanupChoices({
         </dd>
         <dt>Samlet besparelse</dt>
         <dd>
-          <strong data-testid="optimize-total-saving">{formatBytes(saving)}</strong>
+          <strong data-testid="optimize-total-saving">{storageChangeText(saving)}</strong>
         </dd>
         <dt>Presentasjonen etterpå</dt>
         <dd>
@@ -561,7 +568,13 @@ function Outcome({
   cleanup: CleanupOutcome | null
   cleanupError: string | null
 }) {
+  // To tall som ikke er det samme: hvor mye lagringen faktisk endret seg (filer
+  // som er slettet minus filer som er lagt til), og hvor stor presentasjonen er
+  // nå (filene dokumentet viser til).
   const saved = (report?.savedBytes ?? 0) + (cleanup?.freedBytes ?? 0)
+  const size = useEditorStore((state) =>
+    state.presentation?.id === analysis.source.id ? presentationByteSize(state.presentation) : null,
+  )
   return (
     <div className="optimize-outcome" data-testid="optimize-done">
       {report && <OptimizeOutcome analysis={analysis} report={report} />}
@@ -573,7 +586,12 @@ function Outcome({
       )}
       {report && cleanup && (
         <p data-testid="optimize-total-saved">
-          <strong>Til sammen bruker presentasjonen {formatBytes(saved)} mindre plass.</strong>
+          <strong>Til sammen bruker lagringen {storageChangeText(saved)} plass.</strong>
+        </p>
+      )}
+      {size !== null && (
+        <p className="hint" data-testid="optimize-total-size">
+          Presentasjonen er nå {formatBytes(size)} (var {formatBytes(presentationByteSize(analysis.source))}).
         </p>
       )}
     </div>
@@ -584,11 +602,19 @@ function OptimizeOutcome({ analysis, report }: { analysis: ImageAnalysis; report
   const kept = analysis.items.length - report.failed.length
   return (
     <>
-      <p>
+      <p data-testid="optimize-result">
         {report.replaced === 0
           ? 'Ingen filer ble endret.'
-          : `${plural(report.replaced, 'fil ble', 'filer ble')} optimalisert. Presentasjonen bruker ${formatBytes(report.savedBytes)} mindre plass.`}
+          : report.saved
+            ? `${plural(report.replaced, 'fil ble', 'filer ble')} optimalisert. Lagringen bruker ${storageChangeText(report.savedBytes)} plass.`
+            : `${plural(report.replaced, 'fil ble', 'filer ble')} optimalisert.`}
       </p>
+      {report.forked > 0 && (
+        <p className="hint" data-testid="optimize-forked">
+          {plural(report.forked, 'bilde fikk', 'bilder fikk')} en egen beskåret kopi, mens originalen beholdes fordi den
+          trengs et annet sted. Kopien legger til plass i stedet for å spare.
+        </p>
+      )}
       {!report.saved && report.replaced > 0 && (
         <p className="optimize-warning" data-testid="optimize-unsaved">
           Presentasjonen er endret, men ikke lagret ennå. De gamle filene beholdes så lenge, og ryddes
@@ -605,9 +631,9 @@ function OptimizeOutcome({ analysis, report }: { analysis: ImageAnalysis; report
         </ul>
       )}
       {report.orphaned.length > 0 && (
-        <p className="hint">
-          {plural(report.orphaned.length, 'gammel fil', 'gamle filer')} kunne ikke slettes fra lagringen. Ingenting
-          peker på dem lenger; de ryddes opp senere.
+        <p className="hint" data-testid="optimize-orphaned">
+          {plural(report.orphaned.length, 'gammel fil', 'gamle filer')} kunne ikke slettes fra lagringen og er ikke
+          regnet med i det som er spart. Ingenting peker på dem lenger; de ryddes opp senere.
         </p>
       )}
       {kept < analysis.items.length && <span className="hint">{analysis.items.length - kept} beholdt som før.</span>}

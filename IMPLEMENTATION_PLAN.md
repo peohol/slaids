@@ -5495,6 +5495,16 @@ så ingenting prosesseres unødig eller telles to ganger. Er begge valgt,
 optimaliseres først, og så kjøres den samme opprydningen; dialogen viser til
 slutt faktisk spart plass.
 
+**Hva som telles som spart.** Estimat og resultat bruker samme regel: et nytt
+bilde som erstatter originalen, sparer forskjellen; en egen beskåret kopi der
+originalen beholdes (den brukes et annet sted, eller temaets
+gjenopprettingspunkt holder den hel), legger til hele kopien. Resultatet teller
+bare det som faktisk skjedde i lagringen – slettede gamle filer minus nye filer
+(`ApplyReport.freedBytes`, `addedBytes`, `savedBytes`) – så en gammel fil som
+ikke kunne slettes, eller som venter på lagringen, er ikke regnet som spart, og
+en økning vises som økning. Presentasjonens størrelse (filene dokumentet viser
+til) vises for seg.
+
 Ikke dekket: rader i fillageret som presentasjonens dokument ikke nevner (rester
 etter avbrutte opplastinger). De ser ut som en opplasting som pågår, og
 slettes med presentasjonen.
