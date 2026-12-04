@@ -47,7 +47,13 @@ import { contentSlide, geometryFor, rectForNode } from './internal'
 import { touch, withSlide } from '../presentation'
 import { err, ok, type Refusal, type Result } from '../result'
 import { normalizeFill, type Fill } from '../fill'
-import { carriedSurfaceOverrides, patchSurfaceOverride, type SurfaceEffectPatch, type SurfaceKind } from '../surfaceEffect'
+import {
+  carriedSurfaceOverrides,
+  patchSurfaceOverride,
+  themeCardSurfaceEffects,
+  type SurfaceEffectPatch,
+  type SurfaceKind,
+} from '../surfaceEffect'
 import { hasAsset } from './assets'
 import { guardFit } from './fitGuard'
 import type { StructuralOptions } from './types'
@@ -482,16 +488,20 @@ export function resetContentColors(
 }
 
 /**
- * Én kortflates egen gjennomsiktighet og uskarphet (§ 14.3): et tall setter
+ * Én kortflates egne bakgrunnseffekter (§ 14.3, § 15.6 D): et tall setter
  * innholdets eget valg, `null` går tilbake til temaets, og en utelatt egenskap
- * beholder det den har. Effekten endrer verken plass eller geometri, men
+ * beholder det den har. Et nytt tall må være et av trinnene, eller det kortet
+ * viser nå. Effekten endrer verken plass eller geometri, men
  * kommandoen går gjennom den samme veien som alle andre innholdskommandoer.
  */
 export function setSurfaceEffect(
   presentation: Presentation,
   input: { surface: SurfaceKind; patch: SurfaceEffectPatch } & ZoneContentTarget,
 ): Result<Presentation> {
-  return updateZoneContent(presentation, input, (content) => patchSurfaceOverride(content, input.surface, input.patch))
+  const inherited = themeCardSurfaceEffects(presentation.theme)[input.surface]
+  return updateZoneContent(presentation, input, (content) =>
+    patchSurfaceOverride(content, input.surface, input.patch, inherited),
+  )
 }
 
 /**
