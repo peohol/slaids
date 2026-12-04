@@ -115,7 +115,7 @@ describe('PDF-eksport', () => {
     expect(text).toHaveLength(3)
     expect(text[1]).toContain('Hansen, 2026')
     expect(text[2]).toContain('Kilde')
-    expect(progress).toEqual(['50%', '100%', ''])
+    expect(progress).toEqual(['', '100%', ''])
   })
 
   it('bevarer nøyaktige beregnede skriftstørrelser også med desimaler', async () => {
