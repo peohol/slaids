@@ -29,6 +29,7 @@ import {
   type InteractiveActivation,
 } from './InteractiveActivation'
 import { InteractiveRuntime } from './InteractiveRuntime'
+import { themeFont } from '../../domain/fonts'
 
 /**
  * The longest a press on «Aktiver miniapp» waits for the theme's faces.
@@ -134,8 +135,9 @@ export function InteractiveSlideSurface({
   // the runtime below unmounts on the very render that changed the slide.
   const live = isLive(session, slide) ? session : null
 
-  const headingFont = theme.headingFontFamily
-  const bodyFont = theme.bodyFontFamily
+  // Miniappenes stilkontrakt har to skrifter: titlenes og brødtekstens.
+  const headingFont = themeFont(theme, 'titles')
+  const bodyFont = themeFont(theme, 'body')
   const fontKey = fontKeyOf(headingFont, bodyFont)
 
   /**

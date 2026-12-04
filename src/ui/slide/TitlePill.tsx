@@ -26,6 +26,7 @@ import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { surfaceBackground } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 import { TitleFitLine, type TitleFitLineProps } from './TitleFitLine'
+import { themeFont } from '../../domain/fonts'
 
 export type TitlePillProps = Omit<TitleFitLineProps, 'style'> & {
   /** Pillens fyll: aksentfargen til inndelingen som styrer siden. */
@@ -51,7 +52,7 @@ export function TitlePill({ fill, fontSize, className, style, children, ...rest 
       style={{
         ...surface.style,
         ...textLookStyle(text, { pill: true }),
-        fontFamily: theme.headingFontFamily,
+        fontFamily: themeFont(theme, 'titles'),
         lineHeight: `${fontSize * TITLE_LINE_HEIGHT}px`,
         padding: `${fontSize * SECTION_PILL_PADDING_Y_EM}px ${fontSize * SECTION_PILL_PADDING_X_EM}px`,
         ...style,

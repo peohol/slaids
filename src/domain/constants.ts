@@ -132,21 +132,6 @@ export const CARD_RADIUS = 14
 export const CARD_PADDING = 16
 export const CARD_HEADER_HEIGHT = 52
 export const CARD_HEADER_FONT_SIZE = 26
-/**
- * Card depth: an ordinary drop shadow, falling into the gap around the card.
- *
- * The containment rule is about *content* — nothing a zone holds may be painted
- * outside it — and that clip lives on `.zone-content`, which is exactly the
- * zone's box. The zone element itself therefore does not need to clip, and a
- * shadow painted outside the card's border box has the gap to fall into. It
- * costs no layout: a shadow is paint, so the card still fills its zone exactly
- * and there is still one distance between two cards.
- *
- * Kept inside `G` so two neighbouring shadows meet in the gap rather than
- * reaching each other's cards, and so a card at the slide edge keeps its shadow
- * within the slide inset.
- */
-export const CARD_SHADOW = '0 5px 16px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.20)'
 
 /**
  * Hvordan et kort med tittel tegner tittelen – et temavalg, så alle slike kort

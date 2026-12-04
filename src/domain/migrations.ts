@@ -25,7 +25,8 @@ import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
-import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
+import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
+import { boxShadowOrDefault } from './boxShadow'
 import {
   DEFAULT_FONT_SCALE,
   DEFAULT_SPACING,
@@ -797,10 +798,46 @@ const migrate25to26: MigrationFn = (data) => {
  */
 const migrate26to27: MigrationFn = (data) => {
   const theme = (data.theme ?? {}) as Raw
+  // Effektene får formen fra v27 – og den neste – i v27 → v28, som leser både
+  // formen herfra (uten tittelpiller) og den fra v27 (`themeSurfaceEffectsOrNeutral`).
+  return { ...data, schemaVersion: 27, theme: { ...theme, slideTitleStyle: slideTitleStyleOf(theme) } }
+}
+
+/**
+ * v27 → v28: felles grunnlag for den nye temaarbeidsflaten (§ 15.6).
+ *
+ * Fire ting endrer form, alle slik at hvert dekk tegnes nøyaktig som før:
+ *
+ *  - Skriftene blir én felles familie med egne familier per rolle
+ *    (`fonts`): overskriftsskriften blir den felles, og brødteksten får sin
+ *    egen når den var en annen (`themeFontsOrDefault`).
+ *  - Skyggen får justerbare verdier (`boxShadow`), med verdiene som gir
+ *    nøyaktig den skyggen alle dekk hadde; av/på (`boxShadows`) er uendret.
+ *  - Bakgrunnseffektene får én fellesverdi per egenskap med gruppene koblet
+ *    til den eller frikoblet (`themeSurfaceEffectsOrNeutral`), tapsfritt:
+ *    hver gruppe tegnes med samme verdi som før.
+ *  - Fremdriftsindikatoren blir et temavalg (`progressIndicator`), på.
+ *
+ * En eldre Slaids avviser et dekk lagret i den nye formen på versjonsnummeret,
+ * i stedet for å lese det og stille miste valgene ved neste lagring.
+ */
+const migrate27to28: MigrationFn = (data) => ({ ...data, schemaVersion: 28, theme: themeInCurrentShape((data.theme ?? {}) as Raw) })
+
+/**
+ * Et lagret tema i dagens form, reparert: felt fra før v28 gjøres om, og
+ * manglende eller ugyldige verdier i feltene v28 innførte blir standard. Delt
+ * av migreringen, `repairPresentation`, temamalene (`parseThemeTemplateContent`)
+ * og det lokale standardtemaet, så et tema lagret hvor som helst før en
+ * innstilling fantes, leses likt. Ny form på temaet legges inn her.
+ */
+export function themeInCurrentShape(theme: Raw): Raw {
+  const { headingFontFamily: _heading, bodyFontFamily: _body, ...rest } = theme
   return {
-    ...data,
-    schemaVersion: 27,
-    theme: { ...theme, slideTitleStyle: slideTitleStyleOf(theme), cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects) },
+    ...rest,
+    fonts: themeFontsOrDefault(theme),
+    boxShadow: boxShadowOrDefault(theme.boxShadow),
+    cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects),
+    progressIndicator: typeof theme.progressIndicator === 'boolean' ? theme.progressIndicator : true,
   }
 }
 
@@ -856,6 +893,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   24: migrate24to25,
   25: migrate25to26,
   26: migrate26to27,
+  27: migrate27to28,
 }
 
 /**
@@ -878,14 +916,11 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
 export function repairPresentation(data: Raw): Raw {
   const theme = (data.theme ?? {}) as Raw
   const repairedTheme = {
-    ...theme,
-    headingFontFamily: asString(theme.headingFontFamily, '').trim() || DEFAULT_HEADING_FONT,
-    bodyFontFamily: asString(theme.bodyFontFamily, '').trim() || DEFAULT_BODY_FONT,
+    ...themeInCurrentShape(theme),
     spacing: clampScale(theme.spacing, SPACING_RANGE, DEFAULT_SPACING),
     fontScale: clampScale(theme.fontScale, FONT_SCALE_RANGE, DEFAULT_FONT_SCALE),
     ...cardLookOf(theme),
     slideTitleStyle: slideTitleStyleOf(theme),
-    cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects),
   }
 
   const repairColors = (value: unknown): unknown => {

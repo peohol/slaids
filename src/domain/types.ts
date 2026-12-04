@@ -8,7 +8,9 @@
  *  - a split has 2..10 children and all weights are finite and > 0
  */
 
+import type { BoxShadow } from './boxShadow'
 import type { Fill } from './fill'
+import type { ThemeFonts } from './fonts'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
 import type { PlannedImage } from './imagePlan'
@@ -509,21 +511,31 @@ export type DeckSlides = readonly [SectionSlide, ...Slide[]]
  *
  * The page colour is deliberately not here: it is a section's, so a deck can
  * change ground colour partway through. What is left is genuinely global —
- * two typefaces and the two scales that move every distance and every type
- * size together.
+ * the typefaces, the two scales that move every distance and every type size
+ * together, and how surfaces, titles, shadows and the progress bar look.
  */
 export interface PresentationTheme {
-  headingFontFamily: string
-  bodyFontFamily: string
+  /**
+   * Skriftene: én felles familie og eventuelt en egen for titler, korttitler
+   * og brødtekst (§ 15.6 B). Les dem alltid med `themeFont` i
+   * `domain/fonts.ts`, aldri feltene direkte.
+   */
+  fonts: ThemeFonts
   /** Luft: one multiplier on every distance. See `domain/metrics.ts`. */
   spacing: number
   /** Skriftstørrelse: one multiplier on every type size. */
   fontScale: number
   /**
-   * Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge
-   * (`CARD_SHADOW`). Bare maling: flytter ingenting og skjuler ingenting.
+   * Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. Av
+   * beholder `boxShadow`, så skyggen kommer tilbake som den var. Bare maling:
+   * flytter ingenting og skjuler ingenting.
    */
   boxShadows: boolean
+  /**
+   * Skyggen som kastes når `boxShadows` er på (§ 15.6 C), i logiske slide-px.
+   * Tegnes bare via `cardShadow` i `domain/metrics.ts`. Se `domain/boxShadow.ts`.
+   */
+  boxShadow: BoxShadow
   /** Hvordan et kort med tittel tegner tittelen. Se `TITLED_CARD_STYLES`. */
   titledCardStyle: TitledCardStyle
   /**
@@ -533,12 +545,17 @@ export interface PresentationTheme {
   slideTitleStyle: SlideTitleStyle
   /**
    * Bakgrunnseffektene – dekkevne, uskarphet og lysstyrke – på kortene,
-   * korttitlene, tittelpillene og aksentformateringen (§ 14.3, § 14.4). Kort
-   * og korttitler som ikke har valgt noe selv, følger temaet; aksentformateringen
-   * arver tittelpillene egenskap for egenskap. Heldekkende, skarpt og uendret
-   * lysstyrke er standard, og slik ser alle dekk fra før innstillingene fantes ut.
+   * korttitlene, tittelpillene og aksentformateringen (§ 14.3, § 14.4,
+   * § 15.6 D): én fellesverdi per egenskap, og per gruppe det som er
+   * frikoblet fra den. Kort og korttitler som ikke har valgt noe selv, følger
+   * temaet. Heldekkende, skarpt og uendret lysstyrke er standard.
    */
   cardEffects: ThemeSurfaceEffects
+  /**
+   * Om vanlige slides viser fremdriftsindikatoren (§ 15.6 F). På som standard,
+   * også for dekk fra før valget fantes. Avledede slides viser den aldri.
+   */
+  progressIndicator: boolean
   /**
    * Presentasjonens logo, eller fraværende når den ikke har noen (§ 15.2).
    *

@@ -43,6 +43,7 @@ import {
 } from './constants'
 import { bestTextColor, dividerColorFor, withAlpha } from './color'
 import { fillBaseColor } from './fill'
+import { themeFont } from './fonts'
 import { cardShadow, themeMetrics } from './metrics'
 import type { SectionColors } from './pages'
 import type { PresentationTheme } from './types'
@@ -86,8 +87,8 @@ export function interactiveThemeTokens(input: InteractiveStyleInput): Record<str
     '--slaids-border': dividerColorFor(colors.background),
 
     /* Type. Two roles, exactly as the deck has: headings and everything else. */
-    '--slaids-heading-font': theme.headingFontFamily,
-    '--slaids-body-font': theme.bodyFontFamily,
+    '--slaids-heading-font': themeFont(theme, 'titles'),
+    '--slaids-body-font': themeFont(theme, 'body'),
     '--slaids-font-size': `${metrics.bodyFontSize}px`,
     '--slaids-font-size-small': `${metrics.captionFontSize}px`,
     '--slaids-font-size-heading': `${metrics.headingFontSize}px`,

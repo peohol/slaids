@@ -29,6 +29,7 @@ import type { StructuralOptions } from '../domain/commands'
 import { useUserSettings } from './userSettings'
 import { TITLE_LINE_HEIGHT } from '../domain/constants'
 import { themeMetrics } from '../domain/metrics'
+import { themeFont } from '../domain/fonts'
 import type { Rect, TitleDoc, ZoneContent } from '../domain/types'
 import { AssetSourceProvider } from './assetSource'
 import { repositoryAssetSource } from './assetSources'
@@ -178,7 +179,7 @@ export function measureTitleFit(
             ...slideTokenStyle(theme),
             width: 'max-content',
             height,
-            fontFamily: theme.headingFontFamily,
+            fontFamily: themeFont(theme, 'titles'),
             fontSize,
             lineHeight: TITLE_LINE_HEIGHT,
           }}

@@ -70,7 +70,7 @@ function deckSetIn(fontId: Parameters<typeof fontStackFor>[0], title: string): P
   const stack = fontStackFor(fontId)
   return {
     ...presentation,
-    theme: { ...presentation.theme, headingFontFamily: stack, bodyFontFamily: stack },
+    theme: { ...presentation.theme, fonts: { base: stack } },
   }
 }
 

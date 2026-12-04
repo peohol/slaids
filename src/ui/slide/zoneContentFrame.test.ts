@@ -6,8 +6,9 @@
  * no flow to align and answers the question with a crop instead.
  */
 
+import { boxShadowCss, DEFAULT_BOX_SHADOW } from '../../domain/boxShadow'
 import { describe, expect, it } from 'vitest'
-import { CARD_RADIUS, CARD_SHADOW, DEFAULT_VERTICAL_ALIGN } from '../../domain/constants'
+import { CARD_RADIUS, DEFAULT_VERTICAL_ALIGN } from '../../domain/constants'
 import { themeMetrics } from '../../domain/metrics'
 import { flowAlign, titledCardStyles } from './ZoneContentFrame'
 
@@ -32,11 +33,11 @@ describe('flowAlign', () => {
 
 describe('titledCardStyles', () => {
   const look = (style: 'joined' | 'tab' | 'floating', align: 'left' | 'center' | 'right' = 'center') =>
-    titledCardStyles(themeMetrics({ titledCardStyle: style }), CARD_SHADOW, align, false)
+    titledCardStyles(themeMetrics({ titledCardStyle: style }), boxShadowCss(DEFAULT_BOX_SHADOW), align, false)
 
   it('tegner ett kort med header over hele bredden når tittelen er i ett med innholdet', () => {
     const joined = look('joined')
-    expect(joined.card.boxShadow).toBe(CARD_SHADOW)
+    expect(joined.card.boxShadow).toBe(boxShadowCss(DEFAULT_BOX_SHADOW))
     expect(joined.header.alignSelf).toBeUndefined()
     expect(joined.bodyIsCard).toBe(false)
   })
@@ -46,7 +47,7 @@ describe('titledCardStyles', () => {
       const split = look(style)
       expect(split.card.boxShadow, style).toBeUndefined()
       expect(split.card.overflow, style).toBe('visible')
-      expect([split.header.boxShadow, split.body.boxShadow], style).toEqual([CARD_SHADOW, CARD_SHADOW])
+      expect([split.header.boxShadow, split.body.boxShadow], style).toEqual([boxShadowCss(DEFAULT_BOX_SHADOW), boxShadowCss(DEFAULT_BOX_SHADOW)])
       expect(split.body.borderRadius, style).toBe(CARD_RADIUS)
       expect(split.header.width, style).toBe('max-content')
       expect(split.bodyIsCard, style).toBe(true)

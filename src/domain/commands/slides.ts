@@ -49,6 +49,8 @@ import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
 import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
 import { pickThemeSurfaceEffects, themeSurfaceEffectsRefusal } from '../surfaceEffect'
+import { boxShadowOrDefault, boxShadowRefusal } from '../boxShadow'
+import { pickThemeFonts, themeFontsRefusal } from '../fonts'
 
 export interface AddSlideInput extends StructuralOptions {
   /** Insert position; defaults to the end of the deck. */
@@ -555,13 +557,10 @@ export function setTheme(
 ): Result<Presentation> {
   const next: PresentationTheme = { ...presentation.theme }
 
-  if (theme.headingFontFamily !== undefined) {
-    if (!theme.headingFontFamily.trim()) return err('INVALID_ARGUMENT', 'Fonten kan ikke være tom.')
-    next.headingFontFamily = theme.headingFontFamily
-  }
-  if (theme.bodyFontFamily !== undefined) {
-    if (!theme.bodyFontFamily.trim()) return err('INVALID_ARGUMENT', 'Fonten kan ikke være tom.')
-    next.bodyFontFamily = theme.bodyFontFamily
+  if (theme.fonts !== undefined) {
+    const refusal = themeFontsRefusal(theme.fonts)
+    if (refusal) return err('INVALID_ARGUMENT', refusal)
+    next.fonts = pickThemeFonts(theme.fonts)
   }
   if (theme.spacing !== undefined) {
     if (!inRange(theme.spacing, SPACING_RANGE)) {
@@ -576,6 +575,12 @@ export function setTheme(
     next.fontScale = theme.fontScale
   }
   if (theme.boxShadows !== undefined) next.boxShadows = theme.boxShadows
+  if (theme.boxShadow !== undefined) {
+    const refusal = boxShadowRefusal(theme.boxShadow)
+    if (refusal) return err('INVALID_ARGUMENT', refusal)
+    next.boxShadow = boxShadowOrDefault(theme.boxShadow)
+  }
+  if (theme.progressIndicator !== undefined) next.progressIndicator = theme.progressIndicator
   if (theme.slideTitleStyle !== undefined) {
     if (!SLIDE_TITLE_STYLES.includes(theme.slideTitleStyle)) {
       return err('INVALID_ARGUMENT', 'Ukjent utseende for slidetittelen.')
@@ -664,7 +669,7 @@ function minimumRefusalMessage(patch: Partial<PresentationTheme>): string {
 
 /** Name the setting that would hide something, and how to get around it. */
 function refusalMessage(patch: Partial<PresentationTheme>): string {
-  const fonts = patch.headingFontFamily !== undefined || patch.bodyFontFamily !== undefined
+  const fonts = patch.fonts !== undefined
   const spacing = patch.spacing !== undefined
   const size = patch.fontScale !== undefined
   if (fonts && !spacing && !size) {

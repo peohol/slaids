@@ -18,9 +18,10 @@ import {
   accentEffect,
   drawnSurfaceEffect,
   effectiveSurfaceEffects,
-  NEUTRAL_CARD_SURFACE_EFFECTS,
   surfaceLayers,
+  themeCardSurfaceEffects,
 } from '../../domain/surfaceEffect'
+import { themeFont } from '../../domain/fonts'
 import { inheritedPillFill, pillCardLayer } from '../../domain/accentPills'
 import { surfaceText, type SurfaceLayer, type SurfaceText } from '../../domain/surfaceContrast'
 import { WHITE } from '../../domain/color'
@@ -268,7 +269,7 @@ export function ZoneContentFrame({
   const colors = usePageColors()
   const tokens = themeMetrics(theme)
   // Temaets effekter, med innholdets egne valg per egenskap (§ 14.3).
-  const effects = effectiveSurfaceEffects(theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS, content)
+  const effects = effectiveSurfaceEffects(themeCardSurfaceEffects(theme), content)
 
   if (content.kind === 'negative-space') {
     /*
@@ -439,7 +440,7 @@ export function ZoneContentFrame({
           ...headerBox,
           ...header.style,
           ...textLookStyle(headerText),
-          fontFamily: theme.headingFontFamily,
+          fontFamily: themeFont(theme, 'cardTitles'),
         }}
       >
         {header.layers}
