@@ -29,7 +29,7 @@ const variants = [
 
 async function mount(page: Page, file: string, variant = variants[0]): Promise<FrameLocator> {
   const html = sources[file]
-  const theme = { ...defaultTheme(), spacing: variant.spacing, fontScale: variant.fontScale, headingFontFamily: variant.font, bodyFontFamily: variant.font }
+  const theme = { ...defaultTheme(), spacing: variant.spacing, fontScale: variant.fontScale, fonts: { base: variant.font } }
   const colors = variant.dark ? { background: '#192737', accent: '#ebc277' } : { background: '#eff2f5', accent: '#33475b' }
   const styleCss = `${interactiveThemeCss({ theme, colors })}\n${interactiveBaseStylesheet(1)}`
   const wrapper = buildInteractiveWrapperDocument({ html, title: file, styleCss })

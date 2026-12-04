@@ -425,6 +425,24 @@ describe('migrering av effektene til fellesverdi (v27 → v28)', () => {
     expect(firstTie.titlePill).toEqual({ opacity: 0.7 })
   })
 
+  it('beholder aksentens uttrykkelige valg frikoblet, også når tallet er lik fellesverdien', () => {
+    const migrated = v27({
+      card: NEUTRAL_SURFACE_EFFECT,
+      cardTitle: NEUTRAL_SURFACE_EFFECT,
+      titlePill: NEUTRAL_SURFACE_EFFECT,
+      accent: { opacity: 1 },
+    })
+    expect(migrated.shared).toEqual(NEUTRAL_SURFACE_EFFECT)
+    expect(migrated.accent).toEqual({ opacity: 1 })
+    // En senere fellesjustering endrer gruppene som fulgte, men ikke aksentens valg.
+    const adjusted = withSharedSurfaceValue(migrated, 'opacity', 0.5)
+    expect(themeGroupEffect(adjusted, 'accent').opacity).toBe(1)
+    expect(themeGroupEffect(adjusted, 'titlePill').opacity).toBe(0.5)
+    expect(themeGroupEffect(adjusted, 'card').opacity).toBe(0.5)
+    // Det aksenten arvet fra tittelpillene, følger fellesverdien.
+    expect(themeGroupEffect(adjusted, 'accent').blur).toBe(adjusted.shared.blur)
+  })
+
   it('gir v26-dekk nøytrale tittelpiller og aksent, og vanlige slidetitler', () => {
     const deck = JSON.parse(JSON.stringify(createPresentation({ title: 'v26' })))
     deck.theme.cardEffects = { card: { opacity: 0.4, blur: 10, brightness: 1.2 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } }
