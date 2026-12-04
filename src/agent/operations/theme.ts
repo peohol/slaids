@@ -76,7 +76,7 @@ import {
   type ThemeFontRole,
   type ThemeFonts,
 } from '../../domain/fonts'
-import type { BoxShadow } from '../../domain/boxShadow'
+import { applyBoxShadowPatch, BOX_SHADOW_RANGES, DEFAULT_BOX_SHADOW, type BoxShadow, type BoxShadowPatch } from '../../domain/boxShadow'
 import {
   FONT_SCALE_PRESETS,
   FONT_SCALE_RANGE,
@@ -310,6 +310,31 @@ export function themeView(deck: LogoDeck): ThemeView {
  * set_theme
  * ------------------------------------------------------------------ */
 
+/** En skygges tall slik beskrivelsene skriver dem: «blur 16, spread 0, …». */
+function shadowText(shadow: BoxShadow): string {
+  return `blur ${shadow.blur}, spread ${shadow.spread}, offsetX ${shadow.offsetX}, offsetY ${shadow.offsetY}, color ${shadow.color}, opacity ${shadow.opacity}`
+}
+
+/** Ett av skyggens tall, med grensene fra domenet. */
+function shadowNumber(property: keyof typeof BOX_SHADOW_RANGES, text: string) {
+  const range = BOX_SHADOW_RANGES[property]
+  return z.number().min(range.min).max(range.max).optional().describe(`${text} ${range.min}–${range.max}.`)
+}
+
+/** Det et kall kan sende for skyggen: hver egenskap for seg, utelatte beholdes. */
+const boxShadowInputSchema = z.strictObject({
+  blur: shadowNumber('blur', 'Uskarphetsradius i px; 0 er en skarp skygge.'),
+  spread: shadowNumber('spread', 'Spredning i px; negativ krymper skyggen innenfor boksen.'),
+  offsetX: shadowNumber('offsetX', 'Vannrett forskyvning i px; positiv mot høyre.'),
+  offsetY: shadowNumber('offsetY', 'Loddrett forskyvning i px; positiv nedover.'),
+  color: z
+    .string()
+    .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
+    .optional()
+    .describe('Skyggens farge som #rrggbb.'),
+  opacity: shadowNumber('opacity', 'Hovedskyggens dekkevne;'),
+})
+
 /** «tett 0.75, normal 1, …» — the chooser's own vocabulary, from its own list. */
 function presetHint(presets: readonly ThemeScalePreset[]): string {
   return presets.map((preset) => `${preset.label.toLowerCase()} ${preset.value}`).join(', ')
@@ -428,7 +453,14 @@ export const setThemeOperation = defineOperation({
     boxShadows: z
       .boolean()
       .optional()
-      .describe('Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. Endrer ingen geometri.'),
+      .describe(
+        'Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. false skjuler skyggene og beholder boxShadow, så true gir dem tilbake som de var. Endrer ingen geometri.',
+      ),
+    boxShadow: boxShadowInputSchema
+      .optional()
+      .describe(
+        `Skyggen boksene kaster når boxShadows er true, i logiske px på sliden (1600 × 900), så den skaleres med sliden. blur er uskarpheten, spread spredningen (negativ krymper skyggen), offsetX/offsetY forskyvningen (positiv mot høyre/nedover, negativ motsatt vei), color fargen som #rrggbb og opacity dekkevnen 0–1. Under hovedskyggen tegnes en kort kontaktskygge avledet av den samme skyggen; den forsvinner når blur er 0. Standard (dagens skygge) er ${shadowText(DEFAULT_BOX_SHADOW)}. Utelatte egenskaper beholder det de har. Bare maling: endrer ingen geometri og avvises aldri for plass.`,
+      ),
     titledCardStyle: z
       .enum(TITLED_CARD_STYLES)
       .optional()
@@ -477,6 +509,7 @@ function patchFrom(
     spacing?: number
     fontScale?: number
     boxShadows?: boolean
+    boxShadow?: BoxShadowPatch
     titledCardStyle?: TitledCardStyle
     slideTitleStyle?: SlideTitleStyle
     cardEffects?: ThemeEffectsInput
@@ -489,9 +522,21 @@ function patchFrom(
     ...(input.spacing === undefined ? {} : { spacing: input.spacing }),
     ...(input.fontScale === undefined ? {} : { fontScale: input.fontScale }),
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
+    ...(input.boxShadow === undefined ? {} : { boxShadow: mergedBoxShadow(current.boxShadow, input.boxShadow) }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
     ...(input.slideTitleStyle === undefined ? {} : { slideTitleStyle: input.slideTitleStyle }),
   }
+}
+
+/**
+ * Temaets skygge med det som ble sendt lagt over; det som ble utelatt,
+ * beholdes. Skjemaet har allerede sjekket grensene; en verdi det likevel ikke
+ * godtar, sendes videre uendret, så `setTheme` avviser den med sin egen
+ * melding i stedet for at den forsvinner her.
+ */
+function mergedBoxShadow(current: BoxShadow, sent: BoxShadowPatch): BoxShadow {
+  const merged = applyBoxShadowPatch(current, sent)
+  return merged.ok ? merged.value : { ...current, ...sent }
 }
 
 /** Det et kall kan sende for skriftene: en id setter, `null` følger den felles. */
