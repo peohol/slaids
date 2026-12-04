@@ -161,7 +161,7 @@ test.describe('presentation mode', () => {
       .toBe(before.index + 1)
   })
 
-  test('viser referansesliden og teller den med etter avkrysning', { tag: '@pr' }, async ({ page }) => {
+  test('viser referansesliden uten fremdriftsindikator', { tag: '@pr' }, async ({ page }) => {
     await createPresentation(page, 'Referanser')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -183,7 +183,8 @@ test.describe('presentation mode', () => {
     await expect(page.getByTestId('stage-slide')).toContainText('En viktig kilde')
     await expect(page.getByTestId('stage-slide')).toHaveAttribute('data-readonly', '')
 
-    // Fremdriftslinjen er allerede full på siste ordinære slide.
+    // Fremdriftslinjen er full på siste ordinære slide; referansesliden er
+    // avledet, telles ikke og har ingen indikator (§ 15.6 F).
     await page.getByTestId('present').click()
     await expect.poll(() => presentedPage(page)).toEqual({ index: 2, count: 3 })
     await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH, 0)
@@ -191,31 +192,7 @@ test.describe('presentation mode', () => {
     await expect.poll(() => presentedPage(page)).toEqual({ index: 3, count: 3 })
     await expect(page.getByTestId('present-view')).toContainText('Referanser')
     await expect(page.getByTestId('present-view')).toContainText('En viktig kilde')
-    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH, 0)
-
-    await page.keyboard.press('Escape')
-    await page.getByTestId('back-to-library').click()
-    await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()
-    const settings = page.getByTestId('user-settings-modal')
-    const includeReferences = settings.getByRole('checkbox', { name: 'Tell med referanseslides i fremdriftslinjen' })
-    await expect(includeReferences).not.toBeChecked()
-    await includeReferences.click()
-    // Lagret når avkrysningen er tilgjengelig igjen; først da gjelder valget.
-    await expect(includeReferences).toBeEnabled()
-    await expect(includeReferences).toBeChecked()
-    await settings.getByRole('button', { name: 'Lukk' }).click()
-    await page.getByTestId('open-presentation').filter({ hasText: 'Referanser' }).click()
-    await page.reload()
-    await expect(page.getByTestId('editor')).toBeVisible()
-
-    await page.getByTestId('present').click()
-    await page.keyboard.press('Home')
-    await page.keyboard.press('ArrowRight')
-    await expect.poll(() => presentedPage(page)).toEqual({ index: 2, count: 3 })
-    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 2, 0)
-    await page.keyboard.press('ArrowRight')
-    await expect.poll(() => presentedPage(page)).toEqual({ index: 3, count: 3 })
-    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH, 0)
+    await expect.poll(async () => (await progressBar(page))?.present ?? false).toBe(false)
   })
 
   test('leaves the derived slide when an authored slide is selected again', async ({ page }) => {
@@ -347,7 +324,7 @@ test.describe('presentation mode', () => {
     await expect(page.getByTestId('filmstrip-derived')).toHaveCount(0)
   })
 
-  test('draws a progress indicator on every page but the cover', async ({ page }) => {
+  test('draws a progress indicator on every ordinary page, cover included', async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fremdrift')
     await page.getByTestId('add-slide').click()
@@ -358,12 +335,13 @@ test.describe('presentation mode', () => {
     await page.getByTestId('present').click()
     await page.keyboard.press('Home')
     await expect.poll(() => presentedPage(page)).toEqual({ index: 1, count: 4 })
-    // The cover is the way in to the deck, not a step through it.
-    expect((await progressBar(page))?.present).toBe(false)
+    // The cover is page 1 of 4 (§ 15.6 F).
+    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 4, 0)
 
-    // Three slides after the cover, so the first of them is one third of the way.
+    // The first slide after the cover is half of the way.
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => presentedPage(page)).toEqual({ index: 2, count: 4 })
+    await expect.poll(async () => (await progressBar(page))?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 2, 0)
     const first = await progressBar(page)
     expect(first?.present).toBe(true)
     // Flush with the bottom and with both sides; only the gap above it is air.
@@ -371,7 +349,6 @@ test.describe('presentation mode', () => {
     expect(first?.right).toBeCloseTo(0, 0)
     expect(first?.bottom).toBeCloseTo(0, 0)
     expect(first?.height).toBeCloseTo(PROGRESS_HEIGHT, 0)
-    expect(first?.fillWidth).toBeCloseTo(SLIDE_WIDTH / 3, 0)
     expect(first?.transition).toBe('width 0.6s ease-in-out')
 
     await page.keyboard.press('End')

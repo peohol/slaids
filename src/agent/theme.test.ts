@@ -19,7 +19,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { FONT_OPTIONS, GUARANTEED_FONT_IDS, findFontById, isGuaranteedFont, themeFont } from '../domain/fonts'
-import { MIN_TEXT_WIDTH } from '../domain/constants'
+import { MIN_TEXT_WIDTH, PROGRESS_BAR_HEIGHT } from '../domain/constants'
 import { computeMainRect, computeSlideGeometry, computeTitleRect } from '../domain/geometry'
 import {
   DEFAULT_FONT_SCALE,
@@ -183,6 +183,7 @@ describe('å lese temaet', () => {
           accent: { opacity: 1, blur: 0, brightness: 1 },
         },
       },
+      progressIndicator: true,
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
@@ -395,6 +396,41 @@ describe('set_theme', () => {
     })
     expect(kept.theme.slideTitleStyle).toBe('pill')
     expect((await stored(context, deck.presentationId)).theme.slideTitleStyle).toBe('pill')
+  })
+
+  it('slår fremdriftsindikatoren av og på, og hovedsonen får stripen tilbake', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const inspect = () =>
+      ok<ContentSlideInspection>(context, 'inspect_slide', {
+        presentationId: deck.presentationId,
+        slideId: deck.slideId,
+      })
+    const before = await inspect()
+
+    const off = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      progressIndicator: false,
+    })
+    expect(off.theme.progressIndicator).toBe(false)
+    expect((await stored(context, deck.presentationId)).theme.progressIndicator).toBe(false)
+    const rootRect = async () => (await inspect()).zones.find((zone) => zone.nodeId === deck.nodeId)!.rect
+    const original = before.zones.find((zone) => zone.nodeId === deck.nodeId)!.rect
+    expect((await rootRect()).height).toBe(original.height + PROGRESS_BAR_HEIGHT)
+
+    // Et kall uten feltet lar valget stå.
+    const kept = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadows: false,
+    })
+    expect(kept.theme.progressIndicator).toBe(false)
+
+    const on = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      progressIndicator: true,
+    })
+    expect(on.theme.progressIndicator).toBe(true)
+    expect(await rootRect()).toEqual(original)
   })
 
   it('avviser et ukjent utseende på slidetittelen uten å skrive', async () => {

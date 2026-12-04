@@ -67,7 +67,6 @@ const CHUNK_BYTES = 256 * 1024
 export interface PdfExportSource {
   presentation: Presentation
   citationStyle?: CitationStyle
-  includeReferencesInProgress?: boolean
   assets: PreviewAssetReader
 }
 

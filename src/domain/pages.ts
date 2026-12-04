@@ -63,25 +63,23 @@ export function deckPages(deck: DeckSource, options: DeckPageOptions = {}): Deck
 }
 
 /**
- * Fremdrift fra 0 til 1 per side-ID. Forsiden har ingen indikator.
- * Referanseslidene beholder fremdriften fra forrige side med mindre de telles med.
+ * Fremdrift fra 0 til 1 per side-ID (§ 15.6 F).
+ *
+ * Bare de ordinære sidene telles – forsiden og senere inndelinger med –
+ * slik at første side er 1/N og siste N/N, altså full. Avledede sider
+ * (referanseslides og QR-siden) er aldri med i teller eller nevner og får
+ * ingen verdi, så de tegner ingen indikator.
+ *
+ * Hvilke sider som er avledet, avgjøres av sidemodellen (`isDerivedPage`),
+ * aldri av tittel eller plass i rekka. Om indikatoren vises i det hele tatt,
+ * er temaets sak og avgjøres der siden tegnes (`SlideProgressBar`), av det
+ * samme temaet som gir geometrien – så tellingen avhenger bare av siderekka.
  */
 export type DeckProgress = ReadonlyMap<string, number>
 
-export function deckProgress(
-  pages: readonly DeckPage[],
-  includeReferencesInProgress = false,
-): DeckProgress {
-  const afterCover = pages.slice(1)
-  const counts = (page: DeckPage) => includeReferencesInProgress || page.kind !== 'reference-slide'
-  const total = afterCover.filter(counts).length
-  const progress = new Map<string, number>()
-  let position = 0
-  for (const page of afterCover) {
-    if (counts(page)) position += 1
-    progress.set(page.id, total > 0 ? position / total : 0)
-  }
-  return progress
+export function deckProgress(pages: readonly DeckPage[]): DeckProgress {
+  const counted = pages.filter((page) => !isDerivedPage(page))
+  return new Map(counted.map((page, index) => [page.id, (index + 1) / counted.length]))
 }
 
 /**

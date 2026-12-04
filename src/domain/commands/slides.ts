@@ -671,6 +671,9 @@ function minimumRefusalMessage(patch: Partial<PresentationTheme>): string {
   if (patch.slideTitleStyle !== undefined && !spacing) {
     return 'En tittelpille gjør tittelsonen så høy at soner blir mindre enn minstemålet. Behold ren tekst, eller del sliden i færre soner først.'
   }
+  if (patch.progressIndicator !== undefined && !spacing && !size) {
+    return 'Fremdriftsindikatoren tar en stripe nederst på hver slide, og da blir soner mindre enn minstemålet. Del sliden i færre soner først.'
+  }
   return 'Denne endringen gjør at soner blir mindre enn minstemålet. Del sliden i færre soner først.'
 }
 
@@ -693,6 +696,9 @@ function refusalMessage(patch: Partial<PresentationTheme>): string {
   }
   if (patch.slideTitleStyle !== undefined && !fonts && !spacing && !size) {
     return 'Dette utseendet på slidetittelen gjør at innhold ikke lenger får plass. Kort ned innholdet først, eller velg ren tekst.'
+  }
+  if (patch.progressIndicator !== undefined && !fonts && !spacing && !size) {
+    return 'Fremdriftsindikatoren tar en stripe nederst på hver slide, og da får ikke innholdet lenger plass. Kort ned innholdet først.'
   }
   return 'Denne endringen gjør at innhold ikke lenger får plass. Kort ned innholdet først.'
 }

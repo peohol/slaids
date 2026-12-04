@@ -94,7 +94,7 @@ describe('det som kommer ut', () => {
     expect(await storedPresentation(context, deck.presentationId)).toEqual(presentation)
   })
 
-  it.each([false, true])('bruker eierens fremdriftsvalg %s gjennom agentens preview-flyt', async (includeReferences) => {
+  it.each([true, false])('følger temaets fremdriftsindikator (%s) og teller ikke referanseslides', async (shown) => {
     let html = ''
     const context = testAgentContext({
       preview: slidePreviewRenderer((raster) => {
@@ -120,19 +120,17 @@ describe('det som kommer ut', () => {
       blocks: [{ type: 'paragraph', spans: [{ citation: [added.reference.id] }] }],
     })
     const presentation = await storedPresentation(context, deck.presentationId)
-    presentation.includeReferencesInProgress = !includeReferences
+    presentation.theme = { ...presentation.theme, progressIndicator: shown }
     await context.repository.savePresentation(presentation)
-    await context.repository.updateUserSettings(null, {
-      includeReferencesInProgress: includeReferences,
-    })
 
     const view = await agentOperation<SlidePreviewView>(context, 'render_slide_preview', {
       presentationId: deck.presentationId,
       slideId: deck.slideId,
     })
 
-    const width = includeReferences ? '50%' : '100%'
-    expect(html).toMatch(new RegExp(`data-testid="slide-progress-fill" style="[^"]*width:${width};`))
+    // Forsiden er 1/2 og sliden 2/2: referansesliden etter den telles ikke.
+    if (shown) expect(html).toMatch(/data-testid="slide-progress-fill" style="[^"]*width:100%;/)
+    else expect(html).not.toContain('data-testid="slide-progress"')
     expect(view.revision).toBe(presentationRevision(presentation))
     expect(await storedPresentation(context, deck.presentationId)).toEqual(presentation)
   })

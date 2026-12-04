@@ -43,7 +43,7 @@ import {
   type LogoReservation,
   type SectionGeometry,
 } from './geometry'
-import { geometryForTheme, sectionGeometryForTheme } from './metrics'
+import { geometryForTheme, progressReservation, sectionGeometryForTheme } from './metrics'
 import { isDocEmpty } from './richdoc'
 import type { PresentationTheme, Rect, SectionSlide, Slide, ThemeLogo } from './types'
 
@@ -173,11 +173,12 @@ function sectionBlocks(geometry: SectionGeometry, section: SectionSlide): {
 }
 
 /**
- * Sideflatens nederste kant for en inndeling: slidens bunn på forsiden, som
- * ikke har fremdriftsindikator, og oversiden av indikatoren på de senere.
+ * Sideflatens nederste kant for en inndeling: oversiden av
+ * fremdriftsindikatoren når temaet viser den, ellers slidens bunn. Forsiden
+ * er en ordinær side og har indikatoren som de andre (§ 15.6 F).
  */
-export function sectionFloor(isFront: boolean): number {
-  return isFront ? SLIDE_HEIGHT : SLIDE_HEIGHT - PROGRESS_BAR_HEIGHT
+export function sectionFloor(theme: Pick<Partial<PresentationTheme>, 'progressIndicator'>): number {
+  return SLIDE_HEIGHT - progressReservation(theme)
 }
 
 /** Logoens sentrum på en inndeling, i høyden. */
@@ -188,14 +189,13 @@ function sectionLogoCentre(block: SectionBlock, placement: LogoSectionPlacement,
 /** Den største logohøyden én inndeling har plass til. */
 function sectionMaxHeight(
   section: SectionSlide,
-  isFront: boolean,
+  floor: number,
   placement: LogoSectionPlacement,
   geometry: SectionGeometry,
   gap: number,
   inset: number,
 ): number {
   const { shown, drawn } = sectionBlocks(geometry, section)
-  const floor = sectionFloor(isFront)
   const centre = sectionLogoCentre(shown, placement, floor)
   if (placement === 'above') {
     return Math.min(2 * (drawn.top - gap - centre), 2 * (centre - inset))
@@ -214,13 +214,13 @@ function sectionLimit(deck: LogoDeck, logo: ThemeLogo): number {
   const geometry = computeSectionGeometry(options)
   const widest = (SLIDE_WIDTH - options.inset * 2) / logo.aspect
   let limit = widest
-  const frontId = deck.slides[0]?.id
+  const floor = sectionFloor(deck.theme)
   for (const section of sectionsWithLogo(logo, deck.slides)) {
     limit = Math.min(
       limit,
       sectionMaxHeight(
         section,
-        section.id === frontId,
+        floor,
         logo.sections.placement,
         geometry,
         options.gap,
@@ -241,7 +241,7 @@ export function sectionLogoRect(
   if (!placed) return null
   if (placed.pages === 'front' && section.id !== placed.frontId) return null
   const geometry = computeSectionGeometry(sectionGeometryForTheme(theme))
-  const floor = sectionFloor(section.id === placed.frontId)
+  const floor = sectionFloor(theme)
   const centre = sectionLogoCentre(sectionBlocks(geometry, section).shown, placed.placement, floor)
   return {
     x: (SLIDE_WIDTH - placed.width) / 2,
@@ -279,9 +279,9 @@ function slideMaxHeight(
   aspect: number,
   geometry: ReturnType<typeof geometryForTheme>,
 ): number {
-  const { gap, inset, titleHeight } = geometry
+  const { gap, inset, titleHeight, progressHeight } = geometry
   const width = SLIDE_WIDTH - inset * 2
-  const height = SLIDE_HEIGHT - inset * 2 - PROGRESS_BAR_HEIGHT
+  const height = SLIDE_HEIGHT - inset * 2 - progressHeight
   const titlePart = hasTitle ? titleHeight + gap : 0
   if (edge === 'top' || edge === 'bottom') {
     return Math.min(height - titlePart - gap - minimum.height, width / aspect)

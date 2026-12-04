@@ -83,6 +83,7 @@ import {
   FONT_SCALE_PRESETS,
   FONT_SCALE_RANGE,
   geometryForTheme,
+  showsProgressIndicator,
   SPACING_PRESETS,
   SPACING_RANGE,
   type ThemeScalePreset,
@@ -92,6 +93,7 @@ import {
   LOGO_SECTION_PLACEMENTS,
   LOGO_SECTION_VISIBILITIES,
   LOGO_SLIDE_POSITIONS,
+  PROGRESS_BAR_HEIGHT,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   SLIDE_TITLE_STYLES,
@@ -204,6 +206,12 @@ export interface ThemeView {
    */
   cardEffects: ThemeEffectsView
   /**
+   * Om ordinære sider (forsiden og inndelinger med) viser fremdriftsindikatoren
+   * nederst (§ 15.6 F). Den tar en stripe på PROGRESS_BAR_HEIGHT fra hovedsonen
+   * når den er på; referanseslides og QR-siden har den aldri og telles ikke.
+   */
+  progressIndicator: boolean
+  /**
    * Logoen i temaet, eller `null` uten logo. Den settes med `set_theme_logo`,
    * eller i editorens temaeditor; her leses den, så det er tydelig hvorfor
    * sonene har mindre plass.
@@ -309,6 +317,7 @@ export function themeView(deck: LogoDeck): ThemeView {
     titledCardStyle: theme.titledCardStyle,
     slideTitleStyle: theme.slideTitleStyle,
     cardEffects: effectsView(theme.cardEffects),
+    progressIndicator: showsProgressIndicator(theme),
     logo: logoView(deck),
   }
 }
@@ -435,7 +444,7 @@ export const themeSurfaceEffectSchema = z.strictObject({
 export const setThemeOperation = defineOperation({
   name: 'set_theme',
   summary:
-    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel, utseendet på slidetittelen og kortenes bakgrunnseffekter (opasitet, bakgrunnsuskarphet og bakgrunnslysstyrke). Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes bakgrunnseffekter kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
+    'Sett presentasjonens tema: font for titler, font for brødtekst, luft, skriftstørrelse, skygger, utseendet på kort med tittel, utseendet på slidetittelen, kortenes bakgrunnseffekter (opasitet, bakgrunnsuskarphet og bakgrunnslysstyrke) og om fremdriftsindikatoren vises. Temaet er globalt – enkeltslides kan ikke avvike; bare kortenes bakgrunnseffekter kan overstyres per kort (surfaceEffects i set_zone_card). Farger og gradienter er ikke her: de settes per inndeling med set_section_colors, og arves av slidene fram til neste inndeling. Alt måles på nytt mot hele dekket, og en endring som ville skjult innhold avvises med CONTENT_DOES_NOT_FIT uten at noe lagres. Utelatte felter beholder verdien de har.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
@@ -513,6 +522,12 @@ export const setThemeOperation = defineOperation({
       .describe(
         `${SURFACE_EFFECTS_HINT} Temaet har én fellesverdi per egenskap (shared) og fire grupper: kortbakgrunn (card), korttittelbakgrunn (cardTitle), tittelpiller (titlePill) og aksentformatering (accent). En gruppe følger fellesverdien for hver egenskap den ikke har frikoblet: et tall i en gruppe frikobler egenskapen, null kobler den til fellesverdien igjen. Temaets valg for kort gjelder alle kort som ikke har valgt noe selv; enkeltkort kan overstyre hver egenskap med surfaceEffects i set_zone_card. Utelatte grupper og egenskaper beholder det de har. Standard er opacity 1, blur 0 og brightness 1 som fellesverdi og alle grupper koblet: heldekkende flater uten effekt.`,
       ),
+    progressIndicator: z
+      .boolean()
+      .optional()
+      .describe(
+        `Om fremdriftsindikatoren vises: en stripe på ${PROGRESS_BAR_HEIGHT} px helt nederst på hver ordinær side, forsiden og inndelinger med, i aksentfargen til inndelingen som styrer siden. Den fylles fra 1/N på første side til helt full på siste. Referanseslides og QR-siden har den aldri og telles ikke. Standard er på. Slått på tar den ${PROGRESS_BAR_HEIGHT} px av hovedsonens høyde på hver slide, så en endring som ville gjort en sone for liten avvises med ZONE_TOO_SMALL, og en som ville skjult tekst med CONTENT_DOES_NOT_FIT. Slått av gir hver slide like mye mer plass.`,
+      ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; theme: ThemeView }>> {
     return mutatePresentation(context, input, (presentation) => {
@@ -545,6 +560,7 @@ function patchFrom(
     titledCardStyle?: TitledCardStyle
     slideTitleStyle?: SlideTitleStyle
     cardEffects?: ThemeEffectsInput
+    progressIndicator?: boolean
   },
   current: PresentationTheme,
 ): Result<Partial<PresentationTheme>> {
@@ -561,6 +577,7 @@ function patchFrom(
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
     ...(input.slideTitleStyle === undefined ? {} : { slideTitleStyle: input.slideTitleStyle }),
+    ...(input.progressIndicator === undefined ? {} : { progressIndicator: input.progressIndicator }),
   })
 }
 
