@@ -58,8 +58,8 @@ function inside(inner: Rect, outer: Rect): boolean {
 }
 
 describe('valget', () => {
-  it('er ren tekst eller tittelpille, og ren tekst er standard', () => {
-    expect(SLIDE_TITLE_STYLES).toEqual(['text', 'pill'])
+  it('er ren tekst, tittelpille eller kantforankret tittelpille, og ren tekst er standard', () => {
+    expect(SLIDE_TITLE_STYLES).toEqual(['text', 'pill', 'edge-pill'])
     expect(DEFAULT_SLIDE_TITLE_STYLE).toBe('text')
     expect(defaultTheme().slideTitleStyle).toBe('text')
     expect(themeMetrics({}).slideTitleStyle).toBe('text')
@@ -79,7 +79,7 @@ describe('tittelsonen', () => {
       expect(metrics.titleZoneHeight).toBe(titleZoneHeightFor(metrics.titleFontSize))
       expect(metrics.titlePill).toBeNull()
       const options = geometryForTheme(theme)
-      expect(computeTitleLineRect(true, options)).toEqual(computeTitleRect(true, options))
+      expect(computeTitleLineRect('center', options)).toEqual(computeTitleRect('center', options))
     }
   })
 
@@ -99,8 +99,8 @@ describe('tittelsonen', () => {
     for (const theme of everyTheme('pill')) {
       const metrics = themeMetrics(theme)
       const options = geometryForTheme(theme)
-      const zone = computeTitleRect(true, options)!
-      const line = computeTitleLineRect(true, options)!
+      const zone = computeTitleRect('center', options)!
+      const line = computeTitleLineRect('center', options)!
       const paddingX = metrics.titleFontSize * SECTION_PILL_PADDING_X_EM
       expect(line.width).toBeCloseTo(zone.width - paddingX * 2, 9)
       expect(line.x - zone.x).toBeCloseTo(paddingX, 9)
@@ -116,17 +116,17 @@ describe('tittelsonen', () => {
     for (const theme of everyTheme('pill')) {
       const options = geometryForTheme(theme)
       const geometry = computeSlideGeometry(slide, options)
-      expect(geometry.titleLineRect).toEqual(computeTitleLineRect(true, options))
+      expect(geometry.titleLineRect).toEqual(computeTitleLineRect('center', options))
       expect(geometry.mainRect.y).toBe(geometry.titleRect!.y + geometry.titleRect!.height + options.gap)
-      expect(geometry.mainRect).toEqual(computeMainRect(true, options))
+      expect(geometry.mainRect).toEqual(computeMainRect('center', options))
     }
   })
 
   it('følger en logo øverst ned, som tittelsonen gjør', () => {
     const theme = { ...defaultTheme(), slideTitleStyle: 'pill' as const }
     const options = { ...geometryForTheme(theme), logo: { edge: 'top' as const, size: 80 } }
-    const zone = computeTitleRect(true, options)!
-    expect(inside(computeTitleLineRect(true, options)!, zone)).toBe(true)
+    const zone = computeTitleRect('center', options)!
+    expect(inside(computeTitleLineRect('center', options)!, zone)).toBe(true)
     expect(zone.y).toBe(options.inset + 80 + options.gap)
   })
 })
@@ -140,7 +140,7 @@ describe('målingen', () => {
         const pill = { ...theme, slideTitleStyle: 'pill' as const }
         const options = { fitsTitle: estimateTitleFitChecker }
         const measure = (t: PresentationTheme) =>
-          estimateTitleFit(slide.title, computeTitleLineRect(true, geometryForTheme(t))!, { theme: t })
+          estimateTitleFit(slide.title, computeTitleLineRect('center', geometryForTheme(t))!, { theme: t })
         // Ingen avrunding på veien: der begge renner over, er forskjellen polstringen.
         const text = measure(theme)
         const inPill = measure(pill)
@@ -165,7 +165,7 @@ describe('å bytte utseende', () => {
   function longestTitle() {
     const deck = createPresentation({ title: 'Lang' })
     const slide = contentAt(deck, 1)
-    const line = computeTitleLineRect(true, geometryForTheme(deck.theme))!
+    const line = computeTitleLineRect('center', geometryForTheme(deck.theme))!
     let length = 1
     while (estimateTitleFit(titleDoc('A'.repeat(length + 1)), line, { theme: deck.theme }).fits) length += 1
     return {
@@ -247,12 +247,12 @@ describe('kontrast', () => {
   const unreadable = normalizeGradient({ type: 'linear', stops: [{ color: '#000000' }, { color: '#ffffff' }] })
   if (!unreadable.ok) throw new Error(unreadable.message)
 
-  it('sier fra om aksenten på en slide med tittelpille, ikke med ren tekst', () => {
+  it('sier fra om aksenten på en slide med tittelpille (begge slag), ikke med ren tekst', () => {
     for (const style of SLIDE_TITLE_STYLES) {
       const deck = createPresentation({ title: 'Kontrast', theme: { ...defaultTheme(), slideTitleStyle: style } })
       deck.slides[0].accentColor = unreadable.value
       const slide = contentAt(deck, 1)
-      expect(fillWarnings(deck, slide.id).includes('accent')).toBe(style === 'pill')
+      expect(fillWarnings(deck, slide.id).includes('accent')).toBe(style !== 'text')
     }
   })
 })

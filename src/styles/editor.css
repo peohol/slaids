@@ -4666,7 +4666,7 @@ span.theme-shadow__color {
   border-radius: 4px;
 }
 
-/* Slidetittelens utseende i temaeditoren: en tittelstrek, ren eller i en pille. */
+/* Slidetittelens utseende i temaeditoren: en tittelstrek, ren, i en pille eller i en kantpille. */
 .title-look {
   display: flex;
   flex-direction: column;
@@ -4689,6 +4689,14 @@ span.theme-shadow__color {
   border-radius: 999px;
 }
 
+/* Kantpillen vises venstrejustert: den går ut til kanten og er bare avrundet innvendig. */
+.title-look[data-look='edge-pill'] .title-look__title {
+  align-self: flex-start;
+  margin-left: -12px;
+  padding-left: 12px;
+  border-radius: 0 999px 999px 0;
+}
+
 /* Tittelen, som en strek. */
 .title-look__title::after {
   content: '';
@@ -4705,7 +4713,7 @@ span.theme-shadow__color {
   background: #fff;
 }
 
-.title-look[data-shadows='on'][data-look='pill'] .title-look__title,
+.title-look[data-shadows='on']:not([data-look='text']) .title-look__title,
 .title-look[data-shadows='on'] .title-look__body {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 }

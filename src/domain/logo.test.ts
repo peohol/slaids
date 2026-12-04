@@ -16,17 +16,18 @@ import {
 } from './constants'
 import { addSection, setSectionSubtitle, setSlideTitle } from './commands'
 import { createUntitledCard } from './content'
-import { computeSectionGeometry, computeSlideGeometry, minimumSizeFor } from './geometry'
+import { computeSectionGeometry, computeSlideGeometry, minimumSizeFor, titlePlacementOf } from './geometry'
 import {
   LOGO_HANDLES,
   LOGO_HANDLE_DIRECTION,
   deckLogoLayout,
   geometryForDeck,
   logoGroupPatch,
-  logoGrowth,
+  logoGroupOf,
   logoHandlesFor,
   logoLimits,
   logoMoveTargets,
+  logoRectAtHeight,
   logoRectOnPage,
   nearestLogoTarget,
   patchedLogo,
@@ -36,6 +37,7 @@ import {
   slideLogoRect,
   themeAssetIds,
   withLogoPatch,
+  type LogoHandle,
   type LogoPage,
 } from './logo'
 import { geometryForTheme, sectionGeometryForTheme } from './metrics'
@@ -58,7 +60,7 @@ function logo(overrides: Partial<ThemeLogo> = {}): ThemeLogo {
     assetId: 'a_logo',
     aspect: 2,
     sections: { visibility: 'all', placement: 'above', height: 160 },
-    slides: { visible: true, position: 'top-right', height: 72 },
+    slides: { visible: true, position: 'top-right', height: 72, titleRow: false },
     ...overrides,
   }
 }
@@ -120,7 +122,7 @@ describe('logo på vanlige slides', () => {
         // Ønsket er hele sidens høyde: det som tegnes er det plassen tillater.
         const presentation = withLogo(
           deckWithUntitled(),
-          logo({ aspect, slides: { visible: true, position, height: SLIDE_HEIGHT } }),
+          logo({ aspect, slides: { visible: true, position, height: SLIDE_HEIGHT, titleRow: false } }),
         )
         const layout = deckLogoLayout(presentation)
         expect(layout?.slides).not.toBeNull()
@@ -135,7 +137,7 @@ describe('logo på vanlige slides', () => {
 
         for (const slide of presentation.slides) {
           if (slide.kind !== 'content') continue
-          const rect = slideLogoRect(layout, slide.title !== null, options)!
+          const rect = slideLogoRect(layout, titlePlacementOf(slide), options)!
           const geometry = computeSlideGeometry(slide, options)
           expect(rect.height).toBeGreaterThanOrEqual(LOGO_MIN_HEIGHT)
           expect(rect.width / rect.height).toBeCloseTo(aspect, 6)
@@ -152,10 +154,10 @@ describe('logo på vanlige slides', () => {
   }
 
   it('tegner ønsket høyde når den får plass, og står i hjørnet den er satt i', () => {
-    const presentation = withLogo(deck(), logo({ slides: { visible: true, position: 'top-left', height: 60 } }))
+    const presentation = withLogo(deck(), logo({ slides: { visible: true, position: 'top-left', height: 60, titleRow: false } }))
     const options = geometryForDeck(presentation)
     const { inset } = geometryForTheme(presentation.theme)
-    const rect = slideLogoRect(deckLogoLayout(presentation), true, options)!
+    const rect = slideLogoRect(deckLogoLayout(presentation), 'center', options)!
     expect(rect).toEqual({ x: inset, y: inset, width: 120, height: 60 })
     // Tittelen flyttes ned under logoen, med det vanlige gapet mellom.
     const geometry = computeSlideGeometry(contentAt(presentation, 1), options)
@@ -164,8 +166,8 @@ describe('logo på vanlige slides', () => {
 
   it('plasserer de tre øverste og de tre nederste langs kanten', () => {
     const at = (position: LogoSlidePosition) => {
-      const presentation = withLogo(deck(), logo({ slides: { visible: true, position, height: 50 } }))
-      return slideLogoRect(deckLogoLayout(presentation), true, geometryForDeck(presentation))!
+      const presentation = withLogo(deck(), logo({ slides: { visible: true, position, height: 50, titleRow: false } }))
+      return slideLogoRect(deckLogoLayout(presentation), 'center', geometryForDeck(presentation))!
     }
     expect(at('top').x).toBeCloseTo((SLIDE_WIDTH - 100) / 2)
     expect(at('top-right').x + 100).toBeCloseTo(SLIDE_WIDTH - geometryForTheme().inset)
@@ -176,7 +178,7 @@ describe('logo på vanlige slides', () => {
   })
 
   it('reserverer ingenting når logoen er slått av på slides', () => {
-    const presentation = withLogo(deck(), logo({ slides: { visible: false, position: 'top', height: 72 } }))
+    const presentation = withLogo(deck(), logo({ slides: { visible: false, position: 'top', height: 72, titleRow: false } }))
     expect(deckLogoLayout(presentation)?.slides).toBeNull()
     expect(geometryForDeck(presentation).logo).toBeNull()
   })
@@ -184,7 +186,7 @@ describe('logo på vanlige slides', () => {
   it('blir mindre når en slide trenger mer plass, og forsvinner under minstemålet', () => {
     const base = withLogo(
       deck(),
-      logo({ aspect: 4, slides: { visible: true, position: 'left', height: SLIDE_HEIGHT } }),
+      logo({ aspect: 4, slides: { visible: true, position: 'left', height: SLIDE_HEIGHT, titleRow: false } }),
     )
     const before = logoLimits(base)!.slides
     // Kort side om side: hvert av dem har et minstemål, og det gjør raden bred.
@@ -229,7 +231,7 @@ describe('logo på vanlige slides', () => {
 describe('logoens største høyde og fremdriftsindikatoren', () => {
   it('gir vanlige slides stripen tilbake når indikatoren er av', () => {
     // En høy, smal logo øverst: høyden, ikke bredden, setter grensen.
-    const on = withLogo(deck(), logo({ aspect: 0.1, slides: { visible: true, position: 'top-left', height: SLIDE_HEIGHT } }))
+    const on = withLogo(deck(), logo({ aspect: 0.1, slides: { visible: true, position: 'top-left', height: SLIDE_HEIGHT, titleRow: false } }))
     const off = { ...on, theme: { ...on.theme, progressIndicator: false } }
     expect(logoLimits(off)!.slides - logoLimits(on)!.slides).toBe(PROGRESS_BAR_HEIGHT)
   })
@@ -334,12 +336,12 @@ describe('logo på inndelinger', () => {
 })
 
 describe('logoen dras på stagen (§ 15.3)', () => {
-  const slidePage: LogoPage = { kind: 'slide', hasTitle: true }
+  const slidePage: LogoPage = { kind: 'slide', title: 'center' }
 
   it('slår en endring sammen med det som står, uten å røre den andre gruppen', () => {
     const before = logo()
     const after = patchedLogo(before, logoGroupPatch('slides', { choice: 'left', height: 50 }))
-    expect(after.slides).toEqual({ visible: true, position: 'left', height: 50 })
+    expect(after.slides).toEqual({ visible: true, position: 'left', height: 50, titleRow: false })
     expect(after.sections).toEqual(before.sections)
     const placed = patchedLogo(before, logoGroupPatch('sections', { choice: 'below' }))
     expect(placed.sections).toMatchObject({ placement: 'below', height: 160 })
@@ -403,38 +405,77 @@ describe('logoen dras på stagen (§ 15.3)', () => {
     expect(nearestLogoTarget([], { x: 0, y: 0 }, 'bottom', LOGO_MOVE_HYSTERESIS)).toBe('bottom')
   })
 
+  /** Et dekk med logoen på vanlige slides slik testen vil ha den. */
+  function slideDeck(slides: Partial<ThemeLogo['slides']>, theme: Partial<Presentation['theme']> = {}): Presentation {
+    const base = deck()
+    return withLogo(
+      { ...base, theme: { ...base.theme, ...theme } },
+      logo({ slides: { visible: true, position: 'top-right', height: 72, titleRow: false, ...slides } }),
+    )
+  }
+
+  /** Kanten et håndtak drar, med fortegn slik at større er lenger bort fra sentrum. */
+  function outward(rect: Rect, handle: LogoHandle, axis: 'x' | 'y'): number {
+    const direction = LOGO_HANDLE_DIRECTION[handle][axis]
+    const start = axis === 'x' ? rect.x : rect.y
+    return direction < 0 ? -start : start + (axis === 'x' ? rect.width : rect.height)
+  }
+
+  /**
+   * Drar håndtaket `distance` bort fra sentrum langs aksen og svarer med
+   * høyden det ga, og hvor langt kanten faktisk flyttet seg, i den
+   * forhåndsviste logoen og i dekket med høyden lagret.
+   */
+  function drag(presentation: Presentation, page: LogoPage, handle: LogoHandle, axis: 'x' | 'y', distance: number) {
+    const layout = deckLogoLayout(presentation)!
+    const before = logoRectOnPage(layout, page, presentation.theme)!
+    const direction = LOGO_HANDLE_DIRECTION[handle][axis]
+    const delta = { x: 0, y: 0, [axis]: distance * direction }
+    const limit = logoLimits(presentation)!.slides
+    const height = resizedLogoHeight({ layout, page, theme: presentation.theme, handle, delta, limit })
+    const saved = withLogoPatch(presentation, logoGroupPatch(logoGroupOf(page), { height }))
+    const after = logoRectOnPage(deckLogoLayout(saved), page, saved.theme)!
+    const preview = logoRectAtHeight(layout, page, presentation.theme, height)!
+    expect(preview).toEqual(after)
+    return { height, moved: outward(after, handle, axis) - outward(before, handle, axis), limit }
+  }
+
   it('vokser bort fra sentrum og krymper mot det, med formen beholdt', () => {
-    const base = { height: 60, aspect: 2, growth: { x: 1, y: 1 }, limit: 200 }
-    expect(resizedLogoHeight({ ...base, handle: 's', delta: { x: 0, y: 20 } })).toBe(80)
-    expect(resizedLogoHeight({ ...base, handle: 'n', delta: { x: 0, y: 20 } })).toBe(40)
+    // Fast mot høyre og øvre kant: nedre kant følger pekeren én til én.
+    const corner = slideDeck({})
+    expect(drag(corner, slidePage, 's', 'y', 20).height).toBe(92)
+    expect(drag(corner, slidePage, 's', 'y', -20).height).toBe(52)
     // Bredden blir høyde gjennom formen: 40 bredere er 20 høyere.
-    expect(resizedLogoHeight({ ...base, handle: 'e', delta: { x: 40, y: 0 } })).toBe(80)
-    expect(resizedLogoHeight({ ...base, handle: 'w', delta: { x: 40, y: 0 } })).toBe(40)
-    // Et hjørne følger den aksen pekeren har flyttet seg mest langs.
-    expect(resizedLogoHeight({ ...base, handle: 'se', delta: { x: 10, y: 30 } })).toBe(90)
-    expect(resizedLogoHeight({ ...base, handle: 'nw', delta: { x: 20, y: 5 } })).toBe(50)
-    // En midtstilt logo vokser til begge sider, så kanten flytter seg halvparten.
-    expect(resizedLogoHeight({ ...base, growth: { x: 0.5, y: 0.5 }, handle: 's', delta: { x: 0, y: 10 } })).toBe(80)
+    expect(drag(corner, slidePage, 'w', 'x', 40).height).toBe(92)
+    // Et hjørne følger den aksen som gir størst endring.
+    expect(drag(corner, slidePage, 'sw', 'y', 30).height).toBe(102)
+    // Midt på nedre kant vokser logoen like mye til begge sider.
+    expect(drag(slideDeck({ position: 'bottom' }), slidePage, 'e', 'x', 10).height).toBe(82)
   })
 
   it('holder høyden mellom minstemålet og det gruppen har plass til', () => {
-    const base = { height: 60, aspect: 2, growth: { x: 1, y: 1 }, limit: 100 }
-    for (const handle of LOGO_HANDLES) {
-      const away = LOGO_HANDLE_DIRECTION[handle]
-      const far = (sign: number) => ({ x: 5000 * sign * away.x, y: 5000 * sign * away.y })
-      expect(resizedLogoHeight({ ...base, handle, delta: far(1) })).toBe(100)
-      expect(resizedLogoHeight({ ...base, handle, delta: far(-1) })).toBe(LOGO_MIN_HEIGHT)
+    for (const position of LOGO_SLIDE_POSITIONS) {
+      for (const titleRow of [false, true]) {
+        const presentation = slideDeck({ position, titleRow })
+        const layout = deckLogoLayout(presentation)!
+        const limit = logoLimits(presentation)!.slides
+        for (const handle of logoHandlesFor(layout, slidePage, presentation.theme)) {
+          const away = LOGO_HANDLE_DIRECTION[handle]
+          const far = (sign: number) => ({ x: 5000 * sign * away.x, y: 5000 * sign * away.y })
+          const resize = (delta: { x: number; y: number }) =>
+            resizedLogoHeight({ layout, page: slidePage, theme: presentation.theme, handle, delta, limit })
+          expect(resize(far(1)), `${position} ${titleRow} ${handle}`).toBe(limit)
+          expect(resize(far(-1)), `${position} ${titleRow} ${handle}`).toBe(LOGO_MIN_HEIGHT)
+        }
+      }
     }
-    expect(resizedLogoHeight({ ...base, handle: 's', delta: { x: 0, y: -5000 } })).toBe(LOGO_MIN_HEIGHT)
-    expect(resizedLogoHeight({ ...base, handle: 's', delta: { x: 0, y: 5000 } })).toBe(100)
   })
 
   it('tilbyr bare håndtak på kanter som flytter seg når logoen vokser', () => {
-    const at = (position: LogoSlidePosition) =>
-      logoHandlesFor(
-        deckLogoLayout(withLogo(deck(), logo({ slides: { visible: true, position, height: 72 } })))!,
-        slidePage,
-      ).sort()
+    const at = (position: LogoSlidePosition) => {
+      const presentation = slideDeck({ position })
+      return logoHandlesFor(deckLogoLayout(presentation)!, slidePage, presentation.theme).sort()
+    }
     // Fast mot høyre og nedre kant: bare venstre og øvre side kan flytte seg.
     expect(at('bottom-right')).toEqual(['n', 'nw', 'w'])
     expect(at('top-left')).toEqual(['e', 's', 'se'])
@@ -443,51 +484,82 @@ describe('logoen dras på stagen (§ 15.3)', () => {
     // Midt på høyre kant: vokser opp og ned, men ikke mot høyre.
     expect(at('right')).toEqual(['n', 'nw', 's', 'sw', 'w'])
     const presentation = withLogo(deck(), logo())
-    expect(logoHandlesFor(deckLogoLayout(presentation)!, { kind: 'section', section: sectionAt(presentation, 0) })).toEqual([
-      ...LOGO_HANDLES,
-    ])
+    expect(
+      logoHandlesFor(deckLogoLayout(presentation)!, { kind: 'section', section: sectionAt(presentation, 0) }, presentation.theme),
+    ).toEqual([...LOGO_HANDLES])
   })
 
   it('lar et tilbudt håndtak følge pekeren: kanten flytter seg like langt som pekeren', () => {
     for (const position of LOGO_SLIDE_POSITIONS) {
-      const presentation = withLogo(deck(), logo({ slides: { visible: true, position, height: 72 } }))
-      const layout = deckLogoLayout(presentation)!
-      const before = logoRectOnPage(layout, slidePage, presentation.theme)!
-      for (const handle of logoHandlesFor(layout, slidePage)) {
-        const away = LOGO_HANDLE_DIRECTION[handle]
-        // Pekeren rett utover langs den aksen håndtaket står på (y for kanter og hjørner, ellers x).
-        const delta = away.y !== 0 ? { x: 0, y: 10 * away.y } : { x: 10 * away.x, y: 0 }
-        const height = resizedLogoHeight({
-          height: 72,
-          aspect: 2,
-          handle,
-          delta,
-          growth: logoGrowth(layout, slidePage),
-          limit: 400,
-        })
-        const grown = withLogo(deck(), logo({ slides: { visible: true, position, height } }))
-        const after = logoRectOnPage(deckLogoLayout(grown), slidePage, grown.theme)!
-        const edge = (rect: Rect) =>
-          away.y !== 0
-            ? away.y < 0 ? rect.y : rect.y + rect.height
-            : away.x < 0 ? rect.x : rect.x + rect.width
-        expect(edge(after) - edge(before), `${position} ${handle}`).toBeCloseTo(
-          away.y !== 0 ? delta.y : delta.x,
-          0,
-        )
+      for (const titleRow of [false, true]) {
+        const presentation = slideDeck({ position, titleRow })
+        const layout = deckLogoLayout(presentation)!
+        for (const handle of logoHandlesFor(layout, slidePage, presentation.theme)) {
+          for (const axis of ['x', 'y'] as const) {
+            if (LOGO_HANDLE_DIRECTION[handle][axis] === 0) continue
+            for (const distance of [10, -10]) {
+              const { moved } = drag(presentation, slidePage, handle, axis, distance)
+              expect(moved, `${position} ${titleRow} ${handle} ${axis} ${distance}`).toBeCloseTo(distance, 0)
+            }
+          }
+        }
       }
     }
   })
 
-  it('sier hvilken akse logoen er midtstilt på, så håndtaket følger pekeren', () => {
-    const at = (position: LogoSlidePosition) =>
-      logoGrowth(deckLogoLayout(withLogo(deck(), logo({ slides: { visible: true, position, height: 72 } })))!, slidePage)
-    expect(at('top-left')).toEqual({ x: 1, y: 1 })
-    expect(at('bottom')).toEqual({ x: 0.5, y: 1 })
-    expect(at('right')).toEqual({ x: 1, y: 0.5 })
-    const presentation = withLogo(deck(), logo())
-    expect(
-      logoGrowth(deckLogoLayout(presentation)!, { kind: 'section', section: sectionAt(presentation, 0) }),
-    ).toEqual({ x: 0.5, y: 0.5 })
+  describe('på tittelens rad (§ 15.6 E)', () => {
+    const titleHeight = geometryForTheme(deck().theme).titleHeight
+    const left: LogoPage = { kind: 'slide', title: 'left' }
+
+    it('midtstiller en logo lavere enn tittelen, og den vokser både opp og ned med pekeren', () => {
+      const presentation = slideDeck({ titleRow: true, height: 24 })
+      expect(logoHandlesFor(deckLogoLayout(presentation)!, slidePage, presentation.theme).sort()).toEqual([
+        'n',
+        'nw',
+        's',
+        'sw',
+        'w',
+      ])
+      // 10 nedover: kanten følger pekeren, og logoen vokser 20, like mye opp som ned.
+      expect(drag(presentation, slidePage, 's', 'y', 10)).toMatchObject({ height: 44, moved: 10 })
+      expect(drag(presentation, slidePage, 'n', 'y', 10)).toMatchObject({ height: 44, moved: 10 })
+    })
+
+    it('lar en logo høyere enn tittelen stå fast mot overkanten', () => {
+      const presentation = slideDeck({ titleRow: true, height: titleHeight + 20 })
+      expect(logoHandlesFor(deckLogoLayout(presentation)!, slidePage, presentation.theme).sort()).toEqual([
+        's',
+        'sw',
+        'w',
+      ])
+      expect(drag(presentation, slidePage, 's', 'y', 10)).toMatchObject({ height: titleHeight + 30, moved: 10 })
+    })
+
+    it('følger pekeren over grensen der logoen blir høyere enn tittelen, begge veier', () => {
+      const below = slideDeck({ titleRow: true, height: titleHeight - 6 })
+      // Nedre kant: 3 enheter igjen til raden med halv fart, så 7 med full.
+      expect(drag(below, slidePage, 's', 'y', 10)).toMatchObject({ height: titleHeight + 7, moved: 10 })
+      const above = slideDeck({ titleRow: true, height: titleHeight + 7 })
+      expect(drag(above, slidePage, 's', 'y', -10)).toMatchObject({ height: titleHeight - 6, moved: -10 })
+      // Øvre kant når radens overkant når logoen er like høy som tittelen, og stopper der.
+      const { height, moved } = drag(below, slidePage, 'n', 'y', 40)
+      expect(height).toBe(titleHeight)
+      expect(moved).toBeCloseTo(3, 5)
+    })
+
+    it('står i egen stripe, fast mot overkanten, når sliden ikke kan dele rad', () => {
+      const presentation = slideDeck({ titleRow: true, height: 24 }, { slideTitleStyle: 'edge-pill' })
+      const right: LogoPage = { kind: 'slide', title: 'right' }
+      for (const page of [right, { kind: 'slide', title: null } as LogoPage]) {
+        expect(logoHandlesFor(deckLogoLayout(presentation)!, page, presentation.theme).sort()).toEqual([
+          's',
+          'sw',
+          'w',
+        ])
+        expect(drag(presentation, page, 's', 'y', 10)).toMatchObject({ height: 34, moved: 10 })
+      }
+      // En venstrejustert kantpille deler fortsatt rad med logoen til høyre.
+      expect(drag(presentation, left, 's', 'y', 10)).toMatchObject({ height: 44, moved: 10 })
+    })
   })
 })

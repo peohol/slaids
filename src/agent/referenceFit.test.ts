@@ -46,7 +46,7 @@ function fullDeck(style: CitationStyle, targetRect?: Rect) {
     }
     return { ...card, body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc }] } }
   }
-  const rect = targetRect ?? computeMainRect(false, geometryForTheme(base.theme))
+  const rect = targetRect ?? computeMainRect(null, geometryForTheme(base.theme))
   const context = fitContextFor({
     ...base,
     slides: [sectionAt(base, 0), { ...contentAt(base, 1), root: createLeaf(contentFor(1)) }],
@@ -138,7 +138,7 @@ describe('agentens henvisningsformat', () => {
     const base = createPresentation({ title: 'Deling', firstSlideHasTitle: false })
     const geometry = geometryForTheme(base.theme)
     const split = createSplit('x', [1, 1], [createLeaf(), createLeaf()])
-    const rect = computeLayoutRects(split, computeMainRect(false, geometry), geometry.gap).get(split.children[0].id)
+    const rect = computeLayoutRects(split, computeMainRect(null, geometry), geometry.gap).get(split.children[0].id)
     if (!rect) throw new Error('Fant ikke den første subsonen.')
     const { presentation, slide, content } = fullDeck('numbered', rect)
     expect(estimateFitChecker(content, rect, fitContextFor(presentation, 'author-year')).fits).toBe(false)

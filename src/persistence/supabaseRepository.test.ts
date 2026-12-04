@@ -653,7 +653,7 @@ describe('SupabaseSlaidsRepository – temamaler', () => {
     settings: {
       aspect: 2,
       sections: { visibility: 'front' as const, placement: 'above' as const, height: 120 },
-      slides: { visible: true, position: 'bottom-right' as const, height: 60 },
+      slides: { visible: true, position: 'bottom-right' as const, height: 60, titleRow: false },
     },
   }
   const row = (overrides: Record<string, unknown>) => ({

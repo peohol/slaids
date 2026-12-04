@@ -47,7 +47,7 @@ import { boxShadowOrDefault, boxShadowRefusal, type BoxShadow } from './boxShado
 import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 28
+export const CURRENT_SCHEMA_VERSION = 29
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -398,6 +398,7 @@ export const themeLogoSchema = z.object({
     visible: z.boolean(),
     position: z.enum(LOGO_SLIDE_POSITIONS),
     height: z.number().finite().min(LOGO_MIN_HEIGHT).max(SLIDE_HEIGHT),
+    titleRow: z.boolean(),
   }),
 })
 

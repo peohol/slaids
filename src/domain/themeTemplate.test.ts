@@ -47,7 +47,7 @@ function styledDeck(): Presentation {
     ...withLogo,
     theme: {
       ...withLogo.theme,
-      logo: { ...withLogo.theme.logo!, slides: { visible: true, position: 'top-left', height: 70 } },
+      logo: { ...withLogo.theme.logo!, slides: { visible: true, position: 'top-left', height: 70, titleRow: false } },
     },
     slides: [{ ...withLogo.slides[0], backgroundColor: '#112233', accentColor: '#ddeeff' }, ...withLogo.slides.slice(1)],
   }

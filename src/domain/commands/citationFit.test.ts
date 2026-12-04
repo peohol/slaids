@@ -44,7 +44,7 @@ const checkers = { fits: estimateFitChecker, fitsTitle: estimateTitleFitChecker 
  * not exist — and these fixtures fill a zone to the very last line.
  */
 function fullRect(theme: Presentation['theme']): Rect {
-  return computeMainRect(false, geometryForTheme(theme))
+  return computeMainRect(null, geometryForTheme(theme))
 }
 
 function unwrap<T>(result: { ok: boolean; value?: T; error?: unknown }): T {

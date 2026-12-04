@@ -360,6 +360,48 @@ test.describe('logo i temaet', () => {
     },
   )
 
+  test(
+    'på tittelens rad følger håndtaket pekeren, også når logoen blir høyere enn tittelen og lavere igjen',
+    { tag: '@pr' },
+    async ({ page }) => {
+      const guard = watchForErrors(page)
+      await newDeckWithThemeOpen(page, 'Logo på tittelens rad')
+      await uploadLogo(page)
+      await expect(page.getByTestId('theme-logo-thumb').locator('img')).toBeVisible()
+      await page.getByTestId('theme-logo-position-top-right').click()
+      await page.getByTestId('theme-logo-title-row-row').click()
+      await closeTheme(page)
+      await showSlide(page, 1)
+      await expect(stageLogo(page)).toBeVisible()
+      const title = await titleRect(page)
+      const bottom = (rect: ZoneRect) => rect.y + rect.h
+
+      // Det nedre venstre hjørnet dratt rett ned: nedre kant står der pekeren slipper, over grensen
+      // der logoen blir høyere enn tittelen og raden vokser med den.
+      const start = await logoRect(page)
+      const lower = Math.max(bottom(start), bottom(title)) + 30
+      await pressAndDrag(page, { x: start.x, y: bottom(start) }, { x: start.x, y: lower })
+      await page.mouse.up()
+      await expect.poll(async () => bottom(await logoRect(page))).toBeCloseTo(lower, 0)
+      const tall = await logoRect(page)
+      expect(tall.h).toBeGreaterThan(title.h)
+
+      // Og tilbake opp, under tittelens høyde: logoen står igjen midt i raden.
+      const higher = title.y + title.h - 10
+      await pressAndDrag(page, { x: tall.x, y: bottom(tall) }, { x: tall.x, y: higher })
+      await page.mouse.up()
+      await expect.poll(async () => bottom(await logoRect(page))).toBeCloseTo(higher, 0)
+      const small = await logoRect(page)
+      const row = await titleRect(page)
+      expect(small.h).toBeLessThan(row.h)
+      expect(small.y + small.h / 2).toBeCloseTo(row.y + row.h / 2, 0)
+      for (const zone of [row, ...(await zoneRects(page))]) {
+        expect(overlaps(small, zone), `logoen ligger over ${zone.id}`).toBe(false)
+      }
+      expect(guard.errors).toEqual([])
+    },
+  )
+
   test('dras fra over til under overskriften på forsiden', async ({ page }) => {
     await newDeckWithThemeOpen(page, 'Dra på forsiden')
     await uploadLogo(page)

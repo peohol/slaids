@@ -151,7 +151,7 @@ export function fillWarnings(presentation: Presentation, slideId: string): FillW
   const { theme } = presentation
   const contrasts: [FillWarning, FillContrast][] = [['background', fillContrast(section.backgroundColor)]]
   // Aksenten bærer tekst på en inndelingsside, og på en slide med tittelpille.
-  const pillTitle = slide.kind === 'content' && slide.title !== null && theme.slideTitleStyle === 'pill'
+  const pillTitle = slide.kind === 'content' && slide.title !== null && theme.slideTitleStyle !== 'text'
   if (slide.kind === 'section' || pillTitle) contrasts.push(accentContrast(section, theme))
   if (slide.kind === 'content') {
     for (const leaf of collectLeaves(slide.root)) {

@@ -27,6 +27,7 @@ import type { Presentation, RichDoc } from './types'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
 import { boxShadowOrDefault } from './boxShadow'
+import { logoSettingsWithDefaults } from './logo'
 import {
   DEFAULT_FONT_SCALE,
   DEFAULT_SPACING,
@@ -824,6 +825,17 @@ const migrate26to27: MigrationFn = (data) => {
 const migrate27to28: MigrationFn = (data) => ({ ...data, schemaVersion: 28, theme: themeInCurrentShape((data.theme ?? {}) as Raw) })
 
 /**
+ * v28 → v29: kantforankret tittelpille og logoen på tittelens rad (§ 15.6 E).
+ *
+ * Slidetittelen kan nå være `edge-pill`, og logoen på vanlige slides får
+ * valget `titleRow`. Alle dekk fra før hadde logoen i egen stripe, så det er
+ * det som fylles inn (`themeInCurrentShape`); tittelens utseende står som det
+ * var. En eldre Slaids avviser et dekk lagret med valgene på versjonsnummeret,
+ * i stedet for å lese det og stille miste dem ved neste lagring.
+ */
+const migrate28to29: MigrationFn = (data) => ({ ...data, schemaVersion: 29, theme: themeInCurrentShape((data.theme ?? {}) as Raw) })
+
+/**
  * Et lagret tema i dagens form, reparert: felt fra før v28 gjøres om, og
  * manglende eller ugyldige verdier i feltene v28 innførte blir standard. Delt
  * av migreringen, `repairPresentation`, temamalene (`parseThemeTemplateContent`)
@@ -838,6 +850,7 @@ export function themeInCurrentShape(theme: Raw): Raw {
     boxShadow: boxShadowOrDefault(theme.boxShadow),
     cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects),
     progressIndicator: typeof theme.progressIndicator === 'boolean' ? theme.progressIndicator : true,
+    ...(theme.logo === undefined ? {} : { logo: logoSettingsWithDefaults(theme.logo) }),
   }
 }
 
@@ -894,6 +907,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   25: migrate25to26,
   26: migrate26to27,
   27: migrate27to28,
+  28: migrate28to29,
 }
 
 /**

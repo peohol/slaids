@@ -18,7 +18,7 @@ import {
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
 } from '../../domain/constants'
-import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometry'
+import { computeSlideGeometry, titlePlacementOf, type GeometryOptions } from '../../domain/geometry'
 import { scaledZoneClipMargin, themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
@@ -157,7 +157,7 @@ export function SlideView({
       })}
 
       {logo && (
-        <ThemeLogoImage assetId={logo.assetId} rect={slideLogoRect(logo, slide.title !== null, options)} />
+        <ThemeLogoImage assetId={logo.assetId} rect={slideLogoRect(logo, titlePlacementOf(slide), options)} />
       )}
 
       {children}

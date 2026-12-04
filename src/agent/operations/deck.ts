@@ -811,6 +811,12 @@ export interface ContentSlideInspection extends ContentSlideSummary {
   /** The title as spans, so a citation in it survives being read back. */
   titleSpans: TextSpan[]
   titleAlign?: TextAlign
+  /**
+   * Bare når temaets logo vil stå på tittelens rad (`slides.titleRow`): om den
+   * gjør det på denne sliden, eller står i egen stripe fordi sliden ikke har
+   * tittel eller tittelen er en kantforankret pille på logoens side.
+   */
+  logoSharesTitleRow?: boolean
   zones: ZoneInspection[]
 }
 
@@ -1015,10 +1021,21 @@ export const inspectSlide = defineOperation({
       rootNodeId: slide.root.id,
       titleSpans: docToTitleSpans(slide.title),
       ...(docToTitleAlign(slide.title) ? { titleAlign: docToTitleAlign(slide.title) } : {}),
+      ...logoRowInspection(slide, presentation, context),
       zones: inspectZones(slide, presentation, context),
     })
   },
 })
+
+function logoRowInspection(
+  slide: ContentSlide,
+  presentation: Presentation,
+  context: AgentContext,
+): { logoSharesTitleRow?: boolean } {
+  const options = { ...geometryForDeck(presentation), ...context.geometry }
+  if (!options.logo?.titleRow) return {}
+  return { logoSharesTitleRow: computeSlideGeometry(slide, options).titleRow !== null }
+}
 
 function inspectZones(
   slide: ContentSlide,

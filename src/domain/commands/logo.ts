@@ -32,7 +32,7 @@ export type { ThemeLogoPatch }
 export function defaultLogoSettings(): Pick<ThemeLogo, 'sections' | 'slides'> {
   return {
     sections: { visibility: 'front', placement: 'above', height: DEFAULT_LOGO_SECTION_HEIGHT },
-    slides: { visible: true, position: 'bottom-right', height: DEFAULT_LOGO_SLIDE_HEIGHT },
+    slides: { visible: true, position: 'bottom-right', height: DEFAULT_LOGO_SLIDE_HEIGHT, titleRow: false },
   }
 }
 
@@ -97,6 +97,9 @@ function checkedLogo(logo: ThemeLogo): Result<ThemeLogo> {
   }
   if (typeof slides.visible !== 'boolean') {
     return err('INVALID_ARGUMENT', 'Logoen på slides er enten på eller av.')
+  }
+  if (typeof slides.titleRow !== 'boolean') {
+    return err('INVALID_ARGUMENT', 'Logoen står enten på tittelens rad eller i egen stripe.')
   }
   for (const height of [sections.height, slides.height]) {
     if (!Number.isFinite(height) || height < LOGO_MIN_HEIGHT || height > SLIDE_HEIGHT) {

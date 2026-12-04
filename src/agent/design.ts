@@ -256,7 +256,7 @@ export const CARD_EFFECTS_RULE =
  * ikke et virkemiddel per slide.
  */
 export const SLIDE_TITLE_STYLE_RULE =
-  'Slidetittelen tegnes som ren tekst (standard) eller som en tittelpille i aksentfargen (`slideTitleStyle` i `set_theme`). Valget gjelder alle vanlige slides i dekket og gir slidetitlene samme form som inndelingspillene. Velg pille når dekket har tydelige aksentfarger og korte titler; den gjør tittelsonen litt høyere og gir teksten litt mindre bredde, så hold titlene korte. Plasseringen følger tittelens justering, og tekstfargen følger kontrasten mot aksenten – velg en aksent med god kontrast.'
+  'Slidetittelen tegnes som ren tekst (standard) eller som en tittelpille i aksentfargen (`slideTitleStyle` i `set_theme`). Valget gjelder alle vanlige slides i dekket og gir slidetitlene samme form som inndelingspillene. Velg pille når dekket har tydelige aksentfarger og korte titler; den gjør tittelsonen litt høyere og gir teksten litt mindre bredde, så hold titlene korte. Plasseringen følger tittelens justering, og tekstfargen følger kontrasten mot aksenten – velg en aksent med god kontrast. Kantforankret pille (`edge-pill`) er et tydeligere grep: venstre- eller høyrejusterte titler får pillen helt ut til slidekanten; bruk samme justering på titlene i dekket så kantene står likt. En logo øverst i et hjørne kan stå på tittelens rad (`slides.titleRow` i `set_theme_logo`); den spares for plass over hovedsonen, men kan ikke dele rad med en kantpille på samme side.'
 
 /**
  * The self-check, which is about noticing a pattern rather than avoiding one.

@@ -7,7 +7,7 @@
  */
 
 import { geometryForDeck } from './logo'
-import { computeMainRect } from './geometry'
+import { computeMainRect, titlePlacementOf } from './geometry'
 import { estimateDocHeight } from './fit'
 import { titleDoc } from './richdoc'
 import { DERIVED_PAGE_GEOMETRY, themeMetrics } from './metrics'
@@ -78,9 +78,10 @@ export function buildReferenceSlides(deck: DeckSource, citationStyle?: CitationS
   if (entries.length === 0) return []
 
   // En referanseslide er avledet og har ingen fremdriftsindikator, så den
-  // pagineres i det samme rommet `DeckPageView` tegner den i.
+  // pagineres i det samme rommet `DeckPageView` tegner den i. Alle
+  // referansesidene har en tittel ingen har justert (se `title` nedenfor).
   const geometry = { ...geometryForDeck(deck), ...DERIVED_PAGE_GEOMETRY }
-  const mainRect = computeMainRect(true, geometry)
+  const mainRect = computeMainRect(titlePlacementOf({ title: titleDoc('') }), geometry)
   const tokens = themeMetrics(deck.theme)
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const plan = planReferenceSlides(entries, {

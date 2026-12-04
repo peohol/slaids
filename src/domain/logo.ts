@@ -26,22 +26,28 @@
  */
 
 import {
+  DEFAULT_TEXT_ALIGN,
   LOGO_MIN_HEIGHT,
   LOGO_SECTION_PLACEMENTS,
   LOGO_SLIDE_POSITIONS,
-  PROGRESS_BAR_HEIGHT,
+  LOGO_TITLE_ROW_MAX_SHARE,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   type LogoSectionPlacement,
   type LogoSlidePosition,
 } from './constants'
 import {
+  canShareTitleRow,
   computeMainRect,
   computeSectionGeometry,
+  computeTitleRow,
   minimumSizeFor,
+  resolveOptions,
+  titlePlacementOf,
   type GeometryOptions,
   type LogoReservation,
   type SectionGeometry,
+  type TitlePlacement,
 } from './geometry'
 import { geometryForTheme, progressReservation, sectionGeometryForTheme } from './metrics'
 import { isDocEmpty } from './richdoc'
@@ -105,6 +111,22 @@ export function withLogoPatch<T extends LogoDeck>(deck: T, patch: ThemeLogoPatch
   const logo = deck.theme.logo
   if (!logo) return deck
   return { ...deck, theme: { ...deck.theme, logo: patchedLogo(logo, patch) } }
+}
+
+/**
+ * Logoinnstillinger slik de er lagret, med valg som kom til senere fylt inn
+ * slik dekket så ut før de fantes: logoen i egen stripe, ikke på tittelens rad
+ * (§ 15.6 E). Alt annet står urørt og kontrolleres av skjemaet. Delt av
+ * migreringen, `repairPresentation` og lesingen av temamaler, så de tre ikke
+ * kan være uenige om hvordan en eldre logo ser ut.
+ */
+export function logoSettingsWithDefaults<T>(settings: T): T {
+  if (!settings || typeof settings !== 'object') return settings
+  const slides = (settings as { slides?: unknown }).slides
+  if (!slides || typeof slides !== 'object') return settings
+  const titleRow = (slides as { titleRow?: unknown }).titleRow
+  if (typeof titleRow === 'boolean') return settings
+  return { ...settings, slides: { ...slides, titleRow: false } }
 }
 
 /** Filene temaet viser: logoen, når det har en. */
@@ -269,20 +291,50 @@ function alongOf(position: LogoSlidePosition): 'start' | 'centre' | 'end' {
 }
 
 /**
+ * Siden logoen står på når den kan dele rad med slidetittelen (§ 15.6 E): et
+ * øvre hjørne, og bare når temaet vil det. Ellers `null`, og logoen står i
+ * stripen sin på alle slides.
+ */
+function titleRowSideOf(slides: ThemeLogo['slides']): 'left' | 'right' | null {
+  if (!slides.titleRow) return null
+  if (slides.position === 'top-left') return 'left'
+  if (slides.position === 'top-right') return 'right'
+  return null
+}
+
+/**
+ * Tittelen en referanseslide har: et tittelavsnitt ingen har justert. Den
+ * stilles opp her og ikke hentes fra `referenceSlides.ts`, som selv spør logoen
+ * om plassen sin.
+ */
+const REFERENCE_TITLE: TitlePlacement = DEFAULT_TEXT_ALIGN.title
+
+/**
  * Den største logohøyden én vanlig slide har plass til i en plassering: det
  * som lar hovedsonens tre fortsatt holde sitt harde minstemål.
+ *
+ * På tittelens rad (`row`) er raden like høy som det høyeste av tittelen og
+ * logoen, så logoen kan bli så høy som plassen over hovedsonen tillater; i
+ * bredden tar den høyst sin andel av raden (`LOGO_TITLE_ROW_MAX_SHARE`).
  */
 function slideMaxHeight(
-  hasTitle: boolean,
+  title: TitlePlacement,
   minimum: { width: number; height: number },
   edge: LogoReservation['edge'],
+  row: boolean,
   aspect: number,
   geometry: ReturnType<typeof geometryForTheme>,
 ): number {
-  const { gap, inset, titleHeight, progressHeight } = geometry
+  const { gap, inset, titleHeight, progressHeight } = resolveOptions(geometry)
   const width = SLIDE_WIDTH - inset * 2
   const height = SLIDE_HEIGHT - inset * 2 - progressHeight
-  const titlePart = hasTitle ? titleHeight + gap : 0
+  if (row) {
+    return Math.min(
+      height - gap - minimum.height,
+      Math.floor((width - gap) * LOGO_TITLE_ROW_MAX_SHARE) / aspect,
+    )
+  }
+  const titlePart = title !== null ? titleHeight + gap : 0
   if (edge === 'top' || edge === 'bottom') {
     return Math.min(height - titlePart - gap - minimum.height, width / aspect)
   }
@@ -294,40 +346,54 @@ function slideMaxHeight(
 function slideLimit(deck: LogoDeck, logo: ThemeLogo): number {
   const geometry = geometryForTheme(deck.theme)
   const edge = edgeOf(logo.slides.position)
+  const rowSide = titleRowSideOf(logo.slides)
+  const maxHeight = (title: TitlePlacement, minimum: { width: number; height: number }): number =>
+    slideMaxHeight(
+      title,
+      minimum,
+      edge,
+      rowSide !== null && canShareTitleRow(rowSide, geometry.titlePill, title),
+      logo.aspect,
+      geometry,
+    )
   // En referanseslide har tittel og fordeler innholdet sitt på så mange sider
   // som trengs, så den stiller bare kravet en tom slide med tittel stiller.
-  let limit = slideMaxHeight(true, { width: 0, height: 0 }, edge, logo.aspect, geometry)
+  let limit = maxHeight(REFERENCE_TITLE, { width: 0, height: 0 })
   for (const slide of deck.slides) {
     if (slide.kind !== 'content') continue
-    const minimum = minimumSizeFor(slide.root, geometry)
-    limit = Math.min(
-      limit,
-      slideMaxHeight(slide.title !== null, minimum, edge, logo.aspect, geometry),
-    )
+    limit = Math.min(limit, maxHeight(titlePlacementOf(slide), minimumSizeFor(slide.root, geometry)))
   }
   return Math.max(0, Math.floor(limit))
 }
 
-/** Logoens rektangel på en vanlig slide. `options` er dekkets egne (`geometryForDeck`). */
+/**
+ * Logoens rektangel på en vanlig slide. `options` er dekkets egne
+ * (`geometryForDeck`); `title` er slidens tittel, som avgjør om logoen deler
+ * rad med den (§ 15.6 E).
+ */
 export function slideLogoRect(
   layout: DeckLogoLayout | null,
-  hasTitle: boolean,
+  title: TitlePlacement,
   options: GeometryOptions,
 ): Rect | null {
   const placed = layout?.slides
   if (!placed) return null
-  const inset = options.inset ?? geometryForTheme().inset
-  const progress = options.progressHeight ?? PROGRESS_BAR_HEIGHT
+  const { inset, progressHeight } = resolveOptions({ ...geometryForTheme(), ...options })
   const { height, width } = placed
   const edge = placed.reservation.edge
   if (edge === 'top' || edge === 'bottom') {
     const along = alongOf(placed.position)
     const x =
       along === 'start' ? inset : along === 'end' ? SLIDE_WIDTH - inset - width : (SLIDE_WIDTH - width) / 2
-    const y = edge === 'top' ? inset : SLIDE_HEIGHT - inset - progress - height
+    const row = computeTitleRow(title, { ...options, logo: placed.reservation })
+    const y = row
+      ? row.top + (row.height - height) / 2
+      : edge === 'top'
+        ? inset
+        : SLIDE_HEIGHT - inset - progressHeight - height
     return { x, y, width, height }
   }
-  const main = computeMainRect(hasTitle, { ...options, logo: placed.reservation })
+  const main = computeMainRect(title, { ...options, logo: placed.reservation })
   return {
     x: edge === 'left' ? inset : SLIDE_WIDTH - inset - width,
     y: main.y + (main.height - height) / 2,
@@ -389,20 +455,64 @@ function computeDeckLogoLayout(deck: LogoDeck): DeckLogoLayout | null {
     }
   }
 
-  let slides: SlideLogoLayout | null = null
   const slideHeight = logo.slides.visible ? drawnHeight(logo.slides.height, limits.slides) : null
-  if (slideHeight !== null) {
-    const edge = edgeOf(logo.slides.position)
-    const width = slideHeight * logo.aspect
-    slides = {
-      position: logo.slides.position,
-      height: slideHeight,
-      width,
-      reservation: { edge, size: edge === 'top' || edge === 'bottom' ? slideHeight : Math.ceil(width) },
-    }
-  }
+  const slides =
+    slideHeight === null
+      ? null
+      : slideLogoLayout(logo.slides.position, titleRowSideOf(logo.slides), slideHeight, logo.aspect)
 
   return { assetId: logo.assetId, aspect: logo.aspect, sections, slides }
+}
+
+/** Logoen på vanlige slides i en høyde: størrelsen og stripen den reserverer. */
+function slideLogoLayout(
+  position: LogoSlidePosition,
+  rowSide: 'left' | 'right' | null,
+  height: number,
+  aspect: number,
+): SlideLogoLayout {
+  const edge = edgeOf(position)
+  const width = height * aspect
+  return {
+    position,
+    height,
+    width,
+    reservation: {
+      edge,
+      size: edge === 'top' || edge === 'bottom' ? height : Math.ceil(width),
+      ...(rowSide ? { titleRow: { side: rowSide, width: Math.ceil(width) } } : {}),
+    },
+  }
+}
+
+/**
+ * Den samme logoen i en annen høyde i én gruppe – det et håndtak viser før
+ * det slippes. Plassen, raden og formen står; bare størrelsen endres.
+ */
+function layoutAtHeight(layout: DeckLogoLayout, group: LogoGroup, height: number): DeckLogoLayout {
+  if (group === 'sections') {
+    const placed = layout.sections
+    return placed ? { ...layout, sections: { ...placed, height, width: height * layout.aspect } } : layout
+  }
+  const placed = layout.slides
+  if (!placed) return layout
+  const rowSide = placed.reservation.titleRow?.side ?? null
+  return { ...layout, slides: slideLogoLayout(placed.position, rowSide, height, layout.aspect) }
+}
+
+/**
+ * Slidene med tittel der logoen står i egen stripe selv om temaet vil ha den
+ * på tittelens rad: tittelen er en kantforankret pille på logoens side
+ * (§ 15.6 E). Tom når logoen ikke vil stå på raden. Det temaeditoren forklarer.
+ */
+export function logoTitleRowConflicts(deck: LogoDeck): string[] {
+  const options = geometryForDeck(deck)
+  if (!options.logo?.titleRow) return []
+  return deck.slides.flatMap((slide) =>
+    slide.kind === 'content' && slide.title !== null && computeTitleRow(titlePlacementOf(slide), options) === null
+      ? [slide.id]
+      : [],
+  )
 }
 
 /** Stripen logoen reserverer på dekkets vanlige slides, eller `null`. */
@@ -433,7 +543,7 @@ export type LogoChoice = LogoSlidePosition | LogoSectionPlacement
 
 /** Siden logoen står på: den bestemmer gruppen, og hvor på siden logoen tegnes. */
 export type LogoPage =
-  | { kind: 'slide'; hasTitle: boolean }
+  | { kind: 'slide'; title: TitlePlacement }
   | { kind: 'section'; section: SectionSlide }
 
 export interface Point {
@@ -476,7 +586,7 @@ export function logoRectOnPage(
   theme: PresentationTheme,
 ): Rect | null {
   if (page.kind === 'section') return sectionLogoRect(layout, page.section, theme)
-  return slideLogoRect(layout, page.hasTitle, {
+  return slideLogoRect(layout, page.title, {
     ...geometryForTheme(theme),
     logo: layout?.slides?.reservation ?? null,
   })
@@ -549,71 +659,128 @@ export const LOGO_HANDLE_DIRECTION: Record<LogoHandle, { x: -1 | 0 | 1; y: -1 | 
   w: { x: -1, y: 0 },
 }
 
-/** Hva som står fast langs en akse: venstre/øvre kant, høyre/nedre kant, eller midten. */
-export type LogoAnchor = 'start' | 'end' | 'centre'
+/** Logoens rektangel på siden hvis den hadde denne høyden i gruppen sin. */
+export function logoRectAtHeight(
+  layout: DeckLogoLayout,
+  page: LogoPage,
+  theme: PresentationTheme,
+  height: number,
+): Rect | null {
+  return logoRectOnPage(layoutAtHeight(layout, logoGroupOf(page), height), page, theme)
+}
 
-/**
- * Hvor logoen er festet når den vokser, langs hver akse. En logo i et hjørne
- * står fast mot de to kantene av siden; en logo midt på en kant står fast mot
- * den kanten og vokser like mye til begge sider langs den; på en inndeling
- * står sentrum fast.
- */
-export function logoAnchor(layout: DeckLogoLayout, page: LogoPage): { x: LogoAnchor; y: LogoAnchor } {
-  const placed = layout.slides
-  if (page.kind === 'section' || !placed) return { x: 'centre', y: 'centre' }
-  const edge = placed.reservation.edge
-  if (edge === 'left' || edge === 'right') return { x: edge === 'left' ? 'start' : 'end', y: 'centre' }
-  return { x: alongOf(placed.position), y: edge === 'top' ? 'start' : 'end' }
+/** Én akse et håndtak drar langs, og hvilken vei som er bort fra sentrum. */
+interface HandleAxis {
+  axis: 'x' | 'y'
+  direction: -1 | 1
+}
+
+function axesOf(handle: LogoHandle): HandleAxis[] {
+  const { x, y } = LOGO_HANDLE_DIRECTION[handle]
+  return [
+    ...(y === 0 ? [] : [{ axis: 'y' as const, direction: y }]),
+    ...(x === 0 ? [] : [{ axis: 'x' as const, direction: x }]),
+  ]
 }
 
 /**
- * Hvor mye en kant flytter seg når logoen blir én enhet større langs en akse:
- * 1 når den motsatte kanten står fast, ½ når logoen er midtstilt på den aksen
- * og vokser like mye til begge sider. Med den følger håndtaket pekeren i
- * stedet for å løpe fra den eller henge etter.
+ * Hvor langt ut håndtakets kant står langs aksen: kantens koordinat, med
+ * fortegn slik at større alltid er lenger bort fra logoens sentrum.
  */
-export function logoGrowth(layout: DeckLogoLayout, page: LogoPage): Point {
-  const anchor = logoAnchor(layout, page)
-  return { x: anchor.x === 'centre' ? 0.5 : 1, y: anchor.y === 'centre' ? 0.5 : 1 }
+function outwardEdge(rect: Rect, { axis, direction }: HandleAxis): number {
+  const start = axis === 'x' ? rect.x : rect.y
+  const size = axis === 'x' ? rect.width : rect.height
+  return direction < 0 ? -start : start + size
 }
 
-/** Om en kant i denne retningen kan flytte seg, når aksen er festet slik. */
-function movable(direction: -1 | 0 | 1, anchor: LogoAnchor): boolean {
-  if (direction === 0 || anchor === 'centre') return true
-  return anchor === 'start' ? direction === 1 : direction === -1
+/** Kantens plass for hver høyde, slik siden tegner logoen i den høyden. */
+function edgeReach(
+  layout: DeckLogoLayout,
+  page: LogoPage,
+  theme: PresentationTheme,
+  side: HandleAxis,
+): (height: number) => number {
+  return (height) => {
+    const rect = logoRectAtHeight(layout, page, theme, height)
+    return rect ? outwardEdge(rect, side) : Number.NEGATIVE_INFINITY
+  }
+}
+
+/** Høyden logoen har i gruppen siden hører til, eller `null` når den ikke står der. */
+function heightOnPage(layout: DeckLogoLayout, page: LogoPage): number | null {
+  return layout[logoGroupOf(page)]?.height ?? null
 }
 
 /**
  * Håndtakene som følger pekeren: de på kanter som faktisk flytter seg når
- * logoen vokser. Et håndtak på en kant som står fast mot siden, ville bli
- * stående mens logoen vokste vekk fra det, så det tilbys ikke.
+ * logoen vokser fra høyden den har nå. Et håndtak på en kant som står fast,
+ * ville bli stående mens logoen vokste vekk fra det, så det tilbys ikke.
+ *
+ * Svaret leses av geometrien sidene tegnes med, ikke av plassen alene: på
+ * tittelens rad (§ 15.6 E) er en logo lavere enn tittelen midtstilt i raden og
+ * vokser både opp og ned, mens en høyere logo bestemmer raden og står fast mot
+ * overkanten.
  */
-export function logoHandlesFor(layout: DeckLogoLayout, page: LogoPage): LogoHandle[] {
-  const anchor = logoAnchor(layout, page)
-  return LOGO_HANDLES.filter((handle) => {
-    const direction = LOGO_HANDLE_DIRECTION[handle]
-    return movable(direction.x, anchor.x) && movable(direction.y, anchor.y)
-  })
+export function logoHandlesFor(layout: DeckLogoLayout, page: LogoPage, theme: PresentationTheme): LogoHandle[] {
+  const height = heightOnPage(layout, page)
+  if (height === null) return []
+  return LOGO_HANDLES.filter((handle) =>
+    axesOf(handle).every((side) => {
+      const reach = edgeReach(layout, page, theme, side)
+      return reach(height + 1) > reach(height)
+    }),
+  )
 }
 
 /**
- * Høyden et dra i et håndtak gir. Bort fra sentrum forstørrer, mot sentrum
- * forminsker, og formen står. Et hjørne følger den aksen pekeren har flyttet
- * seg mest langs. Høyden holdes mellom minstemålet og det gruppen har plass til.
+ * Den minste høyden i `[low, high]` der kanten når `target`, eller den
+ * nærmeste når den ikke gjør det. `reach` vokser aldri mindre med høyden.
+ * Når kanten slutter å flytte seg (en logo på tittelens rad som er blitt like
+ * høy som tittelen, sett fra overkanten), velges den minste høyden som gir
+ * kantens ytterste plass – logoen vokser ikke videre uten at kanten følger.
+ */
+function heightReaching(reach: (height: number) => number, target: number, low: number, high: number): number {
+  const wanted = Math.min(target, reach(high))
+  if (reach(low) >= wanted) return low
+  let below = low
+  let above = high
+  while (above - below > 1) {
+    const middle = Math.floor((below + above) / 2)
+    if (reach(middle) >= wanted) above = middle
+    else below = middle
+  }
+  return Math.abs(reach(below) - target) < Math.abs(reach(above) - target) ? below : above
+}
+
+/**
+ * Høyden et dra i et håndtak gir: den der håndtakets kant står der pekeren
+ * er. Bort fra sentrum forstørrer, mot sentrum forminsker, og formen står. Et
+ * hjørne følger den aksen som gir størst endring. Høyden holdes mellom
+ * minstemålet og det gruppen har plass til.
+ *
+ * Kantens plass regnes for hver kandidathøyde med den samme geometrien siden
+ * tegnes med, så håndtaket følger pekeren også der logoen vokser ulikt i
+ * forskjellige høyder – på tittelens rad, og over grensen der logoen blir
+ * høyere enn tittelen, begge veier.
  */
 export function resizedLogoHeight(input: {
-  height: number
-  aspect: number
+  layout: DeckLogoLayout
+  page: LogoPage
+  theme: PresentationTheme
   handle: LogoHandle
   delta: Point
-  growth: Point
   limit: number
 }): number {
-  const { height, aspect, handle, delta, growth, limit } = input
-  const direction = LOGO_HANDLE_DIRECTION[handle]
-  const changes: number[] = []
-  if (direction.y !== 0) changes.push((direction.y * delta.y) / growth.y)
-  if (direction.x !== 0) changes.push((direction.x * delta.x) / growth.x / aspect)
-  const change = changes.reduce((largest, each) => (Math.abs(each) > Math.abs(largest) ? each : largest), 0)
-  return Math.min(Math.max(Math.round(height + change), LOGO_MIN_HEIGHT), Math.max(limit, LOGO_MIN_HEIGHT))
+  const { layout, page, theme, handle, delta, limit } = input
+  const height = heightOnPage(layout, page)
+  if (height === null) return LOGO_MIN_HEIGHT
+  const high = Math.max(limit, LOGO_MIN_HEIGHT)
+  const candidates = axesOf(handle).map((side) => {
+    const reach = edgeReach(layout, page, theme, side)
+    return heightReaching(reach, reach(height) + side.direction * delta[side.axis], LOGO_MIN_HEIGHT, high)
+  })
+  return candidates.reduce(
+    (best, each) => (Math.abs(each - height) > Math.abs(best - height) ? each : best),
+    Math.min(Math.max(height, LOGO_MIN_HEIGHT), high),
+  )
 }
