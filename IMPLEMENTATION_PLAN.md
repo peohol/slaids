@@ -6689,10 +6689,16 @@ noen av dem (`src/domain/citationStyle.ts`):
 - **Delingsfunksjonen** (`slaids-share`) bruker snapshotets valg og faller
   tilbake til eierens innstilling bare for et snapshot uten feltet.
 
-Utrulling, i denne rekkefølgen: (1) databasemigrasjonen, (2) ny
-`slaids-share`, (3) appen. Hvert steg virker sammen med de andre i gammel og ny
-versjon, så rekkefølgen er et forsiktighetsvalg og ikke et krav. Produksjonsdata
-endres bare med eierens godkjenning.
+Utrulling, i denne rekkefølgen, og den er et krav: (1) databasemigrasjonen,
+(2) ny `slaids-share`, (3) appen. `main` publiseres automatisk av Vercel når
+PR-en flettes, så (1) og (2) gjøres og kontrolleres **før** fletting. Begge
+virker med appen fra før: triggeren legger bare til feltet, og den nye
+delingsfunksjonen gir samme stil som den gamle for alle snapshot som finnes.
+Omvendt rekkefølge er ikke trygg. Får den nye appen gå før migrasjonen, kan en
+bruker endre «Referanser» mens gamle dokumenter mangler feltet, og de leses (og
+fryses senere) med den nye verdien. Går den gamle delingsfunksjonen etter den nye
+appen, overstyrer den presentasjonens eget valg med brukerens standardvalg.
+Produksjonsdata endres bare med eierens godkjenning.
 
 Skriving, inspeksjon, validering og forhåndsvisning i agentinngangen bruker
 presentasjonens valg, også når referansesidene avledes. Agenten bytter med
