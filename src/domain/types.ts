@@ -679,7 +679,21 @@ export interface DeckSource {
    * enhver annen endring. Se `setShareQrPage`.
    */
   shareQrPage?: boolean
+  /**
+   * Hvordan henvisningene i teksten vises: nummerert eller med forfatter og år.
+   *
+   * Valget hører til presentasjonen, slik at den ser lik ut for alle som åpner
+   * den. Brukerinnstillingen «Referanser» bestemmer bare hva en ny presentasjon
+   * starter med. Bare `'author-year'` lagres i en presentasjon: fraværende
+   * betyr nummerert, så feltet skrev ingenting inn i dokumenter som allerede
+   * var nummererte. Et delingssnapshot skriver alltid valget ut. Les det med
+   * `deckCitationStyle`, endre det med `setCitationStyle`.
+   */
+  citationStyle?: CitationStyle
 }
+
+/** Hvordan henvisninger vises. Se `DeckSource.citationStyle`. */
+export type CitationStyle = 'numbered' | 'author-year'
 
 export interface Presentation extends DeckSource {
   schemaVersion: number

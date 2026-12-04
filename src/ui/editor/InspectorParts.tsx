@@ -8,9 +8,7 @@
  */
 
 import { create } from 'zustand'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ConfirmDialog } from '../components/ConfirmDialog'
-import { useUserSettings } from '../../state/userSettings'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { MenuAction } from '../components/contextMenu'
 import { Icon, type IconName, type IconTone } from '../components/Icon'
 import { pressedButton } from '../components/pressed'
@@ -190,39 +188,20 @@ export function InspectorButton({
 }
 
 /**
- * A context-menu entry as an inspector button: the same name, icon, refusal
- * and — for one that asks before it acts — the same question, so an action is
- * exactly as safe from the panel as from the menu.
+ * A context-menu entry as an inspector button: the same name, icon and
+ * refusal, so an action is exactly the same from the panel as from the menu.
  */
 export function InspectorEntryButton({ entry, testId }: { entry: MenuAction; testId?: string }) {
-  const [asking, setAsking] = useState(false)
-  const fewerDialogs = useUserSettings((state) => state.fewerDialogs)
-  const confirm = fewerDialogs ? undefined : entry.confirm
   return (
-    <>
-      <InspectorButton
-        icon={entry.icon}
-        tone={entry.tone}
-        label={entry.label}
-        reason={entry.reason}
-        disabled={entry.disabled}
-        danger={entry.danger}
-        testId={testId}
-        onClick={() => (confirm ? setAsking(true) : entry.onSelect())}
-      />
-      {confirm && (
-        <ConfirmDialog
-          open={asking}
-          title={confirm.title}
-          message={confirm.message}
-          confirmLabel={confirm.confirmLabel}
-          onConfirm={() => {
-            setAsking(false)
-            entry.onSelect()
-          }}
-          onCancel={() => setAsking(false)}
-        />
-      )}
-    </>
+    <InspectorButton
+      icon={entry.icon}
+      tone={entry.tone}
+      label={entry.label}
+      reason={entry.reason}
+      disabled={entry.disabled}
+      danger={entry.danger}
+      testId={testId}
+      onClick={() => entry.onSelect()}
+    />
   )
 }

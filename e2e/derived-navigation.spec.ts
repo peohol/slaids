@@ -59,17 +59,14 @@ test('bruker forfatter og år i eksisterende titler, referanseslides og visning'
   await references.getByRole('button', { name: 'Lukk' }).click()
   await expect(title.locator('.rd-citation')).toHaveText('1')
 
-  await backToLibrary(page)
-  await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()
-  const settings = page.getByTestId('user-settings-modal')
-  const format = settings.getByRole('combobox', { name: 'Henvisninger på slides' })
+  // Valget gjøres i presentasjonens eget referansevindu og lagres med den.
+  await chooseFromToolbarMenu(page, 'presentation', 'open-references')
+  const format = references.getByTestId('citation-style')
   await expect(format).toHaveValue('numbered')
   await format.selectOption('author-year')
-  // Lagret når valget er tilgjengelig igjen; først da gjelder det.
-  await expect(format).toBeEnabled()
-  await expect(format).toHaveValue('author-year')
-  await settings.getByRole('button', { name: 'Lukk' }).click()
-  await page.getByTestId('open-presentation').filter({ hasText: 'Henvisningsformat' }).click()
+  await references.getByRole('button', { name: 'Lukk' }).click()
+  await expect(title.locator('.rd-citation')).toHaveText(label)
+  await waitForSaved(page)
   await page.reload()
 
   await expect(title.locator('.rd-citation')).toHaveText(label)
@@ -96,17 +93,8 @@ test('tillater lengre referansefelter i en full sone og viser hele innholdet for
   await references.getByLabel('Forfatter(e)').fill('Hansen')
   await references.getByLabel('År').fill('2024')
   await references.getByTestId('save-reference').click()
+  await references.getByTestId('citation-style').selectOption('author-year')
   await references.getByRole('button', { name: 'Lukk' }).click()
-
-  await backToLibrary(page)
-  await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()
-  const settings = page.getByTestId('user-settings-modal')
-  const format = settings.getByRole('combobox', { name: 'Henvisninger på slides' })
-  await format.selectOption('author-year')
-  // Lagret når valget er tilgjengelig igjen; først da gjelder det.
-  await expect(format).toBeEnabled()
-  await settings.getByRole('button', { name: 'Lukk' }).click()
-  await page.getByTestId('open-presentation').filter({ hasText: 'Rette henvisningen' }).click()
   await expect(field.locator('.rd-citation')).toHaveText('Hansen, 2024')
   await fillZoneToCapacity(page, zone.id)
   expect(await drawnSmaller(field)).toBe(false)
@@ -138,4 +126,31 @@ test('tillater lengre referansefelter i en full sone og viser hele innholdet for
   const player = page.getByTestId('present-view')
   await expect(player.locator('.rd-citation')).toHaveText(label)
   await expect(player.locator('.slide-zone .zone-fit[data-fit-scale]')).toHaveCount(1)
+})
+
+test('brukerinnstillingen «Referanser» er bare standardvalget for nye presentasjoner', async ({ page }) => {
+  await createPresentation(page, 'Laget før endringen')
+  await backToLibrary(page)
+  await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()
+  const settings = page.getByTestId('user-settings-modal')
+  const defaultStyle = settings.getByRole('combobox', { name: 'Referanser' })
+  await expect(defaultStyle).toHaveValue('numbered')
+  await defaultStyle.selectOption('author-year')
+  // Lagret når valget er tilgjengelig igjen; først da gjelder det.
+  await expect(defaultStyle).toBeEnabled()
+  await expect(defaultStyle).toHaveValue('author-year')
+  await settings.getByRole('button', { name: 'Lukk' }).click()
+
+  // En ny presentasjon starter med standardvalget …
+  await createPresentation(page, 'Laget etter endringen')
+  await chooseFromToolbarMenu(page, 'presentation', 'open-references')
+  const references = page.getByTestId('reference-modal')
+  await expect(references.getByTestId('citation-style')).toHaveValue('author-year')
+  await references.getByRole('button', { name: 'Lukk' }).click()
+
+  // … mens den som fantes fra før, beholder sitt.
+  await backToLibrary(page)
+  await page.getByTestId('open-presentation').filter({ hasText: 'Laget før endringen' }).click()
+  await chooseFromToolbarMenu(page, 'presentation', 'open-references')
+  await expect(references.getByTestId('citation-style')).toHaveValue('numbered')
 })

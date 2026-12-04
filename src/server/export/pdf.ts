@@ -24,7 +24,6 @@
  */
 
 import type { PreviewAssetReader } from '../../agent/preview'
-import type { CitationStyle } from '../../domain/references'
 import type { Presentation } from '../../domain/types'
 import type { DeckPdfRenderer } from '../../export/deckPdf'
 import { AGENT_API_BASE_PATH, PDF_EXPORT_PATH } from '../../routing'
@@ -66,7 +65,6 @@ const CHUNK_BYTES = 256 * 1024
 
 export interface PdfExportSource {
   presentation: Presentation
-  citationStyle?: CitationStyle
   assets: PreviewAssetReader
 }
 

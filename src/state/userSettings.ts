@@ -29,6 +29,18 @@ export async function loadUserSettings(
   }
 }
 
+/**
+ * Brukerens innstillinger slik de står nå: fra storen når de er hentet, ellers
+ * rett fra lageret – et valg som gjelder noe nytt, skal ikke falle tilbake til
+ * standardverdien bare fordi innstillingene ikke var hentet ennå.
+ */
+export async function currentUserSettings(
+  library: Pick<SlaidsRepository, 'getUserSettings'>,
+): Promise<UserSettings> {
+  const state = useUserSettings.getState()
+  return state.status === 'ready' ? state : library.getUserSettings(state.ownerId)
+}
+
 export async function saveUserSettings(
   repository: SlaidsRepository,
   patch: Partial<UserSettings>,

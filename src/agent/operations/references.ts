@@ -3,7 +3,8 @@
  *
  * Referansen lagres én gang og siteres med ID. Nummeret følger den første
  * forekomsten i dekket. Med forfatter og år kan en rettelse gjøre henvisningene
- * lengre, så agentens rettelser måles mot brukerens valgte henvisningsformat.
+ * lengre, så agentens rettelser måles mot presentasjonens henvisningsstil
+ * (`set_citation_style`).
  *
  * Deleting is the exception. It strips every citation that pointed at the
  * reference, so it is the one reference operation that changes documents, and
@@ -20,13 +21,15 @@ import {
   addReference,
   deleteReference,
   deleteUnusedReferences,
+  setCitationStyle,
   updateReference,
 } from '../../domain/commands'
+import { deckCitationStyle } from '../../domain/references'
 import { collectCitationIds } from '../../domain/richdoc'
 import { contentDocs } from '../../domain/content'
 import { allContent } from '../../domain/docs'
 import { err, ok } from '../../domain/result'
-import type { Presentation, Reference } from '../../domain/types'
+import type { CitationStyle, Presentation, Reference } from '../../domain/types'
 import { defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
 import { mutatePresentation, structuralOptions } from '../presentation'
 import type { AgentResult } from '../types'
@@ -217,9 +220,39 @@ export const deleteUnusedReferencesOperation = defineOperation({
   },
 })
 
+/* ------------------------------------------------------------------ *
+ * set_citation_style
+ * ------------------------------------------------------------------ */
+
+export const setCitationStyleOperation = defineOperation({
+  name: 'set_citation_style',
+  summary:
+    'Velg hvordan henvisningene i presentasjonen vises: nummerert eller med forfatter og år. Gjelder bare denne presentasjonen; get_presentation viser valget som citationStyle. Avvises hvis tekst ikke lenger får plass.',
+  mutates: true,
+  scopes: ['presentations:write'],
+  input: z.strictObject({
+    presentationId: presentationIdSchema,
+    expectedRevision: expectedRevisionSchema,
+    style: z
+      .enum(['numbered', 'author-year'])
+      .describe('numbered viser tall i teksten; author-year viser første forfatter og år, for eksempel «Hansen, 2024».'),
+  }),
+  run(context, input): Promise<AgentResult<{ presentationId: string; citationStyle: CitationStyle; revision: string }>> {
+    return mutatePresentation(context, input, (presentation) => {
+      const written = setCitationStyle(presentation, input.style, structuralOptions(context))
+      if (!written.ok) return written
+      return ok({
+        presentation: written.value,
+        value: { presentationId: written.value.id, citationStyle: deckCitationStyle(written.value) },
+      })
+    })
+  },
+})
+
 export const referenceOperations = [
   addReferenceOperation,
   updateReferenceOperation,
   deleteReferenceOperation,
   deleteUnusedReferencesOperation,
+  setCitationStyleOperation,
 ]

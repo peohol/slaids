@@ -7,7 +7,6 @@ import { createPresentation } from '../../domain/presentation'
 import { contentAt } from '../../domain/testDecks'
 import { realImageBase64 } from '../../domain/testImages'
 import type { Presentation } from '../../domain/types'
-import { DEFAULT_USER_SETTINGS } from '../../domain/userSettings'
 import { inlineFontFaces } from '../../fonts/inlineFaces'
 import type { SlaidsRepository } from '../../persistence/repository'
 import { exportPresentationPdf } from './presentationPdf'
@@ -27,7 +26,6 @@ function deck(): Presentation {
 function repository(presentation = deck()) {
   const methods = {
     loadPresentation: vi.fn().mockResolvedValue(presentation),
-    getUserSettings: vi.fn().mockResolvedValue(DEFAULT_USER_SETTINGS),
     getAsset: vi.fn().mockResolvedValue(null),
   }
   return { methods, value: methods as unknown as SlaidsRepository }
@@ -59,7 +57,7 @@ afterEach(() => {
 })
 
 describe('PDF-eksport', () => {
-  it('skriver én 16:9-side per dekkside, henter riktige eierinnstillinger og rydder flaten', async () => {
+  it('skriver én 16:9-side per dekkside og rydder flaten', async () => {
     const store = repository()
     const progress = vi.fn()
     const canvases: HTMLCanvasElement[] = []
@@ -71,21 +69,17 @@ describe('PDF-eksport', () => {
       return canvas
     })
 
-    const result = await exportPresentationPdf(store.value, 'dekk', {
-      ownerId: 'eier',
-      onProgress: progress,
-    })
+    const result = await exportPresentationPdf(store.value, 'dekk', { onProgress: progress })
     const pdf = new TextDecoder().decode(await result.arrayBuffer())
     expect(result.type).toBe('application/pdf')
     expect(pdf.startsWith('%PDF-')).toBe(true)
     expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(2)
     expect(pdf.match(/\/MediaBox \[0 0 1200\. 675\.\]/g)).toHaveLength(2)
-    expect(store.methods.getUserSettings).toHaveBeenCalledWith('eier')
     expect(progress.mock.calls).toEqual([[0, 2], [1, 2], [2, 2]])
     expect(canvases.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true)
   })
 
-  it('tegner brukerens forfatter–år-henvisning og lar referansesiden stå utenfor fremdriften', async () => {
+  it('tegner presentasjonens forfatter–år-henvisning og lar referansesiden stå utenfor fremdriften', async () => {
     const presentation = deck()
     const card = createUntitledCard()
     card.body.subfields[0].doc = {
@@ -97,11 +91,8 @@ describe('PDF-eksport', () => {
     }
     contentAt(presentation, 1).root = createLeaf(card)
     presentation.references = [{ id: 'r1', title: 'Kilde', authors: 'Hansen', year: '2026', url: '' }]
+    presentation.citationStyle = 'author-year'
     const store = repository(presentation)
-    store.methods.getUserSettings.mockResolvedValue({
-      ...DEFAULT_USER_SETTINGS,
-      citationStyle: 'author-year',
-    })
     const photograph = vi.mocked(toCanvas).getMockImplementation()!
     const text: string[] = []
     const progress: string[] = []
@@ -159,7 +150,6 @@ describe('PDF-eksport', () => {
     const store = repository()
     vi.mocked(toCanvas).mockRejectedValue(new Error('Rasterisering feilet'))
     await expect(exportPresentationPdf(store.value, 'dekk')).rejects.toThrow('Rasterisering feilet')
-    expect(store.methods.getUserSettings).toHaveBeenCalledWith(null)
   })
 
   it('avviser en manglende bildefil og rydder også når forrige side allerede er tegnet', async () => {

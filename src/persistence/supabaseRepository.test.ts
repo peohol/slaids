@@ -856,15 +856,15 @@ describe('SupabaseSlaidsRepository – temamaler', () => {
     const read = repositoryFor({ resolve: () => ({ data: { default_theme_template_id: 'tt_2' } }) })
     expect((await read.repository.getUserSettings(null)).defaultThemeTemplateId).toBe('tt_2')
     // En rad fra før kolonnen fantes: «ikke valgt», ikke en feil.
-    const older = repositoryFor({ resolve: () => ({ data: { fewer_dialogs: true } }) })
-    expect(await older.repository.getUserSettings(null)).toMatchObject({ fewerDialogs: true, defaultThemeTemplateId: null })
+    const older = repositoryFor({ resolve: () => ({ data: { citation_style: 'author-year' } }) })
+    expect(await older.repository.getUserSettings(null)).toMatchObject({ citationStyle: 'author-year', defaultThemeTemplateId: null })
 
     const write = repositoryFor({ resolve: () => ({ data: null }) })
     await write.repository.updateUserSettings(null, { defaultThemeTemplateId: null })
     const upsert = write.fake.queries.at(-1)!
     expect(upsert.table).toBe(USER_SETTINGS_TABLE)
     expect(upsert.values).toMatchObject({ owner_id: TEST_OWNER_ID, default_theme_template_id: null })
-    expect(upsert.values).not.toHaveProperty('fewer_dialogs')
+    expect(upsert.values).not.toHaveProperty('citation_style')
   })
 })
 

@@ -181,12 +181,13 @@ Ved sletting av et barn:
 - søsknenes tilgjengelige plass fordeles på nytt ved samme vekter/prinsipp;
 - dersom en split står igjen med ett barn, kollapses splitten automatisk til dette barnet;
 - subtree-sletting skal være eksplisitt og håndteres atomisk;
-- destruktive handlinger skal som standard ha trygg bekreftelse når innhold går tapt.
+- innhold skal ikke gå tapt uten at handlingen kan angres.
 
-Brukerinnstillingen **Færre popuper** er av som standard. Når den er på, utføres
-eksplisitte slettehandlinger som kan angres i editoren direkte. Innholdet
-slettes fremfor å flyttes til sandkassen. Bekreftelse for permanent sletting
-og avbrudd av en aktiv bildedeponering vises fortsatt.
+Eksplisitte slettehandlinger som kan angres i editoren, utføres direkte uten
+bekreftelse (tidligere brukerinnstillingen «Færre popuper», nå alltid slik).
+Innholdet slettes fremfor å flyttes til sandkassen, og Ctrl+Z gir det tilbake.
+Bekreftelse for permanent sletting og avbrudd av en aktiv bildedeponering vises
+fortsatt.
 
 ---
 
@@ -1940,9 +1941,9 @@ Begge går gjennom den samme kommandoen som dragehåndtaket.
 
 ## 11\. Splitt-modal
 
-Med **Færre popuper** oppretter «Ny slide» en slide med overskrift. «Del sone»
-deler en bladsone i to like deler langs samme akse som dialogen ville foreslått.
-«Avansert deling» og «Rediger deling» åpner fortsatt dialogen.
+«Ny slide» oppretter en slide med overskrift uten å spørre. «Del sone» deler en
+bladsone i to like deler langs samme akse som dialogen ville foreslått.
+«Avansert deling» i sonemenyen og «Rediger deling» åpner dialogen.
 
 Splitt-dialogen skal vise valgt sone med riktig aspektforhold og live preview.
 
@@ -2005,9 +2006,8 @@ angrebar endring.
 - **Lavere antall** fjerner de siste direkte subsonene med hele undertrærne
   deres. Dialogen sier hvilke soner som fjernes og hvor mange innholdselementer
   som finnes i dem, uansett hvor dypt. Standard er å flytte innholdet til
-  sandkassen; å slette det krever som standard en egen bekreftelse som oppgir
-  antallet, og bekreftelsen kan gjøres om til sandkassen i stedet. Med
-  **Færre popuper** holder det å velge sletting og trykke «Bruk» i dialogen.
+  sandkassen; å slette det er et valg i dialogen, og «Bruk» utfører det som
+  én angrebar endring uten en ekstra bekreftelse.
 - **Deling av en fylt sone**: dialogen viser hvilken subsone som er valgt for
   innholdet – som forslag til tørrkjøringen har svart, deretter som resultat i
   tekst og preview. Går innholdet til sandkassen fordi det ikke får plass,
@@ -2411,7 +2411,7 @@ Dersom antall barn reduseres og fjernede subtrees har innhold:
 - brukeren må få et eksplisitt valg om å flytte dette til Sandbox eller slette;
 - appen skal ikke stille miste innhold.
 
-Med **Færre popuper** er valget i dialogen og «Bruk» tilstrekkelig.
+Valget i dialogen og «Bruk» er tilstrekkelig.
 
 Direkte manipulasjon av ratios finnes: separatoren mellom to soner kan dras
 (langs splitten flytter den grensen, på tvers komprimerer den hele splitten inn
@@ -5294,9 +5294,8 @@ utklippstavlen følger teksteditorens innliming når markøren står i et
 tekstfelt. Utenfor tekstfelt settes det inn direkte når sliden har én
 bladsone. Med flere bladsoner velger brukeren målet på sliden. Begge veier
 bytter bare bildefilen
-i et eksisterende bildepanel og fyller en tom sone direkte. For annet
-eksisterende soneinnhold kan brukeren avbryte, slette innholdet eller flytte
-det til sandkassen. Med «Færre popuper» slettes slikt innhold direkte.
+i et eksisterende bildepanel og fyller en tom sone direkte. Annet eksisterende
+soneinnhold slettes direkte og kan hentes tilbake med Ctrl+Z.
 Plasseringen og registreringen av bildefilen angres som én endring.
 
 Et nytt bilde får bredden som faktisk er ledig i feltet, og kan dras i
@@ -6656,22 +6655,29 @@ To tall på rad beholdes som `5, 6`.
 
 ### Forfatter og år
 
-Brukerinnstillingen «Henvisninger på slides» velger mellom nummerert visning
-(standard) og «Forfatter, år». Det samme valget gjelder i editoren, i
-presentasjonsmodus og for publikum som åpner en delt lenke. Valget endrer
-visningen og innholdsmålingen. Presentasjonen lagrer fortsatt referanse-ID-er.
+Hver presentasjon velger selv mellom nummerert visning og «Forfatter, år», i
+presentasjonens referansevindu (`DeckSource.citationStyle`; bare forfatter–år
+lagres, fraværende er nummerert). Brukerinnstillingen «Referanser» bestemmer
+bare hva en ny presentasjon starter med, og endrer ingen presentasjon som
+finnes. Det samme valget gjelder i editoren, i presentasjonsmodus, i PDF-eksport
+og for publikum som åpner en delt lenke: delingssnapshotet skriver alltid
+valget ut, og delingsfunksjonen bruker eierens innstilling bare for et snapshot
+publisert før valget fulgte presentasjonen. Valget endrer visningen og
+innholdsmålingen. Presentasjonen lagrer fortsatt referanse-ID-er.
 
-Agentinngangen henter eierens visningsvalg én gang per dekk-kall. Skriving,
-inspeksjon, validering og forhåndsvisning bruker dette valget, også når
-referansesidene avledes. En manuell rettelse av forfatter eller år går gjennom
-`HUMAN_EDIT` og kan føre til forminsket visning. Agentens rettelser må fortsatt
-bestå fit-kontrollen.
+Skriving, inspeksjon, validering og forhåndsvisning i agentinngangen bruker
+presentasjonens valg, også når referansesidene avledes. Agenten bytter med
+`set_citation_style`, og `create_presentation` bruker brukerens standardvalg når
+agenten ikke velger selv. En persons bytte og manuelle rettelse av forfatter
+eller år går gjennom `HUMAN_EDIT` og kan føre til forminsket visning. Agentens
+bytte og rettelser må bestå fit-kontrollen.
 
 I forfatter–år-visningen brukes første forfatter og «et al.» ved flere.
 Kilder som ellers ville fått samme henvisning får en bokstav etter året.
 Referanseslidene bruker de samme etikettene og sorteres alfabetisk etter dem.
-Manglende forfatter erstattes av tittelen hvis den finnes, og manglende år
-vises som «u.å.».
+Manglende forfatter erstattes av tittelen hvis den finnes. Mangler året, er
+forfatteren hele henvisningen (for eksempel «Hansen»); like henvisninger uten
+år skilles med en bokstav etter navnet («Hansen a», «Hansen b»).
 
 ### Referanseslides
 

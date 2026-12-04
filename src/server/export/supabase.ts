@@ -1,7 +1,7 @@
 /**
  * PDF-eksportens oppslag mot Supabase.
  *
- * Presentasjonen, visningsvalgene og filene leses gjennom det samme depotet som
+ * Presentasjonen og filene leses gjennom det samme depotet som
  * agent-API-et bruker, låst til den innloggede brukeren som eier. En id i
  * forespørselen kan derfor bare peke på brukerens egne presentasjoner; en
  * presentasjon som finnes hos noen andre, er «ikke funnet».
@@ -19,15 +19,7 @@ export function supabasePdfExportLookups(client: SupabaseClient): Pick<PdfExport
     async load(userId, presentationId) {
       const repository = new SupabaseSlaidsRepository(() => client, userId)
       try {
-        const [presentation, settings] = await Promise.all([
-          repository.loadPresentation(presentationId),
-          repository.getUserSettings(userId),
-        ])
-        return {
-          presentation,
-          citationStyle: settings.citationStyle,
-          assets: repository,
-        }
+        return { presentation: await repository.loadPresentation(presentationId), assets: repository }
       } catch (error) {
         if (error instanceof RepositoryNotFoundError) return null
         throw error

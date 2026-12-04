@@ -11,6 +11,7 @@ import {
   stage,
   watchForErrors,
   zoneRects,
+  removeSlideTitle,
 } from './helpers'
 
 test.describe('keyboard shortcuts', () => {
@@ -47,7 +48,6 @@ test.describe('keyboard shortcuts', () => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Angre på en annen side')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Andre slide')
     await expect(stage(page)).toContainText('Andre slide')
@@ -115,7 +115,7 @@ test.describe('keyboard shortcuts', () => {
   test('arrow keys page through the deck, but not while typing', async ({ page }) => {
     await createPresentation(page, 'Piltaster')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     await expectCurrentPage(page, 'Slide 3 av 3')
 
     await page.keyboard.press('ArrowUp')
@@ -137,7 +137,7 @@ test.describe('keyboard shortcuts', () => {
   test('mouse wheel pages through the deck, even with a caret in a field', async ({ page }) => {
     await createPresentation(page, 'Musehjul')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     await expectCurrentPage(page, 'Slide 3 av 3')
 
     await stage(page).hover()
@@ -173,7 +173,7 @@ test.describe('keyboard shortcuts', () => {
   }) => {
     await createPresentation(page, 'Musehjul over paneler')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     await expectCurrentPage(page, 'Slide 3 av 3')
 
     await page.getByTestId('filmstrip').hover()
@@ -201,12 +201,10 @@ test.describe('keyboard shortcuts', () => {
     await page.keyboard.press('Control+Meta+k')
     await expect(page.getByTestId('sandbox-window')).toBeHidden()
 
+    // Ny slide kommer med en gang, med overskrift.
     await page.keyboard.press('Control+Alt+n')
-    await expect(page.getByTestId('new-slide-modal')).toBeVisible()
-    await page.keyboard.press('Control+Alt+k')
-    await expect(page.getByTestId('sandbox-window')).toBeHidden()
-    await page.getByTestId('new-slide-with-title').click()
     await expectCurrentPage(page, 'Slide 3 av 3')
+    await expect(stage(page).getByTestId('slide-title')).toBeVisible()
 
     await page.keyboard.press('Control+Alt+r')
     await expect(page.getByTestId('reference-modal')).toBeHidden()
@@ -241,16 +239,15 @@ test.describe('keyboard shortcuts', () => {
     const [top, bottom] = (await zoneRects(page)).filter((zone) => zone.x < right.x)
     expect(top.x).toBeCloseTo(bottom.x)
     expect(top.y).toBeLessThan(bottom.y)
+    // Tømming og sletting skjer med en gang, uten å spørre.
     await page.keyboard.press('Control+Alt+t')
-    await expect(page.getByRole('dialog', { name: 'Tømme sonen?' })).toBeVisible()
-    await page.getByTestId('confirm-accept').click()
-    expect(await zoneRects(page)).toHaveLength(2)
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(2)
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
 
     await clickZone(page, right)
     await page.keyboard.press('Control+Alt+x')
-    await expect(page.getByRole('dialog', { name: 'Slette sonen?' })).toBeVisible()
-    await page.getByTestId('confirm-accept').click()
-    expect(await zoneRects(page)).toHaveLength(1)
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(1)
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
   })
 
   test('deler sonen det skrives i med hurtigtaster i innholdsredigering', { tag: '@pr' }, async ({ page }) => {

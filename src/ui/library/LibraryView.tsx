@@ -36,6 +36,8 @@ import {
 } from '../../state/libraryActions'
 import { useAppearance } from '../../state/appearance'
 import { readDefaultTheme } from '../../state/defaultTheme'
+import { currentUserSettings } from '../../state/userSettings'
+import { DEFAULT_USER_SETTINGS } from '../../domain/userSettings'
 import { defaultThemeTemplate, startInThemeTemplate } from '../editor/themeTemplates'
 import type { Folder, Presentation, PresentationSummary } from '../../domain/types'
 import { copyToClipboard } from '../components/clipboard'
@@ -196,8 +198,11 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
   const create = async (result: NewPresentationResult): Promise<void> => {
     // Navnet er også forsidens første linje. Et navn for langt for linjen tas
     // imot og settes i mindre skrift der.
+    // Henvisningsstilen er brukerens standardvalg; presentasjonen beholder den
+    // selv om standardvalget endres senere.
+    const { citationStyle } = await currentUserSettings(repository).catch(() => DEFAULT_USER_SETTINGS)
     const created = createDeck(
-      { title: result.title, theme: readDefaultTheme(), folderId: activeFolder },
+      { title: result.title, theme: readDefaultTheme(), folderId: activeFolder, citationStyle },
       HUMAN_EDIT,
     )
     if (!created.ok) {
@@ -314,7 +319,6 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
         server: () => requestServerPdf(summary.id),
         raster: () =>
           exportPresentationPdf(repository, summary.id, {
-            ownerId: sessionUserId,
             onProgress: (completed, total) => setPdfProgress({ title: summary.title, completed, total }),
           }),
       })

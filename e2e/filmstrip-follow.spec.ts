@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { expectCurrentPage, createPresentation, stage, chooseSlideAction } from './helpers'
+import { expectCurrentPage, createPresentation, stage, chooseSlideAction, removeSlideTitle } from './helpers'
 
 /**
  * How far the shown page's thumbnail sits from the middle of the strip, in CSS
@@ -31,7 +31,7 @@ test('the filmstrip keeps the shown slide in its middle without fighting a manua
   await createPresentation(page, 'Stripa følger med')
   for (let i = 0; i < 8; i += 1) {
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
   }
   await expectCurrentPage(page, 'Slide 10 av 10')
 

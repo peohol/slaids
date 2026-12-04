@@ -97,7 +97,6 @@ test.describe('ny interaktiv slide', () => {
     // Two ordinary slides after the front page, and the first of them current,
     // so «after the current slide» is distinguishable from «last».
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
 
@@ -190,7 +189,6 @@ test.describe('presentasjon', () => {
     await createPresentation(page, 'Vis miniapp')
     await listenForApp(page)
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await addCounterSlide(page)
     // Deck: front, slide, slide, interactive — four pages.
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(4)
@@ -578,7 +576,6 @@ test.describe('editoren', () => {
     await expect(items.nth(3).getByTestId('filmstrip-thumb')).toHaveAttribute('aria-label', 'Miniapp 4')
     await expect(items.nth(3).getByTestId('interactive-name')).toHaveText('Quiz')
     await chooseSlideAction(page, 3, 'delete-slide')
-    await page.getByTestId('confirm-accept').click()
     await expect(items).toHaveCount(3)
 
     // Reload: the slide is stored as data and comes back the same — and the

@@ -133,23 +133,23 @@ test.describe('soneredigering som ett verktøy', () => {
         await expect(page.getByTestId(opener), name).toBeFocused()
       }
 
-      // A leaf: «Del sone» from each entrance, for «Rot › 2 › 3».
+      // A leaf, «Rot › 2 › 3»: the dialog is «Avansert deling …» in the zone
+      // menu. The inspector and the icon row divide it in two at once, under
+      // the zone menu's name, and undo takes it back.
       await page.getByTestId('inspector-child-2').click()
-      const leaf: Array<[string, () => Promise<void>]> = [
-        ['inspektøren', () => page.getByTestId('inspector-action-split').click()],
-        ['ikonraden over sonen', () => page.getByTestId('zone-action-split').click()],
-        ['sonemenyen', () => openZoneMenuEntry(page, 'split-advanced', 'split')],
-      ]
-      for (const [name, open] of leaf) {
-        await open()
-        await expect(page.getByRole('dialog', { name: 'Del sone' }), name).toBeVisible()
-        await expect(page.getByTestId('split-target'), name).toHaveText('Du redigerer: Rot › 2 › 3')
-        await expect(page.getByTestId('split-count'), name).toHaveValue('2')
-        await closeSplitDialog(page)
-      }
-      // The inspector and the icon row offer it under the zone menu's name.
-      await expect(page.getByTestId('inspector-action-split')).toContainText('Del sone …')
-      await expect(page.getByTestId('zone-action-split')).toHaveAttribute('aria-label', 'Del sone …')
+      await openZoneMenuEntry(page, 'split-advanced', 'split')
+      await expect(page.getByRole('dialog', { name: 'Del sone' })).toBeVisible()
+      await expect(page.getByTestId('split-target')).toHaveText('Du redigerer: Rot › 2 › 3')
+      await expect(page.getByTestId('split-count')).toHaveValue('2')
+      await closeSplitDialog(page)
+      await expect(page.getByTestId('inspector-action-split')).toContainText('Del sone')
+      await expect(page.getByTestId('inspector-action-split')).not.toContainText('…')
+      await expect(page.getByTestId('zone-action-split')).toHaveAttribute('aria-label', 'Del sone')
+      await page.getByTestId('inspector-action-split').click()
+      await expect(page.getByTestId('split-modal')).toBeHidden()
+      await expect.poll(async () => (await zoneRects(page)).length).toBe(5)
+      await page.keyboard.press('Control+z')
+      await expect.poll(async () => (await zoneRects(page)).length).toBe(4)
       expect(await zoneRects(page)).toHaveLength(4)
       expect(guard.errors).toEqual([])
     },
@@ -189,7 +189,13 @@ test.describe('soneredigering som ett verktøy', () => {
   test('the split dialog is used from the keyboard alone, start to finish', async ({ page }) => {
     await createPresentation(page, 'Tastaturdeling')
     await enterZoneMode(page)
-    await page.getByTestId('inspector-action-split').focus()
+    // The inspector's «Del sone» splits at once; the dialog is the menu's
+    // «Avansert deling …», reached from the keyboard alone.
+    await page.getByTestId('inspector-action-more').focus()
+    await page.keyboard.press('Enter')
+    await page.getByTestId('menu-split').focus()
+    await page.keyboard.press('ArrowRight')
+    await page.getByTestId('menu-split-advanced').focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: 'Del sone' })).toBeVisible()
 
@@ -215,8 +221,9 @@ test.describe('soneredigering som ett verktøy', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('split-modal')).toBeHidden()
     expect(await zoneRects(page)).toHaveLength(2)
-    // Back on the control it was opened from, now named for what the zone is.
-    await expect(page.getByTestId('inspector-action-split')).toBeFocused()
+    // Back on the control the menu was opened from; «Del sone» is now named
+    // for what the zone is.
+    await expect(page.getByTestId('inspector-action-more')).toBeFocused()
     await expect(page.getByTestId('inspector-action-split')).toContainText('Rediger deling …')
   })
 

@@ -195,13 +195,8 @@ export function tableEntries(editor: Editor): MenuEntry[] {
     group = action.group
     const entry = textEntry(action)
     if (action.group === 'table') {
-      entry.label = 'Slett tabell …'
+      entry.label = 'Slett tabell'
       entry.danger = true
-      entry.confirm = {
-        title: 'Slette tabellen?',
-        message: 'Hele tabellen og teksten i den fjernes. Du kan angre etterpå.',
-        confirmLabel: 'Slett tabellen',
-      }
     }
     entries.push(entry)
   }
@@ -233,14 +228,9 @@ export function inlineImageEntries(editor: Editor, handlers: Pick<TextMenuHandle
     {
       kind: 'action',
       id: 'remove-inline-image',
-      label: 'Fjern bildet …',
+      label: 'Fjern bildet',
       icon: 'trash',
       danger: true,
-      confirm: {
-        title: 'Fjerne bildet?',
-        message: 'Bildet tas ut av teksten. Du kan angre etterpå.',
-        confirmLabel: 'Fjern bildet',
-      },
       onSelect: () => editor.chain().focus().deleteSelection().run(),
     },
   ]

@@ -488,7 +488,7 @@ export function Inspector({
                   />
                   <div className="inspector__actions">
                     <InspectorEntryButton
-                      entry={removeCaptionEntry({ slide, nodeId: selectedNodeId, commit: run }, panel)}
+                      entry={removeCaptionEntry({ slide, nodeId: selectedNodeId, commit: run })}
                       testId="caption-remove"
                     />
                   </div>

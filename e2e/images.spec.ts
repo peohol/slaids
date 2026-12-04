@@ -19,7 +19,6 @@ import {
   dismissImageModal,
   enterContentMode,
   enterZoneMode,
-  setUserSetting,
   splitSelected,
   stage,
   waitForSaved,
@@ -125,34 +124,6 @@ test.describe('pictures', () => {
     await expect(page.getByTestId('confirm-dialog')).toBeHidden()
   })
 
-  test('kan avbryte, parkere eller slette innhold ved slipp i en fylt sone', async ({ page }) => {
-    await createPresentation(page, 'Erstatt innhold')
-    const [zone] = await zoneRects(page)
-    await addContentToZone(page, zone.id, 'untitled-card')
-    await stage(page).locator('.subfield .tiptap').fill('Tekst som skal erstattes')
-
-    await dropPicture(page, zone.id)
-    const confirmation = page.getByTestId('confirm-dialog')
-    await expect(confirmation).toBeVisible()
-    await confirmation.getByRole('button', { name: 'Avbryt' }).click()
-    await expect(stage(page).locator('.subfield')).toContainText('Tekst som skal erstattes')
-
-    await dropPicture(page, zone.id)
-    await confirmation.getByTestId('confirm-alternative').click()
-    await expect(stage(page).locator('img.image-panel__img')).toBeVisible()
-    await chooseFromToolbarMenu(page, 'tools', 'open-sandbox')
-    await expect(page.getByTestId('sandbox-item')).toContainText('Tekst som skal erstattes')
-
-    await page.keyboard.press('Control+z')
-    await expect(stage(page).locator('.subfield')).toContainText('Tekst som skal erstattes')
-    await expect(page.getByTestId('sandbox-item')).toHaveCount(0)
-
-    await dropPicture(page, zone.id)
-    await confirmation.getByTestId('confirm-accept').click()
-    await expect(stage(page).locator('img.image-panel__img')).toBeVisible()
-    await expect(page.getByTestId('sandbox-item')).toHaveCount(0)
-  })
-
   test('limer inn i den eneste sonen og beholder oppsettet ved bildebytte', async ({ page }) => {
     await createPresentation(page, 'Lim inn bilde')
     await copyPicture(page)
@@ -168,14 +139,14 @@ test.describe('pictures', () => {
     await expect(page.getByTestId('confirm-dialog')).toBeHidden()
   })
 
-  test('velger en av flere soner før innliming og spør hvis den har innhold', async ({ page }) => {
+  test('velger en av flere soner før innliming og erstatter innholdet der', async ({ page }) => {
     await createPresentation(page, 'Velg bildesone')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
     await enterContentMode(page)
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[1].id, 'untitled-card')
-    await stage(page).locator('.subfield .tiptap').fill('Behold foreløpig')
+    await stage(page).locator('.subfield .tiptap').fill('Erstattes')
     await copyPicture(page)
     await page.getByTestId('mode-content').click()
 
@@ -183,48 +154,39 @@ test.describe('pictures', () => {
     await expect(page.getByTestId('placement-bar')).toContainText('Velg sonen')
     await expect(stage(page).locator('img.image-panel__img')).toHaveCount(0)
     await clickZone(page, zones[1])
-    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
-    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     const target = stage(page).locator(`.slide-zone[data-node-id="${zones[1].id}"]`)
     await expect(target.locator('img.image-panel__img')).toBeVisible()
     await expect(stage(page).locator('img.image-panel__img')).toHaveCount(1)
   })
 
-  for (const fewerDialogs of [false, true]) {
-    test(`bevarer tekstsonen ved bildepaste i tekstfelt med færre popuper ${fewerDialogs ? 'på' : 'av'}`, async ({ page }) => {
-      await page.goto('/')
-      await setUserSetting(page, 'Færre popuper', fewerDialogs)
-
-      await createPresentation(page, 'Bilde i tekstfelt')
-      const [zone] = await zoneRects(page)
-      await addContentToZone(page, zone.id, 'untitled-card')
-      const target = stage(page).locator(`.slide-zone[data-node-id="${zone.id}"]`)
-      const editor = target.locator('.subfield .tiptap')
-      await editor.fill('Denne teksten skal beholdes')
-      await editor.press('End')
-      await expect(editor).toBeFocused()
-      await editor.evaluate((element) => {
-        element.addEventListener('paste', () => {
-          element.setAttribute('data-received-paste', 'true')
-        }, { once: true })
-      })
-      await copyPicture(page)
-      await page.keyboard.press('Control+v')
-
-      await expect(editor).toHaveAttribute('data-received-paste', 'true')
-      await expect(editor).toContainText('Denne teksten skal beholdes')
-      await expect(target.locator('[data-content-kind]')).toHaveAttribute('data-content-kind', 'untitled-card')
-      await expect(target.locator('.image-panel')).toHaveCount(0)
-      await expect(page.getByTestId('confirm-dialog')).toBeHidden()
-      await expect(page.getByTestId('placement-bar')).toBeHidden()
+  test('bevarer tekstsonen ved bildepaste i tekstfelt', async ({ page }) => {
+    await createPresentation(page, 'Bilde i tekstfelt')
+    const [zone] = await zoneRects(page)
+    await addContentToZone(page, zone.id, 'untitled-card')
+    const target = stage(page).locator(`.slide-zone[data-node-id="${zone.id}"]`)
+    const editor = target.locator('.subfield .tiptap')
+    await editor.fill('Denne teksten skal beholdes')
+    await editor.press('End')
+    await expect(editor).toBeFocused()
+    await editor.evaluate((element) => {
+      element.addEventListener('paste', () => {
+        element.setAttribute('data-received-paste', 'true')
+      }, { once: true })
     })
-  }
+    await copyPicture(page)
+    await page.keyboard.press('Control+v')
 
-  test('erstatter soneinnhold direkte med færre popuper', async ({ page }) => {
-    await page.goto('/')
-    await setUserSetting(page, 'Færre popuper', true)
+    await expect(editor).toHaveAttribute('data-received-paste', 'true')
+    await expect(editor).toContainText('Denne teksten skal beholdes')
+    await expect(target.locator('[data-content-kind]')).toHaveAttribute('data-content-kind', 'untitled-card')
+    await expect(target.locator('.image-panel')).toHaveCount(0)
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
+    await expect(page.getByTestId('placement-bar')).toBeHidden()
+  })
 
-    await createPresentation(page, 'Slipp bilde med færre popuper')
+  test('erstatter soneinnhold direkte ved slipp, og kan angres', async ({ page }) => {
+    await createPresentation(page, 'Slipp bilde i fylt sone')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
     await stage(page).locator('.subfield .tiptap').fill('Innhold som erstattes')
@@ -387,7 +349,7 @@ test.describe('pictures', () => {
     await expect(stage(page).locator('.image-caption')).toHaveCount(0)
   })
 
-  test('asks before the inspector removes a caption with words in it, as the menu does', async ({ page }) => {
+  test('the inspector removes a caption with words in it at once, as the menu does, and undo brings it back', async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fjern bildetekst')
     await fillZoneWithPicture(page)
@@ -395,16 +357,12 @@ test.describe('pictures', () => {
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
 
     const remove = page.getByTestId('caption-remove')
-    await expect(remove).toHaveText('Fjern bildeteksten …')
+    await expect(remove).toHaveText('Fjern bildeteksten')
     await remove.click()
-    const dialog = page.getByTestId('confirm-dialog')
-    await expect(dialog).toContainText('Fire bånd')
-    await dialog.getByRole('button', { name: 'Avbryt' }).click()
-    await expect(stage(page).locator('.image-caption')).toContainText('Fire bånd')
-
-    await remove.click()
-    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     await expect(stage(page).locator('.image-caption')).toHaveCount(0)
+    await page.keyboard.press('Control+z')
+    await expect(stage(page).locator('.image-caption')).toContainText('Fire bånd')
     expect(guard.errors).toEqual([])
   })
 

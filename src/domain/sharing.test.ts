@@ -129,6 +129,7 @@ describe('buildSharedSnapshot', () => {
     expect(fields.sort()).toEqual(
       [
         'assets',
+        'citationStyle',
         'format',
         'publishedAt',
         'references',
@@ -186,9 +187,17 @@ describe('parseSharedSnapshot', () => {
     expect(parseSharedSnapshot(fullPresentation()).ok).toBe(false)
   })
 
+  it('publiserer presentasjonens henvisningsstil, også nummerert', () => {
+    expect(buildSharedSnapshot(fullPresentation())).toMatchObject({ citationStyle: 'numbered' })
+    const authorYear = buildSharedSnapshot({ ...fullPresentation(), citationStyle: 'author-year' })
+    expect(authorYear).toMatchObject({ citationStyle: 'author-year' })
+    expect(parseSharedSnapshot(authorYear)).toMatchObject({ ok: true, value: { citationStyle: 'author-year' } })
+  })
+
   it('leser valgfritt visningsformat uten å kreve det på eldre delte kopier', () => {
-    const snapshot = buildSharedSnapshot(fullPresentation())
+    const { citationStyle: _published, ...snapshot } = buildSharedSnapshot(fullPresentation())
     expect(parseSharedSnapshot(snapshot)).toMatchObject({ ok: true })
+    expect(parseSharedSnapshot(snapshot)).not.toMatchObject({ value: { citationStyle: expect.anything() } })
     expect(parseSharedSnapshot({ ...snapshot, citationStyle: 'author-year' })).toMatchObject({
       ok: true,
       value: { citationStyle: 'author-year' },

@@ -529,6 +529,9 @@ export const presentationSchema = z.object({
   /* Valgfritt av samme grunn: fraværende er en presentasjon som viser
      QR-kodesiden når den deles. Se `DeckSource.shareQrPage`. */
   shareQrPage: z.boolean().optional(),
+  /* Valgfritt av samme grunn: fraværende er en nummerert presentasjon. Se
+     `DeckSource.citationStyle`. */
+  citationStyle: z.enum(['numbered', 'author-year']).optional(),
   theme: themeSchema,
   /* At least one slide, and the first one is a section. The refinement is the
      runtime half of `DeckSlides`: it is the only place a stored document is

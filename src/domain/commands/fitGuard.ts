@@ -134,7 +134,7 @@ import { contentDocs } from '../content'
 import { FIT_TOLERANCE, GEOMETRY_EPSILON } from '../constants'
 import { sectionGeometryForTheme, geometryForTheme, themeMetrics } from '../metrics'
 import { sameFitRelevantTheme, type FitContext } from '../fit'
-import { citationLabel, citationLabelsFor, type CitationLabelContext, type CitationStyle } from '../references'
+import { citationLabel, citationLabelsFor, type CitationLabelContext } from '../references'
 import { walkRichNodes } from '../richdoc'
 import { err, ERROR_MESSAGES_NB, ok, type Result } from '../result'
 import { airMeetings } from '../negativeSpace'
@@ -160,10 +160,10 @@ import type { StructuralOptions } from './types'
  * build this from the presentation they are about to commit, so what is
  * measured is what will be rendered.
  */
-export function fitContextFor(presentation: Presentation, citationStyle?: CitationStyle): FitContext {
+export function fitContextFor(presentation: Presentation): FitContext {
   return {
     theme: presentation.theme,
-    ...citationLabelsFor(presentation, citationStyle),
+    ...citationLabelsFor(presentation),
     logo: logoReservationFor(presentation),
   }
 }
@@ -460,8 +460,8 @@ export function findFitRegressions(
   options: StructuralOptions = {},
 ): FitRegression[] {
   if (!options.fits && !options.fitsTitle) return []
-  const beforeContext = fitContextFor(before, options.citationStyle)
-  const afterContext = fitContextFor(after, options.citationStyle)
+  const beforeContext = fitContextFor(before)
+  const afterContext = fitContextFor(after)
   const typographyUnchanged =
     sameFitRelevantTheme(before.theme, after.theme) && sameLogoReservation(beforeContext, afterContext)
   const previousSlides = new Map(before.slides.map((slide) => [slide.id, slide]))

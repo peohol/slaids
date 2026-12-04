@@ -20,6 +20,7 @@ import {
   stage,
   waitForSaved,
   watchForErrors,
+  removeSlideTitle,
 } from './helpers'
 import { DRIVE_IDS, VIDEO_IDS, VIDEO_PLAYER_E2E_ORIGIN, VIMEO_IDS, serveVideoHost, type VideoTraffic } from './videoHost'
 import { playerErrorMessage } from '../src/ui/video/playerMessages'
@@ -226,7 +227,7 @@ test.describe('flere videoer på en side', () => {
     await fillVideoDialog(page, link(VIDEO_IDS.playable), { label: 'Bred B', autoplay: true })
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
     await page.getByTestId('mode-content').click()

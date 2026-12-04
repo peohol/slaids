@@ -257,7 +257,6 @@ test.describe('bildedeponering', () => {
     const zones = await zoneRects(page)
     await clickZone(page, zones[0])
     await page.getByTestId('inspector-action-delete').click()
-    await page.getByTestId('confirm-accept').click()
 
     const warning = page.getByTestId('confirm-dialog')
     await expect(warning).toContainText('automatiske bildeinnsettingen')
@@ -270,7 +269,6 @@ test.describe('bildedeponering', () => {
 
     // Confirming ends it, and the deck becomes an ordinary deck.
     await page.getByTestId('inspector-action-delete').click()
-    await page.getByTestId('confirm-accept').click()
     await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Fortsett likevel' }).click()
     expect(await zoneRects(page)).toHaveLength(2)
     await expectDepositOffered(page, false)

@@ -15,7 +15,6 @@ import {
   REFERENCE_SLIDE_ID_PREFIX,
   planReferenceSlides,
   referenceEntries,
-  type CitationStyle,
   type ReferenceEntry,
 } from './references'
 import type { ContentSlide, DeckSource, LayoutNode, RichDoc, RichNode, Slide } from './types'
@@ -73,8 +72,8 @@ function columnLeaf(id: string, entries: ReferenceEntry[]): LayoutNode {
  * Reference slides for the whole deck, or an empty list when nothing is cited.
  * Ids are deterministic so React can reconcile them across renders.
  */
-export function buildReferenceSlides(deck: DeckSource, citationStyle?: CitationStyle): ContentSlide[] {
-  const entries = referenceEntries(deck, citationStyle)
+export function buildReferenceSlides(deck: DeckSource): ContentSlide[] {
+  const entries = referenceEntries(deck)
   if (entries.length === 0) return []
 
   // En referanseslide er avledet og har ingen fremdriftsindikator, så den

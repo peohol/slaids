@@ -1,11 +1,11 @@
 import { expect, test, type Page } from './fixtures'
-import { createPresentation, setUserSetting, stage, toast, watchForErrors } from './helpers'
+import { createPresentation, removeSlideTitle, stage, toast, watchForErrors } from './helpers'
 
 /** Legger til `count` slides uten tittel etter den gjeldende. */
 async function addSlides(page: Page, count: number): Promise<void> {
   for (let i = 0; i < count; i += 1) {
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
   }
 }
 
@@ -16,12 +16,7 @@ async function stripOrder(page: Page): Promise<string[]> {
   )
 }
 
-async function turnOnFewerDialogs(page: Page): Promise<void> {
-  await page.goto('/')
-  await setUserSetting(page, 'Færre popuper', true)
-}
-
-test('Delete og Backspace på en valgt slide i stripen sletter den, og kan angres', async ({ page }) => {
+test('Delete og Backspace på en valgt slide i stripen sletter den med en gang, og kan angres', async ({ page }) => {
   const guard = watchForErrors(page)
   await createPresentation(page, 'Slett med tasten')
   await addSlides(page, 2)
@@ -29,14 +24,13 @@ test('Delete og Backspace på en valgt slide i stripen sletter den, og kan angre
   await expect(items).toHaveCount(4)
   const before = await stripOrder(page)
 
-  // Et klikk på miniatyren og så Delete spør, som «Slett …» i menyen gjør.
+  // Et klikk på miniatyren og så Delete sletter, som «Slett» i menyen gjør.
   await items.nth(2).getByTestId('filmstrip-thumb').click()
   await page.keyboard.press('Delete')
-  await expect(page.getByTestId('confirm-dialog')).toContainText('Slette slide 3?')
-  await page.getByTestId('confirm-accept').click()
+  await expect(page.getByTestId('confirm-dialog')).toBeHidden()
   await expect(items).toHaveCount(3)
   expect(await stripOrder(page)).toEqual(before.filter((id) => id !== before[2]))
-  // Den valgte sliden har tastaturet etterpå, også når en dialog var i veien.
+  // Den valgte sliden har tastaturet etterpå.
   await expect(items.nth(1).getByTestId('filmstrip-thumb')).toBeFocused()
 
   // Angre gir sliden tilbake på samme plass.
@@ -45,13 +39,11 @@ test('Delete og Backspace på en valgt slide i stripen sletter den, og kan angre
   expect(await stripOrder(page)).toEqual(before)
 
   // Et klikk på nummerraden velger også sliden, og Backspace – slettetasten på
-  // en Mac – virker likt. Avbryter man, skjer ingenting.
+  // en Mac – virker likt.
   await items.nth(1).locator('.filmstrip__number').click()
   await page.keyboard.press('Backspace')
-  await expect(page.getByTestId('confirm-dialog')).toContainText('Slette slide 2?')
-  await page.getByRole('button', { name: 'Avbryt' }).click()
-  await expect(page.getByTestId('confirm-dialog')).toBeHidden()
-  await expect(items).toHaveCount(4)
+  await expect(items).toHaveCount(3)
+  expect(await stripOrder(page)).toEqual(before.filter((id) => id !== before[1]))
 
   expect(guard.errors).toEqual([])
 })
@@ -59,7 +51,6 @@ test('Delete og Backspace på en valgt slide i stripen sletter den, og kan angre
 test('tastene sletter ikke slides mens det skrives', async ({ page }) => {
   await createPresentation(page, 'Skriv uten å slette')
   await page.getByTestId('add-slide').click()
-  await page.getByTestId('new-slide-with-title').click()
   const items = page.getByTestId('filmstrip-item')
   await expect(items).toHaveCount(3)
 
@@ -74,12 +65,9 @@ test('tastene sletter ikke slides mens det skrives', async ({ page }) => {
   await expect(items).toHaveCount(3)
 })
 
-test('med færre popuper slettes sliden med en gang, og tastaturet går videre til neste', async ({
-  page,
-}) => {
-  await turnOnFewerDialogs(page)
+test('sliden slettes med en gang, og tastaturet går videre til neste', async ({ page }) => {
   await createPresentation(page, 'Slett flere')
-  // Med færre popuper legger «Ny slide» inn sliden uten å spørre.
+  // «Ny slide» legger inn sliden uten å spørre.
   await page.getByTestId('add-slide').click()
   await page.getByTestId('add-slide').click()
   const items = page.getByTestId('filmstrip-item')
@@ -98,7 +86,6 @@ test('med færre popuper slettes sliden med en gang, og tastaturet går videre t
 })
 
 test('en side som ikke kan slettes, blir stående, og grunnen vises', async ({ page }) => {
-  await turnOnFewerDialogs(page)
   await createPresentation(page, 'Forsiden blir')
   const items = page.getByTestId('filmstrip-item')
   await expect(items).toHaveCount(2)

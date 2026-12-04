@@ -289,7 +289,7 @@ function SlideThumb({
             return
           }
           // Delete – og Backspace, som er slettetasten på en Mac – sletter den
-          // valgte sliden, på samme måte som «Slett …» i menyen.
+          // valgte sliden, på samme måte som «Slett» i menyen.
           if (isDeleteKey(event)) {
             event.preventDefault()
             if (!event.repeat) menu.remove()
@@ -557,7 +557,7 @@ export function Filmstrip({
         openMenu({ anchor, title: built.title, entries: built.entries, keyboard, owner })
       },
       /*
-       * Menyen gråer ut «Slett …» og sier hvorfor når kommandoen ville nektet;
+       * Menyen gråer ut «Slett» og sier hvorfor når kommandoen ville nektet;
        * en tast har ingen grå knapp å vise, så den sier det samme som melding.
        */
       remove: () => {

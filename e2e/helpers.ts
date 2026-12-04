@@ -180,24 +180,6 @@ export async function createFromLibrary(page: Page, title: string): Promise<void
   await closeTheme(page)
 }
 
-/**
- * Slå en avkrysningsinnstilling i Brukerinnstillinger av eller på, vent til den
- * er lagret, og lukk dialogen. Siden må vise biblioteket.
- *
- * Avkrysningen viser valget med en gang, men er sperret mens innstillingen
- * lagres, og først når den er lagret gjelder den i resten av appen. Derfor
- * ventes det på at den er tilgjengelig igjen før dialogen lukkes.
- */
-export async function setUserSetting(page: Page, name: string, checked: boolean): Promise<void> {
-  await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()
-  const settings = page.getByTestId('user-settings-modal')
-  const option = settings.getByRole('checkbox', { name })
-  await option.setChecked(checked)
-  await expect(option).toBeEnabled()
-  await expect(option).toBeChecked({ checked })
-  await settings.getByRole('button', { name: 'Lukk', exact: true }).click()
-  await expect(settings).toBeHidden()
-}
 
 /**
  * Lukk referansedialogen med dens egen «Lukk»-knapp, og vent til den og
@@ -296,8 +278,7 @@ export async function splitSelected(
   weights: number[],
   axis?: 'x' | 'y',
 ): Promise<void> {
-  await page.getByTestId('inspector-action-split').click()
-  await expect(page.getByTestId('split-modal')).toBeVisible()
+  await openSplitDialog(page)
   if (axis) await page.getByTestId(`split-axis-${axis}`).click()
   // The weight inputs only exist once the child count matches.
   await page.getByTestId('split-count').fill(String(weights.length))
@@ -313,14 +294,38 @@ export async function splitSelected(
 /**
  * Open the split dialog for the selected zone — from the zone panel on a
  * compact workspace, where the inspector lives.
+ *
+ * «Del sone» on a zone that is not split yet divides it in two at once, so
+ * the dialog is reached as a person reaches it: «Avansert deling …» in the
+ * zone menu behind «Flere valg». A split zone's «Rediger deling …» opens it
+ * directly.
  */
 export async function openSplitDialog(page: Page): Promise<void> {
   const tab = page.getByTestId('compact-tab-zone')
   if ((await tab.count()) > 0 && (await tab.getAttribute('aria-pressed')) !== 'true') {
     await tab.click()
   }
-  await page.getByTestId('inspector-action-split').click()
+  const split = page.getByTestId('inspector-action-split')
+  if ((await split.textContent())?.includes('…')) {
+    await split.click()
+  } else {
+    await page.getByTestId('inspector-action-more').click()
+    await page.getByTestId('menu-split').click()
+    await enterSubmenu(page, 'split')
+    await page.getByTestId('menu-split-advanced').focus()
+    await page.keyboard.press('Enter')
+  }
   await expect(page.getByTestId('split-modal')).toBeVisible()
+}
+
+/**
+ * A new slide has a title zone. Take it away, for a test that wants the whole
+ * slide for its zones.
+ */
+export async function removeSlideTitle(page: Page): Promise<void> {
+  await expect(stage(page).getByTestId('slide-title')).toBeVisible()
+  await page.getByTestId('toggle-title').click()
+  await expect(stage(page).getByTestId('slide-title')).toHaveCount(0)
 }
 
 export async function closeSplitDialog(page: Page): Promise<void> {

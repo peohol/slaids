@@ -129,11 +129,16 @@ async function deckWithUnusedLogo(page: Page, options: { large?: boolean } = {})
   await fillZone(page, zones[0].id, 'brukt.png', used)
   await fillZone(page, zones[1].id, 'sandkasse.png', await picture(page, '#27ae60'))
 
-  // Sonen med det andre bildet slettes, og innholdet parkeres i sandkassen.
+  // Det andre bildet parkeres i sandkassen, og den tomme sonen slettes.
   await enterZoneMode(page)
   await stage(page).locator(`.slide-zone[data-node-id="${zones[1].id}"]`).click()
+  await page.keyboard.press('Control+Alt+m')
+  await expect(page.getByTestId('sandbox-item')).toHaveCount(1)
+  // Sandkassevinduet åpner seg når noe parkeres; det lukkes igjen så det ikke
+  // ligger over temaflaten.
+  await page.keyboard.press('Control+Alt+k')
+  await expect(page.getByTestId('sandbox-window')).toBeHidden()
   await page.getByTestId('inspector-action-delete').click()
-  await page.getByTestId('confirm-alternative').click()
   await enterContentMode(page)
 
   await openTheme(page, 'logo')

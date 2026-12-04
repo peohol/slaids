@@ -19,6 +19,7 @@ import {
   type ZoneRect,
   chooseFromToolbarMenu,
   expectZonePath,
+  openSplitDialog,
 } from './helpers'
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect width="100" height="60" fill="#4d6680"/></svg>`
@@ -157,7 +158,7 @@ test.describe('zone editing', () => {
     // the dialog offers it in one step rather than making it unreachable.
     await createPresentation(page, 'Luftsone')
     await enterZoneMode(page)
-    await page.getByTestId('inspector-action-split').click()
+    await openSplitDialog(page)
     await page.getByTestId('split-weight-0').fill('1')
     await page.getByTestId('split-weight-1').fill('60')
     await expect(page.getByTestId('split-invalid')).toHaveCount(0)
@@ -173,7 +174,7 @@ test.describe('zone editing', () => {
     await addContentToZone(page, zones[0].id, 'titled-card')
 
     await enterZoneMode(page)
-    await page.getByTestId('inspector-action-split').click()
+    await openSplitDialog(page)
     await page.getByTestId('split-weight-0').fill('1')
     await page.getByTestId('split-weight-1').fill('60')
     // The card travels into the first child, which at this ratio is a sliver.
@@ -210,7 +211,7 @@ test.describe('zone editing', () => {
     const before = await zoneRects(page)
     await clickZone(page, before[1])
     await page.getByTestId('inspector-action-delete').click()
-    await page.getByTestId('confirm-accept').click()
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(1)
 
     const after = await zoneRects(page)
     expect(after).toHaveLength(1)
@@ -225,9 +226,7 @@ test.describe('zone editing', () => {
 
     await page.getByTestId('zone-breadcrumb').getByRole('button', { name: 'Rot' }).click()
     await page.getByTestId('inspector-action-clear').click()
-    await page.getByTestId('confirm-accept').click()
-
-    expect(await zoneRects(page)).toHaveLength(1)
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(1)
   })
 
   test('adjusts ratios by dragging the handle in the gap', async ({ page }) => {
@@ -322,7 +321,7 @@ test.describe('zone editing', () => {
   test('takes decimal ratios in the dialog and stores whole ones', async ({ page }) => {
     await createPresentation(page, 'Desimaler')
     await enterZoneMode(page)
-    await page.getByTestId('inspector-action-split').click()
+    await openSplitDialog(page)
     await page.getByTestId('split-weight-0').fill('0.5')
     await page.getByTestId('split-weight-1').fill('1.5')
     // The dialog says what it is about to store, before it stores it.

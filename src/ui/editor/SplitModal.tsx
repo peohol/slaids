@@ -32,7 +32,6 @@ import { areWeightsValid, previewSplit } from '../../domain/geometry'
 import { countContent, createLeaf } from '../../domain/layout'
 import { quantizeRatios } from '../../domain/ratios'
 import type { Axis, LayoutNode, PresentationTheme, Rect, ZoneContent } from '../../domain/types'
-import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DialogPreview, Modal } from '../components/Modal'
 import { Icon } from '../components/Icon'
 import { InspectorFold } from './InspectorParts'
@@ -106,7 +105,6 @@ export interface SplitModalResult {
 export interface SplitModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  fewerDialogs?: boolean
   /** The rect the split will occupy, straight from the geometry engine. */
   targetRect: Rect
   /**
@@ -146,7 +144,6 @@ export interface SplitModalProps {
 export function SplitModal({
   open,
   onOpenChange,
-  fewerDialogs = false,
   targetRect,
   theme,
   targetLabels,
@@ -172,7 +169,6 @@ export function SplitModal({
   const [removedDisposition, setRemovedDisposition] = useState<'sandbox' | 'delete'>('sandbox')
   const [focusedZone, setFocusedZone] = useState<number | null>(null)
   const [hoveredZone, setHoveredZone] = useState<number | null>(null)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [checked, setChecked] = useState<{ key: string; result: SplitCheck } | null>(null)
   const [refusal, setRefusal] = useState<{ key: string; message: string } | null>(null)
   const weightFields = useRef<(HTMLInputElement | null)[]>([])
@@ -311,359 +307,332 @@ export function SplitModal({
     weights !== null && weights.every((weight, index) => weight === typed[index])
   const alreadyEqual = weights !== null && weights.every((weight) => weight === weights[0])
 
-  const apply = (disposition: 'sandbox' | 'delete'): void => {
-    if (!proposal) return
-    const message = onApply({ ...proposal, removedDisposition: disposition })
-    if (message !== null) {
-      setRefusal({ key: JSON.stringify([count, { ...proposal, removedDisposition: disposition }]), message })
-    }
-  }
   const requestApply = (): void => {
-    if (!fewerDialogs && removedContent > 0 && removedDisposition === 'delete') setConfirmingDelete(true)
-    else apply(removedDisposition)
+    if (!proposal) return
+    const applied = { ...proposal, removedDisposition }
+    const message = onApply(applied)
+    if (message !== null) setRefusal({ key: JSON.stringify([count, applied]), message })
   }
 
   return (
-    <>
-      <Modal
-        open={open}
-        onOpenChange={onOpenChange}
-        title={mode === 'create' ? 'Del sone' : 'Rediger deling'}
-        description={
-          mode === 'create'
-            ? 'Del sonen i 2–10 subsoner med forholdstall.'
-            : 'Endre retning, antall subsoner og forholdstall.'
-        }
-        testId="split-modal"
-        width={940}
-        previewPlacement="side"
-        footer={
-          <>
-            <button type="button" className="btn" onClick={() => onOpenChange(false)}>
-              Avbryt
-            </button>
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={!canApply}
-              data-testid="split-apply"
-              onClick={requestApply}
-            >
-              Bruk
-            </button>
-          </>
-        }
-      >
-        <p className="split-target" data-testid="split-target">
-          Du redigerer: <strong>{targetLabels.join(' › ')}</strong>
-        </p>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={mode === 'create' ? 'Del sone' : 'Rediger deling'}
+      description={
+        mode === 'create'
+          ? 'Del sonen i 2–10 subsoner med forholdstall.'
+          : 'Endre retning, antall subsoner og forholdstall.'
+      }
+      testId="split-modal"
+      width={940}
+      previewPlacement="side"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={() => onOpenChange(false)}>
+            Avbryt
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!canApply}
+            data-testid="split-apply"
+            onClick={requestApply}
+          >
+            Bruk
+          </button>
+        </>
+      }
+    >
+      <p className="split-target" data-testid="split-target">
+        Du redigerer: <strong>{targetLabels.join(' › ')}</strong>
+      </p>
 
-        <div className="split-layout">
-          <DialogPreview>
-            <figure className="split-figure">
-              <SplitPreview
-                size={targetSize}
-                model={previewModel}
-                description={previewDescription}
-                activeIndex={activeZone}
-                contentIndex={contentFate?.state === 'placed' ? contentFate.index : null}
-                onZoneHover={setHoveredZone}
-                onZoneSelect={(index) => weightFields.current[index]?.focus()}
-              />
-              <figcaption className="split-figure__caption">
-                {previewModel ? (
-                  <>
-                    <span data-testid="split-legend">
-                      Heltrukket: sonene du endrer.
-                      {previewModel.dividers.length > 0 && ' Stiplet: underinndelinger som beholdes.'}
+      <div className="split-layout">
+        <DialogPreview>
+          <figure className="split-figure">
+            <SplitPreview
+              size={targetSize}
+              model={previewModel}
+              description={previewDescription}
+              activeIndex={activeZone}
+              contentIndex={contentFate?.state === 'placed' ? contentFate.index : null}
+              onZoneHover={setHoveredZone}
+              onZoneSelect={(index) => weightFields.current[index]?.focus()}
+            />
+            <figcaption className="split-figure__caption">
+              {previewModel ? (
+                <>
+                  <span data-testid="split-legend">
+                    Heltrukket: sonene du endrer.
+                    {previewModel.dividers.length > 0 && ' Stiplet: underinndelinger som beholdes.'}
+                  </span>
+                  <span>Du endrer fordelingen mellom {count} direkte subsoner.</span>
+                  {keptLines.map((line) => (
+                    <span key={line} data-testid="split-kept">
+                      {line}
                     </span>
-                    <span>Du endrer fordelingen mellom {count} direkte subsoner.</span>
-                    {keptLines.map((line) => (
-                      <span key={line} data-testid="split-kept">
-                        {line}
-                      </span>
-                    ))}
-                    {contentLine && (
-                      <span data-testid="split-content-line" data-state={contentFate?.state}>
-                        {contentLine}
-                      </span>
-                    )}
-                  </>
-                ) : null}
-                {(!previewModel || tooSmallLabels.length > 0) && (
-                  <span className="split-figure__invalid" data-testid="split-invalid" role="status">
-                    {previewModel
-                      ? tooSmallMessage(tooSmallLabels)
-                      : 'Alle forholdstall må være tall større enn 0.'}
-                  </span>
-                )}
-                {refused && (
-                  <span className="split-figure__invalid" data-testid="split-check" role="status">
-                    {refused.message}
-                    {refused.zones.length > 0 &&
-                      ` Gjelder sone ${listed(refused.zones.map((index) => String(index + 1)))} (skravert).`}
-                  </span>
-                )}
-                {contentFate?.state === 'sandbox' && (
-                  <span className="split-figure__warning" data-testid="split-check" role="status">
-                    Innholdet får ikke plass i sone {contentFate.index + 1}, så det flyttes til
-                    sandkassen når du trykker «Bruk».
-                  </span>
-                )}
-                {shownRefusal && (
-                  <span className="split-figure__invalid" data-testid="split-refusal" role="alert">
-                    Ikke endret: {shownRefusal}
-                  </span>
-                )}
-              </figcaption>
-            </figure>
-          </DialogPreview>
-
-          <div className="split-form">
-            <div className="field">
-              <span className="field__label" id="split-axis-label">
-                Retning
-              </span>
-              <ToggleGroup.Root
-                type="single"
-                className="toggle-group"
-                aria-labelledby="split-axis-label"
-                value={axis}
-                onValueChange={(value) => value && setAxis(value as Axis)}
-              >
-                <ToggleGroup.Item className="btn" value="x" data-testid="split-axis-x">
-                  <Icon name="split-x" /> Side ved side
-                </ToggleGroup.Item>
-                <ToggleGroup.Item className="btn" value="y" data-testid="split-axis-y">
-                  <Icon name="split-y" /> Over/under
-                </ToggleGroup.Item>
-              </ToggleGroup.Root>
-            </div>
-
-            <div className="field">
-              <label htmlFor="split-count">Antall subsoner</label>
-              <div className="split-stepper">
-                <button
-                  type="button"
-                  className="btn btn--icon"
-                  aria-label="Færre subsoner"
-                  data-testid="split-count-decrease"
-                  disabled={count <= MIN_SPLIT_CHILDREN}
-                  onClick={() => changeCount(count - 1)}
-                >
-                  <Icon name="minus" size={14} />
-                </button>
-                <input
-                  id="split-count"
-                  className={countInvalid ? 'input split-stepper__value input--invalid' : 'input split-stepper__value'}
-                  type="number"
-                  inputMode="numeric"
-                  min={MIN_SPLIT_CHILDREN}
-                  max={MAX_SPLIT_CHILDREN}
-                  step={1}
-                  value={countDraft}
-                  aria-invalid={countInvalid || undefined}
-                  aria-describedby={countInvalid ? 'split-count-error' : 'split-count-hint'}
-                  data-testid="split-count"
-                  onChange={(event) => {
-                    setCountDraft(event.target.value)
-                    const parsed = parseCount(event.target.value)
-                    if (parsed !== null) changeCount(parsed)
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn--icon"
-                  aria-label="Flere subsoner"
-                  data-testid="split-count-increase"
-                  disabled={count >= MAX_SPLIT_CHILDREN}
-                  onClick={() => changeCount(count + 1)}
-                >
-                  <Icon name="plus" size={14} />
-                </button>
-                {countInvalid ? (
-                  <span className="error-text" id="split-count-error" data-testid="split-count-error">
-                    {COUNT_ERROR}
-                  </span>
-                ) : (
-                  <span className="hint" id="split-count-hint">
-                    Fra {MIN_SPLIT_CHILDREN} til {MAX_SPLIT_CHILDREN}.
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {removed.length > 0 && (
-              <div className="split-removal" data-testid="split-removed">
-                <p className="split-removal__summary" role="status">
-                  {removalSummary(removed)}
-                  {removedContent > 0
-                    ? ` ${contentCount(removedContent)} mister sonen sin.`
-                    : ' Ingen innhold påvirkes.'}
-                </p>
-                <ul className="split-removal__list">
-                  {removed.map((zone) => (
-                    <li key={zone.label}>{removedDetail(zone)}</li>
                   ))}
-                </ul>
-                {removedContent > 0 && (
-                  <>
-                    <ToggleGroup.Root
-                      type="single"
-                      className="toggle-group"
-                      aria-label="Hva skal skje med innholdet?"
-                      value={removedDisposition}
-                      onValueChange={(value) =>
-                        value && setRemovedDisposition(value as 'sandbox' | 'delete')
-                      }
-                    >
-                      <ToggleGroup.Item className="btn" value="sandbox" data-testid="removed-to-sandbox">
-                        <Icon name="sandbox" /> Flytt til sandkassen
-                      </ToggleGroup.Item>
-                      <ToggleGroup.Item className="btn" value="delete" data-testid="removed-delete">
-                        <Icon name="trash" /> Slett innholdet
-                      </ToggleGroup.Item>
-                    </ToggleGroup.Root>
-                    <span className="hint">
-                      {removedDisposition === 'sandbox'
-                        ? 'Innholdet legges i sandkassen, så du kan bruke det igjen.'
-                        : 'Innholdet slettes. Du blir spurt én gang til før noe slettes.'}
+                  {contentLine && (
+                    <span data-testid="split-content-line" data-state={contentFate?.state}>
+                      {contentLine}
                     </span>
-                  </>
-                )}
-              </div>
-            )}
-
-            <div className="field">
-              <div className="split-weights__header">
-                <span className="field__label" id="split-weights-label">
-                  Forholdstall
-                </span>
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  data-testid="split-equalize"
-                  disabled={alreadyEqual}
-                  onClick={() => setWeightInputs((current) => current.map(() => '1'))}
-                >
-                  Fordel likt
-                </button>
-              </div>
-              <div className="split-weights" role="group" aria-labelledby="split-weights-label">
-                {weightInputs.map((value, index) => {
-                  const error = weightFieldError(value)
-                  const active = activeZone === index
-                  return (
-                    <div
-                      key={index}
-                      className={active ? 'split-weight is-active' : 'split-weight'}
-                      data-active={active || undefined}
-                      data-testid={`split-weight-row-${index}`}
-                      onPointerEnter={() => setHoveredZone(index)}
-                      onPointerLeave={() => setHoveredZone(null)}
-                    >
-                      <label className="split-weight__label" htmlFor={`split-weight-${index}`}>
-                        Sone {index + 1}
-                      </label>
-                      <input
-                        ref={(element) => {
-                          weightFields.current[index] = element
-                        }}
-                        id={`split-weight-${index}`}
-                        className={error ? 'input split-weight__value input--invalid' : 'input split-weight__value'}
-                        value={value}
-                        inputMode="decimal"
-                        aria-invalid={error ? true : undefined}
-                        aria-describedby={error ? `split-weight-error-${index}` : undefined}
-                        data-testid={`split-weight-${index}`}
-                        onFocus={() => setFocusedZone(index)}
-                        onBlur={() => setFocusedZone(null)}
-                        onChange={(event) =>
-                          setWeightInputs((current) =>
-                            current.map((entry, i) => (i === index ? event.target.value : entry)),
-                          )
-                        }
-                      />
-                      <span className="split-weight__share" data-testid={`split-share-${index}`}>
-                        {zoneShares ? `${zoneShares[index]} %` : '–'}
-                      </span>
-                      {error && (
-                        <span
-                          className="error-text split-weight__error"
-                          id={`split-weight-error-${index}`}
-                          data-testid={`split-weight-error-${index}`}
-                        >
-                          {error}
-                        </span>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-              {weights && (
-                <span className="hint" data-testid="split-quantized">
-                  Lagres som <strong>{weights.join(' : ')}</strong>
-                  {typedEqualsStored ? '.' : ', nærmeste hele forhold.'} Prosentene er regnet uten
-                  mellomrommene.
+                  )}
+                </>
+              ) : null}
+              {(!previewModel || tooSmallLabels.length > 0) && (
+                <span className="split-figure__invalid" data-testid="split-invalid" role="status">
+                  {previewModel
+                    ? tooSmallMessage(tooSmallLabels)
+                    : 'Alle forholdstall må være tall større enn 0.'}
                 </span>
               )}
-              <InspectorFold id="split-ratio-help" summary="Hvordan fungerer forholdstall?" icon="info">
-                <p className="hint">
-                  Tallene er relative, så 1 : 2, 0,5 : 1 og 2 : 4 beskriver samme deling. Du kan skrive
-                  desimaltall og tall over 10; delingen lagres som nærmeste forhold med hele tall fra 1
-                  til 10. Prosenten ved hver sone er dens andel av plassen som er igjen når
-                  mellomrommene mellom sonene er trukket fra.
-                </p>
-              </InspectorFold>
-            </div>
+              {refused && (
+                <span className="split-figure__invalid" data-testid="split-check" role="status">
+                  {refused.message}
+                  {refused.zones.length > 0 &&
+                    ` Gjelder sone ${listed(refused.zones.map((index) => String(index + 1)))} (skravert).`}
+                </span>
+              )}
+              {contentFate?.state === 'sandbox' && (
+                <span className="split-figure__warning" data-testid="split-check" role="status">
+                  Innholdet får ikke plass i sone {contentFate.index + 1}, så det flyttes til
+                  sandkassen når du trykker «Bruk».
+                </span>
+              )}
+              {shownRefusal && (
+                <span className="split-figure__invalid" data-testid="split-refusal" role="alert">
+                  Ikke endret: {shownRefusal}
+                </span>
+              )}
+            </figcaption>
+          </figure>
+        </DialogPreview>
 
-            {mode === 'create' && hasContent && (
-              <div className="field">
-                <span className="field__label" id="split-content-label">
-                  Hvilken subsone skal få innholdet?
-                </span>
-                <div className="split-targets" role="group" aria-labelledby="split-content-label">
-                  {Array.from({ length: count }, (_, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      className={contentTargetIndex === index ? 'btn btn--active' : 'btn'}
-                      aria-pressed={contentTargetIndex === index}
-                      onClick={() => setContentTargetIndex(index)}
-                      data-testid={`split-content-target-${index}`}
-                    >
-                      {index + 1}
-                    </button>
-                  ))}
-                </div>
-                <span className="hint">
-                  Får innholdet ikke plass der i normal størrelse, tegnes det mindre.
-                </span>
-              </div>
-            )}
+        <div className="split-form">
+          <div className="field">
+            <span className="field__label" id="split-axis-label">
+              Retning
+            </span>
+            <ToggleGroup.Root
+              type="single"
+              className="toggle-group"
+              aria-labelledby="split-axis-label"
+              value={axis}
+              onValueChange={(value) => value && setAxis(value as Axis)}
+            >
+              <ToggleGroup.Item className="btn" value="x" data-testid="split-axis-x">
+                <Icon name="split-x" /> Side ved side
+              </ToggleGroup.Item>
+              <ToggleGroup.Item className="btn" value="y" data-testid="split-axis-y">
+                <Icon name="split-y" /> Over/under
+              </ToggleGroup.Item>
+            </ToggleGroup.Root>
           </div>
-        </div>
-      </Modal>
 
-      <ConfirmDialog
-        open={confirmingDelete}
-        title={`Slette ${contentCount(removedContent)}?`}
-        message={`${removalSummary(removed)} ${contentCount(removedContent)} i ${
-          removed.length === 1 ? 'den' : 'dem'
-        } slettes. Du kan angre etterpå, men innholdet havner ikke i sandkassen.`}
-        confirmLabel={`Slett ${contentCount(removedContent)}`}
-        alternativeLabel="Flytt til sandkassen i stedet"
-        onConfirm={() => {
-          setConfirmingDelete(false)
-          apply('delete')
-        }}
-        onAlternative={() => {
-          setConfirmingDelete(false)
-          setRemovedDisposition('sandbox')
-          apply('sandbox')
-        }}
-        onCancel={() => setConfirmingDelete(false)}
-      />
-    </>
+          <div className="field">
+            <label htmlFor="split-count">Antall subsoner</label>
+            <div className="split-stepper">
+              <button
+                type="button"
+                className="btn btn--icon"
+                aria-label="Færre subsoner"
+                data-testid="split-count-decrease"
+                disabled={count <= MIN_SPLIT_CHILDREN}
+                onClick={() => changeCount(count - 1)}
+              >
+                <Icon name="minus" size={14} />
+              </button>
+              <input
+                id="split-count"
+                className={countInvalid ? 'input split-stepper__value input--invalid' : 'input split-stepper__value'}
+                type="number"
+                inputMode="numeric"
+                min={MIN_SPLIT_CHILDREN}
+                max={MAX_SPLIT_CHILDREN}
+                step={1}
+                value={countDraft}
+                aria-invalid={countInvalid || undefined}
+                aria-describedby={countInvalid ? 'split-count-error' : 'split-count-hint'}
+                data-testid="split-count"
+                onChange={(event) => {
+                  setCountDraft(event.target.value)
+                  const parsed = parseCount(event.target.value)
+                  if (parsed !== null) changeCount(parsed)
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn--icon"
+                aria-label="Flere subsoner"
+                data-testid="split-count-increase"
+                disabled={count >= MAX_SPLIT_CHILDREN}
+                onClick={() => changeCount(count + 1)}
+              >
+                <Icon name="plus" size={14} />
+              </button>
+              {countInvalid ? (
+                <span className="error-text" id="split-count-error" data-testid="split-count-error">
+                  {COUNT_ERROR}
+                </span>
+              ) : (
+                <span className="hint" id="split-count-hint">
+                  Fra {MIN_SPLIT_CHILDREN} til {MAX_SPLIT_CHILDREN}.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {removed.length > 0 && (
+            <div className="split-removal" data-testid="split-removed">
+              <p className="split-removal__summary" role="status">
+                {removalSummary(removed)}
+                {removedContent > 0
+                  ? ` ${contentCount(removedContent)} mister sonen sin.`
+                  : ' Ingen innhold påvirkes.'}
+              </p>
+              <ul className="split-removal__list">
+                {removed.map((zone) => (
+                  <li key={zone.label}>{removedDetail(zone)}</li>
+                ))}
+              </ul>
+              {removedContent > 0 && (
+                <>
+                  <ToggleGroup.Root
+                    type="single"
+                    className="toggle-group"
+                    aria-label="Hva skal skje med innholdet?"
+                    value={removedDisposition}
+                    onValueChange={(value) =>
+                      value && setRemovedDisposition(value as 'sandbox' | 'delete')
+                    }
+                  >
+                    <ToggleGroup.Item className="btn" value="sandbox" data-testid="removed-to-sandbox">
+                      <Icon name="sandbox" /> Flytt til sandkassen
+                    </ToggleGroup.Item>
+                    <ToggleGroup.Item className="btn" value="delete" data-testid="removed-delete">
+                      <Icon name="trash" /> Slett innholdet
+                    </ToggleGroup.Item>
+                  </ToggleGroup.Root>
+                  <span className="hint">
+                    {removedDisposition === 'sandbox'
+                      ? 'Innholdet legges i sandkassen, så du kan bruke det igjen.'
+                      : 'Innholdet slettes. Du blir spurt én gang til før noe slettes.'}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="field">
+            <div className="split-weights__header">
+              <span className="field__label" id="split-weights-label">
+                Forholdstall
+              </span>
+              <button
+                type="button"
+                className="btn btn--sm"
+                data-testid="split-equalize"
+                disabled={alreadyEqual}
+                onClick={() => setWeightInputs((current) => current.map(() => '1'))}
+              >
+                Fordel likt
+              </button>
+            </div>
+            <div className="split-weights" role="group" aria-labelledby="split-weights-label">
+              {weightInputs.map((value, index) => {
+                const error = weightFieldError(value)
+                const active = activeZone === index
+                return (
+                  <div
+                    key={index}
+                    className={active ? 'split-weight is-active' : 'split-weight'}
+                    data-active={active || undefined}
+                    data-testid={`split-weight-row-${index}`}
+                    onPointerEnter={() => setHoveredZone(index)}
+                    onPointerLeave={() => setHoveredZone(null)}
+                  >
+                    <label className="split-weight__label" htmlFor={`split-weight-${index}`}>
+                      Sone {index + 1}
+                    </label>
+                    <input
+                      ref={(element) => {
+                        weightFields.current[index] = element
+                      }}
+                      id={`split-weight-${index}`}
+                      className={error ? 'input split-weight__value input--invalid' : 'input split-weight__value'}
+                      value={value}
+                      inputMode="decimal"
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? `split-weight-error-${index}` : undefined}
+                      data-testid={`split-weight-${index}`}
+                      onFocus={() => setFocusedZone(index)}
+                      onBlur={() => setFocusedZone(null)}
+                      onChange={(event) =>
+                        setWeightInputs((current) =>
+                          current.map((entry, i) => (i === index ? event.target.value : entry)),
+                        )
+                      }
+                    />
+                    <span className="split-weight__share" data-testid={`split-share-${index}`}>
+                      {zoneShares ? `${zoneShares[index]} %` : '–'}
+                    </span>
+                    {error && (
+                      <span
+                        className="error-text split-weight__error"
+                        id={`split-weight-error-${index}`}
+                        data-testid={`split-weight-error-${index}`}
+                      >
+                        {error}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            {weights && (
+              <span className="hint" data-testid="split-quantized">
+                Lagres som <strong>{weights.join(' : ')}</strong>
+                {typedEqualsStored ? '.' : ', nærmeste hele forhold.'} Prosentene er regnet uten
+                mellomrommene.
+              </span>
+            )}
+            <InspectorFold id="split-ratio-help" summary="Hvordan fungerer forholdstall?" icon="info">
+              <p className="hint">
+                Tallene er relative, så 1 : 2, 0,5 : 1 og 2 : 4 beskriver samme deling. Du kan skrive
+                desimaltall og tall over 10; delingen lagres som nærmeste forhold med hele tall fra 1
+                til 10. Prosenten ved hver sone er dens andel av plassen som er igjen når
+                mellomrommene mellom sonene er trukket fra.
+              </p>
+            </InspectorFold>
+          </div>
+
+          {mode === 'create' && hasContent && (
+            <div className="field">
+              <span className="field__label" id="split-content-label">
+                Hvilken subsone skal få innholdet?
+              </span>
+              <div className="split-targets" role="group" aria-labelledby="split-content-label">
+                {Array.from({ length: count }, (_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    className={contentTargetIndex === index ? 'btn btn--active' : 'btn'}
+                    aria-pressed={contentTargetIndex === index}
+                    onClick={() => setContentTargetIndex(index)}
+                    data-testid={`split-content-target-${index}`}
+                  >
+                    {index + 1}
+                  </button>
+                ))}
+              </div>
+              <span className="hint">
+                Får innholdet ikke plass der i normal størrelse, tegnes det mindre.
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>
   )
 }

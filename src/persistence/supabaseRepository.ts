@@ -1518,7 +1518,6 @@ export class SupabaseSlaidsRepository
     if (error) fail('Kunne ikke hente brukerinnstillingene', error)
     const row = (data ?? {}) as Record<string, unknown>
     return {
-      fewerDialogs: row.fewer_dialogs === true,
       citationStyle: row.citation_style === 'author-year' ? 'author-year' : 'numbered',
       defaultThemeTemplateId:
         typeof row.default_theme_template_id === 'string' ? row.default_theme_template_id : null,
@@ -1534,7 +1533,6 @@ export class SupabaseSlaidsRepository
     }
     const columns: Record<keyof UserSettings, string> = {
       citationStyle: 'citation_style',
-      fewerDialogs: 'fewer_dialogs',
       defaultThemeTemplateId: 'default_theme_template_id',
       favoriteFonts: 'favorite_fonts',
       recentFonts: 'recent_fonts',

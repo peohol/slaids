@@ -46,18 +46,6 @@ export interface MenuAction extends EntryBase {
    * current alignment. `undefined` for an entry that is not a choice at all.
    */
   checked?: boolean
-  /**
-   * Asked before it runs, for what cannot be had back by looking: what is
-   * about to go, and the word on the button that lets it. Undo still works
-   * afterwards; the question is for the moment before.
-   */
-  confirm?: MenuConfirm
-}
-
-export interface MenuConfirm {
-  title: string
-  message: string
-  confirmLabel: string
 }
 
 /** A named group of entries, opened sideways. */

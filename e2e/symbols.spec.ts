@@ -5,6 +5,7 @@ import {
   stage,
   watchForErrors,
   zoneRects,
+  removeSlideTitle,
 } from './helpers'
 
 /**
@@ -23,7 +24,7 @@ test.describe('special characters', () => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Spesialtegn i innhold')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
     const field = stage(page).locator('.subfield .tiptap').first()
@@ -48,7 +49,7 @@ test.describe('special characters', () => {
   test('switches groups and shows the hovered character’s name', async ({ page }) => {
     await createPresentation(page, 'Spesialtegn grupper')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
     await stage(page).locator('.subfield .tiptap').first().click()
@@ -64,7 +65,6 @@ test.describe('special characters', () => {
   test('inserts a character into a slide title', async ({ page }) => {
     await createPresentation(page, 'Spesialtegn i tittel')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     const title = stage(page).locator('[data-testid="slide-title"] .tiptap')
     await title.click()
     await title.pressSequentially('Kapittel')
@@ -103,7 +103,7 @@ test.describe('special characters', () => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Spesialtegn i korttittel')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'titled-card')
     const title = stage(page).locator('.card-header .tiptap')

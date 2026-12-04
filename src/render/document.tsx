@@ -36,7 +36,7 @@ import { DEFAULT_BACKGROUND_COLOR, SLIDE_HEIGHT, SLIDE_WIDTH } from '../domain/c
 import { fillBaseColor } from '../domain/fill'
 import { googleFontsHref } from '../domain/fonts'
 import { deckPages, deckProgress, deckSectionColors, type DeckPage } from '../domain/pages'
-import { citationLabelsFor, type CitationStyle } from '../domain/references'
+import { citationLabelsFor } from '../domain/references'
 import type { Presentation } from '../domain/types'
 import { deckLogoLayout } from '../domain/logo'
 import { AssetSourceProvider, type AssetUrlSource } from '../state/assetSource'
@@ -47,7 +47,6 @@ import { PREVIEW_STYLESHEETS } from './styles'
 
 export interface PreviewDocumentRequest {
   presentation: Presentation
-  citationStyle?: CitationStyle
   page: DeckPage
   /** Already resolved; see `assets.ts` for why it has to be synchronous. */
   assets: AssetUrlSource
@@ -100,7 +99,7 @@ html, body {
 
 export function previewDocument(request: PreviewDocumentRequest): PreviewDocument {
   const { presentation, page } = request
-  const pages = deckPages(presentation, { citationStyle: request.citationStyle })
+  const pages = deckPages(presentation)
   const fonts = documentFonts(presentation, request.fonts)
   const markup = pageMarkup(request.assets, renderValue(request, pages), page)
   return {
@@ -138,7 +137,7 @@ export interface DeckDocument extends PreviewDocument {
  */
 export function deckDocument(request: DeckDocumentRequest): DeckDocument {
   const { presentation } = request
-  const deck = deckPages(presentation, { citationStyle: request.citationStyle })
+  const deck = deckPages(presentation)
   const pages = request.pages ?? deck
   const fonts = documentFonts(presentation, request.fonts)
   const value = renderValue(request, deck)
@@ -223,7 +222,7 @@ function renderValue(
     theme: presentation.theme,
     // De samme henvisningene som publikum ser, utledet fra hele dekket med
     // eierens valgte format.
-    ...citationLabelsFor(presentation, request.citationStyle),
+    ...citationLabelsFor(presentation),
     // Both derived from the same page list the page itself came out of — see
     // `operations/preview.ts` — so a preview draws the indicator and the
     // section colours the audience sees on that page.

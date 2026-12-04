@@ -58,7 +58,7 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
       // sidene og filene, så filene slik de faktisk er – bytes og bildestørrelse
       // lest fra filene, før nettleseren får dem – så dokumentet, og til slutt
       // bildene slik nettleseren dekodet dem.
-      const pages = deckPages(presentation, { citationStyle: request.citationStyle })
+      const pages = deckPages(presentation)
       const assetIds = deckAssetIdsFor(pages, presentation.theme)
       const load = deckPdfLoad(presentation.assets ?? [], assetIds)
       const declared = exceededLimit(
@@ -77,7 +77,6 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
           () =>
             deckDocument({
               presentation,
-              citationStyle: request.citationStyle,
               assets,
               fonts,
               pages,

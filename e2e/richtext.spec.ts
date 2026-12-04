@@ -33,9 +33,8 @@ test.describe('rich text', () => {
     await expect(table.locator('tr')).toHaveCount(3)
     await chooseFromTextMenu(page, 'table-tools', 'add-col')
     await expect(table.locator('tr').first().locator('th, td')).toHaveCount(4)
-    // Removing the whole table asks first, from the toolbar as from the menu.
+    // Removing the whole table acts at once; undo brings it back.
     await chooseFromTextMenu(page, 'table-tools', 'del-table')
-    await page.getByTestId('confirm-accept').click()
     await expect(table).toHaveCount(0)
     expect(guard.errors).toEqual([])
   })

@@ -16,7 +16,6 @@ import type { z } from 'zod'
 import type { ContentFitChecker, TitleFitChecker } from '../domain/fit'
 import type { GeometryOptions } from '../domain/geometry'
 import type { DomainError, DomainErrorCode } from '../domain/result'
-import type { UserSettings } from '../domain/userSettings'
 import type {
   GradientLibraryRepository,
   SharingRepository,
@@ -126,8 +125,6 @@ export interface AgentGradientLibrary {
 
 export interface AgentContext {
   repository: SlaidsRepository
-  /** Eierens innstillinger, hentet én gang for dette dekk-kallet av `runOperation`. */
-  userSettings?: Readonly<UserSettings>
   /**
    * Publishing, when the deployment has somewhere to publish to.
    *

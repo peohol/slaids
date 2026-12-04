@@ -24,11 +24,17 @@ afterEach(async () => {
   await database.delete()
 })
 
+/** Presentasjonen med en annen henvisningsstil, skrevet slik kommandoen skriver den. */
+function withStyle(presentation: Presentation, style: CitationStyle): Presentation {
+  const { citationStyle: _previous, ...rest } = presentation
+  return style === 'author-year' ? { ...rest, citationStyle: style } : rest
+}
+
 function fullDeck(style: CitationStyle, targetRect?: Rect) {
-  const base: Presentation = {
+  const base: Presentation = withStyle({
     ...createPresentation({ title: 'Full sone', firstSlideHasTitle: false }),
     references: [{ id: 'r_kilde', title: 'Kilde', authors: 'Hansen', year: '2024', url: '' }],
-  }
+  }, style)
   const card = createUntitledCard()
   const contentFor = (length: number) => {
     const doc: RichDoc = {
@@ -50,7 +56,7 @@ function fullDeck(style: CitationStyle, targetRect?: Rect) {
   const context = fitContextFor({
     ...base,
     slides: [sectionAt(base, 0), { ...contentAt(base, 1), root: createLeaf(contentFor(1)) }],
-  }, style)
+  })
   let low = 1
   let high = 20000
   while (high - low > 1) {
@@ -71,7 +77,6 @@ describe('agentens henvisningsformat', () => {
     const repository = new DexieSlaidsRepository(database)
     const { presentation: full } = fullDeck('author-year')
     await repository.savePresentation(full)
-    await repository.updateUserSettings(null, { citationStyle: 'author-year' })
 
     const result = await runOperation({ repository }, 'update_reference', {
       presentationId: full.id,
@@ -85,19 +90,20 @@ describe('agentens henvisningsformat', () => {
     expect(await repository.loadPresentation(full.id)).toEqual(full)
   })
 
-  it('bruker formatet i tekstskriving, inspeksjon og validering, og leser et endret valg på neste kall', async () => {
+  it('bruker presentasjonens egen stil i tekstskriving, inspeksjon og validering – ikke brukerens standardvalg', async () => {
     const repository = new DexieSlaidsRepository(database)
     const { presentation, slide, content, rect } = fullDeck('numbered')
-    expect(estimateFitChecker(content, rect, fitContextFor(presentation, 'author-year')).fits).toBe(false)
-    const empty: Presentation = {
+    expect(estimateFitChecker(content, rect, fitContextFor(withStyle(presentation, 'author-year'))).fits).toBe(false)
+    const empty: Presentation = withStyle({
       ...presentation,
       slides: [presentation.slides[0], {
         ...slide,
         root: { ...slide.root, content: createUntitledCard() },
       }],
-    }
+    }, 'author-year')
     await repository.savePresentation(empty)
-    await repository.updateUserSettings(null, { citationStyle: 'author-year' })
+    // Standardvalget gjelder bare nye presentasjoner.
+    await repository.updateUserSettings(null, { citationStyle: 'numbered' })
     const context = { repository }
     const input = {
       presentationId: presentation.id,
@@ -110,9 +116,31 @@ describe('agentens henvisningsformat', () => {
     })
     expect(await repository.loadPresentation(presentation.id)).toEqual(empty)
 
-    await repository.updateUserSettings(null, { citationStyle: 'numbered' })
+    expect(await runOperation(context, 'set_citation_style', {
+      presentationId: presentation.id, style: 'numbered',
+    })).toMatchObject({ ok: true, value: { citationStyle: 'numbered' } })
     expect(await runOperation(context, 'set_zone_text', input)).toMatchObject({ ok: true })
+
+    // Tilbake til forfatter–år ville skjule tekst, så agenten avvises.
     await repository.updateUserSettings(null, { citationStyle: 'author-year' })
+    const written = await repository.loadPresentation(presentation.id)
+    expect(await runOperation(context, 'set_citation_style', {
+      presentationId: presentation.id, style: 'author-year',
+    })).toMatchObject({ ok: false, error: { code: 'CONTENT_DOES_NOT_FIT' } })
+    expect(await repository.loadPresentation(presentation.id)).toEqual(written)
+    for (const operation of ['validate_slide', 'validate_presentation']) {
+      const target = operation === 'validate_slide'
+        ? { presentationId: presentation.id, slideId: slide.id }
+        : { presentationId: presentation.id }
+      expect(await runOperation(context, operation, target)).toMatchObject({ ok: true, value: { valid: true } })
+    }
+
+    // En person kan likevel velge forfatter–år; da er teksten forminsket, og
+    // agentens lesing sier det.
+    await repository.savePresentation(withStyle(written, 'author-year'))
+    expect(await runOperation(context, 'get_presentation', { presentationId: presentation.id })).toMatchObject({
+      ok: true, value: { citationStyle: 'author-year' },
+    })
     for (const operation of ['validate_slide', 'validate_presentation']) {
       const target = operation === 'validate_slide'
         ? { presentationId: presentation.id, slideId: slide.id }
@@ -130,20 +158,19 @@ describe('agentens henvisningsformat', () => {
       ok: true,
       value: { zones: expect.arrayContaining([expect.objectContaining({ fits: false })]) },
     })
-    expect(context).not.toHaveProperty('userSettings')
   })
 
-  it('bruker formatet når sonen deles', async () => {
+  it('bruker presentasjonens stil når sonen deles', async () => {
     const repository = new DexieSlaidsRepository(database)
     const base = createPresentation({ title: 'Deling', firstSlideHasTitle: false })
     const geometry = geometryForTheme(base.theme)
     const split = createSplit('x', [1, 1], [createLeaf(), createLeaf()])
     const rect = computeLayoutRects(split, computeMainRect(null, geometry), geometry.gap).get(split.children[0].id)
     if (!rect) throw new Error('Fant ikke den første subsonen.')
-    const { presentation, slide, content } = fullDeck('numbered', rect)
-    expect(estimateFitChecker(content, rect, fitContextFor(presentation, 'author-year')).fits).toBe(false)
+    const { presentation: numbered, slide, content } = fullDeck('numbered', rect)
+    const presentation = withStyle(numbered, 'author-year')
+    expect(estimateFitChecker(content, rect, fitContextFor(presentation)).fits).toBe(false)
     await repository.savePresentation(presentation)
-    await repository.updateUserSettings(null, { citationStyle: 'author-year' })
     const input = {
       presentationId: presentation.id, slideId: slide.id, nodeId: slide.root.id,
       axis: 'x', weights: [1, 1], contentFallback: 'delete',
@@ -152,7 +179,20 @@ describe('agentens henvisningsformat', () => {
       ok: false, error: { code: 'CONTENT_DOES_NOT_FIT' },
     })
     expect(await repository.loadPresentation(presentation.id)).toEqual(presentation)
-    await repository.updateUserSettings(null, { citationStyle: 'numbered' })
+    await repository.savePresentation(numbered)
     expect(await runOperation({ repository }, 'split_zone', input)).toMatchObject({ ok: true })
+  })
+
+  it('gir en ny presentasjon brukerens standardvalg, eller agentens eget', async () => {
+    const repository = new DexieSlaidsRepository(database)
+    await repository.updateUserSettings(null, { citationStyle: 'author-year' })
+    const standard = await runOperation({ repository }, 'create_presentation', { title: 'Standard' })
+    expect(standard).toMatchObject({ ok: true, value: { citationStyle: 'author-year' } })
+    const chosen = await runOperation({ repository }, 'create_presentation', { title: 'Valgt', citationStyle: 'numbered' })
+    expect(chosen).toMatchObject({ ok: true, value: { citationStyle: 'numbered' } })
+    if (!chosen.ok) throw new Error('Presentasjonen ble ikke opprettet.')
+    // Nummerert lagres som fravær av feltet.
+    const stored = await repository.loadPresentation((chosen.value as { presentationId: string }).presentationId)
+    expect(stored).not.toHaveProperty('citationStyle')
   })
 })

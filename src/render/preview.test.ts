@@ -74,15 +74,19 @@ describe('det som kommer ut', () => {
       presentationId: deck.presentationId, slideId: deck.slideId, nodeId: deck.rootNodeId,
       blocks: [{ type: 'paragraph', spans: [{ text: 'Se kilden' }, { citation: [added.reference.id] }] }],
     })
+    await agentOperation(context, 'set_citation_style', {
+      presentationId: deck.presentationId, style: 'author-year',
+    })
     const presentation = await storedPresentation(context, deck.presentationId)
-    await context.repository.updateUserSettings(null, { citationStyle: 'author-year' })
+    // Valget hører til presentasjonen; brukerens standardvalg leses ikke.
+    await context.repository.updateUserSettings(null, { citationStyle: 'numbered' })
     const reads = vi.spyOn(context.repository, 'getUserSettings')
 
     await agentOperation(context, 'render_slide_preview', {
       presentationId: deck.presentationId, slideId: deck.slideId,
     })
     expect(html).toMatch(/<sup[^>]*>Hansen et al\., 2024<\/sup>/)
-    const references = deckPages(presentation, { citationStyle: 'author-year' })
+    const references = deckPages(presentation)
       .find((page) => page.kind === 'reference-slide')
     if (!references) throw new Error('Fant ikke referansesiden.')
     await agentOperation(context, 'render_slide_preview', {
@@ -90,7 +94,7 @@ describe('det som kommer ut', () => {
     })
     expect(html).toContain('Hansen et al., 2024 — ')
     expect(html).not.toMatch(/>1\. /)
-    expect(reads).toHaveBeenCalledTimes(2)
+    expect(reads).not.toHaveBeenCalled()
     expect(await storedPresentation(context, deck.presentationId)).toEqual(presentation)
   })
 

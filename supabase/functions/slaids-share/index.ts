@@ -173,17 +173,27 @@ async function publishedDeck(address: DeckAddress): Promise<PublishedDeck | null
   return row && document ? { id: row.id, ownerId: folder.owner_id, document } : null
 }
 
+function isCitationStyle(value: unknown): value is 'numbered' | 'author-year' {
+  return value === 'numbered' || value === 'author-year'
+}
+
 async function snapshotForAudience(deck: PublishedDeck): Promise<unknown> {
   const { data, error } = await client.from(USER_SETTINGS_TABLE)
     .select('include_references_in_progress, citation_style')
     .eq('owner_id', deck.ownerId)
     .maybeSingle()
   if (error) return deck.document
+  const document = deck.document as Record<string, unknown>
   // Send bare kopien og de eksplisitte visningsvalgene som gjelder publikum.
+  // Henvisningsstilen hører til presentasjonen og står i kopien. Bare en kopi
+  // publisert før valget fulgte presentasjonen, mangler den; den vises slik
+  // den alltid har vært vist, med eierens valg.
   return {
-    ...(deck.document as Record<string, unknown>),
+    ...document,
     includeReferencesInProgress: data?.include_references_in_progress === true,
-    citationStyle: data?.citation_style === 'author-year' ? 'author-year' : 'numbered',
+    citationStyle: isCitationStyle(document.citationStyle)
+      ? document.citationStyle
+      : data?.citation_style === 'author-year' ? 'author-year' : 'numbered',
   }
 }
 

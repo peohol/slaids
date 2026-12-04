@@ -26,7 +26,6 @@ import {
   type TitleFitChecker,
 } from '../domain/fit'
 import type { StructuralOptions } from '../domain/commands'
-import { useUserSettings } from './userSettings'
 import { TITLE_LINE_HEIGHT } from '../domain/constants'
 import { themeMetrics } from '../domain/metrics'
 import { themeFont } from '../domain/fonts'
@@ -208,10 +207,7 @@ export function measureTitleFit(
  * One bundle rather than two loose arguments, so no call site can validate zone
  * content but silently skip slide titles.
  */
-export const domFitCheckers: Required<Pick<StructuralOptions, 'fits' | 'fitsTitle' | 'citationStyle'>> = {
+export const domFitCheckers: Required<Pick<StructuralOptions, 'fits' | 'fitsTitle'>> = {
   fits: measureContentFit satisfies ContentFitChecker,
   fitsTitle: measureTitleFit satisfies TitleFitChecker,
-  get citationStyle() {
-    return useUserSettings.getState().citationStyle
-  },
 }

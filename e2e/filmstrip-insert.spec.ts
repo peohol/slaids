@@ -11,13 +11,14 @@ import {
   stage,
   watchForErrors,
   zoneRects,
+  removeSlideTitle,
 } from './helpers'
 
 /** Adds `count` untitled slides after the current one. */
 async function addSlides(page: Page, count: number): Promise<void> {
   for (let i = 0; i < count; i += 1) {
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
   }
 }
 
@@ -67,10 +68,8 @@ test('«Ny slide» is the strip\'s button, says where the page goes, and the oth
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
 
-  // And the dialog repeats the place, so it is still known after the press.
+  // The slide comes at once, where the button said it would.
   await add.click()
-  await expect(page.getByTestId('new-slide-modal')).toContainText('Kommer etter forsiden.')
-  await page.getByTestId('new-slide-without-title').click()
   await expectCurrentPage(page, 'Slide 2 av 3')
 
   await addPage(page, 'section')
@@ -152,7 +151,7 @@ test('a slide added from the gap goes between the two, not after the current sli
   await gapAbove(page, 1).hover()
   await page.getByTestId('filmstrip-insert-button').click()
   await page.getByTestId('insert-slide').click()
-  await page.getByTestId('new-slide-without-title').click()
+  await removeSlideTitle(page)
   await expect(page.getByTestId('filmstrip-item')).toHaveCount(5)
   await expectCurrentPage(page, 'Slide 2 av 5')
 })
@@ -169,7 +168,6 @@ test('deleting the current slide goes to the one before it, not to the front pag
   // The active slide is the third, so the one before it — not the front page —
   // is where the editor lands.
   await chooseSlideAction(page, 2, 'delete-slide')
-  await page.getByTestId('confirm-accept').click()
   await expect(items).toHaveCount(3)
   await expectCurrentPage(page, 'Slide 2 av 3')
   await expect(items.nth(1)).toHaveClass(/filmstrip__item--active/)
@@ -215,8 +213,6 @@ test('mellomrommet foran de avledede sidene setter inn en ny side etter siste sl
   await expect(gap).toHaveAttribute('data-open', '')
   await page.getByTestId('filmstrip-insert-button').click()
   await page.getByTestId('insert-slide').click()
-  await expect(page.getByTestId('new-slide-modal')).toContainText('Kommer etter slide 2.')
-  await page.getByTestId('new-slide-without-title').click()
 
   await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
   await expectCurrentPage(page, 'Slide 3 av 3')

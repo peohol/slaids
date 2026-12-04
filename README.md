@@ -82,7 +82,8 @@ layoutet er nestet.
 
 **Slides**
 
-- opprett med eller uten overskriftssone, dupliser, slett, endre rekkefølge (DnD)
+- opprett (med overskriftssone, som kan slås av), dupliser, slett, endre rekkefølge (DnD)
+- handlinger som kan angres, skjer uten bekreftelsesdialog; Ctrl+Z gir det tilbake
 - overskriftssonen er deterministisk: én linje, fast høyde; tekst som ikke får plass settes i mindre skrift og merkes i editoren
 
 **Tema**
@@ -199,6 +200,9 @@ layoutet er nestet.
 - 12 × 4-fargepalett med automatisk tekstfarge etter kontrast
 - referanser med avledet nummerering (`1–3, 5, 6, 8–10`) og automatisk genererte
   referanseslides, som vises som skrivebeskyttede slides i filmstripen
+- hver presentasjon velger i referansevinduet om henvisningene er nummererte eller
+  «Forfatter, år» (uten år står bare forfatteren); brukerinnstillingen «Referanser»
+  er standardvalget for nye presentasjoner (agentene: `set_citation_style`)
 - oppslag fra DOI eller PubMed-ID i referansedialogen fyller inn tittel,
   forfattere, år og lenke i et redigerbart utkast
 - DOI- og PubMed-lenker som limes inn eller skrives i teksten, blir straks et
@@ -789,6 +793,7 @@ museklikk eller databasetilgang:
 | `list_gradients`, `save_gradient`, `update_gradient`, `delete_gradient` | gradientbiblioteket: de innebygde (også mesh) og brukerens egne, i den formen fargefeltene tar |
 | `add_reference`, `update_reference`, `delete_reference`                | referansene citations peker på                |
 | `delete_unused_references`                                             | rydder bort referanser ingenting siterer      |
+| `set_citation_style`                                                   | nummererte henvisninger eller forfatter–år, for én presentasjon |
 | `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
 | `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren) |
 | `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den |

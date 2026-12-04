@@ -109,9 +109,7 @@ test.describe('negativt rom', () => {
     await clickZone(page, sliver)
     await page.getByTestId('inspector-action-clear').click()
     const dialog = page.getByTestId('confirm-dialog')
-    await expect(dialog).toContainText('Sonen blir tom.')
-    await expect(page.getByTestId('confirm-alternative')).toHaveCount(0)
-    await page.getByTestId('confirm-accept').click()
+    await expect(dialog).toBeHidden()
     await expect(air(sliver.id)).toHaveCount(0)
     await page.getByTestId('mode-content').click()
     await expect(choice(page, sliver.id, 'negative-space')).toBeEnabled()
@@ -120,9 +118,8 @@ test.describe('negativt rom', () => {
     await enterZoneMode(page)
     await page.getByTestId('zone-breadcrumb').getByRole('button', { name: 'Rot' }).click()
     await page.getByTestId('inspector-action-clear').click()
-    await expect(dialog).toContainText('Delingen fjernes, og sonen blir tom.')
-    await expect(page.getByTestId('confirm-alternative')).toHaveCount(0)
-    await page.getByTestId('confirm-accept').click()
+    await expect(dialog).toBeHidden()
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(1)
 
     // Now the root itself is air, which has no «Slett sone»: the zone menu empties it.
     await page.getByTestId('mode-content').click()
@@ -133,7 +130,6 @@ test.describe('negativt rom', () => {
     const centre = await slidePoint(page, root.x + root.w / 2, root.y + root.h / 2)
     await page.mouse.click(centre.x, centre.y, { button: 'right' })
     await page.getByTestId('menu-clear').click()
-    await page.getByTestId('confirm-accept').click()
     await expect(air(root.id)).toHaveCount(0)
 
     // Air had nothing in it, so nothing was parked anywhere.

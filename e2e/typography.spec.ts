@@ -11,7 +11,7 @@
 
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { addContentToZone, createPresentation, stage, zoneRects } from './helpers'
+import { addContentToZone, createPresentation, stage, zoneRects, removeSlideTitle } from './helpers'
 
 const SVG =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">` +
@@ -182,7 +182,6 @@ test.describe('autoerstatning', () => {
   test('erstatter mens man skriver i innhold, korttittel og slidetittel', async ({ page }) => {
     await createPresentation(page, 'Autoerstatning')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'titled-card')
@@ -212,7 +211,7 @@ test.describe('autoerstatning', () => {
   test('erstatter mens man skriver i en bildetekst', async ({ page }) => {
     await createPresentation(page, 'Autoerstatning bildetekst')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
 
     await page.getByTestId('empty-zone-image').click()
     await expect(page.getByTestId('image-modal')).toBeVisible()

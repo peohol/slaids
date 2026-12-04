@@ -58,9 +58,7 @@ test.describe('presentation mode', () => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Visning')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     // Three slides, and the mandatory cover in front of them: four pages.
     await page.getByTestId('present').click()
@@ -85,9 +83,7 @@ test.describe('presentation mode', () => {
   test('returns to the last slide shown, not the one presenting started from', async ({ page }) => {
     await createPresentation(page, 'Tilbake til riktig slide')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     // Select the cover before presenting, so leaving would return there if the
     // editor's prior selection were used instead of where presenting left off.
@@ -134,7 +130,6 @@ test.describe('presentation mode', () => {
     await stage(page).locator('.subfield .tiptap').first().click()
     await page.keyboard.type('En setning som kan markeres med musen')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
 
     await page.getByTestId('present').click()
@@ -208,7 +203,6 @@ test.describe('presentation mode', () => {
     await closeReferenceModal(page)
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
 
     await page.getByTestId('filmstrip-derived').getByRole('button').first().click()
@@ -235,7 +229,6 @@ test.describe('presentation mode', () => {
     await expect(stage(page).locator('.rd-link, a')).toHaveCount(1)
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     await page.getByTestId('present').click()
     await page.keyboard.press('Home')
@@ -317,7 +310,6 @@ test.describe('presentation mode', () => {
     await page.getByTestId('save-reference').click()
     await expect(page.getByTestId('reference-row')).toHaveCount(1)
     await page.getByTestId('delete-reference').click()
-    await page.getByTestId('confirm-accept').click()
     await closeReferenceModal(page)
 
     await expect(stage(page).locator('.rd-citation')).toHaveCount(0)
@@ -328,9 +320,7 @@ test.describe('presentation mode', () => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fremdrift')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     await page.getByTestId('present').click()
     await page.keyboard.press('Home')
