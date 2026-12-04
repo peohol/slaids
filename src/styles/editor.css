@@ -4531,14 +4531,6 @@
   border-radius: 4px 4px 0 0;
 }
 
-/* Kantpillen vises venstrejustert: den går ut til kanten og er bare avrundet innvendig. */
-.title-look[data-look='edge-pill'] .title-look__title {
-  align-self: flex-start;
-  margin-left: -12px;
-  padding-left: 12px;
-  border-radius: 0 999px 999px 0;
-}
-
 /* Tittelen, som en strek. */
 .card-look__header::after {
   content: '';

@@ -73,8 +73,8 @@ type Group = 'sections' | 'slides'
 
 /** Logoen i egen rad over tittelen, eller på samme rad som den (§ 15.6 E). */
 const TITLE_ROW_CHOICES = ['strip', 'row'] as const
-type TitleRowChoice = (typeof TITLE_ROW_CHOICES)[number]
-const TITLE_ROW_LABELS: Record<TitleRowChoice, string> = {
+type TitleRowOption = (typeof TITLE_ROW_CHOICES)[number]
+const TITLE_ROW_LABELS: Record<TitleRowOption, string> = {
   strip: 'Egen rad',
   row: 'Samme rad som tittelen',
 }
