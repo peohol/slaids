@@ -16,6 +16,7 @@ import {
   themeWorkspace,
   waitForSaved,
   watchForErrors,
+  chooseThemeFont,
 } from './helpers'
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" rx="16" fill="#1f6feb"/></svg>`
@@ -303,7 +304,7 @@ test.describe('temamaler', () => {
       await expect(page.getByTestId('theme-template-edit-form')).toBeVisible()
 
       await showThemeTab(page, 'fonts')
-      await page.getByTestId('theme-body-font').selectOption({ label: 'Inter' })
+      await chooseThemeFont(page, 'body', 'Inter')
       await expect(page.getByTestId('font-loading')).toBeVisible()
       await expect(page.getByTestId('theme-template-edit-save')).toBeDisabled()
       await expect(page.getByTestId('theme-template-edit-cancel')).toBeDisabled()

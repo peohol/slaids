@@ -22,7 +22,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { fontStackFor, GUARANTEED_FONT_IDS, FONT_OPTIONS, isGuaranteedFont } from '../domain/fonts'
+import { fontStackFor, GUARANTEED_FONT_IDS, FONT_OPTIONS, isGuaranteedFont, isWebFont } from '../domain/fonts'
 import { deckPages } from '../domain/pages'
 import { createPresentation } from '../domain/presentation'
 import type { Presentation } from '../domain/types'
@@ -152,11 +152,14 @@ describe('hva et preview kan påstå om fonten', () => {
   it('lar agentens fontvalg være nøyaktig de previewet kan tegne', () => {
     // The two halves of the contract, compared directly: what `set_theme`
     // publishes is what a preview can promise, with no third list in between.
+    // Every guaranteed font is one a preview can be handed; the web fonts
+    // without a measured advance can be drawn too, but are not offered.
     for (const font of FONT_OPTIONS) {
       const theme = deckSetIn(font.id, 'Katalog').theme
       const selectable = GUARANTEED_FONT_IDS.includes(font.id)
       expect(selectable, font.id).toBe(isGuaranteedFont(font))
-      expect(previewLocalFonts(theme).length === 0, font.id).toBe(selectable)
+      expect(previewLocalFonts(theme).length === 0, font.id).toBe(isWebFont(font))
+      if (selectable) expect(isWebFont(font), font.id).toBe(true)
     }
     // And the split is a real one in both directions, so neither assertion above
     // is vacuously true.

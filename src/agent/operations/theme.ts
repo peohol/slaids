@@ -14,12 +14,13 @@
  *    read the presentation has read its theme, and a second read-only operation
  *    would be one more call for something already in hand.
  *  - **Fonts are catalogue ids, not CSS stacks**, and only the guaranteed ones.
- *    `domain/fonts.ts` is the one catalogue and the published JSON Schema is an
- *    enum generated from it, so the valid choices are discoverable from
- *    `tools/list` and cannot drift. The list is the *web fonts* — the ones
- *    Slaids fetches itself — because those are the ones a headless renderer can
- *    also be given; see "Web fonts" below. The stored value is still the stack;
- *    the id is the name it goes by.
+ *    `domain/fonts.ts` is the one catalogue. With the whole of Google Fonts in
+ *    it (§ 15.6 B) the choices are found with `list_fonts` and checked against
+ *    the catalogue as the input is parsed (`operations/fonts.ts`), not listed
+ *    as an enum of thousands in every schema. Guaranteed means a *web font* —
+ *    one Slaids fetches itself, so a headless renderer can also be given it;
+ *    see "Web fonts" below — with a measured advance. The stored value is
+ *    still the stack; the id is the name it goes by.
  *  - **The scales are the domain's interval, not the chooser's four buttons.**
  *    `SPACING_RANGE` and `FONT_SCALE_RANGE` are the real limits, and the fit
  *    guard decides what is usable inside them: an agent that wants 1.12 has
@@ -40,8 +41,8 @@
  * restricted:
  *
  *  - **In the browser** the fit gate measures the real DOM, so the answer is
- *    whichever face is loaded at that moment. That is why `ThemeModal` waits for
- *    `ensureWebFonts` before it calls `setTheme`: measured mid-download, a theme
+ *    whichever face is loaded at that moment. That is why the font chooser
+ *    (`useFontCommit`) waits for `ensureWebFonts` before it calls `setTheme`: measured mid-download, a theme
  *    would be approved against the fallback and then drawn in something else.
  *  - **Headless — which is every agent call** — nothing is measured. The
  *    estimator reads `advanceRatioFor(stack)`, a number the catalogue states for
@@ -55,8 +56,8 @@
  *    Calibri while the picture showed something else, and `fontsReady` would say
  *    the picture was fine.
  *
- * That last case is why `set_theme` publishes `GUARANTEED_FONT_IDS` rather than
- * the whole catalogue: an agent cannot choose a font whose preview would be a
+ * That last case is why `set_theme` takes only guaranteed fonts rather than the
+ * whole catalogue: an agent cannot choose a font whose preview would be a
  * quiet substitution. A deck can still *hold* one, because a person can pick it
  * in the editor, so both other ends stay honest about it — the reading marks it
  * `guaranteed: false`, and `render_slide_preview` reports `fontsReady: false`
@@ -67,7 +68,6 @@
 import { z } from 'zod'
 import { removeThemeLogo, setTheme, setThemeLogo, updateThemeLogo } from '../../domain/commands'
 import {
-  GUARANTEED_FONT_IDS,
   THEME_FONT_ROLES,
   findFontByStack,
   fontStackFor,
@@ -122,6 +122,7 @@ import {
 import type { Presentation, PresentationTheme } from '../../domain/types'
 import { assetIdSchema, defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
 import { mutatePresentation, structuralOptions } from '../presentation'
+import { agentFontIdSchema, FONT_ID_HINT } from './fonts'
 import type { AgentResult } from '../types'
 
 /* ------------------------------------------------------------------ *
@@ -340,20 +341,8 @@ function presetHint(presets: readonly ThemeScalePreset[]): string {
   return presets.map((preset) => `${preset.label.toLowerCase()} ${preset.value}`).join(', ')
 }
 
-/**
- * The fonts an agent may pick: the catalogue's guaranteed half, generated.
- *
- * Not the whole catalogue. The editor's local fonts are ones Slaids cannot hand
- * a renderer, so choosing one would mean a preview drawn in a substitute while
- * the fit answer described the font that was asked for.
- */
-const fontIdSchema = z.enum(GUARANTEED_FONT_IDS)
-
 /** En rolles egen skrift: en id setter den, `null` lar rollen følge den felles skriften. */
-const roleFontSchema = fontIdSchema.nullable().optional()
-
-/** «quicksand, atkinson, …» — the choices, in the description as well as the enum. */
-const fontChoices = GUARANTEED_FONT_IDS.join(', ')
+const roleFontSchema = agentFontIdSchema.nullable().optional()
 
 /** Det samme om effektene der det står: i set_theme og set_zone_card. */
 export const SURFACE_EFFECTS_HINT =
@@ -421,7 +410,7 @@ export const setThemeOperation = defineOperation({
     expectedRevision: expectedRevisionSchema,
     fonts: z
       .strictObject({
-        base: fontIdSchema
+        base: agentFontIdSchema
           .optional()
           .describe('Den felles skriften: alt som ikke har en egen skrift, tegnes i den og følger den når den endres.'),
         titles: roleFontSchema.describe(
@@ -432,7 +421,7 @@ export const setThemeOperation = defineOperation({
       })
       .optional()
       .describe(
-        `Skriftene: én felles skrift (base) og eventuelt en egen for titler, korttitler og brødtekst. Utvalget: ${fontChoices}. Dette er fontene Slaids henter selv, og dermed de eneste et rendret preview kan tegne. Editoren tilbyr i tillegg lokale fonter som Calibri og Segoe UI; et dekk kan være satt i en av dem, men den kan ikke velges herfra. Utelatte roller beholder det de har.`,
+        `Skriftene: én felles skrift (base) og eventuelt en egen for titler, korttitler og brødtekst. Hver verdi er en font-id: ${FONT_ID_HINT} Bare garanterte fonter: dem Slaids henter selv, og dermed de eneste et rendret preview kan tegne og fit-målingen har en målt bredde for. Et dekk en person har laget, kan være satt i en lokal font som Calibri; den kan ikke velges herfra. Utelatte roller beholder det de har.`,
       ),
     spacing: z
       .number()
