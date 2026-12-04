@@ -517,6 +517,24 @@ inndelingspillene. Pillen er like bred som teksten og står der tittelens
 justering sier. Den gjør tittelsonen litt høyere og gir teksten litt mindre
 bredde, så den passer best med korte titler og aksentfarger med god kontrast.
 
+`slideTitleStyle: 'edge-pill'` er den samme pillen, kantforankret (§ 15.6 E):
+en venstre- eller høyrejustert tittel får fyllet helt ut til slidekanten på den
+siden, med bare den innvendige enden avrundet, og teksten står der ren tekst
+ville stått. En midtstilt tittel har ingen kant å forankres i og tegnes som
+vanlig pille. Stilen er global, justeringen per slide (`align` i
+`set_slide_title`); bruk samme justering på titlene i dekket så kantene står
+likt.
+
+En logo i et øvre hjørne kan stå på samme rad som slidetittelen i stedet for i
+en egen stripe over den (`slides.titleRow` i `set_theme_logo`). Tittelsonen blir
+da smalere på logoens side, med ett gap mellom, en midtstilt tittel sentreres i
+plassen som er igjen, og raden blir høyere bare hvis logoen er høyere enn
+tittelen. Logoen tar høyst halve raden. Slides uten tittel, og slides der en
+`edge-pill`-tittel er justert mot logoens side, beholder egen stripe;
+`inspect_slide` sier per slide om logoen deler rad (`logoSharesTitleRow`). Å
+flytte logoen inn på raden gir titlene mindre bredde, så en tittel som da ikke
+får plass, avvises med `CONTENT_DOES_NOT_FIT`.
+
 Tittelpillene (forsiden, inndelingene og slidetitlene som pille) og
 aksentformateringen i teksten – overskrifter tegnet som pille – er egne grupper
 av bakgrunnseffekter i temaet (`cardEffects.titlePill` og `cardEffects.accent`),

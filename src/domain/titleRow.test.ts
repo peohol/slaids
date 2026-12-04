@@ -33,7 +33,10 @@ import { estimateFitChecker, estimateTitleFit, estimateTitleFitChecker } from '.
 import { deckLogoLayout, geometryForDeck, logoLimits, slideLogoRect } from './logo'
 import { geometryForTheme, themeMetrics } from './metrics'
 import { createPresentation, defaultTheme } from './presentation'
+import { migratePresentation } from './migrations'
 import { titleDoc } from './richdoc'
+import { CURRENT_SCHEMA_VERSION } from './schema'
+import { parseThemeTemplateContent, themeTemplateContent } from './themeTemplate'
 import { contentAt } from './testDecks'
 import type { ContentSlide, Presentation, Rect, TextAlign, ThemeLogo, TitleDoc } from './types'
 
@@ -252,5 +255,47 @@ describe('fit på tittelens rad', () => {
   it('godtar valget når titlene får plass ved siden av logoen', () => {
     const result = updateThemeLogo(deck('edge-pill', logo({ titleRow: false })), { slides: { titleRow: true } }, checkers)
     expect(result.ok).toBe(true)
+  })
+})
+
+describe('migrering til v29', () => {
+  /** Et dekk slik v28 lagret det: logoen uten valget om tittelens rad. */
+  function v28Deck(style: SlideTitleStyle = 'pill'): Record<string, unknown> {
+    const current = deck(style, logo({ position: 'top-left' }))
+    const stored = JSON.parse(JSON.stringify(current))
+    delete stored.theme.logo.slides.titleRow
+    return { ...stored, schemaVersion: 28 }
+  }
+
+  it('gir gamle logoer egen stripe og lar tittelens utseende stå', () => {
+    const result = migratePresentation(v28Deck())
+    if (!result.ok) throw new Error(result.error.message)
+    expect(result.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
+    expect(CURRENT_SCHEMA_VERSION).toBe(29)
+    expect(result.value.theme.logo?.slides.titleRow).toBe(false)
+    expect(result.value.theme.slideTitleStyle).toBe('pill')
+    // Og geometrien er nøyaktig den gamle stripen.
+    const options = geometryForDeck(result.value)
+    expect(options.logo?.titleRow).toBeUndefined()
+  })
+
+  it('beholder kantpillen og valget om rad gjennom lagring og lesing', () => {
+    const current = deck('edge-pill', logo({ position: 'top-left' }))
+    const result = migratePresentation(JSON.parse(JSON.stringify(current)))
+    if (!result.ok) throw new Error(result.error.message)
+    expect(result.value.theme.slideTitleStyle).toBe('edge-pill')
+    expect(result.value.theme.logo?.slides.titleRow).toBe(true)
+  })
+
+  it('leser en temamal lagret før valget fantes, med logoen i egen stripe', () => {
+    const file = { id: 'a_logo', name: 'logo.png', mimeType: 'image/png', byteSize: 1, width: 200, height: 100, isVector: false }
+    const current = { ...deck('edge-pill', logo({ position: 'top-left' })), assets: [file] }
+    const { content } = themeTemplateContent(current)
+    const stored = JSON.parse(JSON.stringify(content))
+    expect(stored.logo.settings.slides.titleRow).toBe(true)
+    delete stored.logo.settings.slides.titleRow
+    const parsed = parseThemeTemplateContent(stored)
+    expect(parsed?.theme.slideTitleStyle).toBe('edge-pill')
+    expect(parsed?.logo?.settings.slides.titleRow).toBe(false)
   })
 })
