@@ -45,7 +45,6 @@ function render(props: Partial<TopToolbarProps>): Document {
         onToggleIdeas={noop}
         onToggleSandbox={noop}
         onPresent={noop}
-        onOpenTheme={noop}
         onOpenImageBrief={noop}
         onOptimizeImages={noop}
 shareQrPage

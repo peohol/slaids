@@ -1,7 +1,7 @@
 /**
  * Et skriftvalg som venter på at skriften lastes, tas bare i bruk på dekket og
  * skriftene det ble tatt mot. Et nyere valg (også fra en annen velger, etter et
- * fanebytte), lukking av temaflaten, et annet dekk og en annen endring av
+ * fanebytte), lukking av editoren, et annet dekk og en annen endring av
  * skriftene imens forkaster det; et fanebytte alene gjør det ikke.
  */
 
@@ -131,12 +131,12 @@ describe('useFontCommit', () => {
     picker.unmount()
   })
 
-  it('forkaster et valg når temaflaten lukkes imens', async () => {
+  it('forkaster et valg når editoren lukkes imens', async () => {
     const deck = useEditorStore.getState().presentation!
-    useThemeWorkspace.getState().openFor(deck)
+    useThemeWorkspace.getState().attach(deck, true)
     const picker = mountPicker()
     const done = choose(picker, slow, apply)
-    useThemeWorkspace.getState().close()
+    useThemeWorkspace.getState().detach()
     expect(await done()).toBe(false)
     expect(applied).toEqual([])
     picker.unmount()

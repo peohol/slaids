@@ -1,7 +1,17 @@
 /**
- * Temaarbeidsflatens tilstand (§ 15.6 A): om den er åpen, hvilken fane som
- * vises, hvor høy den er, om eksempelskjermen vises – og temaet slik det var da
- * arbeidsflaten ble åpnet.
+ * Temaarbeidsflatens tilstand (§ 15.6 A): hvilken fane som vises, hvor høy den
+ * er, om den er foldet ut, om eksempelskjermen vises – og temaet slik det var da
+ * presentasjonen ble åpnet.
+ *
+ * Flaten står alltid nederst i editoren, sammenfoldet til fanerekken som
+ * utgangspunkt, og kan ikke lukkes helt. Den foldes ut på to måter:
+ *
+ * - **Kikk** (`peeking`): pekeren over en sammenfoldet flate folder den ut over
+ *   sliden, og den folder seg sammen igjen når pekeren går ut. Personen kan slå
+ *   dette av (`hoverOpens`), og valget huskes.
+ * - **Fast** (`expand`): et trykk på en fane, på utfoldingsknappen eller et drag
+ *   i høydehåndtaket. Da står flaten åpen og tar plass fra sliden til personen
+ *   folder den sammen selv.
  *
  * Alt her er brukergrensesnitt, aldri dokumentdata. Det står i en egen liten
  * butikk i stedet for i komponenten som tegner flaten, fordi flaten tegnes av
@@ -10,9 +20,11 @@
  * sammenfoldet panel – skal overleve det byttet, og overleve at personen blar
  * til en annen slide.
  *
- * Sist valgte fane og om eksemplet vises, huskes også mellom økter som
+ * Sist valgte fane og om pekeren folder flaten ut, huskes mellom økter som
  * UI-preferanser (`prefs.ts`); høyden huskes per skall, siden en høyde som
- * passer en stor skjerm ikke passer en telefon.
+ * passer en stor skjerm ikke passer en telefon. Eksemplet hører til den
+ * utfoldede flaten: det er skjult når en presentasjon åpnes og når flaten
+ * folder seg sammen, så en sammenfoldet flate aldri dekker sliden.
  */
 
 import { create } from 'zustand'
@@ -21,7 +33,7 @@ import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
 import { useEditorStore } from '../../../state/store'
 import { cancelFontChoices } from '../fontChoice'
-import { themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
+import { retainRestoreLogo, themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
 
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
@@ -71,27 +83,28 @@ function readHeights(): Record<ThemeShell, number> {
   return { desktop: pick('desktop'), compact: pick('compact') }
 }
 
-/** Eksemplet vises som utgangspunkt på stor skjerm, men ikke på kompakt (§ 15.6 A). */
-function readExample(): Record<ThemeShell, boolean> {
-  const stored = readPref<Partial<Record<ThemeShell, unknown>>>('themeWorkspace.example', {})
-  return {
-    desktop: typeof stored.desktop === 'boolean' ? stored.desktop : true,
-    compact: typeof stored.compact === 'boolean' ? stored.compact : false,
-  }
+function readHoverOpens(): boolean {
+  return readPref<unknown>('themeWorkspace.hover', true) !== false
 }
 
 export interface ThemeWorkspaceState {
+  /** Om flaten hører til en presentasjon som er åpen i editoren. */
   open: boolean
   tab: ThemeTabId
-  /** Sammenfoldet: bare fanerekken vises. Ikke det samme som lukket. */
+  /** Sammenfoldet: bare fanerekken vises. Flaten kan ikke lukkes helt. */
   collapsed: boolean
+  /** Foldet ut av pekeren over den, over sliden; foldes sammen når pekeren går ut. */
+  peeking: boolean
+  /** Om pekeren over en sammenfoldet flate folder den ut. Huskes mellom økter. */
+  hoverOpens: boolean
   height: Record<ThemeShell, number>
+  /** Om eksempelskjermen vises. Skjult når en presentasjon åpnes og når flaten foldes sammen. */
   example: Record<ThemeShell, boolean>
   /** Grupper personen har lagt sammen på kompakt flate, etter gruppens id. */
   closedGroups: ReadonlySet<string>
   /**
-   * Temaet, forsidens farger og logoen da flaten ble åpnet – det «Vis
-   * opprinnelig» viser. Hver åpning tar et nytt bilde.
+   * Temaet, forsidens farger og logoen da presentasjonen ble åpnet – det «Vis
+   * opprinnelig» viser og «Gjenopprett» setter tilbake.
    */
   origin: ThemeRestorePoint | null
   /** Om «Vis opprinnelig» er trykket inn. Se `ThemeWorkspace` for når det gjelder. */
@@ -99,64 +112,98 @@ export interface ThemeWorkspaceState {
   /** Hvilken malliste Maler-fanen viser; står til personen bytter, også når fanen byttes. */
   templateList: ThemeTemplateVisibility
 
-  /** Åpne flaten over denne presentasjonen, eller folde den ut om den allerede er åpen. */
-  openFor: (presentation: Presentation) => void
-  close: () => void
+  /** Knytt flaten til presentasjonen som nettopp ble åpnet; `expanded` for et nytt dekk. */
+  attach: (presentation: Presentation, expanded?: boolean) => void
+  /** Editoren lukkes: flaten hører ikke lenger til noen presentasjon. */
+  detach: () => void
   setTab: (tab: ThemeTabId) => void
-  setCollapsed: (collapsed: boolean) => void
+  /** Fold ut og la den stå. */
+  expand: () => void
+  /** Fold sammen til fanerekken. */
+  collapse: () => void
+  /** Pekeren kom inn over flaten. */
+  peek: () => void
+  /** Pekeren gikk ut av flaten. */
+  unpeek: () => void
+  /** Slå av eller på at pekeren folder flaten ut. Slått av under et kikk, blir flaten stående. */
+  setHoverOpens: (on: boolean) => void
   setHeight: (shell: ThemeShell, height: number) => void
+  /** Vis eller skjul eksemplet. Å vise det folder flaten ut og lar den stå. */
   setExample: (shell: ThemeShell, visible: boolean) => void
   toggleGroup: (id: string) => void
   setShowingOrigin: (showing: boolean) => void
   setTemplateList: (list: ThemeTemplateVisibility) => void
 }
 
+/** Navnet temaet fra åpningen holder logofilen sin under; se `retainRestoreLogo`. */
+const ORIGIN_OWNER = 'theme-origin'
+
+const NO_EXAMPLE: Record<ThemeShell, boolean> = { desktop: false, compact: false }
+/** Fast utfoldet. */
+const UNFOLDED = { collapsed: false, peeking: false } as const
+/** Sammenfoldet til fanerekken; eksemplet følger med ned. */
+const FOLDED = { collapsed: true, peeking: false, example: NO_EXAMPLE } as const
+
 export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
   open: false,
   tab: readTab(),
-  collapsed: false,
+  collapsed: true,
+  peeking: false,
+  hoverOpens: readHoverOpens(),
   height: readHeights(),
-  example: readExample(),
+  example: NO_EXAMPLE,
   closedGroups: new Set(),
   origin: null,
   showingOrigin: false,
   templateList: 'private',
 
-  openFor: (presentation) => {
-    const state = get()
-    // Allerede åpen over samme presentasjon: bare fold den ut. Bildet av
-    // opprinnelig tema er fra da den ble åpnet, ikke fra nå.
-    if (state.open && state.origin?.presentationId === presentation.id) {
-      if (state.collapsed) set({ collapsed: false })
-      return
-    }
-    // Et skriftvalg som venter, hørte til forrige åpning eller et annet dekk.
+  attach: (presentation, expanded = false) => {
+    // Et skriftvalg som venter, hørte til et annet dekk.
     cancelFontChoices()
-    set({ open: true, collapsed: false, origin: themeRestorePoint(presentation), showingOrigin: false })
+    const origin = themeRestorePoint(presentation)
+    retainRestoreLogo(ORIGIN_OWNER, origin)
+    set({
+      open: true,
+      ...(expanded ? UNFOLDED : FOLDED),
+      origin,
+      showingOrigin: false,
+    })
   },
-  close: () => {
-    // Det opprinnelige temaet er bare et utkast på skjermen; det skal ikke bli stående etter lukking.
+  detach: () => {
+    // Det opprinnelige temaet er bare et utkast på skjermen; det skal ikke bli stående.
     if (get().showingOrigin) useEditorStore.getState().showPreview(null)
-    // Et skriftvalg som fortsatt laster, er avbrutt når flaten lukkes.
+    // Et skriftvalg som fortsatt laster, er avbrutt når editoren lukkes.
     cancelFontChoices()
-    set({ open: false, origin: null, showingOrigin: false })
+    retainRestoreLogo(ORIGIN_OWNER, null)
+    set({ open: false, ...FOLDED, origin: null, showingOrigin: false })
   },
   setTab: (tab) => {
     writePref('themeWorkspace.tab', tab)
-    // Å velge en fane i en sammenfoldet flate er å be om å se den.
-    set({ tab, collapsed: false })
+    // Å velge en fane er å be om å se den, og å la den stå.
+    set({ tab, ...UNFOLDED })
   },
-  setCollapsed: (collapsed) => set({ collapsed }),
+  expand: () => set(UNFOLDED),
+  collapse: () => set(FOLDED),
+  peek: () => {
+    const state = get()
+    if (state.collapsed && state.hoverOpens) set({ collapsed: false, peeking: true })
+  },
+  unpeek: () => {
+    if (get().peeking) set(FOLDED)
+  },
+  setHoverOpens: (hoverOpens) => {
+    writePref('themeWorkspace.hover', hoverOpens)
+    // Slått av mens pekeren har flaten ute: den blir stående, og personen
+    // folder den sammen selv – slik det nå skal være.
+    set(!hoverOpens && get().peeking ? { hoverOpens, ...UNFOLDED } : { hoverOpens })
+  },
   setHeight: (shell, height) => {
     const next = { ...get().height, [shell]: height }
     writePref('themeWorkspace.height', next)
     set({ height: next })
   },
-  setExample: (shell, visible) => {
-    const next = { ...get().example, [shell]: visible }
-    writePref('themeWorkspace.example', next)
-    set({ example: next })
-  },
+  setExample: (shell, visible) =>
+    set({ example: { ...get().example, [shell]: visible }, ...(visible ? UNFOLDED : {}) }),
   toggleGroup: (id) => {
     const next = new Set(get().closedGroups)
     if (next.has(id)) next.delete(id)

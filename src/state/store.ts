@@ -7,7 +7,7 @@
  */
 
 import { create } from 'zustand'
-import { abandonImageDeposit, type StructuralOutcome } from '../domain/commands'
+import { abandonImageDeposit, replacedAssetId, type StructuralOutcome } from '../domain/commands'
 import { depositIsOpen } from '../domain/imageDeposit'
 import { describeError, type Result } from '../domain/result'
 import {
@@ -155,7 +155,23 @@ interface EditorStore {
    * is committed *outside* the history: the document is replaced, the history
    * is cleared, and the dialog that asked for it says so beforehand.
    */
-  replaceDocument: (presentation: Presentation) => void
+  replaceDocument: (presentation: Presentation, replacements?: ReadonlyMap<string, string>) => void
+  /**
+   * Files the document stopped naming in a `replaceDocument` since it was
+   * opened, to the file now shown in its place (they may chain; see
+   * `replacedAssetId`). For whoever kept a file id from before — the theme's
+   * restore points — and so cannot be rewritten along with the document.
+   */
+  assetReplacements: ReadonlyMap<string, string>
+  /**
+   * Files someone outside the document still needs whole, by owner: the logo of
+   * a theme that can be restored. Not a use — nothing shows them, and deleting
+   * unused files may still delete them — but an optimisation must not crop or
+   * delete one because the only *shown* use is a cropped panel.
+   */
+  retainedAssets: ReadonlyMap<string, readonly string[]>
+  /** Hold (or, with no ids, let go of) files for `owner`. */
+  retainAssets: (owner: string, ids: readonly string[]) => void
   /**
    * Fullfør noe i dokumentet uten at det blir et angresteg.
    *
@@ -223,6 +239,18 @@ function clampHistory(entries: HistoryEntry[]): HistoryEntry[] {
   return entries.length > HISTORY_LIMIT ? entries.slice(entries.length - HISTORY_LIMIT) : entries
 }
 
+/**
+ * Every file held whole outside the document (`retainedAssets`), by the id it
+ * has now (`assetReplacements`).
+ */
+export function retainedAssetIds(
+  state: Pick<EditorStore, 'retainedAssets' | 'assetReplacements'>,
+): Set<string> {
+  return new Set(
+    [...state.retainedAssets.values()].flat().map((id) => replacedAssetId(id, state.assetReplacements)),
+  )
+}
+
 export const useEditorStore = create<EditorStore>((set, get) => ({
   presentation: null,
   loading: false,
@@ -244,6 +272,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   saveStatus: 'saved',
   lastSavedAt: null,
+  assetReplacements: new Map(),
+  retainedAssets: new Map(),
 
   preview: null,
   showPreview: (command) => {
@@ -272,6 +302,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       // about the one being opened.
       pendingDepositBreak: null,
       preview: null,
+      assetReplacements: new Map(),
     })
   },
 
@@ -347,7 +378,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   cancelDepositBreak: () => set({ pendingDepositBreak: null }),
 
-  replaceDocument: (presentation) => {
+  replaceDocument: (presentation, replacements) => {
     if (get().presentation?.id !== presentation.id) return
     // Steps asked for before this go first; the history they leave is cleared
     // with the rest.
@@ -363,7 +394,19 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       pendingDepositBreak: null,
       saveStatus: 'dirty',
       ...reconcileSelection(presentation, state),
+      ...(replacements && replacements.size > 0
+        ? { assetReplacements: new Map([...state.assetReplacements, ...replacements]) }
+        : {}),
     })
+  },
+
+  retainAssets: (owner, ids) => {
+    const current = get().retainedAssets
+    if (ids.length === 0 && !current.has(owner)) return
+    const next = new Map(current)
+    if (ids.length === 0) next.delete(owner)
+    else next.set(owner, [...ids])
+    set({ retainedAssets: next })
   },
 
   amendEverywhere: (amend) => {

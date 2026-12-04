@@ -29,7 +29,7 @@ import {
   type Operation,
   type ProgressReport,
 } from '../../state/imageOptimization'
-import { useEditorStore } from '../../state/store'
+import { retainedAssetIds, useEditorStore } from '../../state/store'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { formatBytes, formatPercent, formatPixels } from '../format'
@@ -65,6 +65,7 @@ export function ImageOptimizeModal({
       return analyzeImages(presentation, scope, {
         repository,
         processor,
+        retained: retainedAssetIds(useEditorStore.getState()),
         signal: controller.signal,
         onProgress: (progress) =>
           setPhase((current) =>
@@ -98,7 +99,7 @@ export function ImageOptimizeModal({
       const report = await applyImageOptimization(analysis, {
         repository,
         current: () => useEditorStore.getState().presentation,
-        commit: (next) => useEditorStore.getState().replaceDocument(next),
+        commit: (next, replacements) => useEditorStore.getState().replaceDocument(next, replacements),
         save,
         onceSaved,
         onProgress: (progress) =>

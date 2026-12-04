@@ -28,7 +28,7 @@
  * which is the whole of the one-at-a-time rule.
  */
 
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useEditorStore } from '../../../state/store'
 import { Icon } from '../../components/Icon'
 import { CompactContentList } from '../compact/CompactContentList'
@@ -36,6 +36,7 @@ import { CompactTabBar } from '../compact/CompactTabBar'
 import { CompactTopBar } from '../compact/CompactTopBar'
 import { CompactToolsPanel } from '../compact/CompactToolsPanel'
 import { useStageGestures } from '../stageGestures'
+import { useThemeWorkspace } from '../theme/themeWorkspaceStore'
 import {
   compactPanelOnScreen,
   modeForPanel,
@@ -91,6 +92,13 @@ export function CompactEditorShell(props: EditorShellProps) {
     }
     setCompactPanel(next)
   }
+
+  const otherSurface = panel !== null || ideasOpen || sandboxOpen
+  useOneLargeSurface(otherSurface, () => {
+    openPanel(null)
+    setIdeasOpen(false)
+    setSandboxOpen(false)
+  })
 
   /*
    * The deck, one finger at a time.
@@ -210,11 +218,11 @@ export function CompactEditorShell(props: EditorShellProps) {
         </div>
 
         {/*
-          Temaflaten er også en stor flate, så den følger én-om-gangen-regelen:
-          mens et panel eller et verktøyvindu er oppe, står den til side, og den
-          kommer tilbake slik den var når panelet lukkes.
+          Temaflatens fanerekk står alltid her, også når et panel er oppe, så
+          temavalgene alltid kan nås. Bare mens et felt skrives i, viker den for
+          tastaturet.
         */}
-        {panel === null && !ideasOpen && !sandboxOpen && props.themeWorkspace}
+        {!focus.focused && props.themeWorkspace}
 
         {props.textToolbar}
 
@@ -230,6 +238,28 @@ export function CompactEditorShell(props: EditorShellProps) {
       {props.sandbox}
     </>
   )
+}
+
+/**
+ * Én stor flate om gangen, mellom temaflaten og panelene: temaflaten står
+ * alltid som en sammenfoldet fanerekk, men folder personen den ut, lukkes
+ * panelet og verktøyvinduene, og åpner personen et panel, foldes temaflaten
+ * sammen. Det som ble åpnet sist, vinner.
+ */
+function useOneLargeSurface(otherOpen: boolean, closeOthers: () => void): void {
+  const unfolded = useThemeWorkspace((state) => state.open && !state.collapsed)
+  const collapse = useThemeWorkspace((state) => state.collapse)
+  // Når skallet bygges (et nettbrett snus over grensen), regnes panelet som
+  // nettopp åpnet: det personen valgte i det kompakte skallet, står.
+  const previous = useRef({ otherOpen: false })
+
+  useEffect(() => {
+    const before = previous.current
+    previous.current = { otherOpen }
+    if (!unfolded || !otherOpen) return
+    if (!before.otherOpen) collapse()
+    else closeOthers()
+  }, [unfolded, otherOpen, collapse, closeOthers])
 }
 
 /**

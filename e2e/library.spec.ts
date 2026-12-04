@@ -7,6 +7,8 @@ import {
   toast,
   watchForErrors,
   worstOverflow,
+  closeTheme,
+  showThemeExample,
 } from './helpers'
 
 test.describe('presentation library', () => {
@@ -40,9 +42,10 @@ test.describe('presentation library', () => {
     await expect(page.getByTestId('presentation-title')).toHaveText('Første presentasjon')
     // Temaflaten åpnes under det nye dekket, og å lukke den beholder dekket.
     await expect(page.getByTestId('theme-workspace')).toBeVisible()
+    await showThemeExample(page)
     await expect(page.getByTestId('theme-preview')).toBeVisible()
-    await page.getByTestId('theme-done').click()
-    await expect(page.getByTestId('theme-workspace')).toHaveCount(0)
+    await closeTheme(page)
+    await expect(page.getByTestId('theme-workspace')).toHaveAttribute('data-collapsed', '')
 
     await page.getByTestId('back-to-library').click()
     await expect(page.getByTestId('presentation-card')).toHaveCount(1)
@@ -59,7 +62,7 @@ test.describe('presentation library', () => {
       .fill('Et navn som er altfor langt til å stå på én linje på forsiden av dette dekket, uansett hvilken font det settes i')
     await page.getByTestId('create-presentation').click()
     await expect(page.getByTestId('editor')).toBeVisible()
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     await page.getByTestId('filmstrip-item').nth(0).getByTestId('filmstrip-thumb').click()
     const pill = stage(page).locator('[data-section-line="title"]')

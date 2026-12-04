@@ -13,7 +13,6 @@ import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import {
   addContentToZone,
-  closeTheme,
   createPresentation,
   themeWorkspace,
   waitForSaved,
@@ -56,7 +55,7 @@ test.describe('the toolbar fits the window', () => {
       // Sharing and presenting are always in reach, by name.
       await expect(page.getByTestId('present')).toBeInViewport({ ratio: 1 })
       await expect(page.getByTestId('toggle-share')).toBeInViewport({ ratio: 1 })
-      await expect(page.getByRole('button', { name: 'Vis' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Vis', exact: true })).toBeVisible()
     })
   }
 })
@@ -154,14 +153,16 @@ test.describe('presentation and tools menus', () => {
     await createPresentation(page, 'Menyer')
 
     await page.getByTestId('toolbar-menu-presentation').click()
-    for (const id of ['menu-rename', 'open-theme', 'open-templates', 'open-references', 'open-image-brief', 'optimize-images']) {
+    for (const id of ['menu-rename', 'open-templates', 'open-references', 'open-image-brief', 'optimize-images']) {
       await expect(menu(page).getByTestId(id)).toBeVisible()
     }
-    // Temaet åpnes som flaten under sliden, ikke som en dialog (§ 15.6 A).
-    await menu(page).getByTestId('open-theme').click()
+    // Temaet har sin egen flate nederst, alltid til stede, ikke en menyoppføring (§ 15.6 A).
+    await expect(menu(page).getByTestId('open-theme')).toHaveCount(0)
     await expect(themeWorkspace(page)).toBeVisible()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await closeTheme(page)
+    await menu(page).getByTestId('open-templates').click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
 
     await page.getByTestId('toolbar-menu-tools').click()
     await expect(menu(page).getByTestId('open-ideas')).toHaveAttribute('aria-checked', 'false')

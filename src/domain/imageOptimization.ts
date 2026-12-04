@@ -476,8 +476,20 @@ export interface AssetPlan {
  * A file shown nowhere is left out: there is nothing to size it by, and the
  * thing to do with it is delete it, which is another command's job.
  */
-export function planOptimization(presentation: Presentation, scope: OptimizationScope): AssetPlan[] {
+export function planOptimization(
+  presentation: Presentation,
+  scope: OptimizationScope,
+  retained: ReadonlySet<string> = new Set(),
+): AssetPlan[] {
   const occurrences = assetOccurrences(presentation)
+  // En fil noen utenfor dokumentet trenger hel (logoen i et tema som kan
+  // settes tilbake), planlegges som om den også var logo: den beskjæres aldri,
+  // og en beskåret sone får sin egen kopi. Bare filer som vises: en fil ingen
+  // viser, er ikke optimaliseringens sak.
+  for (const id of retained) {
+    const list = occurrences.get(id)
+    if (list && list.length > 0 && !list.some((occurrence) => occurrence.kind === 'logo')) list.push({ kind: 'logo' })
+  }
   const refs = new Map(presentation.assets.map((asset) => [asset.id, asset]))
 
   if (scope.kind === 'panel') {

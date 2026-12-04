@@ -20,6 +20,7 @@
  */
 
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -39,12 +40,20 @@ import { Icon } from '../../components/Icon'
 import { ThemeExample } from './ThemeExample'
 import { sameValue } from './themeChange'
 import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
-import { ThemeShellProvider, useLeaveTheme, useThemeEdit } from './themeWorkspaceContext'
+import { RESTORED_WITHOUT_LOGO, restorableTheme, restoreTheme } from '../themeTemplates'
+import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
 import { clampWorkspaceHeight, useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
 
-/** Omtrent hvor høy en sammenfoldet flate er: bare fanerekken. */
+/** Omtrent hvor høy en sammenfoldet flate er (bare fanerekken), før den er målt. */
 const COLLAPSED_HEIGHT = 44
+
+/**
+ * Hvor lenge pekeren kan være ute av en flate den har foldet ut, før den foldes
+ * sammen igjen: nok til at en pekebevegelse som snubler over kanten, ikke
+ * lukker den, og kort nok til at den føles som å følge pekeren.
+ */
+const UNPEEK_DELAY_MS = 250
 
 /** Ett trykk på en piltast på høydehåndtaket. */
 const RESIZE_STEP = 24
@@ -54,11 +63,14 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   const shown = useShownPresentation()
   const preview = useEditorStore((state) => state.preview)
   const showPreview = useEditorStore((state) => state.showPreview)
+  const assetReplacements = useEditorStore((state) => state.assetReplacements)
   const workspace = useThemeWorkspace()
   const edit = useThemeEdit()
-  const leave = useLeaveTheme()
   const panelRef = useRef<HTMLElement>(null)
+  const headRef = useRef<HTMLElement>(null)
   const room = useRoom(panelRef, workspace.open)
+  const collapsedHeight = useCollapsedHeight(headRef, workspace.open)
+  const hover = useHoverPeek(workspace.peek, workspace.unpeek, shell === 'desktop')
   const baseId = useId()
 
   const origin = workspace.origin
@@ -68,14 +80,25 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
    * hvilken som helst endring gjør det foreldet. Da er knappen ikke lenger inne.
    */
   const showingOrigin = workspace.showingOrigin && preview !== null && preview.base === presentation
+  // Sammenlignet med det som faktisk kan settes tilbake: en logo som er byttet
+  // ut, står der den står nå, og en som er slettet for godt, er ikke med.
+  const restorable = origin && presentation ? restorableTheme(origin, presentation, assetReplacements) : null
   const unchanged =
-    !origin || !presentation || sameValue(themeTemplateContent(presentation), { content: origin.content, logoAssetId: origin.logoAssetId })
+    !restorable ||
+    !presentation ||
+    sameValue(themeTemplateContent(presentation), { content: restorable.content, logoAssetId: restorable.logoAssetId })
 
   if (!presentation || !shown || !workspace.open) return null
 
   const height = clampWorkspaceHeight(workspace.height[shell], room)
   const exampleVisible = workspace.example[shell]
   const TabContent = THEME_TAB_CONTENT[workspace.tab]
+  // En flate som pekeren har foldet ut, legger seg over sliden i stedet for å
+  // ta plass fra den: sliden står stille mens pekeren går forbi.
+  const peeking = workspace.peeking
+  const drawnHeight = workspace.collapsed ? collapsedHeight : height
+  // Det man ser: fast utfoldet, eller foldet ut av pekeren.
+  const unfolded = !workspace.collapsed && !peeking
 
   const toggleOrigin = (): void => {
     if (showingOrigin) {
@@ -84,7 +107,10 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
       return
     }
     if (!origin) return
-    showPreview((current) => applyThemeTemplate(current, origin.content, origin.logoAssetId, HUMAN_EDIT))
+    showPreview((current) => {
+      const usable = restorableTheme(origin, current, assetReplacements)
+      return applyThemeTemplate(current, usable.content, usable.logoAssetId, HUMAN_EDIT)
+    })
     if (useEditorStore.getState().preview === null) {
       notify.error('Det opprinnelige temaet kan ikke vises lenger.')
       return
@@ -92,12 +118,27 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
     workspace.setShowingOrigin(true)
   }
 
-  /** Lukking spør først mens en mal endres: ellers ville endringene stå i presentasjonen og ikke i malen. */
-  const requestClose = (): void => leave(workspace.close)
+  /** Sett temaet tilbake slik det var da presentasjonen ble åpnet, som ett angrebart steg. */
+  const restoreOrigin = (): void => {
+    if (!origin) return
+    if (showingOrigin) {
+      showPreview(null)
+      workspace.setShowingOrigin(false)
+    }
+    const outcome = restoreTheme(origin)
+    if (outcome === 'restored') notify.success('Temaet er satt tilbake slik det var da presentasjonen ble åpnet.')
+    else if (outcome === 'restored-without-logo') notify.info(RESTORED_WITHOUT_LOGO)
+    else notify.error('Temaet kunne ikke settes tilbake.')
+  }
+
+  const toggleFolded = (): void => {
+    if (unfolded) workspace.collapse()
+    else workspace.expand()
+  }
 
   const resizeTo = (next: number): void => {
     workspace.setHeight(shell, clampWorkspaceHeight(next, room))
-    if (workspace.collapsed) workspace.setCollapsed(false)
+    if (!unfolded) workspace.expand()
   }
 
   const onResizePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
@@ -130,7 +171,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
       resizeTo(event.key === 'End' ? Number.POSITIVE_INFINITY : 0)
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      workspace.setCollapsed(!workspace.collapsed)
+      toggleFolded()
     }
   }
 
@@ -142,15 +183,19 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
         data-testid="theme-workspace"
         data-shell={shell}
         data-collapsed={workspace.collapsed ? '' : undefined}
+        data-peeking={peeking ? '' : undefined}
         data-theme-workspace=""
         aria-label="Tema"
         style={
           {
-            ...(workspace.collapsed ? {} : { height }),
+            height: drawnHeight,
+            // Utfoldet av pekeren tar flaten ikke plass fra sliden: den legger seg over.
+            marginTop: peeking ? collapsedHeight - drawnHeight : 0,
             // Plassen sliden over har igjen; eksempelskjermen krymper etter den i lave vinduer.
-            '--theme-stage-room': `${Math.max(0, room - (workspace.collapsed ? COLLAPSED_HEIGHT : height))}px`,
+            '--theme-stage-room': `${Math.max(0, room - (unfolded ? height : collapsedHeight))}px`,
           } as CSSProperties
         }
+        {...(shell === 'desktop' ? hover : {})}
       >
         {exampleVisible && <ThemeExample shown={shown} onHide={() => workspace.setExample(shell, false)} />}
 
@@ -166,10 +211,10 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
           data-testid="theme-workspace-resize"
           onPointerDown={onResizePointerDown}
           onKeyDown={onResizeKey}
-          onDoubleClick={() => workspace.setCollapsed(!workspace.collapsed)}
+          onDoubleClick={toggleFolded}
         />
 
-        <header className="theme-workspace__head">
+        <header className="theme-workspace__head" ref={headRef}>
           {/* På kompakt flate står fanene på en egen rad, og raden over sier hva flaten er. */}
           {shell === 'compact' && <h2 className="theme-workspace__title">Tema</h2>}
           <ThemeTabList baseId={baseId} active={workspace.tab} onSelect={workspace.setTab} />
@@ -204,14 +249,31 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
                 disabled={unchanged && !showingOrigin}
                 title={
                   unchanged && !showingOrigin
-                    ? 'Temaet er ikke endret siden temaflaten ble åpnet'
-                    : 'Vis temaet slik det var da temaflaten ble åpnet, uten å endre noe'
+                    ? 'Temaet er ikke endret siden presentasjonen ble åpnet'
+                    : 'Vis temaet slik det var da presentasjonen ble åpnet, uten å endre noe'
                 }
                 data-testid="theme-show-origin"
                 onClick={toggleOrigin}
               >
                 <Icon name="compare" size={14} />
                 <span className="theme-workspace__tool-label">Opprinnelig</span>
+              </button>
+            )}
+            {!edit.editing && (
+              <button
+                type="button"
+                className="btn btn--sm theme-workspace__tool"
+                disabled={unchanged}
+                title={
+                  unchanged
+                    ? 'Temaet er ikke endret siden presentasjonen ble åpnet'
+                    : 'Sett temaet tilbake slik det var da presentasjonen ble åpnet. Kan angres.'
+                }
+                data-testid="theme-restore-origin"
+                onClick={restoreOrigin}
+              >
+                <Icon name="reset" size={14} />
+                <span className="theme-workspace__tool-label">Gjenopprett</span>
               </button>
             )}
             <button
@@ -225,27 +287,36 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
               <Icon name="slide" size={14} />
               <span className="theme-workspace__tool-label">Eksempel</span>
             </button>
+            {shell === 'desktop' && (
+              <button
+                type="button"
+                className={
+                  workspace.hoverOpens ? 'btn btn--ghost btn--icon btn--sm btn--active' : 'btn btn--ghost btn--icon btn--sm'
+                }
+                aria-pressed={workspace.hoverOpens}
+                aria-label="Fold ut når pekeren er over"
+                title={
+                  workspace.hoverOpens
+                    ? 'Temaflaten folder seg ut når pekeren er over den. Trykk for å åpne og lukke den bare selv.'
+                    : 'Temaflaten åpnes og lukkes bare med knappen. Trykk for at den skal folde seg ut når pekeren er over den.'
+                }
+                data-testid="theme-hover-toggle"
+                onClick={() => workspace.setHoverOpens(!workspace.hoverOpens)}
+              >
+                <Icon name="target" size={16} />
+              </button>
+            )}
             <button
               type="button"
               className="btn btn--ghost btn--icon btn--sm"
-              aria-expanded={!workspace.collapsed}
+              aria-expanded={unfolded}
               aria-controls={`${baseId}-panel`}
-              aria-label={workspace.collapsed ? 'Vis temavalgene' : 'Fold sammen temaflaten'}
-              title={workspace.collapsed ? 'Vis temavalgene' : 'Fold sammen'}
+              aria-label={unfolded ? 'Fold sammen temaflaten' : 'Vis temavalgene'}
+              title={unfolded ? 'Fold sammen' : peeking ? 'La temaflaten stå åpen' : 'Vis temavalgene'}
               data-testid="theme-workspace-collapse"
-              onClick={() => workspace.setCollapsed(!workspace.collapsed)}
+              onClick={toggleFolded}
             >
-              <Icon name={workspace.collapsed ? 'chevron-up' : 'chevron-down'} size={16} />
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--icon btn--sm"
-              aria-label="Lukk tema"
-              title="Lukk tema – endringene beholdes"
-              data-testid="theme-done"
-              onClick={requestClose}
-            >
-              <Icon name="close" size={16} />
+              <Icon name={unfolded ? 'chevron-down' : 'chevron-up'} size={16} />
             </button>
           </div>
         </header>
@@ -255,7 +326,8 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
           role="tabpanel"
           id={`${baseId}-panel`}
           aria-labelledby={`${baseId}-tab-${workspace.tab}`}
-          hidden={workspace.collapsed}
+          inert={workspace.collapsed || undefined}
+          aria-hidden={workspace.collapsed || undefined}
           data-testid={`theme-tab-${workspace.tab}`}
         >
           <div className="theme-workspace__groups">
@@ -374,4 +446,69 @@ function useRoom(panelRef: RefObject<HTMLElement | null>, open: boolean): number
     }
   }, [panelRef, open])
   return room
+}
+
+/**
+ * Høyden av en sammenfoldet flate: fanerekken, målt, siden den er høyere på
+ * kompakt flate (to rader) enn på stor skjerm. Flaten tegnes med denne høyden
+ * når den er sammenfoldet, så folding kan gli i stedet for å hoppe.
+ */
+function useCollapsedHeight(headRef: RefObject<HTMLElement | null>, open: boolean): number {
+  const [measured, setMeasured] = useState(COLLAPSED_HEIGHT)
+  useLayoutEffect(() => {
+    const head = headRef.current
+    if (!head) return
+    const measure = (): void => {
+      const next = Math.ceil(head.offsetHeight)
+      if (next > 0) setMeasured((current) => (current === next ? current : next))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(head)
+    return () => observer.disconnect()
+  }, [headRef, open])
+  return measured
+}
+
+/**
+ * Pekeren over flaten folder den ut (`peek`), og når den går ut, foldes den
+ * sammen igjen litt etter (`unpeek`). Bare en mus: en finger har ingen «over».
+ * React regner inn og ut etter komponenttreet, så en meny eller fargevelger som
+ * er åpnet fra flaten og tegnet utenfor den, holder den fortsatt oppe.
+ *
+ * Et kikk hører til pekeren som holder det oppe. Forsvinner muligheten for det
+ * – skallet byttes til kompakt (`enabled` usann) eller flaten tas bort – folder
+ * et kikk seg sammen med en gang, så det aldri blir stående over sliden uten
+ * noe som avslutter det. En fast utfoldet flate er ikke et kikk og står.
+ */
+function useHoverPeek(peek: () => void, unpeek: () => void, enabled: boolean) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stop = (): void => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => {
+    const end = (): void => {
+      if (timer.current !== null) clearTimeout(timer.current)
+      timer.current = null
+      unpeek()
+    }
+    if (!enabled) end()
+    return end
+  }, [enabled, unpeek])
+  return {
+    onPointerEnter: (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType !== 'mouse') return
+      stop()
+      peek()
+    },
+    onPointerLeave: (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType !== 'mouse') return
+      stop()
+      timer.current = setTimeout(() => {
+        timer.current = null
+        unpeek()
+      }, UNPEEK_DELAY_MS)
+    },
+  }
 }
