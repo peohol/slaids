@@ -40,6 +40,8 @@ import {
   type RasterProcessor,
 } from './imageOptimization'
 import type { RasterJob, RasterResult } from './imagePipeline'
+import { createVersionedPresentations } from '../persistence/supabaseTestClient'
+import { deleteUnusedFiles } from './fileCleanup'
 
 let counter = 0
 const databases: SlaidsDatabase[] = []
@@ -154,6 +156,8 @@ function editorFor(repository: SlaidsRepository, presentation: Presentation, sav
     pending: () => queued.length,
     deps: {
       repository,
+      // One reader in these tests; the concurrency test gives the reader its own.
+      reader: repository,
       current: () => current,
       commit: (next: Presentation) => {
         current = next
@@ -680,6 +684,77 @@ describe('applying', () => {
     expect((await tabA.loadPresentation(deck.id)).title).toBe('Etterpå')
   })
 
+  it('checks the stored document through a reader of its own, so a change saved elsewhere in between is never overwritten', async () => {
+    const database = freshDatabase()
+    const editorRepository = new DexieSlaidsRepository(database)
+    const elsewhere = new DexieSlaidsRepository(database)
+    const original = bigFile(1)
+    const deck = deckWith(createLeaf(createImage('a_big')), [ref('a_big', original)])
+    await seed(editorRepository, deck, { a_big: original })
+    const analysis = await analyzeImages(
+      deck,
+      { kind: 'all' },
+      { repository: editorRepository, processor: fakeProcessor() },
+    )
+    const editor = editorFor(editorRepository, deck)
+    const report = await applyImageOptimization(analysis, {
+      ...editor.deps,
+      reader: new DexieSlaidsRepository(database),
+      save: async () => {
+        const saved = await editor.deps.save()
+        // Another tab saves a change after the rewrite lands, before the check.
+        const theirs = await elsewhere.loadPresentation(deck.id)
+        await elsewhere.savePresentation({ ...theirs, title: 'Endret i en annen fane' })
+        return saved
+      },
+    })
+    expect(report).toMatchObject({ saved: true, orphaned: [] })
+    expect(await editorRepository.getAsset('a_big')).toBeNull()
+
+    // The cleanup that follows in the same dialog deletes nothing, and reads nothing …
+    await deleteUnusedFiles({
+      presentationId: deck.id,
+      assetIds: ['a_unused'],
+      save: async () => true,
+      adopt: () => {
+        throw new Error('nothing was deleted, so nothing is taken in')
+      },
+      run: async ({ presentationId, assetIds }) => ({
+        presentationId,
+        deleted: [],
+        keptInUse: assetIds,
+        notFound: [],
+        freedBytes: 0,
+      }),
+      repository: editorRepository,
+    })
+    // … so the editor's next save is refused instead of overwriting the other tab.
+    await expect(
+      editorRepository.savePresentation({ ...editor.current(), title: 'Fra editoren' }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    expect((await elsewhere.loadPresentation(deck.id)).title).toBe('Endret i en annen fane')
+  })
+
+  it('in Supabase too: the check reads through a client of its own and leaves the editor\'s version alone', async () => {
+    const deck = deckWith(createLeaf(createImage('a_new')), [ref('a_new', bigFile(2))])
+    const rows = createVersionedPresentations([deck])
+    const editorRepository = rows.repository()
+    // The rewrite lands …
+    const opened = await editorRepository.loadPresentation(deck.id)
+    await editorRepository.savePresentation(opened)
+    // … another session saves a change …
+    const elsewhere = rows.repository()
+    const theirs = await elsewhere.loadPresentation(deck.id)
+    await elsewhere.savePresentation({ ...theirs, title: 'Endret et annet sted' })
+    // … and only then are the replaced files checked.
+    await reclaimReplacedAssets(rows.repository(), deck.id, ['a_big'])
+
+    await expect(
+      editorRepository.savePresentation({ ...opened, title: 'Fra editoren' }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    expect(rows.stored(deck.id).title).toBe('Endret et annet sted')
+  })
+
   it('keeps the files it cannot account for when the document cannot be read', async () => {
     const repository = freshRepository()
     const original = bigFile(1)
@@ -791,6 +866,7 @@ describe('applying', () => {
     const commit = vi.fn()
     const report = await applyImageOptimization(analysis, {
       repository,
+      reader: repository,
       current: () => deck,
       commit,
       save: async () => true,

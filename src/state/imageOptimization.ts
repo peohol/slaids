@@ -536,6 +536,18 @@ export interface ApplyDependencies {
    * harmless whenever it runs — or never runs.
    */
   onceSaved?: (task: () => Promise<void>) => void
+  /**
+   * Where the stored document is read back, and the replaced files deleted,
+   * once the rewrite is saved (`reclaimReplacedAssets`) – also when that runs
+   * later from `onceSaved`.
+   *
+   * Not the editor's own repository in the app (`detachedRepository()`): a read
+   * there moves the version that repository believes the editor builds on, and
+   * this reading is never taken into the editor. A change saved elsewhere
+   * between the save and the read would then be overwritten by the editor's
+   * next save instead of being refused as a conflict.
+   */
+  reader: SlaidsRepository
   onProgress?: (progress: ProgressReport) => void
 }
 
@@ -652,14 +664,14 @@ export async function applyImageOptimization(
     // document is still the old one and they are still exactly what it needs.
     report.deferred = toDelete
     deps.onceSaved?.(async () => {
-      await reclaimReplacedAssets(repository, presentationId, toDelete)
+      await reclaimReplacedAssets(deps.reader, presentationId, toDelete)
     })
     return report
   }
 
   // 4. Only now are the old files unreferenced by anything stored anywhere.
   progress({ phase: 'cleaning', done: 0, total: toDelete.length })
-  report.orphaned = await reclaimReplacedAssets(repository, presentationId, toDelete, (done) =>
+  report.orphaned = await reclaimReplacedAssets(deps.reader, presentationId, toDelete, (done) =>
     progress({ phase: 'cleaning', done, total: toDelete.length }),
   )
   report.savedBytes = savedBytes
@@ -680,6 +692,9 @@ export async function applyImageOptimization(
  *
  * A document that cannot be read leaves everything as it is: not knowing is a
  * reason to keep a file, never to delete one.
+ *
+ * `repository` is a reader of its own, never the editor's: see
+ * `ApplyDependencies.reader`.
  */
 export async function reclaimReplacedAssets(
   repository: SlaidsRepository,

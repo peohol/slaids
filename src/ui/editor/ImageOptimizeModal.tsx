@@ -27,7 +27,7 @@ import type { OptimizationScope } from '../../domain/imageOptimization'
 import { presentationByteSize } from '../../domain/presentation'
 import type { AssetRef } from '../../domain/types'
 import type { CleanupOutcome } from '../../state/fileCleanup'
-import { repository } from '../../persistence/activeRepository'
+import { detachedRepository, repository } from '../../persistence/activeRepository'
 import {
   analyzeImages,
   applyImageOptimization,
@@ -124,6 +124,7 @@ export function ImageOptimizeModal({
           commit: (next) => useEditorStore.getState().replaceDocument(next),
           save,
           onceSaved,
+          reader: detachedRepository(),
           onProgress: (progress) =>
             setPhase((current) => (current.kind === 'applying' ? { kind: 'applying', progress } : current)),
         })

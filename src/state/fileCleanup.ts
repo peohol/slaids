@@ -22,8 +22,7 @@
 import { pruneAssets } from '../domain/commands'
 import type { Presentation } from '../domain/types'
 import type { DeletedUnusedAssets } from '../agent/operations/assets'
-import { repository as activeRepository, storageMode } from '../persistence/activeRepository'
-import { DexieSlaidsRepository } from '../persistence/dexieRepository'
+import { repository as activeRepository, detachedRepository, storageMode } from '../persistence/activeRepository'
 import type { SlaidsRepository } from '../persistence/repository'
 import { FILE_CLEANUP_PATH } from '../routing'
 import { sessionAccessToken } from '../supabase/client'
@@ -130,13 +129,13 @@ export async function deleteUnusedFiles(input: {
 
 /**
  * Serveren når presentasjonene ligger i Supabase, ellers lokalt – lokalt mot en
- * egen leser av den samme databasen. Operasjonen leser og lagrer selv, og
- * gjorde den det gjennom editorens lager, ville lagerets minne om hvilken
- * versjon editoren bygger på, flyttet seg uten at editorens dokument fulgte
- * med. Slik er det også på serveren, som har sitt eget lager.
+ * egen leser av den samme databasen (`detachedRepository`). Operasjonen leser og
+ * lagrer selv, og gjorde den det gjennom editorens lager, ville lagerets minne om
+ * hvilken versjon editoren bygger på, flyttet seg uten at editorens dokument
+ * fulgte med. Slik er det også på serveren, som har sitt eget lager.
  */
 export function defaultCleanupRunner(): CleanupRunner {
-  return storageMode() === 'supabase' ? serverCleanupRunner() : localCleanupRunner(new DexieSlaidsRepository())
+  return storageMode() === 'supabase' ? serverCleanupRunner() : localCleanupRunner(detachedRepository())
 }
 
 export function serverCleanupRunner(

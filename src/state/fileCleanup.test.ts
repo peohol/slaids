@@ -14,14 +14,7 @@ import { createSvgAsset } from '../agent/operations/assets'
 import { SlaidsDatabase } from '../persistence/db'
 import { DexieSlaidsRepository } from '../persistence/dexieRepository'
 import { RepositoryConflictError } from '../persistence/repository'
-import { PRESENTATIONS_TABLE, SupabaseSlaidsRepository } from '../persistence/supabaseRepository'
-import {
-  TEST_OWNER_ID,
-  createFakeDatabase,
-  createFakeSupabase,
-  type FakeRow,
-  type QueryResolver,
-} from '../persistence/supabaseTestClient'
+import { createVersionedPresentations } from '../persistence/supabaseTestClient'
 import { FILE_CLEANUP_PATH } from '../routing'
 import {
   FileCleanupError,
@@ -186,7 +179,6 @@ describe('deleteUnusedFiles', () => {
  */
 describe('deleteUnusedFiles med samtidig redigering i Supabase', () => {
   function supabaseDeck() {
-    const presentation = createPresentation({ title: 'Delt' })
     const files: AssetRef[] = ['a', 'b'].map((name) => ({
       id: newAssetId(),
       name: `${name}.png`,
@@ -196,30 +188,15 @@ describe('deleteUnusedFiles med samtidig redigering i Supabase', () => {
       height: 10,
       isVector: false,
     }))
-    const document: Presentation = { ...presentation, assets: files }
-    const database = createFakeDatabase({
-      [PRESENTATIONS_TABLE]: [
-        {
-          id: document.id,
-          owner_id: TEST_OWNER_ID,
-          title: document.title,
-          folder_id: null,
-          document,
-          version: 1,
-          is_published: false,
-          deleted_at: null,
-        },
-      ],
-    })
-    const resolve: QueryResolver = (record) => {
-      const outcome = database.resolve(record)
-      if (record.table === PRESENTATIONS_TABLE && record.op === 'update') {
-        for (const row of (outcome.data ?? []) as FakeRow[]) row.version = Number(row.version) + 1
-      }
-      return outcome
+    const document: Presentation = { ...createPresentation({ title: 'Delt' }), assets: files }
+    const rows = createVersionedPresentations([document])
+    return {
+      presentationId: document.id,
+      ids: files.map((file) => file.id),
+      editor: rows.repository(),
+      other: rows.repository(),
+      stored: () => rows.stored(document.id),
     }
-    const client = () => new SupabaseSlaidsRepository(() => createFakeSupabase({ resolve }).client)
-    return { presentationId: document.id, ids: files.map((file) => file.id), editor: client(), other: client(), database }
   }
 
   const failures: [string, CleanupRunner][] = [
@@ -248,7 +225,7 @@ describe('deleteUnusedFiles med samtidig redigering i Supabase', () => {
   ]
 
   it.each(failures)('%s: en endring et annet sted blir ikke skrevet over av editorens neste lagring', async (_, run) => {
-    const { presentationId, ids, editor, other, database } = supabaseDeck()
+    const { presentationId, ids, editor, other, stored } = supabaseDeck()
     const opened = await editor.loadPresentation(presentationId)
     // En annen klient endrer tittelen mens slettingen pågår.
     const elsewhere = await other.loadPresentation(presentationId)
@@ -268,11 +245,11 @@ describe('deleteUnusedFiles med samtidig redigering i Supabase', () => {
     await expect(editor.savePresentation({ ...opened, title: 'Fra editoren' })).rejects.toBeInstanceOf(
       RepositoryConflictError,
     )
-    expect((database.tables[PRESENTATIONS_TABLE][0].document as Presentation).title).toBe('Endret et annet sted')
+    expect(stored().title).toBe('Endret et annet sted')
   })
 
   it('tapt svar og en lagring på serveren etterpå: editorens gamle dokument skriver ikke over den', async () => {
-    const { presentationId, ids, editor, other, database } = supabaseDeck()
+    const { presentationId, ids, editor, other, stored } = supabaseDeck()
     const opened = await editor.loadPresentation(presentationId)
 
     const adopted: Presentation[] = []
@@ -297,7 +274,7 @@ describe('deleteUnusedFiles med samtidig redigering i Supabase', () => {
     await expect(editor.savePresentation({ ...opened, title: 'Fra editoren' })).rejects.toBeInstanceOf(
       RepositoryConflictError,
     )
-    expect((database.tables[PRESENTATIONS_TABLE][0].document as Presentation).assets).toEqual([])
+    expect(stored().assets).toEqual([])
   })
 })
 

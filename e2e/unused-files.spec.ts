@@ -26,19 +26,27 @@ import {
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" rx="16" fill="#1f6feb"/></svg>`
 
-/** Et lite, ensfarget bilde: forskjellige farger gir forskjellige filer. */
-async function picture(page: Page, color: string, width = 400, height = 300): Promise<Buffer> {
+/**
+ * Et bilde: forskjellige farger gir forskjellige filer. Ensfarget er det lite;
+ * med støy er det stort nok til at optimaliseringen har noe å gjøre.
+ */
+async function picture(page: Page, color: string, width = 400, height = 300, noise = false): Promise<Buffer> {
   const dataUrl = await page.evaluate(
-    ([fill, w, h]) => {
+    ([fill, w, h, noisy]) => {
       const canvas = document.createElement('canvas')
       canvas.width = Number(w)
       canvas.height = Number(h)
       const context = canvas.getContext('2d')!
       context.fillStyle = String(fill)
       context.fillRect(0, 0, canvas.width, canvas.height)
+      if (noisy) {
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+        for (let i = 0; i < pixels.data.length; i += 4) pixels.data[i] = Math.floor(Math.random() * 256)
+        context.putImageData(pixels, 0, 0)
+      }
       return canvas.toDataURL('image/png')
     },
-    [color, width, height] as const,
+    [color, width, height, noise] as const,
   )
   return Buffer.from(dataUrl.split(',')[1], 'base64')
 }
@@ -51,39 +59,53 @@ async function fillZone(page: Page, zoneId: string, name: string, bytes: Buffer)
 }
 
 /** Filene nettleserens eget lager har, rett fra IndexedDB. */
-async function storedFiles(page: Page): Promise<{ id: string; size: number }[]> {
+async function storedFiles(page: Page): Promise<{ id: string; name: string; size: number }[]> {
   return page.evaluate(async () => {
     const open = indexedDB.open('slaids')
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       open.onsuccess = () => resolve(open.result)
       open.onerror = () => reject(open.error)
     })
-    const rows = await new Promise<{ id: string; blob: Blob }[]>((resolve, reject) => {
+    const rows = await new Promise<{ id: string; name: string; blob: Blob }[]>((resolve, reject) => {
       const request = database.transaction('assets').objectStore('assets').getAll()
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
     database.close()
-    return rows.map((row) => ({ id: row.id, size: row.blob.size }))
+    return rows.map((row) => ({ id: row.id, name: row.name, size: row.blob.size }))
   })
 }
 
-/** Alt i det lagrede dokumentet som vises: slidene, temaet og sandkassen. */
+const DECK_TITLE = 'Ubrukte filer'
+
+/**
+ * Alt i det lagrede dokumentet som vises – slidene, temaet og sandkassen – for
+ * presentasjonen testen laget. Dokumentet ligger i radens `data`
+ * (`PresentationRecord`); en tom eller manglende verdi er en feil, ikke en likhet.
+ */
 async function storedLook(page: Page): Promise<string> {
-  return page.evaluate(async () => {
+  return page.evaluate(async (title) => {
     const open = indexedDB.open('slaids')
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       open.onsuccess = () => resolve(open.result)
       open.onerror = () => reject(open.error)
     })
-    const rows = await new Promise<{ slides: unknown; theme: unknown; sandbox: unknown }[]>((resolve, reject) => {
-      const request = database.transaction('presentations').objectStore('presentations').getAll()
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
+    const rows = await new Promise<{ title: string; data: { slides?: unknown[]; theme?: unknown; sandbox?: unknown } }[]>(
+      (resolve, reject) => {
+        const request = database.transaction('presentations').objectStore('presentations').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      },
+    )
     database.close()
-    return JSON.stringify(rows.map((row) => [row.slides, row.theme, row.sandbox]))
-  })
+    const decks = rows.filter((row) => row.title === title)
+    if (decks.length !== 1) throw new Error(`Fant ${decks.length} presentasjoner med tittelen «${title}».`)
+    const { slides, theme, sandbox } = decks[0].data
+    if (!Array.isArray(slides) || slides.length === 0 || !theme || !Array.isArray(sandbox) || sandbox.length === 0) {
+      throw new Error('Det lagrede dokumentet mangler slider, tema eller sandkasse.')
+    }
+    return JSON.stringify([slides, theme, sandbox])
+  }, DECK_TITLE)
 }
 
 /** Bildet på stagen er tegnet, fra en fil som finnes. */
@@ -93,14 +115,18 @@ async function stageImageWidth(page: Page): Promise<number> {
   return image.evaluate((element: HTMLImageElement) => element.naturalWidth)
 }
 
-/** Ett bilde i bruk, ett parkert i sandkassen og en logo som er fjernet igjen. */
-async function deckWithUnusedLogo(page: Page): Promise<void> {
-  await createPresentation(page, 'Ubrukte filer')
+/**
+ * Ett bilde i bruk, ett parkert i sandkassen og en logo som er fjernet igjen.
+ * `large` gir bildet i bruk noe optimaliseringen kan gjøre mindre.
+ */
+async function deckWithUnusedLogo(page: Page, options: { large?: boolean } = {}): Promise<void> {
+  await createPresentation(page, DECK_TITLE)
   await enterZoneMode(page)
   await splitSelected(page, [1, 1], 'x')
   await enterContentMode(page)
   const zones = await zoneRects(page)
-  await fillZone(page, zones[0].id, 'brukt.png', await picture(page, '#c0392b'))
+  const used = options.large ? await picture(page, '#c0392b', 2400, 1800, true) : await picture(page, '#c0392b')
+  await fillZone(page, zones[0].id, 'brukt.png', used)
   await fillZone(page, zones[1].id, 'sandkasse.png', await picture(page, '#27ae60'))
 
   // Sonen med det andre bildet slettes, og innholdet parkeres i sandkassen.
@@ -203,6 +229,41 @@ test.describe('ubrukte filer', () => {
     expect(await storedFiles(page)).toHaveLength(2)
     await chooseFromToolbarMenu(page, 'presentation', 'open-files')
     await expect(page.locator('[data-testid="files-item"][data-unused]')).toHaveCount(0)
+    expect(guard.errors).toEqual([])
+  })
+
+  test('en gjennomført optimalisering uten avkrysset sletting beholder den ubrukte filen', async ({ page }) => {
+    const guard = watchForErrors(page)
+    await deckWithUnusedLogo(page, { large: true })
+    const before = await storedFiles(page)
+    expect(before).toHaveLength(3)
+    const lookBefore = await storedLook(page)
+
+    await chooseFromToolbarMenu(page, 'presentation', 'optimize-images')
+    await expect(page.getByTestId('optimize-choices')).toBeVisible()
+    await expect(page.getByTestId('optimize-choice-optimize')).toBeChecked()
+    await expect(page.getByTestId('optimize-choice-delete')).not.toBeChecked()
+    await expect(page.getByTestId('optimize-confirm')).toBeEnabled()
+    await expect(page.getByTestId('optimize-confirm')).not.toContainText(/slett/i)
+    await page.getByTestId('optimize-confirm').click()
+    await expect(page.getByTestId('optimize-done')).toBeVisible()
+    await expect(page.getByTestId('unused-files-result')).toHaveCount(0)
+    await page.getByTestId('optimize-close').click()
+    await waitForSaved(page)
+
+    // Bildene i bruk er byttet ut med mindre filer; den ubrukte logoen står urørt.
+    const after = await storedFiles(page)
+    expect(after).toHaveLength(3)
+    const logo = before.find((file) => file.name === 'logo.svg')
+    expect(logo).toBeDefined()
+    expect(after).toContainEqual(logo)
+    const used = before.find((file) => file.name === 'brukt.png')!
+    expect(after.some((file) => file.id === used.id)).toBe(false)
+    expect(await storedLook(page)).not.toBe(lookBefore)
+    await chooseFromToolbarMenu(page, 'presentation', 'open-files')
+    const unused = page.locator('[data-testid="files-item"][data-unused]')
+    await expect(unused).toHaveCount(1)
+    await expect(unused).toContainText('logo.svg')
     expect(guard.errors).toEqual([])
   })
 })
