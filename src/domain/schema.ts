@@ -43,9 +43,11 @@ import {
   type SurfaceEffectOverrides,
   type ThemeSurfaceEffects,
 } from './surfaceEffect'
+import { boxShadowOrDefault, boxShadowRefusal, type BoxShadow } from './boxShadow'
+import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 
-export const CURRENT_SCHEMA_VERSION = 27
+export const CURRENT_SCHEMA_VERSION = 28
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -216,6 +218,24 @@ export const cardEffectsSchema = z
   })
   .transform((value) => pickThemeSurfaceEffects(value as unknown as ThemeSurfaceEffects)) as unknown as z.ZodType<ThemeSurfaceEffects>
 
+/** Temaets skrifter (§ 15.6 B). Formen og reglene er `domain/fonts.ts` sine. */
+export const themeFontsSchema = z
+  .looseObject({})
+  .superRefine((value, context) => {
+    const refusal = themeFontsRefusal(value)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal })
+  })
+  .transform((value) => pickThemeFonts(value as unknown as ThemeFonts)) as unknown as z.ZodType<ThemeFonts>
+
+/** Temaets skygge (§ 15.6 C). Formen og grensene er `domain/boxShadow.ts` sine. */
+export const boxShadowSchema = z
+  .looseObject({})
+  .superRefine((value, context) => {
+    const refusal = boxShadowRefusal(value)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal })
+  })
+  .transform((value) => boxShadowOrDefault(value)) as unknown as z.ZodType<BoxShadow>
+
 /**
  * Et innholds egne effekter, i kanonisk form for innholdstypen: bare flatene
  * den har, ingen tomme objekter (`surfaceOverridesRefusal`).
@@ -382,14 +402,15 @@ export const themeLogoSchema = z.object({
 })
 
 export const themeSchema = z.object({
-  headingFontFamily: z.string().min(1),
-  bodyFontFamily: z.string().min(1),
+  fonts: themeFontsSchema,
   spacing: z.number().finite().min(SPACING_RANGE.min).max(SPACING_RANGE.max),
   fontScale: z.number().finite().min(FONT_SCALE_RANGE.min).max(FONT_SCALE_RANGE.max),
   boxShadows: z.boolean(),
+  boxShadow: boxShadowSchema,
   titledCardStyle: z.enum(TITLED_CARD_STYLES),
   slideTitleStyle: z.enum(SLIDE_TITLE_STYLES),
   cardEffects: cardEffectsSchema,
+  progressIndicator: z.boolean(),
   logo: themeLogoSchema.optional(),
 })
 

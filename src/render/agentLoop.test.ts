@@ -60,8 +60,7 @@ const BACKGROUND_REGION = { x: 4, y: 4, width: 30, height: 30 }
 
 /** As much of `get_presentation`'s theme as this file reads. */
 interface ThemeReading {
-  headingFont: { fontId: string | null }
-  bodyFont: { fontId: string | null }
+  fonts: Record<'base' | 'titles' | 'cardTitles' | 'body', { fontId: string | null }>
   spacing: number
   fontScale: number
 }
@@ -371,8 +370,7 @@ describe('en agent bygger, ser og retter', () => {
         presentationId,
       })
       expect(read.theme).toMatchObject({
-        headingFont: { fontId: 'quicksand' },
-        bodyFont: { fontId: 'atkinson' },
+        fonts: { titles: { fontId: 'quicksand' }, body: { fontId: 'atkinson' } },
         spacing: DEFAULT_SPACING,
         fontScale: DEFAULT_FONT_SCALE,
       })
@@ -403,8 +401,7 @@ describe('en agent bygger, ser og retter', () => {
       })
       await call(client, 'set_theme', {
         presentationId,
-        headingFont: 'merriweather',
-        bodyFont: 'merriweather',
+        fonts: { base: 'merriweather', body: 'merriweather' },
         spacing: 2.4,
       })
 
@@ -448,7 +445,7 @@ describe('en agent bygger, ser og retter', () => {
           // A heading font that could never hide this zone's body text, sent
           // together with a type size that would: half a theme is not a state
           // anybody asked for.
-          headingFont: 'quicksand',
+          fonts: { titles: 'quicksand' },
           fontScale: FONT_SCALE_RANGE.max,
         },
       })) as { isError?: boolean; structuredContent?: { error?: { code: string } } }

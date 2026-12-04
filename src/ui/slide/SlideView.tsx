@@ -41,6 +41,7 @@ import { RichDocView } from './RichDocView'
 import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
+import { themeFont } from '../../domain/fonts'
 
 /**
  * Typography and spacing tokens exposed to CSS.
@@ -61,7 +62,7 @@ export function slideTokenStyle(
       pillColor,
       background === undefined ? undefined : { effect: accentEffect(theme), backdrop: { background, below: [] } },
     ),
-    fontFamily: theme.bodyFontFamily,
+    fontFamily: themeFont(theme, 'body'),
     '--slaids-body-font-size': `${tokens.bodyFontSize}px`,
     '--slaids-body-line-height': String(BODY_LINE_HEIGHT),
     '--slaids-heading-font-size': `${tokens.headingFontSize}px`,
@@ -74,7 +75,7 @@ export function slideTokenStyle(
     '--slaids-heading-spacing': `${tokens.headingSpacing}px`,
     '--slaids-list-indent': `${tokens.listIndent}px`,
     '--slaids-quote-indent': `${tokens.quoteIndent}px`,
-    '--slaids-heading-font-family': theme.headingFontFamily,
+    '--slaids-heading-font-family': themeFont(theme, 'titles'),
   } as React.CSSProperties
 }
 

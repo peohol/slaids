@@ -26,7 +26,7 @@ import {
   drawnSurfaceEffect,
   effectiveSurfaceEffects,
   isTranslucent,
-  NEUTRAL_CARD_SURFACE_EFFECTS,
+  themeCardSurfaceEffects,
   titlePillEffect,
 } from './surfaceEffect'
 import type { Presentation, PresentationTheme, ZoneContent } from './types'
@@ -103,7 +103,7 @@ function contentContrasts(
 ): [FillWarning, FillContrast][] {
   const out: [FillWarning, FillContrast][] = []
   const background = section.backgroundColor
-  const effects = effectiveSurfaceEffects(theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS, content)
+  const effects = effectiveSurfaceEffects(themeCardSurfaceEffects(theme), content)
   const card = isTranslucent(effects.card) ? 'translucentCard' : 'card'
   if (content.kind === 'untitled-card') {
     out.push([card, surfaceContrast(content.backgroundColor, effects.card, background)])

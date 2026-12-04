@@ -31,7 +31,7 @@
  * being well-behaved.
  */
 
-import { localFontsFor, webFontsFor } from '../domain/fonts'
+import { localFontsFor, themeFontStacks, webFontsFor } from '../domain/fonts'
 import type { PresentationTheme } from '../domain/types'
 import {
   inlineFontFaces,
@@ -53,7 +53,7 @@ export type PreviewFontLoader = (families: readonly string[]) => Promise<Preview
 
 /** The web fonts a theme names. Nothing is fetched for a system stack. */
 export function previewFontFamilies(theme: PresentationTheme): string[] {
-  return webFontsFor([theme.headingFontFamily, theme.bodyFontFamily])
+  return webFontsFor(themeFontStacks(theme))
 }
 
 /**
@@ -67,7 +67,7 @@ export function previewFontFamilies(theme: PresentationTheme): string[] {
  * silence into an answer — see `preview.ts`.
  */
 export function previewLocalFonts(theme: PresentationTheme): string[] {
-  return localFontsFor([theme.headingFontFamily, theme.bodyFontFamily])
+  return localFontsFor(themeFontStacks(theme))
 }
 
 /** No fonts at all: a system stack, or a caller that wants none fetched. */

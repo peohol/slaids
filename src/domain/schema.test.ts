@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { themeFont } from './fonts'
 import {
   CURRENT_SCHEMA_VERSION,
   validateClipboardPayload,
@@ -640,7 +641,7 @@ describe('repair on load', () => {
       theme: { ...presentation.theme, bodyFontFamily: '   ' },
     })
     expect(result.ok).toBe(true)
-    if (result.ok) expect(result.value.theme.bodyFontFamily.length).toBeGreaterThan(0)
+    if (result.ok) expect(themeFont(result.value.theme, 'body').length).toBeGreaterThan(0)
   })
 
   it('still rejects structural corruption instead of rewriting it', () => {

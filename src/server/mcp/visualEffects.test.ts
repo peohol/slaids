@@ -13,7 +13,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import {
-  FULL_THEME_SURFACES,
   SURFACE_BLUR_RANGE,
   SURFACE_KINDS,
   SURFACE_OPACITY_RANGE,
@@ -79,23 +78,23 @@ const twoByTwo = (animated: boolean) => ({
 })
 
 describe('tools/list publiserer de nye designfeltene', () => {
-  it('har cardEffects i set_theme med alle fire gruppene og domenets grenser', async () => {
+  it('har cardEffects i set_theme med fellesverdien, alle fire gruppene og domenets grenser', async () => {
     const tool = (await listedTools()).get('slaids_set_theme')!
     const effects = tool.inputSchema.properties!.cardEffects
     expect(effects.description).toMatch(/opacity/)
-    expect(Object.keys(effects.properties!)).toEqual([...THEME_SURFACE_GROUPS])
-    // Aksentformateringen arver tittelpillene: null går tilbake til dem.
-    for (const property of ['opacity', 'blur', 'brightness'] as const) {
-      const field = effects.properties!.accent.properties![property]
-      expect(field.anyOf?.some((branch) => branch.type === 'null')).toBe(true)
-      expect(field.description).toMatch(/null går tilbake til tittelpillenes/)
+    expect(Object.keys(effects.properties!)).toEqual(['shared', ...THEME_SURFACE_GROUPS])
+    // Gruppene følger fellesverdien: null kobler en egenskap til den igjen.
+    for (const group of THEME_SURFACE_GROUPS) {
+      for (const property of ['opacity', 'blur', 'brightness'] as const) {
+        const field = effects.properties![group].properties![property]
+        expect(field.anyOf?.some((branch) => branch.type === 'null')).toBe(true)
+        expect(field.description).toMatch(/null går tilbake til fellesverdien/)
+      }
     }
-    for (const surface of FULL_THEME_SURFACES) {
-      const { opacity, blur } = effects.properties![surface].properties!
-      expect([opacity.minimum, opacity.maximum]).toEqual([SURFACE_OPACITY_RANGE.min, SURFACE_OPACITY_RANGE.max])
-      expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
-      expect(blur.description).toContain(`${SLIDE_WIDTH} × ${SLIDE_HEIGHT}`)
-    }
+    const { opacity, blur } = effects.properties!.shared.properties!
+    expect([opacity.minimum, opacity.maximum]).toEqual([SURFACE_OPACITY_RANGE.min, SURFACE_OPACITY_RANGE.max])
+    expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
+    expect(blur.description).toContain(`${SLIDE_WIDTH} × ${SLIDE_HEIGHT}`)
   })
 
   it('har surfaceEffects i set_zone_card, der null betyr temaets verdi', async () => {
@@ -155,11 +154,13 @@ describe('tools/call leser og skriver de samme verdiene', () => {
       presentationId: deck.presentationId,
       cardEffects: { card: { opacity: 0.8, blur: 12, brightness: 1.8 } },
     })
-    expect((themed.theme as { cardEffects: unknown }).cardEffects).toEqual({
+    expect((themed.theme as { cardEffects: unknown }).cardEffects).toMatchObject({
+      shared: { opacity: 1, blur: 0, brightness: 1 },
       card: { opacity: 0.8, blur: 12, brightness: 1.8 },
-      cardTitle: { opacity: 1, blur: 0, brightness: 1 },
-      titlePill: { opacity: 1, blur: 0, brightness: 1 },
+      cardTitle: {},
+      titlePill: {},
       accent: {},
+      effective: { card: { opacity: 0.8, blur: 12, brightness: 1.8 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } },
     })
 
     await callOk(deployment, 'slaids_set_zone_card', {

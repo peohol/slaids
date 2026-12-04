@@ -9,6 +9,7 @@
  * asks it about the right rectangle and passes the answer through unchanged.
  */
 
+import { DEFAULT_BOX_SHADOW } from '../../domain/boxShadow'
 import { NEUTRAL_THEME_SURFACE_EFFECTS } from '../../domain/surfaceEffect'
 import { describe, expect, it } from 'vitest'
 import { contentKindRefusal, minimumSizeForKind } from '../../domain/contentSize'
@@ -146,24 +147,26 @@ describe('contentKindOptions', () => {
   it('asks the deck\'s own theme, because a card\'s chrome scales with it', () => {
     const tall = at(1500, minimumSizeForKind('titled-card', themeMetrics({ fontScale: 1.3 })).height)
     const small = contentKindOptions(tall, {
-      headingFontFamily: 'a',
-      bodyFontFamily: 'b',
+      fonts: { base: 'a', body: 'b' },
       spacing: 2,
       fontScale: 1.3,
       boxShadows: true,
+      boxShadow: DEFAULT_BOX_SHADOW,
       titledCardStyle: 'joined',
       slideTitleStyle: 'text',
       cardEffects: NEUTRAL_THEME_SURFACE_EFFECTS,
+      progressIndicator: true,
     })
     const large = contentKindOptions(tall, {
-      headingFontFamily: 'a',
-      bodyFontFamily: 'b',
+      fonts: { base: 'a', body: 'b' },
       spacing: 2,
       fontScale: 2,
       boxShadows: true,
+      boxShadow: DEFAULT_BOX_SHADOW,
       titledCardStyle: 'joined',
       slideTitleStyle: 'text',
       cardEffects: NEUTRAL_THEME_SURFACE_EFFECTS,
+      progressIndicator: true,
     })
     const titled = (options: ReturnType<typeof contentKindOptions>): boolean =>
       options.find((option) => option.kind === 'titled-card')?.disabled ?? false

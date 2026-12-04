@@ -23,6 +23,11 @@ export interface NumberFieldProps {
   format?: (value: number) => string
   /** Etiketten står allerede ved siden av (en glidebryter for det samme tallet): bare skjermlesere hører den her. */
   hideLabel?: boolean
+  /**
+   * Tallet piltastene går til fra `current`, når trinnene ikke er like store
+   * (som uskarphetens 0, 1, 2, 4 … px). Uten den går de `step` (ti med Shift).
+   */
+  stepper?: (current: number, direction: 1 | -1, large: boolean) => number
   testId?: string
 }
 
@@ -35,6 +40,7 @@ export function NumberField({
   disabled = false,
   format = formatNumber,
   hideLabel = false,
+  stepper,
   testId,
 }: NumberFieldProps) {
   const id = useId()
@@ -87,9 +93,9 @@ export function NumberField({
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
               event.preventDefault()
               const current = parseNumber(text) ?? value
+              const direction = event.key === 'ArrowUp' ? 1 : -1
               const size = event.shiftKey ? step * 10 : step
-              const next = current + (event.key === 'ArrowUp' ? size : -size)
-              commit(next)
+              commit(stepper ? stepper(current, direction, event.shiftKey) : current + direction * size)
             }
           }}
         />

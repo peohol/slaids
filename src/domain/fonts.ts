@@ -161,6 +161,105 @@ export function fontStackFor(id: FontId): string {
 export const DEFAULT_HEADING_FONT = fontStackFor('quicksand')
 export const DEFAULT_BODY_FONT = fontStackFor('atkinson')
 
+/* ------------------------------------------------------------------ *
+ * Temaets skrifter (§ 15.6 B)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Rollene en skrift kan ha i temaet:
+ *
+ *  - `titles`: slidetitler, pillene på forsiden og inndelingene, sidetitler på
+ *    QR- og miniappsider og overskrifter i teksten;
+ *  - `cardTitles`: titlene i kort med tittel og kort med tittel og bilde;
+ *  - `body`: brødtekst.
+ */
+export const THEME_FONT_ROLES = ['titles', 'cardTitles', 'body'] as const
+export type ThemeFontRole = (typeof THEME_FONT_ROLES)[number]
+
+/**
+ * Skriftene temaet lagrer: én felles familie (`base`) og eventuelt en egen
+ * familie per rolle. En rolle som mangler, følger `base` – også når `base`
+ * endres senere. Hver verdi er en CSS-fontstabel, slik dokumenter alltid har
+ * lagret skrifter, så gamle stabler og font-id-er (`findFontByStack`) virker
+ * uendret. Ingen skrift per slide.
+ */
+export interface ThemeFonts {
+  base: string
+  titles?: string
+  cardTitles?: string
+  body?: string
+}
+
+/** Standardtemaets skrifter: Quicksand overalt, unntatt brødteksten i Atkinson. */
+export function defaultThemeFonts(): ThemeFonts {
+  return { base: DEFAULT_HEADING_FONT, body: DEFAULT_BODY_FONT }
+}
+
+/** Skriften en rolle tegnes i: rollens egen, ellers den felles. */
+export function themeFont(theme: { fonts: ThemeFonts }, role: ThemeFontRole): string {
+  return theme.fonts[role] ?? theme.fonts.base
+}
+
+/** Skriften hver rolle tegnes i. */
+export function themeFontsByRole(theme: { fonts: ThemeFonts }): Record<ThemeFontRole, string> {
+  return { titles: themeFont(theme, 'titles'), cardTitles: themeFont(theme, 'cardTitles'), body: themeFont(theme, 'body') }
+}
+
+/** De ulike stablene temaet faktisk tegner i, i fast rekkefølge – det som må lastes. */
+export function themeFontStacks(theme: { fonts: ThemeFonts }): string[] {
+  return [...new Set(THEME_FONT_ROLES.map((role) => themeFont(theme, role)))]
+}
+
+function isFontStack(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+/** Hvorfor lagrede skrifter ikke er gyldige, eller `null`. */
+export function themeFontsRefusal(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return 'Skriftene må være et objekt med base og eventuelt titles, cardTitles og body.'
+  }
+  const record = value as Record<string, unknown>
+  if (!isFontStack(record.base)) return 'base må være en skrift.'
+  for (const key of Object.keys(record)) {
+    if (key === 'base') continue
+    if (!THEME_FONT_ROLES.includes(key as ThemeFontRole)) return `Ukjent skriftrolle «${key}».`
+    if (!isFontStack(record[key])) return `${key} må være en skrift; utelat den for å følge base.`
+  }
+  return null
+}
+
+/** Bare de kjente rollene, i fast rekkefølge. */
+export function pickThemeFonts(fonts: ThemeFonts): ThemeFonts {
+  const picked: ThemeFonts = { base: fonts.base }
+  for (const role of THEME_FONT_ROLES) {
+    if (fonts[role] !== undefined) picked[role] = fonts[role]
+  }
+  return picked
+}
+
+/**
+ * Lagrede skrifter, reparert. Et tema fra før rollene (v27 og eldre, med
+ * `headingFontFamily` og `bodyFontFamily`) gjøres om slik at alt tegnes som
+ * før: overskriftsskriften blir den felles, og brødteksten får sin egen når
+ * den var en annen. Manglende eller tomme verdier blir standardtemaets. Delt
+ * av migreringen, reparasjonen av lagrede dekk og lesingen av temamaler.
+ */
+export function themeFontsOrDefault(theme: Record<string, unknown>): ThemeFonts {
+  const stored = theme.fonts
+  if (typeof stored === 'object' && stored !== null && !Array.isArray(stored)) {
+    const record = stored as Record<string, unknown>
+    const fonts: ThemeFonts = { base: isFontStack(record.base) ? record.base.trim() : DEFAULT_HEADING_FONT }
+    for (const role of THEME_FONT_ROLES) {
+      if (isFontStack(record[role])) fonts[role] = (record[role] as string).trim()
+    }
+    return fonts
+  }
+  const heading = isFontStack(theme.headingFontFamily) ? theme.headingFontFamily.trim() : DEFAULT_HEADING_FONT
+  const body = isFontStack(theme.bodyFontFamily) ? theme.bodyFontFamily.trim() : DEFAULT_BODY_FONT
+  return body === heading ? { base: heading } : { base: heading, body }
+}
+
 export function findFontByStack(stack: string): CatalogueFont | undefined {
   return (
     FONT_OPTIONS.find((font) => font.stack === stack) ??
@@ -170,6 +269,20 @@ export function findFontByStack(stack: string): CatalogueFont | undefined {
 
 export function renderFontStack(stack: string): string {
   return findFontByStack(stack)?.stack ?? stack
+}
+
+/**
+ * Temaets skrifter med hver lagret stabel byttet til katalogens gjeldende
+ * (`renderFontStack`). Det samme objektet når ingenting endres.
+ */
+export function renderThemeFonts(fonts: ThemeFonts): ThemeFonts {
+  const rendered: ThemeFonts = { base: renderFontStack(fonts.base) }
+  for (const role of THEME_FONT_ROLES) {
+    const stack = fonts[role]
+    if (stack !== undefined) rendered[role] = renderFontStack(stack)
+  }
+  const same = rendered.base === fonts.base && THEME_FONT_ROLES.every((role) => rendered[role] === fonts[role])
+  return same ? fonts : rendered
 }
 
 export function advanceRatioFor(stack: string | undefined): number {

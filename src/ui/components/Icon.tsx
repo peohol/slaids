@@ -42,6 +42,7 @@ export type IconName =
   | 'subscript'
   | 'superscript'
   | 'link'
+  | 'unlink'
   | 'table'
   | 'reference'
   | 'ideas'
@@ -154,6 +155,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   subscript: <path d="M4 7l7 10M11 7l-7 10M14.5 15.3c0-1 .9-1.8 2-1.8s2 .7 2 1.6c0 .9-.9 1.5-2.1 2.6-.5.5-1 .9-1.4 1.3h3.5" />,
   superscript: <path d="M4 9l7 10M11 9l-7 10M14.5 6.3c0-1 .9-1.8 2-1.8s2 .7 2 1.6c0 .9-.9 1.5-2.1 2.6-.5.5-1 .9-1.4 1.3h3.5" />,
   link: <path d="M10 13a4 4 0 006 .5l2-2a4 4 0 10-6-6l-1 1M14 11a4 4 0 00-6-.5l-2 2a4 4 0 106 6l1-1" />,
+  unlink: <path d="M13.5 7.5L15 6a3.5 3.5 0 015 5l-1.5 1.5M10.5 16.5L9 18a3.5 3.5 0 01-5-5l1.5-1.5M8 3.5v2.5M3.5 8H6M16 20.5V18M20.5 16H18" />,
   table: <path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" />,
   reference: <path d="M6 4h9l4 4v12H6zM15 4v4h4M9 13h7M9 16h5" />,
   ideas: <path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z" />,

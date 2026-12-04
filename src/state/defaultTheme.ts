@@ -14,6 +14,7 @@
 
 import { defaultTheme } from '../domain/presentation'
 import { themeSchema } from '../domain/schema'
+import { themeInCurrentShape } from '../domain/migrations'
 import { themeWithoutLogo } from '../domain/logo'
 import type { PresentationTheme } from '../domain/types'
 import { readPref, writePref } from './prefs'
@@ -26,7 +27,7 @@ export function readDefaultTheme(): PresentationTheme {
   // Lagt over dagens standardverdier, så et tema lagret før en innstilling
   // fantes, beholder fonter og skalaer og får den nye innstillingens standard.
   const parsed = themeSchema.safeParse(
-    typeof stored === 'object' ? { ...defaultTheme(), ...stored } : stored,
+    typeof stored === 'object' ? { ...defaultTheme(), ...themeInCurrentShape(stored as Record<string, unknown>) } : stored,
   )
   return parsed.success ? themeWithoutLogo(parsed.data) : defaultTheme()
 }
