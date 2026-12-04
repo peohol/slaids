@@ -249,6 +249,23 @@ test.describe('temaflaten på telefon', () => {
     await expect(page.getByTestId('theme-example')).toBeVisible()
     await closeTheme(page)
     await expect(themeWorkspace(page)).toBeVisible()
+
+    // Én stor flate om gangen, men fanerekken blir stående: et panel folder
+    // temaflaten sammen, og en temafane lukker panelet.
+    await openTheme(page)
+    await page.getByTestId('compact-tab-slides').click()
+    await expect(page.getByTestId('compact-panel')).toBeVisible()
+    await expect(themeWorkspace(page)).toHaveAttribute('data-collapsed', '')
+    await expect(page.getByTestId('theme-tab-button-colors')).toBeVisible()
+    await showThemeTab(page, 'colors')
+    await expect(page.getByTestId('compact-panel')).toHaveCount(0)
     expect(watcher.errors).toEqual([])
+  })
+
+  test('et eksisterende dekk åpner med fanerekken synlig, også med tekstpanelet oppe', async ({ page }) => {
+    await newDeck(page, 'Åpnes igjen')
+    await page.reload()
+    await expect(themeWorkspace(page)).toHaveAttribute('data-collapsed', '')
+    await expect(page.getByTestId('theme-tab-button-templates')).toBeInViewport()
   })
 })
