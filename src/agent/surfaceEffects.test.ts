@@ -66,9 +66,9 @@ describe('kortenes effekter gjennom agentverktøyene', () => {
     await ok(context, 'set_zone_card', {
       ...deck,
       kind: 'titled-card',
-      surfaceEffects: { card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 0 } },
+      surfaceEffects: { card: { opacity: 0.4, blur: 8 }, cardTitle: { opacity: 0 } },
     })
-    expect(await zoneEffects(context, deck)).toEqual({ card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 0 } })
+    expect(await zoneEffects(context, deck)).toEqual({ card: { opacity: 0.4, blur: 8 }, cardTitle: { opacity: 0 } })
 
     // Utelatt beholdes, null arver.
     await ok(context, 'set_zone_card', { ...deck, kind: 'titled-card', surfaceEffects: { card: { blur: null } } })
@@ -88,7 +88,7 @@ describe('kortenes effekter gjennom agentverktøyene', () => {
       ...deck,
       kind: 'titled-card',
       title: [{ text: 'Tittel' }],
-      surfaceEffects: { card: { opacity: 0.5 }, cardTitle: { blur: 6 } },
+      surfaceEffects: { card: { opacity: 0.5 }, cardTitle: { blur: 4 } },
     })
     await ok(context, 'set_zone_card', { ...deck, kind: 'untitled-card' })
     expect(await zoneEffects(context, deck)).toEqual({ card: { opacity: 0.5 } })
@@ -181,7 +181,7 @@ describe('kortenes effekter gjennom agentverktøyene', () => {
     // Heldekkende: kortet leses mot sin egen farge.
     expect(await surfaces('validate_slide')).not.toContain('translucentCard')
 
-    await ok(context, 'set_zone_card', { ...deck, kind: 'untitled-card', surfaceEffects: { card: { opacity: 0.05 } } })
+    await ok(context, 'set_zone_card', { ...deck, kind: 'untitled-card', surfaceEffects: { card: { opacity: 0.1 } } })
     for (const name of ['validate_slide', 'validate_presentation'] as const) {
       expect(await surfaces(name)).toContain('translucentCard')
     }
