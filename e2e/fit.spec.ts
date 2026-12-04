@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import {
+  openTheme,
   addContentToZone,
   createPresentation,
   enterZoneMode,
@@ -12,7 +13,6 @@ import {
   watchForErrors,
   worstOverflow,
   zoneRects,
-  chooseFromToolbarMenu,
   chooseKindInInspector,
 } from './helpers'
 
@@ -75,7 +75,7 @@ test.describe('content fit', () => {
 
     // Monospace is wider than the default proportional font in every font
     // configuration, so this is the same text in a font it no longer fits.
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'fonts')
     await page.getByTestId('theme-body-font').selectOption({ label: 'Consolas' })
 
     await expect.poll(() => renderedBodyFont(page)).toContain('Consolas')
@@ -95,7 +95,7 @@ test.describe('content fit', () => {
     await page.keyboard.insertText('Kort tekst.')
     await page.waitForTimeout(200)
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'fonts')
     await page.getByTestId('theme-body-font').selectOption({ label: 'Consolas' })
     await expect
       .poll(() => renderedBodyFont(page))

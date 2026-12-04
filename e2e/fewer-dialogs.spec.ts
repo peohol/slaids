@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures'
 import {
+  expectCurrentPage,
   addContentToZone,
   backToLibrary,
   chooseFromToolbarMenu,
@@ -28,7 +29,7 @@ test('færre popuper for angrebare handlinger, med bekreftelse for permanent sle
   await createPresentation(page, 'Færre popuper')
   await page.getByTestId('add-slide').click()
   await expect(page.getByTestId('new-slide-modal')).toBeHidden()
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 3 av 3')
+  await expectCurrentPage(page, 'Slide 3 av 3')
   await expect(stage(page).getByTestId('slide-title')).toBeVisible()
 
   const [root] = await zoneRects(page)

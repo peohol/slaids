@@ -12,7 +12,18 @@
 import { devices } from '@playwright/test'
 import { expect, test, type Locator, type Page } from './fixtures'
 import { decodePng } from '../src/render/png'
-import { backToLibrary, caretInto, chooseFromToolbarMenu, createPresentation, stage, waitForSaved, watchForErrors } from './helpers'
+import {
+  backToLibrary,
+  caretInto,
+  closeTheme,
+  createPresentation,
+  openTheme,
+  showThemeTab,
+  stage,
+  themeWorkspace,
+  waitForSaved,
+  watchForErrors,
+} from './helpers'
 import { openPanel } from './compactHelpers'
 import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 
@@ -51,16 +62,11 @@ async function pressAndMove(page: Page, slider: Locator, from: number, to: numbe
   await page.mouse.move(at(to), y, { steps: 6 })
 }
 
-async function openTheme(page: Page): Promise<Locator> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  const modal = page.getByTestId('theme-modal')
-  await expect(modal.getByTestId('theme-card-effects')).toBeVisible()
-  return modal
-}
-
-async function closeTheme(page: Page): Promise<void> {
-  await page.getByTestId('theme-modal').getByRole('button', { name: 'Ferdig' }).click()
-  await expect(page.getByTestId('theme-modal')).toBeHidden()
+/** Temaflatens effektfane, med bakgrunnseffektene. */
+async function openEffects(page: Page): Promise<Locator> {
+  const tab = await openTheme(page, 'effects')
+  await expect(tab.getByTestId('theme-card-effects')).toBeVisible()
+  return tab
 }
 
 test.describe('kortenes gjennomsiktighet i editoren', () => {
@@ -69,7 +75,7 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await deckWithCard(page)
     await expectOpacity(card(page), 1)
 
-    const modal = await openTheme(page)
+    const modal = await openEffects(page)
     const slider = modal.getByTestId('theme-card-effect-opacity-slider')
     const number = modal.getByTestId('theme-card-effect-opacity-number')
     await expect(slider).toHaveValue('100')
@@ -140,7 +146,7 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await expectOpacity(card(page), 0.39)
 
     // Temaet endrer ikke et kort med eget valg.
-    const modal = await openTheme(page)
+    const modal = await openEffects(page)
     await modal.getByTestId('theme-card-effect-opacity-number').fill('70')
     await modal.getByTestId('theme-card-effect-opacity-number').press('Enter')
     await closeTheme(page)
@@ -169,13 +175,15 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
     await page.getByTestId('new-presentation').click()
     await page.getByTestId('presentation-title-input').fill('Gjennomsiktig PDF')
     await page.getByTestId('create-presentation').click()
-    const modal = page.getByTestId('theme-modal')
+    const modal = themeWorkspace(page)
     // En bakgrunn med variasjon, så både dekkevnen og uskarpheten har noe å vise.
+    await showThemeTab(page, 'colors')
     await page.getByTestId('theme-front-background').click()
     const picker = page.locator('.popover').getByTestId('fill-picker')
     await picker.getByTestId('fill-mode-gradient').click()
     await picker.locator('[data-gradient-id="builtin:mesh-aurora"]').click()
     await page.keyboard.press('Escape')
+    await showThemeTab(page, 'effects')
     for (const [property, value] of [['opacity', '30'], ['blur', '12'], ['brightness', '60']]) {
       await modal.getByTestId(`theme-card-effect-${property}-number`).fill(value)
       await modal.getByTestId(`theme-card-effect-${property}-number`).press('Enter')

@@ -9,8 +9,9 @@ import { PALETTE } from '../src/domain/color'
 import { FONT_OPTIONS } from '../src/domain/fonts'
 import { FONT_SCALE_PRESETS } from '../src/domain/metrics'
 import {
+  showThemeTab,
+  openTheme,
   addPage,
-  chooseFromToolbarMenu,
   createFromLibrary,
   watchForErrors,
 } from './helpers'
@@ -85,7 +86,7 @@ test.describe('temaeditoren', () => {
     await page.getByTestId('presentation-title-input').fill('Temaprøve')
     await page.getByTestId('create-presentation').click()
 
-    const modal = page.getByTestId('theme-modal')
+    const modal = page.getByTestId('theme-workspace')
     await expect(modal).toBeVisible()
     const preview = modal.getByTestId('theme-preview')
     await expect(preview).toBeVisible()
@@ -119,7 +120,7 @@ test.describe('temaeditoren', () => {
     expect(await preview.evaluate((node) => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true)
 
     // Lukking beholder dekket.
-    await page.keyboard.press('Escape')
+    await modal.getByTestId('theme-done').click()
     await expect(modal).toHaveCount(0)
     await expect(page.getByTestId('presentation-title')).toHaveText('Temaprøve')
     expect(guard.errors).toEqual([])
@@ -128,8 +129,8 @@ test.describe('temaeditoren', () => {
   test('forhåndsvisningen følger temaet, og menyen åpner den samme editoren', async ({ page }) => {
     await page.goto('/')
     await createFromLibrary(page, 'Følger temaet')
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    const modal = page.getByTestId('theme-modal')
+    await openTheme(page, 'fonts')
+    const modal = page.getByTestId('theme-workspace')
     await expect(modal.getByTestId('theme-preview')).toBeVisible()
     const preview = modal.getByTestId('theme-preview').locator('.slide')
 
@@ -141,8 +142,10 @@ test.describe('temaeditoren', () => {
 
     const card = preview.locator('.zone-content--card:not(.zone-content--titled)')
     await expect.poll(() => card.evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe('none')
+    await showThemeTab(page, 'effects')
     await modal.getByTestId('theme-shadows').click()
     await expect.poll(() => card.evaluate((node) => getComputedStyle(node).boxShadow)).toBe('none')
+    await showThemeTab(page, 'fonts')
 
     const before = await preview.locator('.zone-content--titled h1').boundingBox()
     await modal.getByTestId(`theme-font-scale-${FONT_SCALE_PRESETS.at(-1)!.value}`).click()
@@ -167,7 +170,7 @@ test.describe('temaeditoren', () => {
     await inspectorPalettes.nth(1).locator(`[data-color="${later}"]`).click()
     await expect.poll(() => backgroundOf(thumbPage(page, 2))).toBe(rgb(later))
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'colors')
     await pickThemeColor(page, 'theme-front-background', background)
     await pickThemeColor(page, 'theme-front-accent', accent)
     const preview = page.getByTestId('theme-preview').locator('.slide')

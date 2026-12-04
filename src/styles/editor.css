@@ -4070,6 +4070,18 @@
   display: none;
 }
 
+.theme-tabs[data-more-end] {
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+}
+
+.theme-tabs[data-more-start] {
+  mask-image: linear-gradient(to left, black calc(100% - 28px), transparent);
+}
+
+.theme-tabs[data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+}
+
 .theme-tabs__tab {
   display: inline-flex;
   align-items: center;

@@ -13,9 +13,9 @@ import { createPresentation as createDeck, defaultTheme } from '../src/domain/pr
 import { titleDoc } from '../src/domain/richdoc'
 import type { Presentation, TextAlign } from '../src/domain/types'
 import {
+  openTheme,
   G,
   caretInto,
-  chooseFromToolbarMenu,
   createPresentation,
   stage,
   watchForErrors,
@@ -77,8 +77,8 @@ async function titleParts(page: Page): Promise<TitleParts> {
 }
 
 async function choosePill(page: Page): Promise<void> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  const modal = page.getByTestId('theme-modal')
+  await openTheme(page, 'layout')
+  const modal = page.getByTestId('theme-workspace')
   await expect(modal).toBeVisible()
   const plain = modal.getByRole('radio', { name: 'Slidetittel som ren tekst' })
   const pill = modal.getByRole('radio', { name: 'Slidetittel i en tittelpille' })
@@ -204,7 +204,7 @@ test.describe('slidetitler i pilleformat', () => {
     await expect(title).not.toHaveClass(/slide-title--pill/)
     expect(await title.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
 
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'layout')
     await expect(page.getByRole('radio', { name: 'Slidetittel som ren tekst' })).toBeChecked()
     expect(guard.errors).toEqual([])
   })

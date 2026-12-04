@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page } from './fixtures'
 import {
+  showThemeTab,
+  themeWorkspace,
+  openTheme,
   addContentToZone,
   addPage,
   caretInto,
-  chooseFromToolbarMenu,
   chooseKindInInspector,
   createFromLibrary,
   stage,
@@ -29,7 +31,8 @@ async function newDeck(page: Page): Promise<void> {
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Gradienter')
   await page.getByTestId('create-presentation').click()
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+  await expect(themeWorkspace(page)).toBeVisible()
+  await showThemeTab(page, 'colors')
 }
 
 async function setField(page: Page, testId: string, value: string): Promise<void> {
@@ -357,7 +360,7 @@ test.describe('gradienteditoren', () => {
 
     // Biblioteket er lagret: det er der etter en omlasting.
     await page.reload()
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'colors')
     await page.getByTestId('theme-front-background').click()
     await picker.getByTestId('fill-mode-gradient').click()
     await expect(own).toHaveAttribute('aria-label', 'Dyphav')
@@ -957,7 +960,7 @@ test.describe('gradienter der fargene velges', () => {
     await dialog.getByTestId('gradient-dialog-done').click()
 
     // Temaeditoren: forsidens pille, i filmstripen – scenen viser inndelingen.
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'colors')
     await page.getByTestId('theme-front-accent').click()
     const themePicker = page.locator('.popover').getByTestId('fill-picker')
     await themePicker.getByTestId('fill-mode-gradient').click()

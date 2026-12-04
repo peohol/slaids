@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from './fixtures'
 import { decodePng } from '../src/render/png'
-import { backToLibrary, choosePresentationAction, stage, toast, waitForSaved } from './helpers'
+import { showThemeTab, themeWorkspace, backToLibrary, choosePresentationAction, stage, toast, waitForSaved } from './helpers'
 import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 
 /**
@@ -20,7 +20,8 @@ async function newDeck(page: Page, path: string): Promise<void> {
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Mesh')
   await page.getByTestId('create-presentation').click()
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+  await expect(themeWorkspace(page)).toBeVisible()
+  await showThemeTab(page, 'colors')
 }
 
 const backgroundImage = (target: Locator) => target.evaluate((node) => getComputedStyle(node).backgroundImage)

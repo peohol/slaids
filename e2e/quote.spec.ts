@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from './fixtures'
 import {
+  openTheme,
   addContentToZone,
-  chooseFromToolbarMenu,
   createPresentation,
   stage,
   watchForErrors,
@@ -93,10 +93,10 @@ test.describe('sitat', () => {
     const largest = FONT_SCALE_PRESETS[FONT_SCALE_PRESETS.length - 1].value
     for (const scale of [1, largest]) {
       if (scale !== 1) {
-        await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+        await openTheme(page, 'fonts')
         await page.getByTestId(`theme-font-scale-${scale}`).click()
         await page.getByTestId('theme-done').click()
-        await expect(page.getByTestId('theme-modal')).toHaveCount(0)
+        await expect(page.getByTestId('theme-workspace')).toHaveCount(0)
       }
       const layout = await quoteLayout(field)
       const slideScale = await stage(page).evaluate((slide) => slide.getBoundingClientRect().width / 1600)

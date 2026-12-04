@@ -11,6 +11,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import {
+  expectCurrentPage,
   addPage,
   createPresentation,
   enterZoneMode,
@@ -77,7 +78,7 @@ test.describe('video i editoren', () => {
     await dialog.getByTestId('video-submit').click()
     await expect(dialog).toBeHidden()
 
-    await expect(page.getByTestId('statusbar')).toContainText('Video 3 av 3')
+    await expectCurrentPage(page, 'Video 3 av 3')
     await expect(stage(page).getByTestId('video-placeholder')).toContainText('Demo')
     await expect(stage(page).getByTestId('video-placeholder')).toContainText('1:30–slutt')
     await expect(stage(page).locator('iframe')).toHaveCount(0)
@@ -93,7 +94,7 @@ test.describe('video i editoren', () => {
     // Én endring: angre tar hele videosliden bort.
     await waitForSaved(page)
     await page.keyboard.press('Control+z')
-    await expect(page.getByTestId('statusbar')).toContainText('av 2')
+    await expectCurrentPage(page, 'av 2')
 
     noYouTubeContact(traffic)
     expect(guard.errors).toEqual([])

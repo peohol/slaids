@@ -4,6 +4,7 @@ import { computeMainRect, splitRect } from '../src/domain/geometry'
 import { geometryForTheme } from '../src/domain/metrics'
 import { defaultTheme } from '../src/domain/presentation'
 import {
+  openTheme,
   G,
   SLIDE_WIDTH,
   chooseFromToolbarMenu,
@@ -301,9 +302,9 @@ test.describe('split preview', () => {
     // scratch deck in the default theme, so that — not this deck's air — is
     // what its preview and its commit must agree on.
     await createPresentation(page, 'Mal i annen luft')
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+    await openTheme(page, 'layout')
     await page.getByTestId('theme-spacing-2.4').click()
-    await page.getByTestId('theme-modal').getByRole('button', { name: 'Ferdig' }).click()
+    await page.getByTestId('theme-done').click()
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'y')
 
