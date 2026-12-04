@@ -78,13 +78,13 @@ function activationFor(event: Event): PointerActivationConstraint | undefined {
  * that was pressed. Anything that asks for nothing keeps the constraint the
  * sensor was configured with.
  *
- * And a drag only keeps the click that ends it. dnd-kit stops every click for
- * a moment after a drag – the browser sends one where the pointer was let go –
- * but it lifts that guard on a timer, and a timer waits behind the work the
- * drop itself causes. A click the person has already begun on something else
- * in the meantime is not the drag's, and was being thrown away: the first
- * press on a menu right after a drag did nothing. So the guard is also lifted
- * as soon as a new press or key starts, which the drag's own click never has.
+ * Et dra stopper bare klikket det selv ender med. dnd-kit stopper alle klikk
+ * en liten stund etter et dra – nettleseren sender ett der pekeren ble sluppet
+ * – men løfter vakten på en tidtaker, og tidtakeren venter bak arbeidet
+ * slippet setter i gang. Et klikk personen allerede har begynt på et annet
+ * sted, er ikke dragets, og ble kastet: det første trykket på en meny rett
+ * etter et dra gjorde ingenting. Derfor løftes vakten også så snart et nytt
+ * trykk eller tastetrykk starter, noe dragets eget klikk aldri har.
  */
 export class SurfacePointerSensor extends PointerSensor {
   constructor(props: PointerSensorProps) {
@@ -104,15 +104,15 @@ export class SurfacePointerSensor extends PointerSensor {
   }
 }
 
-/** What a new interaction starts with, before its click. */
+/** Det en ny handling begynner med, før klikket sitt. */
 const NEW_INPUT = ['pointerdown', 'keydown'] as const
 
 /**
- * Lift the sensor's click guard at the start of the next interaction.
+ * Løft sensorens klikkvakt når neste handling begynner.
  *
- * The guard is dnd-kit's own listener set, which it does not expose; if a
- * later version moves it, this does nothing and the guard ends on its timer as
- * before.
+ * Vakten er dnd-kits egne lyttere, som biblioteket ikke gjør tilgjengelige.
+ * Flytter en senere versjon dem, gjør dette ingenting, og vakten slutter på
+ * tidtakeren som før.
  */
 function releaseClickGuardOnNextInput(sensor: PointerSensor): void {
   const guard = (sensor as unknown as { documentListeners?: { removeAll?: unknown } }).documentListeners
