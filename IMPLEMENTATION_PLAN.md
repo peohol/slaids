@@ -1134,6 +1134,8 @@ brutte tilstanden `depositIsOpen` finnes for å nekte — nådd ved å trykke Ct
 
 ## 8\. Tittelsone
 
+> Ny kantforankret pille og logorad er vedtatt i § 15.6 E; dagens pille og énlinjeinvariant er utgangspunktet.
+
 Den opprinnelige visjonen beskrev tittelen som innholdsdrevet i høyde. Dette skaper ustabil geometri og bør unngås.
 
 Tittelsone skal derfor være deterministisk:
@@ -1340,6 +1342,8 @@ er hvor fargen kan endres fra.
 ---
 
 ## 8.6\. Fremdriftsindikator
+
+> § 15.6 F erstatter obligatorisk indikator og tidligere telleregler. Nedenfor beskrives dagens løsning frem til implementering.
 
 Hver side unntatt forsiden har en fremdriftsindikator, og den er **obligatorisk**.
 Forsiden er dekkets første slide, så «unntatt forsiden» er «unntatt den første
@@ -2464,6 +2468,8 @@ slik at to naboskygger møtes i gapet i stedet for å nå hverandres kort.
 
 ### 13.3 Titled card
 
+> Utvidede globale skyggestillinger: se § 15.6 C.
+
 Kort med:
 
 - headerområde;
@@ -3472,6 +3478,8 @@ står fast. Sperren gjør at ingen etappe viser noe uferdig i produksjon.
 
 ## 14.3\. Gjennomsiktige kort og bakgrunnsuskarphet
 
+> Nye valgintervaller, fellesjustering og migrering: se § 15.6 D.
+
 Planlagt etter at mesh-gradientene (§ 14.2) er ferdigstilt og slått på.
 Hensikten er å la slaidens bakgrunn, særlig en animert mesh-gradient,
 skinne gjennom kortene. Dette er egenskaper ved en synlig flate, ikke en
@@ -3680,6 +3688,8 @@ ferdigkriterium.
 
 ## 14.4\. Bakgrunnslysstyrke
 
+> Nye redigeringstrinn og koblingsmodell: se § 15.6 D. Multiplikativ rendring er uendret.
+
 Status 3.12.2026: bygget sammen med tekst med kontur (§ 14), skjemaversjon 26.
 
 Bakgrunnseffektene i § 14.3 har en tredje egenskap: **bakgrunnslysstyrke**
@@ -3798,6 +3808,8 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
 
 ## 15\. Presentasjonstema
 
+> Ny arbeidsflate og utvidelse av temafeltene er vedtatt i § 15.6.
+
 Når en ny presentasjon opprettes, spørres det bare om **tittelen**. Dekket
 lages med gjeldende standardtema, og temaeditoren åpnes straks over det – se
 § 15.1. Fonter, luft, skriftstørrelse, kortutseende og forsidens to farger
@@ -3897,6 +3909,8 @@ allerede er lagret lokalt, gjelder til brukeren velger en mal som standard.
 
 ## 15.1\. Opprettelse og temaeditoren
 
+> § 15.6 A erstatter ThemeModal med en ikke-modal arbeidsflate; felles opprettelsesflyt og ekte renderer består.
+
 **Én editor.** Temaeditoren (`ThemeModal`) er den samme komponenten uansett hvor
 den åpnes fra: rett etter at et dekk er opprettet, og fra **Presentasjon → Tema**.
 Det finnes ingen egen «ny presentasjon»-variant av den.
@@ -3954,6 +3968,8 @@ Komposisjonen lagres aldri og er ikke en del av dokumentet.
 ---
 
 ## 15.2\. Logo
+
+> Samme-linje-plassering i øvre hjørner: se § 15.6 E.
 
 En presentasjon kan ha **én logo**, og den er en del av temaet:
 
@@ -4256,6 +4272,247 @@ ikke med i filen: ellers ville hver import lage en ny kopi av hver mal.
   rett etterpå, slik editoren gjør med nye presentasjoner.
 - Nye feilkoder: `THEME_TEMPLATE_NOT_FOUND` (404) og
   `THEME_TEMPLATES_UNAVAILABLE` (501).
+
+---
+
+## 15.6\. Ny temaarbeidsflate og utvidede temavalg (4.12.2026)
+
+**Status: vedtatt produktplan, ikke implementert.** Formulert av ChatGPT
+på grunnlag av eierens bestilling og godkjente designforslag. Denne
+paragrafen erstatter motstridende eldre krav i §§ 8, 8.6, 13.3,
+14.3–14.4, 15–15.5, 22, 44 og 44.6. Eksisterende arkitektur og øvrige
+invariants består. Oppdater berørte paragrafer og README til faktisk
+løsning under implementeringen, slik at spesifikasjonen igjen er entydig.
+
+### A. Temaarbeidsflaten
+
+- Erstatt temamodalen med en ikke-modal, høydejusterbar arbeidsflate
+  nederst under gjeldende slide. Behold Presentasjon → Tema. Fjern
+  hele den eksisterende statuslinjen permanent (Slide x av y,
+  Ctrl + E for soneredigering og Hurtigtaster). Hurtigtaster finnes
+  i Verktøy. Behold nødvendige funksjoner som ikke tilhører denne
+  linjen, herunder autosave og tydelig redigeringsmodus.
+- Gjeldende slide skaleres proporsjonalt til gjenværende plass, aldri
+  beskjæres. Navigasjon mellom slides fungerer med åpent tema.
+  Endringer vises direkte i gjeldende slide, med eksisterende
+  kommandoer, fit, fontinnlasting og undo/redo. En avsluttet
+  sliderbevegelse er ett angresteg, avbrutt drag avbryter utkastet.
+  Lukking beholder endringene; angre virker også etter lukking.
+  En knapp viser midlertidig temaet fra åpningstidspunktet uten å
+  endre dokumentet eller historikken.
+- Behold en standardisert, ikke-lagret eksempelslide med ekte renderer
+  (§ 15.1), nå som en liten skjerm som stikker opp til venstre over
+  temaflaten. Tilpass filmstripe og Ny slide-knappen ved behov.
+  Eksempelet skal ikke dekke vesentlig del av gjeldende slide, kan
+  skjules/vises uavhengig, og skalerer i lave vinduer. Vis slidetittel,
+  begge korttyper, aksent, brødtekst og egnet eksempel på
+  seksjonspiller og logo. Ingen separat etterligning av renderer.
+- Seks faner: **Maler** (velg, lagre, administrer, standard);
+  **Logo** (fil, størrelse, plassering, forhold til tittel);
+  **Utforming** (slidetittel, kort med tittel, luft, eksisterende
+  layout-/radieinnstillinger, fremdrift); **Skrift** (familier,
+  størrelser/skala, relevante skriftegenskaper, eksempler);
+  **Farger** (forsidens bakgrunn, aksent, alle eksisterende fyll-
+  og gradienttyper, relevante fargevalg); **Effekter** (skygger og
+  bakgrunnseffekter). Bevar alle eksisterende temainnstillinger.
+  Farger er fortsatt seksjonsvise (§ 8.5): fargefanen endrer
+  forsidens farger, ikke øvrige seksjoners eksplisitte farger;
+  gjeldende slide viser faktisk arvet/overstyrt farge. Angi tydelig
+  hvilken seksjon fargekontrollene gjelder.
+- Kompakte, visuelt avgrensede grupper side om side på desktop,
+  primært horisontal overflow i fanen, ikke hele appen. Faner og
+  lukking alltid tilgjengelige. Tilbakestilling per egnet gruppe
+  med undo. Gjenbruk eksisterende kontrastberegning for diskret
+  lesbarhetsadvarsel, også ved gradienter og transparens.
+- Compact: høydejusterbar og sammenfoldbar bunnmeny, eksempel skjult
+  som utgangspunkt men tilgjengelig; vertikal rulling i valgt
+  fane, horisontal fanerekke ved behov, sammenleggbare grupper,
+  berørings-/tastaturvennlige kontroller og tallfelt. Ingen viktig
+  funksjon krever dragging eller hover. Bruk eksisterende compact/
+  coarse-avgjørelse og viewport (§ 44.5). Bevar åpen fane og panel
+  ved navigasjon, rotasjon, skjermtastatur og skjellbytte. Husk
+  sist valgte fane og eksempelvisning som UI-preferanser, ikke
+  dekkdata. Sammenfolding er ikke lukking.
+- Samme arbeidsflate ved opprettelse: dagens titteldialog lager
+  dekket og åpner temaet direkte i editoren. Ingen egen variant.
+  Andre dialoger som gradienteditoren kan fortsatt være modale.
+
+### B. Skriftvelger og Google Fonts
+
+- Tilby hele tilgjengelige Google Fonts-katalogen, ikke bare dagens
+  kuraterte utvalg. Bevar lokale skrifter og gamle font-id-er.
+  Hent metadata fra Google Fonts Developer API eller en oppdatert
+  felles katalog bygget fra denne. Cache, oppdater, håndter feil
+  og behold kjent utvalg ved katalogfeil. Ingen hemmelig nøkkel i
+  klienten; ikke hent alle fontfiler.
+- Egen søkbar velger med sans-serif, serif, display, monospace,
+  håndskrift og øvrige faktiske katalogkategorier; filter for
+  skriftsystem/tegnstøtte (latin som praktisk utgangspunkt,
+  andre skriftsystemer fortsatt tilgjengelige), alfabetisk/
+  popularitetssortering, favoritter og nylig brukte. Vis navn
+  og representativ tekst i hver skrift, også norske bokstaver.
+  Last kun synlige/valgte skrifter, med begrenset samtidighet,
+  caching og forståelig lastestatus/feil. Ikke presenter en
+  reservefont som om den var den valgte.
+- Én felles familie kan styre all typografi, med individuelle
+  overstyringer for titler, korttitler og brødtekst. Bevar tidligere
+  heading/body-semantikk og hierarki ved migrering. Ingen fontvalg
+  per slide; gjenbruk fontScale og eksisterende typografiske
+  tokens. Vis representativ tittel og brødtekst i skriftfanen.
+  Reelt tilgjengelige vekter der det er relevant; frie variable
+  fontakser er ikke nødvendig i denne etappen.
+- Last nødvendige fontfiler før commit/fit og PDF-eksport; vis
+  faktiske feil. Felles validerbare font-id-er og innlasting for
+  editor, deling, headless rendering, PDF og agent. Behold
+  garanterte agentfontvalg (§ 44) og ikke påstå at nye familier
+  er garanterte uten pålitelig estimat og headless innlasting.
+  Avklar skalerbar oppdagelses-/valideringskontrakt for nye
+  agentvalg fremfor tusenvis av enumverdier per kall. Ingen
+  vilkårlige font-URL-er eller stille fallback i agentpreview.
+  Dokumenter begrensninger eksplisitt.
+
+### C. Skygger
+
+Behold global av/på og eksisterende omfang (kort, bilder, piller,
+miniapp-rammer og øvrige boksskygger); utvid med uskarphetsradius,
+spredning, vannrett og loddrett forskyvning (begge fortegn), farge
+og opasitet. Tekstskygger for lesbarhet er uendret. Kompakte
+kontroller, tallfelt, fargevelger og synlig eksempel. Fastsett
+hensiktsmessige felles intervaller i logiske slideenheter, så
+utseendet skaleres med sliden. Av beholder verdiene. Migrer gamle
+dekk og maler til eksakt dagens aktive skygge eller ingen skygge.
+Én avledning i metrics/rendering; ingen påvirkning på geometri/fit.
+
+### D. Bakgrunnseffekter og fellesjustering
+
+- Fire eksisterende grupper (§ 14.4): Kortbakgrunn,
+  Korttittelbakgrunn, Tittelpiller, Aksentformatering. Tre
+  uavhengige felleskontroller: opasitet 0–100 % i trinn på
+  10 prosentpoeng; bakgrunnsuskarphet 0, 1, 2, 4, 8, 16, 32
+  logiske px; bakgrunnslysstyrke 100–200 % i trinn på
+  10 prosentpoeng. Lysstyrke forblir multiplikativ, ikke blanding
+  med hvitt. Nøytrale verdier 100 %, 0 px, 100 %. Bruk samme
+  trinn i slidere/tallfelt og relevante per-elementredigerere.
+- Én fellesverdi per egenskap, selvstendig kobling per gruppe
+  **og** egenskap. Koblede kontroller er deaktivert og viser
+  effektiv fellesverdi, med aktiv lenke-/brutt-lenke-knapp
+  og tilgjengelig tekstetikett. Frikobling starter på gjeldende
+  verdi, gjenkobling overtar fellesverdien. Fellesjustering
+  endrer kun koblede verdier, ikke frikoblede eller eksplisitte
+  enkeltkortoverstyringer. Nye temaer er nøytrale og koblet.
+- Én kanonisk modell for fellesverdi og arv/overstyring, ikke
+  kopier fellesverdiene inn i tolv felter. Avklar tidligere
+  aksentarv fra tittelpillene og per-kort-arv. Migrer eksisterende
+  effektive verdier tapsfritt med deterministisk fellesverdi,
+  koble passende verdier og behold avvik frikoblet; respekter
+  tidligere eksplisitte overstyringer. Bevar alle lovlige gamle
+  verdier utenfor nye intervaller/trinn (inkludert lysstyrke
+  under 100 %/over 200 % og blur over 32 px) til aktiv justering,
+  også ved lagring, angre og import. Vis slike verdier tydelig.
+  Skille validering av eldre dokumentdata fra nye aktive valg.
+  UI og REST/MCP skal ha konsistent semantikk for endring og arv.
+- Tydelige fieldsets, kompakte kontroller og synlig koblingsstatus.
+  Bevar eksisterende lagrekkefølge, kontrast, per-kort-arv,
+  mesh-animasjonsfase, reduced motion og eksportbegrensninger.
+  Samme innstillinger betyr ikke nødvendigvis samme visuelle
+  effekt i nestede flater.
+
+### E. Kantforankrede tittelpiller og logo
+
+- Slidetittel får tre varianter: ren tekst, frittstående pille
+  (dagens), kantforankret pille. Ved venstre-/høyrejustering
+  går kantforankret fyll til slidens ytterkant; bare den
+  innvendige enden er avrundet. Teksten beholder innrykk som
+  tilsvarende ren tekst, med innvendig pillepolstring. Fyllet
+  kan strekke seg utenfor tittelsonen og klippes ved slidegrensen,
+  uten å endre øvrige soners bredde. Samme renderer, gradient/
+  kontrast/effekter og fit. Dagens énlinjeinvariant består.
+  Ved midtstilt tittel tegnes frittstående pille og UI forklarer
+  dette; stil er global, justering lokal.
+- Øvre venstre/høyre logo kan velges på samme linje som
+  slidetittelen eller i dagens egen stripe; behold øvrige
+  posisjoner og inndelingslogoens regler. Eksisterende dekk
+  beholder egen stripe. Tittelrommet innskrenkes på logosiden
+  med ett gap mellom dem. Midtstilt tittel sentreres i resterende
+  rom, ikke hele sliden. Felles rad kan bli høyere hvis logoen
+  krever det, men reserver bare nødvendig høyde.
+- Kantforankret tittel og logo på samme side kan aldri dele rad.
+  Globalt temavalg, lokal titteljustering: behold preferansen
+  om samme rad, bruk egen stripe på inkompatible slides og
+  forklar avviket i UI. På kompatible slides gjelder valget
+  fortsatt. Midtstilt eller motsatt justering kan dele rad.
+  Slide uten tittel beholder eksisterende øvre logoreservasjon.
+- Logo, tittelrom, fit, hovedsone og største lovlige størrelse
+  beregnes felles i logo.ts/geometry.ts. Kontroller alle berørte
+  slides; ett-gap-regel, brede/smale logoer, tomme/lange titler,
+  direkte manipulering, hard minimumsgeometri og gjeldende
+  HUMAN_EDIT-/agentregler. Ingen overlapp eller tap av synlig
+  innhold. Ingen parallell geometrimotor.
+
+### F. Valgfri fremdriftsindikator
+
+- Temavalg i Utforming, på som standard for nye og gamle dekk.
+  Fjern tidligere brukerpreferanse om å telle referanseslides
+  og dens virkning i rendering. Avledede slides, blant annet
+  automatisk genererte referanser og QR-kode, inngår aldri i
+  teller eller nevner og viser aldri indikatoren.
+- Beregn sentralt fra ordinære slides i dokumentets siderekke,
+  inkludert forside og ordinære seksjoner: første 1/N, siste
+  N/N = 100 %. Bruk typet sidemodell, ikke tittel eller posisjon
+  for å avgjøre avledet. Ordinære spesialsider med eksplisitt
+  fullskjermsinvariant (f.eks. kjørende miniapp/video) teller
+  fortsatt, uten å legge indikator over interaktivt innhold.
+- Ingen reservasjon når indikatoren er av eller siden avledet.
+  Ellers behold § 8.6s utforming, gap, tykkelse og animasjon
+  og samordne geometri med rendering. Å slå på kan redusere
+  hovedsonen: bruk eksisterende geometriregresjons- og
+  fit-kontroller for hele dekket, med forståelig avvisning
+  ved ulovlig minstegeometri og gjeldende menneske-/agentregler.
+  Ingen skjult tekst.
+- Ny fremdriftsberegning og endret reservasjon på forside/
+  avledede slides er tilsiktet også for eksisterende dekk.
+  For øvrige valg skal migrering bevare eksisterende utseende.
+
+### G. Samordning, migrering, API og akseptanse
+
+Koordinatoren leser berørt kode, avklarer felles kontrakt for
+temaets datamodell, default, migrering, validering, kommandoer,
+fit, rendering og fanegrensesnitt først. A–F er parallelle
+arbeidspakker, ikke seks uavhengige temaimplementasjoner.
+Koordinatoren eier delte typer/skjema/migreringsversjon,
+rotkomponent, geometriintegrasjon og API-kontrakt. Fordel
+filansvar eksplisitt; E og F deler geometriavhengigheter, A
+integrerer fanene. Små PR-er i integrasjonsrekkefølge som holder
+bygg og tester grønne. Ingen konkurrerende skjemaøkninger.
+
+- Test gammel/ny presentasjon, private/delte/standard temamaler,
+  lokal og Supabase-persistens, delte snapshots, import/eksport,
+  duplisering, undo/redo og assets. Bevar gamle font-id-er,
+  skyggestil, effektverdier, arv, logo og øvrige innstillinger.
+  Bruk dokument-/malskjema fremfor DB-migrering hvis tilstrekkelig.
+  Følg AGENTS.md.
+- Oppdater eksisterende Agent Core/REST/MCP (set_theme,
+  get_presentation, aktuelle kortkommandoer/inspeksjon,
+  temamaler og preview) med felles domeneregler. Delvise
+  endringer bevarer utelatte felter; dokumenter arv, nullstilling
+  og kompatibilitet. Oppdater verktøyskjemaer, eksempler og docs.
+  Test begge adaptere; rapporter hvilke skjemaer er endret og
+  behov for oppdatering av ChatGPTs Slaids Dev MCP-verktøyliste
+  etter publisering. Ingen ubegrunnede fontgarantier.
+- Verifiser samme geometri/utseende i editor, eksempelslide,
+  filmstripe, fullskjerm, delte dekk, headless preview og begge
+  PDF-veier. Dokumenter eksportavvik; ikke rasteriser hele
+  sliden for å gjenskape lokalt filter. Test lange titler,
+  ulike logoformat, konfliktkombinasjoner, eldre effektverdier,
+  hver kobling, skygger av/på, fontbytte/feil, indikator av/på
+  med referanse-/QR-sider og fullskjermspesialsider.
+- Produktaksept på vanlig desktop, smalt/lavt vindu og mobil:
+  alle faner nås, faktisk slide oppdateres live, eksempelet kan
+  skjules, ingen unødig rulling av hele appen, lukking/angring/
+  navigasjon fungerer. Test rotasjon, skjermtastatur, fokus,
+  tilgjengelighet og berøring. Kjør relevante unit-/integrasjons-/
+  e2e-tester, typecheck, lint og build etter AGENTS.md.
+  Rapporter faktisk verifikasjon og gjenstående manuell aksept.
 
 ---
 
@@ -4784,6 +5041,8 @@ for radene som fantes fra før uten å røre `document` – og dermed uten å fl
 ---
 
 ## 22\. Editor shell
+
+> Etter § 15.6 A fjernes den gamle bunnstatuslinjen; temaarbeidsflaten ligger nederst når åpen.
 
 Editoren skal minst ha:
 
@@ -7575,6 +7834,8 @@ set_zone_text
 
 ### Tema
 
+> Ny tema-/agentkontrakt skal samordnes etter § 15.6 B–G.
+
 Temaet er globalt: font for titler, font for brødtekst, luft og skriftstørrelse
 gjelder hele presentasjonen, og en enkelt slide kan ikke avvike. Farger er ikke
 en del av det – de er en seksjons, og settes med `set_section_colors`.
@@ -10164,6 +10425,8 @@ automatiseres. Denne planen er fortsatt den normative.
 ---
 
 ## 44.6\. UX-arkitektur, farge og handlingshierarki
+
+> Temaredigering er et uttrykkelig unntak fra modalregelen nedenfor etter § 15.6 A; øvrige dialoger beholder felles DialogPreview.
 
 Den faseinndelte handlings- og designplanen ligger i
 [docs/UX_IMPROVEMENT_PLAN.md](docs/UX_IMPROVEMENT_PLAN.md). Denne paragrafen
