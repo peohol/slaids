@@ -59,7 +59,7 @@ import { collectLeaves } from './layout'
 import { themeMetrics } from './metrics'
 import { docToPlainText } from './richdoc'
 import { imagePanelOf } from './content'
-import type { Presentation, Size, ZoneContent } from './types'
+import type { Presentation, Rect, Size, ZoneContent } from './types'
 
 /**
  * One picture somebody is going to make, and the zone it is being made for.
@@ -174,6 +174,19 @@ export function aspectRatioLabel(size: Size): string {
   if (!Number.isFinite(aspect) || aspect <= 0) return '1:1'
   const [numerator, denominator] = approximateRatio(aspect)
   return `${numerator}:${denominator}`
+}
+
+/**
+ * Sideforholdet et bilde laget for denne sonen skal ha: bildefeltets eget, ikke
+ * sonens. I et kort med tittel og bilde begynner bildet under headeren (og
+ * under luften ved en svevende tittel), så forholdet er bredere enn sonens. En
+ * sone uten innhold måles hel.
+ *
+ * Det ene stedet både egenskapspanelets kopiknapp og den tomme bildebeholderen
+ * leser, så de to aldri kan tilby ulike forhold for samme sone.
+ */
+export function panelAspectRatio(content: ZoneContent | null, rect: Rect, cardBodyOffset: number): string {
+  return aspectRatioLabel(content ? panelFrame(content, rect, cardBodyOffset) : rect)
 }
 
 function approximateRatio(value: number): [number, number] {

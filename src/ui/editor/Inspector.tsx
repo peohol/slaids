@@ -35,8 +35,7 @@ import {
 import { DEFAULT_PILL_COLOR } from '../../domain/constants'
 import { findLeaf, findNode } from '../../domain/layout'
 import { computeSlideGeometry } from '../../domain/geometry'
-import { panelFrame } from '../../domain/imageOptimization'
-import { aspectRatioLabel } from '../../domain/imagePlan'
+import { panelAspectRatio } from '../../domain/imagePlan'
 import { themeMetrics } from '../../domain/metrics'
 import { sectionGoverning } from '../../domain/presentation'
 import { INHERITS_FROM_SECTION, inheritedPill, standardLabel } from './colorInheritance'
@@ -148,12 +147,9 @@ export function Inspector({
   const file = panel?.assetId ? (assets?.find((asset) => asset.id === panel.assetId) ?? null) : null
   const geometry = computeSlideGeometry(slide, geometryOptions)
   const rect = selectedNodeId ? geometry.rects.get(selectedNodeId) : undefined
-  // Measured the way the image brief measures it — the picture's own frame,
-  // a titled card's header removed — so the ratio copied here is the one the
-  // prompt for this zone would print.
-  const aspectRatio = rect
-    ? aspectRatioLabel(content ? panelFrame(content, rect, themeMetrics(theme).cardBodyOffset) : rect)
-    : null
+  // Bildefeltets eget forhold, uten headeren i et kort med tittel – det samme
+  // som den tomme bildebeholderen tilbyr og bildebestillingen skriver ut.
+  const aspectRatio = rect ? panelAspectRatio(content, rect, themeMetrics(theme).cardBodyOffset) : null
   /* Which splits the size controls act on: the selected one's own children
      («inni»), and the one the selected zone is a child of («blant
      søskensonene»). A nested split has both; a root leaf has neither. */

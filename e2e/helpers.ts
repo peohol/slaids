@@ -3,6 +3,7 @@ import {
   PROGRESS_BAR_HEIGHT,
   SLIDE_HEIGHT as LOGICAL_SLIDE_HEIGHT,
   SLIDE_WIDTH as LOGICAL_SLIDE_WIDTH,
+  type TitledCardStyle,
 } from '../src/domain/constants'
 import { themeMetrics } from '../src/domain/metrics'
 import { defaultTheme } from '../src/domain/presentation'
@@ -761,4 +762,31 @@ export async function pickSystemColor(page: Page, trigger: Locator, hex: string)
     input.value = value
     input.dispatchEvent(new Event('change', { bubbles: true }))
   }, hex)
+}
+
+/* ----------------------------------------------------------------- *
+ * Temadialogen: hvordan et kort med tittel tegnes
+ * ----------------------------------------------------------------- */
+
+export async function openTheme(page: Page): Promise<void> {
+  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+  await expect(page.getByTestId('theme-modal')).toBeVisible()
+}
+
+export async function closeTheme(page: Page): Promise<void> {
+  await page.getByTestId('theme-modal').getByRole('button', { name: 'Ferdig' }).click()
+  await expect(page.getByTestId('theme-modal')).toBeHidden()
+}
+
+/** Radioknappen for ett kortutseende i temadialogen. */
+export function lookChoice(page: Page, look: TitledCardStyle) {
+  return page.getByTestId(`theme-titled-card-${look}`).getByRole('radio')
+}
+
+/** Velger hvordan kort med tittel tegnes: i ett, som fane eller svevende. */
+export async function chooseLook(page: Page, look: TitledCardStyle): Promise<void> {
+  await openTheme(page)
+  await page.getByTestId(`theme-titled-card-${look}`).click()
+  await expect(lookChoice(page, look)).toBeChecked()
+  await closeTheme(page)
 }
