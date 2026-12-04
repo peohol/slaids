@@ -69,7 +69,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   const panelRef = useRef<HTMLElement>(null)
   const headRef = useRef<HTMLElement>(null)
   const room = useRoom(panelRef, workspace.open)
-  const collapsedHeight = useCollapsedHeight(headRef, workspace.open)
+  const collapsedHeight = useCollapsedHeight(panelRef, headRef, workspace.open)
   const hover = useHoverPeek(workspace.peek, workspace.unpeek, shell === 'desktop')
   const baseId = useId()
 
@@ -450,23 +450,35 @@ function useRoom(panelRef: RefObject<HTMLElement | null>, open: boolean): number
 
 /**
  * Høyden av en sammenfoldet flate: fanerekken, målt, siden den er høyere på
- * kompakt flate (to rader) enn på stor skjerm. Flaten tegnes med denne høyden
- * når den er sammenfoldet, så folding kan gli i stedet for å hoppe.
+ * kompakt flate (to rader) enn på stor skjerm, pluss flatens egen kantlinje
+ * øverst. Flaten tegnes med denne høyden når den er sammenfoldet, så folding
+ * kan gli i stedet for å hoppe.
+ *
+ * Rekkens skillelinje mot innholdet regnes ikke med: den finnes bare utfoldet,
+ * og målt med den ville høyden avhenge av om rekken sist ble målt utfoldet
+ * eller sammenfoldet, og flaten hoppe en piksel når den måles på nytt.
  */
-function useCollapsedHeight(headRef: RefObject<HTMLElement | null>, open: boolean): number {
+function useCollapsedHeight(
+  panelRef: RefObject<HTMLElement | null>,
+  headRef: RefObject<HTMLElement | null>,
+  open: boolean,
+): number {
   const [measured, setMeasured] = useState(COLLAPSED_HEIGHT)
   useLayoutEffect(() => {
+    const panel = panelRef.current
     const head = headRef.current
-    if (!head) return
+    if (!panel || !head) return
     const measure = (): void => {
-      const next = Math.ceil(head.offsetHeight)
-      if (next > 0) setMeasured((current) => (current === next ? current : next))
+      // En skjult flate (mens et felt skrives i på telefon) har ingen høyde å måle.
+      if (head.clientHeight === 0) return
+      const next = Math.ceil(head.clientHeight + panel.clientTop)
+      setMeasured((current) => (current === next ? current : next))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(head)
     return () => observer.disconnect()
-  }, [headRef, open])
+  }, [panelRef, headRef, open])
   return measured
 }
 

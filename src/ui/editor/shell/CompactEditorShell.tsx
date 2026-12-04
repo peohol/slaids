@@ -220,9 +220,12 @@ export function CompactEditorShell(props: EditorShellProps) {
         {/*
           Temaflatens fanerekk står alltid her, også når et panel er oppe, så
           temavalgene alltid kan nås. Bare mens et felt skrives i, viker den for
-          tastaturet.
+          tastaturet. Den skjules da, men blir stående, så den er der med sin
+          målte høyde igjen idet skrivingen slutter, og ikke glir inn på nytt.
         */}
-        {!focus.focused && props.themeWorkspace}
+        <div className="compact-theme-slot" hidden={focus.focused}>
+          {props.themeWorkspace}
+        </div>
 
         {props.textToolbar}
 

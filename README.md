@@ -111,7 +111,8 @@ layoutet er nestet.
   åpnes og når flaten foldes sammen
 - høyden dras eller stilles med piltastene, og flaten kan foldes sammen til
   fanerekken uten å lukkes. På telefon står gruppene under hverandre og kan
-  legges sammen. Fane, høyde og pekervalget huskes som innstillinger i
+  legges sammen; med et panel oppe er flaten bare fanerekken under panelet,
+  og mens et felt skrives i, viker den for tastaturet. Fane, høyde og pekervalget huskes som innstillinger i
   nettleseren, ikke i dekket
 - editoren har ingen statuslinje: sidenummeret står i filmstripen, og
   hurtigtastene under Verktøy
