@@ -40,7 +40,7 @@ import {
 import { toggledFavoriteFont, withRecentFont } from '../../domain/userSettings'
 import { repository } from '../../persistence/activeRepository'
 import { notify } from '../../state/toast'
-import { saveUserSettings, useUserSettings } from '../../state/userSettings'
+import { updateUserSettings, useUserSettings } from '../../state/userSettings'
 import { Icon } from '../components/Icon'
 import { ensureWebFonts } from '../fonts'
 import {
@@ -300,14 +300,11 @@ export function FontPicker({
     return () => observer.disconnect()
   }, [list, shown, fonts])
 
-  const toggleFavorite = useCallback(
-    (font: FontOption) => {
-      saveUserSettings(repository, { favoriteFonts: toggledFavoriteFont(favorites, font.id) }).catch(() =>
-        notify.error('Favorittene kunne ikke lagres. Prøv igjen.'),
-      )
-    },
-    [favorites],
-  )
+  const toggleFavorite = useCallback((font: FontOption) => {
+    updateUserSettings(repository, (current) => ({
+      favoriteFonts: toggledFavoriteFont(current.favoriteFonts, font.id),
+    })).catch(() => notify.error('Favorittene kunne ikke lagres. Prøv igjen.'))
+  }, [])
 
   /** Pil opp og ned flytter mellom radene, Home og End til første og siste. */
   const moveFocus = (event: KeyboardEvent<HTMLUListElement>): void => {
@@ -470,10 +467,11 @@ export function useFontCommit() {
           return false
         }
         apply(font.stack)
-        const { recentFonts, status } = useUserSettings.getState()
-        if (status === 'ready') {
+        if (useUserSettings.getState().status === 'ready') {
           // Nylig brukt er en bekvemmelighet: et valg som ikke kunne huskes, står likevel.
-          saveUserSettings(repository, { recentFonts: withRecentFont(recentFonts, font.id) }).catch(() => {})
+          updateUserSettings(repository, (current) => ({
+            recentFonts: withRecentFont(current.recentFonts, font.id),
+          })).catch(() => {})
         }
         return true
       } finally {
