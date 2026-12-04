@@ -18,6 +18,9 @@ import {
   SPACING_RANGE,
 } from './metrics'
 import { setTheme } from './commands'
+import { createUntitledCard } from './content'
+import { estimateFitChecker, estimateTitleFitChecker } from './fit'
+import { paragraphDoc } from './richdoc'
 import { defaultTheme, createPresentation } from './presentation'
 import { contentAt, sectionAt } from './testDecks'
 import type { Presentation, PresentationTheme } from './types'
@@ -96,5 +99,31 @@ describe('å slå indikatoren på', () => {
     expect(shown.value.theme.progressIndicator).toBe(true)
     const hidden = setTheme(shown.value, { progressIndicator: false })
     expect(hidden.ok && hidden.value.theme.progressIndicator).toBe(false)
+  })
+
+  it('avvises for en agent når tekst som akkurat fikk plass, da ville blitt skjult', () => {
+    const checkers = { fits: estimateFitChecker, fitsTitle: estimateTitleFitChecker }
+    /** Et dekk med én tekstsone, indikatoren av, og `count` ord i sonen. */
+    const filled = (count: number): Presentation => {
+      const base = createPresentation({ title: 'Full' })
+      const card = createUntitledCard()
+      const content = {
+        ...card,
+        body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc: paragraphDoc('ord '.repeat(count)) }] },
+      }
+      return {
+        ...base,
+        theme: { ...base.theme, progressIndicator: false },
+        slides: [sectionAt(base, 0), { ...contentAt(base, 1), root: createLeaf(content) }],
+      }
+    }
+    // Søk fram teksten som akkurat får plass uten stripen, men ikke med den.
+    let refused: { code: string; message: string } | null = null
+    for (let count = 50; count <= 1200 && refused === null; count += 5) {
+      const result = setTheme(filled(count), { progressIndicator: true }, checkers)
+      if (!result.ok) refused = result.error
+    }
+    expect(refused?.code).toBe('CONTENT_DOES_NOT_FIT')
+    expect(refused?.message).toMatch(/Fremdriftsindikatoren/)
   })
 })
