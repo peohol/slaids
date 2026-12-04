@@ -53,8 +53,8 @@ describe('guaranteed web-font stacks', () => {
   })
 })
 
-describe('the Google Fonts catalogue (§ 15.6 B)', () => {
-  it('gives every font one id, and keeps the curated ids, stacks and advances', () => {
+describe('Google Fonts-katalogen (§ 15.6 B)', () => {
+  it('gir hver font én id, og beholder de kuraterte id-ene, stablene og breddene', () => {
     const ids = FONT_OPTIONS.map((font) => font.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(FONT_OPTIONS.length).toBeGreaterThan(1500)
@@ -69,7 +69,7 @@ describe('the Google Fonts catalogue (§ 15.6 B)', () => {
     expect(CURATED_FONT_OPTIONS.map((font) => font.id)).toContain('calibri')
   })
 
-  it('names a new family by its slug and stores a self-describing stack', () => {
+  it('gir en ny familie id etter navnet og lagrer en stabel som sier hva den er', () => {
     const playfair = findFontById('playfair-display')
     expect(playfair).toMatchObject({ label: 'Playfair Display', webFont: 'Playfair Display', category: 'serif' })
     expect(playfair?.stack).toBe(googleFontStack('Playfair Display', 'serif'))
@@ -85,7 +85,7 @@ describe('the Google Fonts catalogue (§ 15.6 B)', () => {
     expect(fontSlug('M PLUS 1p')).toBe('m-plus-1p')
   })
 
-  it('loads the nearest weights a family really has, so Google never refuses the request', () => {
+  it('laster de nærmeste vektene familien faktisk har, så Google aldri avviser forespørselen', () => {
     for (const font of FONT_OPTIONS.filter((option) => option.webFont)) {
       const weights = webFontWeights(font.webFont!)
       expect(weights.length, font.id).toBeGreaterThan(0)
@@ -99,7 +99,7 @@ describe('the Google Fonts catalogue (§ 15.6 B)', () => {
     expect(loadedWeights([100, 900])).toEqual([100, 900])
   })
 
-  it('guarantees a font to agents only with a measured advance', () => {
+  it('garanterer en font for agenter bare med målt bredde', () => {
     for (const font of FONT_OPTIONS) {
       expect(isGuaranteedFont(font), font.id).toBe(font.webFont !== undefined && font.advance !== undefined)
       if (font.advance !== undefined) expect(advanceRatioFor(font.stack)).toBe(font.advance)
@@ -113,7 +113,7 @@ describe('the Google Fonts catalogue (§ 15.6 B)', () => {
     expect(localFontsFor([fontStackFor('calibri'), fontStackFor('playfair-display')])).toEqual(['Calibri'])
   })
 
-  it('asks for a sample of only the glyphs it shows, in the regular weight', () => {
+  it('ber om et eksempel med bare glyfene som vises, i vanlig vekt', () => {
     const href = googleFontSampleHref('Lobster', 'Blåbær')
     expect(href).toBe('https://fonts.googleapis.com/css2?family=Lobster&text=Bl%C3%A5b%C3%A6r')
     expect(googleFontSampleHref('Lato', 'a')).toBe('https://fonts.googleapis.com/css2?family=Lato&text=a')

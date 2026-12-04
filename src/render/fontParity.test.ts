@@ -152,8 +152,8 @@ describe('hva et preview kan påstå om fonten', () => {
   it('lar agentens fontvalg være nøyaktig de previewet kan tegne', () => {
     // The two halves of the contract, compared directly: what `set_theme`
     // publishes is what a preview can promise, with no third list in between.
-    // Every guaranteed font is one a preview can be handed; the web fonts
-    // without a measured advance can be drawn too, but are not offered.
+    // Hver garanterte font kan gis til et preview; nettfontene uten målt bredde
+    // kan også tegnes, men tilbys ikke agenter.
     for (const font of FONT_OPTIONS) {
       const theme = deckSetIn(font.id, 'Katalog').theme
       const selectable = GUARANTEED_FONT_IDS.includes(font.id)

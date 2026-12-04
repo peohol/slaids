@@ -13,14 +13,14 @@
  *    global, small, and needed by anything that plans a slide. An agent that has
  *    read the presentation has read its theme, and a second read-only operation
  *    would be one more call for something already in hand.
- *  - **Fonts are catalogue ids, not CSS stacks**, and only the guaranteed ones.
- *    `domain/fonts.ts` is the one catalogue. With the whole of Google Fonts in
- *    it (§ 15.6 B) the choices are found with `list_fonts` and checked against
- *    the catalogue as the input is parsed (`operations/fonts.ts`), not listed
- *    as an enum of thousands in every schema. Guaranteed means a *web font* —
- *    one Slaids fetches itself, so a headless renderer can also be given it;
- *    see "Web fonts" below — with a measured advance. The stored value is
- *    still the stack; the id is the name it goes by.
+ *  - **Skrifter er katalog-id-er, ikke CSS-stabler**, og bare de garanterte.
+ *    `domain/fonts.ts` er den ene katalogen. Med hele Google Fonts i den
+ *    (§ 15.6 B) finnes valgene med `list_fonts` og kontrolleres mot katalogen
+ *    når inndataene leses (`operations/fonts.ts`), i stedet for å stå som en
+ *    enum med tusenvis av verdier i hvert skjema. Garantert betyr en *nettfont*
+ *    – en Slaids henter selv, så også en hodeløs rendrer kan få den; se «Web
+ *    fonts» under – med målt bredde. Den lagrede verdien er fortsatt stabelen;
+ *    id-en er navnet den går under.
  *  - **The scales are the domain's interval, not the chooser's four buttons.**
  *    `SPACING_RANGE` and `FONT_SCALE_RANGE` are the real limits, and the fit
  *    guard decides what is usable inside them: an agent that wants 1.12 has
@@ -41,9 +41,10 @@
  * restricted:
  *
  *  - **In the browser** the fit gate measures the real DOM, so the answer is
- *    whichever face is loaded at that moment. That is why the font chooser
- *    (`useFontCommit`) waits for `ensureWebFonts` before it calls `setTheme`: measured mid-download, a theme
- *    would be approved against the fallback and then drawn in something else.
+ *    whichever face is loaded at that moment. Derfor venter skriftvelgeren
+ *    (`useFontCommit`) på `ensureWebFonts` før den kaller `setTheme`: målt midt
+ *    i nedlastingen ville et tema blitt godkjent mot reservefonten og så tegnet
+ *    i noe annet.
  *  - **Headless — which is every agent call** — nothing is measured. The
  *    estimator reads `advanceRatioFor(stack)`, a number the catalogue states for
  *    *that* font, and it is the same number whether the font's bytes ever arrive
@@ -56,13 +57,13 @@
  *    Calibri while the picture showed something else, and `fontsReady` would say
  *    the picture was fine.
  *
- * That last case is why `set_theme` takes only guaranteed fonts rather than the
- * whole catalogue: an agent cannot choose a font whose preview would be a
- * quiet substitution. A deck can still *hold* one, because a person can pick it
- * in the editor, so both other ends stay honest about it — the reading marks it
- * `guaranteed: false`, and `render_slide_preview` reports `fontsReady: false`
- * with a warning naming it, rather than a picture that claims to be the deck's
- * own type.
+ * Det siste tilfellet er grunnen til at `set_theme` bare tar garanterte fonter,
+ * ikke hele katalogen: en agent kan ikke velge en font der previewet stille
+ * ville brukt en annen. Et dekk kan likevel *ha* en slik font, fordi en person
+ * kan velge den i editoren, så begge de andre endene er ærlige om det: lesingen
+ * merker den `guaranteed: false`, og `render_slide_preview` melder
+ * `fontsReady: false` med en advarsel som nevner den, i stedet for et bilde som
+ * gir seg ut for å være dekkets egen skrift.
  */
 
 import { z } from 'zod'
