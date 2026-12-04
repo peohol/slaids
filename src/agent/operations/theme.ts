@@ -194,6 +194,8 @@ export interface ThemeLogoView {
     visible: boolean
     position: LogoSlidePosition
     height: number
+    /** Logoen i et øvre hjørne står på tittelens rad der det går (§ 15.6 E). */
+    titleRow: boolean
     drawnHeight: number | null
     /**
      * Stripen logoen tar langs én kant av innholdsområdet på hver vanlig

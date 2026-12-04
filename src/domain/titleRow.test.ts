@@ -27,6 +27,9 @@ import {
   titleLineRectIn,
   titlePlacementOf,
 } from './geometry'
+import { updateThemeLogo } from './commands'
+import { HUMAN_EDIT } from './commands/manualLayout'
+import { estimateFitChecker, estimateTitleFit, estimateTitleFitChecker } from './fit'
 import { deckLogoLayout, geometryForDeck, logoLimits, slideLogoRect } from './logo'
 import { geometryForTheme, themeMetrics } from './metrics'
 import { createPresentation, defaultTheme } from './presentation'
@@ -223,4 +226,31 @@ describe('logoen på tittelens rad', () => {
       expect(logoLimits(presentation)!.slides).toBeGreaterThanOrEqual(LOGO_MIN_HEIGHT)
     })
   }
+})
+
+describe('fit på tittelens rad', () => {
+  const checkers = { fits: estimateFitChecker, fitsTitle: estimateTitleFitChecker }
+
+  it('måler titlene på nytt når logoen flyttes inn på raden: agenten avvises, en person slipper gjennom', () => {
+    // Den lengste venstrejusterte tittelen som får plass over hele bredden, funnet og ikke antatt.
+    const base = deck('text', logo({ titleRow: false }))
+    const line = computeTitleLineRect('left', geometryForDeck(base))!
+    let length = 1
+    while (estimateTitleFit(aligned('A'.repeat(length + 1), 'left'), line, { theme: base.theme }).fits) length += 1
+    const full: Presentation = {
+      ...base,
+      slides: base.slides.map((entry) =>
+        entry.id === 's_left' && entry.kind === 'content' ? { ...entry, title: aligned('A'.repeat(length), 'left') } : entry,
+      ) as unknown as Presentation['slides'],
+    }
+    const refused = updateThemeLogo(full, { slides: { titleRow: true } }, checkers)
+    expect(refused.ok).toBe(false)
+    if (!refused.ok) expect(refused.error.code).toBe('CONTENT_DOES_NOT_FIT')
+    expect(updateThemeLogo(full, { slides: { titleRow: true } }, HUMAN_EDIT).ok).toBe(true)
+  })
+
+  it('godtar valget når titlene får plass ved siden av logoen', () => {
+    const result = updateThemeLogo(deck('edge-pill', logo({ titleRow: false })), { slides: { titleRow: true } }, checkers)
+    expect(result.ok).toBe(true)
+  })
 })

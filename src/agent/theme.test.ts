@@ -212,6 +212,37 @@ describe('å lese temaet', () => {
     expect(zone(after).y).toBe(zone(before).y)
   })
 
+  it('setter logoen på tittelens rad, og inspect_slide sier per slide om den deler rad (§ 15.6 E)', async () => {
+    const context = freshContext()
+    const created = await ok<PresentationView>(context, 'create_presentation', { title: 'Rad' })
+    const presentationId = created.presentationId
+    const slideId = created.slides[1].slideId
+    const asset = await ok<{ assetId: string }>(context, 'create_svg_asset', {
+      presentationId,
+      name: 'logo',
+      svgMarkup: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100"/></svg>',
+    })
+    const set = await ok<{ theme: ThemeView }>(context, 'set_theme_logo', {
+      presentationId,
+      assetId: asset.assetId,
+      slides: { position: 'top-right', titleRow: true },
+    })
+    expect(set.theme.logo?.slides.titleRow).toBe(true)
+    const inspect = () => ok<ContentSlideInspection>(context, 'inspect_slide', { presentationId, slideId })
+    expect((await inspect()).logoSharesTitleRow).toBe(true)
+
+    // En kantpille justert mot logoens side kan ikke dele rad: egen stripe på den sliden.
+    await ok(context, 'set_theme', { presentationId, slideTitleStyle: 'edge-pill' })
+    await ok(context, 'set_slide_title', { presentationId, slideId, spans: [{ text: 'Tittel' }], align: 'right' })
+    expect((await inspect()).logoSharesTitleRow).toBe(false)
+    await ok(context, 'set_slide_title', { presentationId, slideId, spans: [{ text: 'Tittel' }], align: 'left' })
+    expect((await inspect()).logoSharesTitleRow).toBe(true)
+
+    // Uten ønsket om rad sies ingenting.
+    await ok(context, 'set_theme_logo', { presentationId, slides: { titleRow: false } })
+    expect((await inspect()).logoSharesTitleRow).toBeUndefined()
+  })
+
   it('svarer med det samme temaet fra create_presentation', async () => {
     const context = freshContext()
     const created = await ok<PresentationView>(context, 'create_presentation', { title: 'Nytt' })
