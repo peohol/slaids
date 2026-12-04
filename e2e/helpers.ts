@@ -142,18 +142,42 @@ export async function backToLibrary(page: Page): Promise<void> {
 }
 
 /**
+ * Hvilken side som er valgt, med de samme ordene en side har i filmstripen:
+ * «Slide 3 av 5», «Forside 1 av 3». Teksten sto før i statuslinjen; nå leses
+ * den av filmstripen selv – den valgte sidens navn og hvor mange sider dekket
+ * har.
+ */
+export async function expectCurrentPage(page: Page, text: string): Promise<void> {
+  const match = /^(?:(\S+) (\d+) )?av (\d+)$/.exec(text)
+  if (!match) throw new Error(`Uventet sidetekst: ${text}`)
+  const [, kind, number, total] = match
+  await expect(page.getByTestId('filmstrip-item')).toHaveCount(Number(total))
+  if (!kind) return
+  const active = page.locator('[data-testid="filmstrip-item"] [data-testid="filmstrip-thumb"][aria-current="true"]')
+  await expect(active).toHaveAccessibleName(kind === 'Forside' ? 'Forside' : `${kind} ${number}`)
+}
+
+/**
+ * Hvor den valgte sonen står i sonetreet, slik inspektørens sti viser det:
+ * `'Rot › 1'`. (Stien stod før også i statuslinjen, som er fjernet, § 15.6 A.)
+ */
+export async function expectZonePath(page: Page, path: string): Promise<void> {
+  const items = page.getByTestId('inspector-breadcrumb').getByRole('button')
+  await expect.poll(async () => (await items.allTextContents()).join(' › ')).toBe(path)
+}
+
+/**
  * Opprett et dekk fra biblioteket som står framme, slik en person gjør det:
- * bare tittelen, og så åpner temaeditoren seg over det nye dekket (§ 15.1).
- * Temaeditoren lukkes med «Ferdig», som beholder dekket slik det ble laget.
+ * bare tittelen, og så åpner temaflaten seg under det nye dekket (§ 15.1,
+ * § 15.6 A). Flaten lukkes, som beholder dekket slik det ble laget.
  */
 export async function createFromLibrary(page: Page, title: string): Promise<void> {
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill(title)
   await page.getByTestId('create-presentation').click()
   await expect(page.getByTestId('editor')).toBeVisible()
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
-  await page.getByTestId('theme-done').click()
-  await expect(page.getByTestId('theme-modal')).toHaveCount(0)
+  await expect(themeWorkspace(page)).toBeVisible()
+  await closeTheme(page)
 }
 
 /**
@@ -765,17 +789,37 @@ export async function pickSystemColor(page: Page, trigger: Locator, hex: string)
 }
 
 /* ----------------------------------------------------------------- *
- * Temadialogen: hvordan et kort med tittel tegnes
+ * Temaflaten (§ 15.6 A) og hvordan et kort med tittel tegnes
  * ----------------------------------------------------------------- */
 
-export async function openTheme(page: Page): Promise<void> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+/** Temaflatens seks faner, som `ThemeTabId` i appen. */
+export type ThemeTab = 'templates' | 'logo' | 'layout' | 'fonts' | 'colors' | 'effects'
+
+/** Temaflaten nederst i editoren. */
+export function themeWorkspace(page: Page): Locator {
+  return page.getByTestId('theme-workspace')
 }
 
+/** Vis en fane i den åpne temaflaten. */
+export async function showThemeTab(page: Page, tab: ThemeTab): Promise<Locator> {
+  const workspace = themeWorkspace(page)
+  await workspace.getByTestId(`theme-tab-button-${tab}`).click()
+  const panel = workspace.getByTestId(`theme-tab-${tab}`)
+  await expect(panel).toBeVisible()
+  return panel
+}
+
+/** Åpne temaflaten fra Presentasjon → Tema, eventuelt på en bestemt fane. */
+export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
+  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
+  await expect(themeWorkspace(page)).toBeVisible()
+  return tab ? showThemeTab(page, tab) : themeWorkspace(page)
+}
+
+/** Lukk temaflaten. Endringene beholdes. */
 export async function closeTheme(page: Page): Promise<void> {
-  await page.getByTestId('theme-modal').getByRole('button', { name: 'Ferdig' }).click()
-  await expect(page.getByTestId('theme-modal')).toBeHidden()
+  await themeWorkspace(page).getByTestId('theme-done').click()
+  await expect(themeWorkspace(page)).toHaveCount(0)
 }
 
 /** Radioknappen for ett kortutseende i temadialogen. */
@@ -785,7 +829,7 @@ export function lookChoice(page: Page, look: TitledCardStyle) {
 
 /** Velger hvordan kort med tittel tegnes: i ett, som fane eller svevende. */
 export async function chooseLook(page: Page, look: TitledCardStyle): Promise<void> {
-  await openTheme(page)
+  await openTheme(page, 'layout')
   await page.getByTestId(`theme-titled-card-${look}`).click()
   await expect(lookChoice(page, look)).toBeChecked()
   await closeTheme(page)

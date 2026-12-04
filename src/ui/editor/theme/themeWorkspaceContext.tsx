@@ -13,7 +13,7 @@
 
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { useThemeTemplateEdit, type ThemeTemplateEdit } from '../useThemeTemplateEdit'
-import type { ThemeShell } from './themeWorkspaceStore'
+import { useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 
 const ShellContext = createContext<ThemeShell>('desktop')
 const EditContext = createContext<ThemeTemplateEdit | null>(null)
@@ -21,6 +21,11 @@ const EditContext = createContext<ThemeTemplateEdit | null>(null)
 /** Rundt hele editoren: holder malendringen mens skallene byttes. */
 export function ThemeWorkspaceScope({ children }: { children: ReactNode }) {
   const edit = useThemeTemplateEdit()
+  // En lagret mal kan ha byttet synlighet: Maler-fanen viser den listen malen
+  // nå står i, også om fanen ikke var åpen da den ble lagret.
+  useEffect(() => {
+    if (edit.saved) useThemeWorkspace.getState().setTemplateList(edit.saved.visibility)
+  }, [edit.saved])
   return <EditContext.Provider value={edit}>{children}</EditContext.Provider>
 }
 

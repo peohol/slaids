@@ -8,8 +8,9 @@
  */
 
 import { useState } from 'react'
-import { FONT_OPTIONS, findFontByStack } from '../../../../domain/fonts'
+import { FONT_OPTIONS, findFontByStack, themeFont } from '../../../../domain/fonts'
 import { FONT_SCALE_PRESETS } from '../../../../domain/metrics'
+import { useEditorStore } from '../../../../state/store'
 import { notify } from '../../../../state/toast'
 import { ensureWebFonts } from '../../../fonts'
 import { ThemeGroup } from '../ThemeGroup'
@@ -18,7 +19,7 @@ import { useThemeBusy } from '../themeWorkspaceContext'
 import type { ThemeTabProps } from '../themeTabs'
 import { PresetButtons } from './PresetButtons'
 
-type FontField = 'heading' | 'body'
+type FontField = 'titles' | 'body'
 
 export function FontFamilyGroup({ presentation }: ThemeTabProps) {
   const theme = presentation.theme
@@ -36,49 +37,57 @@ export function FontFamilyGroup({ presentation }: ThemeTabProps) {
         )
         return
       }
+      // Titlene er den felles skriften; brødteksten holdes fast på sin egen, så
+      // et nytt valg for titlene ikke også endrer brødteksten.
+      const fonts = useEditorStore.getState().presentation?.theme.fonts ?? theme.fonts
+      const current = { ...theme, fonts }
       applyThemePatch(
-        `theme-${field}-font`,
-        field === 'heading' ? { headingFontFamily: stack } : { bodyFontFamily: stack },
+        `theme-${field === 'titles' ? 'heading' : 'body'}-font`,
+        field === 'titles'
+          ? { fonts: { ...fonts, base: stack, body: themeFont(current, 'body') } }
+          : { fonts: { ...fonts, body: stack } },
       )
     } finally {
       setLoading(null)
     }
   }
 
-  const select = (field: FontField, label: string, value: string) => (
-    <div className="field">
-      <label htmlFor={`theme-${field}-font`}>{label}</label>
-      <select
-        id={`theme-${field}-font`}
-        className="select"
-        value={value}
-        data-testid={`theme-${field}-font`}
-        disabled={loading !== null}
-        onChange={(event) => void applyFont(field, event.target.value)}
-      >
-        {FONT_OPTIONS.map((font) => (
-          <option key={font.id} value={font.stack} style={{ fontFamily: font.stack }}>
-            {font.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
+  const select = (field: FontField, label: string) => {
+    const id = `theme-${field === 'titles' ? 'heading' : 'body'}-font`
+    return (
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <select
+          id={id}
+          className="select"
+          value={themeFont(theme, field)}
+          data-testid={id}
+          disabled={loading !== null}
+          onChange={(event) => void applyFont(field, event.target.value)}
+        >
+          {FONT_OPTIONS.map((font) => (
+            <option key={font.id} value={font.stack} style={{ fontFamily: font.stack }}>
+              {font.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    )
+  }
 
   return (
     <ThemeGroup
       id="fonts"
       title="Fonter"
-      {...themeGroupReset(theme, ['headingFontFamily', 'bodyFontFamily'], 'theme-fonts-reset')}
+      {...themeGroupReset(theme, ['fonts'], 'theme-fonts-reset')}
     >
       <div className="theme-fonts" data-font-loading={loading ?? 'none'}>
-        {select('heading', 'Titler', theme.headingFontFamily)}
-        {select('body', 'Brødtekst', theme.bodyFontFamily)}
+        {select('titles', 'Titler')}
+        {select('body', 'Brødtekst')}
         {loading !== null && (
           <p className="hint" data-testid="font-loading">
             Laster{' '}
-            {findFontByStack(loading === 'heading' ? theme.headingFontFamily : theme.bodyFontFamily)
-              ?.label ?? 'fonten'}
+            {findFontByStack(themeFont(theme, loading))?.label ?? 'fonten'}
             … endringen tas i bruk når fonten er klar.
           </p>
         )}

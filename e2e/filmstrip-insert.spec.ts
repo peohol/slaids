@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import {
+  expectCurrentPage,
   addContentToZone,
   addPage,
   chooseSlideAction,
@@ -70,7 +71,7 @@ test('«Ny slide» is the strip\'s button, says where the page goes, and the oth
   await add.click()
   await expect(page.getByTestId('new-slide-modal')).toContainText('Kommer etter forsiden.')
   await page.getByTestId('new-slide-without-title').click()
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 2 av 3')
+  await expectCurrentPage(page, 'Slide 2 av 3')
 
   await addPage(page, 'section')
   await expect(page.getByTestId('new-section-modal')).toContainText('Kommer etter slide 2.')
@@ -83,7 +84,7 @@ test('resting the pointer between two slides opens a place to put a new page the
   await createPresentation(page, 'Mellom to')
   // A new deck is its front page and one slide; this makes it four.
   await addSlides(page, 2)
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 4 av 4')
+  await expectCurrentPage(page, 'Slide 4 av 4')
   const items = page.getByTestId('filmstrip-item')
 
   // Between slide 2 and 3: the gap lights up at once…
@@ -122,7 +123,7 @@ test('resting the pointer between two slides opens a place to put a new page the
   await page.getByTestId('section-title-input').fill('Del to')
   await page.getByTestId('create-section').click()
   await expect(items).toHaveCount(5)
-  await expect(page.getByTestId('statusbar')).toContainText('Inndeling 3 av 5')
+  await expectCurrentPage(page, 'Inndeling 3 av 5')
   await expect(items.nth(2).locator('.filmstrip__badge')).toHaveText('Inndeling')
   await expect(items.nth(2)).toHaveClass(/filmstrip__item--active/)
 
@@ -153,7 +154,7 @@ test('a slide added from the gap goes between the two, not after the current sli
   await page.getByTestId('insert-slide').click()
   await page.getByTestId('new-slide-without-title').click()
   await expect(page.getByTestId('filmstrip-item')).toHaveCount(5)
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 2 av 5')
+  await expectCurrentPage(page, 'Slide 2 av 5')
 })
 
 test('deleting the current slide goes to the one before it, not to the front page', async ({
@@ -163,14 +164,14 @@ test('deleting the current slide goes to the one before it, not to the front pag
   await addSlides(page, 2)
   const items = page.getByTestId('filmstrip-item')
   await items.nth(2).getByTestId('filmstrip-thumb').click()
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 3 av 4')
+  await expectCurrentPage(page, 'Slide 3 av 4')
 
   // The active slide is the third, so the one before it — not the front page —
   // is where the editor lands.
   await chooseSlideAction(page, 2, 'delete-slide')
   await page.getByTestId('confirm-accept').click()
   await expect(items).toHaveCount(3)
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 2 av 3')
+  await expectCurrentPage(page, 'Slide 2 av 3')
   await expect(items.nth(1)).toHaveClass(/filmstrip__item--active/)
 })
 
@@ -182,7 +183,7 @@ test('deleting the current slide goes to the one before it, not to the front pag
 test('a page put in from a slide\'s menu goes right after that slide', async ({ page }) => {
   await createPresentation(page, 'Etter denne')
   await addSlides(page, 2)
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 4 av 4')
+  await expectCurrentPage(page, 'Slide 4 av 4')
 
   await openSlideMenu(page, 1)
   await page.getByTestId('menu-slide-insert-after').click()
@@ -194,7 +195,7 @@ test('a page put in from a slide\'s menu goes right after that slide', async ({ 
   await page.getByTestId('section-title-input').fill('Midt i')
   await page.getByTestId('create-section').click()
   await expect(page.getByTestId('filmstrip-item')).toHaveCount(5)
-  await expect(page.getByTestId('statusbar')).toContainText('Inndeling 3 av 5')
+  await expectCurrentPage(page, 'Inndeling 3 av 5')
 })
 
 /*
@@ -218,6 +219,6 @@ test('mellomrommet foran de avledede sidene setter inn en ny side etter siste sl
   await page.getByTestId('new-slide-without-title').click()
 
   await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
-  await expect(page.getByTestId('statusbar')).toContainText('Slide 3 av 3')
+  await expectCurrentPage(page, 'Slide 3 av 3')
   await expect(derived.locator('.filmstrip__number')).toHaveText('4')
 })

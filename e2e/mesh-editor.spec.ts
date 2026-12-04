@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type FileChooser, type Locator, type Page } from './fixtures'
-import { addContentToZone, backToLibrary, stage, toast, zoneRects } from './helpers'
+import { showThemeTab, themeWorkspace, addContentToZone, backToLibrary, stage, toast, zoneRects } from './helpers'
 import { createMesh, defaultAnimation } from '../src/domain/mesh/model'
 import { meshFillJson, normalizeMeshFill } from '../src/domain/meshFill'
 
@@ -30,7 +30,8 @@ async function pickerInNewDeck(page: Page): Promise<Locator> {
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Mesh-editor')
   await page.getByTestId('create-presentation').click()
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
+  await expect(themeWorkspace(page)).toBeVisible()
+  await showThemeTab(page, 'colors')
   await page.getByTestId('theme-front-background').click()
   const picker = page.locator('.popover').getByTestId('fill-picker')
   await picker.getByTestId('fill-mode-gradient').click()

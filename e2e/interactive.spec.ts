@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { createPresentation, presentedPage, stage, toast, waitForSaved, watchForErrors, chooseSlideAction, addPage } from './helpers'
+import { expectCurrentPage, createPresentation, presentedPage, stage, toast, waitForSaved, watchForErrors, chooseSlideAction, addPage } from './helpers'
 
 /**
  * The interactive slide, end to end: a file becomes a slide, the slide is a
@@ -148,7 +148,7 @@ test.describe('ny interaktiv slide', () => {
     await expect(items).toHaveCount(4)
     await expect(items.nth(2).getByTestId('filmstrip-thumb')).toHaveAttribute('aria-label', 'Miniapp 3')
     await expect(items.nth(2).locator('.filmstrip__badge')).toHaveText('Miniapp')
-    await expect(page.getByTestId('statusbar')).toContainText('Miniapp 3 av 4')
+    await expectCurrentPage(page, 'Miniapp 3 av 4')
 
     // The stage shows the cover in the deck's design: the name, and a play
     // button. Nothing else — the file name is the author's business and lives
@@ -506,7 +506,7 @@ test.describe('editoren', () => {
     await createPresentation(page, 'Prøv på scenen')
     await listenForApp(page)
     await addCounterSlide(page)
-    await expect(page.getByTestId('statusbar')).toContainText('Miniapp 3 av 3')
+    await expectCurrentPage(page, 'Miniapp 3 av 3')
 
     await stage(page).getByRole('button', { name: 'Aktiver miniapp' }).click()
     const frame = stage(page).getByTestId('interactive-frame')
@@ -521,7 +521,7 @@ test.describe('editoren', () => {
     await page.keyboard.press('Control+e')
     await page.keyboard.press('F5')
     await page.waitForTimeout(150)
-    await expect(page.getByTestId('statusbar')).toContainText('Miniapp 3 av 3')
+    await expectCurrentPage(page, 'Miniapp 3 av 3')
     await expect(page.getByTestId('zone-overlay')).toHaveCount(0)
     await expect(page.getByTestId('present-view')).toHaveCount(0)
     await expect(frame).toBeVisible()
@@ -532,7 +532,7 @@ test.describe('editoren', () => {
 
     // And the editor's keys are its own again.
     await page.keyboard.press('ArrowUp')
-    await expect(page.getByTestId('statusbar')).toContainText('Slide 2 av 3')
+    await expectCurrentPage(page, 'Slide 2 av 3')
     expect(relevant(guard.errors)).toEqual([])
   })
 

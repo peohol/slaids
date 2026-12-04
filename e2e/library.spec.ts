@@ -38,11 +38,11 @@ test.describe('presentation library', () => {
 
     await expect(page.getByTestId('editor')).toBeVisible()
     await expect(page.getByTestId('presentation-title')).toHaveText('Første presentasjon')
-    // Temaeditoren åpnes over det nye dekket, og å lukke den beholder dekket.
-    await expect(page.getByTestId('theme-modal')).toBeVisible()
+    // Temaflaten åpnes under det nye dekket, og å lukke den beholder dekket.
+    await expect(page.getByTestId('theme-workspace')).toBeVisible()
     await expect(page.getByTestId('theme-preview')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId('theme-modal')).toHaveCount(0)
+    await page.getByTestId('theme-done').click()
+    await expect(page.getByTestId('theme-workspace')).toHaveCount(0)
 
     await page.getByTestId('back-to-library').click()
     await expect(page.getByTestId('presentation-card')).toHaveCount(1)

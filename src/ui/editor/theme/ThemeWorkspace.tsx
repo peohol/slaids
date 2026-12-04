@@ -36,6 +36,7 @@ import { themeTemplateContent } from '../../../domain/themeTemplate'
 import { useEditorStore, useShownPresentation } from '../../../state/store'
 import { notify } from '../../../state/toast'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { useScrollEdges } from '../../components/scrollEdges'
 import { Icon } from '../../components/Icon'
 import { ThemeExample } from './ThemeExample'
 import { sameValue } from './themeChange'
@@ -320,6 +321,8 @@ function ThemeTabList({
   onSelect: (tab: ThemeTabId) => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
+  // En rekke som ruller sidelengs, viser at den gjør det: kanten med mer bak seg tones ut.
+  const markEdges = useScrollEdges<HTMLDivElement>()
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const index = THEME_TAB_DEFINITIONS.findIndex((tab) => tab.id === active)
@@ -347,7 +350,16 @@ function ThemeTabList({
   }, [active])
 
   return (
-    <div className="theme-tabs" role="tablist" aria-label="Temavalg" ref={listRef} onKeyDown={onKeyDown}>
+    <div
+      className="theme-tabs"
+      role="tablist"
+      aria-label="Temavalg"
+      ref={(element) => {
+        listRef.current = element
+        markEdges(element)
+      }}
+      onKeyDown={onKeyDown}
+    >
       {THEME_TAB_DEFINITIONS.map((tab) => {
         const selected = tab.id === active
         return (
