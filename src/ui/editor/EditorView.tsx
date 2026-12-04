@@ -395,7 +395,8 @@ export function EditorView({
    * the slide is, and nothing opens until it is asked for.
    */
   const [compactPanel, setCompactPanel] = useState<CompactPanel | null>(() =>
-    workspace.compact && workspace.orientation === 'portrait' ? 'content' : null,
+    // Et nytt dekk åpner i temaflaten, og den er den ene store flaten da.
+    workspace.compact && workspace.orientation === 'portrait' && !openThemeOnLoad ? 'content' : null,
   )
 
   /* -------------------------------------------------------------- *

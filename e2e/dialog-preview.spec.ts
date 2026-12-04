@@ -6,12 +6,13 @@
  * bildet mindre, så det ikke tar plassen fra innstillingene.
  *
  * Det gjelder alle dialogene som viser resultatet av innstillingene sine:
- * temaeditoren, gradienteditoren (lineær og radiær), mesh-editoren (stille og
- * animert) og delingsdialogen.
+ * gradienteditoren (lineær og radiær), mesh-editoren (stille og animert) og
+ * delingsdialogen. Temaet redigeres ikke lenger i en dialog, men i
+ * temaflaten (§ 15.6 A); den prøves i `theme-workspace.spec.ts`.
  */
 
 import { expect, test, type Locator, type Page } from './fixtures'
-import { nestedDeck, openSplitDialog } from './helpers'
+import { nestedDeck, openSplitDialog, showThemeTab, themeWorkspace } from './helpers'
 
 const SIZES = [
   { name: 'skrivebord', viewport: { width: 1440, height: 900 }, phone: false },
@@ -19,15 +20,14 @@ const SIZES = [
   { name: 'telefon på siden', viewport: { width: 844, height: 390 }, phone: true },
 ] as const
 
-/** Et nytt dekk, med temaeditoren åpen slik den er etter at dekket er laget. */
-async function newDeck(page: Page): Promise<Locator> {
+/** Et nytt dekk, med temaflatens fargefane åpen, der gradienter og mesh velges. */
+async function newDeck(page: Page): Promise<void> {
   await page.goto('/')
   await page.getByTestId('new-presentation').click()
   await page.getByTestId('presentation-title-input').fill('Faste forhåndsvisninger')
   await page.getByTestId('create-presentation').click()
-  const dialog = page.getByTestId('theme-modal')
-  await expect(dialog).toBeVisible()
-  return dialog
+  await expect(themeWorkspace(page)).toBeVisible()
+  await showThemeTab(page, 'colors')
 }
 
 /**
@@ -123,37 +123,6 @@ for (const size of SIZES) {
   test.describe(`faste forhåndsvisninger, ${size.name}`, () => {
     test.use({ viewport: size.viewport, isMobile: size.phone, hasTouch: size.phone })
     const tag = size.name === 'telefon på siden' ? {} : { tag: '@pr' }
-
-    test('temaeditoren: bildet står fast og følger endringene', tag, async ({ page }) => {
-      const dialog = await newDeck(page)
-      const preview = dialog.getByTestId('theme-preview')
-      await expectPinned(preview, 'før rulling')
-      expect(await scrollSettingsToEnd(dialog), 'innstillingene har noe å rulle').toBeGreaterThan(0)
-      const pinned = await expectPinned(preview, 'etter rulling')
-
-      // En liten andel av høyden, i slidens proporsjoner.
-      expect(pinned.height).toBeLessThanOrEqual(size.viewport.height / 3 + 1)
-      // Sliden i bildet har slidens proporsjoner, og hele komposisjonen står i feltet.
-      const drawn = (await preview.locator('.theme-preview__drawing .slide').first().boundingBox())!
-      expect(drawn.width / drawn.height).toBeCloseTo(16 / 9, 1)
-      const [whole, field] = await Promise.all([
-        preview.locator('.theme-preview__drawing').boundingBox(),
-        page.locator('.dialog__preview').boundingBox(),
-      ])
-      expect(whole!.y + whole!.height, 'hele komposisjonen står i feltet').toBeLessThanOrEqual(field!.y + field!.height + 0.5)
-      expect(whole!.x + whole!.width).toBeLessThanOrEqual(field!.x + field!.width + 0.5)
-
-      // En innstilling langt nede endrer bildet, og bildet står der det sto.
-      const before = await preview.innerHTML()
-      await dialog.getByTestId('theme-shadows').click()
-      await expect.poll(() => preview.innerHTML()).not.toBe(before)
-      await expectPinned(preview, 'etter en endring')
-
-      const done = dialog.getByTestId('theme-done')
-      await expectFooterReachable(page, done, preview)
-      await done.click()
-      await expect(dialog).toBeHidden()
-    })
 
     test('gradienteditoren og mesh-editoren: bildet står fast og følger endringene', tag, async ({ page }) => {
       await newDeck(page)

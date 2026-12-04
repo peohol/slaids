@@ -1,6 +1,8 @@
 import { aspectRatioLabel } from '../src/domain/imagePlan'
 import { expect, test } from './fixtures'
 import {
+  openTheme,
+  expectCurrentPage,
   G,
   addContentToZone,
   clickZone,
@@ -12,7 +14,6 @@ import {
   waitForSaved,
   watchForErrors,
   zoneRects,
-  chooseFromToolbarMenu,
   chooseKindInInspector,
   chooseSlideAction,
   openSlideMenu,
@@ -116,9 +117,9 @@ test.describe('slides and content', () => {
     // A plain click is navigation, not a drag — on the thumbnail and on the
     // number row above it alike.
     await page.getByTestId('filmstrip-thumb').nth(3).click()
-    await expect(page.getByTestId('statusbar')).toContainText('Slide 4 av 5')
+    await expectCurrentPage(page, 'Slide 4 av 5')
     await items.nth(2).locator('.filmstrip__index').click()
-    await expect(page.getByTestId('statusbar')).toContainText('Slide 3 av 5')
+    await expectCurrentPage(page, 'Slide 3 av 5')
     expect(await order()).toEqual(before)
 
     // The number row is as much a handle as the thumbnail: from the row's left
@@ -319,11 +320,11 @@ test.describe('slides and content', () => {
 
     await page.getByTestId('filmstrip-thumb').nth(1).click()
     await expect(stage(page)).toContainText('Første slide')
-    await expect(page.getByTestId('statusbar')).toContainText('Slide 2 av 3')
+    await expectCurrentPage(page, 'Slide 2 av 3')
 
     await page.getByTestId('filmstrip-thumb').nth(2).click()
     await expect(stage(page)).toContainText('Andre slide')
-    await expect(page.getByTestId('statusbar')).toContainText('Slide 3 av 3')
+    await expectCurrentPage(page, 'Slide 3 av 3')
   })
 
   test('toggles the title zone and restores the main area', { tag: '@pr' }, async ({ page }) => {
@@ -453,13 +454,13 @@ test.describe('slides and content', () => {
 
   test('changes the presentation typography globally', async ({ page }) => {
     await createPresentation(page, 'Tema')
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-    await expect(page.getByTestId('theme-modal')).toBeVisible()
+    await openTheme(page, 'fonts')
+    await expect(page.getByTestId('theme-workspace')).toBeVisible()
     // Colour is a section's, so the theme modal offers none: what is global is
     // the two typefaces and the two scales.
-    await expect(page.locator('[data-testid="theme-modal"] [data-testid="palette"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid="theme-workspace"] [data-testid="palette"]')).toHaveCount(0)
     await page.getByTestId('theme-body-font').selectOption({ label: 'Merriweather' })
-    await page.getByRole('button', { name: 'Ferdig' }).click()
+    await page.getByTestId('theme-done').click()
 
     const font = await page.evaluate(
       () => getComputedStyle(document.querySelector('.slide') as HTMLElement).fontFamily,
