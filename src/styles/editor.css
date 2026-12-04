@@ -4314,10 +4314,89 @@
   min-width: 200px;
 }
 
-.theme-effects {
+.theme-effects,
+.theme-shadow__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+/*
+ * Skyggegruppen (§ 15.6 C): eksemplet og bryteren øverst, tallene og fargen i
+ * to spalter under.
+ */
+.theme-shadow__top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.theme-shadow__switch {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+ * Fargen står i rutenettet ved siden av opasiteten, bygget som en
+ * `range-control`: etiketten på første linje, rutene under.
+ */
+.theme-shadow__color-row {
+  display: grid;
+  grid-template-rows: minmax(24px, auto) auto;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.theme-shadow__color-row[data-disabled] {
+  opacity: 0.55;
+}
+
+/*
+ * Et utsnitt av en slide i logiske px (264 × 144), tegnet i målestokken
+ * `--theme-shadow-sample-scale`, så skyggen har samme forhold til kortet som
+ * på sliden. En lys flate under, så en mørk skygge synes i begge utseender.
+ */
+.theme-shadow__sample {
+  --theme-shadow-sample-width: 264px;
+  --theme-shadow-sample-height: 144px;
+  flex: none;
+  width: calc(var(--theme-shadow-sample-width) * var(--theme-shadow-sample-scale));
+  height: calc(var(--theme-shadow-sample-height) * var(--theme-shadow-sample-scale));
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #e8ecf1;
+  box-shadow: inset 0 0 0 1px var(--chrome-swatch-edge);
+}
+
+.theme-shadow__sample-stage {
+  position: relative;
+  width: var(--theme-shadow-sample-width);
+  height: var(--theme-shadow-sample-height);
+  transform: scale(var(--theme-shadow-sample-scale));
+  transform-origin: 0 0;
+}
+
+.theme-shadow__sample-card {
+  position: absolute;
+  inset: 36px 56px;
+  background: #ffffff;
+}
+
+.theme-shadow__color {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--chrome-swatch-edge);
+  cursor: pointer;
+}
+
+span.theme-shadow__color {
+  cursor: default;
 }
 
 .theme-templates__tabs {
@@ -4421,7 +4500,8 @@
   max-width: none;
 }
 
-.theme-workspace[data-shell='compact'] .theme-effects {
+.theme-workspace[data-shell='compact'] .theme-effects,
+.theme-workspace[data-shell='compact'] .theme-shadow__grid {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -5085,4 +5165,9 @@
 .video-large__stage {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+:root[data-coarse='true'] .theme-shadow__color {
+  width: 40px;
+  height: 40px;
 }

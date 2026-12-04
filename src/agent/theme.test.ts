@@ -338,6 +338,39 @@ describe('set_theme', () => {
     expect((await stored(context, deck.presentationId)).theme.slideTitleStyle).toBe('pill')
   })
 
+  it('endrer skyggen egenskap for egenskap, og av/på beholder verdiene', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const before = (await stored(context, deck.presentationId)).theme.boxShadow
+
+    const first = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadow: { blur: 0, offsetX: -12, color: '#AB0' },
+    })
+    expect(first.theme.boxShadow).toEqual({ ...before, blur: 0, offsetX: -12, color: '#aabb00' })
+
+    // Et kall med bare én egenskap rører ikke de andre, og bryteren rører ingen av dem.
+    await ok(context, 'set_theme', { presentationId: deck.presentationId, boxShadow: { opacity: 0.5 } })
+    const off = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadows: false,
+    })
+    const expected = { ...before, blur: 0, offsetX: -12, color: '#aabb00', opacity: 0.5 }
+    expect(off.theme).toMatchObject({ boxShadows: false, boxShadow: expected })
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(expected)
+  })
+
+  it('avviser en skygge utenfor grensene eller med ukjent egenskap, uten å skrive', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const before = (await stored(context, deck.presentationId)).theme.boxShadow
+    for (const boxShadow of [{ blur: 65 }, { spread: -33 }, { offsetY: 99 }, { opacity: 1.2 }, { color: 'rød' }, { radius: 4 }]) {
+      const refused = await fails(context, 'set_theme', { presentationId: deck.presentationId, boxShadow })
+      expect(refused.code).toBe('INVALID_INPUT')
+    }
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(before)
+  })
+
   it('avviser et ukjent utseende på slidetittelen uten å skrive', async () => {
     const context = freshContext()
     const deck = await newDeck(context)

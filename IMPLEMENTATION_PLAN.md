@@ -2459,8 +2459,10 @@ kortet. Inneslutningsregelen (§17) handler om *innhold*, og klippingen hører
 derfor hjemme på innholdsboksen, som er nøyaktig sonens boks — ikke på
 sone-elementet. Da er sonen selv uklippet, og skyggen har plass. Det koster
 ingen layout: en skygge er maling, så kortet fyller fortsatt sonen nøyaktig
-og det er fortsatt én avstand mellom to kort. Skyggen holdes innenfor `G`,
-slik at to naboskygger møtes i gapet i stedet for å nå hverandres kort.
+og det er fortsatt én avstand mellom to kort. Standardskyggen holdes innenfor
+`G`, slik at to naboskygger møtes i gapet i stedet for å nå hverandres kort;
+en større skygge temaet har valgt (§ 15.6 C), kan nå inn over naboen, men
+flytter fortsatt ingenting.
 
 ### 13.3 Titled card
 
@@ -2507,11 +2509,11 @@ har dratt liten (§ «Forminsket visning»): en person som endrer noe i
 temadialogen får det alltid (`HUMAN_EDIT`), mens agentens `set_theme`
 måler dekket og avviser.
 
-**Skygger** kan slås av for hele dekket (`boxShadows`). Det gjelder alle
-`box-shadow`-er på slidene – kort, bilder, inndelingspiller, miniapp-rammer og
-deres `--slaids-shadow` – og leses ett sted (`cardShadow` i `metrics.ts`).
-Tekstskygger for lesbarhet er ikke berørt. En skygge er maling, så valget
-måles aldri.
+**Skygger** kan slås av for hele dekket (`boxShadows`) og justeres
+(`boxShadow`, § 15.6 C). Det gjelder alle `box-shadow`-er på slidene – kort,
+bilder, inndelingspiller, miniapp-rammer og deres `--slaids-shadow` – og leses
+ett sted (`cardShadow` i `metrics.ts`). Tekstskygger for lesbarhet er ikke
+berørt. En skygge er maling, så valget måles aldri.
 
 ### 13.4 Bilde
 
@@ -3820,6 +3822,8 @@ type PresentationTheme = {
   fontScale: number
   /** Om kort, bilder, piller og miniapp-rammer kaster skygge. Se § 13.3. */
   boxShadows: boolean
+  /** Skyggen de kaster, i logiske slide-px; beholdes når skyggene er av. Se § 15.6 C. */
+  boxShadow: { offsetX: number; offsetY: number; blur: number; spread: number; color: string; opacity: number }
   /** Hvordan et kort med tittel tegner tittelen. Se § 13.3. */
   titledCardStyle: 'joined' | 'tab' | 'floating'
   /** Slidetittelen som ren tekst eller tittelpille. Se § 8. */
