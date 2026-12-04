@@ -820,6 +820,9 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
 export async function closeTheme(page: Page): Promise<void> {
   await themeWorkspace(page).getByTestId('theme-done').click()
   await expect(themeWorkspace(page)).toHaveCount(0)
+  // Scenen får mer plass når flaten lukkes, og ny skala et bilde eller to
+  // senere. Et punkt på sliden regnet om før det, treffer der sliden var.
+  await stageSettled(page)
 }
 
 /** Plassene i Skrifter-fanen: den felles skriften og hver rolle som kan ha sin egen. */
