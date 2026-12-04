@@ -178,6 +178,11 @@ layoutet er nestet.
   nedskalering til det sliden trenger, komprimering, fjerning av metadata og
   deduplisering – for ett bilde eller hele presentasjonen, uten synlig
   kvalitetstap (se `docs/IMAGE_OPTIMIZATION.md`)
+- filoversikt («Filer …» i Presentasjon-menyen): hver fil med størrelse, hvor mye
+  som er i bruk og ikke, filter for ubrukte filer og «Slett ubrukte filer» med
+  bekreftelse. Serveren avgjør hva som faktisk er ubrukt og sletter både
+  referansen og dataene; bildeoptimaliseringen tilbyr den samme slettingen som
+  et eget valg
 - hver fil som lastes opp valideres før den lagres, og det gjelder uansett hvor
   den kom fra: et rasterbilde må være en hel, lesbar fil, og en SVG tolkes og
   saneres av Slaids' egen parser – skript, `onclick`, `javascript:`-lenker og
@@ -784,6 +789,7 @@ museklikk eller databasetilgang:
 | `list_gradients`, `save_gradient`, `update_gradient`, `delete_gradient` | gradientbiblioteket: de innebygde (også mesh) og brukerens egne, i den formen fargefeltene tar |
 | `add_reference`, `update_reference`, `delete_reference`                | referansene citations peker på                |
 | `delete_unused_references`                                             | rydder bort referanser ingenting siterer      |
+| `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
 | `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren) |
 | `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den |
 
@@ -801,6 +807,7 @@ vei ut igjen:
 | `set_image_caption` | posisjon, tekst og farge                               | bildeteksten                   |
 | `list_assets`       | `presentationId`                                       | filene, med `used`             |
 | `delete_asset`      | `assetId`                                              | filen ut av dekket, bytene med |
+| `delete_unused_assets` | eventuelt `assetIds` (ellers alle ubrukte)          | de ubrukte filene ut, `freedBytes` |
 
 - **Agenten kan laste opp ferdige bilder.** Formatet leses ut av bytene, ikke av
   hva kalleren kaller filen – og hele filen gås gjennom, ikke bare filhodet: en
@@ -1077,7 +1084,14 @@ Noen ting til er verdt å vite om hvordan laget oppfører seg:
   `fileRemoved` sier om det siste faktisk skjedde – lest av lagringen selv, ikke
   utledet av at kallet gikk igjennom. `delete_unused_references`
   regner sandkassen som bruk, av samme grunn, og er idempotent: et andre kall
-  fjerner ingenting og flytter ingen revisjon.
+  fjerner ingenting og flytter ingen revisjon. `delete_unused_assets` rydder
+  alle ubrukte filer i ett kall – eller bare `assetIds`, listen en bruker har
+  bekreftet – med samme regel for hva som er i bruk: hver fil vurderes mot det
+  lagrede dokumentet i det kallet kjøres, så en fil som er tatt i bruk siden,
+  står i `keptInUse` og blir stående. `freedBytes` teller bare filer der bytene
+  faktisk ble slettet (`fileRemoved`). Appens «Slett ubrukte filer» kjører den
+  samme operasjonen på serveren, med brukerens vanlige innlogging
+  (`POST /api/agent/v1/files/delete-unused`).
 - **Agenten skriver aldri editorens JSON.** Tekst sendes som navngitte blokker –
   avsnitt, overskrift, sitat, punktliste, nummerert liste – med fet/kursiv og
   citations som peker på reference-ID-er, aldri på et nummer. `inspect_slide`

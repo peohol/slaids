@@ -284,8 +284,14 @@ test.describe('optimising pictures', () => {
     await stage(page).locator(`.slide-zone[data-node-id="${zones[1].id}"] .image-panel`).click()
     await page.getByTestId('optimize-image').click()
     await expect(page.getByTestId('optimize-fork-note')).toBeVisible()
+    // The copy is smaller than the file, but it comes on top of the original,
+    // which stays: the storage grows by the whole copy, and says so.
+    const copySize = await page.getByTestId('optimize-summary').locator('dd').first().locator('strong').last().textContent()
+    await expect(page.getByTestId('optimize-saving')).toHaveText(`ca. ${copySize} mer`)
     await page.getByTestId('optimize-confirm').click()
     await expect(page.getByTestId('optimize-done')).toBeVisible()
+    await expect(page.getByTestId('optimize-forked')).toBeVisible()
+    await expect(page.getByTestId('optimize-result')).toContainText('mer plass')
     await page.getByTestId('optimize-close').click()
     await waitForSaved(page)
 

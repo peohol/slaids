@@ -97,6 +97,7 @@ function mountShared(): HTMLElement {
           onPresent={noop}
           onOpenImageBrief={noop}
           onOptimizeImages={noop}
+          onOpenFiles={noop}
 shareQrPage
 onToggleShareQrPage={noop}
           onToggleShare={noop}

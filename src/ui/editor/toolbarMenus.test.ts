@@ -19,6 +19,7 @@ const presentation = (overrides: Partial<PresentationToolHandlers> = {}): Presen
   onOpenReferences: noop,
   onOpenImageBrief: noop,
   onOptimizeImages: noop,
+  onOpenFiles: noop,
   shareQrPage: true,
   onToggleShareQrPage: noop,
   ...overrides,
@@ -32,6 +33,7 @@ describe('presentationToolEntries', () => {
       'open-references',
       'open-image-brief',
       'optimize-images',
+      'open-files',
       'toggle-share-qr-page',
     ])
   })
@@ -44,10 +46,11 @@ describe('presentationToolEntries', () => {
       onOpenReferences: () => ran.push('references'),
       onOpenImageBrief: () => ran.push('image-brief'),
       onOptimizeImages: () => ran.push('optimize'),
+      onOpenFiles: () => ran.push('files'),
       onToggleShareQrPage: () => ran.push('share-qr-page'),
     })
     for (const entry of presentationToolEntries(handlers)) entry.onSelect()
-    expect(ran).toEqual(['rename', 'templates', 'references', 'image-brief', 'optimize', 'share-qr-page'])
+    expect(ran).toEqual(['rename', 'templates', 'references', 'image-brief', 'optimize', 'files', 'share-qr-page'])
   })
 
   it('viser om QR-kodesiden er på, og bare den er et valg', () => {

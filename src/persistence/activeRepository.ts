@@ -74,6 +74,24 @@ export function resolveRepository(): SlaidsRepository {
   return dexieInstance
 }
 
+/**
+ * A repository of its own over the same store as the active one.
+ *
+ * Every repository remembers which version of a presentation its caller builds
+ * on, and a read moves that memory. Work that only *checks* the stored
+ * document – and never hands what it read to the editor – must therefore not
+ * read through the editor's repository: the editor's next save would then be
+ * guarded by a version it never saw, and could overwrite a change saved
+ * elsewhere in between. This one keeps its own memory, the way a server or
+ * another tab does. A test override is shared as it is.
+ */
+export function detachedRepository(): SlaidsRepository {
+  if (override) return override
+  const state = readSupabaseConfigState()
+  if (state.kind === 'incomplete') throw new SupabaseConfigurationError(state.missing)
+  return state.kind === 'configured' ? new SupabaseSlaidsRepository(getSupabaseClient) : new DexieSlaidsRepository()
+}
+
 /** Test seam: pin the active repository, or pass `null` to go back to the mode. */
 export function setRepositoryOverride(next: SlaidsRepository | null): void {
   override = next

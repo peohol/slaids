@@ -26,7 +26,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SlidePreviewRenderer } from '../../agent/preview'
 import type { DeckPdfRenderer } from '../../export/deckPdf'
 import { SupabaseAgentTokens } from '../../persistence/agentTokens'
-import { readUserAccess } from '../../persistence/slaidsUsers'
+import { isActiveAccess, readUserAccess } from '../../persistence/slaidsUsers'
 import { sharedBrowser } from '../../render/chromium'
 import { renderGate } from '../../render/gate'
 import { chromiumDeckPdfRenderer } from '../../render/pdf'
@@ -117,6 +117,11 @@ export function wireAgentApi(input: {
     ...(pdf
       ? { pdfExport: { sessionUser, ...supabasePdfExportLookups(client), render: pdf } }
       : {}),
+    fileCleanup: {
+      sessionUser,
+      isActiveUser: async (userId) => isActiveAccess(await readUserAccess(client, userId)),
+      contextFor: (userId) => agentContextFor(client, { ownerId: userId }),
+    },
     contextFor: (principal) => agentContextFor(client, principal, preview),
     audit,
     maxRequestBytes: config.maxRequestBytes,

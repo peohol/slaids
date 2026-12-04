@@ -190,13 +190,66 @@ export function removeAsset(presentation: Presentation, assetId: string): Result
   )
 }
 
-/** Drop metadata for assets nothing references any more. */
-export function pruneAssets(presentation: Presentation): {
+/** Samlet størrelse på filene, slik referansene oppgir den. */
+export function totalAssetBytes(assets: readonly AssetRef[]): number {
+  return assets.reduce((sum, asset) => sum + asset.byteSize, 0)
+}
+
+/**
+ * Filoversikten: hver fil med om den er i bruk, og summene.
+ *
+ * Bygget på `usedAssetIds`, den samme definisjonen slettingen sjekker mot, så
+ * oversikten og slettingen kan aldri være uenige om hva som er ubrukt.
+ * Størrelsene er referansenes egne (`byteSize`), som lagringen skriver ut fra
+ * de lagrede bytene – ingenting lastes ned for å regne dem ut.
+ */
+export interface AssetStorageOverview {
+  files: { ref: AssetRef; used: boolean }[]
+  unused: AssetRef[]
+  totalBytes: number
+  usedBytes: number
+  unusedBytes: number
+}
+
+export function assetStorageOverview(presentation: Presentation): AssetStorageOverview {
+  const used = usedAssetIds(presentation)
+  const files = presentation.assets.map((ref) => ({ ref, used: used.has(ref.id) }))
+  const unused = files.filter((file) => !file.used).map((file) => file.ref)
+  const totalBytes = totalAssetBytes(presentation.assets)
+  const unusedBytes = totalAssetBytes(unused)
+  return { files, unused, totalBytes, usedBytes: totalBytes - unusedBytes, unusedBytes }
+}
+
+export interface PrunedAssets {
   presentation: Presentation
+  /** Filene som ble tatt ut av dokumentet. Bytene er kallerens å slette. */
   removed: AssetRef[]
-} {
-  const removed = unusedAssets(presentation)
-  if (removed.length === 0) return { presentation, removed: [] }
+  /** Etterspurte filer som er i bruk nå, og som derfor ble stående. */
+  inUse: string[]
+  /** Etterspurte id-er presentasjonen ikke har (lenger). */
+  missing: string[]
+}
+
+/**
+ * Drop metadata for assets nothing references any more.
+ *
+ * `only` snevrer inn til filene en bruker har sett og bekreftet. Hver av dem
+ * sjekkes på nytt mot dokumentet slik det er *nå*: en fil som er tatt i bruk
+ * siden listen ble vist, havner i `inUse` og blir stående. Uten `only` gjelder
+ * det alle ubrukte filer.
+ */
+export function pruneAssets(
+  presentation: Presentation,
+  only?: readonly string[],
+): PrunedAssets {
+  const used = usedAssetIds(presentation)
+  const wanted = only ? new Set(only) : null
+  const removed = presentation.assets.filter(
+    (asset) => !used.has(asset.id) && (wanted === null || wanted.has(asset.id)),
+  )
+  const inUse = wanted ? [...wanted].filter((id) => used.has(id) && hasAsset(presentation, id)) : []
+  const missing = wanted ? [...wanted].filter((id) => !hasAsset(presentation, id)) : []
+  if (removed.length === 0) return { presentation, removed: [], inUse, missing }
   const removedIds = new Set(removed.map((asset) => asset.id))
   return {
     presentation: touch({
@@ -204,6 +257,8 @@ export function pruneAssets(presentation: Presentation): {
       assets: presentation.assets.filter((asset) => !removedIds.has(asset.id)),
     }),
     removed,
+    inUse,
+    missing,
   }
 }
 

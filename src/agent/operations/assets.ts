@@ -20,6 +20,7 @@ import { z } from 'zod'
 import { RASTER_POLICY, VECTOR_POLICY } from '../design'
 import {
   hasAsset,
+  pruneAssets,
   removeAsset,
   setImageAsset,
   setZoneContent,
@@ -336,4 +337,94 @@ export const deleteAsset = defineOperation({
   },
 })
 
-export const assetOperations = [uploadAsset, createSvgAsset, setZoneAsset, listAssets, deleteAsset]
+/* ------------------------------------------------------------------ *
+ * delete_unused_assets
+ * ------------------------------------------------------------------ */
+
+/** Én fil opprydningen tok ut av dekket. */
+export interface DeletedUnusedAsset {
+  assetId: string
+  /** Filens størrelse ifølge referansen, den samme som filoversikten viser. */
+  byteSize: number
+  /** Om bytene faktisk ble slettet. Se `DeletedAsset.fileRemoved`. */
+  fileRemoved: boolean
+}
+
+export interface DeletedUnusedAssets {
+  presentationId: string
+  deleted: DeletedUnusedAsset[]
+  /** Etterspurte filer som er i bruk nå, og derfor ble stående. */
+  keptInUse: string[]
+  /** Etterspurte id-er dekket ikke har (lenger). */
+  notFound: string[]
+  /** Bytene som faktisk forsvant fra lagringen: bare filer med `fileRemoved`. */
+  freedBytes: number
+}
+
+/** Mer enn noen presentasjon har filer; grensen holder bare forespørselen liten. */
+const MAX_CLEANUP_ASSET_IDS = 2000
+
+export const deleteUnusedAssets = defineOperation({
+  name: 'delete_unused_assets',
+  summary:
+    'Slett alle filer ingenting i presentasjonen viser – på slidene, i sandkassen eller som logo – både referansen og bytene. Med assetIds vurderes bare de filene; en fil som er i bruk når kallet kjøres, blir alltid stående.',
+  mutates: true,
+  // Samme autoritet som `delete_asset`, og av samme grunn: operasjonen holder
+  // seg til fillisten. Den tar bare ut filer dekket ikke viser, så den kan
+  // aldri endre en slide.
+  scopes: ['assets:write'],
+  input: z.strictObject({
+    presentationId: presentationIdSchema,
+    expectedRevision: expectedRevisionSchema,
+    assetIds: z
+      .array(assetIdSchema)
+      .min(1)
+      .max(MAX_CLEANUP_ASSET_IDS)
+      .optional()
+      .describe(
+        'Bare disse filene vurderes, typisk listen brukeren bekreftet. Hver av dem sjekkes på nytt; en fil som er tatt i bruk siden, står i keptInUse. Utelatt: alle ubrukte filer.',
+      ),
+  }),
+  async run(context, input): Promise<AgentResult<DeletedUnusedAssets & { revision: string }>> {
+    // Samme rekkefølge som `delete_asset`. Dokumentet lagres først, vurdert mot
+    // det lagrede dokumentet slik det er nå og lagret med vakt mot det, så en
+    // samtidig endring gir CONFLICT i stedet for at en fil som nettopp ble tatt
+    // i bruk, mister bytene sine. Bytene slettes først når dokumentet som ikke
+    // lenger nevner dem, er lagret.
+    const pruned = await mutatePresentation(context, input, (presentation) => {
+      const result = pruneAssets(presentation, input.assetIds)
+      return ok({
+        presentation: result.presentation,
+        value: { removed: result.removed, inUse: result.inUse, missing: result.missing },
+      })
+    })
+    if (!pruned.ok) return pruned
+
+    const { removed, inUse, missing, revision } = pruned.value
+    const deleted: DeletedUnusedAsset[] = []
+    for (const ref of removed) {
+      deleted.push({
+        assetId: ref.id,
+        byteSize: ref.byteSize,
+        fileRemoved: await deleteAssetFile(context, ref.id),
+      })
+    }
+    return agentOk({
+      presentationId: input.presentationId,
+      revision,
+      deleted,
+      keptInUse: inUse,
+      notFound: missing,
+      freedBytes: deleted.reduce((sum, file) => sum + (file.fileRemoved ? file.byteSize : 0), 0),
+    })
+  },
+})
+
+export const assetOperations = [
+  uploadAsset,
+  createSvgAsset,
+  setZoneAsset,
+  listAssets,
+  deleteAsset,
+  deleteUnusedAssets,
+]

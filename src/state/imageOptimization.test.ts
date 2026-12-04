@@ -40,6 +40,9 @@ import {
   type RasterProcessor,
 } from './imageOptimization'
 import type { RasterJob, RasterResult } from './imagePipeline'
+import { createVersionedPresentations, TEST_OWNER_ID } from '../persistence/supabaseTestClient'
+import { ASSETS_TABLE } from '../persistence/supabaseRepository'
+import { deleteUnusedFiles } from './fileCleanup'
 
 let counter = 0
 const databases: SlaidsDatabase[] = []
@@ -154,6 +157,8 @@ function editorFor(repository: SlaidsRepository, presentation: Presentation, sav
     pending: () => queued.length,
     deps: {
       repository,
+      // One reader in these tests; the concurrency test gives the reader its own.
+      reader: repository,
       current: () => current,
       commit: (next: Presentation) => {
         current = next
@@ -408,6 +413,38 @@ describe('analysing', () => {
     expect(analysis.summary.after).toBeLessThan(analysis.summary.before)
   })
 
+  it('leaves unused files alone: never read, merged, planned or counted', async () => {
+    const repository = freshRepository()
+    const bytes = bigFile(9)
+    // `a_copy` er en identisk kopi som ingenting viser, og `a_other` en ubrukt fil.
+    const deck = deckWith(createLeaf(createImage('a_first')), [
+      ref('a_first', bytes),
+      ref('a_copy', bytes),
+      ref('a_other', bigFile(3, 7000)),
+    ])
+    await seed(repository, deck, { a_first: bytes, a_copy: bytes, a_other: bigFile(3, 7000) })
+    const read: string[] = []
+    const watched: SlaidsRepository = new Proxy(repository, {
+      get(target, property, receiver) {
+        if (property === 'getAsset') {
+          return async (id: string) => {
+            read.push(id)
+            return target.getAsset(id)
+          }
+        }
+        const value: unknown = Reflect.get(target, property, receiver)
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+      },
+    })
+
+    const analysis = await analyzeImages(deck, { kind: 'all' }, { repository: watched, processor: fakeProcessor() })
+    expect(analysis.duplicates).toEqual([])
+    expect(analysis.items.map((item) => item.plan.ref.id)).toEqual(['a_first'])
+    expect(read.filter((id) => id !== 'a_first')).toEqual([])
+    expect(analysis.presentation.assets.map((asset) => asset.id)).toEqual(['a_first', 'a_copy', 'a_other'])
+    expect(analysis.summary.before).toBe(bytes.byteLength)
+  })
+
   it('never merges on a stale hash: same size and recorded hash, other stored bytes, stay two files', async () => {
     const repository = freshRepository()
     const bytes = bigFile(7)
@@ -474,8 +511,11 @@ describe('applying', () => {
 
     const report = await applyImageOptimization(analysis, editor.deps)
 
-    expect(report).toMatchObject({ replaced: 1, failed: [], saved: true, orphaned: [] })
+    expect(report).toMatchObject({ replaced: 1, failed: [], saved: true, orphaned: [], forked: 0 })
+    expect(report).toMatchObject({ freedBytes: original.byteLength, addedBytes: realImages.png().byteLength })
     expect(report.savedBytes).toBe(original.byteLength - realImages.png().byteLength)
+    // The estimate and the result use the same rule.
+    expect(analysis.summary.before - analysis.summary.after).toBe(report.savedBytes)
 
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([newId])
@@ -541,7 +581,9 @@ describe('applying', () => {
     const report = await applyImageOptimization(analysis, editor.deps)
 
     expect(report.saved).toBe(false)
-    expect(report.savedBytes).toBe(0)
+    // Nothing is freed yet; the new file is already stored, so the storage has grown by it.
+    expect(report).toMatchObject({ freedBytes: 0, addedBytes: realImages.png().byteLength })
+    expect(report.savedBytes).toBe(-realImages.png().byteLength)
     // The editor holds the new document; the store still holds the old one and
     // every file either of them points at.
     expect(panelAssetIds(editor.current())).toEqual([newId])
@@ -590,7 +632,7 @@ describe('applying', () => {
     // The editor was left with the write still pending, so the store never got
     // the rewrite. Running the deferred work anyway must not touch a file the
     // stored document is still showing.
-    await reclaimReplacedAssets(repository, deck.id, ['a_big'])
+    await reclaimReplacedAssets({ reader: repository, repository }, deck.id, ['a_big'])
 
     expect(panelAssetIds(await repository.loadPresentation(deck.id))).toEqual(['a_big'])
     expect(await repository.getAsset('a_big')).not.toBeNull()
@@ -648,6 +690,117 @@ describe('applying', () => {
     expect((await tabA.loadPresentation(deck.id)).title).toBe('Etterpå')
   })
 
+  it('checks the stored document through a reader of its own, so a change saved elsewhere in between is never overwritten', async () => {
+    const database = freshDatabase()
+    const editorRepository = new DexieSlaidsRepository(database)
+    const elsewhere = new DexieSlaidsRepository(database)
+    const original = bigFile(1)
+    const deck = deckWith(createLeaf(createImage('a_big')), [ref('a_big', original)])
+    await seed(editorRepository, deck, { a_big: original })
+    const analysis = await analyzeImages(
+      deck,
+      { kind: 'all' },
+      { repository: editorRepository, processor: fakeProcessor() },
+    )
+    const editor = editorFor(editorRepository, deck)
+    const report = await applyImageOptimization(analysis, {
+      ...editor.deps,
+      reader: new DexieSlaidsRepository(database),
+      save: async () => {
+        const saved = await editor.deps.save()
+        // Another tab saves a change after the rewrite lands, before the check.
+        const theirs = await elsewhere.loadPresentation(deck.id)
+        await elsewhere.savePresentation({ ...theirs, title: 'Endret i en annen fane' })
+        return saved
+      },
+    })
+    expect(report).toMatchObject({ saved: true, orphaned: [] })
+    expect(await editorRepository.getAsset('a_big')).toBeNull()
+
+    // The cleanup that follows in the same dialog deletes nothing, and reads nothing …
+    await deleteUnusedFiles({
+      presentationId: deck.id,
+      assetIds: ['a_unused'],
+      save: async () => true,
+      adopt: () => {
+        throw new Error('nothing was deleted, so nothing is taken in')
+      },
+      run: async ({ presentationId, assetIds }) => ({
+        presentationId,
+        deleted: [],
+        keptInUse: assetIds,
+        notFound: [],
+        freedBytes: 0,
+      }),
+      repository: editorRepository,
+    })
+    // … so the editor's next save is refused instead of overwriting the other tab.
+    await expect(
+      editorRepository.savePresentation({ ...editor.current(), title: 'Fra editoren' }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    expect((await elsewhere.loadPresentation(deck.id)).title).toBe('Endret i en annen fane')
+  })
+
+  it('in Supabase too: the check reads through a client of its own and leaves the editor\'s version alone', async () => {
+    const deck = deckWith(createLeaf(createImage('a_new')), [ref('a_new', bigFile(2))])
+    const rows = createVersionedPresentations([deck])
+    const editorRepository = rows.repository()
+    // The rewrite lands …
+    const opened = await editorRepository.loadPresentation(deck.id)
+    await editorRepository.savePresentation(opened)
+    // … another session saves a change …
+    const elsewhere = rows.repository()
+    const theirs = await elsewhere.loadPresentation(deck.id)
+    await elsewhere.savePresentation({ ...theirs, title: 'Endret et annet sted' })
+    // … and only then are the replaced files checked.
+    await reclaimReplacedAssets({ reader: rows.repository(), repository: editorRepository }, deck.id, ['a_big'])
+
+    await expect(
+      editorRepository.savePresentation({ ...opened, title: 'Fra editoren' }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    expect(rows.stored(deck.id).title).toBe('Endret et annet sted')
+  })
+
+  it('leaves a failed removal with the editor\'s own repository, whose ordinary retry clears it without lifting the write guard', async () => {
+    const deck = deckWith(createLeaf(createImage('a_new')), [ref('a_new', bigFile(2))])
+    const objectPath = `${TEST_OWNER_ID}/${deck.id}/a_big`
+    let storageWorks = false
+    const removed: string[][] = []
+    const rows = createVersionedPresentations([deck], {
+      assets: [{ id: 'a_big', presentation_id: deck.id, object_path: objectPath }],
+      storage: {
+        remove: (paths) => {
+          removed.push(paths)
+          return storageWorks ? { data: [] } : { error: { message: 'Storage svarte ikke.' } }
+        },
+      },
+    })
+    const editorRepository = rows.repository()
+    const opened = await editorRepository.loadPresentation(deck.id)
+    await editorRepository.savePresentation(opened)
+
+    // The row goes, the bytes stay for now: the file is reported as left behind …
+    expect(
+      await reclaimReplacedAssets({ reader: rows.repository(), repository: editorRepository }, deck.id, ['a_big']),
+    ).toEqual(['a_big'])
+    expect(rows.tables[ASSETS_TABLE]).toEqual([])
+
+    // … and another session saves a change before the store is well again.
+    const elsewhere = rows.repository()
+    const theirs = await elsewhere.loadPresentation(deck.id)
+    await elsewhere.savePresentation({ ...theirs, title: 'Endret et annet sted' })
+
+    // The editor's ordinary cleanup still knows the path and takes the bytes …
+    storageWorks = true
+    expect(await editorRepository.deleteOrphanAssets()).toBeGreaterThanOrEqual(1)
+    expect(removed).toEqual([[objectPath], [objectPath]])
+    // … without having read anything that would let its next save overwrite.
+    await expect(
+      editorRepository.savePresentation({ ...opened, title: 'Fra editoren' }),
+    ).rejects.toBeInstanceOf(RepositoryConflictError)
+    expect(rows.stored(deck.id).title).toBe('Endret et annet sted')
+  })
+
   it('keeps the files it cannot account for when the document cannot be read', async () => {
     const repository = freshRepository()
     const original = bigFile(1)
@@ -663,7 +816,7 @@ describe('applying', () => {
 
     // Not knowing what the document says is a reason to keep a file, never to
     // delete one.
-    expect(await reclaimReplacedAssets(unreadable, deck.id, ['a_big'])).toEqual(['a_big'])
+    expect(await reclaimReplacedAssets({ reader: unreadable, repository }, deck.id, ['a_big'])).toEqual(['a_big'])
     expect(await repository.getAsset('a_big')).not.toBeNull()
   })
 
@@ -736,10 +889,39 @@ describe('applying', () => {
     const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
 
     expect(report.replacements.size).toBe(0)
+    // The original stays for the restore point: the storage grows by the copy,
+    // and the estimate said so before it was applied.
+    const forkSize = realImages.png().byteLength
+    expect(report).toMatchObject({ forked: 1, addedBytes: forkSize, freedBytes: 0, savedBytes: -forkSize })
+    expect(analysis.summary.after - analysis.summary.before).toBe(forkSize)
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([forkId])
     expect(stored.assets.map((asset) => asset.id).sort()).toEqual([forkId, 'a_logo'].sort())
     expect(await repository.getAsset('a_logo')).not.toBeNull()
+  })
+
+  it('counts nothing as freed when the old file cannot be deleted from the store', async () => {
+    const repository = freshRepository()
+    const original = bigFile(1)
+    const deck = deckWith(createLeaf(createImage('a_big')), [ref('a_big', original)])
+    await seed(repository, deck, { a_big: original })
+    const analysis = await analyzeImages(deck, { kind: 'all' }, { repository, processor: fakeProcessor() })
+    // The store refuses to let go of the old file.
+    const stubborn: SlaidsRepository = new Proxy(repository, {
+      get(target, key, receiver) {
+        if (key === 'deleteAsset') return async () => false
+        const value = Reflect.get(target, key, receiver)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+    const editor = editorFor(repository, deck)
+    const report = await applyImageOptimization(analysis, { ...editor.deps, repository: stubborn })
+
+    expect(report.orphaned).toEqual(['a_big'])
+    expect(report).toMatchObject({ freedBytes: 0, addedBytes: realImages.png().byteLength })
+    expect(report.savedBytes).toBe(-realImages.png().byteLength)
+    // The estimate assumed the old file would go; the result only counts what went.
+    expect(analysis.summary.before - analysis.summary.after).toBe(original.byteLength - realImages.png().byteLength)
   })
 
   it('replaces a shared file everywhere at once, sized by its largest use', async () => {
@@ -810,6 +992,7 @@ describe('applying', () => {
     const commit = vi.fn()
     const report = await applyImageOptimization(analysis, {
       repository,
+      reader: repository,
       current: () => deck,
       commit,
       save: async () => true,
@@ -821,6 +1004,9 @@ describe('applying', () => {
       orphaned: [],
       deferred: [],
       savedBytes: 0,
+      addedBytes: 0,
+      freedBytes: 0,
+      forked: 0,
       replacements: new Map(),
     })
     expect(commit).not.toHaveBeenCalled()

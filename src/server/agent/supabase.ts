@@ -138,7 +138,8 @@ export function oauthAuthenticator(
  */
 export function agentContextFor(
   client: SupabaseClient,
-  principal: AgentPrincipal,
+  /** Bare eieren brukes: appens egne kall (`../files/cleanup.ts`) har ingen agent. */
+  principal: Pick<AgentPrincipal, 'ownerId'>,
   /**
    * The preview renderer, when the deployment has one.
    *
