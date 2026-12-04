@@ -103,7 +103,8 @@ export interface EditorShellProps {
   filmstrip: ReactNode
   stage: ReactNode
   inspector: ReactNode
-  statusBar: ReactNode
+  /** Temaarbeidsflaten (§ 15.6 A), nederst under sliden. Tegner ingenting når den er lukket. */
+  themeWorkspace: ReactNode
   ideas: ReactNode
   sandbox: ReactNode
   /** The bar that asks for a target zone, or `null` when nothing is being placed. */
@@ -120,7 +121,7 @@ export interface EditorShellProps {
   onStepPage: (delta: number) => void
   /** Whether one field fills the stage, and the one way back out. */
   focus: StageFocusControls
-  /** The keyboard reference. On the desktop the status bar offers it. */
+  /** The keyboard reference, offered under Verktøy. */
   onShowShortcuts: () => void
 }
 

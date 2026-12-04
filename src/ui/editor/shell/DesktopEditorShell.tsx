@@ -21,7 +21,7 @@ export function DesktopEditorShell(props: EditorShellProps) {
           {props.stage}
           {props.inspector}
         </div>
-        {props.statusBar}
+        {props.themeWorkspace}
       </div>
       {props.placementBar}
       {props.ideas}

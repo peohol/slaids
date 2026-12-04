@@ -10,7 +10,7 @@
 
 import { useEditorStore } from '../../../state/store'
 import { Icon } from '../../components/Icon'
-import { SaveIndicator } from '../StatusBar'
+import { SaveIndicator } from '../SaveIndicator'
 import type { TopToolbarProps } from '../TopToolbar'
 
 export function CompactTopBar({ toolbar }: { toolbar: TopToolbarProps }) {
