@@ -26,6 +26,7 @@ import { z } from 'zod'
 import { deckAssetIds } from './commands/assets'
 import { withoutDepositNumbers } from './imageDeposit'
 import { migratePresentation } from './migrations'
+import { showsShareQrPage } from './pages'
 import { splitReferences, type CitationStyle } from './references'
 import { err, ok, type Result } from './result'
 import type {
@@ -110,6 +111,9 @@ export function buildSharedSnapshot(
     slides: published.slides,
     references: splitReferences(published).used,
     assets: published.assets.filter((asset) => shownAssetIds.has(asset.id)),
+    // Publikums valg, ikke arbeidskopiens: uten QR-siden slutter den delte
+    // presentasjonen der den redigerte gjør. Bare «av» skrives.
+    ...(showsShareQrPage(published) ? {} : { shareQrPage: false }),
     publishedAt,
   }
   // The same defensive round-trip the repository does before a write: what
@@ -140,6 +144,7 @@ const envelopeSchema = z.object({
   slides: z.unknown(),
   references: z.unknown(),
   citationStyle: z.enum(['numbered', 'author-year']).optional(),
+  shareQrPage: z.boolean().optional(),
   assets: z.unknown(),
 })
 
@@ -188,6 +193,7 @@ export function parseSharedSnapshot(input: unknown): Result<SharedPresentationSn
     slides: deck.slides,
     references: deck.references,
     ...(parsed.citationStyle ? { citationStyle: parsed.citationStyle } : {}),
+    ...(parsed.shareQrPage === false ? { shareQrPage: false } : {}),
     assets: deck.assets,
     publishedAt: parsed.publishedAt,
   })

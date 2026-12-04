@@ -35,9 +35,11 @@ import {
   presentationToolEntries,
   titleZoneEntry,
   zoneModeReason,
+  type PresentationToolHandlers,
 } from './toolbarMenus'
 
-export interface TopToolbarProps {
+export interface TopToolbarProps
+  extends Pick<PresentationToolHandlers, 'shareQrPage' | 'onToggleShareQrPage'> {
   title: string
   hasTitleZone: boolean
   canToggleTitle: boolean

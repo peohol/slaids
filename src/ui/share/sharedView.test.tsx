@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import App from '../../App'
 import { Root } from '../../Root'
-import { QR_PAGE_ID, deckPages } from '../../domain/pages'
+import { QR_PAGE_HEADING, QR_PAGE_ID, deckPages } from '../../domain/pages'
 import { createPresentation } from '../../domain/presentation'
 import { buildSharedSnapshot } from '../../domain/sharing'
 import { gateView } from '../auth/AuthGate'
@@ -123,7 +123,7 @@ describe('den delte visningen', () => {
 })
 
 describe('QR-siden', () => {
-  it('viser lenken og en skannbar kode', () => {
+  it('viser en skannbar kode, men ikke lenken som tekst', () => {
     const pages = deckPages(createPresentation({ title: 'Med QR' }), { shareUrl: SHARE_URL })
     const qr = pages.at(-1)
     expect(qr?.kind).toBe('qr')
@@ -132,8 +132,10 @@ describe('QR-siden', () => {
 
     const markup = renderToStaticMarkup(<DeckPageView page={qr} />)
     expect(markup).toContain('data-testid="qr-page"')
-    expect(markup).toContain('Se presentasjonen')
-    expect(markup).toContain(SHARE_URL)
+    expect(markup).toContain(QR_PAGE_HEADING)
     expect(markup).toContain('<svg')
+    // Adressen finnes bare i selve koden og skrives ikke ut noe sted på siden.
+    expect(markup).not.toContain(SHARE_URL)
+    expect(markup).not.toContain('qr-page__url')
   })
 })

@@ -1222,8 +1222,7 @@
   justify-content: center;
 }
 
-.qr-page__heading,
-.qr-page__url {
+.qr-page__heading {
   margin: 0;
   text-align: center;
   max-width: 84%;

@@ -6,6 +6,9 @@
  * command can reach it — which is exactly why it cannot be deleted, moved,
  * duplicated or edited.
  *
+ * Siden viser bare overskriften og koden: adressen skrives ikke ut under
+ * koden, for den er lang, uleselig på avstand og står uansett i koden.
+ *
  * It still lives in the same 1600 × 900 design space as every slide, painted
  * with the deck's own background, fonts and spacing, so it does not arrive
  * looking like it came from somewhere else.
@@ -20,7 +23,7 @@ import {
 import { fillCss, fillTextLook } from '../../domain/fill'
 import { inlineTextLookStyle } from './textLook'
 import { geometryForTheme, themeMetrics } from '../../domain/metrics'
-import { QR_PAGE_ID } from '../../domain/pages'
+import { QR_PAGE_HEADING, QR_PAGE_ID } from '../../domain/pages'
 import { useSectionColorsFor, useSlideRender } from './SlideRenderContext'
 import { slideTokenStyle } from './SlideView'
 import { themeFont } from '../../domain/fonts'
@@ -61,7 +64,7 @@ export function QrPageView({ url }: { url: string }) {
           lineHeight: TITLE_LINE_HEIGHT,
         }}
       >
-        Se presentasjonen
+        {QR_PAGE_HEADING}
       </p>
 
       {/*
@@ -71,16 +74,6 @@ export function QrPageView({ url }: { url: string }) {
       <div className="qr-page__code" style={{ padding: QR_PADDING }}>
         <QRCodeSVG value={url} size={QR_SIZE} level="M" marginSize={0} />
       </div>
-
-      <p
-        className="qr-page__url"
-        style={{
-          ...textLook,
-          fontSize: metrics.bodyFontSize,
-        }}
-      >
-        {url}
-      </p>
     </div>
   )
 }

@@ -197,3 +197,29 @@ describe('get_sharing', () => {
     ).toMatchObject({ ok: false, error: { code: 'PRESENTATION_NOT_FOUND' } })
   })
 })
+
+describe('set_share_qr_page', () => {
+  it('skjuler QR-kodesiden, viser valget i get_presentation og publiserer det', async () => {
+    const sharing = new MemorySharing()
+    const context = freshContext(sharing)
+    const presentationId = await presentationIn(context)
+
+    const before = await call<{ shareQrPage: boolean }>(context, 'get_presentation', { presentationId })
+    expect(before.ok && before.value.shareQrPage).toBe(true)
+
+    const hidden = await call<{ shareQrPage: boolean; revision: string }>(context, 'set_share_qr_page', {
+      presentationId,
+      show: false,
+    })
+    expect(hidden.ok && hidden.value.shareQrPage).toBe(false)
+
+    const after = await call<{ shareQrPage: boolean }>(context, 'get_presentation', { presentationId })
+    expect(after.ok && after.value.shareQrPage).toBe(false)
+
+    await call(context, 'set_sharing', { presentationId, shared: true })
+    expect(sharing.published[0]?.shareQrPage).toBe(false)
+
+    const shown = await call<{ shareQrPage: boolean }>(context, 'set_share_qr_page', { presentationId, show: true })
+    expect(shown.ok && shown.value.shareQrPage).toBe(true)
+  })
+})

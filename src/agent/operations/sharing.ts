@@ -24,12 +24,15 @@
  */
 
 import { z } from 'zod'
+import { setShareQrPage } from '../../domain/commands'
+import { showsShareQrPage } from '../../domain/pages'
+import { ok } from '../../domain/result'
 import { buildSharedSnapshot } from '../../domain/sharing'
 import { presentationRevision } from '../../domain/revision'
 import { SHARE_PATH_PREFIX } from '../../routing'
 import type { SharingRepository } from '../../persistence/repository'
 import { defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
-import { loadPresentation, revisionConflict, storageFailure } from '../presentation'
+import { loadPresentation, mutatePresentation, revisionConflict, storageFailure } from '../presentation'
 import { agentErr, agentOk, type AgentContext, type AgentResult } from '../types'
 
 export interface SharingView {
@@ -176,4 +179,40 @@ async function publish(
   }
 }
 
-export const sharingOperations = [getSharing, setSharing]
+/* ------------------------------------------------------------------ *
+ * set_share_qr_page
+ * ------------------------------------------------------------------ */
+
+/**
+ * QR-kodesiden på slutten av en delt presentasjon, av eller på.
+ *
+ * En vanlig dokumentendring og ikke publisering, så den krever bare
+ * skrivetilgang til presentasjonen: valget publiseres med neste lagring av en
+ * delt presentasjon, slik alle andre endringer gjør.
+ */
+export const setShareQrPageOperation = defineOperation({
+  name: 'set_share_qr_page',
+  summary:
+    'Velg om en delt presentasjon skal slutte med en QR-kodeside som peker på delingslenken. Standard er på. get_presentation viser valget som shareQrPage.',
+  mutates: true,
+  scopes: ['presentations:write'],
+  input: z.strictObject({
+    presentationId: presentationIdSchema,
+    expectedRevision: expectedRevisionSchema,
+    show: z
+      .boolean()
+      .describe('true viser QR-kodesiden til slutt når presentasjonen er delt; false skjuler den.'),
+  }),
+  run(context, input): Promise<AgentResult<{ presentationId: string; shareQrPage: boolean; revision: string }>> {
+    return mutatePresentation(context, input, (presentation) => {
+      const written = setShareQrPage(presentation, input.show)
+      if (!written.ok) return written
+      return ok({
+        presentation: written.value,
+        value: { presentationId: written.value.id, shareQrPage: showsShareQrPage(written.value) },
+      })
+    })
+  },
+})
+
+export const sharingOperations = [getSharing, setSharing, setShareQrPageOperation]

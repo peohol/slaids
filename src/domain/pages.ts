@@ -30,6 +30,14 @@ import type { Fill } from './fill'
 /** Deterministic, so React reconciles the same page across renders. */
 export const QR_PAGE_ID = '__share_qr__'
 
+/** Overskriften på QR-kodesiden – den eneste teksten siden tegner. */
+export const QR_PAGE_HEADING = 'Se presentasjonen'
+
+/** Om presentasjonen slutter med QR-kodesiden når den deles (standard: ja). */
+export function showsShareQrPage(deck: Pick<DeckSource, 'shareQrPage'>): boolean {
+  return deck.shareQrPage !== false
+}
+
 export type DeckPage =
   | { kind: 'authored-slide'; id: string; slide: Slide }
   | { kind: 'reference-slide'; id: string; slide: Slide }
@@ -39,7 +47,8 @@ export interface DeckPageOptions {
   citationStyle?: CitationStyle
   /**
    * The share link, when sharing is on. `null` — the ordinary case — means
-   * there is no QR page at all.
+   * there is no QR page at all. Nor is there one when the deck has turned it
+   * off (`DeckSource.shareQrPage`).
    */
   shareUrl?: string | null
 }
@@ -59,7 +68,7 @@ export function deckPages(deck: DeckSource, options: DeckPageOptions = {}): Deck
     pages.push({ kind: 'reference-slide', id: slide.id, slide })
   }
   const shareUrl = options.shareUrl?.trim()
-  if (shareUrl) pages.push({ kind: 'qr', id: QR_PAGE_ID, shareUrl })
+  if (shareUrl && showsShareQrPage(deck)) pages.push({ kind: 'qr', id: QR_PAGE_ID, shareUrl })
   return pages
 }
 
@@ -144,13 +153,13 @@ export function isDerivedPage(page: DeckPage): boolean {
  *
  * Dekkets egen tekst og de avledede sidenes: referanseslidene slik de settes –
  * forfatter, tittel, år og adresse er egne strenger i `references`, men blir
- * tekst på siden – og QR-sidens adresse. Henvisningene i teksten bygges av de
+ * tekst på siden – og QR-sidens overskrift. Henvisningene i teksten bygges av de
  * samme forfatterne og årene, pluss sifre og tegnsetting. `pages` er sidene
  * som vises, når de allerede er regnet ut; ellers regnes de her.
  */
 export function deckCharacters(deck: DeckSource, pages: readonly DeckPage[] = deckPages(deck)): string {
   const derived = pages.filter(isDerivedPage).map((page) =>
-    page.kind === 'qr' ? { type: 'text', text: page.shareUrl } : pageSlide(page),
+    page.kind === 'qr' ? { type: 'text', text: QR_PAGE_HEADING } : pageSlide(page),
   )
   return textCharacters([deck, derived])
 }
@@ -163,7 +172,7 @@ export function pageSlide(page: DeckPage): Slide | null {
 /** What the filmstrip and the read-only stage say about a derived page. */
 export function derivedPageNote(page: DeckPage): string {
   return page.kind === 'qr'
-    ? 'QR-siden lages automatisk av delingslenken og forsvinner når du slår av Del. Den kan ikke redigeres, flyttes eller slettes.'
+    ? 'QR-siden lages automatisk av delingslenken og forsvinner når du slår av Del. Den kan ikke redigeres eller flyttes, men kan skjules under Presentasjon → QR-kodeside til slutt ved deling.'
     : 'Referanseslides genereres automatisk fra referansene og kan ikke redigeres.'
 }
 
