@@ -24,7 +24,7 @@ import {
 const LATIN_URL = 'https://fonts.gstatic.com/s/slaids-split/latin.ttf'
 const CYRILLIC_URL = 'https://fonts.gstatic.com/s/slaids-split/cyrillic.ttf'
 const LATIN = readFileSync('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf')
-const CYRILLIC = readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
+const CYRILLIC = readFileSync('/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf')
 const CORS = { 'access-control-allow-origin': '*' }
 
 type CyrillicFile = 'serve' | 'hold' | 'fail' | 'corrupt'
@@ -81,7 +81,7 @@ async function citeCyrillicSource(page: Page): Promise<void> {
 }
 
 test.describe('skriftene og tegnene som tegnes', () => {
-  test('editoren er ikke klar før filen for nye tegn i en referanse er lastet', async ({ page }) => {
+  test('editoren er ikke klar før filen for nye tegn i en referanse er lastet', { tag: '@pr' }, async ({ page }) => {
     const route = await routeSplitFonts(page, 'hold')
     await createPresentation(page, 'Kyrillisk kilde')
     const editor = page.getByTestId('editor')
@@ -117,7 +117,7 @@ test.describe('skriftene og tegnene som tegnes', () => {
     expect([...pdf.matchAll(/\/Type\s*\/Page\b/g)]).toHaveLength(3)
   })
 
-  test('PDF-en eksporteres ikke med reservefonten når filen for referansens tegn ikke virker', async ({ page }) => {
+  test('PDF-en eksporteres ikke med reservefonten når filen for referansens tegn ikke virker', { tag: '@pr' }, async ({ page }) => {
     await routeSplitFonts(page, 'corrupt')
     await createPresentation(page, 'Kyrillisk uten font')
     await citeCyrillicSource(page)

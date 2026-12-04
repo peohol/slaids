@@ -21,7 +21,7 @@ const FAMILY = 'Inter'
 const CYRILLIC_URL = 'https://fonts.gstatic.com/s/split-test/cyrillic.ttf'
 
 const LATIN = readFileSync('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf').toString('base64')
-const CYRILLIC = readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
+const CYRILLIC = readFileSync('/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf')
 
 /** Familien slik Google leverer den: én fil per tegnområde, og symbolfonten. */
 function page(text: string): string {
