@@ -1,12 +1,12 @@
 /**
- * Gjennomsiktige og uskarpe kort (§ 14.3), etappe 2: innstillingene i
- * temaeditoren og egenskapspanelet, prøvd i en ekte nettleser.
+ * Bakgrunnseffekter på kortene (§ 14.3, § 15.6 D): innstillingene i
+ * temaflaten og egenskapspanelet, prøvd i en ekte nettleser.
  *
- * Det enhetstestene ikke kan: at et drag i glidebryteren vises straks på
- * sliden og blir ett angresteg når det slippes, at Escape midt i draget
- * legger det tilbake uten å lukke dialogen, at tallfeltet lagrer uten noe
- * drag, og at «Standard» gir kortet temaets verdi tilbake – også på en
- * telefon.
+ * Det enhetstestene ikke kan: at et drag i fellesverdiens glidebryter vises
+ * straks på sliden og blir ett angresteg når det slippes, at Escape midt i
+ * draget legger det tilbake uten å lukke flaten, at tallfeltet lagrer uten
+ * noe drag og i trinnene, og at koblingsknappen frikobler et kort og gir det
+ * temaets verdi tilbake – også på en telefon.
  */
 
 import { devices } from '@playwright/test'
@@ -50,6 +50,11 @@ async function expectOpacity(target: Locator, value: number): Promise<void> {
   await expect.poll(() => drawnOpacity(target)).toBeCloseTo(value, 2)
 }
 
+/** Opasiteten tallfeltet viser, i prosent. */
+async function shownPercent(number: Locator): Promise<number> {
+  return Number(await number.inputValue())
+}
+
 /** Pekeren ned på glidebryteren ved brøken `from` av sporet, flyttet til `to`. */
 async function pressAndMove(page: Page, slider: Locator, from: number, to: number): Promise<void> {
   await slider.scrollIntoViewIfNeeded()
@@ -65,54 +70,56 @@ async function pressAndMove(page: Page, slider: Locator, from: number, to: numbe
 /** Temaflatens effektfane, med bakgrunnseffektene. */
 async function openEffects(page: Page): Promise<Locator> {
   const tab = await openTheme(page, 'effects')
-  await expect(tab.getByTestId('theme-card-effects')).toBeVisible()
+  await expect(tab.getByTestId('theme-shared-effect')).toBeVisible()
   return tab
 }
 
 test.describe('kortenes gjennomsiktighet i editoren', () => {
-  test('temaets glidebryter: utkast under draget, ett angresteg, Escape legger tilbake', { tag: '@pr' }, async ({ page }) => {
+  test('fellesverdiens glidebryter: utkast under draget, ett angresteg, Escape legger tilbake', { tag: '@pr' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await deckWithCard(page)
     await expectOpacity(card(page), 1)
 
-    const modal = await openEffects(page)
-    // Glidebryteren går i trinnene (§ 15.6 D); tallet den står på, vises i tallfeltet.
-    const slider = modal.getByTestId('theme-card-effect-opacity-slider')
-    const number = modal.getByTestId('theme-card-effect-opacity-number')
+    const tab = await openEffects(page)
+    const slider = tab.getByTestId('theme-shared-effect-opacity-slider')
+    const number = tab.getByTestId('theme-shared-effect-opacity-number')
     await expect(number).toHaveValue('100')
+    // Kortbakgrunnen følger fellesverdien: kontrollen er avslått og koblingen trykket inn.
+    await expect(tab.getByTestId('theme-card-effect-opacity-slider')).toBeDisabled()
+    await expect(tab.getByTestId('theme-card-effect-opacity-link')).toHaveAttribute('aria-pressed', 'true')
 
-    // Under draget vises utkastet både i forhåndsvisningen og på sliden bak.
+    // Under draget vises utkastet på sliden.
     await pressAndMove(page, slider, 0.98, 0.5)
-    const preview = modal.getByTestId('theme-preview')
     await expect.poll(() => drawnOpacity(card(page))).toBeLessThan(0.7)
-    await expect.poll(() => drawnOpacity(preview)).toBeLessThan(0.7)
     await page.mouse.up()
-    const dragged = Number(await number.inputValue())
-    expect(dragged).toBeGreaterThan(30)
-    expect(dragged).toBeLessThan(70)
+    const dragged = await shownPercent(number)
+    expect(dragged).toBeGreaterThanOrEqual(30)
+    expect(dragged).toBeLessThanOrEqual(70)
+    // Glidebryteren går i trinn på ti prosentpoeng.
     expect(dragged % 10).toBe(0)
+    await expect(tab.getByTestId('theme-card-effect-opacity-number')).toHaveValue(String(dragged))
 
-    // Escape midt i et drag legger det tilbake og lukker ikke dialogen.
-    await pressAndMove(page, slider, dragged / 100, 0.1)
-    await expect.poll(() => drawnOpacity(card(page))).toBeLessThan(0.25)
+    // Escape midt i et drag legger det tilbake og lukker ikke flaten.
+    // Mot et lavt trinn, men ikke 0: ved 0 tegnes intet fyllag å lese dekkevnen fra.
+    await pressAndMove(page, slider, dragged / 100, 0.22)
+    await expect.poll(() => drawnOpacity(card(page))).toBeLessThan(0.35)
     await page.keyboard.press('Escape')
     // Resten av den samme bevegelsen gjør ingenting, selv om pekeren dras videre.
     const box = (await slider.boundingBox())!
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
-    await expect(modal).toBeVisible()
+    await expect(tab).toBeVisible()
     await expect(number).toHaveValue(String(dragged))
     await expectOpacity(card(page), dragged / 100)
 
-    // Tallfeltet lagrer uten noe drag.
-    await number.fill('30')
+    // Tallfeltet lagrer uten noe drag, og et tall mellom trinnene blir det nærmeste.
+    await number.fill('34')
     await number.press('Enter')
     await expect(number).toHaveValue('30')
     await expectOpacity(card(page), 0.3)
 
-    // Uskarpheten har sin egen rad, i piksler.
-    await expect(modal.getByTestId('theme-card-effect-blur-number')).toHaveValue('0')
-    await expect(modal.getByTestId('theme-cardTitle-effect-opacity-number')).toHaveValue('100')
+    // Uskarpheten har sin egen kontroll, i piksler.
+    await expect(tab.getByTestId('theme-shared-effect-blur-number')).toHaveValue('0')
 
     // To angresteg – tallfeltet og draget – og kortet er heldekkende igjen.
     await closeTheme(page)
@@ -123,7 +130,34 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('kortets eget valg i egenskapspanelet, og «Standard» gir temaets verdi tilbake', { tag: '@pr' }, async ({ page }) => {
+  test('en frikoblet gruppe står fast når fellesverdien endres, og kobles igjen', { tag: '@pr' }, async ({ page }) => {
+    const watcher = watchForErrors(page)
+    await deckWithCard(page)
+    const tab = await openEffects(page)
+    const link = tab.getByTestId('theme-card-effect-opacity-link')
+    await link.click()
+    await expect(link).toHaveAttribute('aria-pressed', 'false')
+    await expect(tab.getByTestId('theme-card-effect-opacity-slider')).toBeEnabled()
+    await tab.getByTestId('theme-card-effect-opacity-number').fill('60')
+    await tab.getByTestId('theme-card-effect-opacity-number').press('Enter')
+    await expectOpacity(card(page), 0.6)
+
+    // Fellesverdien endrer de koblede gruppene, ikke kortbakgrunnen.
+    await tab.getByTestId('theme-shared-effect-opacity-number').fill('20')
+    await tab.getByTestId('theme-shared-effect-opacity-number').press('Enter')
+    await expect(tab.getByTestId('theme-cardTitle-effect-opacity-number')).toHaveValue('20')
+    await expectOpacity(card(page), 0.6)
+
+    // Gjenkobling tar over fellesverdien.
+    await link.click()
+    await expect(link).toHaveAttribute('aria-pressed', 'true')
+    await expectOpacity(card(page), 0.2)
+    await undo(page)
+    await expectOpacity(card(page), 0.6)
+    expect(watcher.errors).toEqual([])
+  })
+
+  test('kortets eget valg i egenskapspanelet, og koblingen gir temaets verdi tilbake', { tag: '@pr' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await deckWithCard(page)
     await card(page).click()
@@ -131,32 +165,36 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     await expect(group).toBeVisible()
     // Et kort uten tittel har bare kortbakgrunnen.
     await expect(group.getByTestId('inspector-cardTitle-effect')).toHaveCount(0)
-    const standard = group.getByTestId('inspector-card-effect-opacity-standard')
-    await expect(standard).toHaveAttribute('aria-pressed', 'true')
-
-    await group.getByTestId('inspector-card-effect-opacity-number').fill('40')
-    await group.getByTestId('inspector-card-effect-opacity-number').press('Enter')
-    await expectOpacity(card(page), 0.4)
-    await expect(standard).toHaveAttribute('aria-pressed', 'false')
-
-    // Piltastene: ett trinn og ett angresteg per trykk.
+    const link = group.getByTestId('inspector-card-effect-opacity-link')
     const slider = group.getByTestId('inspector-card-effect-opacity-slider')
     const number = group.getByTestId('inspector-card-effect-opacity-number')
+    await expect(link).toHaveAttribute('aria-pressed', 'true')
+    await expect(slider).toBeDisabled()
+
+    // Frikobling endrer ingenting før man stiller verdien.
+    await link.click()
+    await expect(link).toHaveAttribute('aria-pressed', 'false')
+    await expectOpacity(card(page), 1)
+    await number.fill('40')
+    await number.press('Enter')
+    await expectOpacity(card(page), 0.4)
+
+    // Piltastene: ett trinn og ett angresteg per trykk.
     await slider.focus()
     await page.keyboard.press('ArrowLeft')
     await expect(number).toHaveValue('30')
     await expectOpacity(card(page), 0.3)
 
     // Temaet endrer ikke et kort med eget valg.
-    const modal = await openEffects(page)
-    await modal.getByTestId('theme-card-effect-opacity-number').fill('70')
-    await modal.getByTestId('theme-card-effect-opacity-number').press('Enter')
+    const tab = await openEffects(page)
+    await tab.getByTestId('theme-shared-effect-opacity-number').fill('70')
+    await tab.getByTestId('theme-shared-effect-opacity-number').press('Enter')
     await closeTheme(page)
     await expectOpacity(card(page), 0.3)
 
-    // «Standard» gir arven tilbake – nå temaets 70 %.
-    await standard.click()
-    await expect(standard).toHaveAttribute('aria-pressed', 'true')
+    // Koblingen gir arven tilbake – nå temaets 70 %.
+    await link.click()
+    await expect(link).toHaveAttribute('aria-pressed', 'true')
     await expectOpacity(card(page), 0.7)
     await expect(number).toHaveValue('70')
 
@@ -186,9 +224,9 @@ test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
     await picker.locator('[data-gradient-id="builtin:mesh-aurora"]').click()
     await page.keyboard.press('Escape')
     await showThemeTab(page, 'effects')
-    for (const [property, value] of [['opacity', '30'], ['blur', '16'], ['brightness', '120']]) {
-      await modal.getByTestId(`theme-card-effect-${property}-number`).fill(value)
-      await modal.getByTestId(`theme-card-effect-${property}-number`).press('Enter')
+    for (const [property, value] of [['opacity', '30'], ['blur', '16'], ['brightness', '150']]) {
+      await modal.getByTestId(`theme-shared-effect-${property}-number`).fill(value)
+      await modal.getByTestId(`theme-shared-effect-${property}-number`).press('Enter')
     }
     await page.getByTestId('theme-done').click()
     await stage(page).getByTestId('empty-zone-untitled-card').first().click()
@@ -243,15 +281,20 @@ test.describe('kortenes gjennomsiktighet på en telefon', () => {
     await expect(card(page)).toHaveCount(1)
 
     await openPanel(page, 'zone')
+    const link = page.getByTestId('inspector-card-effect-opacity-link')
+    await link.scrollIntoViewIfNeeded()
+    await link.tap()
+    await page.getByTestId('inspector-card-effect-blur-link').tap()
     const number = page.getByTestId('inspector-card-effect-opacity-number')
-    await number.scrollIntoViewIfNeeded()
-    await number.fill('30')
+    await number.fill('25')
     await number.press('Enter')
-    await expectOpacity(card(page), 0.3)
+    // 25 ligger mellom trinnene 20 og 30 og blir det nærmeste.
+    expect([0.2, 0.3]).toContain(Number(await number.inputValue()) / 100)
+    await expectOpacity(card(page), Number(await number.inputValue()) / 100)
     await page.getByTestId('inspector-card-effect-blur-number').fill('8')
     await page.getByTestId('inspector-card-effect-blur-number').press('Enter')
     await expect(page.getByTestId('inspector-card-effect-blur-number')).toHaveValue('8')
-    await page.getByTestId('inspector-card-effect-opacity-standard').tap()
+    await link.tap()
     await expectOpacity(card(page), 1)
     expect(watcher.errors).toEqual([])
   })
