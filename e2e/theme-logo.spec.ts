@@ -54,9 +54,17 @@ async function showSlide(page: Page, index: number): Promise<void> {
   await page.getByTestId('filmstrip-item').nth(index).click()
 }
 
-/** Logoen på stagen, i sidens egne koordinater. */
+/**
+ * Logoen på stagen, i sidens egne koordinater, når den står i ro.
+ *
+ * Et flytt glir logoen, tittelen og sonene på plass. Midt i glidningen er
+ * logoen ennå ikke der den skal stå, og et trykk regnet ut fra den treffer
+ * noe annet – så målingen venter til overgangene på stagen er ferdige.
+ */
 async function logoRect(page: Page): Promise<ZoneRect> {
-  return stage(page).evaluate((element) => {
+  return stage(page).evaluate(async (element) => {
+    const sliding = element.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSTransition)
+    await Promise.allSettled(sliding.map((animation) => animation.finished))
     const box = element.getBoundingClientRect()
     const scale = Number((element as HTMLElement).dataset.scale)
     const logo = element.querySelector('[data-testid="slide-logo"]')!.getBoundingClientRect()
@@ -419,6 +427,25 @@ test.describe('logo i temaet', () => {
     expect(below.x + below.w / 2).toBeCloseTo(800, 0)
     await openLogoTab(page)
     await expect(page.getByTestId('theme-logo-placement-below')).toHaveClass(/btn--active/)
+  })
+
+  test('et klikk rett etter et dra gjør det det skal', { tag: '@pr' }, async ({ page }) => {
+    // Draget beholder bare klikket det selv ender med. Et nytt trykk like etter
+    // slippet – før editoren er ferdig med det slippet førte til – er personens.
+    await newDeckWithThemeOpen(page, 'Klikk etter dra')
+    await uploadLogo(page)
+    await expect(page.getByTestId('theme-logo-thumb').locator('img')).toBeVisible()
+    await closeTheme(page)
+    await showSlide(page, 0)
+    await expect(stageLogo(page)).toBeVisible()
+    const menu = (await page.getByTestId('toolbar-menu-presentation').boundingBox())!
+
+    await pressAndDrag(page, await logoCentre(page), { x: 800, y: 800 })
+    await page.mouse.up()
+    await page.mouse.click(menu.x + menu.width / 2, menu.y + menu.height / 2)
+    await expect(page.getByTestId('context-menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await logoRect(page)).y).toBeGreaterThan(450)
   })
 
   test.describe('på en telefon', () => {
