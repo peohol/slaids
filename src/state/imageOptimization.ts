@@ -545,6 +545,12 @@ export interface ApplyReport {
   deferred: string[]
   /** Bytes gone from the store, counting only what actually happened. */
   savedBytes: number
+  /**
+   * Every file the document no longer names, to the file now shown in its
+   * place — for whoever kept an id from before (the theme's restore point).
+   * A file replaced in one panel only is still named, and is not here.
+   */
+  replacements: Map<string, string>
 }
 
 export class StaleAnalysisError extends Error {
@@ -572,7 +578,15 @@ export async function applyImageOptimization(
     throw new StaleAnalysisError()
   }
 
-  const report: ApplyReport = { replaced: 0, failed: [], saved: false, orphaned: [], deferred: [], savedBytes: 0 }
+  const report: ApplyReport = {
+    replaced: 0,
+    failed: [],
+    saved: false,
+    orphaned: [],
+    deferred: [],
+    savedBytes: 0,
+    replacements: new Map(),
+  }
   const presentationId = analysis.source.id
 
   // 1. Store every new file, under a new id. Nothing references them yet, so a
@@ -597,6 +611,7 @@ export async function applyImageOptimization(
   let next = analysis.presentation
   const toDelete: string[] = analysis.duplicates.map((duplicate) => duplicate.ref.id)
   let savedBytes = analysis.duplicates.reduce((sum, duplicate) => sum + duplicate.ref.byteSize, 0)
+  for (const duplicate of analysis.duplicates) report.replacements.set(duplicate.ref.id, duplicate.keptId)
   for (const entry of stored) {
     const { plan } = entry.item
     const replaced = replaceAssetUses(next, {
@@ -620,7 +635,10 @@ export async function applyImageOptimization(
     report.replaced += 1
     // A fork leaves the original in use; a replacement leaves it referenced by
     // nothing, which is when — and only when — its bytes may go.
-    if (!next.assets.some((asset) => asset.id === plan.ref.id)) toDelete.push(plan.ref.id)
+    if (!next.assets.some((asset) => asset.id === plan.ref.id)) {
+      toDelete.push(plan.ref.id)
+      report.replacements.set(plan.ref.id, entry.ref.id)
+    }
   }
   report.replaced += analysis.duplicates.length
 

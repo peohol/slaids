@@ -29,7 +29,7 @@ vi.mock('../themeTemplates', async (original) => ({
     new Promise((resolve) => calls.save.push(() => resolve(template))),
   restoreTheme: () => {
     calls.restored += 1
-    return true
+    return 'restored' as const
   },
 }))
 

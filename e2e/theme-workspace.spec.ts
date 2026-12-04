@@ -222,6 +222,36 @@ test.describe('temaflaten på stor skjerm', () => {
   })
 })
 
+test.describe('temaflaten over grensen til kompakt visning', () => {
+  test('et kikk folder seg sammen når vinduet blir kompakt, en fast utfoldet flate står', async ({ page }) => {
+    const watcher = watchForErrors(page)
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await newDeck(page, 'Snus')
+    await closeTheme(page)
+    const workspace = themeWorkspace(page)
+
+    // Kikk: pekeren over fanerekken, så blir vinduet smalt mens pekeren
+    // fortsatt står over flaten nederst.
+    const tab = (await page.getByTestId('theme-tab-button-templates').boundingBox())!
+    await page.mouse.move(tab.x + tab.width / 2, 815)
+    await expect(workspace).toHaveAttribute('data-peeking', '')
+    await page.setViewportSize({ width: 820, height: 820 })
+    await expect(workspace).toHaveAttribute('data-shell', 'compact')
+    await expect(workspace).not.toHaveAttribute('data-peeking')
+    await expect(workspace).toHaveAttribute('data-collapsed', '')
+
+    // Fast utfoldet: den står over grensen og tilbake.
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await expect(workspace).toHaveAttribute('data-shell', 'desktop')
+    await openTheme(page)
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await expect(workspace).toHaveAttribute('data-shell', 'compact')
+    await expect(workspace).not.toHaveAttribute('data-collapsed')
+    await expect(workspace).not.toHaveAttribute('data-peeking')
+    expect(watcher.errors).toEqual([])
+  })
+})
+
 test.describe('temaflaten på telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 

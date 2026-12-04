@@ -33,7 +33,7 @@ import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
 import { useEditorStore } from '../../../state/store'
 import { cancelFontChoices } from '../fontChoice'
-import { themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
+import { remapRestorePoint, themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
 
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
@@ -132,6 +132,11 @@ export interface ThemeWorkspaceState {
   setExample: (shell: ThemeShell, visible: boolean) => void
   toggleGroup: (id: string) => void
   setShowingOrigin: (showing: boolean) => void
+  /**
+   * Filer i presentasjonen er byttet ut uten angresteg (bildeoptimalisering):
+   * det opprinnelige temaet peker på logoen der den nå står.
+   */
+  assetsReplaced: (replacements: ReadonlyMap<string, string>) => void
   setTemplateList: (list: ThemeTemplateVisibility) => void
 }
 
@@ -205,5 +210,9 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     set({ closedGroups: next })
   },
   setShowingOrigin: (showingOrigin) => set({ showingOrigin }),
+  assetsReplaced: (replacements) => {
+    const { origin } = get()
+    if (origin) set({ origin: remapRestorePoint(origin, replacements) })
+  },
   setTemplateList: (templateList) => set({ templateList }),
 }))

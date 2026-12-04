@@ -6,7 +6,14 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { registerAsset, setSectionBackgroundColor, setTheme, setThemeLogo } from '../../domain/commands'
+import {
+  registerAsset,
+  removeThemeLogo,
+  replaceAssetUses,
+  setSectionBackgroundColor,
+  setTheme,
+  setThemeLogo,
+} from '../../domain/commands'
 import { createPresentation } from '../../domain/presentation'
 import { err, ok, type Result } from '../../domain/result'
 import { themeTemplateContent, type ThemeTemplate } from '../../domain/themeTemplate'
@@ -14,6 +21,7 @@ import type { AssetRef, Presentation } from '../../domain/types'
 import type { UploadedAsset } from '../../state/assetUpload'
 import {
   applyThemeTemplateToOpenDeck,
+  remapRestorePoint,
   restoreTheme,
   saveThemeAsTemplate,
   startInThemeTemplate,
@@ -287,15 +295,46 @@ describe('restoreTheme', () => {
     expect(state.presentation?.theme.logo).toBeUndefined()
 
     state.run.mockClear()
-    expect(restoreTheme(point, deps)).toBe(true)
+    expect(restoreTheme(point, deps)).toBe('restored')
     expect(state.run).toHaveBeenCalledTimes(1)
     expect(themeTemplateContent(state.presentation!)).toEqual(themeTemplateContent(original))
+  })
+
+  it('finner logoen der den står etter at filen er byttet ut, også i flere ledd', () => {
+    const original = sourceDeck()
+    const point = themeRestorePoint(original)
+    // Optimaliseringen bytter logofilen ut og fjerner den gamle fra presentasjonen.
+    const optimized: AssetRef = { ...SOURCE_LOGO, id: 'a_optimized', byteSize: 2 }
+    const replaced = unwrap(replaceAssetUses(original, { fromId: SOURCE_LOGO.id, to: optimized }))
+    expect(replaced.assets.map((asset) => asset.id)).toEqual([optimized.id])
+    const state = editor(unwrap(setTheme(unwrap(removeThemeLogo(replaced)), { boxShadows: false })))
+    const { deps } = dependencies(state)
+
+    const remapped = remapRestorePoint(point, new Map([[SOURCE_LOGO.id, 'a_merged'], ['a_merged', optimized.id]]))
+    expect(remapped.logoAssetId).toBe(optimized.id)
+    expect(remapRestorePoint(point, new Map([['a_other', 'a_x']]))).toBe(point)
+    expect(restoreTheme(remapped, deps)).toBe('restored')
+    expect(state.presentation?.theme.logo?.assetId).toBe(optimized.id)
+    expect(state.presentation?.theme.boxShadows).toBe(original.theme.boxShadows)
+  })
+
+  it('setter resten av temaet tilbake når logofilen er slettet for godt, og sier fra', () => {
+    const original = sourceDeck()
+    const point = themeRestorePoint(original)
+    const withoutLogo = unwrap(removeThemeLogo(unwrap(setTheme(original, { boxShadows: false }))))
+    const gone = { ...withoutLogo, assets: withoutLogo.assets.filter((asset) => asset.id !== SOURCE_LOGO.id) }
+    const state = editor(gone)
+    const { deps } = dependencies(state)
+    expect(restoreTheme(point, deps)).toBe('restored-without-logo')
+    expect(state.run).toHaveBeenCalledTimes(1)
+    expect(state.presentation?.theme.boxShadows).toBe(original.theme.boxShadows)
+    expect(state.presentation?.theme.logo).toBeUndefined()
   })
 
   it('rører ikke en annen presentasjon', () => {
     const state = editor(createPresentation({ title: 'En annen' }))
     const { deps } = dependencies(state)
-    expect(restoreTheme(themeRestorePoint(sourceDeck()), deps)).toBe(false)
+    expect(restoreTheme(themeRestorePoint(sourceDeck()), deps)).toBe('not-restored')
     expect(state.run).not.toHaveBeenCalled()
   })
 })

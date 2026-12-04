@@ -149,18 +149,61 @@ export function themeRestorePoint(presentation: Presentation): ThemeRestorePoint
 }
 
 /**
+ * Punktet etter at filer er byttet ut i presentasjonen (bildeoptimalisering,
+ * sammenslåtte like filer): logoen pekes på der den nå står. `replacements`
+ * går fra filen som forsvant til filen som står i stedet, og kan gå i flere
+ * ledd.
+ */
+export function remapRestorePoint(
+  point: ThemeRestorePoint,
+  replacements: ReadonlyMap<string, string>,
+): ThemeRestorePoint {
+  let logoAssetId = point.logoAssetId
+  const seen = new Set<string>()
+  while (logoAssetId && replacements.has(logoAssetId) && !seen.has(logoAssetId)) {
+    seen.add(logoAssetId)
+    logoAssetId = replacements.get(logoAssetId)!
+  }
+  return logoAssetId === point.logoAssetId ? point : { ...point, logoAssetId }
+}
+
+/**
+ * Det av punktet som kan brukes på presentasjonen slik den er nå. En logo
+ * hvis fil ikke lenger finnes i presentasjonen (slettet for godt), kan ikke
+ * settes tilbake; resten av temaet kan, uten logo.
+ */
+export function restorableTheme(
+  point: ThemeRestorePoint,
+  presentation: Presentation,
+): { content: ThemeTemplateContent; logoAssetId: string | null; logoMissing: boolean } {
+  const { content, logoAssetId } = point
+  if (!logoAssetId || presentation.assets.some((asset) => asset.id === logoAssetId)) {
+    return { content, logoAssetId, logoMissing: false }
+  }
+  return { content: { ...content, logo: null }, logoAssetId: null, logoMissing: true }
+}
+
+/** Hvordan en gjenoppretting gikk. */
+export type RestoreOutcome = 'restored' | 'restored-without-logo' | 'not-restored'
+
+/**
  * Sett temaet, forsidens farger og logoen tilbake slik de var, som ett
  * angrebart steg. Gjør ingenting når en annen presentasjon er åpnet.
  */
 export function restoreTheme(
   point: ThemeRestorePoint,
   dependencies: Pick<ThemeTemplateDependencies, 'store'> = DEFAULTS,
-): boolean {
+): RestoreOutcome {
   const state = dependencies.store.getState()
-  if (state.presentation?.id !== point.presentationId) return false
-  return state.run(RESTORE_LABEL, (current) =>
-    applyThemeTemplate(current, point.content, point.logoAssetId, HUMAN_EDIT),
-  )
+  if (state.presentation?.id !== point.presentationId) return 'not-restored'
+  let logoMissing = false
+  const restored = state.run(RESTORE_LABEL, (current) => {
+    const usable = restorableTheme(point, current)
+    logoMissing = usable.logoMissing
+    return applyThemeTemplate(current, usable.content, usable.logoAssetId, HUMAN_EDIT)
+  })
+  if (!restored) return 'not-restored'
+  return logoMissing ? 'restored-without-logo' : 'restored'
 }
 
 /** Hvordan det gikk: brukt, eller hvorfor ikke. */

@@ -40,7 +40,7 @@ import { Icon } from '../../components/Icon'
 import { ThemeExample } from './ThemeExample'
 import { sameValue } from './themeChange'
 import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
-import { restoreTheme } from '../themeTemplates'
+import { restorableTheme, restoreTheme } from '../themeTemplates'
 import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
 import { clampWorkspaceHeight, useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
@@ -69,7 +69,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   const headRef = useRef<HTMLElement>(null)
   const room = useRoom(panelRef, workspace.open)
   const collapsedHeight = useCollapsedHeight(headRef, workspace.open)
-  const hover = useHoverPeek(workspace.peek, workspace.unpeek)
+  const hover = useHoverPeek(workspace.peek, workspace.unpeek, shell === 'desktop')
   const baseId = useId()
 
   const origin = workspace.origin
@@ -101,7 +101,10 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
       return
     }
     if (!origin) return
-    showPreview((current) => applyThemeTemplate(current, origin.content, origin.logoAssetId, HUMAN_EDIT))
+    showPreview((current) => {
+      const usable = restorableTheme(origin, current)
+      return applyThemeTemplate(current, usable.content, usable.logoAssetId, HUMAN_EDIT)
+    })
     if (useEditorStore.getState().preview === null) {
       notify.error('Det opprinnelige temaet kan ikke vises lenger.')
       return
@@ -116,7 +119,13 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
       showPreview(null)
       workspace.setShowingOrigin(false)
     }
-    if (restoreTheme(origin)) notify.success('Temaet er satt tilbake slik det var da presentasjonen ble åpnet.')
+    const outcome = restoreTheme(origin)
+    if (outcome === 'restored') notify.success('Temaet er satt tilbake slik det var da presentasjonen ble åpnet.')
+    else if (outcome === 'restored-without-logo') {
+      notify.success(
+        'Temaet er satt tilbake slik det var da presentasjonen ble åpnet, men uten logo: den opprinnelige logofilen er slettet.',
+      )
+    } else notify.error('Temaet kunne ikke settes tilbake.')
   }
 
   const toggleFolded = (): void => {
@@ -463,14 +472,27 @@ function useCollapsedHeight(headRef: RefObject<HTMLElement | null>, open: boolea
  * sammen igjen litt etter (`unpeek`). Bare en mus: en finger har ingen «over».
  * React regner inn og ut etter komponenttreet, så en meny eller fargevelger som
  * er åpnet fra flaten og tegnet utenfor den, holder den fortsatt oppe.
+ *
+ * Et kikk hører til pekeren som holder det oppe. Forsvinner muligheten for det
+ * – skallet byttes til kompakt (`enabled` usann) eller flaten tas bort – folder
+ * et kikk seg sammen med en gang, så det aldri blir stående over sliden uten
+ * noe som avslutter det. En fast utfoldet flate er ikke et kikk og står.
  */
-function useHoverPeek(peek: () => void, unpeek: () => void) {
+function useHoverPeek(peek: () => void, unpeek: () => void, enabled: boolean) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stop = (): void => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
   }
-  useEffect(() => stop, [])
+  useEffect(() => {
+    const end = (): void => {
+      if (timer.current !== null) clearTimeout(timer.current)
+      timer.current = null
+      unpeek()
+    }
+    if (!enabled) end()
+    return end
+  }, [enabled, unpeek])
   return {
     onPointerEnter: (event: PointerEvent<HTMLElement>): void => {
       if (event.pointerType !== 'mouse') return

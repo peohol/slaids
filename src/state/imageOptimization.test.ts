@@ -687,6 +687,8 @@ describe('applying', () => {
     const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
 
     expect(report).toMatchObject({ replaced: 1, saved: true })
+    // Originalen står fortsatt i den andre sonen, så den er ikke byttet ut.
+    expect(report.replacements.size).toBe(0)
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([forkId, 'a_shared'])
     expect(stored.assets.map((asset) => asset.id).sort()).toEqual([forkId, 'a_shared'].sort())
@@ -706,7 +708,9 @@ describe('applying', () => {
     const newId = optimizedOf(analysis, 'a_shared').ref.id
     expect(optimizedOf(analysis, 'a_shared').operations).toEqual(['downscale', 'metadata'])
 
-    await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+    const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+    // Den som har tatt vare på en id fra før (temaets gjenopprettingspunkt), får vite hvor filen står nå.
+    expect(report.replacements).toEqual(new Map([['a_shared', newId]]))
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([newId, newId])
     expect(stored.assets.map((asset) => asset.id)).toEqual([newId])
@@ -727,6 +731,7 @@ describe('applying', () => {
 
     const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
     expect(report).toMatchObject({ replaced: 1, saved: true, savedBytes: bytes.byteLength })
+    expect(report.replacements).toEqual(new Map([['a_copy', 'a_first']]))
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual(['a_first', 'a_first'])
     expect(stored.assets.map((asset) => asset.id)).toEqual(['a_first'])
@@ -763,7 +768,15 @@ describe('applying', () => {
       commit,
       save: async () => true,
     })
-    expect(report).toEqual({ replaced: 0, failed: [], saved: false, orphaned: [], deferred: [], savedBytes: 0 })
+    expect(report).toEqual({
+      replaced: 0,
+      failed: [],
+      saved: false,
+      orphaned: [],
+      deferred: [],
+      savedBytes: 0,
+      replacements: new Map(),
+    })
     expect(commit).not.toHaveBeenCalled()
   })
 })

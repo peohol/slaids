@@ -33,6 +33,7 @@ import { useEditorStore } from '../../state/store'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { formatBytes, formatPercent, formatPixels } from '../format'
+import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 
 type Phase =
   | { kind: 'analyzing'; progress: ProgressReport | null }
@@ -104,6 +105,8 @@ export function ImageOptimizeModal({
         onProgress: (progress) =>
           setPhase((current) => (current.kind === 'applying' ? { kind: 'applying', progress } : current)),
       })
+      // Temaet fra da presentasjonen ble åpnet, skal kunne settes tilbake med logoen der den nå står.
+      useThemeWorkspace.getState().assetsReplaced(report.replacements)
       setPhase({ kind: 'done', analysis, report })
     } catch (error) {
       setPhase({
