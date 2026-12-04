@@ -222,17 +222,21 @@ export function isActiveSurfaceValue(property: SurfaceProperty, value: number, s
   return SURFACE_STEPS[property].some((step) => Math.abs(step - value) < 1e-9)
 }
 
-/** Trinnene slik en feilmelding sier dem, for eksempel «0, 1, 2, 4, 8, 16 eller 32». */
-function stepList(property: SurfaceProperty): string {
+/**
+ * Trinnene slik en tekst sier dem, for eksempel «0, 1, 2, 4, 8, 16 eller 32».
+ * Den ene beskrivelsen: feilmeldingene, agentverktøyene og agentens
+ * designregler leser den, så de aldri sier noe annet enn `SURFACE_STEPS`.
+ */
+export function surfaceStepList(property: SurfaceProperty): string {
   const steps = SURFACE_STEPS[property].map(String)
   return `${steps.slice(0, -1).join(', ')} eller ${steps[steps.length - 1]}`
 }
 
 /** Hva et nytt valg kan være, slik en feilmelding sier det. */
 const STEP_TEXT: Record<SurfaceProperty, string> = {
-  opacity: `opacity må være ett av trinnene ${stepList('opacity')}, eller verdien feltet har nå.`,
-  blur: `blur må være ett av trinnene ${stepList('blur')} px, eller verdien feltet har nå.`,
-  brightness: `brightness må være ett av trinnene ${stepList('brightness')} (1 er nøytral), eller verdien feltet har nå.`,
+  opacity: `opacity må være ett av trinnene ${surfaceStepList('opacity')}, eller verdien feltet har nå.`,
+  blur: `blur må være ett av trinnene ${surfaceStepList('blur')} px, eller verdien feltet har nå.`,
+  brightness: `brightness må være ett av trinnene ${surfaceStepList('brightness')} (1 er nøytral), eller verdien feltet har nå.`,
 }
 
 /**

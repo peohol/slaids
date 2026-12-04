@@ -107,11 +107,42 @@ function px(value: number): string {
   return text === '0' ? '0' : `${text}px`
 }
 
-function layer(offsetX: number, offsetY: number, blur: number, spread: number, color: string, alpha: number): string {
+/** Ett lag i skyggen, i logiske px. */
+interface ShadowLayer {
+  offsetX: number
+  offsetY: number
+  blur: number
+  spread: number
+  alpha: number
+}
+
+/**
+ * Lagene skyggen tegnes med: hovedskyggen og et avledet kontaktlag tett under
+ * flaten. Ingen lag når skyggen ikke synes. Den ene kilden både for CSS-en og
+ * for hvor langt skyggen når (`boxShadowReach`).
+ */
+function shadowLayers(style: BoxShadow): ShadowLayer[] {
+  if (!(style.opacity > 0)) return []
+  const main = { offsetX: style.offsetX, offsetY: style.offsetY, blur: style.blur, spread: style.spread, alpha: style.opacity }
+  const contactAlpha = style.opacity * CONTACT.opacity * Math.min(1, style.blur / DEFAULT_BOX_SHADOW.blur)
+  if (!(Math.round(contactAlpha * 1000) > 0)) return [main]
+  return [
+    main,
+    {
+      offsetX: style.offsetX * CONTACT.offset,
+      offsetY: style.offsetY * CONTACT.offset,
+      blur: style.blur * CONTACT.blur,
+      spread: style.spread * CONTACT.spread,
+      alpha: contactAlpha,
+    },
+  ]
+}
+
+function layerCss(layer: ShadowLayer, color: string): string {
   const rgb = hexToRgb(color) ?? { r: 0, g: 0, b: 0 }
-  const parts = [px(offsetX), px(offsetY), px(blur)]
-  if (css(spread) !== '0') parts.push(px(spread))
-  return `${parts.join(' ')} rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${css(alpha)})`
+  const parts = [px(layer.offsetX), px(layer.offsetY), px(layer.blur)]
+  if (css(layer.spread) !== '0') parts.push(px(layer.spread))
+  return `${parts.join(' ')} rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${css(layer.alpha)})`
 }
 
 /**
@@ -119,19 +150,23 @@ function layer(offsetX: number, offsetY: number, blur: number, spread: number, c
  * avledningen: alle renderere leser den via `cardShadow` i `metrics.ts`.
  */
 export function boxShadowCss(style: BoxShadow): string {
-  if (!(style.opacity > 0)) return 'none'
-  const main = layer(style.offsetX, style.offsetY, style.blur, style.spread, style.color, style.opacity)
-  const contactAlpha = style.opacity * CONTACT.opacity * Math.min(1, style.blur / DEFAULT_BOX_SHADOW.blur)
-  if (!(Math.round(contactAlpha * 1000) > 0)) return main
-  const contact = layer(
-    style.offsetX * CONTACT.offset,
-    style.offsetY * CONTACT.offset,
-    style.blur * CONTACT.blur,
-    style.spread * CONTACT.spread,
-    style.color,
-    contactAlpha,
+  const layers = shadowLayers(style)
+  return layers.length === 0 ? 'none' : layers.map((layer) => layerCss(layer, style.color)).join(', ')
+}
+
+/**
+ * Hvor langt utenfor flaten skyggen kan tegne, i logiske px: forskyvningen
+ * langs den lengste aksen, pluss spredningen og uskarphetsradiusen. 0 når
+ * skyggen ikke synes. Brukt der en forminsket sone klipper innholdet sitt, så
+ * skyggen aldri skjæres av (`scaledZoneClipMargin` i `metrics.ts`).
+ */
+export function boxShadowReach(style: BoxShadow): number {
+  return Math.max(
+    0,
+    ...shadowLayers(style).map(
+      (layer) => Math.max(Math.abs(layer.offsetX), Math.abs(layer.offsetY)) + Math.max(0, layer.spread) + layer.blur,
+    ),
   )
-  return `${main}, ${contact}`
 }
 
 /** Skyggen et tema tegner: temaets egen, eller standardskyggen når temaet er fra før den kunne justeres. */
