@@ -139,12 +139,14 @@ interface RowProps {
   selected: boolean
   favorite: boolean
   pending: boolean
+  /** Et annet valg lastes: ingen ny skrift kan velges før det er avgjort. */
+  busy: boolean
   root: HTMLElement | null
   onPick: (font: FontOption) => void
   onToggleFavorite: (font: FontOption) => void
 }
 
-function FontRow({ font, subset, selected, favorite, pending, root, onPick, onToggleFavorite }: RowProps) {
+function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick, onToggleFavorite }: RowProps) {
   const [element, setElement] = useState<HTMLLIElement | null>(null)
   const text = fontSampleText(font, subset)
   const state = useFontSample(font, text, element, root)
@@ -173,7 +175,7 @@ function FontRow({ font, subset, selected, favorite, pending, root, onPick, onTo
         className="font-row__main"
         aria-pressed={selected}
         onClick={() => onPick(font)}
-        disabled={pending}
+        disabled={busy}
         data-font-id={font.id}
         data-sample={state}
         data-testid={`font-option-${font.id}`}
@@ -425,6 +427,7 @@ export function FontPicker({
             selected={font.id === selectedId}
             favorite={favorites.includes(font.id)}
             pending={font.id === pendingId}
+            busy={pendingId !== null}
             root={list}
             onPick={onPick}
             onToggleFavorite={toggleFavorite}
@@ -449,10 +452,14 @@ export function FontPicker({
  */
 export function useFontCommit() {
   const [pendingId, setPendingId] = useState<string | null>(null)
+  /** Ett valg om gangen, også før knappene rekker å bli avslått. */
+  const inFlight = useRef(false)
 
   const commit = useCallback(
     async (font: FontOption, current: string, apply: (stack: string) => void): Promise<boolean> => {
       if (font.stack === current) return true
+      if (inFlight.current) return false
+      inFlight.current = true
       setPendingId(font.id)
       try {
         const { failed } = await ensureWebFonts([font.stack])
@@ -470,6 +477,7 @@ export function useFontCommit() {
         }
         return true
       } finally {
+        inFlight.current = false
         setPendingId(null)
       }
     },

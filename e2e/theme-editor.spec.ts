@@ -14,6 +14,7 @@ import {
   addPage,
   createFromLibrary,
   watchForErrors,
+  chooseThemeFont,
 } from './helpers'
 
 const PREVIEW_TEXTS = [
@@ -135,7 +136,7 @@ test.describe('temaeditoren', () => {
     const preview = modal.getByTestId('theme-preview').locator('.slide')
 
     const georgia = FONT_OPTIONS.find((font) => font.id === 'georgia')!
-    await modal.getByTestId('theme-body-font').selectOption({ value: georgia.stack })
+    await chooseThemeFont(page, 'body', georgia.label)
     await expect
       .poll(() => preview.getByText('Her er mer brødtekst.').evaluate((node) => getComputedStyle(node).fontFamily))
       .toContain(georgia.stack.split(',')[0].replaceAll("'", ''))

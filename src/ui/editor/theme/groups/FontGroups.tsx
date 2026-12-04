@@ -126,6 +126,7 @@ export function FontFamilyGroup({ presentation }: ThemeTabProps) {
                       className={entry.id === view.id ? 'theme-fonts__role is-active' : 'theme-fonts__role'}
                       aria-pressed={entry.id === view.id}
                       onClick={() => setSlotId(entry.id)}
+                      disabled={pendingId !== null}
                       data-testid={`theme-${entry.id}-font`}
                       data-font-id={findFontByStack(slotStack(theme, entry.slot))?.id ?? ''}
                       data-follows-base={follows}

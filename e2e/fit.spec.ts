@@ -14,6 +14,7 @@ import {
   worstOverflow,
   zoneRects,
   chooseKindInInspector,
+  chooseThemeFont,
 } from './helpers'
 
 test.describe('content fit', () => {
@@ -76,7 +77,7 @@ test.describe('content fit', () => {
     // Monospace is wider than the default proportional font in every font
     // configuration, so this is the same text in a font it no longer fits.
     await openTheme(page, 'fonts')
-    await page.getByTestId('theme-body-font').selectOption({ label: 'Consolas' })
+    await chooseThemeFont(page, 'body', 'Consolas')
 
     await expect.poll(() => renderedBodyFont(page)).toContain('Consolas')
     await expect(zone.locator('.zone-fit')).toHaveAttribute('data-fit-scale', /^0\.\d+$/)
@@ -96,7 +97,7 @@ test.describe('content fit', () => {
     await page.waitForTimeout(200)
 
     await openTheme(page, 'fonts')
-    await page.getByTestId('theme-body-font').selectOption({ label: 'Consolas' })
+    await chooseThemeFont(page, 'body', 'Consolas')
     await expect
       .poll(() => renderedBodyFont(page))
       .toContain('Consolas')

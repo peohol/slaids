@@ -813,6 +813,26 @@ export async function closeTheme(page: Page): Promise<void> {
   await expect(themeWorkspace(page)).toHaveCount(0)
 }
 
+/** Plassene i Skrifter-fanen: den felles skriften og hver rolle som kan ha sin egen. */
+export type ThemeFontSlot = 'base' | 'titles' | 'card-titles' | 'body'
+
+/**
+ * Velg en skrift for én plass i Skrifter-fanen, slik en person gjør: plassen,
+ * søk på navnet, så raden med akkurat det navnet. Fanen må være åpen.
+ */
+export async function chooseThemeFont(page: Page, slot: ThemeFontSlot, label: string): Promise<void> {
+  const workspace = themeWorkspace(page)
+  await workspace.getByTestId(`theme-${slot}-font`).click()
+  await workspace.getByTestId('font-search').fill(label)
+  const name = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+  await workspace
+    .getByTestId('font-list')
+    .locator('.font-row__main')
+    .filter({ has: page.locator('.font-row__name', { hasText: name }) })
+    .first()
+    .click()
+}
+
 /** Radioknappen for ett kortutseende i temadialogen. */
 export function lookChoice(page: Page, look: TitledCardStyle) {
   return page.getByTestId(`theme-titled-card-${look}`).getByRole('radio')
