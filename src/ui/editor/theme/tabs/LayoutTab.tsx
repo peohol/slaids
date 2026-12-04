@@ -1,5 +1,6 @@
-/** Fanen Utforming: slidetittel, kort med tittel og luft. */
+/** Fanen Utforming: slidetittel, kort med tittel, luft og fremdriftsindikator. */
 
+import { ProgressGroup } from '../groups/ProgressGroup'
 import { SlideTitleGroup } from '../groups/SlideTitleGroup'
 import { SpacingGroup } from '../groups/SpacingGroup'
 import { TitledCardGroup } from '../groups/TitledCardGroup'
@@ -11,6 +12,7 @@ export function LayoutTab(props: ThemeTabProps) {
       <SlideTitleGroup {...props} />
       <TitledCardGroup {...props} />
       <SpacingGroup {...props} />
+      <ProgressGroup {...props} />
     </>
   )
 }
