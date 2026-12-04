@@ -40,6 +40,7 @@ import {
   restoreSandboxSlide,
   setContentKind,
   setPresentationTitle,
+  setShareQrPage,
   setSlideHasTitle,
   setZoneContent,
   splitLeaf,
@@ -64,6 +65,7 @@ import {
   deckSectionColors,
   derivedPageNote,
   isDerivedPage,
+  showsShareQrPage,
 } from '../../domain/pages'
 import { sectionGoverning } from '../../domain/presentation'
 import { DEFAULT_PILL_COLOR } from '../../domain/constants'
@@ -143,6 +145,7 @@ import { Filmstrip } from './Filmstrip'
 import { insertionIndex, pageName, placementText, withPlacement, type NewPageRequest } from './pageKinds'
 import { Inspector } from './Inspector'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
+import { Icon } from '../components/Icon'
 import { ReadOnlySlideStage } from './ReadOnlySlideStage'
 import { ImageOptimizeModal } from './ImageOptimizeModal'
 import { ImageUploadModal } from './ImageUploadModal'
@@ -517,6 +520,11 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       return controller ? controller.flush() : Promise.resolve(true)
     })
   }, [])
+
+  /** QR-kodesiden på slutten av den delte presentasjonen, av eller på. */
+  const toggleShareQrPage = useCallback(() => {
+    run('share-qr-page', (current) => setShareQrPage(current, !showsShareQrPage(current)))
+  }, [run])
 
   /**
    * Going back is a save point: the pending snapshot lives only in the autosave
@@ -2202,9 +2210,19 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       />
       <p className="hint">
         {viewedDerivedPage.kind === 'qr'
-          ? 'QR-koden peker på delingslenken og lages av Del-knappen. Siden ligger alltid helt sist, etter referansesidene, og forsvinner når du slår av delingen.'
+          ? 'QR-koden peker på delingslenken og lages av Del-knappen. Siden ligger alltid helt sist, etter referansesidene, og forsvinner når du slår av delingen. Du kan også skjule den og slå den på igjen under Presentasjon → QR-kodeside til slutt ved deling.'
           : 'Denne sliden bygges fra referansene som faktisk er i bruk. Nummereringen følger rekkefølgen de først nevnes i, og oppdateres automatisk.'}
       </p>
+      {viewedDerivedPage.kind === 'qr' && (
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={toggleShareQrPage}
+          data-testid="hide-share-qr-page"
+        >
+          <Icon name="qr" size={15} /> Ikke vis QR-siden
+        </button>
+      )}
     </InspectorPanel>
   ) : section ? (
     <SectionInspector section={section} />
@@ -2303,6 +2321,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       },
       onOpenImageBrief: () => setImageStep('brief'),
       onOptimizeImages: () => setOptimizeScope({ kind: 'all' }),
+      shareQrPage: showsShareQrPage(presentation),
+      onToggleShareQrPage: toggleShareQrPage,
       onToggleShare: toggleShare,
     },
     /*

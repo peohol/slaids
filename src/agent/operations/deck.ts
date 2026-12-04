@@ -63,6 +63,7 @@ import { interactiveByteSize } from '../../domain/interactive'
 import { computeSlideGeometry } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { findSlide } from '../../domain/presentation'
+import { showsShareQrPage } from '../../domain/pages'
 import { presentationRevision } from '../../domain/revision'
 import { docToPlainText } from '../../domain/richdoc'
 import type { FitContext } from '../../domain/fit'
@@ -269,6 +270,11 @@ export interface PresentationView {
    * it has its own read (`get_image_brief`) and is not duplicated here.
    */
   imageContext: string | null
+  /**
+   * Om presentasjonen slutter med QR-kodesiden når den er delt (standard
+   * `true`). Se `set_share_qr_page`.
+   */
+  shareQrPage: boolean
   slideCount: number
   assetCount: number
   referenceCount: number
@@ -321,6 +327,7 @@ export function presentationView(presentation: Presentation): PresentationView {
     revision: presentationRevision(presentation),
     theme: themeView(presentation),
     imageContext: presentation.imageContext ?? null,
+    shareQrPage: showsShareQrPage(presentation),
     slideCount: presentation.slides.length,
     assetCount: presentation.assets.length,
     referenceCount: presentation.references.length,

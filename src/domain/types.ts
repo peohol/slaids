@@ -661,6 +661,16 @@ export interface DeckSource {
   slides: DeckSlides
   references: Reference[]
   includeReferencesInProgress?: boolean
+  /**
+   * Om en delt presentasjon slutter med QR-kodesiden.
+   *
+   * Bare `false` lagres: fraværende betyr «vis den», slik det alltid har vært,
+   * så feltet skrev ingenting inn i et eneste eksisterende dokument. Valget
+   * hører til presentasjonen og ikke til delingsraden, fordi det er et valg om
+   * hva publikum ser – det publiseres med øyeblikksbildet og kan angres som
+   * enhver annen endring. Se `setShareQrPage`.
+   */
+  shareQrPage?: boolean
 }
 
 export interface Presentation extends DeckSource {

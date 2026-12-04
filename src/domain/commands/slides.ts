@@ -51,6 +51,7 @@ import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } fro
 import { pickThemeSurfaceEffects, themeSurfaceChoiceRefusal, themeSurfaceEffectsRefusal } from '../surfaceEffect'
 import { boxShadowOrDefault, boxShadowRefusal } from '../boxShadow'
 import { pickThemeFonts, themeFontsRefusal } from '../fonts'
+import { showsShareQrPage } from '../pages'
 
 export interface AddSlideInput extends StructuralOptions {
   /** Insert position; defaults to the end of the deck. */
@@ -525,6 +526,22 @@ export function setImageContext(
     return reconcile(touch(rest))
   }
   return reconcile(touch({ ...presentation, imageContext: value }))
+}
+
+/**
+ * Slå QR-kodesiden på slutten av en delt presentasjon av eller på.
+ *
+ * Ingenting på noen slide endres, så verken plass eller geometri er med. «På»
+ * er standarden og lagres som fravær av feltet, så en presentasjon som slås av
+ * og på igjen er byte for byte den den var. Se `DeckSource.shareQrPage`.
+ */
+export function setShareQrPage(presentation: Presentation, show: boolean): Result<Presentation> {
+  if (showsShareQrPage(presentation) === show) return ok(presentation)
+  if (show) {
+    const { shareQrPage: _removed, ...rest } = presentation
+    return ok(touch(rest))
+  }
+  return ok(touch({ ...presentation, shareQrPage: false }))
 }
 
 /**

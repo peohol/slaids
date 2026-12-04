@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createUntitledCard } from './content'
 import { createLeaf } from './layout'
 import {
+  QR_PAGE_HEADING,
   QR_PAGE_ID,
   deckCharacters,
   deckSectionColors,
@@ -92,6 +93,15 @@ describe('deckPages', () => {
     for (const shareUrl of [undefined, null, '', '   ']) {
       const pages = deckPages(withCitation(), { shareUrl })
       expect(pages.some((page) => page.kind === 'qr')).toBe(false)
+    }
+  })
+
+  it('lager ingen QR-side når presentasjonen har skrudd den av, men ellers alltid', () => {
+    const deck = withCitation()
+    const kinds = (source: Presentation) => deckPages(source, { shareUrl: SHARE_URL }).map((page) => page.kind)
+    expect(kinds({ ...deck, shareQrPage: false })).toEqual(['authored-slide', 'authored-slide', 'reference-slide'])
+    for (const shareQrPage of [undefined, true]) {
+      expect(kinds({ ...deck, shareQrPage }).at(-1)).toBe('qr')
     }
   })
 
@@ -234,14 +244,16 @@ describe('deckCharacters', () => {
     expect(chars).not.toMatch(/\s/)
   })
 
+  it('tar med QR-sidens overskrift, men ikke adressen, som ikke lenger tegnes', () => {
+    const deck = createPresentation({ title: 'x' })
+    const chars = deckCharacters(deck, deckPages(deck, { shareUrl: 'https://ŵ.example/s/ẞ' }))
+    for (const char of QR_PAGE_HEADING.replace(/\s/g, '')) expect(chars).toContain(char)
+    expect(chars).not.toContain('ŵ')
+    expect(chars).not.toContain('ẞ')
+  })
+
   it('tar ikke med en referanse som ikke er sitert, for den tegnes ikke', () => {
     const deck = { ...withCitation(), references: [{ id: 'r9', title: 'Ж', authors: '', url: '', year: '' }] }
     expect(deckCharacters(deck)).not.toContain('Ж')
-  })
-
-  it('tar med adressen på QR-siden', () => {
-    const deck = createPresentation({ title: 'Delt' })
-    const chars = deckCharacters(deck, deckPages(deck, { shareUrl: 'https://slaids.example/ŝ' }))
-    expect(chars).toContain('ŝ')
   })
 })

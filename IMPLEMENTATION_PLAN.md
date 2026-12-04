@@ -7517,6 +7517,15 @@ aldri i `presentation.slides`; den er et eget medlem av `DeckPage`-unionen i
 til den, og ingen kommando kan nå den – derfor kan den verken slettes, flyttes,
 dupliseres eller redigeres. Den finnes så lenge delingen er på, og ikke lenger.
 
+QR-siden viser overskriften og koden, ikke adressen som tekst: den er lang,
+uleselig på avstand og står uansett i koden. Den er valgfri per presentasjon:
+`Presentation.shareQrPage` (fraværende = vis, bare `false` lagres) settes med
+`setShareQrPage` fra Presentasjon-menyen («QR-kodeside til slutt ved deling»),
+fra QR-sidens egen inspektør og fra agentene (`set_share_qr_page`;
+`get_presentation` viser `shareQrPage`). Valget er en vanlig, angrebar
+dokumentendring og publiseres med snapshotet, slik at den delte visningen
+slutter der forfatteren har valgt.
+
 Forsiden er lagret og redigerbar, men er heller ikke en `Slide`: den er et felt
 på presentasjonen og et eget medlem av den samme unionen, alltid først. Se
 §8.5. Snapshotet publiserer den – den er en side publikum ser – men fortsatt
@@ -8726,7 +8735,7 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
   `validate_presentation`.
 - Lesing (forts.): `get_sharing`, `render_slide_preview`.
 - Skriving: `create_presentation`, `set_presentation_title`,
-  `set_image_context`, `plan_deck_images`, `create_folder`, `rename_folder`,
+  `set_image_context`, `set_share_qr_page`, `plan_deck_images`, `create_folder`, `rename_folder`,
   `delete_folder`, `move_presentation`, `duplicate_presentation`, `delete_presentation`,
   `set_theme`, `add_section`, `set_section`, `set_section_colors`, `add_slide`,
   `duplicate_slide`, `move_slide`,

@@ -525,6 +525,9 @@ export const presentationSchema = z.object({
   /* Optional for the same reason again: absent is a deck that never planned an
      image deposit, which is not the same as one that gave up on it. */
   imageDeposit: imageDepositSchema.optional(),
+  /* Valgfritt av samme grunn: fraværende er en presentasjon som viser
+     QR-kodesiden når den deles. Se `DeckSource.shareQrPage`. */
+  shareQrPage: z.boolean().optional(),
   theme: themeSchema,
   /* At least one slide, and the first one is a section. The refinement is the
      runtime half of `DeckSlides`: it is the only place a stored document is

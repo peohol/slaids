@@ -98,6 +98,8 @@ function mountShared(): HTMLElement {
           onOpenTheme={noop}
           onOpenImageBrief={noop}
           onOptimizeImages={noop}
+shareQrPage
+onToggleShareQrPage={noop}
           onToggleShare={noop}
         />
       </TooltipProvider>,

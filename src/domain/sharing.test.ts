@@ -196,6 +196,20 @@ describe('parseSharedSnapshot', () => {
     expect(parseSharedSnapshot({ ...snapshot, citationStyle: 'ukjent' }).ok).toBe(false)
   })
 
+  it('publiserer og leser tilbake valget om å skjule QR-kodesiden, og bare «av» skrives', () => {
+    const shown = buildSharedSnapshot(fullPresentation())
+    expect(shown).not.toHaveProperty('shareQrPage')
+    const hidden = buildSharedSnapshot({ ...fullPresentation(), shareQrPage: false })
+    expect(hidden.shareQrPage).toBe(false)
+    expect(parseSharedSnapshot(JSON.parse(JSON.stringify(hidden)))).toMatchObject({
+      ok: true,
+      value: { shareQrPage: false },
+    })
+    const reread = parseSharedSnapshot(JSON.parse(JSON.stringify(shown)))
+    expect(reread.ok && reread.value).not.toHaveProperty('shareQrPage')
+    expect(parseSharedSnapshot({ ...shown, shareQrPage: 'nei' }).ok).toBe(false)
+  })
+
   it('leser en delingslenke som ble publisert før forsiden fantes', () => {
     // Et snapshot fra før v8 har ikke feltet i det hele tatt. Konvolutten må
     // slippe det gjennom til migreringene, ellers slutter hver eneste lenke som

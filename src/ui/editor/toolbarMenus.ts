@@ -19,6 +19,9 @@ export interface PresentationToolHandlers {
   onOpenReferences: () => void
   onOpenImageBrief: () => void
   onOptimizeImages: () => void
+  /** Om presentasjonen slutter med QR-kodesiden når den deles. */
+  shareQrPage: boolean
+  onToggleShareQrPage: () => void
 }
 
 /** What belongs to the presentation as a whole. */
@@ -61,6 +64,15 @@ export function presentationToolEntries(handlers: PresentationToolHandlers): Men
       tone: 'media',
       testId: 'optimize-images',
       onSelect: handlers.onOptimizeImages,
+    },
+    {
+      kind: 'action',
+      id: 'share-qr-page',
+      label: 'QR-kodeside til slutt ved deling',
+      icon: 'qr',
+      testId: 'toggle-share-qr-page',
+      checked: handlers.shareQrPage,
+      onSelect: handlers.onToggleShareQrPage,
     },
   ]
 }

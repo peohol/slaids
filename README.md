@@ -74,7 +74,9 @@ layoutet er nestet.
   `/s/<token>`, som hvem som helst kan åpne uten å logge inn
 - seerne får kun visning: ingen editor, ingen filmstripe, ingen redigering, og
   ingen katalog man kan finne delte presentasjoner i – man må kjenne lenken
-- en avledet QR-side legges automatisk aller sist, etter referansesidene
+- en avledet QR-side (overskrift og kode, uten lenketekst) legges automatisk
+  aller sist, etter referansesidene; den kan skrus av per presentasjon under
+  Presentasjon → «QR-kodeside til slutt ved deling» (agentene: `set_share_qr_page`)
 - slås delingen av, dør lenken; slås den på igjen, får man en helt ny lenke
 - krever Supabase-modus (se «Lagring»); i lokal modus er bryteren avslått
 
@@ -293,7 +295,7 @@ lokale fontene Slaids alltid har hatt (§ 15.6 B):
 - **Klar betyr klar for tegnene som tegnes.** Google deler en familie i filer
   etter tegnområde, så skriftene lastes og kontrolleres for tegnene sidene
   faktisk viser, også referansesidene (forfatter, tittel, år og adresse) og
-  QR-sidens adresse (`deckCharacters`). Editoren og framvisningen er ikke klare
+  QR-sidens overskrift (`deckCharacters`). Editoren og framvisningen er ikke klare
   før filen for et nytt tegn er lastet (`useWebFonts`), et skriftvalg laster
   også tegn som skrives mens det venter, og PDF-eksporten og den hodeløse
   tegningen kontrollerer teksten på hver side. En fil som ikke kan lastes, gir
@@ -698,9 +700,10 @@ authored slides → avledede referansesider → avledet QR-side
 
 Bare den første gruppen er lagret. QR-siden er ikke en slide og ligger ikke i
 `presentation.slides`; den er et eget medlem av `DeckPage`-unionen i
-`src/domain/pages.ts`, og finnes bare så lenge delingen er på. Derfor kan den
-verken slettes, flyttes, dupliseres eller redigeres – det finnes ingen kommando
-som når den.
+`src/domain/pages.ts`, og finnes bare så lenge delingen er på og presentasjonen
+ikke har skrudd den av (`shareQrPage: false`, publisert med snapshotet). Derfor
+kan den verken slettes, flyttes, dupliseres eller redigeres – det finnes ingen
+kommando som når den.
 
 **Den offentlige inngangen**
 
