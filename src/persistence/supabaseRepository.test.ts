@@ -183,6 +183,35 @@ describe('SupabaseSlaidsRepository – lesing', () => {
     expect(loaded.theme.fontScale).toBe(FONT_SCALE_RANGE.min)
   })
 
+  it('leser et dokument fra før henvisningsstilen hørte til presentasjonen med eierens valg', async () => {
+    const { citationStyle: _style, ...old } = JSON.parse(JSON.stringify(createPresentation({ title: 'Fra før' })))
+    const settingsOwners: unknown[] = []
+    const { repository } = repositoryFor({
+      resolve: (record) => {
+        if (record.table === 'slaids_user_settings') {
+          settingsOwners.push(filterValue(record, 'owner_id'))
+          return { data: { citation_style: 'author-year' } }
+        }
+        return { data: { document: { ...old, schemaVersion: 29 }, owner_id: 'eieren', version: 3 } }
+      },
+    })
+    expect((await repository.loadPresentation(old.id)).citationStyle).toBe('author-year')
+    // Eierens valg, ikke den innloggedes.
+    expect(settingsOwners).toEqual(['eieren'])
+  })
+
+  it('lar et dokument med eget valg beholde det, uten å spørre etter standardvalget', async () => {
+    const own = JSON.parse(JSON.stringify(createPresentation({ title: 'Valgt', citationStyle: 'numbered' })))
+    const { repository, fake } = repositoryFor({
+      resolve: (record) =>
+        record.table === 'slaids_user_settings'
+          ? { data: { citation_style: 'author-year' } }
+          : { data: { document: own, owner_id: 'eieren', version: 3 } },
+    })
+    expect((await repository.loadPresentation(own.id)).citationStyle).toBe('numbered')
+    expect(fake.queries.some((query) => query.table === 'slaids_user_settings')).toBe(false)
+  })
+
   it('avviser et ugyldig remote dokument i stedet for å slippe det inn i domenet', async () => {
     const { repository } = repositoryFor({
       resolve: () => ({ data: { document: { schemaVersion: 7, slides: 'ikke en liste' }, version: 1 } }),

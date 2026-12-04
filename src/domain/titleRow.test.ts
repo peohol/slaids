@@ -271,7 +271,7 @@ describe('migrering til v29', () => {
     const result = migratePresentation(v28Deck())
     if (!result.ok) throw new Error(result.error.message)
     expect(result.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
-    expect(CURRENT_SCHEMA_VERSION).toBe(29)
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(29)
     expect(result.value.theme.logo?.slides.titleRow).toBe(false)
     expect(result.value.theme.slideTitleStyle).toBe('pill')
     // Og geometrien er nøyaktig den gamle stripen.

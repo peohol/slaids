@@ -62,7 +62,7 @@ describe('ReferenceModal', () => {
     expect(select().value).toBe('author-year')
 
     act(() => useEditorStore.getState().undo())
-    expect(useEditorStore.getState().presentation).not.toHaveProperty('citationStyle')
+    expect(useEditorStore.getState().presentation?.citationStyle).toBe('numbered')
     expect(select().value).toBe('numbered')
   })
 

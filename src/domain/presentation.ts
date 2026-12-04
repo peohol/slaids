@@ -190,8 +190,8 @@ export function createPresentation(input: CreatePresentationInput): Presentation
     // is something you make when you have enough notes to want one.
     ideas: [],
     assets: [],
-    // Bare forfatter–år skrives (se `DeckSource.citationStyle`).
-    ...(input.citationStyle === 'author-year' ? { citationStyle: input.citationStyle } : {}),
+    // Alltid skrevet ut, så presentasjonen beholder stilen selv om standardvalget endres.
+    citationStyle: input.citationStyle ?? 'numbered',
     createdAt: now,
     updatedAt: now,
   }

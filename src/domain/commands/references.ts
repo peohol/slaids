@@ -64,8 +64,7 @@ export function updateReference(
  *
  * Henvisningene får nye etiketter, og en forfatter–år-etikett er bredere enn et
  * tall. En agent avvises derfor hvis teksten et sted ikke lenger får plass; en
- * person i editoren (`HUMAN_EDIT`) får den tegnet mindre. Nummerert lagres som
- * fravær av feltet (se `DeckSource.citationStyle`).
+ * person i editoren (`HUMAN_EDIT`) får den tegnet mindre.
  */
 export function setCitationStyle(
   presentation: Presentation,
@@ -73,8 +72,7 @@ export function setCitationStyle(
   options: StructuralOptions = {},
 ): Result<Presentation> {
   if (deckCitationStyle(presentation) === style) return ok(presentation)
-  const { citationStyle: _previous, ...rest } = presentation
-  const next = touch(style === 'author-year' ? { ...rest, citationStyle: style } : rest)
+  const next = touch({ ...presentation, citationStyle: style })
   return guardFit(presentation, next, options, 'Henvisningene tar for mye plass med denne visningen.')
 }
 

@@ -46,8 +46,9 @@ import {
 import { boxShadowOrDefault, boxShadowRefusal, type BoxShadow } from './boxShadow'
 import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
+import { CITATION_STYLES } from './citationStyle'
 
-export const CURRENT_SCHEMA_VERSION = 29
+export const CURRENT_SCHEMA_VERSION = 30
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -529,9 +530,10 @@ export const presentationSchema = z.object({
   /* Valgfritt av samme grunn: fraværende er en presentasjon som viser
      QR-kodesiden når den deles. Se `DeckSource.shareQrPage`. */
   shareQrPage: z.boolean().optional(),
-  /* Valgfritt av samme grunn: fraværende er en nummerert presentasjon. Se
-     `DeckSource.citationStyle`. */
-  citationStyle: z.enum(['numbered', 'author-year']).optional(),
+  /* Påkrevd fra v30: hver presentasjon har sin egen henvisningsstil, så et
+     senere skifte av brukerens standardvalg aldri endrer den. Et dokument fra
+     før får stilen det viste skrevet inn (`src/domain/citationStyle.ts`). */
+  citationStyle: z.enum(CITATION_STYLES),
   theme: themeSchema,
   /* At least one slide, and the first one is a section. The refinement is the
      runtime half of `DeckSlides`: it is the only place a stored document is

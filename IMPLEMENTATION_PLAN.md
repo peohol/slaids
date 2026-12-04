@@ -6656,14 +6656,43 @@ To tall på rad beholdes som `5, 6`.
 ### Forfatter og år
 
 Hver presentasjon velger selv mellom nummerert visning og «Forfatter, år», i
-presentasjonens referansevindu (`DeckSource.citationStyle`; bare forfatter–år
-lagres, fraværende er nummerert). Brukerinnstillingen «Referanser» bestemmer
-bare hva en ny presentasjon starter med, og endrer ingen presentasjon som
-finnes. Det samme valget gjelder i editoren, i presentasjonsmodus, i PDF-eksport
-og for publikum som åpner en delt lenke: delingssnapshotet skriver alltid
-valget ut, og delingsfunksjonen bruker eierens innstilling bare for et snapshot
-publisert før valget fulgte presentasjonen. Valget endrer visningen og
-innholdsmålingen. Presentasjonen lagrer fortsatt referanse-ID-er.
+presentasjonens referansevindu (`DeckSource.citationStyle`, påkrevd fra
+schemaVersion 30). Brukerinnstillingen «Referanser» bestemmer bare hva en ny
+presentasjon starter med, og endrer ingen presentasjon som finnes. Det samme
+valget gjelder i editoren, i presentasjonsmodus, i PDF-eksport og for publikum
+som åpner en delt lenke: delingssnapshotet skriver alltid valget ut. Valget
+endrer visningen og innholdsmålingen. Presentasjonen lagrer fortsatt
+referanse-ID-er. Kan standardvalget ikke hentes når en presentasjon lages,
+lages den ikke; brukeren får en feilmelding og kan prøve igjen.
+
+**Overgangen fra valg per bruker.** Før v30 hørte stilen til brukeren, og et
+dokument fra den tiden har ikke feltet. Hver presentasjon og deling skal
+beholde stilen den viste, og et senere skifte av standardvalget skal ikke endre
+noen av dem (`src/domain/citationStyle.ts`):
+
+- **Supabase:** migrasjonen `20261204200000_slaids_citation_style_per_deck`
+  skriver eierens valg inn i alle dokumenter og delte øyeblikksbilder (også i
+  papirkurven og i delte mapper) og står over et dokument som har eget valg.
+  Den kan kjøres flere ganger. Et endret dokument får nytt versjonsnummer, så en
+  åpen editor får en konflikt i stedet for å skrive over; «sist endret» står.
+  Triggeren `slaids_presentations_citation_style` setter feltet inn igjen når en
+  eldre app lagrer uten det, gir en ny rad uten feltet eierens standardvalg, og
+  gir et øyeblikksbilde uten feltet dokumentets stil. Ingen privat tekst
+  publiseres: bare et øyeblikksbilde som finnes, får feltet.
+- **Eldre app:** v30-dokumenter avvises av en Slaids fra før (nyere format), i
+  stedet for å bli lest, miste feltet og lagret uten det.
+- **Lese et dokument uten feltet:** appen bruker eierens valg
+  (`legacyCitationStyle`), så appen kan publiseres før eller etter migrasjonen.
+- **Lokal modus (Dexie):** databaseversjon 5 skriver den lokale innstillingen
+  inn i hver lagret presentasjon før noe leses.
+- **Sikkerhetskopi fra før:** importeres med valget til den som importerer.
+- **Delingsfunksjonen** (`slaids-share`) bruker snapshotets valg og faller
+  tilbake til eierens innstilling bare for et snapshot uten feltet.
+
+Utrulling, i denne rekkefølgen: (1) databasemigrasjonen, (2) ny
+`slaids-share`, (3) appen. Hvert steg virker sammen med de andre i gammel og ny
+versjon, så rekkefølgen er et forsiktighetsvalg og ikke et krav. Produksjonsdata
+endres bare med eierens godkjenning.
 
 Skriving, inspeksjon, validering og forhåndsvisning i agentinngangen bruker
 presentasjonens valg, også når referansesidene avledes. Agenten bytter med

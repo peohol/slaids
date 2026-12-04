@@ -9,7 +9,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { audit, SCHEMES } from './axe'
 import { expect, routeLocalFonts, test as base } from './fixtures'
-import { createFromLibrary, waitForSaved, watchForErrors } from './helpers'
+import { createFromLibrary, toast, waitForSaved, watchForErrors } from './helpers'
 import { SESSION_STORAGE_KEY, SupabaseStub, type StubUser } from './supabaseStub'
 
 const PEDER = 'peder@example.com'
@@ -260,6 +260,28 @@ test.describe('ut og inn', () => {
     await expect(page.getByTestId('presentation-card')).toHaveCount(1)
     await expect(page.getByTestId('presentation-card')).toContainText('Lagret i skyen')
     expect(guard.errors).toEqual([])
+  })
+
+  test('lager ingen presentasjon med feil henvisningsstil når standardvalget ikke kan hentes', async ({ page, supabase, peder }) => {
+    // Innstillingene svarer ikke: verken ved innloggingen eller ved oppretting.
+    const settings = `**/rest/v1/slaids_user_settings*`
+    await page.route(settings, (route) => route.fulfill({ status: 503, body: '{"message":"utilgjengelig"}' }))
+    await page.goto('/')
+    await signIn(page, supabase, peder.email)
+
+    await page.getByTestId('new-presentation').click()
+    await page.getByTestId('presentation-title-input').fill('Må vente')
+    await page.getByTestId('create-presentation').click()
+    await expect(toast(page, 'Kunne ikke hente standardvalget ditt for referanser')).toBeVisible()
+    // Vinduet står åpent med navnet, og ingenting er lagret.
+    await expect(page.getByTestId('presentation-title-input')).toHaveValue('Må vente')
+    expect(supabase.rows('slaids_presentations')).toHaveLength(0)
+
+    // Når innstillingene svarer igjen, går det med samme knapp.
+    await page.unroute(settings)
+    await page.getByTestId('create-presentation').click()
+    await expect(page.getByTestId('editor')).toBeVisible()
+    expect(supabase.rows('slaids_presentations')).toHaveLength(1)
   })
 })
 

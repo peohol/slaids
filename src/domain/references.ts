@@ -17,15 +17,12 @@ import { contentCitationIds } from './content'
 import { sandboxContent } from './docs'
 import { collectContent } from './layout'
 import { collectCitationIds } from './richdoc'
-import type { CitationStyle, DeckSource, Presentation, Reference } from './types'
+import { deckCitationStyle } from './citationStyle'
+import type { DeckSource, Presentation, Reference } from './types'
 
 export type { CitationStyle } from './types'
+export { deckCitationStyle } from './citationStyle'
 export type ReferenceNumbering = ReadonlyMap<string, number>
-
-/** Presentasjonens henvisningsstil. Fraværende er nummerert. */
-export function deckCitationStyle(deck: Pick<DeckSource, 'citationStyle'>): CitationStyle {
-  return deck.citationStyle === 'author-year' ? 'author-year' : 'numbered'
-}
 
 export interface CitationLabelContext {
   numbering: ReferenceNumbering

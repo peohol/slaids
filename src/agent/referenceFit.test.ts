@@ -26,8 +26,7 @@ afterEach(async () => {
 
 /** Presentasjonen med en annen henvisningsstil, skrevet slik kommandoen skriver den. */
 function withStyle(presentation: Presentation, style: CitationStyle): Presentation {
-  const { citationStyle: _previous, ...rest } = presentation
-  return style === 'author-year' ? { ...rest, citationStyle: style } : rest
+  return { ...presentation, citationStyle: style }
 }
 
 function fullDeck(style: CitationStyle, targetRect?: Rect) {
@@ -191,8 +190,8 @@ describe('agentens henvisningsformat', () => {
     const chosen = await runOperation({ repository }, 'create_presentation', { title: 'Valgt', citationStyle: 'numbered' })
     expect(chosen).toMatchObject({ ok: true, value: { citationStyle: 'numbered' } })
     if (!chosen.ok) throw new Error('Presentasjonen ble ikke opprettet.')
-    // Nummerert lagres som fravær av feltet.
+    // Valget lagres alltid, også nummerert, så et senere standardvalg ikke endrer det.
     const stored = await repository.loadPresentation((chosen.value as { presentationId: string }).presentationId)
-    expect(stored).not.toHaveProperty('citationStyle')
+    expect(stored.citationStyle).toBe('numbered')
   })
 })

@@ -8,6 +8,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { ThemeTemplateContent, ThemeTemplateVisibility } from '../domain/themeTemplate'
 import type { Folder, LayoutTemplate, Presentation } from '../domain/types'
+import { isCitationStyle, storedCitationStyle } from '../domain/citationStyle'
 
 export interface PresentationRecord {
   id: string
@@ -102,7 +103,34 @@ export class SlaidsDatabase extends Dexie {
     this.version(2).stores({ settings: 'key' })
     this.version(3).stores({ themeTemplates: 'id, createdAt', themeTemplateLogos: 'templateId' })
     this.version(4).stores({ gradients: 'id, createdAt' })
+    // Henvisningsstilen flytter fra brukeren til hver presentasjon. Hver lagret
+    // presentasjon – også i papirkurven – får stilen den viste, med den lokale
+    // innstillingen slik den er nå, før appen leser noe. Etterpå endrer et nytt
+    // standardvalg ingen av dem. Se `src/domain/citationStyle.ts`.
+    this.version(5)
+      .stores({})
+      .upgrade(async (transaction) => {
+        const setting = await transaction.table<{ key: string; value: unknown }, string>('settings').get('citationStyle')
+        await freezeCitationStyle(transaction.table<PresentationRecord, string>('presentations'), setting?.value)
+      })
   }
+}
+
+/**
+ * Skriv `citationStyle` inn i hver lagret presentasjon som mangler den, med
+ * `legacy` (brukerens valg fra før stilen hørte til presentasjonen). Et
+ * dokument som har feltet, røres ikke, så det kan kjøres flere ganger.
+ */
+export async function freezeCitationStyle(
+  presentations: Table<PresentationRecord, string>,
+  legacy: unknown,
+): Promise<void> {
+  const style = storedCitationStyle(legacy, 'numbered')
+  await presentations.toCollection().modify((record) => {
+    const data = record.data as unknown
+    if (!data || typeof data !== 'object' || isCitationStyle((data as { citationStyle?: unknown }).citationStyle)) return
+    record.data = { ...record.data, citationStyle: style }
+  })
 }
 
 export const db = new SlaidsDatabase()

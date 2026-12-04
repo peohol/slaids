@@ -21,17 +21,23 @@ export function NewPresentationModal({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreate: (result: NewPresentationResult) => void
+  /** `true` når presentasjonen ble laget. Ellers står navnet, så det kan prøves igjen. */
+  onCreate: (result: NewPresentationResult) => Promise<boolean>
 }) {
   const [title, setTitle] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const trimmed = title.trim()
   const valid = trimmed.length > 0
 
-  const submit = (): void => {
-    if (!valid) return
-    onCreate({ title: trimmed })
-    setTitle('')
+  const submit = async (): Promise<void> => {
+    if (!valid || busy) return
+    setBusy(true)
+    try {
+      if (await onCreate({ title: trimmed })) setTitle('')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -50,8 +56,8 @@ export function NewPresentationModal({
           <button
             type="button"
             className="btn btn--primary"
-            disabled={!valid}
-            onClick={submit}
+            disabled={!valid || busy}
+            onClick={() => void submit()}
             data-testid="create-presentation"
           >
             Opprett
@@ -69,7 +75,7 @@ export function NewPresentationModal({
           data-testid="presentation-title-input"
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') submit()
+            if (event.key === 'Enter') void submit()
           }}
           placeholder="F.eks. Kvartalsrapport"
         />
