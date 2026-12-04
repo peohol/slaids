@@ -13,7 +13,7 @@
  */
 
 import { expect, test, type Locator, type Page } from './fixtures'
-import { backToLibrary, caretInto, stage, waitForSaved, watchForErrors } from './helpers'
+import { backToLibrary, stage, waitForSaved, watchForErrors } from './helpers'
 import { openImportedDeck } from './deckArchive'
 import { downloadPdf, pdfImages, routeExportFonts } from './pdfDownload'
 import { expectMoving } from './meshMotion'
@@ -163,7 +163,10 @@ test.describe('bakgrunnseffekter på pillene', () => {
   test('skriving, utvalg og angring i en overskrift med effekt virker som før', async ({ page }) => {
     await openPillDeck(page)
     const heading = stage(page).locator('.zone-content--card h1').first()
-    await caretInto(heading)
+    // Midt på høyden: pillens avrundede hjørne tar ikke imot trykk, og hvor
+    // stort det er, følger skriften.
+    const { height } = (await heading.boundingBox())!
+    await heading.click({ position: { x: 4, y: height / 2 } })
     await page.keyboard.press('End')
     await page.keyboard.type(' mer')
     await expect(heading).toHaveText('Gjennomsiktig mer')

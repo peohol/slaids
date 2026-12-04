@@ -234,8 +234,11 @@ test.describe('slidetitler i pilleformat', () => {
     await expect(title).toHaveAttribute('data-title-fit', /^0\.\d+$/)
     const parts = await titleParts(page)
     expectInside(parts.pill, parts.zone)
-    // Pillen er så bred som sonen, og teksten står innenfor polstringen.
-    expect(parts.pill.w).toBeGreaterThan(parts.zone.w - 1)
+    // Pillen fyller nesten hele sonen, og teksten står innenfor polstringen.
+    // Ikke på pikselen: skalaen regnes ut fra bredden før teksten ble mindre,
+    // skrift krymper ikke helt lineært, og pillen er så bred som teksten den
+    // får – hvor mye smalere, følger skriften maskinen har.
+    expect(parts.pill.w).toBeGreaterThan(parts.zone.w * 0.97)
     expect(parts.text.x).toBeGreaterThanOrEqual(parts.pill.x + PADDING_X - 1)
     expect(parts.text.x + parts.text.w).toBeLessThanOrEqual(parts.pill.x + parts.pill.w - PADDING_X + 1)
   })
