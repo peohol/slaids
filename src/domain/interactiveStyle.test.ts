@@ -9,6 +9,7 @@
  * from, and lives in `src/ui/slide/interactive.test.tsx`.
  */
 
+import { themeFont } from './fonts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -73,8 +74,8 @@ describe('temaet en miniapp arver', () => {
   it('gir de to fontrollene som stakker, ikke som fontnavn', () => {
     const theme = defaultTheme()
     const map = tokens()
-    expect(map['--slaids-heading-font']).toBe(theme.headingFontFamily)
-    expect(map['--slaids-body-font']).toBe(theme.bodyFontFamily)
+    expect(map['--slaids-heading-font']).toBe(themeFont(theme, 'titles'))
+    expect(map['--slaids-body-font']).toBe(themeFont(theme, 'body'))
     // A stack, so the app degrades exactly as the deck does when a face is
     // missing — rather than to whatever the browser's default happens to be.
     expect(map['--slaids-body-font']).toContain(',')

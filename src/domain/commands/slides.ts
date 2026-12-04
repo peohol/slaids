@@ -48,7 +48,9 @@ import { titleDoc } from '../richdoc'
 import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
 import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
-import { pickThemeSurfaceEffects, themeSurfaceEffectsRefusal } from '../surfaceEffect'
+import { pickThemeSurfaceEffects, themeSurfaceChoiceRefusal, themeSurfaceEffectsRefusal } from '../surfaceEffect'
+import { boxShadowOrDefault, boxShadowRefusal } from '../boxShadow'
+import { pickThemeFonts, themeFontsRefusal } from '../fonts'
 
 export interface AddSlideInput extends StructuralOptions {
   /** Insert position; defaults to the end of the deck. */
@@ -547,6 +549,10 @@ function reconcile(presentation: Presentation): Result<Presentation> {
  * Theme values are validated here, not only in the schema: an invalid colour
  * would be autosaved and then rejected on load, leaving the presentation
  * permanently unopenable.
+ *
+ * Dette er kommandoen for et aktivt valg – i temaeditoren og fra agentene – så
+ * endrede bakgrunnseffekter må ta trinnene (`themeSurfaceChoiceRefusal`). En
+ * temamal tas i bruk med `applyThemeTemplate`, som beholder verdiene den har.
  */
 export function setTheme(
   presentation: Presentation,
@@ -555,13 +561,10 @@ export function setTheme(
 ): Result<Presentation> {
   const next: PresentationTheme = { ...presentation.theme }
 
-  if (theme.headingFontFamily !== undefined) {
-    if (!theme.headingFontFamily.trim()) return err('INVALID_ARGUMENT', 'Fonten kan ikke være tom.')
-    next.headingFontFamily = theme.headingFontFamily
-  }
-  if (theme.bodyFontFamily !== undefined) {
-    if (!theme.bodyFontFamily.trim()) return err('INVALID_ARGUMENT', 'Fonten kan ikke være tom.')
-    next.bodyFontFamily = theme.bodyFontFamily
+  if (theme.fonts !== undefined) {
+    const refusal = themeFontsRefusal(theme.fonts)
+    if (refusal) return err('INVALID_ARGUMENT', refusal)
+    next.fonts = pickThemeFonts(theme.fonts)
   }
   if (theme.spacing !== undefined) {
     if (!inRange(theme.spacing, SPACING_RANGE)) {
@@ -576,6 +579,12 @@ export function setTheme(
     next.fontScale = theme.fontScale
   }
   if (theme.boxShadows !== undefined) next.boxShadows = theme.boxShadows
+  if (theme.boxShadow !== undefined) {
+    const refusal = boxShadowRefusal(theme.boxShadow)
+    if (refusal) return err('INVALID_ARGUMENT', refusal)
+    next.boxShadow = boxShadowOrDefault(theme.boxShadow)
+  }
+  if (theme.progressIndicator !== undefined) next.progressIndicator = theme.progressIndicator
   if (theme.slideTitleStyle !== undefined) {
     if (!SLIDE_TITLE_STYLES.includes(theme.slideTitleStyle)) {
       return err('INVALID_ARGUMENT', 'Ukjent utseende for slidetittelen.')
@@ -589,7 +598,10 @@ export function setTheme(
     next.titledCardStyle = theme.titledCardStyle
   }
   if (theme.cardEffects !== undefined) {
-    const refusal = themeSurfaceEffectsRefusal(theme.cardEffects)
+    // Først om verdiene kan lagres i det hele tatt, så om det som endres er et lovlig nytt valg (§ 15.6 D).
+    const refusal =
+      themeSurfaceEffectsRefusal(theme.cardEffects) ??
+      themeSurfaceChoiceRefusal(presentation.theme.cardEffects, theme.cardEffects)
     if (refusal) return err('INVALID_ARGUMENT', refusal)
     next.cardEffects = pickThemeSurfaceEffects(theme.cardEffects)
   }
@@ -664,7 +676,7 @@ function minimumRefusalMessage(patch: Partial<PresentationTheme>): string {
 
 /** Name the setting that would hide something, and how to get around it. */
 function refusalMessage(patch: Partial<PresentationTheme>): string {
-  const fonts = patch.headingFontFamily !== undefined || patch.bodyFontFamily !== undefined
+  const fonts = patch.fonts !== undefined
   const spacing = patch.spacing !== undefined
   const size = patch.fontScale !== undefined
   if (fonts && !spacing && !size) {

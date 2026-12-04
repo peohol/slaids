@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest'
 import { createPresentation } from '../presentation'
 import { estimateFitChecker, estimateTitleFitChecker } from '../fit'
-import { FONT_OPTIONS } from '../fonts'
+import { FONT_OPTIONS, DEFAULT_BODY_FONT } from '../fonts'
 import { docToPlainText, titleDoc } from '../richdoc'
 import { contentAt, sectionAt } from '../testDecks'
 import type { Presentation, TitleDoc } from '../types'
@@ -82,7 +82,7 @@ describe('restoring a removed title', () => {
     // The font changed while the title was gone — the zone was empty, so
     // nothing objected at the time.
     const widened = unwrap(
-      setTheme(deck, { headingFontFamily: stack('verdana') }, checkers),
+      setTheme(deck, { fonts: { base: stack('verdana'), body: DEFAULT_BODY_FONT } }, checkers),
     )
     const restored = setSlideHasTitle(widened, widened.slides[SLIDE].id, true, { ...checkers, title })
     expect(restored.ok).toBe(false)
@@ -91,7 +91,7 @@ describe('restoring a removed title', () => {
 
   it('leaves the slide exactly as it was when the restore is refused', () => {
     const { deck, title } = removed(BORDERLINE_TITLE)
-    const widened = unwrap(setTheme(deck, { headingFontFamily: stack('verdana') }, checkers))
+    const widened = unwrap(setTheme(deck, { fonts: { base: stack('verdana'), body: DEFAULT_BODY_FONT } }, checkers))
     const restored = setSlideHasTitle(widened, widened.slides[SLIDE].id, true, { ...checkers, title })
     expect(restored.ok).toBe(false)
     // No half-applied state: not even an empty title zone is left behind.
@@ -100,11 +100,11 @@ describe('restoring a removed title', () => {
 
   it('accepts the same title once the font is narrow again', () => {
     const { deck, title } = removed(BORDERLINE_TITLE)
-    const widened = unwrap(setTheme(deck, { headingFontFamily: stack('verdana') }, checkers))
+    const widened = unwrap(setTheme(deck, { fonts: { base: stack('verdana'), body: DEFAULT_BODY_FONT } }, checkers))
     expect(setSlideHasTitle(widened, widened.slides[SLIDE].id, true, { ...checkers, title }).ok).toBe(
       false,
     )
-    const narrowed = unwrap(setTheme(widened, { headingFontFamily: stack('times') }, checkers))
+    const narrowed = unwrap(setTheme(widened, { fonts: { base: stack('times'), body: DEFAULT_BODY_FONT } }, checkers))
     const restored = unwrap(
       setSlideHasTitle(narrowed, narrowed.slides[SLIDE].id, true, { ...checkers, title }),
     )

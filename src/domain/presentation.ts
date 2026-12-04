@@ -11,7 +11,8 @@ import {
   DEFAULT_TITLED_CARD_STYLE,
   type InteractiveStyleContract,
 } from './constants'
-import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
+import { defaultThemeFonts } from './fonts'
+import { DEFAULT_BOX_SHADOW } from './boxShadow'
 import type { Fill } from './fill'
 import { DEFAULT_FONT_SCALE, DEFAULT_SPACING } from './metrics'
 import { remapAssetIds } from './docs'
@@ -38,14 +39,15 @@ import { cloneVideoMedia } from './video'
 
 export function defaultTheme(): PresentationTheme {
   return {
-    headingFontFamily: DEFAULT_HEADING_FONT,
-    bodyFontFamily: DEFAULT_BODY_FONT,
+    fonts: defaultThemeFonts(),
     spacing: DEFAULT_SPACING,
     fontScale: DEFAULT_FONT_SCALE,
     boxShadows: true,
+    boxShadow: { ...DEFAULT_BOX_SHADOW },
     titledCardStyle: DEFAULT_TITLED_CARD_STYLE,
     slideTitleStyle: DEFAULT_SLIDE_TITLE_STYLE,
     cardEffects: neutralThemeSurfaceEffects(),
+    progressIndicator: true,
   }
 }
 

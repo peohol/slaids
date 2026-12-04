@@ -146,7 +146,8 @@ describe('fillWarnings for tittelpiller og aksentpiller (§ 14.4)', () => {
     front.accentColor = '#888888'
     slide.title = titleDoc('Tittel')
     presentation.theme.slideTitleStyle = 'pill'
-    presentation.theme.cardEffects = { ...presentation.theme.cardEffects, ...effects }
+    // Aksentformateringen frikobles med tittelpillenes verdier, slik den arvet dem før fellesverdien (§ 15.6 D).
+    presentation.theme.cardEffects = { ...presentation.theme.cardEffects, ...effects, accent: { ...effects.titlePill, ...effects.accent } }
     return { presentation, front, slide }
   }
 
@@ -189,7 +190,7 @@ describe('fillWarnings for tittelpiller og aksentpiller (§ 14.4)', () => {
   })
 
   it('bruker aksentformateringens egne valg og overskriftens farge, arvet eller egen', () => {
-    // Tittelpillene er gjennomsiktige og lesbare; aksentpillene arver dem.
+    // Tittelpillene er gjennomsiktige og lesbare, og aksentpillene har de samme verdiene.
     const base = pillDeck({ titlePill: CLEAR(1) })
     base.front.backgroundColor = '#101828'
     base.presentation.theme.slideTitleStyle = 'text'
@@ -203,7 +204,7 @@ describe('fillWarnings for tittelpiller og aksentpiller (§ 14.4)', () => {
     })
     expect(fillWarnings(base.presentation, base.slide.id)).toEqual(['cardTitle'])
     // Aksentformateringen overstyrer bare dekkevnen til heldekkende: da er det fargen selv.
-    base.presentation.theme.cardEffects = { ...base.presentation.theme.cardEffects, accent: { opacity: 1 } }
+    base.presentation.theme.cardEffects = { ...base.presentation.theme.cardEffects, accent: { ...base.presentation.theme.cardEffects.accent, opacity: 1 } }
     expect(fillWarnings(base.presentation, base.slide.id)).toEqual(['cardTitle', 'heading'])
 
     // En egen farge på overskriften følger de samme reglene, i et helt gjennomsiktig kort.
@@ -212,7 +213,7 @@ describe('fillWarnings for tittelpiller og aksentpiller (§ 14.4)', () => {
     own.presentation.theme.slideTitleStyle = 'text'
     withContent(own.slide, { id: 'c', kind: 'untitled-card', backgroundColor: '#ffffff', body: { fields: [{ doc: heading(UNREADABLE) }] } })
     expect(fillWarnings(own.presentation, own.slide.id)).toEqual([])
-    own.presentation.theme.cardEffects = { ...own.presentation.theme.cardEffects, accent: { opacity: 0.6 } }
+    own.presentation.theme.cardEffects = { ...own.presentation.theme.cardEffects, accent: { ...own.presentation.theme.cardEffects.accent, opacity: 0.6 } }
     expect(fillWarnings(own.presentation, own.slide.id)).toEqual(['translucentHeading'])
   })
 })

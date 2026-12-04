@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { themeFont } from './fonts'
 import { createUntitledCard, createVideo } from './content'
 import { newAssetId, newSandboxId } from './ids'
 import { createLeaf } from './layout'
@@ -230,8 +231,8 @@ describe('parseSharedSnapshot', () => {
         .map(({ kind: _kind, ...rest }) => rest),
       theme: {
         backgroundColor: '#ffffff',
-        headingFontFamily: snapshot.theme.headingFontFamily,
-        bodyFontFamily: snapshot.theme.bodyFontFamily,
+        headingFontFamily: themeFont(snapshot.theme, 'titles'),
+        bodyFontFamily: themeFont(snapshot.theme, 'body'),
       },
     }
     const parsed = parseSharedSnapshot(older)

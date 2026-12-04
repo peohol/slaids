@@ -5,10 +5,10 @@
  * nøyaktig som før.
  */
 
+import { boxShadowCss, DEFAULT_BOX_SHADOW } from '../../domain/boxShadow'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  CARD_SHADOW,
   SECTION_PILL_PADDING_X_EM,
   SECTION_PILL_PADDING_Y_EM,
   SLIDE_TITLE_STYLES,
@@ -93,7 +93,7 @@ describe('slidetittelen som tittelpille', () => {
     // Fyllet er aksenten, også en gradient, og teksten følger kontrasten mot den.
     expect(pill.style.background).toBe(css('background', fillCss(GRADIENT)))
     expect(pill.style.color).toBe(css('color', fillTextColor(GRADIENT)))
-    expect(pill.style.boxShadow).toBe(CARD_SHADOW)
+    expect(pill.style.boxShadow).toBe(boxShadowCss(DEFAULT_BOX_SHADOW))
   })
 
   it('står der tittelens justering sier', () => {
@@ -136,7 +136,7 @@ describe('pillene på en inndelingsside', () => {
       expect(pill.querySelector('.surface-layer')).toBeNull()
       expect(pill.style.background).toBe(css('background', fillCss(GRADIENT)))
       expect(pill.style.color).toBe(css('color', fillTextColor(GRADIENT)))
-      expect(pill.style.boxShadow).toBe(CARD_SHADOW)
+      expect(pill.style.boxShadow).toBe(boxShadowCss(DEFAULT_BOX_SHADOW))
       expect(pill.style.padding).toBe(`${font * SECTION_PILL_PADDING_Y_EM}px ${font * SECTION_PILL_PADDING_X_EM}px`)
     }
   })

@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_BACKGROUND_COLOR, DEFAULT_PILL_COLOR } from '../constants'
 import { estimateFitChecker, estimateTitleFitChecker } from '../fit'
-import { FONT_OPTIONS } from '../fonts'
+import { FONT_OPTIONS, DEFAULT_BODY_FONT } from '../fonts'
 import { SECTION_SUBTITLE_NODE_ID, SECTION_TITLE_NODE_ID } from '../geometry'
 import { deckPages, deckSectionColors } from '../pages'
 import { FONT_SCALE_RANGE } from '../metrics'
@@ -133,7 +133,7 @@ describe('creating a deck', () => {
     const near = { title: 'Kvartalsrapport for hele konsernet'.padEnd(44, ' x') }
     expect(createDeck(near, checkers).ok).toBe(true)
     expect(
-      createDeck({ ...near, theme: { headingFontFamily: stack('verdana') } }, checkers).ok,
+      createDeck({ ...near, theme: { fonts: { base: stack('verdana'), body: DEFAULT_BODY_FONT } } }, checkers).ok,
     ).toBe(false)
   })
 
@@ -197,10 +197,10 @@ describe('section text', () => {
 
     // Nothing about the section changes here — the type it is set in does, and
     // a section is measured for it exactly as every slide is.
-    expect(setTheme(presentation, { headingFontFamily: stack('verdana') }, checkers).ok).toBe(false)
+    expect(setTheme(presentation, { fonts: { base: stack('verdana'), body: DEFAULT_BODY_FONT } }, checkers).ok).toBe(false)
     expect(setTheme(presentation, { fontScale: FONT_SCALE_RANGE.max }, checkers).ok).toBe(false)
     // A narrower font has more room, not less, so it stays available.
-    expect(setTheme(presentation, { headingFontFamily: stack('times') }, checkers).ok).toBe(true)
+    expect(setTheme(presentation, { fonts: { base: stack('times'), body: DEFAULT_BODY_FONT } }, checkers).ok).toBe(true)
   })
 
   it('always lets an over-long line be shortened again', () => {

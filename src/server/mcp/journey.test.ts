@@ -183,8 +183,7 @@ interface CreatedDeck {
 
 interface DeckView extends CreatedDeck {
   theme: {
-    headingFont: { fontId: string | null }
-    bodyFont: { fontId: string | null }
+    fonts: Record<'base' | 'titles' | 'cardTitles' | 'body', { fontId: string | null }>
     spacing: number
     fontScale: number
   }
@@ -286,13 +285,12 @@ describe('en ekstern agent går hele veien, over MCP og med et OAuth-token', () 
 
       const themed = await call<{ theme: DeckView['theme'] }>(client, 'set_theme', {
         presentationId,
-        headingFont: 'quicksand',
-        bodyFont: 'atkinson',
+        fonts: { base: 'quicksand', body: 'atkinson' },
         spacing: SPACING_RANGE.min,
         fontScale: FONT_SCALE_RANGE.min,
       })
-      expect(themed.theme.headingFont.fontId).toBe('quicksand')
-      expect(themed.theme.bodyFont.fontId).toBe('atkinson')
+      expect(themed.theme.fonts.titles.fontId).toBe('quicksand')
+      expect(themed.theme.fonts.body.fontId).toBe('atkinson')
       expect(themed.theme.spacing).toBe(SPACING_RANGE.min)
       expect(themed.theme.fontScale).toBe(FONT_SCALE_RANGE.min)
 
@@ -537,7 +535,7 @@ describe('en ekstern agent går hele veien, over MCP og med et OAuth-token', () 
       const persisted = await call<DeckView>(returning, 'get_presentation', { presentationId })
       expect(persisted.title).toBe('Reisen gjennom agent-API-et')
       expect(persisted.slideCount).toBe(5)
-      expect(persisted.theme.headingFont.fontId).toBe('quicksand')
+      expect(persisted.theme.fonts.titles.fontId).toBe('quicksand')
       expect(persisted.theme.spacing).toBe(SPACING_RANGE.min)
       expect(persisted.referenceCount).toBe(1)
       expect(persisted.assetCount).toBe(1)
@@ -751,11 +749,11 @@ describe('feilene en agent faktisk møter', () => {
 
     const wrong = await protocolError(client, 'set_theme', {
       presentationId: deck.presentationId,
-      headingFont: 'comic-sans',
+      fonts: { titles: 'comic-sans' },
     })
     expect(wrong.code).toBe('INVALID_INPUT')
     const issues = wrong.details?.issues as { path: string }[]
-    expect(issues.map((issue) => issue.path)).toContain('headingFont')
+    expect(issues.map((issue) => issue.path)).toContain('fonts.titles')
 
     await client.close()
   })

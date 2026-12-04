@@ -20,7 +20,7 @@ vi.mock('../../fonts/inlineFaces', () => ({ inlineFontFaces: vi.fn() }))
 function deck(): Presentation {
   return createPresentation({
     title: 'PDF-test',
-    theme: { headingFontFamily: fontStackFor('system'), bodyFontFamily: fontStackFor('system') },
+    theme: { fonts: { base: fontStackFor('system') } },
   })
 }
 

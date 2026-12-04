@@ -30,7 +30,7 @@ import { estimateFitChecker, estimateTitleFitChecker } from '../fit'
 import { DEFAULT_SPACING, FONT_SCALE_RANGE, SPACING_RANGE, geometryForTheme } from '../metrics'
 import { FIT_TOLERANCE } from '../constants'
 import { findPresentationIssues } from '../validation'
-import { FONT_OPTIONS } from '../fonts'
+import { FONT_OPTIONS, DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFont } from '../fonts'
 import { imageNode, paragraphDoc, titleDoc } from '../richdoc'
 import type { CardBody, Presentation, Rect, RichDoc, ZoneContent } from '../types'
 import {
@@ -265,13 +265,13 @@ describe('setTheme', () => {
   const filled = (): Presentation => deckWith(cardWith([paragraphDoc(words(1600))]))
 
   it('refuses a body font that makes existing text too big', () => {
-    expectRefused(setTheme(filled(), { bodyFontFamily: stack('verdana') }, checkers))
+    expectRefused(setTheme(filled(), { fonts: { base: DEFAULT_HEADING_FONT, body: stack('verdana') } }, checkers))
   })
 
   it('accepts a body font the same text still fits', () => {
-    const result = setTheme(filled(), { bodyFontFamily: stack('calibri') }, checkers)
+    const result = setTheme(filled(), { fonts: { base: DEFAULT_HEADING_FONT, body: stack('calibri') } }, checkers)
     expect(result.ok).toBe(true)
-    expect(unwrap(result).theme.bodyFontFamily).toBe(stack('calibri'))
+    expect(themeFont(unwrap(result).theme, 'body')).toBe(stack('calibri'))
   })
 
   it('refuses a heading font that pushes a slide title out of its zone', () => {
@@ -281,24 +281,20 @@ describe('setTheme', () => {
       setSlideTitle(blank, slideId, titleDoc('A'.repeat(48)), checkers),
     )
 
-    expectRefused(setTheme(presentation, { headingFontFamily: stack('verdana') }, checkers))
-    expect(setTheme(presentation, { headingFontFamily: stack('times') }, checkers).ok).toBe(true)
+    expectRefused(setTheme(presentation, { fonts: { base: stack('verdana'), body: DEFAULT_BODY_FONT } }, checkers))
+    expect(setTheme(presentation, { fonts: { base: stack('times'), body: DEFAULT_BODY_FONT } }, checkers).ok).toBe(true)
   })
 
   it('still allows a font change that reduces an existing overflow', () => {
     // Already overflowing on Verdana — the user must be able to get out of it.
-    const overflowing = deckWith(cardWith([paragraphDoc(words(1600))]), {
-      bodyFontFamily: stack('verdana'),
-    })
-    expect(setTheme(overflowing, { bodyFontFamily: stack('merriweather') }, checkers).ok).toBe(true)
-    expect(setTheme(overflowing, { bodyFontFamily: stack('system') }, checkers).ok).toBe(true)
+    const overflowing = deckWith(cardWith([paragraphDoc(words(1600))]), { fonts: { base: DEFAULT_HEADING_FONT, body: stack('verdana') } })
+    expect(setTheme(overflowing, { fonts: { base: DEFAULT_HEADING_FONT, body: stack('merriweather') } }, checkers).ok).toBe(true)
+    expect(setTheme(overflowing, { fonts: { base: DEFAULT_HEADING_FONT, body: stack('system') } }, checkers).ok).toBe(true)
   })
 
   it('keeps enforcing the rule on content that already overflows', () => {
-    const overflowing = deckWith(cardWith([paragraphDoc(words(1600))]), {
-      bodyFontFamily: stack('merriweather'),
-    })
-    expectRefused(setTheme(overflowing, { bodyFontFamily: stack('verdana') }, checkers))
+    const overflowing = deckWith(cardWith([paragraphDoc(words(1600))]), { fonts: { base: DEFAULT_HEADING_FONT, body: stack('merriweather') } })
+    expectRefused(setTheme(overflowing, { fonts: { base: DEFAULT_HEADING_FONT, body: stack('verdana') } }, checkers))
   })
 
   it('refuses more air than the content can afford', () => {

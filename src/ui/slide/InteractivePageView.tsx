@@ -38,6 +38,7 @@ import {
 } from '../interactive/InteractiveActivation'
 import { PageColorsProvider, useSectionColorsFor, useSlideRender } from './SlideRenderContext'
 import { slideTokenStyle } from './SlideView'
+import { themeFont } from '../../domain/fonts'
 
 export const ACTIVATE_LABEL = 'Aktiver miniapp'
 
@@ -95,7 +96,7 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
           data-testid="interactive-name"
           style={{
             ...textLook,
-            fontFamily: theme.headingFontFamily,
+            fontFamily: themeFont(theme, 'titles'),
             fontSize: metrics.titleFontSize,
             lineHeight: TITLE_LINE_HEIGHT,
           }}

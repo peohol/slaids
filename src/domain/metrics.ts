@@ -26,7 +26,6 @@ import {
   CARD_HEADER_HEIGHT,
   CARD_PADDING,
   CARD_RADIUS,
-  CARD_SHADOW,
   DEFAULT_SLIDE_TITLE_STYLE,
   DEFAULT_TITLED_CARD_STYLE,
   SECTION_PILL_PADDING_X_EM,
@@ -46,6 +45,7 @@ import {
   type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
+import { boxShadowCss, boxShadowReach, themeBoxShadow } from './boxShadow'
 import type { PresentationTheme } from './types'
 
 export interface ThemeMetrics {
@@ -234,7 +234,28 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
  * miniappenes stilkontrakt, så å skru dem av skrur av alle.
  */
 export function cardShadow(theme?: Partial<PresentationTheme>): string {
-  return theme?.boxShadows === false ? 'none' : CARD_SHADOW
+  return theme?.boxShadows === false ? 'none' : boxShadowCss(themeBoxShadow(theme))
+}
+
+/**
+ * Hvor langt utenfor en flate skyggen fra `cardShadow` kan tegne, i logiske
+ * px – 0 når temaet har skrudd av skygger. Skyggen er en del av kortet og
+ * forminskes med det i en forminsket sone, så dette er alltid nok.
+ */
+export function cardShadowReach(theme?: Partial<PresentationTheme>): number {
+  return theme?.boxShadows === false ? 0 : boxShadowReach(themeBoxShadow(theme))
+}
+
+/** Den minste margen en forminsket sone klipper med: den faste margen fra før skyggen kunne justeres. */
+const MIN_SCALED_ZONE_CLIP_MARGIN = 24
+
+/**
+ * Margen en forminsket sone klipper innholdet sitt med (`.zone-fit__clip--scaled`),
+ * i logiske px: så langt temaets skygge når, og aldri mindre enn før.
+ * Innholdet klippes av kortet selv, så margen viser bare skyggen.
+ */
+export function scaledZoneClipMargin(theme?: Partial<PresentationTheme>): number {
+  return Math.max(MIN_SCALED_ZONE_CLIP_MARGIN, cardShadowReach(theme))
 }
 
 /**

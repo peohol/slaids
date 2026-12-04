@@ -130,8 +130,12 @@
  * be scrolled by a caret placed in its text, which would slide the content out
  * of its own frame. So a scaled zone clips it, with `clip` rather than
  * `hidden` because only `clip` cannot scroll. The margin lets a card's drop
- * shadow (`CARD_SHADOW`) still fall into the gap; a zone at normal size is not
- * clipped here at all.
+ * shadow (`cardShadow`) still fall outside the zone, as far as the theme's
+ * shadow reaches (`--slaids-zone-clip-margin`, `scaledZoneClipMargin`): the shadow is
+ * part of the card and is drawn smaller with it, so its unscaled reach is
+ * always enough. The text inside a card is clipped by the card itself, so the
+ * margin shows nothing but the shadow. A zone at normal size is not clipped
+ * here at all.
  */
 .zone-fit__clip {
   position: absolute;
@@ -140,7 +144,8 @@
 
 .zone-fit__clip--scaled {
   overflow: clip;
-  overflow-clip-margin: 24px;
+  /* Én lengde fra rendreren: Chromium godtar ikke regneuttrykk her. */
+  overflow-clip-margin: var(--slaids-zone-clip-margin, 24px);
 }
 
 .zone-fit__inner {

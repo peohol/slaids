@@ -3,17 +3,17 @@
  * tegner tittelen – slik domenet ser dem: lagret, migrert, målt og voktet.
  */
 
+import { boxShadowCss, DEFAULT_BOX_SHADOW } from './boxShadow'
 import { describe, expect, it } from 'vitest'
 import {
   CARD_RADIUS,
-  CARD_SHADOW,
   DEFAULT_TITLED_CARD_STYLE,
   TITLED_CARD_STYLES,
   type TitledCardStyle,
 } from './constants'
 import { minimumSizeForKind } from './contentSize'
 import { CARD_TITLE_PART, estimateFit, estimateFitChecker, estimateTitleFitChecker, subfieldPart } from './fit'
-import { advanceRatioFor } from './fonts'
+import { advanceRatioFor, themeFont } from './fonts'
 import { FONT_SCALE_RANGE, SPACING_RANGE, cardShadow, geometryForTheme, themeMetrics } from './metrics'
 import { migratePresentation } from './migrations'
 import { createPresentation, defaultTheme } from './presentation'
@@ -80,10 +80,10 @@ describe('tokenene et kortutseende flytter', () => {
 
 describe('skygger', () => {
   it('er standardskyggen når de er på, og ingen når de er av', () => {
-    expect(cardShadow(defaultTheme())).toBe(CARD_SHADOW)
+    expect(cardShadow(defaultTheme())).toBe(boxShadowCss(DEFAULT_BOX_SHADOW))
     expect(cardShadow({ ...defaultTheme(), boxShadows: false })).toBe('none')
     // Et tema fra før valget fantes, hadde skygger.
-    expect(cardShadow({})).toBe(CARD_SHADOW)
+    expect(cardShadow({})).toBe(boxShadowCss(DEFAULT_BOX_SHADOW))
   })
 })
 
@@ -100,7 +100,7 @@ describe('estimatoren', () => {
   it('lar en fanetittel få plass i kortbredden minus to hjørneradier og polstringen, uansett justering og bredde', () => {
     const theme = { ...defaultTheme(), titledCardStyle: 'tab' as const }
     const tokens = themeMetrics(theme)
-    const perChar = tokens.cardHeaderFontSize * advanceRatioFor(theme.headingFontFamily)
+    const perChar = tokens.cardHeaderFontSize * advanceRatioFor(themeFont(theme, 'cardTitles'))
     for (const width of [180, 333, 600, 1400]) {
       const room = width - 2 * CARD_RADIUS - 2 * tokens.cardPadding
       const fits = Math.floor(room / perChar)

@@ -19,7 +19,7 @@ import {
   type SlideTitleStyle,
   type TitledCardStyle,
 } from '../../domain/constants'
-import { FONT_OPTIONS, findFontByStack } from '../../domain/fonts'
+import { FONT_OPTIONS, findFontByStack, themeFont, withChosenFont } from '../../domain/fonts'
 import { FONT_SCALE_PRESETS, SPACING_PRESETS, type ThemeScalePreset } from '../../domain/metrics'
 import { fillCss, fillTextColor, type Fill } from '../../domain/fill'
 import type { PresentationTheme } from '../../domain/types'
@@ -39,14 +39,15 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SURFACE_LEGENDS, SurfaceEffectControls } from '../components/surface/SurfaceEffectControls'
 import { ok } from '../../domain/result'
 import {
-  inheritedProperties,
+  linkedSurfaceProperties,
   THEME_SURFACE_GROUPS,
   themeGroupEffect,
+  withSharedSurfaceValue,
   withThemeSurfaceValue,
 } from '../../domain/surfaceEffect'
 
 /** Aksentformateringen arver tittelpillene; «Standard» sier det. */
-const ACCENT_INHERIT = { following: 'Følger tittelpillene', reset: 'Bruk tittelpillenes verdi' }
+const SHARED_INHERIT = { following: 'Følger fellesverdien', reset: 'Bruk fellesverdien' }
 
 /**
  * Which of the named settings is in force.
@@ -166,7 +167,7 @@ export function ThemeModal({
   const shown = useShownPresentation()
   const run = useEditorStore((state) => state.run)
   /** Which field is waiting for its font to become measurable. */
-  const [loading, setLoading] = useState<'heading' | 'body' | null>(null)
+  const [loading, setLoading] = useState<'titles' | 'body' | null>(null)
   const edit = useThemeTemplateEdit()
   /** Dialogen ble bedt om å lukkes midt i en endring av en mal. */
   const [closing, setClosing] = useState(false)
@@ -199,7 +200,7 @@ export function ThemeModal({
    * A font that will not load is not silently accepted and drawn with the
    * fallback: the change is refused and said out loud.
    */
-  const applyFont = async (field: 'heading' | 'body', stack: string): Promise<void> => {
+  const applyFont = async (field: 'titles' | 'body', stack: string): Promise<void> => {
     setLoading(field)
     try {
       const { failed } = await ensureWebFonts([stack])
@@ -209,9 +210,14 @@ export function ThemeModal({
         )
         return
       }
-      const patch =
-        field === 'heading' ? { headingFontFamily: stack } : { bodyFontFamily: stack }
-      applyTheme(`theme-${field}-font`, patch)
+      // Regnet ut mot temaet slik det er når skriften er lastet, ikke slik det
+      // var da valget ble gjort: et nyere valg i mellomtiden skal ikke
+      // overskrives. «Font for titler» tar korttitlene med når de følger den
+      // felles skriften, som overskriftsskriften alltid har gjort.
+      const follows = field === 'titles' ? (['cardTitles'] as const) : []
+      run(`theme-${field === 'titles' ? 'heading' : 'body'}-font`, (current) =>
+        setTheme(current, { fonts: withChosenFont(current.theme.fonts, field, stack, follows) }, HUMAN_EDIT),
+      )
     } finally {
       setLoading(null)
     }
@@ -323,10 +329,10 @@ export function ThemeModal({
           <select
             id="theme-heading-font"
             className="select"
-            value={theme.headingFontFamily}
+            value={themeFont(theme, 'titles')}
             data-testid="theme-heading-font"
             disabled={loading !== null}
-            onChange={(event) => void applyFont('heading', event.target.value)}
+            onChange={(event) => void applyFont('titles', event.target.value)}
           >
             {FONT_OPTIONS.map((font) => (
               <option key={font.id} value={font.stack} style={{ fontFamily: font.stack }}>
@@ -340,7 +346,7 @@ export function ThemeModal({
           <select
             id="theme-body-font"
             className="select"
-            value={theme.bodyFontFamily}
+            value={themeFont(theme, 'body')}
             data-testid="theme-body-font"
             disabled={loading !== null}
             onChange={(event) => void applyFont('body', event.target.value)}
@@ -355,7 +361,7 @@ export function ThemeModal({
         {loading !== null && (
           <p className="hint" data-testid="font-loading">
             Laster {findFontByStack(
-              loading === 'heading' ? theme.headingFontFamily : theme.bodyFontFamily,
+              loading === 'titles' ? themeFont(theme, 'titles') : themeFont(theme, 'body'),
             )?.label ?? 'fonten'}
             … endringen tas i bruk når fonten er klar.
           </p>
@@ -524,13 +530,29 @@ export function ThemeModal({
       <div className="field" data-testid="theme-card-effects">
         <label id="theme-card-effects-label">Bakgrunnseffekter</label>
         <div className="theme-modal__effects" role="group" aria-labelledby="theme-card-effects-label">
+          <SurfaceEffectControls
+            legend="Felles"
+            value={shownTheme.cardEffects.shared}
+            command={(current, property, value) =>
+              value === null || value === current.theme.cardEffects.shared[property]
+                ? ok(current)
+                : setTheme(
+                    current,
+                    { cardEffects: withSharedSurfaceValue(current.theme.cardEffects, property, value) },
+                    HUMAN_EDIT,
+                  )
+            }
+            target="theme/shared"
+            historyLabel="theme-shared-effect"
+            testId="theme-shared-effect"
+          />
           {THEME_SURFACE_GROUPS.map((group) => (
             <SurfaceEffectControls
               key={group}
               legend={SURFACE_LEGENDS[group]}
               value={themeGroupEffect(shownTheme.cardEffects, group)}
-              inherited={group === 'accent' ? inheritedProperties(shownTheme.cardEffects.accent) : undefined}
-              inheritWording={ACCENT_INHERIT}
+              inherited={linkedSurfaceProperties(shownTheme.cardEffects, group)}
+              inheritWording={SHARED_INHERIT}
               command={(current, property, value) => {
                 const effects = withThemeSurfaceValue(current.theme.cardEffects, group, property, value)
                 return effects === current.theme.cardEffects
@@ -544,9 +566,9 @@ export function ThemeModal({
           ))}
         </div>
         <p className="hint">
-          Gjelder alle kort og korttitler som ikke har valgt noe selv, alle tittelpiller og aksentformateringen i
-          teksten, som følger tittelpillene til du endrer den. Bakgrunnen synes gjennom flaten; teksten er alltid
-          skarp.
+          «Felles» gjelder alle gruppene for det de følger («Standard» trykket inn). En gruppe du endrer, står fast
+          til du trykker «Standard» igjen. Kortene gjelder alle kort og korttitler som ikke har valgt noe selv.
+          Bakgrunnen synes gjennom flaten; teksten er alltid skarp.
         </p>
       </div>
 

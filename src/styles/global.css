@@ -1779,7 +1779,7 @@ button.palette__swatch {
 
 /* Sporet viser fargene kanalen gir (eller hvor langt verdien er kommet); tommelen er en hvit ring som synes på dem alle. */
 .mesh-color__range,
-.surface-effect__range {
+.range-control__range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
@@ -1791,7 +1791,7 @@ button.palette__swatch {
 }
 
 .mesh-color__range::-webkit-slider-thumb,
-.surface-effect__range::-webkit-slider-thumb {
+.range-control__range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 18px;
@@ -1803,7 +1803,7 @@ button.palette__swatch {
 }
 
 .mesh-color__range::-moz-range-thumb,
-.surface-effect__range::-moz-range-thumb {
+.range-control__range::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -1813,13 +1813,13 @@ button.palette__swatch {
 }
 
 :root[data-coarse='true'] .mesh-color__range,
-:root[data-coarse='true'] .surface-effect__range {
+:root[data-coarse='true'] .range-control__range {
   height: 24px;
   border-radius: 12px;
 }
 
 :root[data-coarse='true'] .mesh-color__range::-webkit-slider-thumb,
-:root[data-coarse='true'] .surface-effect__range::-webkit-slider-thumb {
+:root[data-coarse='true'] .range-control__range::-webkit-slider-thumb {
   width: 28px;
   height: 28px;
 }
@@ -2138,33 +2138,60 @@ button.palette__swatch {
   font-weight: 600;
 }
 
-.surface-effect__row {
+.surface-effect__inherit {
+  white-space: nowrap;
+}
+
+/* Felles kompakte kontroller i temaarbeidsflaten (§ 15.6 A): navnet med
+   eventuell koblingsknapp på én linje, glidebryteren og tallfeltet under. */
+.range-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px var(--space-2);
+  min-width: 0;
 }
 
-/* Navnet og «Standard» på egen linje, glidebryteren og tallfeltet under. */
-.surface-effect__head {
+.range-control__head {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
   min-width: 0;
   min-height: 24px;
 }
 
-.surface-effect__label {
+.range-control__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--chrome-text-dim);
 }
 
-.surface-effect__row .gradient-number__input {
+.range-control__legacy {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--chrome-text-dim);
+  font-style: italic;
+}
+
+.range-control .gradient-number__input {
   width: 64px;
 }
 
-.surface-effect__inherit {
-  white-space: nowrap;
+.range-control[data-disabled] .range-control__range {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.link-toggle {
+  flex: none;
+  color: var(--chrome-text-dim);
+}
+
+.link-toggle--linked {
+  color: var(--chrome-accent);
 }

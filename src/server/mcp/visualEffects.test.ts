@@ -13,10 +13,11 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import {
-  FULL_THEME_SURFACES,
   SURFACE_BLUR_RANGE,
   SURFACE_KINDS,
   SURFACE_OPACITY_RANGE,
+  SURFACE_PROPERTIES,
+  surfaceStepList,
   THEME_SURFACE_GROUPS,
 } from '../../domain/surfaceEffect'
 import {
@@ -79,23 +80,23 @@ const twoByTwo = (animated: boolean) => ({
 })
 
 describe('tools/list publiserer de nye designfeltene', () => {
-  it('har cardEffects i set_theme med alle fire gruppene og domenets grenser', async () => {
+  it('har cardEffects i set_theme med fellesverdien, alle fire gruppene og domenets grenser', async () => {
     const tool = (await listedTools()).get('slaids_set_theme')!
     const effects = tool.inputSchema.properties!.cardEffects
     expect(effects.description).toMatch(/opacity/)
-    expect(Object.keys(effects.properties!)).toEqual([...THEME_SURFACE_GROUPS])
-    // Aksentformateringen arver tittelpillene: null går tilbake til dem.
-    for (const property of ['opacity', 'blur', 'brightness'] as const) {
-      const field = effects.properties!.accent.properties![property]
-      expect(field.anyOf?.some((branch) => branch.type === 'null')).toBe(true)
-      expect(field.description).toMatch(/null går tilbake til tittelpillenes/)
+    expect(Object.keys(effects.properties!)).toEqual(['shared', ...THEME_SURFACE_GROUPS])
+    // Gruppene følger fellesverdien: null kobler en egenskap til den igjen.
+    for (const group of THEME_SURFACE_GROUPS) {
+      for (const property of ['opacity', 'blur', 'brightness'] as const) {
+        const field = effects.properties![group].properties![property]
+        expect(field.anyOf?.some((branch) => branch.type === 'null')).toBe(true)
+        expect(field.description).toMatch(/null går tilbake til fellesverdien/)
+      }
     }
-    for (const surface of FULL_THEME_SURFACES) {
-      const { opacity, blur } = effects.properties![surface].properties!
-      expect([opacity.minimum, opacity.maximum]).toEqual([SURFACE_OPACITY_RANGE.min, SURFACE_OPACITY_RANGE.max])
-      expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
-      expect(blur.description).toContain(`${SLIDE_WIDTH} × ${SLIDE_HEIGHT}`)
-    }
+    const { opacity, blur } = effects.properties!.shared.properties!
+    expect([opacity.minimum, opacity.maximum]).toEqual([SURFACE_OPACITY_RANGE.min, SURFACE_OPACITY_RANGE.max])
+    expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
+    expect(blur.description).toContain(`${SLIDE_WIDTH} × ${SLIDE_HEIGHT}`)
   })
 
   it('har surfaceEffects i set_zone_card, der null betyr temaets verdi', async () => {
@@ -112,6 +113,30 @@ describe('tools/list publiserer de nye designfeltene', () => {
       }
       const blur = numeric(effects.properties![surface].properties!.blur)
       expect([blur.minimum, blur.maximum]).toEqual([SURFACE_BLUR_RANGE.min, SURFACE_BLUR_RANGE.max])
+    }
+  })
+
+  it('beskriver de aktive trinnene og unntaket for verdien flaten har, i begge verktøyene', async () => {
+    // Skjemaets grenser er lagringsområdet; trinnene et nytt valg må treffe står i beskrivelsen.
+    const tools = await listedTools()
+    const fields: [string, Schema][] = [
+      ...THEME_SURFACE_GROUPS.map((group): [string, Schema] => [
+        `set_theme.cardEffects.${group}`,
+        tools.get('slaids_set_theme')!.inputSchema.properties!.cardEffects.properties![group],
+      ]),
+      ...SURFACE_KINDS.map((surface): [string, Schema] => [
+        `set_zone_card.surfaceEffects.${surface}`,
+        tools.get('slaids_set_zone_card')!.inputSchema.properties!.surfaceEffects.properties![surface],
+      ]),
+    ]
+    for (const [where, schema] of fields) {
+      for (const property of SURFACE_PROPERTIES) {
+        const field = schema.properties![property]
+        if (!field) continue
+        expect(field.description, `${where}.${property}`).toContain(surfaceStepList(property))
+        expect(field.description, `${where}.${property}`).toMatch(/allerede viser/)
+        expect(field.description, `${where}.${property}`).toMatch(/INVALID_ARGUMENT/)
+      }
     }
   })
 
@@ -153,13 +178,15 @@ describe('tools/call leser og skriver de samme verdiene', () => {
 
     const themed = await callOk(deployment, 'slaids_set_theme', {
       presentationId: deck.presentationId,
-      cardEffects: { card: { opacity: 0.8, blur: 12, brightness: 1.8 } },
+      cardEffects: { card: { opacity: 0.8, blur: 16, brightness: 1.8 } },
     })
-    expect((themed.theme as { cardEffects: unknown }).cardEffects).toEqual({
-      card: { opacity: 0.8, blur: 12, brightness: 1.8 },
-      cardTitle: { opacity: 1, blur: 0, brightness: 1 },
-      titlePill: { opacity: 1, blur: 0, brightness: 1 },
+    expect((themed.theme as { cardEffects: unknown }).cardEffects).toMatchObject({
+      shared: { opacity: 1, blur: 0, brightness: 1 },
+      card: { opacity: 0.8, blur: 16, brightness: 1.8 },
+      cardTitle: {},
+      titlePill: {},
       accent: {},
+      effective: { card: { opacity: 0.8, blur: 16, brightness: 1.8 }, cardTitle: { opacity: 1, blur: 0, brightness: 1 } },
     })
 
     await callOk(deployment, 'slaids_set_zone_card', {
@@ -167,7 +194,7 @@ describe('tools/call leser og skriver de samme verdiene', () => {
       kind: 'titled-card',
       title: [{ text: 'Funn' }],
       color: { type: 'radial', stops: [{ color: '#1d3557' }, { color: '#264b73' }] },
-      surfaceEffects: { cardTitle: { opacity: 0.6, blur: 6, brightness: 0.5 } },
+      surfaceEffects: { cardTitle: { opacity: 0.6, blur: 4, brightness: 1.5 } },
     })
     const zoneView = async () => {
       const slide = await callOk(deployment, 'slaids_inspect_slide', { presentationId: deck.presentationId, slideId: deck.slideId })
@@ -175,7 +202,7 @@ describe('tools/call leser og skriver de samme verdiene', () => {
         (entry) => entry.nodeId === deck.rootNodeId,
       )!
     }
-    expect((await zoneView()).surfaceEffects).toEqual({ cardTitle: { opacity: 0.6, blur: 6, brightness: 0.5 } })
+    expect((await zoneView()).surfaceEffects).toEqual({ cardTitle: { opacity: 0.6, blur: 4, brightness: 1.5 } })
     expect((await zoneView()).color).toMatchObject({ type: 'radial' })
 
     // Utelatt beholdes, null går tilbake til temaet.
@@ -183,7 +210,7 @@ describe('tools/call leser og skriver de samme verdiene', () => {
     expect((await zoneView()).surfaceEffects).toEqual({ cardTitle: { opacity: 0.6 } })
 
     const read = await callOk(deployment, 'slaids_get_presentation', { presentationId: deck.presentationId })
-    expect((read.theme as { cardEffects: { card: unknown } }).cardEffects.card).toEqual({ opacity: 0.8, blur: 12, brightness: 1.8 })
+    expect((read.theme as { cardEffects: { card: unknown } }).cardEffects.card).toEqual({ opacity: 0.8, blur: 16, brightness: 1.8 })
 
     // Utenfor grensene er ikke et gyldig kall: en protokollfeil med stien til feltet.
     const refused = await callProtocolError(deployment, 'slaids_set_theme', {

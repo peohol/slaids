@@ -68,11 +68,17 @@ import { z } from 'zod'
 import { removeThemeLogo, setTheme, setThemeLogo, updateThemeLogo } from '../../domain/commands'
 import {
   GUARANTEED_FONT_IDS,
+  THEME_FONT_ROLES,
   findFontByStack,
   fontStackFor,
   isGuaranteedFont,
   type FontId,
+  type ThemeFontRole,
+  type ThemeFonts,
+  themeFont,
+  withChosenFont,
 } from '../../domain/fonts'
+import { applyBoxShadowPatch, BOX_SHADOW_NUMBERS, BOX_SHADOW_RANGES, type BoxShadow, type BoxShadowNumber } from '../../domain/boxShadow'
 import {
   FONT_SCALE_PRESETS,
   FONT_SCALE_RANGE,
@@ -98,19 +104,21 @@ import {
 } from '../../domain/constants'
 import type { LogoReservation } from '../../domain/geometry'
 import { deckLogoLayout, type LogoDeck, type ThemeLogoPatch } from '../../domain/logo'
-import { ok, type Result } from '../../domain/result'
+import { err, ok, type Result } from '../../domain/result'
 import {
-  SURFACE_BLUR_RANGE,
-  SURFACE_BRIGHTNESS_RANGE,
-  FULL_THEME_SURFACES,
   SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
   SURFACE_RANGES,
+  surfaceStepList,
+  THEME_SURFACE_GROUPS,
+  themeGroupEffect,
+  withSharedSurfaceValue,
   withThemeSurfaceValue,
   type SurfaceEffect,
   type SurfaceEffectPatch,
   type SurfaceProperty,
   type ThemeSurfaceEffects,
+  type ThemeSurfaceGroup,
 } from '../../domain/surfaceEffect'
 import type { Presentation, PresentationTheme } from '../../domain/types'
 import { assetIdSchema, defineOperation, expectedRevisionSchema, presentationIdSchema } from '../operation'
@@ -146,8 +154,35 @@ export interface ThemeFontView {
   guaranteed: boolean
 }
 
+/** Skriften én rolle tegnes i, og om den følger den felles skriften (`base`). */
+export interface ThemeRoleFontView extends ThemeFontView {
+  followsBase: boolean
+}
+
+/** Temaets skrifter (§ 15.6 B): den felles, og det hver rolle faktisk tegnes i. */
+export interface ThemeFontsView {
+  base: ThemeFontView
+  titles: ThemeRoleFontView
+  cardTitles: ThemeRoleFontView
+  body: ThemeRoleFontView
+}
+
+/**
+ * Temaets bakgrunnseffekter (§ 15.6 D): den lagrede formen – fellesverdien og
+ * det hver gruppe har frikoblet – og det hver gruppe faktisk tegnes med.
+ */
+export interface ThemeEffectsView extends ThemeSurfaceEffects {
+  effective: Record<ThemeSurfaceGroup, SurfaceEffect>
+}
+
 export interface ThemeView {
+  fonts: ThemeFontsView
+  /**
+   * Utgått, beholdt for klienter fra før `fonts` (§ 15.6 B): skriften
+   * slidetitlene tegnes i (`fonts.titles`). Fjernes i en senere versjon.
+   */
   headingFont: ThemeFontView
+  /** Utgått, beholdt for klienter fra før `fonts`: skriften brødteksten tegnes i (`fonts.body`). */
   bodyFont: ThemeFontView
   /** Luft: one multiplier on every distance in the deck. */
   spacing: number
@@ -155,6 +190,8 @@ export interface ThemeView {
   fontScale: number
   /** Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. */
   boxShadows: boolean
+  /** Skyggen som kastes når `boxShadows` er på, i logiske px (§ 15.6 C). */
+  boxShadow: BoxShadow
   /** Hvordan et kort med tittel tegner tittelen. */
   titledCardStyle: TitledCardStyle
   /** Hvordan slidetittelen på vanlige slides tegnes: ren tekst eller tittelpille. */
@@ -165,7 +202,7 @@ export interface ThemeView {
    * (`card`) og korttitlene (`cardTitle`), for alle flater som ikke har valgt
    * noe selv (§ 14.3).
    */
-  cardEffects: ThemeSurfaceEffects
+  cardEffects: ThemeEffectsView
   /**
    * Logoen i temaet, eller `null` uten logo. Den settes med `set_theme_logo`,
    * eller i editorens temaeditor; her leses den, så det er tydelig hvorfor
@@ -233,23 +270,45 @@ function fontView(stack: string): ThemeFontView {
   }
 }
 
+function roleFontView(fonts: ThemeFonts, role: ThemeFontRole): ThemeRoleFontView {
+  const own = fonts[role]
+  return { ...fontView(own ?? fonts.base), followsBase: own === undefined }
+}
+
+function fontsView(fonts: ThemeFonts): ThemeFontsView {
+  return {
+    base: fontView(fonts.base),
+    titles: roleFontView(fonts, 'titles'),
+    cardTitles: roleFontView(fonts, 'cardTitles'),
+    body: roleFontView(fonts, 'body'),
+  }
+}
+
+function effectsView(effects: ThemeSurfaceEffects): ThemeEffectsView {
+  const groups = Object.fromEntries(THEME_SURFACE_GROUPS.map((group) => [group, { ...effects[group] }])) as Record<
+    ThemeSurfaceGroup,
+    Partial<SurfaceEffect>
+  >
+  const effective = Object.fromEntries(
+    THEME_SURFACE_GROUPS.map((group) => [group, themeGroupEffect(effects, group)]),
+  ) as Record<ThemeSurfaceGroup, SurfaceEffect>
+  return { shared: { ...effects.shared }, ...groups, effective }
+}
+
 /** Temaet til et dekk. Hele dekket, fordi logoens størrelse avhenger av slidene. */
 export function themeView(deck: LogoDeck): ThemeView {
   const { theme } = deck
   return {
-    headingFont: fontView(theme.headingFontFamily),
-    bodyFont: fontView(theme.bodyFontFamily),
+    fonts: fontsView(theme.fonts),
+    headingFont: fontView(themeFont(theme, 'titles')),
+    bodyFont: fontView(themeFont(theme, 'body')),
     spacing: theme.spacing,
     fontScale: theme.fontScale,
     boxShadows: theme.boxShadows,
+    boxShadow: { ...theme.boxShadow },
     titledCardStyle: theme.titledCardStyle,
     slideTitleStyle: theme.slideTitleStyle,
-    cardEffects: {
-      card: { ...theme.cardEffects.card },
-      cardTitle: { ...theme.cardEffects.cardTitle },
-      titlePill: { ...theme.cardEffects.titlePill },
-      accent: { ...theme.cardEffects.accent },
-    },
+    cardEffects: effectsView(theme.cardEffects),
     logo: logoView(deck),
   }
 }
@@ -272,17 +331,60 @@ function presetHint(presets: readonly ThemeScalePreset[]): string {
  */
 const fontIdSchema = z.enum(GUARANTEED_FONT_IDS)
 
+/** En rolles egen skrift: en id setter den, `null` lar rollen følge den felles skriften. */
+const roleFontSchema = fontIdSchema.nullable().optional()
+
 /** «quicksand, atkinson, …» — the choices, in the description as well as the enum. */
 const fontChoices = GUARANTEED_FONT_IDS.join(', ')
 
+/** Hva hvert tall i skyggen er, med domenets grenser. */
+const BOX_SHADOW_HINTS: Readonly<Record<BoxShadowNumber, string>> = {
+  offsetX: 'Vannrett forskyvning i logiske px, positiv mot høyre',
+  offsetY: 'Loddrett forskyvning i logiske px, positiv nedover',
+  blur: 'Uskarphetsradius i logiske px; 0 er en skarp skygge',
+  spread: 'Spredning i logiske px; negativ gjør skyggen mindre enn flaten',
+  opacity: 'Skyggefargens dekkevne, 0 (usynlig) til 1',
+}
+
+/** Én skyggeverdi: et tall innenfor domenets grenser (`BOX_SHADOW_RANGES`). */
+function boxShadowNumber(property: BoxShadowNumber) {
+  const range = BOX_SHADOW_RANGES[property]
+  return z
+    .number()
+    .min(range.min)
+    .max(range.max)
+    .optional()
+    .describe(`${BOX_SHADOW_HINTS[property]}, ${range.min}–${range.max}.`)
+}
+
+/** Skyggen som delvis endring: utelatte verdier beholdes. */
+const boxShadowInputSchema = z.strictObject({
+  ...(Object.fromEntries(BOX_SHADOW_NUMBERS.map((property) => [property, boxShadowNumber(property)])) as Record<
+    BoxShadowNumber,
+    ReturnType<typeof boxShadowNumber>
+  >),
+  color: z.string().optional().describe('Skyggefargen som hex, #rrggbb eller #rgb. Dekkevnen står i opacity.'),
+})
+
 /** Det samme om effektene der det står: i set_theme og set_zone_card. */
 export const SURFACE_EFFECTS_HINT =
-  'Bakgrunnseffektene på kortflatene – opasitet (opacity), bakgrunnsuskarphet (blur) og bakgrunnslysstyrke (brightness) på bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom, kan gjøres uskarp og kan gjøres lysere eller mørkere. Lagene legges i fast rekkefølge: bakgrunnen, uskarpheten, lysstyrken og øverst kortets fyll med sin opasitet. Lysstyrken er multiplikativ (brightness 1.8 gjør det bak 80 % lysere, med klipping; en fargerik mesh-gradient kan da gløde gjennom), og den virker også uten uskarphet og når opacity er 0. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere og bildetekster berøres ikke, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ingen av filtrene, men verdiene beholdes. Uskarpheten synes bare når bakgrunnen har variasjon (en gradient eller mesh-gradient). Tekstfargen velges mot det som synes gjennom; når verken svart eller hvit når kontrastkravet, blir teksten hvit med tynn svart kontur og skygge, og editoren viser et kontrastmerke.'
+  'Bakgrunnseffektene på kortflatene – opasitet (opacity), bakgrunnsuskarphet (blur) og bakgrunnslysstyrke (brightness) på bakgrunnen til kortet (card) og til korttittelen (cardTitle), som stilles hver for seg: slidens bakgrunn (farge, gradient eller mesh-gradient) synes gjennom, kan gjøres uskarp og kan gjøres lysere. Lagene legges i fast rekkefølge: bakgrunnen, uskarpheten, lysstyrken og øverst kortets fyll med sin opasitet. Lysstyrken er multiplikativ (brightness 1.8 gjør det bak 80 % lysere, med klipping; en fargerik mesh-gradient kan da gløde gjennom), og den virker også uten uskarphet og når opacity er 0. Effektene gjelder bare disse bakgrunnsflatene. Tekst, bilder, skillelinjer og skygger er alltid skarpe og heldekkende, containere og bildetekster berøres ikke, og ingenting flytter seg eller endrer størrelse. Ved opacity 1 synes ingen av filtrene, men verdiene beholdes. Uskarpheten synes bare når bakgrunnen har variasjon (en gradient eller mesh-gradient). Tekstfargen velges mot det som synes gjennom; når verken svart eller hvit når kontrastkravet, blir teksten hvit med tynn svart kontur og skygge, og editoren viser et kontrastmerke.'
 
-/** Grensene for én egenskap, likt i temaet og på hvert kort. */
-export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende).`
-export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}), ${SURFACE_BLUR_RANGE.min}–${SURFACE_BLUR_RANGE.max}.`
-export const SURFACE_BRIGHTNESS_HINT = `Bakgrunnslysstyrke som faktor, ${SURFACE_BRIGHTNESS_RANGE.min}–${SURFACE_BRIGHTNESS_RANGE.max} (0–${SURFACE_BRIGHTNESS_RANGE.max * 100} %), der 1 er nøytral: fargekanalene bak flaten ganges med den, aldri en innblanding av svart eller hvitt.`
+/**
+ * Hvilke tall et kall kan sende for én egenskap (§ 15.6 D), avledet av
+ * domenets trinn (`SURFACE_STEPS`) og lagringsgrenser (`SURFACE_RANGES`).
+ * Skjemaet godtar hele lagringsintervallet, så en eldre verdi kan sendes
+ * uendret; domenet avviser et nytt tall som ikke er et trinn.
+ */
+function surfaceStepHint(property: SurfaceProperty, unit = ''): string {
+  const range = SURFACE_RANGES[property]
+  return `Et nytt valg må være ett av trinnene ${surfaceStepList(property)}${unit}. Et annet tall mellom ${range.min} og ${range.max} godtas bare når det er verdien flaten allerede viser – en eldre verdi som beholdes, eller frikobling på den – og avvises ellers med INVALID_ARGUMENT.`
+}
+
+/** Grensene og trinnene for én egenskap, likt i temaet og på hvert kort. */
+export const SURFACE_OPACITY_HINT = `Fyllets dekkevne, ${SURFACE_OPACITY_RANGE.min} (usynlig) til ${SURFACE_OPACITY_RANGE.max} (heldekkende). ${surfaceStepHint('opacity')}`
+export const SURFACE_BLUR_HINT = `Bakgrunnsuskarphet i logiske piksler (sliden er ${SLIDE_WIDTH} × ${SLIDE_HEIGHT}). ${surfaceStepHint('blur', ' px')}`
+export const SURFACE_BRIGHTNESS_HINT = `Bakgrunnslysstyrke som faktor, der 1 er nøytral og høyere gjør det bak flaten lysere: fargekanalene bak flaten ganges med den, aldri en innblanding av svart eller hvitt. ${surfaceStepHint('brightness')}`
 
 /** Grensene og forklaringen for hver egenskap, de samme i temaet og på hvert kort. */
 export const SURFACE_PROPERTY_HINTS: Readonly<Record<SurfaceProperty, string>> = {
@@ -302,7 +404,9 @@ export const CARD_TITLE_SURFACE_HINT = 'Bakgrunnen til tittelplaten i kort med t
 export const TITLE_PILL_SURFACE_HINT =
   'Bakgrunnen til alle tittelpiller: pillene på forsiden og inndelingssidene (begge linjene) og slidetittelen når slideTitleStyle er pill. Bare i temaet.'
 export const ACCENT_SURFACE_HINT =
-  'Bakgrunnen til aksentformateringen i teksten (overskrifter tegnet som pille i aksentfargen eller egen farge). Arver tittelpillenes effekt egenskap for egenskap; her settes bare det som skal avvike. En pille i et gjennomsiktig kort ser kortets ferdige bakgrunn, så effektene ganges (brightness 1.5 i kortet og 1.5 i pillen gir 2.25, med klipping). Fargen endrer ikke effekten. Bare i temaet.'
+  'Bakgrunnen til aksentformateringen i teksten (overskrifter tegnet som pille i aksentfargen eller egen farge). En pille i et gjennomsiktig kort ser kortets ferdige bakgrunn, så effektene ganges (brightness 1.5 i kortet og 1.5 i pillen gir 2.25, med klipping). Fargen endrer ikke effekten. Bare i temaet.'
+export const SHARED_SURFACE_HINT =
+  'Fellesverdien for hver egenskap. Alle grupper som ikke har frikoblet egenskapen, tegnes med den og følger den når den endres; frikoblede grupper og kort med egne valg står fast.'
 
 /**
  * Bakgrunnseffektene for én flate som arver (§ 14.3, § 14.4): et tall setter
@@ -337,14 +441,21 @@ export const setThemeOperation = defineOperation({
   input: z.strictObject({
     presentationId: presentationIdSchema,
     expectedRevision: expectedRevisionSchema,
-    headingFont: fontIdSchema
+    fonts: z
+      .strictObject({
+        base: fontIdSchema
+          .optional()
+          .describe('Den felles skriften: alt som ikke har en egen skrift, tegnes i den og følger den når den endres.'),
+        titles: roleFontSchema.describe(
+          'Egen skrift for slidetitler, pillene på forsiden og inndelingene og overskrifter i teksten. null følger base.',
+        ),
+        cardTitles: roleFontSchema.describe('Egen skrift for titlene i kort med tittel. null følger base.'),
+        body: roleFontSchema.describe('Egen skrift for brødteksten. null følger base.'),
+      })
       .optional()
       .describe(
-        `Fonten titler, overskrifter og kortheadere settes i: ${fontChoices}. Dette er fontene Slaids henter selv, og dermed de eneste et rendret preview kan tegne. Editoren tilbyr i tillegg lokale fonter som Calibri og Segoe UI; et dekk kan være satt i en av dem, men den kan ikke velges herfra.`,
+        `Skriftene: én felles skrift (base) og eventuelt en egen for titler, korttitler og brødtekst. Utvalget: ${fontChoices}. Dette er fontene Slaids henter selv, og dermed de eneste et rendret preview kan tegne. Editoren tilbyr i tillegg lokale fonter som Calibri og Segoe UI; et dekk kan være satt i en av dem, men den kan ikke velges herfra. Utelatte roller beholder det de har.`,
       ),
-    bodyFont: fontIdSchema
-      .optional()
-      .describe(`Fonten brødteksten settes i. Samme utvalg: ${fontChoices}.`),
     spacing: z
       .number()
       .min(SPACING_RANGE.min)
@@ -361,10 +472,23 @@ export const setThemeOperation = defineOperation({
       .describe(
         `Skriftstørrelse: én multiplikator på all typografi, inkludert tittelsonen og kortheaderen. Editorens trinn: ${presetHint(FONT_SCALE_PRESETS)}. Alt mellom ${FONT_SCALE_RANGE.min} og ${FONT_SCALE_RANGE.max} er lov.`,
       ),
+    headingFont: fontIdSchema
+      .optional()
+      .describe(
+        'Utgått: bruk fonts. Beholdt for eldre klienter. Setter skriften for slidetitler og korttitler slik overskriftsskriften alltid har gjort (den felles skriften, uten egne valg for titles og cardTitles); brødteksten beholder skriften den har. Kan ikke sendes sammen med fonts.',
+      ),
+    bodyFont: fontIdSchema
+      .optional()
+      .describe('Utgått: bruk fonts.body. Beholdt for eldre klienter. Kan ikke sendes sammen med fonts.'),
     boxShadows: z
       .boolean()
       .optional()
       .describe('Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. Endrer ingen geometri.'),
+    boxShadow: boxShadowInputSchema
+      .optional()
+      .describe(
+        'Skyggen kort, bilder, inndelingspiller og miniapp-rammer kaster når boxShadows er på: forskyvning, uskarphet, spredning, farge og dekkevne, i logiske px (sliden er 1600 × 900). Utelatte verdier beholdes, og verdiene beholdes også mens skyggene er av. Standard er offsetX 0, offsetY 5, blur 16, spread 0, color #000000 og opacity 0.28. Endrer ingen geometri.',
+      ),
     titledCardStyle: z
       .enum(TITLED_CARD_STYLES)
       .optional()
@@ -379,14 +503,15 @@ export const setThemeOperation = defineOperation({
       ),
     cardEffects: z
       .strictObject({
-        card: themeSurfaceEffectSchema.optional().describe(CARD_SURFACE_HINT),
-        cardTitle: themeSurfaceEffectSchema.optional().describe(CARD_TITLE_SURFACE_HINT),
-        titlePill: themeSurfaceEffectSchema.optional().describe(TITLE_PILL_SURFACE_HINT),
-        accent: inheritingSurfaceEffectSchema('tittelpillenes').optional().describe(ACCENT_SURFACE_HINT),
+        shared: themeSurfaceEffectSchema.optional().describe(SHARED_SURFACE_HINT),
+        card: inheritingSurfaceEffectSchema('fellesverdien').optional().describe(CARD_SURFACE_HINT),
+        cardTitle: inheritingSurfaceEffectSchema('fellesverdien').optional().describe(CARD_TITLE_SURFACE_HINT),
+        titlePill: inheritingSurfaceEffectSchema('fellesverdien').optional().describe(TITLE_PILL_SURFACE_HINT),
+        accent: inheritingSurfaceEffectSchema('fellesverdien').optional().describe(ACCENT_SURFACE_HINT),
       })
       .optional()
       .describe(
-        `${SURFACE_EFFECTS_HINT} Temaet har fire grupper: kortbakgrunn (card), korttittelbakgrunn (cardTitle), tittelpiller (titlePill) og aksentformatering (accent, som arver tittelpillene). Temaets valg for kort gjelder alle kort som ikke har valgt noe selv; enkeltkort kan overstyre hver egenskap med surfaceEffects i set_zone_card. Utelatte grupper og egenskaper beholder verdien de har. Standard er opacity 1, blur 0 og brightness 1 overalt: heldekkende flater uten effekt.`,
+        `${SURFACE_EFFECTS_HINT} Temaet har én fellesverdi per egenskap (shared) og fire grupper: kortbakgrunn (card), korttittelbakgrunn (cardTitle), tittelpiller (titlePill) og aksentformatering (accent). En gruppe følger fellesverdien for hver egenskap den ikke har frikoblet: et tall i en gruppe frikobler egenskapen, null kobler den til fellesverdien igjen. Temaets valg for kort gjelder alle kort som ikke har valgt noe selv; enkeltkort kan overstyre hver egenskap med surfaceEffects i set_zone_card. Utelatte grupper og egenskaper beholder det de har. Standard er opacity 1, blur 0 og brightness 1 som fellesverdi og alle grupper koblet: heldekkende flater uten effekt.`,
       ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; theme: ThemeView }>> {
@@ -395,7 +520,9 @@ export const setThemeOperation = defineOperation({
       // in the only sense that matters here: a bigger type size that hides text
       // is refused *together with* the font that came with it, so a deck never
       // ends up half-way into a theme nobody asked for.
-      const themed = setTheme(presentation, patchFrom(input, presentation.theme), structuralOptions(context))
+      const patch = patchFrom(input, presentation.theme)
+      if (!patch.ok) return patch
+      const themed = setTheme(presentation, patch.value, structuralOptions(context))
       if (!themed.ok) return themed
       return ok({
         presentation: themed.value,
@@ -408,46 +535,95 @@ export const setThemeOperation = defineOperation({
 /** The domain's own field names, for the fields the caller actually sent. */
 function patchFrom(
   input: {
+    fonts?: FontsInput
     headingFont?: FontId
     bodyFont?: FontId
     spacing?: number
     fontScale?: number
     boxShadows?: boolean
+    boxShadow?: Partial<BoxShadow>
     titledCardStyle?: TitledCardStyle
     slideTitleStyle?: SlideTitleStyle
     cardEffects?: ThemeEffectsInput
   },
   current: PresentationTheme,
-): Partial<PresentationTheme> {
-  return {
+): Result<Partial<PresentationTheme>> {
+  const fonts = sentFonts(current.fonts, input)
+  if (!fonts.ok) return fonts
+  const boxShadow = input.boxShadow === undefined ? undefined : applyBoxShadowPatch(current.boxShadow, input.boxShadow)
+  if (boxShadow && !boxShadow.ok) return boxShadow
+  return ok({
     ...(input.cardEffects === undefined ? {} : { cardEffects: mergedCardEffects(current.cardEffects, input.cardEffects) }),
-    ...(input.headingFont === undefined
-      ? {}
-      : { headingFontFamily: fontStackFor(input.headingFont) }),
-    ...(input.bodyFont === undefined ? {} : { bodyFontFamily: fontStackFor(input.bodyFont) }),
+    ...(fonts.value === undefined ? {} : { fonts: fonts.value }),
+    ...(boxShadow === undefined ? {} : { boxShadow: boxShadow.value }),
     ...(input.spacing === undefined ? {} : { spacing: input.spacing }),
     ...(input.fontScale === undefined ? {} : { fontScale: input.fontScale }),
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
     ...(input.slideTitleStyle === undefined ? {} : { slideTitleStyle: input.slideTitleStyle }),
-  }
-}
-
-/** Det et kall kan sende for temaets effekter. */
-type ThemeEffectsInput = Partial<Record<(typeof FULL_THEME_SURFACES)[number], Partial<SurfaceEffect>>> & {
-  accent?: SurfaceEffectPatch
+  })
 }
 
 /**
+ * Skriftene et kall ber om, eller `undefined` når det ikke ber om noen.
+ * `fonts` er kontrakten; `headingFont` og `bodyFont` er de utgåtte navnene fra
+ * før rollene fantes, med sin gamle betydning: overskriftsskriften gjaldt
+ * slidetitler og korttitler, brødskriften brødteksten. Begge deler i samme kall
+ * ville gitt to svar på det samme, så det avvises.
+ */
+function sentFonts(
+  current: ThemeFonts,
+  input: { fonts?: FontsInput; headingFont?: FontId; bodyFont?: FontId },
+): Result<ThemeFonts | undefined> {
+  const legacy = input.headingFont !== undefined || input.bodyFont !== undefined
+  if (input.fonts !== undefined && legacy) {
+    return err('INVALID_ARGUMENT', 'Send enten fonts eller de utgåtte headingFont/bodyFont, ikke begge.')
+  }
+  if (input.fonts !== undefined) return ok(mergedFonts(current, input.fonts))
+  if (!legacy) return ok(undefined)
+  let fonts = current
+  if (input.headingFont !== undefined) {
+    const { titles: _titles, cardTitles: _cardTitles, ...rest } = fonts
+    fonts = withChosenFont(rest, 'titles', fontStackFor(input.headingFont), ['cardTitles'])
+  }
+  if (input.bodyFont !== undefined) fonts = { ...fonts, body: fontStackFor(input.bodyFont) }
+  return ok(fonts)
+}
+
+/** Det et kall kan sende for skriftene: en id setter, `null` følger den felles. */
+type FontsInput = { base?: FontId } & Partial<Record<ThemeFontRole, FontId | null>>
+
+/** Temaets skrifter med det som ble sendt lagt over; det som ble utelatt, beholdes. */
+function mergedFonts(current: ThemeFonts, sent: FontsInput): ThemeFonts {
+  const merged: ThemeFonts = { ...current }
+  if (sent.base !== undefined) merged.base = fontStackFor(sent.base)
+  for (const role of THEME_FONT_ROLES) {
+    const value = sent[role]
+    if (value === null) delete merged[role]
+    else if (value !== undefined) merged[role] = fontStackFor(value)
+  }
+  return merged
+}
+
+/** Det et kall kan sende for temaets effekter. */
+type ThemeEffectsInput = { shared?: Partial<SurfaceEffect> } & Partial<Record<ThemeSurfaceGroup, SurfaceEffectPatch>>
+
+/**
  * Temaets effekter med det som ble sendt lagt over; det som ble utelatt,
- * beholdes, og `null` i aksentformateringen går tilbake til tittelpillenes.
+ * beholdes. Et tall i en gruppe frikobler egenskapen, `null` kobler den til
+ * fellesverdien igjen.
  */
 function mergedCardEffects(current: ThemeSurfaceEffects, sent: ThemeEffectsInput): ThemeSurfaceEffects {
-  let merged = { ...current }
-  for (const surface of FULL_THEME_SURFACES) merged[surface] = { ...current[surface], ...sent[surface] }
+  let merged = current
   for (const property of SURFACE_PROPERTIES) {
-    const value = sent.accent?.[property]
-    if (value !== undefined) merged = withThemeSurfaceValue(merged, 'accent', property, value)
+    const value = sent.shared?.[property]
+    if (value !== undefined) merged = withSharedSurfaceValue(merged, property, value)
+  }
+  for (const group of THEME_SURFACE_GROUPS) {
+    for (const property of SURFACE_PROPERTIES) {
+      const value = sent[group]?.[property]
+      if (value !== undefined) merged = withThemeSurfaceValue(merged, group, property, value)
+    }
   }
   return merged
 }

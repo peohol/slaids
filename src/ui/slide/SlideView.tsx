@@ -19,7 +19,7 @@ import {
   SLIDE_WIDTH,
 } from '../../domain/constants'
 import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometry'
-import { themeMetrics } from '../../domain/metrics'
+import { scaledZoneClipMargin, themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
 import { fillCss, type Fill } from '../../domain/fill'
@@ -41,6 +41,7 @@ import { RichDocView } from './RichDocView'
 import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
+import { themeFont } from '../../domain/fonts'
 
 /**
  * Typography and spacing tokens exposed to CSS.
@@ -61,12 +62,13 @@ export function slideTokenStyle(
       pillColor,
       background === undefined ? undefined : { effect: accentEffect(theme), backdrop: { background, below: [] } },
     ),
-    fontFamily: theme.bodyFontFamily,
+    fontFamily: themeFont(theme, 'body'),
     '--slaids-body-font-size': `${tokens.bodyFontSize}px`,
     '--slaids-body-line-height': String(BODY_LINE_HEIGHT),
     '--slaids-heading-font-size': `${tokens.headingFontSize}px`,
     '--slaids-card-header-font-size': `${tokens.cardHeaderFontSize}px`,
     '--slaids-card-radius': `${CARD_RADIUS}px`,
+    '--slaids-zone-clip-margin': `${scaledZoneClipMargin(theme)}px`,
     '--slaids-card-padding': `${tokens.cardPadding}px`,
     '--slaids-block-spacing': `${tokens.blockSpacing}px`,
     '--slaids-paragraph-spacing': `${tokens.paragraphSpacing}px`,
@@ -74,7 +76,7 @@ export function slideTokenStyle(
     '--slaids-heading-spacing': `${tokens.headingSpacing}px`,
     '--slaids-list-indent': `${tokens.listIndent}px`,
     '--slaids-quote-indent': `${tokens.quoteIndent}px`,
-    '--slaids-heading-font-family': theme.headingFontFamily,
+    '--slaids-heading-font-family': themeFont(theme, 'titles'),
   } as React.CSSProperties
 }
 

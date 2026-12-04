@@ -14,12 +14,9 @@
  * et smalt panel.
  */
 
-import { useId } from 'react'
 import {
-  SURFACE_BLUR_RANGE,
-  SURFACE_BRIGHTNESS_RANGE,
-  SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
+  SURFACE_STEPS,
   type SurfaceEffect,
   type SurfaceProperty,
   type ThemeSurfaceGroup,
@@ -27,10 +24,7 @@ import {
 import type { Result } from '../../../domain/result'
 import type { Presentation } from '../../../domain/types'
 import { useEditorStore } from '../../../state/store'
-import { NumberField } from '../gradient/NumberField'
-import { formatNumber } from '../gradient/format'
-import { sliderGestureProps } from '../sliderGesture'
-import { usePresentationSlider } from './usePresentationSlider'
+import { RangeControl } from '../controls/RangeControl'
 
 /** Flatenes navn i editoren, de samme i temaeditoren og egenskapspanelet. */
 export const SURFACE_LEGENDS: Record<ThemeSurfaceGroup, string> = {
@@ -48,33 +42,28 @@ export interface InheritWording {
 
 const THEME_INHERIT: InheritWording = { following: 'Følger temaet', reset: 'Bruk temaets verdi' }
 
-/** Hvordan en egenskap vises: navnet, enheten og tallet slik brukeren ser det. */
+/** Et tall i dokumentet som prosent, og tilbake, uten flyttallsstøy (0.3 → 30 → 0.3). */
+const percent = { shown: (value: number) => Number((value * 100).toFixed(4)), stored: (shown: number) => Number((shown / 100).toFixed(6)) }
+const pixels = { shown: (value: number) => value, stored: (shown: number) => shown }
+
+/**
+ * Hvordan en egenskap vises: navnet, enheten og tallet slik brukeren ser det.
+ * Trinnene er domenets (`SURFACE_STEPS`), så glidebryteren, tallfeltet og
+ * kommandoen er enige om hva et nytt valg kan være (§ 15.6 D).
+ */
 const PROPERTY_VIEW: Record<
   SurfaceProperty,
-  { label: string; unit: string; max: number; shown: (value: number) => number; stored: (shown: number) => number }
+  { label: string; unit: string; shown: (value: number) => number; stored: (shown: number) => number }
 > = {
-  opacity: {
-    label: 'Opasitet',
-    unit: '%',
-    max: SURFACE_OPACITY_RANGE.max * 100,
-    shown: (value) => Math.round(value * 100),
-    stored: (shown) => shown / 100,
-  },
-  blur: {
-    label: 'Bakgrunnsuskarphet',
-    unit: 'px',
-    max: SURFACE_BLUR_RANGE.max,
-    shown: (value) => Math.round(value),
-    stored: (shown) => shown,
-  },
-  brightness: {
-    label: 'Bakgrunnslysstyrke',
-    unit: '%',
-    max: SURFACE_BRIGHTNESS_RANGE.max * 100,
-    shown: (value) => Math.round(value * 100),
-    stored: (shown) => shown / 100,
-  },
+  opacity: { label: 'Opasitet', unit: '%', ...percent },
+  blur: { label: 'Bakgrunnsuskarphet', unit: 'px', ...pixels },
+  brightness: { label: 'Bakgrunnslysstyrke', unit: '%', ...percent },
 }
+
+/** Trinnene i visningens enhet. */
+const SHOWN_STEPS: Record<SurfaceProperty, readonly number[]> = Object.fromEntries(
+  SURFACE_PROPERTIES.map((property) => [property, SURFACE_STEPS[property].map(PROPERTY_VIEW[property].shown)]),
+) as unknown as Record<SurfaceProperty, readonly number[]>
 
 /** Én egenskap endret: et tall setter verdien, `null` gir arven tilbake. */
 export type SurfaceEffectCommand = (
@@ -156,25 +145,21 @@ function SurfaceEffectSlider({
   historyLabel: string
   testId: string
 }) {
-  const id = useId()
   const view = PROPERTY_VIEW[property]
-  const shown = view.shown(value)
-  const set = (next: number) => (presentation: Presentation) =>
-    command(presentation, property, view.stored(Math.min(view.max, Math.max(0, Math.round(next)))))
-  const slider = usePresentationSlider<number>(historyLabel, (presentation, next) => set(next)(presentation), {
-    value: shown,
-    target,
-  })
   const run = useEditorStore((state) => state.run)
-  const filled = (shown / view.max) * 100
-  const text = `${formatNumber(shown)} ${view.unit}`
   return (
-    <div className="surface-effect__row">
-      <div className="surface-effect__head">
-        <label htmlFor={id} className="surface-effect__label">
-          {view.label}
-        </label>
-        {inherited !== undefined && (
+    <RangeControl
+      label={view.label}
+      value={view.shown(value)}
+      unit={view.unit}
+      steps={SHOWN_STEPS[property]}
+      command={(presentation, shown) => command(presentation, property, view.stored(shown))}
+      target={target}
+      historyLabel={historyLabel}
+      testId={testId}
+      valueNote={inherited ? 'standard' : undefined}
+      adornment={
+        inherited !== undefined && (
           <button
             type="button"
             className={inherited ? 'btn btn--sm btn--active surface-effect__inherit' : 'btn btn--sm surface-effect__inherit'}
@@ -187,33 +172,8 @@ function SurfaceEffectSlider({
           >
             Standard
           </button>
-        )}
-      </div>
-      <input
-        id={id}
-        type="range"
-        className="surface-effect__range"
-        min={0}
-        max={view.max}
-        step={1}
-        value={shown}
-        style={{
-          background: `linear-gradient(to right, var(--chrome-accent) ${filled}%, var(--chrome-swatch-edge) ${filled}%)`,
-        }}
-        aria-valuetext={inherited ? `${text}, standard` : text}
-        onChange={(event) => slider.onAdjust(Number(event.target.value))}
-        {...sliderGestureProps(slider)}
-        data-testid={`${testId}-slider`}
-      />
-      <NumberField
-        label={view.label}
-        hideLabel
-        value={shown}
-        unit={view.unit}
-        step={1}
-        onCommit={(next) => run(historyLabel, set(next))}
-        testId={`${testId}-number`}
-      />
-    </div>
+        )
+      }
+    />
   )
 }

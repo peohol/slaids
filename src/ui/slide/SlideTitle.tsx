@@ -28,6 +28,7 @@ import { TitleFitLine } from './TitleFitLine'
 import { textLookStyle } from './textLook'
 import { TitlePill } from './TitlePill'
 import type { TitleFitBox } from './titleFit'
+import { themeFont } from '../../domain/fonts'
 
 const PILL_PLACEMENT: Record<TextAlign, string> = {
   left: 'flex-start',
@@ -71,7 +72,7 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
         style={{
           ...position,
           ...textLookStyle(fillTextLook(colors.background)),
-          fontFamily: theme.headingFontFamily,
+          fontFamily: themeFont(theme, 'titles'),
           lineHeight: TITLE_LINE_HEIGHT,
         }}
       >

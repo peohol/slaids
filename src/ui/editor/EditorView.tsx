@@ -188,6 +188,7 @@ import {
 } from './textTarget'
 import { focusFieldRect, isZoneField, liveFocus, type StageFocus } from './stageFocus'
 import { NO_ZOOM, isZoomed, type StageZoom } from './stageView'
+import { themeFontStacks } from '../../domain/fonts'
 
 /**
  * Where the pointer is beats where the boxes overlap.
@@ -526,9 +527,7 @@ export function EditorView({
     writePref('sandboxOpen', sandboxOpen)
   }, [sandboxOpen])
 
-  const themeFonts = presentation
-    ? `${presentation.theme.headingFontFamily}|${presentation.theme.bodyFontFamily}`
-    : ''
+  const themeFonts = presentation ? themeFontStacks(presentation.theme).join('|') : ''
 
   /**
    * Web fonts are loaded and waited for.

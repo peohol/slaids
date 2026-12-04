@@ -33,6 +33,7 @@ import type { SlidePreviewRenderer } from '../../agent/preview'
 import { AGENT_TOOL_PREFIX, operations } from '../../agent/registry'
 import type { AgentScope } from '../../agent/types'
 import { newFolderId } from '../../domain/ids'
+import { SURFACE_STEPS, surfaceStepList } from '../../domain/surfaceEffect'
 import { realImageBase64, realImages } from '../../domain/testImages'
 import type { Folder } from '../../domain/types'
 import type { AgentPrincipal, AuthOutcome } from '../agent/tokens'
@@ -149,13 +150,13 @@ describe('lesing gir det samme over begge transportene', () => {
     // not a difference between the transports.
     const both = await bothWays(harnessed, 'set_theme', {
       presentationId: deck.presentationId,
-      headingFont: 'space-grotesk',
+      fonts: { base: 'space-grotesk' },
       spacing: 2.4,
     })
     const theme = (data: unknown): unknown => (data as { theme: unknown }).theme
     expect(theme(both.restData)).toEqual(theme(both.mcpData))
     expect(theme(both.restData)).toMatchObject({
-      headingFont: { fontId: 'space-grotesk' },
+      fonts: { titles: { fontId: 'space-grotesk' } },
       spacing: 2.4,
     })
 
@@ -166,6 +167,32 @@ describe('lesing gir det samme over begge transportene', () => {
     })
     expect(read.restData).toEqual(read.mcpData)
     expect((read.restData as { theme: { spacing: number } }).theme.spacing).toBe(2.4)
+  })
+
+  it('set_theme tar skyggen delvis og de utgåtte skriftnavnene likt begge veier', async () => {
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed, 'Skygge begge veier')
+    const theme = (data: unknown) => (data as { theme: Record<string, unknown> }).theme
+
+    const shadow = await bothWays(harnessed, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadow: { blur: 8 },
+    })
+    expect(theme(shadow.restData)).toEqual(theme(shadow.mcpData))
+    // Det som ikke ble sendt, beholdes.
+    expect(theme(shadow.restData).boxShadow).toEqual({ offsetX: 0, offsetY: 5, blur: 8, spread: 0, color: '#000000', opacity: 0.28 })
+
+    const legacy = await bothWays(harnessed, 'set_theme', {
+      presentationId: deck.presentationId,
+      headingFont: 'space-grotesk',
+      bodyFont: 'source-sans',
+    })
+    expect(theme(legacy.restData)).toEqual(theme(legacy.mcpData))
+    expect(theme(legacy.restData)).toMatchObject({
+      headingFont: { fontId: 'space-grotesk' },
+      bodyFont: { fontId: 'source-sans' },
+      fonts: { titles: { fontId: 'space-grotesk' }, cardTitles: { fontId: 'space-grotesk' }, body: { fontId: 'source-sans' } },
+    })
   })
 
   it('sandkassen er den samme på tvers av transportene, id for id', async () => {
@@ -451,12 +478,45 @@ describe('feilene er de samme feilene', () => {
     const deck = await newPresentation(harnessed)
     const both = await refusedBothWays(harnessed, 'set_theme', {
       presentationId: deck.presentationId,
-      bodyFont: 'papyrus',
+      fonts: { body: 'papyrus' },
     })
     expect(both.rest).toEqual(both.mcp)
     expect(both.rest.code).toBe('INVALID_INPUT')
     expect(both.envelope).toBe('protocol')
     expect(both.status).toBe(400)
+  })
+
+  it('et nytt mellomtrinn i effektene avvises likt begge veier, i temaet og på kortet', async () => {
+    // Skjemaet tar hele lagringsområdet (en eldre verdi kan stå der fra før);
+    // det er operasjonen som holder et nytt valg til de aktive trinnene.
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed)
+    const between = SURFACE_STEPS.blur[SURFACE_STEPS.blur.length - 1] - 1
+    expect(SURFACE_STEPS.blur).not.toContain(between)
+
+    const theme = await refusedBothWays(harnessed, 'set_theme', {
+      presentationId: deck.presentationId,
+      cardEffects: { shared: { blur: between } },
+    })
+    await rest(harnessed, 'set_zone_card', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      kind: 'titled-card',
+    })
+    const card = await refusedBothWays(harnessed, 'set_zone_card', {
+      presentationId: deck.presentationId,
+      slideId: deck.slideId,
+      nodeId: deck.rootNodeId,
+      kind: 'titled-card',
+      surfaceEffects: { card: { blur: between } },
+    })
+    for (const both of [theme, card]) {
+      expect(both.rest).toEqual(both.mcp)
+      expect(both.rest.code).toBe('INVALID_ARGUMENT')
+      expect(both.rest.message).toContain(surfaceStepList('blur'))
+      expect(both.envelope).toBe('result')
+    }
   })
 
   it('et manglende scope gir samme kode og de samme manglene, som verktøyresultat', async () => {

@@ -30,7 +30,7 @@ import {
   FIT_TOLERANCE,
   INLINE_IMAGE_DEFAULT_ASPECT,
 } from './constants'
-import { advanceRatioFor, DEFAULT_ADVANCE_RATIO } from './fonts'
+import { advanceRatioFor, DEFAULT_ADVANCE_RATIO, THEME_FONT_ROLES, themeFont } from './fonts'
 import type { LogoReservation } from './geometry'
 import { themeMetrics, type ThemeMetrics } from './metrics'
 import { citationLabel, type CitationLabelContext, type ReferenceNumbering } from './references'
@@ -162,8 +162,7 @@ function doesNotFitAtAll(parts: readonly string[]): FitResult {
  */
 export function sameFitRelevantTheme(a: PresentationTheme, b: PresentationTheme): boolean {
   return (
-    a.headingFontFamily === b.headingFontFamily &&
-    a.bodyFontFamily === b.bodyFontFamily &&
+    THEME_FONT_ROLES.every((role) => themeFont(a, role) === themeFont(b, role)) &&
     a.spacing === b.spacing &&
     a.fontScale === b.fontScale &&
     a.titledCardStyle === b.titledCardStyle &&
@@ -175,10 +174,11 @@ export function sameFitRelevantTheme(a: PresentationTheme, b: PresentationTheme)
  * Deterministic estimation
  * ------------------------------------------------------------------ */
 
-/** Average glyph advances for the fonts a theme selects. */
+/** Average glyph advances for the fonts a theme selects, per role (`ThemeFontRole`). */
 interface FitMetrics {
   body: number
   heading: number
+  cardTitle: number
 }
 
 /** What the estimator needs to turn a document into a height. */
@@ -191,13 +191,15 @@ interface EstimateContext extends CitationLabelContext {
 const DEFAULT_METRICS: FitMetrics = {
   body: DEFAULT_ADVANCE_RATIO,
   heading: DEFAULT_ADVANCE_RATIO,
+  cardTitle: DEFAULT_ADVANCE_RATIO,
 }
 
 function metricsFor(theme?: PresentationTheme): FitMetrics {
   if (!theme) return DEFAULT_METRICS
   return {
-    body: advanceRatioFor(theme.bodyFontFamily),
-    heading: advanceRatioFor(theme.headingFontFamily),
+    body: advanceRatioFor(themeFont(theme, 'body')),
+    heading: advanceRatioFor(themeFont(theme, 'titles')),
+    cardTitle: advanceRatioFor(themeFont(theme, 'cardTitles')),
   }
 }
 
@@ -455,7 +457,7 @@ function estimateHeaderOverflow(title: TitleDoc, rect: Rect, context: EstimateCo
   const available = rect.width - context.tokens.cardTitleInset - context.tokens.cardPadding * 2
   if (available <= 0) return Number.MAX_SAFE_INTEGER
   const needed =
-    countDocChars(title, context) * context.tokens.cardHeaderFontSize * context.metrics.heading
+    countDocChars(title, context) * context.tokens.cardHeaderFontSize * context.metrics.cardTitle
   return needed - available
 }
 
