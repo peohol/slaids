@@ -40,7 +40,7 @@ import { Icon } from '../../components/Icon'
 import { ThemeExample } from './ThemeExample'
 import { sameValue } from './themeChange'
 import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
-import { restorableTheme, restoreTheme } from '../themeTemplates'
+import { RESTORED_WITHOUT_LOGO, restorableTheme, restoreTheme } from '../themeTemplates'
 import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
 import { clampWorkspaceHeight, useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
@@ -63,6 +63,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   const shown = useShownPresentation()
   const preview = useEditorStore((state) => state.preview)
   const showPreview = useEditorStore((state) => state.showPreview)
+  const assetReplacements = useEditorStore((state) => state.assetReplacements)
   const workspace = useThemeWorkspace()
   const edit = useThemeEdit()
   const panelRef = useRef<HTMLElement>(null)
@@ -79,8 +80,13 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
    * hvilken som helst endring gjør det foreldet. Da er knappen ikke lenger inne.
    */
   const showingOrigin = workspace.showingOrigin && preview !== null && preview.base === presentation
+  // Sammenlignet med det som faktisk kan settes tilbake: en logo som er byttet
+  // ut, står der den står nå, og en som er slettet for godt, er ikke med.
+  const restorable = origin && presentation ? restorableTheme(origin, presentation, assetReplacements) : null
   const unchanged =
-    !origin || !presentation || sameValue(themeTemplateContent(presentation), { content: origin.content, logoAssetId: origin.logoAssetId })
+    !restorable ||
+    !presentation ||
+    sameValue(themeTemplateContent(presentation), { content: restorable.content, logoAssetId: restorable.logoAssetId })
 
   if (!presentation || !shown || !workspace.open) return null
 
@@ -102,7 +108,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
     }
     if (!origin) return
     showPreview((current) => {
-      const usable = restorableTheme(origin, current)
+      const usable = restorableTheme(origin, current, assetReplacements)
       return applyThemeTemplate(current, usable.content, usable.logoAssetId, HUMAN_EDIT)
     })
     if (useEditorStore.getState().preview === null) {
@@ -121,11 +127,8 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
     }
     const outcome = restoreTheme(origin)
     if (outcome === 'restored') notify.success('Temaet er satt tilbake slik det var da presentasjonen ble åpnet.')
-    else if (outcome === 'restored-without-logo') {
-      notify.success(
-        'Temaet er satt tilbake slik det var da presentasjonen ble åpnet, men uten logo: den opprinnelige logofilen er slettet.',
-      )
-    } else notify.error('Temaet kunne ikke settes tilbake.')
+    else if (outcome === 'restored-without-logo') notify.info(RESTORED_WITHOUT_LOGO)
+    else notify.error('Temaet kunne ikke settes tilbake.')
   }
 
   const toggleFolded = (): void => {

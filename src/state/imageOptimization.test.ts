@@ -696,6 +696,52 @@ describe('applying', () => {
     expect(await repository.getAsset(forkId)).not.toBeNull()
   })
 
+  it('never crops a file held whole outside the document: the whole deck replaces it whole', async () => {
+    // Logoen i temaet som kan settes tilbake, er tatt bort fra temaet, men den
+    // samme filen står fortsatt i en sone som ellers ville blitt beskåret.
+    const repository = freshRepository()
+    const original = bigFile(3)
+    const deck = deckWith(createLeaf(createImage('a_logo')), [ref('a_logo', original)])
+    await seed(repository, deck, { a_logo: original })
+
+    const analysis = await analyzeImages(
+      deck,
+      { kind: 'all' },
+      { repository, processor: fakeProcessor(), retained: new Set(['a_logo']) },
+    )
+    const item = analysis.items.find((entry) => entry.plan.ref.id === 'a_logo')!
+    expect(item.plan).toMatchObject({ mode: 'shared', only: null })
+    expect(item.plan.raster?.crop).toBe(false)
+
+    const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+    const newId = optimizedOf(analysis, 'a_logo').ref.id
+    // Hele bildet er byttet ut med et helt bilde, så punktet kan følge det.
+    expect(report.replacements).toEqual(new Map([['a_logo', newId]]))
+  })
+
+  it('forks a cropped panel off a file held whole outside the document, and keeps the original', async () => {
+    const repository = freshRepository()
+    const original = bigFile(4)
+    const deck = deckWith(createLeaf(createImage('a_logo')), [ref('a_logo', original)])
+    await seed(repository, deck, { a_logo: original })
+    const slide = contentAt(deck, 1)
+
+    const analysis = await analyzeImages(
+      deck,
+      { kind: 'panel', slideId: slide.id, nodeId: slide.root.id },
+      { repository, processor: fakeProcessor(), retained: new Set(['a_logo']) },
+    )
+    const forkId = optimizedOf(analysis, 'a_logo').ref.id
+    expect(analysis.items[0].plan).toMatchObject({ mode: 'fork' })
+    const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+
+    expect(report.replacements.size).toBe(0)
+    const stored = await repository.loadPresentation(deck.id)
+    expect(panelAssetIds(stored)).toEqual([forkId])
+    expect(stored.assets.map((asset) => asset.id).sort()).toEqual([forkId, 'a_logo'].sort())
+    expect(await repository.getAsset('a_logo')).not.toBeNull()
+  })
+
   it('replaces a shared file everywhere at once, sized by its largest use', async () => {
     const repository = freshRepository()
     const original = bigFile(1)

@@ -33,7 +33,7 @@ import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
 import { useEditorStore } from '../../../state/store'
 import { cancelFontChoices } from '../fontChoice'
-import { remapRestorePoint, themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
+import { retainRestoreLogo, themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
 
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
@@ -132,13 +132,11 @@ export interface ThemeWorkspaceState {
   setExample: (shell: ThemeShell, visible: boolean) => void
   toggleGroup: (id: string) => void
   setShowingOrigin: (showing: boolean) => void
-  /**
-   * Filer i presentasjonen er byttet ut uten angresteg (bildeoptimalisering):
-   * det opprinnelige temaet peker på logoen der den nå står.
-   */
-  assetsReplaced: (replacements: ReadonlyMap<string, string>) => void
   setTemplateList: (list: ThemeTemplateVisibility) => void
 }
+
+/** Navnet temaet fra åpningen holder logofilen sin under; se `retainRestoreLogo`. */
+const ORIGIN_OWNER = 'theme-origin'
 
 const NO_EXAMPLE: Record<ThemeShell, boolean> = { desktop: false, compact: false }
 /** Fast utfoldet. */
@@ -162,10 +160,12 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
   attach: (presentation, expanded = false) => {
     // Et skriftvalg som venter, hørte til et annet dekk.
     cancelFontChoices()
+    const origin = themeRestorePoint(presentation)
+    retainRestoreLogo(ORIGIN_OWNER, origin)
     set({
       open: true,
       ...(expanded ? UNFOLDED : FOLDED),
-      origin: themeRestorePoint(presentation),
+      origin,
       showingOrigin: false,
     })
   },
@@ -174,6 +174,7 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     if (get().showingOrigin) useEditorStore.getState().showPreview(null)
     // Et skriftvalg som fortsatt laster, er avbrutt når editoren lukkes.
     cancelFontChoices()
+    retainRestoreLogo(ORIGIN_OWNER, null)
     set({ open: false, ...FOLDED, origin: null, showingOrigin: false })
   },
   setTab: (tab) => {
@@ -210,9 +211,5 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     set({ closedGroups: next })
   },
   setShowingOrigin: (showingOrigin) => set({ showingOrigin }),
-  assetsReplaced: (replacements) => {
-    const { origin } = get()
-    if (origin) set({ origin: remapRestorePoint(origin, replacements) })
-  },
   setTemplateList: (templateList) => set({ templateList }),
 }))

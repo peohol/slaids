@@ -38,7 +38,7 @@
 
 import { acceptAsset } from '../domain/assetIngress'
 import { hashBytes } from '../domain/assetHash'
-import { mergeDuplicateAssets, replaceAssetUses } from '../domain/commands'
+import { mergeDuplicateAssets, replaceAssetUses, replacedAssetId } from '../domain/commands'
 import { newAssetId } from '../domain/ids'
 import { rasterFacts, stripRasterMetadata } from '../domain/imageMetadata'
 import {
@@ -189,6 +189,8 @@ export interface ImageAnalysis {
   duplicates: MergedDuplicate[]
   items: AnalysisItem[]
   summary: AnalysisSummary
+  /** Filer som holdes hele utenfor dokumentet, slik de heter etter sammenslåingen. */
+  retained: ReadonlySet<string>
 }
 
 export interface ProgressReport {
@@ -204,6 +206,12 @@ export interface AnalysisDependencies {
   processor: RasterProcessor
   onProgress?: (progress: ProgressReport) => void
   signal?: AbortSignal
+  /**
+   * Filer noen utenfor dokumentet trenger hele – logoen i et tema som kan
+   * settes tilbake. De beskjæres ikke, og en sone som beskjæres, får sin egen
+   * kopi mens originalen blir liggende. Se `EditorState.retainedAssets`.
+   */
+  retained?: ReadonlySet<string>
 }
 
 /**
@@ -250,7 +258,9 @@ export async function analyzeImages(
   }
 
   // Step two: what each remaining file would become.
-  const plans = planOptimization(working, scope)
+  const merges = new Map(duplicates.map((duplicate) => [duplicate.ref.id, duplicate.keptId]))
+  const retained = new Set([...(deps.retained ?? [])].map((id) => replacedAssetId(id, merges)))
+  const plans = planOptimization(working, scope, retained)
   const items: AnalysisItem[] = []
   for (const [index, plan] of plans.entries()) {
     throwIfAborted(signal)
@@ -266,6 +276,7 @@ export async function analyzeImages(
     duplicates,
     items,
     summary: summarize(presentation, scope, duplicates, items),
+    retained,
   }
 }
 
@@ -507,8 +518,12 @@ export interface ApplyDependencies {
    * moved since the analysis would otherwise be cut where it used to be.
    */
   current: () => Presentation | null
-  /** Put the rewritten document in the editor. Irreversible; see the store. */
-  commit: (presentation: Presentation) => void
+  /**
+   * Put the rewritten document in the editor. Irreversible; see the store.
+   * `replacements` goes from every file the document stopped naming to the file
+   * now shown in its place, for whoever kept an id from before.
+   */
+  commit: (presentation: Presentation, replacements: ReadonlyMap<string, string>) => void
   /** Store the committed document. Resolves `true` once it is stored. */
   save: () => Promise<boolean>
   /**
@@ -628,6 +643,11 @@ export async function applyImageOptimization(
       continue
     }
     next = replaced.value
+    if (plan.only && analysis.retained.has(plan.ref.id) && !next.assets.some((asset) => asset.id === plan.ref.id)) {
+      // Sonen fikk sin egen beskårne kopi; originalen holdes hel utenfor
+      // dokumentet og blir liggende, slik en fjernet logo blir det.
+      next = { ...next, assets: [...next.assets, plan.ref] }
+    }
     primeAssetCache(entry.ref.id, { ref: entry.ref, blob: entry.blob })
     if (entry.item.outcome.kind === 'optimized') {
       savedBytes += entry.item.outcome.before - entry.item.outcome.after
@@ -649,7 +669,7 @@ export async function applyImageOptimization(
 
   // 3. Commit and save. The old files are still there, so a save that does not
   //    land leaves the stored document consistent with the stored files.
-  deps.commit(next)
+  deps.commit(next, report.replacements)
   progress({ phase: 'saving', done: 0, total: 1 })
   report.saved = await deps.save()
 

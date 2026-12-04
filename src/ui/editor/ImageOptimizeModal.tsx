@@ -29,11 +29,10 @@ import {
   type Operation,
   type ProgressReport,
 } from '../../state/imageOptimization'
-import { useEditorStore } from '../../state/store'
+import { retainedAssetIds, useEditorStore } from '../../state/store'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { formatBytes, formatPercent, formatPixels } from '../format'
-import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 
 type Phase =
   | { kind: 'analyzing'; progress: ProgressReport | null }
@@ -66,6 +65,7 @@ export function ImageOptimizeModal({
       return analyzeImages(presentation, scope, {
         repository,
         processor,
+        retained: retainedAssetIds(useEditorStore.getState()),
         signal: controller.signal,
         onProgress: (progress) =>
           setPhase((current) =>
@@ -99,14 +99,12 @@ export function ImageOptimizeModal({
       const report = await applyImageOptimization(analysis, {
         repository,
         current: () => useEditorStore.getState().presentation,
-        commit: (next) => useEditorStore.getState().replaceDocument(next),
+        commit: (next, replacements) => useEditorStore.getState().replaceDocument(next, replacements),
         save,
         onceSaved,
         onProgress: (progress) =>
           setPhase((current) => (current.kind === 'applying' ? { kind: 'applying', progress } : current)),
       })
-      // Temaet fra da presentasjonen ble åpnet, skal kunne settes tilbake med logoen der den nå står.
-      useThemeWorkspace.getState().assetsReplaced(report.replacements)
       setPhase({ kind: 'done', analysis, report })
     } catch (error) {
       setPhase({

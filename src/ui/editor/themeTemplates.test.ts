@@ -21,8 +21,10 @@ import type { AssetRef, Presentation } from '../../domain/types'
 import type { UploadedAsset } from '../../state/assetUpload'
 import {
   applyThemeTemplateToOpenDeck,
-  remapRestorePoint,
+  RESTORED_WITHOUT_LOGO,
+  restorableTheme,
   restoreTheme,
+  retainRestoreLogo,
   saveThemeAsTemplate,
   startInThemeTemplate,
   themeRestorePoint,
@@ -68,6 +70,12 @@ function templateOf(deck: Presentation): ThemeTemplate {
 function editor(initial: Presentation | null) {
   const state = {
     presentation: initial,
+    assetReplacements: new Map<string, string>() as ReadonlyMap<string, string>,
+    retainedAssets: new Map<string, readonly string[]>(),
+    retainAssets: vi.fn((owner: string, ids: readonly string[]) => {
+      if (ids.length === 0) state.retainedAssets.delete(owner)
+      else state.retainedAssets.set(owner, ids)
+    }),
     run: vi.fn((_label: string, command: (p: Presentation) => Result<Presentation>) => {
       if (!state.presentation) return false
       const result = command(state.presentation)
@@ -300,7 +308,7 @@ describe('restoreTheme', () => {
     expect(themeTemplateContent(state.presentation!)).toEqual(themeTemplateContent(original))
   })
 
-  it('finner logoen der den står etter at filen er byttet ut, også i flere ledd', () => {
+  it('finner logoen der den står etter at filen er byttet ut uten angresteg, også i flere ledd', () => {
     const original = sourceDeck()
     const point = themeRestorePoint(original)
     // Optimaliseringen bytter logofilen ut og fjerner den gamle fra presentasjonen.
@@ -308,14 +316,28 @@ describe('restoreTheme', () => {
     const replaced = unwrap(replaceAssetUses(original, { fromId: SOURCE_LOGO.id, to: optimized }))
     expect(replaced.assets.map((asset) => asset.id)).toEqual([optimized.id])
     const state = editor(unwrap(setTheme(unwrap(removeThemeLogo(replaced)), { boxShadows: false })))
+    state.assetReplacements = new Map([[SOURCE_LOGO.id, 'a_merged'], ['a_merged', optimized.id]])
     const { deps } = dependencies(state)
 
-    const remapped = remapRestorePoint(point, new Map([[SOURCE_LOGO.id, 'a_merged'], ['a_merged', optimized.id]]))
-    expect(remapped.logoAssetId).toBe(optimized.id)
-    expect(remapRestorePoint(point, new Map([['a_other', 'a_x']]))).toBe(point)
-    expect(restoreTheme(remapped, deps)).toBe('restored')
+    expect(restorableTheme(point, state.presentation!, state.assetReplacements)).toMatchObject({
+      logoAssetId: optimized.id,
+      logoMissing: false,
+    })
+    expect(restoreTheme(point, deps)).toBe('restored')
     expect(state.presentation?.theme.logo?.assetId).toBe(optimized.id)
     expect(state.presentation?.theme.boxShadows).toBe(original.theme.boxShadows)
+    // Det gjenopprettede temaet er det punktet beskriver: ingenting igjen å gjenopprette.
+    const usable = restorableTheme(point, state.presentation!, state.assetReplacements)
+    expect(themeTemplateContent(state.presentation!)).toEqual({ content: usable.content, logoAssetId: usable.logoAssetId })
+  })
+
+  it('holder logofilen hel for den som eier punktet, og slipper den igjen', () => {
+    const state = editor(sourceDeck())
+    const { deps } = dependencies(state)
+    retainRestoreLogo('eier', themeRestorePoint(sourceDeck()), deps)
+    expect(state.retainedAssets.get('eier')).toEqual([SOURCE_LOGO.id])
+    retainRestoreLogo('eier', null, deps)
+    expect(state.retainedAssets.has('eier')).toBe(false)
   })
 
   it('setter resten av temaet tilbake når logofilen er slettet for godt, og sier fra', () => {
@@ -326,6 +348,7 @@ describe('restoreTheme', () => {
     const state = editor(gone)
     const { deps } = dependencies(state)
     expect(restoreTheme(point, deps)).toBe('restored-without-logo')
+    expect(RESTORED_WITHOUT_LOGO).toMatch(/slettet/)
     expect(state.run).toHaveBeenCalledTimes(1)
     expect(state.presentation?.theme.boxShadows).toBe(original.theme.boxShadows)
     expect(state.presentation?.theme.logo).toBeUndefined()
@@ -334,7 +357,7 @@ describe('restoreTheme', () => {
   it('rører ikke en annen presentasjon', () => {
     const state = editor(createPresentation({ title: 'En annen' }))
     const { deps } = dependencies(state)
-    expect(restoreTheme(themeRestorePoint(sourceDeck()), deps)).toBe('not-restored')
+    expect(restoreTheme(themeRestorePoint(sourceDeck()), deps)).toBe('moved-on')
     expect(state.run).not.toHaveBeenCalled()
   })
 })
