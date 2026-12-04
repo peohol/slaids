@@ -179,10 +179,16 @@ export const DEFAULT_TITLED_CARD_STYLE: TitledCardStyle = 'joined'
  *    flate). Pillen er like bred som teksten og står der tittelens justering
  *    sier. Tittelsonen er da høy nok til hele pillen
  *    (`titlePillZoneHeightFor`), og teksten har bredden minus polstringen.
+ *  - `edge-pill`: den samme pillen, men kantforankret (§ 15.6 E). En venstre-
+ *    eller høyrejustert tittel får fyll helt ut til slidens kant på den siden,
+ *    og bare den innvendige enden er avrundet. Teksten står der ren tekst ville
+ *    stått, med pillens polstring bare på innsiden. En midtstilt tittel har
+ *    ingen kant å forankres i og tegnes som en vanlig pille (`pill`): stilen
+ *    er global, justeringen lokal.
  *
  * Det første er slik alle dekk lagret før valget fantes, ser ut.
  */
-export const SLIDE_TITLE_STYLES = ['text', 'pill'] as const
+export const SLIDE_TITLE_STYLES = ['text', 'pill', 'edge-pill'] as const
 
 export type SlideTitleStyle = (typeof SLIDE_TITLE_STYLES)[number]
 
@@ -227,6 +233,13 @@ export type LogoSlidePosition = (typeof LOGO_SLIDE_POSITIONS)[number]
  * prikk og legges aldri over noe.
  */
 export const LOGO_MIN_HEIGHT = 24
+
+/**
+ * Hvor stor del av tittelraden en logo på samme rad som slidetittelen kan ta
+ * (§ 15.6 E). Resten er tittelens, så en bred logo aldri presser tittelen ned
+ * i noen få tegn; den tegnes heller lavere.
+ */
+export const LOGO_TITLE_ROW_MAX_SHARE = 0.5
 
 /** Hva en nyopplastet logo starter som. Et forslag; tegnet høyde er alltid begrenset av plassen. */
 export const DEFAULT_LOGO_SECTION_HEIGHT = 120

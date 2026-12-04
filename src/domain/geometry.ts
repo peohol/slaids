@@ -27,7 +27,8 @@ import {
 } from './constants'
 import { minimumSizeForContent, rectHolds } from './contentSize'
 import { themeMetrics, type ThemeMetrics, type TitlePillMetrics } from './metrics'
-import type { Axis, ContentSlide, LayoutNode, LeafNode, NodeId, Rect, Size } from './types'
+import { titleAlign } from './richdoc'
+import type { Axis, ContentSlide, LayoutNode, LeafNode, NodeId, Rect, Size, TextAlign } from './types'
 
 export type { Size } from './types'
 
@@ -44,6 +45,11 @@ export interface SlideGeometry {
    * mot (`slideOverflow`), og den samme bredden pillen gir teksten.
    */
   titleLineRect: Rect | null
+  /**
+   * Raden tittelen deler med logoen (§ 15.6 E), eller `null` når logoen står
+   * i sin egen stripe eller sliden ikke har noen logo eller tittel.
+   */
+  titleRow: TitleRow | null
   /** Rect of the layout tree root. */
   mainRect: Rect
   /** Rect for every node in the layout tree, keyed by node id. */
@@ -99,6 +105,40 @@ export interface GeometryOptions {
 export interface LogoReservation {
   edge: 'top' | 'bottom' | 'left' | 'right'
   size: number
+  /**
+   * Logoen står i et øvre hjørne og temaet vil ha den på tittelens rad
+   * (§ 15.6 E): hvilken side, og hvor bred den er. På en slide der det går
+   * (`titleRowFor`), reserveres ingen stripe; tittelsonen blir smalere på
+   * logoens side i stedet, med ett gap mellom dem. Ellers gjelder stripen.
+   */
+  titleRow?: { side: 'left' | 'right'; width: number } | null
+}
+
+/**
+ * Den felles raden for tittel og logo på én slide (§ 15.6 E).
+ *
+ * `height` er det høyeste av tittelsonen og logoen – raden blir aldri høyere
+ * enn det som står i den – og begge står midt i den i høyden. `logoWidth` er
+ * det logoen tar av bredden; tittelsonen har resten, minus ett gap.
+ */
+export interface TitleRow {
+  side: 'left' | 'right'
+  top: number
+  height: number
+  logoWidth: number
+}
+
+/**
+ * Siden en kantforankret tittelpille står ved: tittelens justering når den er
+ * venstre eller høyre, og ingen når tittelen er midtstilt – da tegnes en
+ * vanlig pille (`SLIDE_TITLE_STYLES`). `null` også for ren tekst og vanlig pille.
+ */
+export function edgeTitleSide(
+  pill: TitlePillMetrics | null | undefined,
+  align: TextAlign,
+): 'left' | 'right' | null {
+  if (!pill?.edge || align === 'center') return null
+  return align
 }
 
 interface ResolvedOptions {
@@ -317,43 +357,106 @@ function contentArea(o: ResolvedOptions): Rect {
 }
 
 /**
+ * Tittelen geometrien regner med: justeringen, eller `null` når sliden ikke
+ * har noen tittelsone. Justeringen er lokal for sliden og avgjør både hvor en
+ * kantforankret pille står og om logoen kan dele rad med tittelen.
+ */
+export type TitlePlacement = TextAlign | null
+
+/** Tittelen på en slide slik geometrien regner med den (`TitlePlacement`). */
+export function titlePlacementOf(slide: Pick<ContentSlide, 'title'>): TitlePlacement {
+  return slide.title ? titleAlign(slide.title) : null
+}
+
+/**
+ * Raden tittelen deler med logoen på en slide, eller `null` (§ 15.6 E).
+ *
+ * Logoen deler rad når temaet vil det (`LogoReservation.titleRow`), sliden har
+ * en tittel, og tittelen ikke er en kantforankret pille på logoens side – en
+ * slik pille går ut til slidekanten der logoen står, og de to kan aldri dele
+ * rad. Da står logoen i sin egen stripe på den sliden, akkurat som på en
+ * slide uten tittel. En midtstilt tittel, eller en på motsatt side, kan dele.
+ */
+function titleRowOf(o: ResolvedOptions, title: TitlePlacement): TitleRow | null {
+  const row = o.logo?.edge === 'top' ? o.logo.titleRow : null
+  if (!row || !canShareTitleRow(row.side, o.titlePill, title)) return null
+  return {
+    side: row.side,
+    top: o.inset,
+    height: Math.max(o.titleHeight, o.logo!.size),
+    logoWidth: row.width,
+  }
+}
+
+/**
+ * Om en logo på `side` kan stå på samme rad som denne tittelen: sliden har en
+ * tittel, og den er ikke en kantforankret pille på logoens side.
+ */
+export function canShareTitleRow(
+  side: 'left' | 'right',
+  pill: TitlePillMetrics | null | undefined,
+  title: TitlePlacement,
+): boolean {
+  return title !== null && edgeTitleSide(pill, title) !== side
+}
+
+/** Raden tittelen deler med logoen på en slide med disse valgene, eller `null`. */
+export function computeTitleRow(title: TitlePlacement, options: GeometryOptions = {}): TitleRow | null {
+  return titleRowOf(resolveOptions(options), title)
+}
+
+/**
  * Rect of the title zone (or `null`) for a slide with the given options.
  *
  * En logo øverst skyver tittelen ned; en logo ved siden av hovedsonen lar den
- * stå der den står, over hele bredden (§ 15.2).
+ * stå der den står, over hele bredden (§ 15.2). En logo på tittelens rad
+ * gjør sonen smalere på logoens side, med ett gap mellom dem, og sonen står
+ * midt i radens høyde (§ 15.6 E). En midtstilt tittel står dermed midt i
+ * plassen som er igjen, ikke midt på sliden.
  */
-export function computeTitleRect(hasTitle: boolean, options: GeometryOptions = {}): Rect | null {
+export function computeTitleRect(title: TitlePlacement, options: GeometryOptions = {}): Rect | null {
   const o = resolveOptions(options)
-  if (!hasTitle) return null
-  const top = o.logo?.edge === 'top' ? o.inset + o.logo.size + o.gap : o.inset
-  return {
-    x: o.inset,
-    y: top,
-    width: o.slideWidth - o.inset * 2,
-    height: o.titleHeight,
+  if (title === null) return null
+  const width = o.slideWidth - o.inset * 2
+  const row = titleRowOf(o, title)
+  if (row) {
+    const taken = row.logoWidth + o.gap
+    return {
+      x: row.side === 'left' ? o.inset + taken : o.inset,
+      y: row.top + (row.height - o.titleHeight) / 2,
+      width: Math.max(0, width - taken),
+      height: o.titleHeight,
+    }
   }
+  const top = o.logo?.edge === 'top' ? o.inset + o.logo.size + o.gap : o.inset
+  return { x: o.inset, y: top, width, height: o.titleHeight }
 }
 
 /**
  * Linjen en tittel i `titleRect` får (se `SlideGeometry.titleLineRect`).
  *
  * For en tittelpille er det sonen minus pillens polstring til sidene, og
- * linjen midt i høyden – akkurat der rendreren tegner teksten i pillen.
+ * linjen midt i høyden – akkurat der rendreren tegner teksten i pillen. En
+ * kantforankret pille har polstring bare på innsiden: på kantsiden står
+ * teksten der ren tekst ville stått, og fyllet går videre ut til slidekanten.
  */
-export function titleLineRectIn(titleRect: Rect, pill: TitlePillMetrics | null): Rect {
+export function titleLineRectIn(titleRect: Rect, pill: TitlePillMetrics | null, align: TextAlign): Rect {
   if (!pill) return titleRect
+  const edge = edgeTitleSide(pill, align)
+  const left = edge === 'left' ? 0 : pill.paddingX
+  const right = edge === 'right' ? 0 : pill.paddingX
   return {
-    x: titleRect.x + pill.paddingX,
+    x: titleRect.x + left,
     y: titleRect.y + (titleRect.height - pill.lineHeight) / 2,
-    width: Math.max(0, titleRect.width - pill.paddingX * 2),
+    width: Math.max(0, titleRect.width - left - right),
     height: pill.lineHeight,
   }
 }
 
 /** Linjen tittelens tekst får (eller `null`) for en slide med disse valgene. */
-export function computeTitleLineRect(hasTitle: boolean, options: GeometryOptions = {}): Rect | null {
-  const titleRect = computeTitleRect(hasTitle, options)
-  return titleRect && titleLineRectIn(titleRect, resolveOptions(options).titlePill)
+export function computeTitleLineRect(title: TitlePlacement, options: GeometryOptions = {}): Rect | null {
+  const titleRect = computeTitleRect(title, options)
+  return titleRect && titleLineRectIn(titleRect, resolveOptions(options).titlePill, title!)
 }
 
 /**
@@ -365,12 +468,14 @@ export function computeTitleLineRect(hasTitle: boolean, options: GeometryOptions
  * and the bottom inset *is* that gap — so the strip is subtracted once and the
  * content area simply ends where the indicator begins.
  */
-export function computeMainRect(hasTitle: boolean, options: GeometryOptions = {}): Rect {
+export function computeMainRect(title: TitlePlacement, options: GeometryOptions = {}): Rect {
   const o = resolveOptions(options)
-  const area = contentArea(o)
-  if (!hasTitle) return area
-  const title = computeTitleRect(true, o)!
-  const top = title.y + title.height + o.gap
+  if (title === null) return contentArea(o)
+  const row = titleRowOf(o, title)
+  // Logoen på tittelens rad reserverer ingen stripe: raden er det hele.
+  const area = contentArea(row ? { ...o, logo: null } : o)
+  const titleRect = computeTitleRect(title, o)!
+  const top = row ? row.top + row.height + o.gap : titleRect.y + titleRect.height + o.gap
   return {
     x: area.x,
     y: top,
@@ -385,13 +490,13 @@ export function computeSlideGeometry(
   options: GeometryOptions = {},
 ): SlideGeometry {
   const o = resolveOptions(options)
-  const hasTitle = slide.title !== null
-  const titleRect = computeTitleRect(hasTitle, o)
-  const titleLineRect = titleRect && titleLineRectIn(titleRect, o.titlePill)
-  const mainRect = computeMainRect(hasTitle, o)
+  const title = titlePlacementOf(slide)
+  const titleRect = computeTitleRect(title, o)
+  const titleLineRect = titleRect && titleLineRectIn(titleRect, o.titlePill, title!)
+  const mainRect = computeMainRect(title, o)
   const rects = computeLayoutRects(slide.root, mainRect, o.gap)
   if (titleRect) rects.set(TITLE_NODE_ID, titleRect)
-  return { titleRect, titleLineRect, mainRect, rects }
+  return { titleRect, titleLineRect, titleRow: titleRowOf(o, title), mainRect, rects }
 }
 
 /* ------------------------------------------------------------------ *

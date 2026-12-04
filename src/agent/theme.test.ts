@@ -197,6 +197,7 @@ describe('å lese temaet', () => {
         drawnHeight: DEFAULT_LOGO_SLIDE_HEIGHT,
         reservedEdge: 'bottom',
         reservedSize: DEFAULT_LOGO_SLIDE_HEIGHT + gap,
+        titleRow: false,
       },
     })
 
@@ -562,7 +563,7 @@ describe('en temaendring som ville skjult innhold', () => {
       spacing,
     })
     expect(refused.code).toBe('CONTENT_DOES_NOT_FIT')
-    expect(refused.details?.rect).toEqual(computeMainRect(false, geometryForTheme({ spacing })))
+    expect(refused.details?.rect).toEqual(computeMainRect(null, geometryForTheme({ spacing })))
 
     // Which is a smaller room than the one the zone has right now — the whole
     // reason the theme was refused.
@@ -830,7 +831,7 @@ describe('fonten en hodeløs måling dømmer etter', () => {
     const document = await stored(context, created.presentationId)
     const pill = { ...document.theme, slideTitleStyle: 'pill' as const }
     const tokens = themeMetrics(pill)
-    const zone = computeTitleRect(true, geometryForTheme(pill))!
+    const zone = computeTitleRect('center', geometryForTheme(pill))!
     expect(refused.details?.rect).toMatchObject({ width: zone.width - tokens.titlePill!.paddingX * 2 })
     expect(document.theme.slideTitleStyle).toBe('text')
 

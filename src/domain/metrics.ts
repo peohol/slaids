@@ -109,6 +109,11 @@ export interface ThemeMetrics {
 export interface TitlePillMetrics {
   paddingX: number
   lineHeight: number
+  /**
+   * Kantforankret (`edge-pill`): en venstre- eller høyrejustert pille går ut
+   * til slidens kant og har polstring bare på innsiden (`titleLineRectIn`).
+   */
+  edge: boolean
 }
 
 /**
@@ -196,7 +201,7 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
   const titledCardStyle = theme?.titledCardStyle ?? DEFAULT_TITLED_CARD_STYLE
   const slideTitleStyle = theme?.slideTitleStyle ?? DEFAULT_SLIDE_TITLE_STYLE
   const titleFontSize = scaled(TITLE_FONT_SIZE, font)
-  const pill = slideTitleStyle === 'pill'
+  const pill = slideTitleStyle !== 'text'
   return {
     gap,
     cardPadding: Math.max(4, scaled(CARD_PADDING, spacing)),
@@ -221,7 +226,11 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
     // En tittelpille er linjen pluss pillens polstring over og under.
     titleZoneHeight: pill ? titlePillZoneHeightFor(titleFontSize) : titleZoneHeightFor(titleFontSize),
     titlePill: pill
-      ? { paddingX: titleFontSize * SECTION_PILL_PADDING_X_EM, lineHeight: titleFontSize * TITLE_LINE_HEIGHT }
+      ? {
+          paddingX: titleFontSize * SECTION_PILL_PADDING_X_EM,
+          lineHeight: titleFontSize * TITLE_LINE_HEIGHT,
+          edge: slideTitleStyle === 'edge-pill',
+        }
       : null,
     captionFontSize: scaled(CAPTION_FONT_SIZE, font),
     captionSideGap: Math.max(4, scaled(CAPTION_SIDE_GAP, spacing)),

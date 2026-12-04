@@ -7,7 +7,7 @@
  */
 
 import { geometryForDeck } from './logo'
-import { computeMainRect } from './geometry'
+import { computeMainRect, titlePlacementOf } from './geometry'
 import { estimateDocHeight } from './fit'
 import { titleDoc } from './richdoc'
 import { themeMetrics } from './metrics'
@@ -78,7 +78,8 @@ export function buildReferenceSlides(deck: DeckSource, citationStyle?: CitationS
   if (entries.length === 0) return []
 
   const geometry = geometryForDeck(deck)
-  const mainRect = computeMainRect(true, geometry)
+  // Alle referansesidene har en tittel ingen har justert (se `title` nedenfor).
+  const mainRect = computeMainRect(titlePlacementOf({ title: titleDoc('') }), geometry)
   const tokens = themeMetrics(deck.theme)
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const plan = planReferenceSlides(entries, {

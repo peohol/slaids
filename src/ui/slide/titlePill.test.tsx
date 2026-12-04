@@ -83,7 +83,7 @@ describe('slidetittelen som tittelpille', () => {
     const zone = host.querySelector<HTMLElement>('.slide-title-zone')!
     const pill = zone.querySelector<HTMLElement>('.slide-title.slide-title--pill.title-pill')!
     const font = themeMetrics(theme).titleFontSize
-    const rect = computeTitleRect(true, geometryForTheme(theme))!
+    const rect = computeTitleRect('center', geometryForTheme(theme))!
 
     expect(zone.style.height).toBe(`${rect.height}px`)
     expect(zone.style.width).toBe(`${rect.width}px`)

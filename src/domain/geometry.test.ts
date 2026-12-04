@@ -174,7 +174,7 @@ describe('splitRect', () => {
 
 describe('slide framing', () => {
   it('insets content by exactly G on all sides', () => {
-    const main = computeMainRect(false)
+    const main = computeMainRect(null)
     expect(main.x).toBe(SLIDE_INSET)
     expect(main.y).toBe(SLIDE_INSET)
     expect(rectRight(main)).toBe(SLIDE_WIDTH - SLIDE_INSET)
@@ -186,8 +186,8 @@ describe('slide framing', () => {
 
   it('reserves the progress indicator on every slide, titled or not', () => {
     for (const hasTitle of [false, true]) {
-      const withBar = computeMainRect(hasTitle)
-      const withoutBar = computeMainRect(hasTitle, { progressHeight: 0 })
+      const withBar = computeMainRect(hasTitle ? 'center' : null)
+      const withoutBar = computeMainRect(hasTitle ? 'center' : null, { progressHeight: 0 })
       expect(withoutBar.height - withBar.height).toBe(PROGRESS_BAR_HEIGHT)
       // Only the bottom moves: the strip is taken off the end, not the start.
       expect(withBar.y).toBe(withoutBar.y)
@@ -196,15 +196,15 @@ describe('slide framing', () => {
   })
 
   it('separates the title zone from the main zone by exactly G', () => {
-    const title = computeTitleRect(true)
-    const main = computeMainRect(true)
+    const title = computeTitleRect('center')
+    const main = computeMainRect('center')
     expect(title).not.toBeNull()
     expect(main.y - rectBottom(title as Rect)).toBe(G)
   })
 
   it('gives the main zone the whole content area when there is no title', () => {
-    const withTitle = computeMainRect(true)
-    const withoutTitle = computeMainRect(false)
+    const withTitle = computeMainRect('center')
+    const withoutTitle = computeMainRect(null)
     expect(withoutTitle.height - withTitle.height).toBe(
       titleZoneHeightFor(TITLE_FONT_SIZE) + G,
     )

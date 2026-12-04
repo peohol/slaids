@@ -26,9 +26,11 @@
  */
 
 import {
+  DEFAULT_TEXT_ALIGN,
   LOGO_MIN_HEIGHT,
   LOGO_SECTION_PLACEMENTS,
   LOGO_SLIDE_POSITIONS,
+  LOGO_TITLE_ROW_MAX_SHARE,
   PROGRESS_BAR_HEIGHT,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
@@ -36,12 +38,17 @@ import {
   type LogoSlidePosition,
 } from './constants'
 import {
+  canShareTitleRow,
   computeMainRect,
   computeSectionGeometry,
+  computeTitleRow,
   minimumSizeFor,
+  resolveOptions,
+  titlePlacementOf,
   type GeometryOptions,
   type LogoReservation,
   type SectionGeometry,
+  type TitlePlacement,
 } from './geometry'
 import { geometryForTheme, sectionGeometryForTheme } from './metrics'
 import { isDocEmpty } from './richdoc'
@@ -105,6 +112,22 @@ export function withLogoPatch<T extends LogoDeck>(deck: T, patch: ThemeLogoPatch
   const logo = deck.theme.logo
   if (!logo) return deck
   return { ...deck, theme: { ...deck.theme, logo: patchedLogo(logo, patch) } }
+}
+
+/**
+ * Logoinnstillinger slik de er lagret, med valg som kom til senere fylt inn
+ * slik dekket så ut før de fantes: logoen i egen stripe, ikke på tittelens rad
+ * (§ 15.6 E). Alt annet står urørt og kontrolleres av skjemaet. Delt av
+ * migreringen, `repairPresentation` og lesingen av temamaler, så de tre ikke
+ * kan være uenige om hvordan en eldre logo ser ut.
+ */
+export function logoSettingsWithDefaults<T>(settings: T): T {
+  if (!settings || typeof settings !== 'object') return settings
+  const slides = (settings as { slides?: unknown }).slides
+  if (!slides || typeof slides !== 'object') return settings
+  const titleRow = (slides as { titleRow?: unknown }).titleRow
+  if (typeof titleRow === 'boolean') return settings
+  return { ...settings, slides: { ...slides, titleRow: false } }
 }
 
 /** Filene temaet viser: logoen, når det har en. */
@@ -269,20 +292,50 @@ function alongOf(position: LogoSlidePosition): 'start' | 'centre' | 'end' {
 }
 
 /**
+ * Siden logoen står på når den kan dele rad med slidetittelen (§ 15.6 E): et
+ * øvre hjørne, og bare når temaet vil det. Ellers `null`, og logoen står i
+ * stripen sin på alle slides.
+ */
+function titleRowSideOf(slides: ThemeLogo['slides']): 'left' | 'right' | null {
+  if (!slides.titleRow) return null
+  if (slides.position === 'top-left') return 'left'
+  if (slides.position === 'top-right') return 'right'
+  return null
+}
+
+/**
+ * Tittelen en referanseslide har: et tittelavsnitt ingen har justert. Den
+ * stilles opp her og ikke hentes fra `referenceSlides.ts`, som selv spør logoen
+ * om plassen sin.
+ */
+const REFERENCE_TITLE: TitlePlacement = DEFAULT_TEXT_ALIGN.title
+
+/**
  * Den største logohøyden én vanlig slide har plass til i en plassering: det
  * som lar hovedsonens tre fortsatt holde sitt harde minstemål.
+ *
+ * På tittelens rad (`row`) er raden like høy som det høyeste av tittelen og
+ * logoen, så logoen kan bli så høy som plassen over hovedsonen tillater; i
+ * bredden tar den høyst sin andel av raden (`LOGO_TITLE_ROW_MAX_SHARE`).
  */
 function slideMaxHeight(
-  hasTitle: boolean,
+  title: TitlePlacement,
   minimum: { width: number; height: number },
   edge: LogoReservation['edge'],
+  row: boolean,
   aspect: number,
   geometry: ReturnType<typeof geometryForTheme>,
 ): number {
-  const { gap, inset, titleHeight } = geometry
+  const { gap, inset, titleHeight, progressHeight } = resolveOptions(geometry)
   const width = SLIDE_WIDTH - inset * 2
-  const height = SLIDE_HEIGHT - inset * 2 - PROGRESS_BAR_HEIGHT
-  const titlePart = hasTitle ? titleHeight + gap : 0
+  const height = SLIDE_HEIGHT - inset * 2 - progressHeight
+  if (row) {
+    return Math.min(
+      height - gap - minimum.height,
+      Math.floor((width - gap) * LOGO_TITLE_ROW_MAX_SHARE) / aspect,
+    )
+  }
+  const titlePart = title !== null ? titleHeight + gap : 0
   if (edge === 'top' || edge === 'bottom') {
     return Math.min(height - titlePart - gap - minimum.height, width / aspect)
   }
@@ -294,40 +347,54 @@ function slideMaxHeight(
 function slideLimit(deck: LogoDeck, logo: ThemeLogo): number {
   const geometry = geometryForTheme(deck.theme)
   const edge = edgeOf(logo.slides.position)
+  const rowSide = titleRowSideOf(logo.slides)
+  const maxHeight = (title: TitlePlacement, minimum: { width: number; height: number }): number =>
+    slideMaxHeight(
+      title,
+      minimum,
+      edge,
+      rowSide !== null && canShareTitleRow(rowSide, geometry.titlePill, title),
+      logo.aspect,
+      geometry,
+    )
   // En referanseslide har tittel og fordeler innholdet sitt på så mange sider
   // som trengs, så den stiller bare kravet en tom slide med tittel stiller.
-  let limit = slideMaxHeight(true, { width: 0, height: 0 }, edge, logo.aspect, geometry)
+  let limit = maxHeight(REFERENCE_TITLE, { width: 0, height: 0 })
   for (const slide of deck.slides) {
     if (slide.kind !== 'content') continue
-    const minimum = minimumSizeFor(slide.root, geometry)
-    limit = Math.min(
-      limit,
-      slideMaxHeight(slide.title !== null, minimum, edge, logo.aspect, geometry),
-    )
+    limit = Math.min(limit, maxHeight(titlePlacementOf(slide), minimumSizeFor(slide.root, geometry)))
   }
   return Math.max(0, Math.floor(limit))
 }
 
-/** Logoens rektangel på en vanlig slide. `options` er dekkets egne (`geometryForDeck`). */
+/**
+ * Logoens rektangel på en vanlig slide. `options` er dekkets egne
+ * (`geometryForDeck`); `title` er slidens tittel, som avgjør om logoen deler
+ * rad med den (§ 15.6 E).
+ */
 export function slideLogoRect(
   layout: DeckLogoLayout | null,
-  hasTitle: boolean,
+  title: TitlePlacement,
   options: GeometryOptions,
 ): Rect | null {
   const placed = layout?.slides
   if (!placed) return null
-  const inset = options.inset ?? geometryForTheme().inset
-  const progress = options.progressHeight ?? PROGRESS_BAR_HEIGHT
+  const { inset, progressHeight } = resolveOptions({ ...geometryForTheme(), ...options })
   const { height, width } = placed
   const edge = placed.reservation.edge
   if (edge === 'top' || edge === 'bottom') {
     const along = alongOf(placed.position)
     const x =
       along === 'start' ? inset : along === 'end' ? SLIDE_WIDTH - inset - width : (SLIDE_WIDTH - width) / 2
-    const y = edge === 'top' ? inset : SLIDE_HEIGHT - inset - progress - height
+    const row = computeTitleRow(title, { ...options, logo: placed.reservation })
+    const y = row
+      ? row.top + (row.height - height) / 2
+      : edge === 'top'
+        ? inset
+        : SLIDE_HEIGHT - inset - progressHeight - height
     return { x, y, width, height }
   }
-  const main = computeMainRect(hasTitle, { ...options, logo: placed.reservation })
+  const main = computeMainRect(title, { ...options, logo: placed.reservation })
   return {
     x: edge === 'left' ? inset : SLIDE_WIDTH - inset - width,
     y: main.y + (main.height - height) / 2,
@@ -394,11 +461,16 @@ function computeDeckLogoLayout(deck: LogoDeck): DeckLogoLayout | null {
   if (slideHeight !== null) {
     const edge = edgeOf(logo.slides.position)
     const width = slideHeight * logo.aspect
+    const rowSide = titleRowSideOf(logo.slides)
     slides = {
       position: logo.slides.position,
       height: slideHeight,
       width,
-      reservation: { edge, size: edge === 'top' || edge === 'bottom' ? slideHeight : Math.ceil(width) },
+      reservation: {
+        edge,
+        size: edge === 'top' || edge === 'bottom' ? slideHeight : Math.ceil(width),
+        ...(rowSide ? { titleRow: { side: rowSide, width: Math.ceil(width) } } : {}),
+      },
     }
   }
 
@@ -433,7 +505,7 @@ export type LogoChoice = LogoSlidePosition | LogoSectionPlacement
 
 /** Siden logoen står på: den bestemmer gruppen, og hvor på siden logoen tegnes. */
 export type LogoPage =
-  | { kind: 'slide'; hasTitle: boolean }
+  | { kind: 'slide'; title: TitlePlacement }
   | { kind: 'section'; section: SectionSlide }
 
 export interface Point {
@@ -476,7 +548,7 @@ export function logoRectOnPage(
   theme: PresentationTheme,
 ): Rect | null {
   if (page.kind === 'section') return sectionLogoRect(layout, page.section, theme)
-  return slideLogoRect(layout, page.hasTitle, {
+  return slideLogoRect(layout, page.title, {
     ...geometryForTheme(theme),
     logo: layout?.slides?.reservation ?? null,
   })

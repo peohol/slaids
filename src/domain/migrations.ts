@@ -26,6 +26,7 @@ import { normalizeIdeas } from './ideas'
 import type { Presentation, RichDoc } from './types'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from './fonts'
+import { logoSettingsWithDefaults } from './logo'
 import {
   DEFAULT_FONT_SCALE,
   DEFAULT_SPACING,
@@ -886,6 +887,7 @@ export function repairPresentation(data: Raw): Raw {
     ...cardLookOf(theme),
     slideTitleStyle: slideTitleStyleOf(theme),
     cardEffects: themeSurfaceEffectsOrNeutral(theme.cardEffects),
+    ...(theme.logo === undefined ? {} : { logo: logoSettingsWithDefaults(theme.logo) }),
   }
 
   const repairColors = (value: unknown): unknown => {

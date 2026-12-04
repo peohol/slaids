@@ -19,6 +19,7 @@
 import { defaultTheme } from './presentation'
 import { themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { themeTemplateContentSchema } from './schema'
+import { logoSettingsWithDefaults } from './logo'
 import type { Fill } from './fill'
 import type { AssetRef, Presentation, PresentationTheme, ThemeLogo } from './types'
 
@@ -95,7 +96,11 @@ export function parseThemeTemplateContent(input: unknown): ThemeTemplateContent 
           cardEffects: themeSurfaceEffectsOrNeutral((stored.theme as { cardEffects?: unknown }).cardEffects),
         }
       : stored.theme
-  const parsed = themeTemplateContentSchema.safeParse({ ...stored, theme })
+  // Logoen likeså: en mal lagret før logoen kunne stå på tittelens rad, har den i egen stripe.
+  const logo = (stored as { logo?: { settings?: unknown } }).logo
+  const withLogo =
+    logo && typeof logo === 'object' ? { ...logo, settings: logoSettingsWithDefaults(logo.settings) } : logo
+  const parsed = themeTemplateContentSchema.safeParse({ ...stored, theme, logo: withLogo })
   return parsed.success ? (parsed.data as ThemeTemplateContent) : null
 }
 

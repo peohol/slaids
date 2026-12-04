@@ -378,6 +378,7 @@ export const themeLogoSchema = z.object({
     visible: z.boolean(),
     position: z.enum(LOGO_SLIDE_POSITIONS),
     height: z.number().finite().min(LOGO_MIN_HEIGHT).max(SLIDE_HEIGHT),
+    titleRow: z.boolean(),
   }),
 })
 

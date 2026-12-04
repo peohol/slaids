@@ -11,6 +11,10 @@
  *    til høyre etter tittelens justering. Sonen er høy nok til hele pillen
  *    (`titlePillZoneHeightFor`), og teksten har sonens bredde minus pillens
  *    polstring – den samme linjen fit-kontrollen måler mot (`titleLineRect`).
+ *  - **Kantforankret pille**: som tittelpillen, men en venstre- eller
+ *    høyrejustert tittel får fyllet ut til slidekanten på den siden
+ *    (`edgeTitleSide`). Fyllet går utenfor sonen og klippes av sliden; teksten
+ *    står der ren tekst ville stått. Midtstilt er den en vanlig pille.
  *
  * I begge tilfeller er boksen som klipper, settes mindre og merkes
  * `.slide-title`, så forminskingen (`titleFit.ts`), rasteriseringen og
@@ -19,7 +23,8 @@
  */
 
 import type { ReactNode } from 'react'
-import { TITLE_LINE_HEIGHT } from '../../domain/constants'
+import { SLIDE_WIDTH, TITLE_LINE_HEIGHT } from '../../domain/constants'
+import { edgeTitleSide } from '../../domain/geometry'
 import { fillTextLook } from '../../domain/fill'
 import { themeMetrics } from '../../domain/metrics'
 import type { Rect, TextAlign } from '../../domain/types'
@@ -58,10 +63,11 @@ export interface SlideTitleProps {
 export function SlideTitle({ rect, align, hidePill = false, marker, children, ...data }: SlideTitleProps) {
   const { theme } = useSlideRender()
   const colors = usePageColors()
-  const fontSize = themeMetrics(theme).titleFontSize
+  const metrics = themeMetrics(theme)
+  const fontSize = metrics.titleFontSize
   const position = { position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height } as const
 
-  if (theme.slideTitleStyle !== 'pill') {
+  if (!metrics.titlePill) {
     return (
       <TitleFitLine
         {...data}
@@ -80,10 +86,13 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
     )
   }
 
+  const side = edgeTitleSide(metrics.titlePill, align)
+  const edge = side && { side, outside: side === 'left' ? rect.x : SLIDE_WIDTH - rect.x - rect.width }
+
   return (
     <div
       className="slide-title-zone"
-      data-title-style="pill"
+      data-title-style={edge ? 'edge-pill' : 'pill'}
       style={{ ...position, justifyContent: PILL_PLACEMENT[align] }}
     >
       {!hidePill && (
@@ -91,11 +100,14 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
           {...data}
           className="slide-title slide-title--pill"
           fill={colors.accent}
+          edge={edge}
           fontSize={fontSize}
           marker={marker}
           // Border-box: sonens bredde minus pillens polstring er nøyaktig
-          // linjen geometrien gir fit-kontrollen (`titleLineRectIn`).
-          style={{ maxWidth: rect.width }}
+          // linjen geometrien gir fit-kontrollen (`titleLineRectIn`). En
+          // kantpille er bredere med det som ligger utenfor sonen, og har
+          // akkurat så mye mer polstring.
+          style={{ maxWidth: rect.width + (edge?.outside ?? 0) }}
         >
           {children}
         </TitlePill>

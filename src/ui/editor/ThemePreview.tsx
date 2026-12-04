@@ -66,7 +66,7 @@ function ThemePillStrip({ theme, background, accent }: { theme: PresentationThem
         >
           <RichDocView doc={titleDoc('Inndeling')} className="rich-doc--title" field="title" />
         </TitlePill>
-        {theme.slideTitleStyle === 'pill' && (
+        {theme.slideTitleStyle !== 'text' && (
           <TitlePill
             className="slide-title slide-title--pill"
             data-testid="theme-preview-title-pill"

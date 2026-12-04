@@ -14,6 +14,11 @@
  * Flaten tegnes med `surfaceBackground` og effekten temaet gir tittelpiller
  * (`titlePillEffect`). Med en nøytral effekt er fyllet pillens egen bakgrunn,
  * nøyaktig som før.
+ *
+ * En kantforankret pille (`edge`, § 15.6 E) står ut over boksen sin til
+ * slidekanten på den ene siden: fyllet går dit, polstringen på den siden er
+ * nettopp den avstanden, så teksten står der den ellers ville stått, og bare
+ * den innvendige enden er avrundet.
  */
 
 import type { CSSProperties } from 'react'
@@ -27,14 +32,22 @@ import { surfaceBackground } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 import { TitleFitLine, type TitleFitLineProps } from './TitleFitLine'
 
+/** Siden en kantforankret pille går ut til, og hvor langt utenfor boksen kanten er. */
+export interface TitlePillEdge {
+  side: 'left' | 'right'
+  outside: number
+}
+
 export type TitlePillProps = Omit<TitleFitLineProps, 'style'> & {
   /** Pillens fyll: aksentfargen til inndelingen som styrer siden. */
   fill: Fill
+  /** Kantforankret til denne siden, eller fraværende for en vanlig pille. */
+  edge?: TitlePillEdge | null
   /** Det som skiller denne pillen fra andre, som største bredde. */
   style?: CSSProperties
 }
 
-export function TitlePill({ fill, fontSize, className, style, children, ...rest }: TitlePillProps) {
+export function TitlePill({ fill, edge, fontSize, className, style, children, ...rest }: TitlePillProps) {
   const { theme } = useSlideRender()
   const { background } = usePageColors()
   const effect = drawnSurfaceEffect(titlePillEffect(theme), background)
@@ -53,7 +66,7 @@ export function TitlePill({ fill, fontSize, className, style, children, ...rest 
         ...textLookStyle(text, { pill: true }),
         fontFamily: theme.headingFontFamily,
         lineHeight: `${fontSize * TITLE_LINE_HEIGHT}px`,
-        padding: `${fontSize * SECTION_PILL_PADDING_Y_EM}px ${fontSize * SECTION_PILL_PADDING_X_EM}px`,
+        ...pillShape(fontSize, edge),
         ...style,
       }}
     >
@@ -61,4 +74,21 @@ export function TitlePill({ fill, fontSize, className, style, children, ...rest 
       {children}
     </TitleFitLine>
   )
+}
+
+/**
+ * Polstringen og formen: like mye luft til begge sider og avrundet i begge
+ * ender, eller – kantforankret – fyllet ut til kanten på den ene siden, med
+ * kantavstanden som polstring der og rette hjørner mot kanten.
+ */
+function pillShape(fontSize: number, edge: TitlePillEdge | null | undefined): CSSProperties {
+  const y = fontSize * SECTION_PILL_PADDING_Y_EM
+  const x = fontSize * SECTION_PILL_PADDING_X_EM
+  if (!edge) return { padding: `${y}px ${x}px` }
+  const left = edge.side === 'left'
+  return {
+    padding: left ? `${y}px ${x}px ${y}px ${edge.outside}px` : `${y}px ${edge.outside}px ${y}px ${x}px`,
+    [left ? 'marginLeft' : 'marginRight']: -edge.outside,
+    borderRadius: left ? '0 999px 999px 0' : '999px 0 0 999px',
+  }
 }

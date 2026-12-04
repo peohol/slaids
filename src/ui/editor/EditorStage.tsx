@@ -16,6 +16,7 @@ import {
   hitTestLayout,
   minimumSizeFor,
   rectContainsPoint,
+  titlePlacementOf,
   viewportToSlide,
 } from '../../domain/geometry'
 import { collectContent, findLeaf, replaceNode } from '../../domain/layout'
@@ -918,7 +919,7 @@ export function EditorStage({
             <SlideProgressBar pageId={slide.id} />
 
             {/* Logoen dras og endres i størrelse her, over alt annet på sliden (§ 15.3). */}
-            <LogoHandles page={{ kind: 'slide', hasTitle: displaySlide.title !== null }} scale={scale || 1} />
+            <LogoHandles page={{ kind: 'slide', title: titlePlacementOf(displaySlide) }} scale={scale || 1} />
           </SlideView>
         </>
       )}
