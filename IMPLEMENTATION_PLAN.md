@@ -5338,8 +5338,10 @@ sammen. Begge dørene inn i assetlageret
 `persistence/assetDedupe.ts` før de skriver og gjenbruker filen de finner;
 `upload_asset` svarer da med `deduplicated: true`. «Optimaliser bilder» slår
 sammen eksisterende kopier (`mergeDuplicateAssets`) *før* planleggingen, så en
-sammenslått fil ses med alle sine steder. Bare innenfor én presentasjon: filer
-eies av presentasjonen og slettes med den.
+sammenslått fil ses med alle sine steder. Bare filer som er i bruk, slås
+sammen, og bare de telles i optimaliseringens «før»: en ubrukt fil
+optimaliseres aldri, og å fjerne den er opprydningens sak (se under). Bare
+innenfor én presentasjon: filer eies av presentasjonen og slettes med den.
 
 **Livssyklus og atomisitet.** Pikselarbeidet skjer i nettleseren, i en Web
 Worker (`src/state/imageWorker.ts`, `imagePipeline.ts`) med `createImageBitmap`
@@ -5371,6 +5373,69 @@ Operasjonen ligger utenfor angrehistorikken (`replaceDocument` i storen), fordi
 et angre-steg som peker på slettede filer ville vært en slide med et hull;
 dialogen sier det før noe skjer, sammen med advarselen om at bortbeskårne
 piksler er borte for godt.
+
+### Opprydding av ubrukte filer
+
+Et bilde eller en logo som fjernes fra presentasjonen, blir liggende i
+presentasjonens filliste. Det er ønsket – brukeren kan ville bruke det igjen –
+men kan koste mye lagring. Ingen fil slettes derfor automatisk; brukeren ser
+hva som er ubrukt og velger selv å slette det.
+
+**Én definisjon.** En fil er i bruk når `usedAssetIds`
+(`src/domain/commands/assets.ts`) finner den: som innholdet i en sone eller
+inline i rik tekst, på en slide (alle soner, også nøstede), i sandkassen
+(parkerte innholdsobjekter og parkerte slider), eller som temaets logo.
+Inndelinger, video- og miniappslider har ingen filer. Filoversikten
+(`assetStorageOverview`), optimaliseringen, `delete_asset` og opprydningen
+(`pruneAssets`) bygger alle på denne ene traverseringen. Angrehistorikken,
+utklippstavlen og andre presentasjoner teller ikke: en fil hører til én
+presentasjon (en kopi får egne filer), temamaler har sin egen kopi av logoen, og
+det delte øyeblikksbildet viser bare filer slidene viser og publiseres på nytt
+av samme lagring som fjerner en fil.
+
+**Filoversikten** («Filer …» i Presentasjon-menyen) viser hver fil med navn,
+mål og størrelse, samlet størrelse, størrelse i bruk og ubrukt, en diskret
+merkelapp «Ikke i bruk» og et filter for bare ubrukte filer. Størrelsene er
+referansenes `byteSize`, som lagringen skriver ut fra de lagrede bytene; ingen
+fil lastes ned for å vise dem. «Slett ubrukte filer» vises bare når det finnes
+ubrukte filer, og åpner en bekreftelse med antall, frigjort plass, listen
+(navn og størrelse), presentasjonens størrelse etterpå
+(`presentationByteSize`, samme tall som biblioteket) og beskjed om at
+slettingen ikke kan angres.
+
+**Serveren avgjør.** Selve slettingen er agentoperasjonen
+`delete_unused_assets` (`assets:write`, som `delete_asset`). Appen sender bare
+listen brukeren bekreftet; operasjonen leser det lagrede dokumentet, tar ut
+bare filer som er ubrukt *nå* (en fil tatt i bruk etter at bekreftelsen ble
+åpnet, havner i `keptInUse`), og lagrer med vakt mot revisjonen den leste, så
+en samtidig endring gir `CONFLICT` i stedet for datatap. Dokumentet lagres
+først og bytene slettes etterpå, fil for fil (raden, så objektet). Feiler en
+sletting av bytene, står dokumentet likevel riktig – en fil ingen peker på,
+aldri en referanse uten fil – og `fileRemoved: false` sier det; `freedBytes`
+teller bare det som faktisk ble slettet. Med Supabase kjøres operasjonen på
+serveren bak `POST /api/agent/v1/files/delete-unused`, som bare tar imot
+brukerens vanlige innlogging (som PDF-eksporten); i lokal modus kjøres den
+samme operasjonen i nettleseren mot det lokale lageret. Editoren lagrer det
+den har før kallet, og tar det lagrede dokumentet inn igjen etterpå
+(`replaceDocument`), som tømmer angrehistorikken – et angresteg som pekte på en
+slettet fil, ville vært en slide med et hull.
+
+**Deduplisering.** Hver fil-id har sine egne bytes (stien er
+`eier/presentasjon/id`); identiske bytes slås sammen til én id ved opplasting og
+optimalisering, aldri ved at to id-er deler data. Å slette en ubrukt id kan
+derfor aldri ta data fra en fil som er i bruk.
+
+**Integrasjon med «Optimaliser bilder».** For hele presentasjonen viser
+dialogen to uavhengige valg: «Optimaliser bilder» (valgt fra start) og «Slett
+ubrukte bilder» (krever et aktivt valg), med besparelsen for hvert, summen og
+forventet størrelse etterpå. Ubrukte bilder er aldri med i optimaliseringen,
+så ingenting prosesseres unødig eller telles to ganger. Er begge valgt,
+optimaliseres først, og så kjøres den samme opprydningen; dialogen viser til
+slutt faktisk spart plass.
+
+Ikke dekket: rader i fillageret som presentasjonens dokument ikke nevner (rester
+etter avbrutte opplastinger). De ser ut som en opplasting som pågår, og
+slettes med presentasjonen.
 
 ## 26.1\. Eksterne medier: video og bilder fra Google Drive
 

@@ -408,6 +408,38 @@ describe('analysing', () => {
     expect(analysis.summary.after).toBeLessThan(analysis.summary.before)
   })
 
+  it('leaves unused files alone: never read, merged, planned or counted', async () => {
+    const repository = freshRepository()
+    const bytes = bigFile(9)
+    // `a_copy` er en identisk kopi som ingenting viser, og `a_other` en ubrukt fil.
+    const deck = deckWith(createLeaf(createImage('a_first')), [
+      ref('a_first', bytes),
+      ref('a_copy', bytes),
+      ref('a_other', bigFile(3, 7000)),
+    ])
+    await seed(repository, deck, { a_first: bytes, a_copy: bytes, a_other: bigFile(3, 7000) })
+    const read: string[] = []
+    const watched: SlaidsRepository = new Proxy(repository, {
+      get(target, property, receiver) {
+        if (property === 'getAsset') {
+          return async (id: string) => {
+            read.push(id)
+            return target.getAsset(id)
+          }
+        }
+        const value: unknown = Reflect.get(target, property, receiver)
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value
+      },
+    })
+
+    const analysis = await analyzeImages(deck, { kind: 'all' }, { repository: watched, processor: fakeProcessor() })
+    expect(analysis.duplicates).toEqual([])
+    expect(analysis.items.map((item) => item.plan.ref.id)).toEqual(['a_first'])
+    expect(read.filter((id) => id !== 'a_first')).toEqual([])
+    expect(analysis.presentation.assets.map((asset) => asset.id)).toEqual(['a_first', 'a_copy', 'a_other'])
+    expect(analysis.summary.before).toBe(bytes.byteLength)
+  })
+
   it('never merges on a stale hash: same size and recorded hash, other stored bytes, stay two files', async () => {
     const repository = freshRepository()
     const bytes = bigFile(7)

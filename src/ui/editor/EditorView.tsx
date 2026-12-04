@@ -148,6 +148,7 @@ import { InspectorHeader, InspectorPanel } from './InspectorParts'
 import { Icon } from '../components/Icon'
 import { ReadOnlySlideStage } from './ReadOnlySlideStage'
 import { ImageOptimizeModal } from './ImageOptimizeModal'
+import { FilesModal } from './FilesModal'
 import { ImageUploadModal } from './ImageUploadModal'
 import { IdeasWindow } from './IdeasWindow'
 import { NewInteractiveModal } from './NewInteractiveModal'
@@ -330,6 +331,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   const [replacingZoneImage, setReplacingZoneImage] = useState<ZoneImageRequest | null>(null)
   /** The picture optimiser, and which files it is about. `null` while closed. */
   const [optimizeScope, setOptimizeScope] = useState<OptimizationScope | null>(null)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [ideasOpen, setIdeasOpen] = useState(() => readPref('ideasOpen', false))
   const [sandboxOpen, setSandboxOpen] = useState(() => readPref('sandboxOpen', false))
   const toggleSandbox = useCallback(() => setSandboxOpen((open) => !open), [])
@@ -2321,6 +2323,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       },
       onOpenImageBrief: () => setImageStep('brief'),
       onOptimizeImages: () => setOptimizeScope({ kind: 'all' }),
+      onOpenFiles: () => setFilesOpen(true),
       shareQrPage: showsShareQrPage(presentation),
       onToggleShareQrPage: toggleShareQrPage,
       onToggleShare: toggleShare,
@@ -2577,6 +2580,13 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
           // finally lands.
           save={() => autosaveRef.current?.flush() ?? Promise.resolve(false)}
           onceSaved={(task) => autosaveRef.current?.afterSave(task)}
+        />
+      )}
+      {filesOpen && (
+        <FilesModal
+          onOpenChange={setFilesOpen}
+          // Det editoren har, lagres før serveren vurderer hva som er ubrukt.
+          save={() => autosaveRef.current?.flush() ?? Promise.resolve(false)}
         />
       )}
 

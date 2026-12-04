@@ -13,10 +13,20 @@
  *
  * One component for both scopes — the whole deck, or one picture — because the
  * flow is the same and only the words differ. `scope` decides which.
+ *
+ * For hele dekket tilbyr dialogen også å slette bildene som ikke er i bruk, som
+ * et eget valg brukeren må krysse av for. Det er den samme opprydningen som i
+ * filoversikten (`UnusedFiles.tsx`), med serverens nye kontroll. Ubrukte bilder
+ * optimaliseres aldri – analysen ser bare filene som er i bruk – så de to
+ * besparelsene kan legges sammen uten å telle noe to ganger.
  */
 
 import { useEffect, useState } from 'react'
+import { assetStorageOverview } from '../../domain/commands'
 import type { OptimizationScope } from '../../domain/imageOptimization'
+import { presentationByteSize } from '../../domain/presentation'
+import type { AssetRef } from '../../domain/types'
+import type { CleanupOutcome } from '../../state/fileCleanup'
 import { repository } from '../../persistence/activeRepository'
 import {
   analyzeImages,
@@ -33,12 +43,19 @@ import { useEditorStore } from '../../state/store'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
 import { formatBytes, formatPercent, formatPixels } from '../format'
+import { CleanupResult, IrreversibleNote, UnusedFileList, deleteUnusedFilesInEditor, plural } from './UnusedFiles'
 
 type Phase =
   | { kind: 'analyzing'; progress: ProgressReport | null }
   | { kind: 'ready'; analysis: ImageAnalysis }
   | { kind: 'applying'; progress: ProgressReport | null }
-  | { kind: 'done'; analysis: ImageAnalysis; report: ApplyReport }
+  | {
+      kind: 'done'
+      analysis: ImageAnalysis
+      report: ApplyReport | null
+      cleanup: CleanupOutcome | null
+      cleanupError: string | null
+    }
   | { kind: 'error'; message: string }
 
 export function ImageOptimizeModal({
@@ -55,6 +72,9 @@ export function ImageOptimizeModal({
   onceSaved?: (task: () => Promise<void>) => void
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'analyzing', progress: null })
+  // Optimaliseringen er valgt fra start; slettingen krever et aktivt valg.
+  const [optimizeChosen, setOptimizeChosen] = useState(true)
+  const [deleteChosen, setDeleteChosen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -93,29 +113,53 @@ export function ImageOptimizeModal({
   const apply = async (): Promise<void> => {
     if (phase.kind !== 'ready') return
     const { analysis } = phase
+    const plan = choicesFor(analysis, scope, optimizeChosen, deleteChosen)
     setPhase({ kind: 'applying', progress: null })
+    let report: ApplyReport | null = null
     try {
-      const report = await applyImageOptimization(analysis, {
-        repository,
-        current: () => useEditorStore.getState().presentation,
-        commit: (next) => useEditorStore.getState().replaceDocument(next),
-        save,
-        onceSaved,
-        onProgress: (progress) =>
-          setPhase((current) => (current.kind === 'applying' ? { kind: 'applying', progress } : current)),
-      })
-      setPhase({ kind: 'done', analysis, report })
+      if (plan.optimize) {
+        report = await applyImageOptimization(analysis, {
+          repository,
+          current: () => useEditorStore.getState().presentation,
+          commit: (next) => useEditorStore.getState().replaceDocument(next),
+          save,
+          onceSaved,
+          onProgress: (progress) =>
+            setPhase((current) => (current.kind === 'applying' ? { kind: 'applying', progress } : current)),
+        })
+      }
     } catch (error) {
       setPhase({
         kind: 'error',
         message: error instanceof Error ? error.message : 'Optimaliseringen feilet.',
       })
+      return
     }
+
+    let cleanup: CleanupOutcome | null = null
+    let cleanupError: string | null = null
+    if (plan.delete.length > 0) {
+      if (report && !report.saved) {
+        cleanupError = 'Ubrukte bilder ble ikke slettet, fordi presentasjonen ikke er lagret ennå.'
+      } else {
+        setPhase({ kind: 'applying', progress: { phase: 'cleaning', done: 0, total: plan.delete.length } })
+        try {
+          cleanup = await deleteUnusedFilesInEditor(analysis.source.id, plan.delete, save)
+        } catch (error) {
+          cleanupError = error instanceof Error ? error.message : 'De ubrukte bildene kunne ikke slettes.'
+        }
+      }
+    }
+    setPhase({ kind: 'done', analysis, report, cleanup, cleanupError })
   }
 
   const whole = scope.kind === 'all'
   const busy = phase.kind === 'applying'
-  const ready = phase.kind === 'ready' && hasChanges(phase.analysis)
+  const choices =
+    phase.kind === 'ready' ? choicesFor(phase.analysis, scope, optimizeChosen, deleteChosen) : null
+  // Noe å velge mellom: bilder som kan bli mindre, eller ubrukte bilder.
+  const ready = choices !== null && (choices.canOptimize || choices.unused.length > 0)
+  const chosen = choices !== null && (choices.optimize || choices.delete.length > 0)
 
   return (
     <Modal
@@ -152,9 +196,15 @@ export function ImageOptimizeModal({
               Lukk
             </button>
           )}
-          {ready && (
-            <button type="button" className="btn btn--primary" onClick={() => void apply()} data-testid="optimize-confirm">
-              <Icon name="optimize" size={15} /> Optimaliser
+          {ready && choices && (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void apply()}
+              disabled={!chosen}
+              data-testid="optimize-confirm"
+            >
+              <Icon name={choices.optimize || !chosen ? 'optimize' : 'trash'} size={15} /> {confirmLabel(choices)}
             </button>
           )}
         </>
@@ -169,8 +219,26 @@ export function ImageOptimizeModal({
       )}
       {phase.kind === 'ready' &&
         (whole ? <WholeDeckSummary analysis={phase.analysis} /> : <SingleFileSummary analysis={phase.analysis} />)}
-      {phase.kind === 'ready' && hasChanges(phase.analysis) && <Warnings analysis={phase.analysis} />}
-      {phase.kind === 'done' && <Outcome analysis={phase.analysis} report={phase.report} />}
+      {phase.kind === 'ready' && whole && choices && ready && (
+        <CleanupChoices
+          analysis={phase.analysis}
+          choices={choices}
+          optimizeChosen={optimizeChosen}
+          deleteChosen={deleteChosen}
+          onOptimizeChange={setOptimizeChosen}
+          onDeleteChange={setDeleteChosen}
+        />
+      )}
+      {phase.kind === 'ready' && choices?.optimize && <Warnings analysis={phase.analysis} />}
+      {phase.kind === 'ready' && choices && choices.delete.length > 0 && <IrreversibleNote />}
+      {phase.kind === 'done' && (
+        <Outcome
+          analysis={phase.analysis}
+          report={phase.report}
+          cleanup={phase.cleanup}
+          cleanupError={phase.cleanupError}
+        />
+      )}
     </Modal>
   )
 }
@@ -210,13 +278,15 @@ function describeProgress(progress: ProgressReport): string {
 /** The whole deck: totals first, then how many pictures each step touches. */
 function WholeDeckSummary({ analysis }: { analysis: ImageAnalysis }) {
   const { summary } = analysis
-  if (summary.before === 0) {
+  if (analysis.source.assets.length === 0) {
     return <p className="hint">Presentasjonen har ingen bildefiler.</p>
   }
   if (!hasChanges(analysis)) {
     return (
       <p data-testid="optimize-nothing">
-        Bildene er allerede optimalt dimensjonert og komprimert. Ingenting å gjøre.
+        {summary.before > 0
+          ? 'Bildene som er i bruk, er allerede optimalt dimensjonert og komprimert.'
+          : 'Ingen bilder er i bruk på slidene, i sandkassen eller som logo.'}
         {summary.failed > 0 && <FailedNames analysis={analysis} />}
       </p>
     )
@@ -225,13 +295,12 @@ function WholeDeckSummary({ analysis }: { analysis: ImageAnalysis }) {
   return (
     <>
       <dl className="optimize-summary" data-testid="optimize-summary">
-        <dt>Bilder</dt>
+        <dt>Bilder i bruk</dt>
         <dd>
-          <strong>{formatBytes(summary.before)}</strong> → ca. <strong>{formatBytes(summary.after)}</strong>
-        </dd>
-        <dt>Forventet besparelse</dt>
-        <dd>
-          <strong data-testid="optimize-saving">{formatPercent(saving / summary.before)}</strong> ({formatBytes(saving)})
+          <strong>{formatBytes(summary.before)}</strong> → ca. <strong>{formatBytes(summary.after)}</strong>{' '}
+          <span className="hint" data-testid="optimize-saving">
+            ({formatPercent(saving / summary.before)} mindre)
+          </span>
         </dd>
       </dl>
       <ul className="optimize-list" data-testid="optimize-counts">
@@ -364,10 +433,155 @@ function Warnings({ analysis }: { analysis: ImageAnalysis }) {
   )
 }
 
-function Outcome({ analysis, report }: { analysis: ImageAnalysis; report: ApplyReport }) {
-  const kept = analysis.items.length - report.failed.length
+/* ------------------------------------------------------------------ *
+ * Optimalisering og sletting av ubrukte bilder
+ * ------------------------------------------------------------------ */
+
+interface Choices {
+  /** Om analysen fant noe å gjøre med bildene som er i bruk. */
+  canOptimize: boolean
+  /** Bildene ingenting viser, slik analysen fant dokumentet. */
+  unused: AssetRef[]
+  /** Det som faktisk skal gjøres med valgene slik de står. */
+  optimize: boolean
+  delete: AssetRef[]
+  optimizeSaving: number
+  deleteSaving: number
+}
+
+function choicesFor(
+  analysis: ImageAnalysis,
+  scope: OptimizationScope,
+  optimizeChosen: boolean,
+  deleteChosen: boolean,
+): Choices {
+  const canOptimize = hasChanges(analysis)
+  // Ubrukte bilder tilbys bare for hele dekket: ett bilde fra inspektøren er i bruk.
+  const unused = scope.kind === 'all' ? assetStorageOverview(analysis.source).unused : []
+  const optimize = canOptimize && optimizeChosen
+  const remove = deleteChosen ? unused : []
+  return {
+    canOptimize,
+    unused,
+    optimize,
+    delete: remove,
+    optimizeSaving: canOptimize ? analysis.summary.before - analysis.summary.after : 0,
+    deleteSaving: unused.reduce((sum, file) => sum + file.byteSize, 0),
+  }
+}
+
+function confirmLabel(choices: Choices): string {
+  if (choices.optimize && choices.delete.length > 0) return 'Optimaliser og slett'
+  if (choices.delete.length > 0) return 'Slett ubrukte bilder'
+  return 'Optimaliser'
+}
+
+/** De to valgene, hva hvert av dem sparer, og hva det blir til sammen. */
+function CleanupChoices({
+  analysis,
+  choices,
+  optimizeChosen,
+  deleteChosen,
+  onOptimizeChange,
+  onDeleteChange,
+}: {
+  analysis: ImageAnalysis
+  choices: Choices
+  optimizeChosen: boolean
+  deleteChosen: boolean
+  onOptimizeChange: (chosen: boolean) => void
+  onDeleteChange: (chosen: boolean) => void
+}) {
+  const saving = (choices.optimize ? choices.optimizeSaving : 0) + (choices.delete.length > 0 ? choices.deleteSaving : 0)
+  const size = presentationByteSize(analysis.source)
+  return (
+    <>
+      <div className="optimize-choices" data-testid="optimize-choices">
+        <label className="user-settings-option">
+          <input
+            type="checkbox"
+            checked={choices.canOptimize && optimizeChosen}
+            disabled={!choices.canOptimize}
+            onChange={(event) => onOptimizeChange(event.currentTarget.checked)}
+            data-testid="optimize-choice-optimize"
+          />
+          Optimaliser bilder
+        </label>
+        {choices.unused.length > 0 && (
+          <label className="user-settings-option">
+            <input
+              type="checkbox"
+              checked={deleteChosen}
+              onChange={(event) => onDeleteChange(event.currentTarget.checked)}
+              data-testid="optimize-choice-delete"
+            />
+            Slett ubrukte bilder ({plural(choices.unused.length, 'fil', 'filer')})
+          </label>
+        )}
+      </div>
+      <dl className="optimize-summary" data-testid="optimize-totals">
+        <dt>Bildeoptimalisering</dt>
+        <dd data-testid="optimize-total-optimize" data-chosen={choices.optimize}>
+          {choices.canOptimize ? `ca. ${formatBytes(choices.optimizeSaving)}` : 'Ingenting å spare'}
+        </dd>
+        <dt>Ubrukte bilder</dt>
+        <dd data-testid="optimize-total-delete" data-chosen={choices.delete.length > 0}>
+          {choices.unused.length > 0 ? formatBytes(choices.deleteSaving) : 'Ingen'}
+        </dd>
+        <dt>Samlet besparelse</dt>
+        <dd>
+          <strong data-testid="optimize-total-saving">{formatBytes(saving)}</strong>
+        </dd>
+        <dt>Presentasjonen etterpå</dt>
+        <dd>
+          <strong data-testid="optimize-total-after">ca. {formatBytes(Math.max(0, size - saving))}</strong>{' '}
+          <span className="hint">(nå {formatBytes(size)})</span>
+        </dd>
+      </dl>
+      {choices.delete.length > 0 && (
+        <details className="optimize-unused-details">
+          <summary>Vis bildene som slettes</summary>
+          <UnusedFileList files={choices.delete} />
+        </details>
+      )}
+    </>
+  )
+}
+
+function Outcome({
+  analysis,
+  report,
+  cleanup,
+  cleanupError,
+}: {
+  analysis: ImageAnalysis
+  report: ApplyReport | null
+  cleanup: CleanupOutcome | null
+  cleanupError: string | null
+}) {
+  const saved = (report?.savedBytes ?? 0) + (cleanup?.freedBytes ?? 0)
   return (
     <div className="optimize-outcome" data-testid="optimize-done">
+      {report && <OptimizeOutcome analysis={analysis} report={report} />}
+      {cleanup && <CleanupResult outcome={cleanup} />}
+      {cleanupError && (
+        <p className="error-text" data-testid="optimize-cleanup-error">
+          {cleanupError}
+        </p>
+      )}
+      {report && cleanup && (
+        <p data-testid="optimize-total-saved">
+          <strong>Til sammen bruker presentasjonen {formatBytes(saved)} mindre plass.</strong>
+        </p>
+      )}
+    </div>
+  )
+}
+
+function OptimizeOutcome({ analysis, report }: { analysis: ImageAnalysis; report: ApplyReport }) {
+  const kept = analysis.items.length - report.failed.length
+  return (
+    <>
       <p>
         {report.replaced === 0
           ? 'Ingen filer ble endret.'
@@ -395,7 +609,7 @@ function Outcome({ analysis, report }: { analysis: ImageAnalysis; report: ApplyR
         </p>
       )}
       {kept < analysis.items.length && <span className="hint">{analysis.items.length - kept} beholdt som før.</span>}
-    </div>
+    </>
   )
 }
 
@@ -410,10 +624,6 @@ function FailedNames({ analysis }: { analysis: ImageAnalysis }) {
       ))}
     </ul>
   )
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`
 }
 
 const FORMAT_LABELS: Record<string, string> = {

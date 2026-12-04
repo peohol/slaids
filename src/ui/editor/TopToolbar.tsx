@@ -84,6 +84,8 @@ export interface TopToolbarProps
   onOpenImageBrief: () => void
   /** Analyse and shrink every picture in the deck; see `ImageOptimizeModal`. */
   onOptimizeImages: () => void
+  /** The deck's files, what they weigh and cleaning up; see `FilesModal`. */
+  onOpenFiles: () => void
   /** Publish or revoke the secret link. The toggle itself owns the state. */
   onToggleShare: () => void
   sandboxCount: number

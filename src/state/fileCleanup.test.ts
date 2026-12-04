@@ -1,0 +1,146 @@
+/**
+ * Editorens halvdel av «Slett ubrukte filer»: lagre først, la operasjonen
+ * avgjøre, og ta det lagrede dokumentet inn igjen.
+ */
+
+import { afterEach, describe, expect, it } from 'vitest'
+import { createImage } from '../domain/content'
+import { setZoneContent } from '../domain/commands'
+import { createPresentation } from '../domain/presentation'
+import { contentAt } from '../domain/testDecks'
+import type { Presentation } from '../domain/types'
+import { createSvgAsset } from '../agent/operations/assets'
+import { SlaidsDatabase } from '../persistence/db'
+import { DexieSlaidsRepository } from '../persistence/dexieRepository'
+import { FILE_CLEANUP_PATH } from '../routing'
+import { FileCleanupError, deleteUnusedFiles, localCleanupRunner, serverCleanupRunner } from './fileCleanup'
+
+let counter = 0
+const databases: SlaidsDatabase[] = []
+
+afterEach(async () => {
+  while (databases.length > 0) await databases.pop()?.delete()
+})
+
+async function setup() {
+  counter += 1
+  const database = new SlaidsDatabase(`slaids-file-cleanup-${counter}`)
+  databases.push(database)
+  const repository = new DexieSlaidsRepository(database)
+  const presentation = createPresentation({ title: 'Editor' })
+  await repository.savePresentation(presentation)
+  const ids: string[] = []
+  for (const fill of ['#101010', '#202020']) {
+    const stored = await createSvgAsset.run(
+      { repository },
+      {
+        presentationId: presentation.id,
+        name: fill,
+        svgMarkup: `<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="${fill}"/></svg>`,
+      },
+    )
+    if (!stored.ok) throw new Error(stored.error.code)
+    ids.push(stored.value.assetId)
+  }
+  return { repository, presentationId: presentation.id, ids }
+}
+
+describe('deleteUnusedFiles', () => {
+  it('lagrer først, så slettes det operasjonen finner ubrukt, og editoren får det lagrede dokumentet', async () => {
+    const { repository, presentationId, ids } = await setup()
+    const [used, unused] = ids
+    const steps: string[] = []
+    // Det editoren har i minnet: det ene bildet er nettopp satt inn, men ikke lagret.
+    const loaded = await repository.loadPresentation(presentationId)
+    const placed = setZoneContent(loaded, {
+      slideId: loaded.slides[1].id,
+      nodeId: contentAt(loaded, 1).root.id,
+      content: createImage(used),
+      replace: true,
+      replacedDisposition: 'delete',
+    })
+    if (!placed.ok) throw new Error(placed.error.code)
+
+    let adopted: Presentation | null = null
+    const outcome = await deleteUnusedFiles({
+      presentationId,
+      assetIds: [used, unused],
+      save: async () => {
+        steps.push('lagre')
+        await repository.savePresentation(placed.value.presentation)
+        return true
+      },
+      adopt: (stored) => {
+        steps.push('ta inn')
+        adopted = stored
+      },
+      run: async (input) => {
+        steps.push('slett')
+        return localCleanupRunner(repository)(input)
+      },
+      repository,
+    })
+
+    expect(steps).toEqual(['lagre', 'slett', 'ta inn'])
+    expect(outcome.deleted.map((file) => file.assetId)).toEqual([unused])
+    expect(outcome.keptInUse).toEqual([used])
+    expect(outcome.orphaned).toBe(0)
+    expect(adopted!.assets.map((file) => file.id)).toEqual([used])
+    expect(await repository.getAsset(unused)).toBeNull()
+  })
+
+  it('sletter ingenting når lagringen ikke går gjennom', async () => {
+    const { repository, presentationId, ids } = await setup()
+    let ran = false
+    await expect(
+      deleteUnusedFiles({
+        presentationId,
+        assetIds: ids,
+        save: async () => false,
+        adopt: () => undefined,
+        run: async () => {
+          ran = true
+          throw new Error('skal ikke kjøres')
+        },
+        repository,
+      }),
+    ).rejects.toBeInstanceOf(FileCleanupError)
+    expect(ran).toBe(false)
+    expect(await repository.getAsset(ids[0])).not.toBeNull()
+  })
+})
+
+describe('serverCleanupRunner', () => {
+  it('sender innloggingen og listen, og leser svaret', async () => {
+    const calls: { url: string; init: RequestInit }[] = []
+    const run = serverCleanupRunner({
+      accessToken: async () => 'h.p.s',
+      fetch: async (url, init) => {
+        calls.push({ url: String(url), init: init ?? {} })
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: { presentationId: 'p', deleted: [], keptInUse: ['a'], notFound: [], freedBytes: 0 },
+          }),
+          { status: 200 },
+        )
+      },
+    })
+    const result = await run({ presentationId: 'p', assetIds: ['a'] })
+    expect(result.keptInUse).toEqual(['a'])
+    expect(calls[0].url).toBe(FILE_CLEANUP_PATH)
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer h.p.s')
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ presentationId: 'p', assetIds: ['a'] })
+  })
+
+  it('gir serverens egen feilmelding videre', async () => {
+    const run = serverCleanupRunner({
+      accessToken: async () => 'h.p.s',
+      fetch: async () =>
+        new Response(JSON.stringify({ ok: false, error: { code: 'CONFLICT', message: 'Endret i mellomtiden.' } }), {
+          status: 409,
+        }),
+    })
+    await expect(run({ presentationId: 'p', assetIds: ['a'] })).rejects.toThrow('Endret i mellomtiden.')
+  })
+})

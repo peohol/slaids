@@ -15,7 +15,19 @@ Hver rasterfil vurderes ut fra hvor den faktisk vises i dekket:
 | **Nedskalering** | Filen har flere piksler enn den største visningen trenger ved 2 piksler per logisk piksel (`OPTIMIZATION_PIXEL_DENSITY`), med minst 10 % margin | Filen skaleres ned i trinn (halvering) til målstørrelsen. Aldri opp. |
 | **Komprimering** | Fotografier, og piksler som allerede har vært gjennom en tapsgivende kodek | WebP (kvalitet 0,85) der nettleseren kan skrive det, ellers JPEG (0,88). Grafikk, tekst og skjermbilder forblir tapsfrie (PNG eller tapsfri WebP), og transparens beholdes alltid. |
 | **Metadata** | Alltid når filen skrives på nytt; tapsfritt for JPEG/PNG/WebP som ellers ikke endres | EXIF, GPS, miniatyrbilder, XMP og kommentarer fjernes. Fargeprofil og orientering beholdes, fordi de påvirker hvordan bildet ser ut. Orienteringen skrives tilbake som den ene taggen den er, i alle tre containerne som kan bære et EXIF-blokk: JPEGs `APP1`, PNGs `eXIf` og WebPs `EXIF`. Størrelsen som noteres er den bildet faktisk tegnes i, snudd eller ikke, så et innlinjebilde beholder formen sin. Optimalisering snur aldri et bilde. |
-| **Deduplisering** | To filer har identiske bytes (SHA-256 av de lagrede bytene, verifisert byte for byte) | Kopiene slås sammen til én fil. Skjer også ved opplasting: den samme filen lastet opp to ganger lagres én gang. En hash notert på referansen er aldri bevis alene; den brukes bare til å utelukke kandidater. |
+| **Deduplisering** | To filer som er i bruk, har identiske bytes (SHA-256 av de lagrede bytene, verifisert byte for byte) | Kopiene slås sammen til én fil. Skjer også ved opplasting: den samme filen lastet opp to ganger lagres én gang. En hash notert på referansen er aldri bevis alene; den brukes bare til å utelukke kandidater. |
+
+Bare filer som er i bruk – på slidene, i sandkassen eller som logo – vurderes
+og telles med i «Bilder i bruk». En fil ingenting viser, optimaliseres aldri.
+
+**Ubrukte bilder.** For hele presentasjonen tilbyr dialogen også «Slett ubrukte
+bilder», som et eget valg brukeren må krysse av for («Optimaliser bilder» er
+valgt fra start). Dialogen viser hva hvert valg sparer, summen og omtrent hvor
+stor presentasjonen blir. Er begge valgt, optimaliseres de bildene som er i
+bruk først, og så slettes de ubrukte med den samme opprydningen som «Filer …» i
+Presentasjon-menyen bruker – også her er det serveren som avgjør hva som kan
+slettes. Etterpå viser dialogen hva som faktisk ble spart. Se
+`IMPLEMENTATION_PLAN.md` §26, «Opprydding av ubrukte filer».
 
 SVG forblir SVG og rasteriseres aldri. Animerte GIF/APNG/WebP røres ikke, fordi
 et redraw bare ville beholdt første bilde. Et resultat som ikke er mindre enn

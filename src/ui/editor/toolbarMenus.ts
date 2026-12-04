@@ -19,6 +19,8 @@ export interface PresentationToolHandlers {
   onOpenReferences: () => void
   onOpenImageBrief: () => void
   onOptimizeImages: () => void
+  /** Filene i presentasjonen og opprydding av dem; se `FilesModal`. */
+  onOpenFiles: () => void
   /** Om presentasjonen slutter med QR-kodesiden når den deles. */
   shareQrPage: boolean
   onToggleShareQrPage: () => void
@@ -64,6 +66,15 @@ export function presentationToolEntries(handlers: PresentationToolHandlers): Men
       tone: 'media',
       testId: 'optimize-images',
       onSelect: handlers.onOptimizeImages,
+    },
+    {
+      kind: 'action',
+      id: 'files',
+      label: 'Filer …',
+      icon: 'folder',
+      tone: 'media',
+      testId: 'open-files',
+      onSelect: handlers.onOpenFiles,
     },
     {
       kind: 'action',

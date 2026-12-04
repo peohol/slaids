@@ -76,6 +76,14 @@ export const ADMIN_USERS_PATH = `${AGENT_API_BASE_PATH}/admin/users`
 export const PDF_EXPORT_PATH = `${AGENT_API_BASE_PATH}/export/pdf`
 
 /**
+ * «Slett ubrukte filer» fra appen. Som PDF-eksporten: samme funksjon, bare
+ * nettleserens egen innlogging. Det som kjøres, er agentoperasjonen
+ * `delete_unused_assets`, så serveren avgjør hva som er ubrukt – med samme
+ * regel for appen, REST og MCP. Se `src/server/files/cleanup.ts`.
+ */
+export const FILE_CLEANUP_PATH = `${AGENT_API_BASE_PATH}/files/delete-unused`
+
+/**
  * The query parameter the host hands the rest of the path over in.
  *
  * The API is one static function at `AGENT_API_BASE_PATH`, and everything

@@ -103,6 +103,7 @@ import { authorizeOperation, performOperation } from './invoke'
 import { handleMcpRequest } from '../mcp/endpoint'
 import { ADMIN_USERS_SUBPATH, handleAdminRequest, type AdminApiDeps } from '../admin/handler'
 import { PDF_EXPORT_SUBPATH, handlePdfExportRequest, type PdfExportDeps } from '../export/pdf'
+import { FILE_CLEANUP_SUBPATH, handleFileCleanupRequest, type FileCleanupDeps } from '../files/cleanup'
 import type { OAuthResourceConfig } from './oauth'
 import {
   challengeFor,
@@ -162,6 +163,12 @@ export interface AgentApiDeps extends AgentTokenLookup {
    * eller i MCP. Mangler når installasjonen ikke kan tegne. Se `../export/pdf.ts`.
    */
   pdfExport?: PdfExportDeps
+  /**
+   * «Slett ubrukte filer» fra appen. Bare den vanlige innloggingen, og ikke i
+   * katalogen: det som kjøres, er agentoperasjonen `delete_unused_assets`, som
+   * agenter når direkte. Se `../files/cleanup.ts`.
+   */
+  fileCleanup?: FileCleanupDeps
 }
 
 /**
@@ -254,6 +261,11 @@ async function route(deps: AgentApiDeps, request: Request): Promise<Response> {
   if (path === PDF_EXPORT_SUBPATH) {
     return deps.pdfExport
       ? handlePdfExportRequest(deps.pdfExport, request)
+      : errorResponse({ code: 'NOT_FOUND', message: 'Ukjent adresse.' })
+  }
+  if (path === FILE_CLEANUP_SUBPATH) {
+    return deps.fileCleanup
+      ? handleFileCleanupRequest(deps.fileCleanup, request)
       : errorResponse({ code: 'NOT_FOUND', message: 'Ukjent adresse.' })
   }
 

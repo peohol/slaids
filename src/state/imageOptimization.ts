@@ -38,7 +38,7 @@
 
 import { acceptAsset } from '../domain/assetIngress'
 import { hashBytes } from '../domain/assetHash'
-import { mergeDuplicateAssets, replaceAssetUses } from '../domain/commands'
+import { mergeDuplicateAssets, replaceAssetUses, usedAssetIds } from '../domain/commands'
 import { newAssetId } from '../domain/ids'
 import { rasterFacts, stripRasterMetadata } from '../domain/imageMetadata'
 import {
@@ -168,7 +168,7 @@ export interface MergedDuplicate {
 }
 
 export interface AnalysisSummary {
-  /** Bytes of every file the scope covers, before and after. */
+  /** Bytes of every file the scope covers, before and after. For the whole deck: the files in use. */
   before: number
   after: number
   cropped: number
@@ -285,15 +285,22 @@ export async function analyzeImages(
  * what the store actually holds, a pair is recorded as copies only when their
  * bytes compare equal, and the hash written back to the reference is the one
  * just computed, which also repairs a stale one.
+ *
+ * Bare filer som er i bruk, er med. En ubrukt fil optimaliseres ikke og slås
+ * ikke sammen med noe: å fjerne den er opprydningens sak (`delete_unused_assets`),
+ * som brukeren velger for seg, og en ubrukt kopi som ble slått sammen her,
+ * ville vært en ubrukt fil slettet uten at noen ba om det.
  */
 async function hashAssets(
   presentation: Presentation,
   read: (ref: AssetRef) => Promise<StoredAsset | null>,
   report: (done: number, total: number, name: string) => void,
 ): Promise<{ presentation: Presentation; replacements: Map<string, string> }> {
+  const used = usedAssetIds(presentation)
   const classOf = (ref: AssetRef): string => `${ref.mimeType}:${ref.byteSize}`
   const classSizes = new Map<string, number>()
   for (const ref of presentation.assets) {
+    if (!used.has(ref.id)) continue
     classSizes.set(classOf(ref), (classSizes.get(classOf(ref)) ?? 0) + 1)
   }
 
@@ -301,7 +308,7 @@ async function hashAssets(
   const replacements = new Map<string, string>()
   const assets: AssetRef[] = []
   for (const [index, ref] of presentation.assets.entries()) {
-    if ((classSizes.get(classOf(ref)) ?? 0) < 2) {
+    if (!used.has(ref.id) || (classSizes.get(classOf(ref)) ?? 0) < 2) {
       assets.push(ref)
       continue
     }
@@ -455,9 +462,12 @@ function summarize(
   duplicates: MergedDuplicate[],
   items: AnalysisItem[],
 ): AnalysisSummary {
+  // Hele dekket betyr filene som er i bruk. De ubrukte optimaliseres ikke, og
+  // telles derfor ikke med i det optimaliseringen kan spare.
+  const used = usedAssetIds(presentation)
   const covered =
     scope.kind === 'all'
-      ? presentation.assets
+      ? presentation.assets.filter((ref) => used.has(ref.id))
       : items.map((item) => item.plan.ref)
   const before = covered.reduce((sum, ref) => sum + ref.byteSize, 0)
   let saved = duplicates.reduce((sum, duplicate) => sum + duplicate.ref.byteSize, 0)
