@@ -16,11 +16,16 @@ function slowRepository() {
         })
       }),
   } as unknown as SlaidsRepository
+  /** Vent til lageret har fått en lagring – høyst noen mikrooppgaver, så en feil ikke henger. */
+  const started = async () => {
+    for (let turn = 0; turn < 50 && waiting.length === 0; turn += 1) await Promise.resolve()
+    if (waiting.length === 0) throw new Error('ingen lagring startet')
+  }
   const answerNext = async () => {
-    while (waiting.length === 0) await Promise.resolve()
+    await started()
     waiting.shift()?.()
   }
-  return { repository, saved, answerNext }
+  return { repository, saved, started, answerNext }
 }
 
 describe('updateUserSettings', () => {
@@ -41,6 +46,24 @@ describe('updateUserSettings', () => {
 
     expect(saved.map((patch) => patch.favoriteFonts)).toEqual([['inter'], ['inter', 'lora']])
     expect(useUserSettings.getState().favoriteFonts).toEqual(['inter', 'lora'])
+  })
+
+  it('lagrer ikke en ventende endring på kontoen til en ny bruker', async () => {
+    useUserSettings.setState({ ...DEFAULT_USER_SETTINGS, ownerId: 'a', status: 'ready', favoriteFonts: [] })
+    const { repository, saved, started, answerNext } = slowRepository()
+    const first = updateUserSettings(repository, () => ({ favoriteFonts: ['inter'] }))
+    const pending = updateUserSettings(repository, () => ({ favoriteFonts: ['lora'] }))
+    await started()
+
+    // Brukeren logger ut og en annen inn mens den første lagringen pågår.
+    resetUserSettings()
+    useUserSettings.setState({ ownerId: 'b', status: 'ready' })
+    await answerNext()
+    await first
+
+    await expect(pending).rejects.toThrow('byttet')
+    expect(saved).toEqual([{ favoriteFonts: ['inter'] }])
+    expect(useUserSettings.getState().favoriteFonts).toEqual([])
   })
 
   it('lar en feilet endring ikke stoppe den neste', async () => {
