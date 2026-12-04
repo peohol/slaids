@@ -9,9 +9,9 @@
  * nøyaktig de samme reglene, og forhåndsvisningen kan ikke gli fra resultatet.
  * Se § 15.1.
  *
- * Sliden har en ekte slidetittel, venstrejustert slik en ny slide har den, så
- * slidetittelens utseende (tekst eller pille) og logoen på tittelens rad vises
- * nøyaktig slik dekket tegner dem. Under sliden står inndelingspillen
+ * Sliden har en ekte slidetittel, venstrejustert: da vises alle slidetittelens
+ * utseender (også en pille festet til kanten, som bare finnes ved venstre- og
+ * høyrejustering) og logoen på tittelens rad nøyaktig slik dekket tegner dem. Under sliden står inndelingspillen
  * (`ThemePillStrip`), tegnet av den samme komponenten som på inndelingssidene
  * (`TitlePill`), på forsidens bakgrunn og i forsidens aksent.
  *
@@ -114,7 +114,8 @@ export function themePreviewSlide(): ContentSlide {
     body: centredBody(centred('paragraph', 'Og her er atter mer brødtekst.')),
   }
   return {
-    ...createSlide({ title: PREVIEW_SLIDE_TITLE }),
+    ...createSlide({ hasTitle: false }),
+    title: { type: 'doc', content: [{ type: 'paragraph', attrs: { textAlign: 'left' }, content: [{ type: 'text', text: PREVIEW_SLIDE_TITLE }] }] },
     root: createSplit('x', [1, 1], [
       createLeaf(card),
       createSplit('y', [1, 1], [createLeaf(container), createLeaf(untitled)]),

@@ -4461,7 +4461,7 @@ span.theme-shadow__color {
 /* I lave vinduer krymper eksemplet etter plassen sliden har igjen. */
 .theme-example .theme-preview {
   max-width: none;
-  max-height: max(60px, calc(var(--theme-stage-room, 400px) * 0.55 - 40px));
+  max-height: max(60px, calc(var(--theme-stage-room, 400px) * 0.45 - 40px));
 }
 
 .editor .filmstrip {

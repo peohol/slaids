@@ -83,12 +83,13 @@ async function choosePill(page: Page): Promise<void> {
   const plain = modal.getByRole('radio', { name: 'Slidetittel som ren tekst' })
   const pill = modal.getByRole('radio', { name: 'Slidetittel i en tittelpille' })
   await expect(plain).toBeChecked()
-  // Forhåndsvisningen har inndelingspillen, og slidetittelens pille først når den er valgt.
+  // Eksemplet har inndelingspillen, og slidetittelen tegnes som pille først når den er valgt.
+  const examplePill = modal.getByTestId('theme-preview').locator('.slide-title--pill')
   await expect(modal.getByTestId('theme-preview-section-pill')).toBeVisible()
-  await expect(modal.getByTestId('theme-preview-title-pill')).toHaveCount(0)
+  await expect(examplePill).toHaveCount(0)
   await page.getByTestId('theme-slide-title-pill').click()
   await expect(pill).toBeChecked()
-  await expect(modal.getByTestId('theme-preview-title-pill')).toBeVisible()
+  await expect(examplePill).toBeVisible()
   await modal.getByTestId('theme-done').click()
   await expect(modal).toHaveCount(0)
 }

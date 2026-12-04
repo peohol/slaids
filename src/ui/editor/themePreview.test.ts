@@ -13,7 +13,7 @@ import { estimateFit } from '../../domain/fit'
 import { FIT_TOLERANCE, SLIDE_TITLE_STYLES, TITLED_CARD_STYLES } from '../../domain/constants'
 import { FONT_SCALE_PRESETS, SPACING_PRESETS, geometryForTheme } from '../../domain/metrics'
 import { defaultTheme } from '../../domain/presentation'
-import { ACCENT_NODE, docToPlainText } from '../../domain/richdoc'
+import { ACCENT_NODE, docToPlainText, titleAlign } from '../../domain/richdoc'
 import type { CardBody, RichDoc, ZoneContent } from '../../domain/types'
 import { PREVIEW_SLIDE_TITLE, themePreviewSlide } from './ThemePreview'
 
@@ -33,8 +33,8 @@ describe('themePreviewSlide', () => {
   it('har en slidetittel, og et kort med tittel til venstre og en beholder over et kort uten tittel til høyre', () => {
     expect(validateTree(slide.root)).toEqual([])
     expect(slide.title && docToPlainText(slide.title)).toBe(PREVIEW_SLIDE_TITLE)
-    // Venstrejustert, slik en ny slide har tittelen: ingen egen justering.
-    for (const block of blocks(slide.title!)) expect(block.attrs?.textAlign ?? 'left').toBe('left')
+    // Venstrejustert, så også en pille festet til kanten kan vises.
+    expect(titleAlign(slide.title!)).toBe('left')
     expect(slide.root).toMatchObject({ kind: 'split', axis: 'x', weights: [1, 1] })
     expect(card.kind).toBe('titled-card')
     expect(container.kind).toBe('container')
