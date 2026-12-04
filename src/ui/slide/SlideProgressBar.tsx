@@ -1,15 +1,17 @@
 /**
  * The progress indicator.
  *
- * A low stripe along the bottom edge of every page but the cover: a track in
+ * A low stripe along the bottom edge of every ordinary page, cover included,
+ * when the theme has it on (§ 15.6 F): a track in
  * the deck's own pill colour at reduced opacity, and a fill in the same colour
  * at full opacity that grows to the right as the deck advances. Nothing else —
  * no number, no shadow, no label.
  *
  * How far through the deck a page sits is deck-wide knowledge, so the fraction
  * is looked up here from the render context rather than passed in: a host says
- * *which page* it is drawing, and a page the deck does not list — the cover,
- * and a slide being measured offscreen — draws nothing.
+ * *which page* it is drawing, and a page the deck does not list — a derived
+ * page, any page when the theme has the indicator off, and a slide being
+ * measured offscreen — draws nothing.
  *
  * The track and the fill are siblings rather than parent and child, and that is
  * the whole reason this is two elements: `opacity` on a parent applies to the
@@ -17,9 +19,10 @@
  * opaque its own colour was.
  *
  * The room the stripe takes is not decided here. It is reserved by the geometry
- * engine on every slide — see `PROGRESS_BAR_HEIGHT` — so the bar is drawn into
- * a strip no content was ever laid out in, and turning a full slide's indicator
- * "on" can never be the thing that pushes content out of view.
+ * engine from the theme — see `progressReservation` — so the bar is drawn into
+ * a strip no content was ever laid out in, and turning the indicator on is a
+ * theme change gated like any other, never something that pushes content out
+ * of view.
  */
 
 import {

@@ -610,10 +610,9 @@ export function EditorView({
    * stage and on every thumbnail — a deck being edited is a deck, and the strip
    * it takes is reserved on every slide whether or not anyone is watching.
    */
-  const includeReferencesInProgress = useUserSettings((state) => state.includeReferencesInProgress)
   const progress = useMemo(
-    () => deckProgress(pages, includeReferencesInProgress),
-    [pages, includeReferencesInProgress],
+    () => deckProgress(pages, presentation?.theme),
+    [pages, presentation?.theme],
   )
   /**
    * Which colours each page inherits, from the section that governs it.

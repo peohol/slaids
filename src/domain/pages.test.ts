@@ -137,8 +137,8 @@ describe('derivedPageNote', () => {
 })
 
 describe('deckProgress', () => {
-  it('teller forsiden ut: første vanlige slide er side 1', () => {
-    const presentation = createPresentation({ title: 'Tre sider' })
+  it('teller forsiden med: første side er 1/N og siste N/N', () => {
+    const presentation = createPresentation({ title: 'Fire sider' })
     const withSlides: Presentation = {
       ...presentation,
       slides: [
@@ -148,44 +148,39 @@ describe('deckProgress', () => {
         { ...contentAt(presentation, 1), id: 's3' },
       ],
     }
-    const pages = deckPages(withSlides)
-    const progress = deckProgress(pages)
+    const progress = deckProgress(deckPages(withSlides))
 
-    expect(progress.has(withSlides.slides[0].id)).toBe(false)
-    expect(progress.get(withSlides.slides[1].id)).toBeCloseTo(1 / 3, 9)
-    expect(progress.get('s2')).toBeCloseTo(2 / 3, 9)
+    expect(progress.get(withSlides.slides[0].id)).toBe(1 / 4)
+    expect(progress.get(withSlides.slides[1].id)).toBe(2 / 4)
+    expect(progress.get('s2')).toBe(3 / 4)
     expect(progress.get('s3')).toBe(1)
   })
 
-  it('beholder fremdriften på referanseslidene uten å telle dem som standard', () => {
-    const presentation = withCitation()
-    const pages = deckPages(presentation)
-    const reference = pages.find((page) => page.kind === 'reference-slide')!
-    const progress = deckProgress(pages)
-
-    expect(progress.get(presentation.slides[1].id)).toBe(1)
-    expect(progress.get(reference.id)).toBe(1)
-  })
-
-  it('teller QR-siden og tar med referansesliden når valget er på', () => {
+  it('utelater referanseslides og QR-siden fra teller og nevner', () => {
     const presentation = withCitation()
     const pages = deckPages(presentation, { shareUrl: SHARE_URL })
     const reference = pages.find((page) => page.kind === 'reference-slide')!
     const progress = deckProgress(pages)
-    const withReferences = deckProgress(pages, true)
 
-    expect(progress.get(presentation.slides[1].id)).toBe(1 / 2)
-    expect(progress.get(reference.id)).toBe(1 / 2)
-    expect(progress.get(QR_PAGE_ID)).toBe(1)
-    expect(withReferences.get(presentation.slides[1].id)).toBe(1 / 3)
-    expect(withReferences.get(reference.id)).toBe(2 / 3)
-    expect(withReferences.get(QR_PAGE_ID)).toBe(1)
+    expect(progress.get(presentation.slides[0].id)).toBe(1 / 2)
+    expect(progress.get(presentation.slides[1].id)).toBe(1)
+    expect(progress.has(reference.id)).toBe(false)
+    expect(progress.has(QR_PAGE_ID)).toBe(false)
+    expect(progress.size).toBe(2)
   })
 
-  it('gir en presentasjon med bare en forside ingen fremdrift å tegne', () => {
+  it('gir en presentasjon med bare en forside full indikator', () => {
     const presentation = createPresentation({ title: 'x' })
-    const pages = deckPages({ ...presentation, slides: [sectionAt(presentation, 0)] })
-    expect(deckProgress(pages).size).toBe(0)
+    const front = sectionAt(presentation, 0)
+    const pages = deckPages({ ...presentation, slides: [front] })
+    expect(deckProgress(pages).get(front.id)).toBe(1)
+  })
+
+  it('gir ingen side fremdrift når temaet har slått indikatoren av', () => {
+    const presentation = withCitation()
+    const pages = deckPages(presentation, { shareUrl: SHARE_URL })
+    expect(deckProgress(pages, { progressIndicator: false }).size).toBe(0)
+    expect(deckProgress(pages, { progressIndicator: true }).size).toBe(2)
   })
 })
 

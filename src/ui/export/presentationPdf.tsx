@@ -78,7 +78,7 @@ export async function exportPresentationPdf(
       theme: presentation.theme,
       ...citationLabelsFor(presentation, settings.citationStyle),
       sectionColors: colors,
-      progress: deckProgress(pages, settings.includeReferencesInProgress),
+      progress: deckProgress(pages, presentation.theme),
       logo: deckLogoLayout(presentation),
       isStatic: true,
     }

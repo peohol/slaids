@@ -22,7 +22,6 @@
 
 import {
   CARD_RADIUS,
-  PROGRESS_BAR_HEIGHT,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
@@ -61,7 +60,7 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
   const colors = useSectionColorsFor(slide.id)
   const activation = useInteractiveActivation()
   const metrics = themeMetrics(theme)
-  const gap = geometryForTheme(theme).gap
+  const { gap, progressHeight } = geometryForTheme(theme)
   const textLook = inlineTextLookStyle(fillTextLook(colors.background))
   const buttonStyle: React.CSSProperties = {
     width: PLAY_SIZE,
@@ -85,8 +84,8 @@ export function InteractivePageView({ slide }: { slide: InteractiveSlide }) {
           gap,
           // The page has no zone tree for the geometry engine to reserve the
           // indicator's strip in, so the column is kept clear of it here — the
-          // same number a section and the QR page subtract.
-          paddingBottom: PROGRESS_BAR_HEIGHT,
+          // same number a section subtracts (zero when the theme has it off).
+          paddingBottom: progressHeight,
           boxSizing: 'border-box',
           ...slideTokenStyle(theme, colors.accent),
         }}

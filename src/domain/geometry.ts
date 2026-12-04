@@ -66,9 +66,10 @@ export interface GeometryOptions {
   /**
    * The strip the progress indicator occupies along the bottom edge.
    *
-   * It is reserved on every slide unconditionally, because every slide has one
-   * — see `PROGRESS_BAR_HEIGHT`. The option exists so a caller can measure a
-   * page that has no indicator (pass `0`), not so a deck can turn it off.
+   * Temaet bestemmer den (`geometryForTheme` → `progressReservation`): full
+   * høyde når indikatoren er på, `0` når den er av. En avledet side legger
+   * `DERIVED_PAGE_GEOMETRY` over og reserverer aldri noe. Utelatt betyr
+   * standardtemaet, der indikatoren er på.
    */
   progressHeight?: number
   /**
@@ -434,8 +435,9 @@ export function computeSectionGeometry(options: SectionGeometryOptions = {}): Se
   const subtitleFont = options.subtitleFontSize ?? SECTION_SUBTITLE_FONT_SIZE
 
   // The progress strip is reserved here for the same reason `computeMainRect`
-  // reserves it: it is on every page but the first, and a block centred in the
-  // whole page would sit half a strip low on every section after that one.
+  // reserves it: a section is an ordinary page and carries the indicator when
+  // the theme has it on, and a block centred in the whole page would sit half
+  // a strip low next to it.
   const areaRect: Rect = {
     x: o.inset,
     y: o.inset,

@@ -23,7 +23,8 @@
 import { buildReferenceSlides } from './referenceSlides'
 import type { CitationStyle } from './references'
 import { collectLeaves } from './layout'
-import type { DeckSource, SectionSlide, Slide, VideoMedia } from './types'
+import type { DeckSource, PresentationTheme, SectionSlide, Slide, VideoMedia } from './types'
+import { showsProgressIndicator } from './metrics'
 import type { Fill } from './fill'
 
 /** Deterministic, so React reconciles the same page across renders. */
@@ -63,24 +64,27 @@ export function deckPages(deck: DeckSource, options: DeckPageOptions = {}): Deck
 }
 
 /**
- * Fremdrift fra 0 til 1 per side-ID. Forsiden har ingen indikator.
- * Referanseslidene beholder fremdriften fra forrige side med mindre de telles med.
+ * Fremdrift fra 0 til 1 per side-ID (§ 15.6 F).
+ *
+ * Bare de ordinære sidene telles – forsiden og senere inndelinger med –
+ * slik at første side er 1/N og siste N/N, altså full. Avledede sider
+ * (referanseslides og QR-siden) er aldri med i teller eller nevner og får
+ * ingen verdi, så de tegner ingen indikator. Når temaet har slått
+ * indikatoren av, får ingen side en verdi.
+ *
+ * Hvilke sider som er avledet, avgjøres av sidemodellen (`isDerivedPage`),
+ * aldri av tittel eller plass i rekka.
  */
 export type DeckProgress = ReadonlyMap<string, number>
 
 export function deckProgress(
   pages: readonly DeckPage[],
-  includeReferencesInProgress = false,
+  theme?: Pick<Partial<PresentationTheme>, 'progressIndicator'>,
 ): DeckProgress {
-  const afterCover = pages.slice(1)
-  const counts = (page: DeckPage) => includeReferencesInProgress || page.kind !== 'reference-slide'
-  const total = afterCover.filter(counts).length
   const progress = new Map<string, number>()
-  let position = 0
-  for (const page of afterCover) {
-    if (counts(page)) position += 1
-    progress.set(page.id, total > 0 ? position / total : 0)
-  }
+  if (!showsProgressIndicator(theme)) return progress
+  const counted = pages.filter((page) => !isDerivedPage(page))
+  counted.forEach((page, index) => progress.set(page.id, (index + 1) / counted.length))
   return progress
 }
 

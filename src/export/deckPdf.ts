@@ -118,7 +118,6 @@ export interface DeckPdfRequest {
   presentation: Presentation
   /** Eierens visningsvalg, som i presentasjonsmodus. */
   citationStyle?: CitationStyle
-  includeReferencesInProgress?: boolean
   /** Filene leses fra samme lager som dekket, med samme tilgang. */
   assets: PreviewAssetReader
   /** Stopper eksporten. Nettleserfanen lukkes, og svaret blir `PDF_FAILED`. */

@@ -44,7 +44,7 @@ function deck(slideCount = 3): Presentation {
 /** Every page of a deck, drawn exactly as presentation mode draws it. */
 function pageMarkup(presentation: Presentation, shareUrl: string | null = null): string[] {
   const pages = deckPages(presentation, { shareUrl })
-  const progress = deckProgress(pages)
+  const progress = deckProgress(pages, presentation.theme)
   return pages.map((page) =>
     renderToStaticMarkup(
       <SlideRenderProvider
@@ -80,7 +80,7 @@ function Deck({
         theme: presentation.theme,
         numbering: new Map(),
         sectionColors: deckSectionColors(pages),
-        progress: deckProgress(pages),
+        progress: deckProgress(pages, presentation.theme),
         logo: null,
         isStatic: true,
       }}
@@ -99,32 +99,30 @@ function fillPercent(markup: string): number | null {
 }
 
 describe('fremdriftsindikatoren', () => {
-  it('tegnes ikke på forsiden', () => {
+  it('tegnes på forsiden, som er side 1', () => {
     const [front] = pageMarkup(deck())
     expect(front).toContain('data-testid="section-page"')
-    expect(front).not.toContain('slide-progress')
+    expect(fillPercent(front)).toBe(25)
   })
 
-  it('tegnes på hver eneste side etter forsiden', () => {
-    const pages = pageMarkup(deck(), SHARE_URL).slice(1)
-    expect(pages.length).toBeGreaterThan(1)
-    for (const page of pages) expect(page).toContain('data-testid="slide-progress"')
+  it('tegnes på hver ordinær side og lar den siste være full', () => {
+    const pages = pageMarkup(deck())
+    expect(pages.map(fillPercent)).toEqual([25, 50, 75, 100])
   })
 
-  it('lar første vanlige slide være side 1 og den siste siden være full', () => {
-    const [, first, second, third] = pageMarkup(deck())
-    expect(fillPercent(first)).toBeCloseTo(100 / 3, 6)
-    expect(fillPercent(second)).toBeCloseTo(200 / 3, 6)
-    expect(fillPercent(third)).toBe(100)
-  })
-
-  it('regner QR-siden som den siste siden når delingen er på', () => {
+  it('tegnes aldri på QR-siden, og den teller ikke med', () => {
     const shared = pageMarkup(deck(), SHARE_URL)
     const qr = shared[shared.length - 1]
     expect(qr).toContain('data-testid="qr-page"')
-    expect(fillPercent(qr)).toBe(100)
-    // Og da er ikke den siste authored sliden full lenger.
-    expect(fillPercent(shared[3])).toBeLessThan(100)
+    expect(qr).not.toContain('slide-progress')
+    // Den siste ordinære sliden er fortsatt full.
+    expect(fillPercent(shared[3])).toBe(100)
+  })
+
+  it('tegnes ikke på noen side når temaet har slått den av', () => {
+    const presentation = deck()
+    const off = { ...presentation, theme: { ...presentation.theme, progressIndicator: false } }
+    for (const page of pageMarkup(off, SHARE_URL)) expect(page).not.toContain('slide-progress')
   })
 
   it('arver seksjonens aksentfarge, i både beholderen og den voksende delen', () => {
@@ -197,38 +195,34 @@ describe('fremdriftsindikatoren over et sidebytte', () => {
     // The animation is a CSS transition, and a transition needs a previous
     // computed width to run from. A brand new element has none — so an
     // indicator that lived inside the page view would jump on exactly the page
-    // turn where the deck changes kind: the last slide to the QR page, and back.
+    // turn where the deck changes kind: the front section to the first slide.
     const presentation = deck()
-    const shareUrl = SHARE_URL
-    const pages = deckPages(presentation, { shareUrl })
-    const lastSlide = pages[pages.length - 2]
-    const qr = pages[pages.length - 1]
-    expect(lastSlide.kind).toBe('authored-slide')
-    expect(qr.kind).toBe('qr')
+    const pages = deckPages(presentation)
+    const [front, first] = pages
+    expect(front.kind === 'authored-slide' && front.slide.kind).toBe('section')
+    expect(first.kind === 'authored-slide' && first.slide.kind).toBe('content')
 
-    const host = mount(<Deck presentation={presentation} page={lastSlide} shareUrl={shareUrl} />)
+    const host = mount(<Deck presentation={presentation} page={front} shareUrl={null} />)
     const before = fillElement(host)
-    expect(before).not.toBeNull()
-    const beforeWidth = before?.style.width
+    expect(before?.style.width).toBe('25%')
 
-    act(() => root!.render(<Deck presentation={presentation} page={qr} shareUrl={shareUrl} />))
+    act(() => root!.render(<Deck presentation={presentation} page={first} shareUrl={null} />))
 
-    // The page itself was replaced — the QR page is not a slide.
-    expect(host.querySelector('[data-testid="qr-page"]')).not.toBeNull()
+    // The page itself was replaced — a section is another component.
+    expect(host.querySelector('[data-testid="section-page"]')).toBeNull()
     // The indicator was not: same node, new width, so the browser has something
     // to animate from.
     expect(fillElement(host)).toBe(before)
-    expect(fillElement(host)?.style.width).not.toBe(beforeWidth)
-    expect(fillElement(host)?.style.width).toBe('100%')
+    expect(fillElement(host)?.style.width).toBe('50%')
   })
 
-  it('lar forsiden bytte til en vanlig side uten å etterlate en indikator', () => {
+  it('tar indikatoren bort når siste slide går over i QR-siden', () => {
     const presentation = deck()
-    const pages = deckPages(presentation)
-    const host = mount(<Deck presentation={presentation} page={pages[0]} shareUrl={null} />)
-    expect(fillElement(host)).toBeNull()
+    const pages = deckPages(presentation, { shareUrl: SHARE_URL })
+    const host = mount(<Deck presentation={presentation} page={pages[pages.length - 2]} shareUrl={SHARE_URL} />)
+    expect(fillElement(host)?.style.width).toBe('100%')
 
-    act(() => root!.render(<Deck presentation={presentation} page={pages[1]} shareUrl={null} />))
-    expect(fillElement(host)).not.toBeNull()
+    act(() => root!.render(<Deck presentation={presentation} page={pages[pages.length - 1]} shareUrl={SHARE_URL} />))
+    expect(fillElement(host)).toBeNull()
   })
 })

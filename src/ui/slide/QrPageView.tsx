@@ -13,7 +13,6 @@
 
 import { QRCodeSVG } from 'qrcode.react'
 import {
-  PROGRESS_BAR_HEIGHT,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
   TITLE_LINE_HEIGHT,
@@ -47,10 +46,8 @@ export function QrPageView({ url }: { url: string }) {
         height: SLIDE_HEIGHT,
         background: fillCss(colors.background),
         gap,
-        // The page has no zone tree for the geometry engine to reserve the
-        // indicator's strip in, so the one column it does have is kept clear of
-        // it here instead. The indicator itself is `DeckPageView`'s.
-        paddingBottom: PROGRESS_BAR_HEIGHT,
+        // Avledet side: ingen fremdriftsindikator, og derfor ingen stripe å
+        // holde fri for den (§ 15.6 F).
         boxSizing: 'border-box',
         ...slideTokenStyle(theme, colors.accent),
       }}

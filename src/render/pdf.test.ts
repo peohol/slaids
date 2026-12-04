@@ -324,13 +324,14 @@ describe('ressursbudsjettet for PDF', () => {
     const accents = (stored: Presentation) => {
       const [front, ...rest] = stored.slides
       if (front.kind !== 'section') throw new Error('Forsiden er en inndeling')
-      // To inndelinger med hver sin aksent. Forsiden har ingen tekst og
-      // ingen fremdriftslinje, så dens aksent står bare i variabelen siden
-      // får. Den neste inndelingens aksent vises: i tittelpillen og i
-      // fremdriftslinjen på sidene etter den.
+      // To inndelinger med hver sin aksent. Forsiden har ingen tekst, og
+      // fremdriftsindikatoren er slått av i temaet, så forsidens aksent står
+      // bare i variabelen siden får. Den neste inndelingens aksent vises: i
+      // tittelpillen.
       const next = { ...front, id: `${front.id}-2`, accentColor: second }
       return {
         ...stored,
+        theme: { ...stored.theme, progressIndicator: false },
         slides: [{ ...front, title: front.subtitle, accentColor: first }, next, ...rest],
       } as Presentation
     }

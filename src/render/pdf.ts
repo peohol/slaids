@@ -78,7 +78,6 @@ export function deckPdfRenderer(print: PdfPrinter, options: DeckPdfRendererOptio
             deckDocument({
               presentation,
               citationStyle: request.citationStyle,
-              includeReferencesInProgress: request.includeReferencesInProgress,
               assets,
               fonts,
               pages,
