@@ -183,6 +183,7 @@ describe('å lese temaet', () => {
           accent: { opacity: 1, blur: 0, brightness: 1 },
         },
       },
+      progressIndicator: true,
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
