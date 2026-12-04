@@ -447,19 +447,23 @@ export function FontPicker({
  * som ikke kan lastes, avvises og sies høyt. Et valg som ble tatt i bruk,
  * havner øverst i «Nylig brukt».
  */
+/** Nummeret på det siste skriftvalget, felles for alle velgere (se `useFontCommit`). */
+let latestFontChoice = 0
+
 export function useFontCommit() {
   const [pendingId, setPendingId] = useState<string | null>(null)
-  /** Ett valg om gangen, også før knappene rekker å bli avslått. */
-  const inFlight = useRef(false)
 
   const commit = useCallback(
     async (font: FontOption, current: string, apply: (stack: string) => void): Promise<boolean> => {
+      // Hvert valg får et nummer. Bare det siste tas i bruk: et eldre valg som
+      // fortsatt laster (også fra en velger som er borte fordi fanen ble byttet),
+      // skal ikke overskrive et nyere – heller ikke et valg av skriften som står.
+      const ticket = ++latestFontChoice
       if (font.stack === current) return true
-      if (inFlight.current) return false
-      inFlight.current = true
       setPendingId(font.id)
       try {
         const { failed } = await ensureWebFonts([font.stack])
+        if (ticket !== latestFontChoice) return false
         if (failed.length > 0) {
           notify.error(
             `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,
@@ -475,8 +479,7 @@ export function useFontCommit() {
         }
         return true
       } finally {
-        inFlight.current = false
-        setPendingId(null)
+        setPendingId((shown) => (shown === font.id ? null : shown))
       }
     },
     [],

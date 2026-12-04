@@ -2286,8 +2286,14 @@ export function EditorView({
       onEditAutocorrect: () => setAutocorrectOpen(true),
       onPresent: () => setPresenting(true),
       onOpenTheme: () => {
-        // Temaflaten er en stor flate: på en kompakt skjerm viker panelet for den.
-        if (compact) setCompactPanel(null)
+        // Temaflaten er en stor flate: på en kompakt skjerm viker det som ellers
+        // fyller bunnen for den – panelet, sonemodusens panel, Ideer og Sandkassen.
+        if (compact) {
+          setCompactPanel(null)
+          setMode('content')
+          setIdeasOpen(false)
+          setSandboxOpen(false)
+        }
         useThemeWorkspace.getState().openFor(presentation)
       },
       onOpenImageBrief: () => setImageStep('brief'),
