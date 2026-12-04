@@ -28,7 +28,6 @@ import { RadioRow } from './ThemeLogoSettings'
 import { ThemeGroup } from './theme/ThemeGroup'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import {
-  applyThemeTemplateToOpenDeck,
   chooseDefaultThemeTemplate,
   saveThemeAsTemplate,
   type SavedThemeTemplate,
@@ -56,7 +55,6 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
   const tab = useThemeWorkspace((state) => state.templateList)
   const setTab = useThemeWorkspace((state) => state.setTemplateList)
   const [saving, setSaving] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ThemeTemplate | null>(null)
   const defaultId = useUserSettings((state) => state.defaultThemeTemplateId)
   const settingsReady = useUserSettings((state) => state.status === 'ready')
@@ -98,26 +96,12 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
   )
 
   const apply = async (template: ThemeTemplate): Promise<void> => {
-    setBusy(template.id)
-    edit.busyWith('template', true)
-    try {
-      if ((await applyThemeTemplateToOpenDeck(template)) === 'set') {
-        notify.success(`Malen «${template.name}» er brukt.`)
-      }
-    } finally {
-      setBusy(null)
-      edit.busyWith('template', false)
-    }
+    if (await edit.apply(template)) notify.success(`Malen «${template.name}» er brukt.`)
   }
 
   const startEditing = async (template: ThemeTemplate): Promise<void> => {
-    setBusy(template.id)
     setSaving(false)
-    try {
-      await edit.start(template)
-    } finally {
-      setBusy(null)
-    }
+    await edit.start(template)
   }
 
   const toggleDefault = async (template: ThemeTemplate): Promise<void> => {
@@ -219,10 +203,10 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
               template={template}
               isDefault={template.id === defaultId}
               canChooseDefault={settingsReady}
-              busy={busy === template.id}
-              disabled={busy !== null}
+              busy={edit.applying === template.id}
+              disabled={!edit.idle}
               editing={template.id === editingId}
-              canEdit={editingId === null && !edit.pending}
+              canEdit={editingId === null}
               onApply={() => void apply(template)}
               onEdit={() => void startEditing(template)}
               onToggleDefault={() => void toggleDefault(template)}

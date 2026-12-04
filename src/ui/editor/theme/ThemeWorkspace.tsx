@@ -34,13 +34,12 @@ import { HUMAN_EDIT } from '../../../domain/commands/manualLayout'
 import { themeTemplateContent } from '../../../domain/themeTemplate'
 import { useEditorStore, useShownPresentation } from '../../../state/store'
 import { notify } from '../../../state/toast'
-import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { useScrollEdges } from '../../components/scrollEdges'
 import { Icon } from '../../components/Icon'
 import { ThemeExample } from './ThemeExample'
 import { sameValue } from './themeChange'
 import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
-import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
+import { ThemeShellProvider, useLeaveTheme, useThemeEdit } from './themeWorkspaceContext'
 import { clampWorkspaceHeight, useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
 
@@ -57,7 +56,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   const showPreview = useEditorStore((state) => state.showPreview)
   const workspace = useThemeWorkspace()
   const edit = useThemeEdit()
-  const [closing, setClosing] = useState(false)
+  const leave = useLeaveTheme()
   const panelRef = useRef<HTMLElement>(null)
   const room = useRoom(panelRef, workspace.open)
   const baseId = useId()
@@ -94,16 +93,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   }
 
   /** Lukking spør først mens en mal endres: ellers ville endringene stå i presentasjonen og ikke i malen. */
-  const requestClose = (): void => {
-    if (edit.editing) setClosing(true)
-    else workspace.close()
-  }
-
-  const finishEditing = async (keep: boolean): Promise<void> => {
-    setClosing(false)
-    if (!(keep ? await edit.save() : edit.cancel())) return
-    workspace.close()
-  }
+  const requestClose = (): void => leave(workspace.close)
 
   const resizeTo = (next: number): void => {
     workspace.setHeight(shell, clampWorkspaceHeight(next, room))
@@ -273,22 +263,6 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
           </div>
         </div>
 
-        <ConfirmDialog
-          open={closing}
-          title="Lagre endringene i malen?"
-          message={
-            edit.editing
-              ? `Du har endret malen «${edit.editing.template.name}». «Ikke lagre» setter presentasjonen tilbake slik den var.`
-              : ''
-          }
-          confirmLabel="Lagre i malen"
-          confirmTone="primary"
-          alternativeLabel="Ikke lagre"
-          cancelLabel="Fortsett å endre"
-          onConfirm={() => void finishEditing(true)}
-          onAlternative={() => void finishEditing(false)}
-          onCancel={() => setClosing(false)}
-        />
       </section>
     </ThemeShellProvider>
   )

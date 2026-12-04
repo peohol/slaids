@@ -13,19 +13,21 @@ import { ensureWebFonts, resetWebFontsForTest, webFontsReady } from './fonts'
 const SYSTEM = FONT_OPTIONS.find((font) => font.id === 'system')?.stack ?? ''
 const INTER = FONT_OPTIONS.find((font) => font.webFont === 'Inter')?.stack ?? ''
 
-function stubFontFaceSet(check: boolean | (() => boolean) = true): { loaded: string[] } {
+function stubFontFaceSet(check: boolean | (() => boolean) = true): { loaded: string[]; texts: (string | undefined)[] } {
   const loaded: string[] = []
+  const texts: (string | undefined)[] = []
   Object.defineProperty(document, 'fonts', {
     configurable: true,
     value: {
-      load: (spec: string) => {
+      load: (spec: string, text?: string) => {
         loaded.push(spec)
+        texts.push(text)
         return Promise.resolve([])
       },
       check: typeof check === 'function' ? check : () => check,
     },
   })
-  return { loaded }
+  return { loaded, texts }
 }
 
 /** The stylesheet element the loader just appended for this family. */
@@ -102,6 +104,52 @@ describe('ensureWebFonts', () => {
     expect(await promise).toEqual({ ready: ['Inter'], failed: [] })
     // Fire flater, lastet to ganger: den andre runden er den som ventet.
     expect(stub.loaded).toHaveLength(8)
+  })
+
+  it('venter på tegnene fonten er laget for og tegnene som skal tegnes, ikke bare mellomrom', async () => {
+    // Google deler familien etter tegnområde: uten tekst lastes bare filen
+    // for mellomrom, og en fil for tegn i dekket kunne mangle.
+    const stub = stubFontFaceSet()
+    const first = ensureWebFonts([INTER], 'Ξ')
+    linkFor('Inter').dispatchEvent(new Event('load'))
+    expect(await first).toEqual({ ready: ['Inter'], failed: [] })
+    const sent = stub.texts[0] ?? ''
+    expect(sent).toContain('æ')
+    expect(sent).toContain('Ξ')
+    expect(sent).not.toMatch(/\s/)
+
+    // Kjente tegn lastes ikke igjen; nye tegn gjør det, og bare de.
+    const calls = stub.loaded.length
+    expect(await ensureWebFonts([INTER], 'æøå')).toEqual({ ready: ['Inter'], failed: [] })
+    expect(stub.loaded).toHaveLength(calls)
+    expect(await ensureWebFonts([INTER], 'Жæ')).toEqual({ ready: ['Inter'], failed: [] })
+    expect(stub.texts.at(-1)).toBe('Ж')
+  })
+
+  it('melder en font som feiler for nye tegn, uten å glemme det som var lastet', async () => {
+    let ok = true
+    stubFontFaceSet(() => ok)
+    const first = ensureWebFonts([INTER])
+    linkFor('Inter').dispatchEvent(new Event('load'))
+    await first
+    ok = false
+    expect(await ensureWebFonts([INTER], 'Ж')).toEqual({ ready: [], failed: ['Inter'] })
+    // Klar for det som var lastet, men ikke for tegnet som feilet.
+    expect(webFontsReady([INTER])).toBe(true)
+    expect(webFontsReady([INTER], 'Ж')).toBe(false)
+  })
+
+  it('er ikke klar for et nytt tegn i en lastet familie før filen for det er lastet', async () => {
+    stubFontFaceSet()
+    const first = ensureWebFonts([INTER], 'Hei')
+    linkFor('Inter').dispatchEvent(new Event('load'))
+    await first
+    expect(webFontsReady([INTER], 'Hei')).toBe(true)
+    expect(webFontsReady([INTER], 'Hei Ж')).toBe(false)
+    const more = ensureWebFonts([INTER], 'Hei Ж')
+    expect(webFontsReady([INTER], 'Hei Ж')).toBe(false)
+    await more
+    expect(webFontsReady([INTER], 'Hei Ж')).toBe(true)
   })
 
   it('gives up on a request that never answers', async () => {

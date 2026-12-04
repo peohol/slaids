@@ -12,17 +12,29 @@ import { setTheme } from '../../domain/commands'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
 import { FONT_OPTIONS } from '../../domain/fonts'
 import { createPresentation } from '../../domain/presentation'
+import { titleDoc } from '../../domain/richdoc'
 import { useEditorStore } from '../../state/store'
 import type * as Fonts from '../fonts'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 
-const pending = new Map<string, () => void>()
+/** Lastingen som venter for hver skrift; `fail` sier at en fil ikke kunne lastes. */
+const pending = new Map<string, (fail?: boolean) => void>()
+/** Tegnene som er lastet for hver skrift, og hvilke tekster det ble bedt om. */
+const loaded = new Map<string, Set<string>>()
+const requested: string[] = []
 
 vi.mock('../fonts', async (original) => ({
   ...(await original<typeof Fonts>()),
   // Hver skrift laster til testen sier den er ferdig.
-  ensureWebFonts: (stacks: string[]) =>
-    new Promise((resolve) => pending.set(stacks[0], () => resolve({ failed: [] }))),
+  ensureWebFonts: (stacks: string[], text = '') =>
+    new Promise((resolve) => {
+      requested.push(text)
+      pending.set(stacks[0], (fail = false) => {
+        if (!fail) loaded.set(stacks[0], new Set([...(loaded.get(stacks[0]) ?? []), ...text]))
+        resolve({ ready: [], failed: fail ? [stacks[0]] : [] })
+      })
+    }),
+  webFontsReady: (stacks: string[], text = '') => [...text].every((char) => loaded.get(stacks[0])?.has(char)),
 }))
 
 const { useFontCommit } = await import('./FontPicker')
@@ -68,6 +80,8 @@ const apply = (stack: string) => void applied.push(stack)
 
 beforeEach(() => {
   pending.clear()
+  loaded.clear()
+  requested.length = 0
   applied = []
   // Et dekk der brødteksten har sin egen skrift, så «Følger felles» er en endring.
   const deck = createPresentation({ title: 'Dekk A' })
@@ -124,6 +138,53 @@ describe('useFontCommit', () => {
     const done = choose(picker, slow, apply)
     useThemeWorkspace.getState().close()
     expect(await done()).toBe(false)
+    expect(applied).toEqual([])
+    picker.unmount()
+  })
+  it('laster også tegn som skrives mens skriften laster, før valget tas i bruk', async () => {
+    const picker = mountPicker()
+    let done!: Promise<boolean>
+    act(() => {
+      done = picker.commit(slow, '', apply)
+    })
+    // Et nytt skriftsystem i en tittel mens skriften laster.
+    const deck = useEditorStore.getState().presentation!
+    const [front, ...rest] = deck.slides
+    useEditorStore.setState({ presentation: { ...deck, slides: [{ ...front, title: titleDoc('Привет') }, ...rest] } as typeof deck })
+    await act(async () => {
+      pending.get(slow.stack)!()
+    })
+    // Første lasting var for den gamle teksten: valget venter på de nye tegnene.
+    expect(applied).toEqual([])
+    expect(requested.at(-1)).toContain('П')
+    let result = false
+    await act(async () => {
+      pending.get(slow.stack)!()
+      result = await done
+    })
+    expect(result).toBe(true)
+    expect(applied).toEqual([slow.stack])
+    picker.unmount()
+  })
+
+  it('tar ikke valget i bruk når filen for nye tegn ikke kunne lastes', async () => {
+    const picker = mountPicker()
+    let done!: Promise<boolean>
+    act(() => {
+      done = picker.commit(slow, '', apply)
+    })
+    const deck = useEditorStore.getState().presentation!
+    const [front, ...rest] = deck.slides
+    useEditorStore.setState({ presentation: { ...deck, slides: [{ ...front, title: titleDoc('Привет') }, ...rest] } as typeof deck })
+    await act(async () => {
+      pending.get(slow.stack)!()
+    })
+    let result = true
+    await act(async () => {
+      pending.get(slow.stack)!(true)
+      result = await done
+    })
+    expect(result).toBe(false)
     expect(applied).toEqual([])
     picker.unmount()
   })

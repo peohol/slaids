@@ -37,7 +37,7 @@ import { access } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import serverlessChromium from '@sparticuz/chromium'
-import { SYMBOL_FALLBACK_WEB_FONT, webFontWeights } from '../domain/fonts'
+import { webFontSpecs } from '../domain/fonts'
 import { FIT_TOLERANCE } from '../domain/constants'
 import { CARD_TITLE_PART } from '../domain/fit'
 import { fitScaleAsync } from '../domain/softSize'
@@ -639,14 +639,22 @@ function fontWarning(families: readonly string[]): string {
  */
 export async function waitForFonts(page: Page, families: string[], timeoutMs: number): Promise<boolean> {
   if (families.length === 0) return true
-  const names = [...new Set([...families, SYMBOL_FALLBACK_WEB_FONT])]
-  const wanted = names.flatMap((name) =>
-    webFontWeights(name).map((weight) => ({ name, spec: `${weight} 16px "${name}"` })),
-  )
+  const wanted = webFontSpecs(families).map(({ family, spec }) => ({ name: family, spec }))
   return page.evaluate(
     async (faces: Array<{ name: string; spec: string }>, deadline: number) => {
+      // Teksten siden faktisk tegner: Google deler en familie i filer etter
+      // tegnområde, og uten tekst lastes og kontrolleres bare filen for
+      // mellomrom – ikke den for et annet skriftsystem i en referanse.
+      const text = document.body?.innerText || undefined
+      // En fil som ikke kunne lastes, svarer `check()` ja for (flaten er ikke
+      // «laster» lenger), så det er avvisningen fra `load()` som sier det.
+      let failed = false
       const loads = Promise.all(
-        faces.map(({ spec }) => document.fonts.load(spec).catch(() => undefined)),
+        faces.map(({ spec }) =>
+          document.fonts.load(spec, text).catch(() => {
+            failed = true
+          }),
+        ),
       ).then(() => document.fonts.ready)
       await Promise.race([loads, new Promise((resolve) => setTimeout(resolve, deadline))])
 
@@ -656,8 +664,9 @@ export async function waitForFonts(page: Page, families: string[], timeoutMs: nu
         [...document.fonts].map((face) => face.family.replace(/^["']|["']$/g, '')),
       )
       return (
+        !failed &&
         faces.every(({ name }) => declared.has(name)) &&
-        faces.every(({ spec }) => document.fonts.check(spec))
+        faces.every(({ spec }) => document.fonts.check(spec, text))
       )
     },
     wanted,

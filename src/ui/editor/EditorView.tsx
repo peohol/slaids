@@ -58,6 +58,7 @@ import { isDocEmpty } from '../../domain/richdoc'
 import { VIDEO_PROVIDERS, providerList } from '../../domain/video'
 import { TITLE_NODE_ID, computeSlideGeometry } from '../../domain/geometry'
 import {
+  deckCharacters,
   deckPages,
   deckProgress,
   deckSectionColors,
@@ -84,7 +85,7 @@ import { hasStructuralClipboard } from '../../state/clipboard'
 import { useSharingStore, useShareUrl } from '../../state/sharing'
 import { useEditorStore, useShownPresentation, type ActiveField } from '../../state/store'
 import { notify } from '../../state/toast'
-import { ensureWebFonts, webFontsReady } from '../fonts'
+import { useWebFonts } from '../useWebFonts'
 import { copyZoneToClipboard, cutZoneToClipboard, pasteClipboardIntoZone } from './zoneClipboard'
 import { imageTransferFiles, uploadZoneImage, zoneImageRequest, type ZoneImageRequest } from './zoneImage'
 import type { InteractiveSource } from '../../domain/interactive'
@@ -163,7 +164,7 @@ import { ImageBriefModal } from './ImageBriefModal'
 import { ImageDepositIntroModal } from './ImageDepositIntroModal'
 import { ImageDepositModal } from './ImageDepositModal'
 import { ThemeWorkspace } from './theme/ThemeWorkspace'
-import { ThemeWorkspaceScope } from './theme/themeWorkspaceContext'
+import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import { useUserSettings } from '../../state/userSettings'
 import { PresentView } from '../present/PresentView'
@@ -340,8 +341,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   const [removingTitle, setRemovingTitle] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [autocorrectOpen, setAutocorrectOpen] = useState(false)
-  /** Settled web font loads, keyed by the theme they belong to. */
-  const [fontLoad, setFontLoad] = useState<{ fonts: string; failed: number } | null>(null)
   /** Titles removed in this session, so toggling the zone back on restores the text. */
   const removedTitles = useRef(new Map<string, TitleDoc>())
   const [dropTargets, setDropTargets] = useState<ReadonlySet<string>>(() => new Set())
@@ -525,11 +524,17 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
    * editor stays open until the write lands, and the save error already on
    * screen explains why. Pressing again tries once more.
    */
-  const handleBack = useCallback(async (): Promise<void> => {
-    setLeaving(true)
-    const saved = await leaveWhenSaved(autosaveRef.current, onClose)
-    if (!saved) setLeaving(false)
-  }, [onClose])
+  const leaveTheme = useLeaveTheme()
+  const handleBack = useCallback((): void => {
+    // En malendring som pågår, avsluttes først (lagres i malen eller settes
+    // tilbake), slik som når temaflaten lukkes; ellers går editoren rett ut.
+    leaveTheme(() => {
+      setLeaving(true)
+      void leaveWhenSaved(autosaveRef.current, onClose).then((saved) => {
+        if (!saved) setLeaving(false)
+      })
+    })
+  }, [leaveTheme, onClose])
 
   useEffect(() => {
     return () => {
@@ -545,46 +550,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     writePref('sandboxOpen', sandboxOpen)
   }, [sandboxOpen])
 
-  const themeFonts = presentation ? themeFontStacks(presentation.theme).join('|') : ''
-
-  /**
-   * Web fonts are loaded and waited for.
-   *
-   * A presentation that already uses a web font renders with the fallback for
-   * the first frames and swaps when the real faces arrive. Text that no longer
-   * fits at normal size after the swap is drawn smaller and marked, like any
-   * other text that does not fit (`ZoneFitBox`, `titleFit.ts`), so there is
-   * nothing to warn about — only a font that could not be loaded at all.
-   */
-  useEffect(() => {
-    if (!themeFonts) return
-    let cancelled = false
-    void ensureWebFonts(themeFonts.split('|')).then((loaded) => {
-      if (cancelled) return
-      setFontLoad({ fonts: themeFonts, failed: loaded.failed.length })
-      if (loaded.failed.length > 0) {
-        notify.warning(
-          `Fonten «${loaded.failed.join('», «')}» kunne ikke lastes. Slidene vises med reservefonten.`,
-        )
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [themeFonts])
-
-  /**
-   * Derived rather than synchronised: a theme change makes the previous load
-   * irrelevant the moment it renders, without an effect to reset it.
-   */
-  const fontState =
-    fontLoad?.fonts === themeFonts
-      ? fontLoad.failed > 0
-        ? 'failed'
-        : 'ready'
-      : webFontsReady(themeFonts.split('|'))
-        ? 'ready'
-        : 'pending'
 
   const slide = useMemo(
     () => presentation?.slides.find((entry) => entry.id === currentSlideId) ?? null,
@@ -629,6 +594,32 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     [shown, shareUrl, citationStyle],
   )
   const derived = useMemo(() => pages.filter(isDerivedPage), [pages])
+
+  /**
+   * Web fonts are loaded and waited for.
+   *
+   * A presentation that already uses a web font renders with the fallback for
+   * the first frames and swaps when the real faces arrive. Text that no longer
+   * fits at normal size after the swap is drawn smaller and marked, like any
+   * other text that does not fit (`ZoneFitBox`, `titleFit.ts`), so there is
+   * nothing to warn about — only a font that could not be loaded at all.
+   *
+   * Klar betyr klar for tegnene det viste dekket tegner, også på de avledede
+   * sidene (`deckCharacters`): et nytt tegn lastes, og til det er lastet, er
+   * skriftene ikke klare.
+   */
+  const themeFonts = useMemo(() => (shown ? themeFontStacks(shown.theme) : []), [shown])
+  const deckText = useMemo(() => (shown ? deckCharacters(shown, pages) : ''), [shown, pages])
+  const { state: fontState, failed: failedFonts } = useWebFonts(themeFonts, deckText)
+  const warnedFonts = useRef('')
+  useEffect(() => {
+    // Én advarsel per skriftvalg, ikke én for hvert nytt tegn som skrives.
+    const fonts = themeFonts.join('|')
+    if (fontState === 'ready') warnedFonts.current = ''
+    if (fontState !== 'failed' || warnedFonts.current === fonts) return
+    warnedFonts.current = fonts
+    notify.warning(`Fonten «${failedFonts.join('», «')}» kunne ikke lastes. Slidene vises med reservefonten.`)
+  }, [fontState, failedFonts, themeFonts])
   /**
    * The editor draws the same progress indicator the audience sees, on the
    * stage and on every thumbnail — a deck being edited is a deck, and the strip
@@ -2270,7 +2261,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       selectedKind: viewedDerivedPage === null ? (selectedLeaf?.content?.kind ?? null) : null,
       canEditZones: viewedDerivedPage === null && contentSlide !== null,
       sandboxCount: presentation.sandbox.length + (presentation.sandboxSlides?.length ?? 0),
-      onBack: () => void handleBack(),
+      onBack: handleBack,
       backPending: leaving,
       onRename: () => {
         setRenameValue(presentation.title)

@@ -5327,7 +5327,8 @@ span.theme-shadow__color {
   color: var(--chrome-text-dim);
 }
 
-.font-row__sample--failed {
+.font-row__sample--failed,
+.font-row__sample--missing {
   font-size: var(--text-xs);
   color: var(--chrome-text-faint);
 }
@@ -5533,6 +5534,23 @@ span.theme-shadow__color {
 .theme-font-sample__body {
   font-size: 14px;
   line-height: 1.45;
+}
+
+.theme-font-sample__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Tegnet med reservefonten mens skriften lastes eller ikke kunne lastes. */
+.theme-font-sample__item:not([data-font-state='ready']) > p:first-child {
+  opacity: 0.45;
+}
+
+.theme-font-sample p.theme-font-sample__note {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--chrome-text-dim);
 }
 
 .theme-workspace[data-shell='compact'] .theme-font-sample {

@@ -38,7 +38,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
-import { autoplayVideoKeys, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
+import { autoplayVideoKeys, deckCharacters, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
 import { citationLabelsFor, type CitationStyle } from '../../domain/references'
 import type { DeckSource, VideoMedia } from '../../domain/types'
 import { deckLogoLayout } from '../../domain/logo'
@@ -48,7 +48,7 @@ import { InteractiveSlideSurface } from '../interactive/InteractiveSlideSurface'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
 import { DeckPageView } from '../slide/DeckPageView'
 import { useFitScale } from '../slide/useFitScale'
-import { ensureWebFonts } from '../fonts'
+import { useWebFonts } from '../useWebFonts'
 import { useWorkspace } from '../workspace/WorkspaceContext'
 import { Icon } from '../components/Icon'
 import { usePlaybackCapability } from '../video/usePlaybackCapability'
@@ -172,9 +172,10 @@ export function PresentationPlayer({
   const [controlsVisible, setControlsVisible] = useState(true)
   const hideAt = useRef(0)
 
-  useEffect(() => {
-    void ensureWebFonts(themeFontStacks(deck.theme))
-  }, [deck.theme])
+  // Samme regel som i editoren: skriftene lastes for tegnene sidene tegner.
+  const fontStacks = useMemo(() => themeFontStacks(deck.theme), [deck.theme])
+  const deckText = useMemo(() => deckCharacters(deck, pages), [deck, pages])
+  useWebFonts(fontStacks, deckText)
 
   // A page can disappear under the viewer: the reference slides are recomputed
   // on every edit, and the QR page goes when sharing is turned off.

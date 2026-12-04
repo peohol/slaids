@@ -42,10 +42,13 @@ import { repository } from '../../persistence/activeRepository'
 import { notify } from '../../state/toast'
 import { updateUserSettings, useUserSettings } from '../../state/userSettings'
 import { Icon } from '../components/Icon'
-import { ensureWebFonts } from '../fonts'
+import { ensureWebFonts, webFontsReady } from '../fonts'
+import { deckCharacters, deckPages } from '../../domain/pages'
+import { useEditorStore } from '../../state/store'
 import { beginFontChoice } from './fontChoice'
 import {
   fontSampleFamily,
+  fontHasLatin,
   fontSampleText,
   fontSampleState,
   retryFontSample,
@@ -100,18 +103,19 @@ export const subsetLabel = (subset: string): string => SUBSET_LABELS[subset] ?? 
  * Én rad
  * ------------------------------------------------------------------ */
 
+/** Eksempelets tilstand; `null` for en font uten prøvetekst, der ingenting lastes. */
 function useFontSample(
   font: FontOption,
-  text: string,
+  text: string | null,
   element: HTMLElement | null,
   root: HTMLElement | null,
 ) {
   const state = useSyncExternalStore(
-    (listener) => subscribeFontSample(font, text, listener),
-    () => fontSampleState(font, text),
+    (listener) => (text === null ? () => {} : subscribeFontSample(font, text, listener)),
+    () => (text === null ? null : fontSampleState(font, text)),
   )
   useEffect(() => {
-    if (!element) return
+    if (!element || text === null) return
     if (typeof IntersectionObserver === 'undefined') return wantFontSample(font, text)
     let release: (() => void) | null = null
     const observer = new IntersectionObserver(
@@ -147,17 +151,31 @@ interface RowProps {
   onToggleFavorite: (font: FontOption) => void
 }
 
+/**
+ * Det en skrift ikke kan, kort sagt: en lokal skrift avhenger av maskinen, en
+ * skrift uten latinske bokstaver har bare sine egne skriftsystemer, og en
+ * latinsk webfont uten målt bredde mangler æ, ø eller å. Vises både i
+ * velgeren og under temaets eksempel.
+ */
+export function fontLimitations(font: FontOption): string[] {
+  return [
+    ...(isWebFont(font) ? [] : ['lokal, avhenger av maskinen']),
+    ...(!fontHasLatin(font)
+      ? [`bare ${font.subsets.map(subsetLabel).join(', ')}`]
+      : isWebFont(font) && font.advance === undefined
+        ? ['mangler æ, ø eller å']
+        : []),
+  ]
+}
+
 function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick, onToggleFavorite }: RowProps) {
   const [element, setElement] = useState<HTMLLIElement | null>(null)
   const text = fontSampleText(font, subset)
   const state = useFontSample(font, text, element, root)
   const ready = state === 'ready'
-  const family = fontSampleFamily(font, text)
-  const notes = [
-    categoryLabel(font.category),
-    ...(isWebFont(font) ? [] : ['lokal, avhenger av maskinen']),
-    ...(isWebFont(font) && font.advance === undefined ? ['mangler æ, ø eller å'] : []),
-  ]
+  const family = text === null ? undefined : fontSampleFamily(font, text)
+  const latin = fontHasLatin(font)
+  const notes = [categoryLabel(font.category), ...fontLimitations(font)]
   return (
     <li ref={setElement} className="font-row" data-selected={selected || undefined}>
       <button
@@ -178,14 +196,18 @@ function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick
         onClick={() => onPick(font)}
         disabled={busy}
         data-font-id={font.id}
-        data-sample={state}
+        data-sample={state ?? 'none'}
         data-testid={`font-option-${font.id}`}
       >
-        <span className="font-row__name" style={ready ? { fontFamily: family } : undefined}>
+        <span className="font-row__name" style={ready && latin ? { fontFamily: family } : undefined}>
           {font.label}
         </span>
         <span className="font-row__notes">{notes.join(' · ')}</span>
-        {state === 'failed' ? (
+        {text === null ? (
+          <span className="font-row__sample font-row__sample--missing">
+            Ingen prøvetekst for dette skriftsystemet.
+          </span>
+        ) : state === 'failed' ? (
           <span className="font-row__sample font-row__sample--failed">Eksempelet kunne ikke lastes.</span>
         ) : ready ? (
           <span className="font-row__sample" style={{ fontFamily: family }}>
@@ -202,7 +224,7 @@ function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick
           <Icon name="check" className="font-row__check" />
         ) : null}
       </button>
-      {state === 'failed' && (
+      {state === 'failed' && text !== null && (
         <button
           type="button"
           className="btn btn--sm font-row__retry"
@@ -442,6 +464,13 @@ export function FontPicker({
  * Å ta et valg i bruk
  * ------------------------------------------------------------------ */
 
+/** Tegnene dekket i editoren tegner nå, med referansesidene (`deckCharacters`). */
+function deckText(): string {
+  const deck = useEditorStore.getState().presentation
+  if (!deck) return ''
+  return deckCharacters(deck, deckPages(deck, { citationStyle: useUserSettings.getState().citationStyle }))
+}
+
 /**
  * Et skriftvalg tas i bruk først når nettleseren faktisk kan tegne skriften,
  * så fit måles mot den og ikke mot reservefonten (`ensureWebFonts`). En skrift
@@ -459,14 +488,21 @@ export function useFontCommit() {
       if (font.stack === current) return true
       setPendingId(font.id)
       try {
-        const { failed } = await ensureWebFonts([font.stack])
-        if (!choice.current()) return false
-        if (failed.length > 0) {
-          notify.error(
-            `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,
-          )
-          return false
-        }
+        // Også tegnene dekket faktisk tegner, så fit måles mot dem. Fikk
+        // teksten nye tegn mens skriften lastet, lastes de også før valget
+        // tas i bruk; en fil som ikke kunne lastes, gjør valget mislykket.
+        let text = deckText()
+        do {
+          const { failed } = await ensureWebFonts([font.stack], text)
+          if (!choice.current()) return false
+          if (failed.length > 0) {
+            notify.error(
+              `Skriften «${font.label}» kunne ikke lastes, så den kan ikke tas i bruk nå. Sjekk nettverket og prøv igjen.`,
+            )
+            return false
+          }
+          text = deckText()
+        } while (!webFontsReady([font.stack], text))
         apply(font.stack)
         if (useUserSettings.getState().status === 'ready') {
           // Nylig brukt er en bekvemmelighet: et valg som ikke kunne huskes, står likevel.

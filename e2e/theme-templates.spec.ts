@@ -17,6 +17,7 @@ import {
   waitForSaved,
   watchForErrors,
   chooseThemeFont,
+  openTheme,
 } from './helpers'
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100"><rect width="300" height="100" rx="16" fill="#1f6feb"/></svg>`
@@ -360,6 +361,62 @@ test.describe('temamaler', () => {
       await templateNamed(page, 'Firma').getByTestId('theme-template-apply').click()
       await expectShadows(page, true)
       await expectLogo(page, true)
+    })
+
+    /** Åpne et dekk fra biblioteket, med temaflaten på malene. */
+    async function reopen(page: Page, title: string): Promise<void> {
+      await page.getByTestId('presentation-card').filter({ hasText: title }).getByTestId('open-presentation').click()
+      await openTheme(page, 'templates')
+    }
+
+    test('«Tilbake til biblioteket» midt i en endring spør, og «Ikke lagre» setter dekket tilbake', async ({ page }) => {
+      await templateAndFreshDeck(page)
+      await templateNamed(page, 'Firma').getByTestId('theme-template-edit').click()
+      await expect(page.getByTestId('theme-template-edit-form')).toBeVisible()
+      await toggleShadows(page)
+
+      // «Fortsett å endre» lar personen bli i editoren, med endringen.
+      await page.getByTestId('back-to-library').click()
+      const dialog = page.getByTestId('confirm-dialog')
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('button', { name: 'Fortsett å endre' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByTestId('theme-template-edit-form')).toBeVisible()
+      await expectShadows(page, true)
+
+      // «Ikke lagre» setter dekket tilbake slik det var før malen ble endret, og går ut.
+      await page.getByTestId('back-to-library').click()
+      await dialog.getByRole('button', { name: 'Ikke lagre' }).click()
+      await expect(page.getByTestId('presentation-grid')).toBeVisible()
+      await reopen(page, 'Mål')
+      await expectShadows(page, true)
+      await expectLogo(page, false)
+
+      // Malen er som før: den gir fortsatt ingen skygger. Uten en malendring går
+      // «Tilbake» rett ut, også med flaten åpen.
+      await templateNamed(page, 'Firma').getByTestId('theme-template-apply').click()
+      await expectShadows(page, false)
+      await backToLibrary(page)
+      await expect(dialog).toHaveCount(0)
+    })
+
+    test('«Tilbake til biblioteket» midt i en endring kan lagre i malen først', async ({ page }) => {
+      await templateAndFreshDeck(page)
+      await templateNamed(page, 'Firma').getByTestId('theme-template-edit').click()
+      await expect(page.getByTestId('theme-template-edit-form')).toBeVisible()
+      await toggleShadows(page)
+
+      await page.getByTestId('back-to-library').click()
+      await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Lagre i malen' }).click()
+      await expect(page.getByTestId('presentation-grid')).toBeVisible()
+
+      // Både dekket og malen har skyggene som ble slått på.
+      await reopen(page, 'Mål')
+      await expectShadows(page, true)
+      await expectLogo(page, true)
+      await toggleShadows(page)
+      await templateNamed(page, 'Firma').getByTestId('theme-template-apply').click()
+      await expectShadows(page, true)
     })
   })
 
