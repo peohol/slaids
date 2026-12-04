@@ -8,7 +8,8 @@
  *    hover, so the crop is a window you can see through rather than a guess
  *    about what is missing;
  *  - **dragging** the picture behind the frame, with a magnet at the centre;
- *  - a click through to the upload dialog while there is no file yet.
+ *  - a click through to the upload dialog while there is no file yet, og
+ *    sideforholdet bildet skal lages i, klart til å kopieres (`EmptyImagePrompt`).
  *
  * The geometry is the browser's own: `object-fit: cover` decides the scale, and
  * `domain/imageGeometry.ts` re-derives exactly that arithmetic so the ghost
@@ -35,6 +36,7 @@ import { useEditorStore } from '../../state/store'
 import { useAssetUrl } from '../../state/assetSource'
 import type { ImageCaption, ImagePanel } from '../../domain/types'
 import { ImagePanelView } from '../slide/ImagePanelView'
+import { CopyTextButton } from '../components/CopyTextButton'
 
 /**
  * Where a drag lands, in focus coordinates.
@@ -62,12 +64,38 @@ export function focusAfterDrag(
   }
 }
 
+/** Merker den tomme beholderens egne knapper: et trykk der skal ikke åpne opplastingen. */
+const PROMPT_CONTROL = 'data-image-prompt-control'
+
+/**
+ * Det en tom bildebeholder sier i editoren: hvor man trykker, og sideforholdet
+ * bildet vises i – bildefeltets eget, som egenskapspanelet kopierer – så det
+ * kan limes rett inn i en bildegenerator.
+ */
+function EmptyImagePrompt({ aspectRatio }: { aspectRatio: string | null }) {
+  return (
+    <div className="image-panel__prompt">
+      <p>Trykk her for å sette inn et bilde.</p>
+      {aspectRatio && (
+        <p className="image-panel__prompt-ratio">
+          Beholderens sideforhold er{' '}
+          <span {...{ [PROMPT_CONTROL]: '' }}>
+            <CopyTextButton text={aspectRatio} tooltip="Kopier sideforholdet" testId="image-panel-aspect-ratio" />
+          </span>
+          .
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function EditableImagePanel({
   panel,
   variant,
   slideId,
   nodeId,
   renderCaption,
+  aspectRatio,
   onPickImage,
 }: {
   panel: ImagePanel
@@ -75,6 +103,8 @@ export function EditableImagePanel({
   slideId: string
   nodeId: string
   renderCaption?: (caption: ImageCaption) => ReactNode
+  /** Sideforholdet den tomme beholderen tilbyr å kopiere; `null` uten sonemål. */
+  aspectRatio: string | null
   /** Opens the upload dialog for a panel that has no file yet. */
   onPickImage: () => void
 }) {
@@ -133,8 +163,10 @@ export function EditableImagePanel({
 
       if (!panel.assetId) {
         // Only the main button asks for a file: a right-press is asking for
-        // the menu, which offers the same thing among the rest.
-        if (event.button === 0) onPickImage()
+        // the menu, which offers the same thing among the rest. Et trykk på
+        // kopiknappen gjelder knappen, ikke bildet.
+        const onControl = event.target instanceof Element && event.target.closest(`[${PROMPT_CONTROL}]`)
+        if (event.button === 0 && !onControl) onPickImage()
         return
       }
       if (event.button !== 0 || !geometry || !cropped) return
@@ -214,6 +246,7 @@ export function EditableImagePanel({
       renderCaption={renderCaption}
       hostRef={hostRef}
       overlay={ghost}
+      empty={<EmptyImagePrompt aspectRatio={aspectRatio} />}
       data-image-editable=""
       data-image-cropped={cropped ? '' : undefined}
       data-image-measured={geometry ? '' : undefined}

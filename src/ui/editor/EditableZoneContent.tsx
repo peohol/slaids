@@ -16,12 +16,15 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { Editor } from '@tiptap/react'
 import { setCardTitle, setImageCaption, setSubfieldDoc } from '../../domain/commands'
 import { isDocEmpty } from '../../domain/richdoc'
+import { panelAspectRatio } from '../../domain/imagePlan'
+import { themeMetrics } from '../../domain/metrics'
 import { useActiveEditor } from '../../state/activeEditor'
 import { useEditorStore, type ActiveField } from '../../state/store'
 import { caretFor, type CaretRequest } from './textTarget'
 import type { ImageCaption, Rect, RichDoc, VideoContent, ZoneContent } from '../../domain/types'
 import { ZoneContentFrame } from '../slide/ZoneContentFrame'
 import { CaptionBox } from '../slide/ImagePanelView'
+import { useSlideRender } from '../slide/SlideRenderContext'
 import { EditableImagePanel } from './EditableImagePanel'
 import { VideoPlaceholder } from '../video/VideoPlaceholder'
 import { Icon } from '../components/Icon'
@@ -70,6 +73,7 @@ export function EditableZoneContent({
   onPickVideo: (nodeId: string) => void
 }) {
   const run = useEditorStore((state) => state.run)
+  const { theme } = useSlideRender()
   // Delestrekene kan dras der feltene kan skrives i; på et kompakt arbeidsområde
   // åpnes et felt på en lesbar flate i stedet, og streken er tre piksler tynn.
   const subfields = useSubfieldDrag({ content, nodeId, slideId, rect, enabled: editable })
@@ -128,6 +132,7 @@ export function EditableZoneContent({
             slideId={slideId}
             nodeId={nodeId}
             renderCaption={renderCaption}
+            aspectRatio={rect ? panelAspectRatio(content, rect, themeMetrics(theme).cardBodyOffset) : null}
             onPickImage={() => onPickImage(nodeId)}
           />
         )}

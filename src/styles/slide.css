@@ -335,14 +335,72 @@
 
 .image-panel__empty {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
   width: 100%;
   height: 100%;
   align-items: center;
   justify-content: center;
+  padding: 8px 12px;
+  box-sizing: border-box;
   background: rgba(128, 128, 128, 0.22);
   color: inherit;
-  opacity: 0.75;
   font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  /* Måles etter egen boks, så en ramme for liten til teksten beholder ikonet. */
+  container-type: size;
+}
+
+.image-panel__empty > svg {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  opacity: 0.75;
+}
+
+/*
+ * Slidepiksler tegnes på en brøkdel av sin størrelse på scenen, så teksten –
+ * med kopiknappen, som er dimensjonert for appen rundt sliden – forstørres som
+ * én enhet for å være lesbar, og trappes ned med rammen til bare ikonet er igjen.
+ */
+.image-panel__prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  zoom: 2;
+}
+
+.image-panel__prompt p {
+  margin: 0;
+}
+
+/* Bare knappen kopierer: ordene rundt den fører fortsatt til opplastingen. */
+.image-panel__prompt-ratio .btn {
+  vertical-align: middle;
+  cursor: copy;
+}
+
+@container (max-height: 300px) or (max-width: 560px) {
+  .image-panel__empty > svg {
+    width: 44px;
+    height: 44px;
+  }
+
+  .image-panel__prompt {
+    zoom: 1.4;
+  }
+}
+
+@container (max-height: 170px) or (max-width: 360px) {
+  .image-panel__empty > svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .image-panel__prompt {
+    display: none;
+  }
 }
 
 /*

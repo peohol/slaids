@@ -42,6 +42,7 @@ import {
   composeImageGenerationPrompt,
   isPlaceholderCaption,
   orientationOf,
+  panelAspectRatio,
   placeholderCaption,
   resolveImagePlan,
   IMAGE_PROMPT_SECTION_HEADINGS,
@@ -161,6 +162,15 @@ describe('aspect ratio', () => {
     expect(aspectRatioLabel({ width: 900, height: 600 })).toBe('3:2')
     // A rectangle nobody would call a ratio still has to print as one.
     expect(aspectRatioLabel({ width: 1600, height: 901 })).toBe('16:9')
+  })
+
+  it('måler bildefeltet, ikke sonen: et kort med tittel mister headeren først', () => {
+    const rect = { x: 0, y: 0, width: 1000, height: 500 }
+    // Et bilde som fyller sonen, og en tom sone, er sonen.
+    expect(panelAspectRatio(createImage(), rect, 100)).toBe('2:1')
+    expect(panelAspectRatio(null, rect, 100)).toBe('2:1')
+    // Bildet i et kort med tittel begynner under headeren: 1000 × 400.
+    expect(panelAspectRatio(createTitledImageCard(), rect, 100)).toBe('5:2')
   })
 
   it('kaller nær kvadratisk for nær kvadratisk, ikke liggende', () => {

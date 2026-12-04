@@ -6,43 +6,24 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { CARD_RADIUS, type TitledCardStyle } from '../src/domain/constants'
+import { CARD_RADIUS } from '../src/domain/constants'
 import {
   G,
   addContentToZone,
   caretInto,
-  chooseFromToolbarMenu,
+  chooseLook,
+  closeTheme,
   createPresentation,
   enterContentMode,
   enterZoneMode,
+  lookChoice,
+  openTheme,
   splitSelected,
   stage,
   waitForSaved,
   watchForErrors,
   zoneRects,
 } from './helpers'
-
-async function openTheme(page: Page): Promise<void> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  await expect(page.getByTestId('theme-modal')).toBeVisible()
-}
-
-async function closeTheme(page: Page): Promise<void> {
-  await page.getByTestId('theme-modal').getByRole('button', { name: 'Ferdig' }).click()
-  await expect(page.getByTestId('theme-modal')).toBeHidden()
-}
-
-async function chooseLook(page: Page, look: TitledCardStyle): Promise<void> {
-  await openTheme(page)
-  await page.getByTestId(`theme-titled-card-${look}`).click()
-  await expect(lookChoice(page, look)).toBeChecked()
-  await closeTheme(page)
-}
-
-/** Radioknappen for ett kortutseende i temadialogen. */
-function lookChoice(page: Page, look: TitledCardStyle) {
-  return page.getByTestId(`theme-titled-card-${look}`).getByRole('radio')
-}
 
 /** En slide med to kolonner og et kort med tittel i den venstre. */
 async function titledCardDeck(page: Page, name: string, title: string, body = 'Innhold'): Promise<string> {

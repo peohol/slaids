@@ -22,6 +22,7 @@ import { fillCss, type Fill } from '../../domain/fill'
 import { cardShadow, themeMetrics } from '../../domain/metrics'
 import type { CaptionPosition, ImageCaption, ImagePanel } from '../../domain/types'
 import { useAssetUrl } from '../../state/assetSource'
+import { Icon } from '../components/Icon'
 import { RichDocView } from './RichDocView'
 import { useSlideRender } from './SlideRenderContext'
 
@@ -125,11 +126,30 @@ export function CaptionBox({
   )
 }
 
-/** The picture itself, cropped to the frame. `null` while there is no file. */
-export function PanelImage({ assetId, focus }: { assetId: string | null; focus: { x: number; y: number } }) {
+/**
+ * The picture itself, cropped to the frame.
+ *
+ * Uten fil viser rammen bildeikonet – og, der noen kan gjøre noe med det, det
+ * `empty` legger til (editorens «Trykk her» og sideforholdet bildet skal lages
+ * i). En presentasjon eller et miniatyrbilde har ingenting å be om.
+ */
+export function PanelImage({
+  assetId,
+  focus,
+  empty,
+}: {
+  assetId: string | null
+  focus: { x: number; y: number }
+  empty?: ReactNode
+}) {
   const url = useAssetUrl(assetId)
   if (!assetId) {
-    return <div className="image-panel__empty">Ingen fil valgt</div>
+    return (
+      <div className="image-panel__empty" data-testid="image-panel-empty">
+        <Icon name="image" size={32} />
+        {empty}
+      </div>
+    )
   }
   if (!url) return <div className="image-panel__empty">Laster bilde …</div>
   return (
@@ -160,6 +180,7 @@ export function ImagePanelView({
   variant,
   renderCaption,
   overlay,
+  empty,
   hostRef,
   children,
   ...rest
@@ -170,6 +191,8 @@ export function ImagePanelView({
   renderCaption?: (caption: ImageCaption) => ReactNode
   /** Editing chrome drawn outside the clipped frame (the crop ghost). */
   overlay?: ReactNode
+  /** Redigeringshjelp under ikonet så lenge det ikke er noen fil. */
+  empty?: ReactNode
   hostRef?: Ref<HTMLDivElement>
 } & React.HTMLAttributes<HTMLDivElement>) {
   const { theme } = useSlideRender()
@@ -187,7 +210,7 @@ export function ImagePanelView({
     >
       {overlay}
       <div className="image-panel__frame" style={{ borderRadius: radius }}>
-        <PanelImage assetId={panel.assetId} focus={panel.focus} />
+        <PanelImage assetId={panel.assetId} focus={panel.focus} empty={empty} />
         {panel.caption &&
           (renderCaption ? (
             renderCaption(panel.caption)

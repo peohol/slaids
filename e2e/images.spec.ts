@@ -9,9 +9,11 @@
 
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { aspectRatioLabel } from '../src/domain/imagePlan'
 import {
   addContentToZone,
   chooseFromToolbarMenu,
+  chooseLook,
   clickZone,
   createPresentation,
   dismissImageModal,
@@ -462,6 +464,61 @@ test.describe('pictures', () => {
     await panel(page).click()
     await expect(page.getByTestId('caption-panel')).toBeVisible()
   })
+
+  /*
+   * Forholdet som er verdt å kopiere, er det bildet faktisk vises i. Det leses
+   * derfor av rammen nettleseren legger bildet i – under tittelen, uansett
+   * hvilket av de tre utseendene tittelen har – og både egenskapspanelet og den
+   * tomme beholderen må tilby nøyaktig det, aldri sonens.
+   */
+  test(
+    'viser bildefeltets sideforhold, ikke sonens, i tom beholder og i egenskapspanelet',
+    { tag: '@pr' },
+    async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+        origin: 'http://127.0.0.1:4173',
+      })
+      const guard = watchForErrors(page)
+      await createPresentation(page, 'Tomt bilde')
+      await page.getByTestId('empty-zone-titled-image-card').click()
+      await dismissImageModal(page)
+
+      const empty = stage(page).getByTestId('image-panel-empty')
+      await expect(empty).toContainText('Trykk her for å sette inn et bilde.')
+      await expect(empty).toContainText('Beholderens sideforhold er')
+      const copy = stage(page).getByTestId('image-panel-aspect-ratio')
+      const inspector = page.getByTestId('inspector-aspect-ratio')
+
+      const frameRatio = () =>
+        stage(page)
+          .locator('.image-panel__frame')
+          .evaluate((frame: HTMLElement) => ({ width: frame.offsetWidth, height: frame.offsetHeight }))
+          .then(aspectRatioLabel)
+
+      for (const look of ['joined', 'tab', 'floating'] as const) {
+        await chooseLook(page, look)
+        const expected = await frameRatio()
+        await expect(copy, look).toHaveText(expected)
+        await expect(inspector, look).toHaveText(expected)
+        const zone = /(\d+) × (\d+) px/.exec((await page.getByTestId('inspector-size').textContent()) ?? '')
+        expect(zone, look).not.toBeNull()
+        expect(aspectRatioLabel({ width: Number(zone?.[1]), height: Number(zone?.[2]) }), look).not.toBe(expected)
+      }
+
+      // Knappen kopierer og gjør ikke noe annet: ingen opplasting åpnes.
+      await copy.click()
+      await expect(copy).toHaveAttribute('data-copied', 'true')
+      const copied = await page.evaluate(() => navigator.clipboard.readText())
+      expect(copied).toBe((await copy.textContent())?.trim())
+      await expect(page.getByTestId('image-modal')).toBeHidden()
+
+      // Resten av den tomme beholderen ber fortsatt om en fil.
+      await empty.getByText('Trykk her for å sette inn et bilde.').click()
+      await expect(page.getByTestId('image-modal')).toBeVisible()
+      await dismissImageModal(page)
+      expect(guard.errors).toEqual([])
+  },
+  )
 
   test('puts a title panel over a picture, with the caption below it', async ({ page }) => {
     const guard = watchForErrors(page)
