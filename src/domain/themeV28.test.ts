@@ -6,9 +6,9 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { boxShadowCss, DEFAULT_BOX_SHADOW } from './boxShadow'
+import { boxShadowCss, boxShadowReach, DEFAULT_BOX_SHADOW } from './boxShadow'
 import { fontStackFor, themeFont, themeFontsOrDefault, themeFontStacks, THEME_FONT_ROLES, withChosenFont } from './fonts'
-import { cardShadow } from './metrics'
+import { cardShadow, cardShadowReach, scaledZoneClipMargin } from './metrics'
 import { migratePresentation, themeInCurrentShape } from './migrations'
 import { createPresentation, defaultTheme } from './presentation'
 import { CURRENT_SCHEMA_VERSION, validatePresentation } from './schema'
@@ -120,6 +120,33 @@ describe('skyggen (§ 15.6 C)', () => {
     if (!off.ok) throw new Error(off.error.message)
     expect(off.value.theme.boxShadow).toEqual(shadow)
     expect(setTheme(deck, { boxShadow: { ...shadow, blur: 999 } }).ok).toBe(false)
+  })
+})
+
+describe('hvor langt skyggen når (§ 15.6 C)', () => {
+  it('er forskyvningen langs den lengste aksen pluss spredning og uskarphet, i begge retninger', () => {
+    expect(boxShadowReach(DEFAULT_BOX_SHADOW)).toBe(5 + 16)
+    const sharp = { ...DEFAULT_BOX_SHADOW, blur: 0, spread: 0, opacity: 1 }
+    for (const offset of [64, -64]) {
+      expect(boxShadowReach({ ...sharp, offsetX: offset, offsetY: 0 })).toBe(64)
+      expect(boxShadowReach({ ...sharp, offsetX: 0, offsetY: offset })).toBe(64)
+    }
+    expect(boxShadowReach({ ...sharp, offsetX: 64, offsetY: -64, spread: 32, blur: 64 })).toBe(160)
+    // En negativ spredning gjør skyggen mindre, men aldri lenger.
+    expect(boxShadowReach({ ...sharp, offsetY: 10, spread: -8 })).toBe(10)
+  })
+
+  it('er 0 når skyggen ikke synes, eller temaet har skrudd av skygger', () => {
+    expect(boxShadowReach({ ...DEFAULT_BOX_SHADOW, opacity: 0 })).toBe(0)
+    expect(cardShadowReach({ ...defaultTheme(), boxShadows: false })).toBe(0)
+    expect(cardShadowReach(defaultTheme())).toBe(boxShadowReach(DEFAULT_BOX_SHADOW))
+  })
+
+  it('gir en forminsket sone en klippemargin som rommer skyggen, og aldri mindre enn før', () => {
+    expect(scaledZoneClipMargin(defaultTheme())).toBe(24)
+    expect(scaledZoneClipMargin({ ...defaultTheme(), boxShadows: false })).toBe(24)
+    const far = { ...DEFAULT_BOX_SHADOW, offsetX: -64, blur: 64, spread: 32 }
+    expect(scaledZoneClipMargin({ ...defaultTheme(), boxShadow: far })).toBe(160)
   })
 })
 

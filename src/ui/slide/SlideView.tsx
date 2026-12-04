@@ -19,7 +19,7 @@ import {
   SLIDE_WIDTH,
 } from '../../domain/constants'
 import { computeSlideGeometry, type GeometryOptions } from '../../domain/geometry'
-import { themeMetrics } from '../../domain/metrics'
+import { scaledZoneClipMargin, themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
 import { fillCss, type Fill } from '../../domain/fill'
@@ -68,6 +68,7 @@ export function slideTokenStyle(
     '--slaids-heading-font-size': `${tokens.headingFontSize}px`,
     '--slaids-card-header-font-size': `${tokens.cardHeaderFontSize}px`,
     '--slaids-card-radius': `${CARD_RADIUS}px`,
+    '--slaids-zone-clip-margin': `${scaledZoneClipMargin(theme)}px`,
     '--slaids-card-padding': `${tokens.cardPadding}px`,
     '--slaids-block-spacing': `${tokens.blockSpacing}px`,
     '--slaids-paragraph-spacing': `${tokens.paragraphSpacing}px`,
