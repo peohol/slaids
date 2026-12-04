@@ -406,8 +406,16 @@ function sharedValue(property: SurfaceProperty, values: readonly number[]): numb
 /**
  * Gruppenes effektive verdier som fellesverdi og frikoblede avvik: tapsfritt,
  * for hver gruppe og egenskap tegnes nøyaktig samme verdi som før.
+ *
+ * `explicit` er egenskaper brukeren uttrykkelig hadde valgt for en gruppe
+ * (aksentformateringens egne valg i v27). De blir frikoblet også når tallet
+ * tilfeldigvis er lik fellesverdien, så en senere fellesjustering ikke endrer
+ * et valg brukeren tok.
  */
-export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, SurfaceEffect>): ThemeSurfaceEffects {
+export function linkedThemeSurfaceEffects(
+  groups: Record<ThemeSurfaceGroup, SurfaceEffect>,
+  explicit: Partial<Record<ThemeSurfaceGroup, SurfaceEffectOverride>> = {},
+): ThemeSurfaceEffects {
   const shared = { ...NEUTRAL_SURFACE_EFFECT }
   for (const property of SURFACE_PROPERTIES) {
     shared[property] = sharedValue(
@@ -419,7 +427,8 @@ export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, Surf
   effects.shared = shared
   for (const group of THEME_SURFACE_GROUPS) {
     for (const property of SURFACE_PROPERTIES) {
-      if (groups[group][property] !== shared[property]) effects[group][property] = groups[group][property]
+      const chosen = explicit[group]?.[property] !== undefined
+      if (chosen || groups[group][property] !== shared[property]) effects[group][property] = groups[group][property]
     }
   }
   return effects
@@ -435,7 +444,9 @@ export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, Surf
  */
 export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffects {
   const stored = isRecord(value) ? value : {}
-  if (!isRecord(stored.shared)) return linkedThemeSurfaceEffects(legacyGroupEffects(stored))
+  if (!isRecord(stored.shared)) {
+    return linkedThemeSurfaceEffects(legacyGroupEffects(stored), { accent: validOverride(stored.accent) })
+  }
   return {
     shared: surfaceEffectOrNeutral(stored.shared),
     card: validOverride(stored.card),

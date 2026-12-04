@@ -75,8 +75,10 @@ import {
   type FontId,
   type ThemeFontRole,
   type ThemeFonts,
+  themeFont,
+  withChosenFont,
 } from '../../domain/fonts'
-import type { BoxShadow } from '../../domain/boxShadow'
+import { applyBoxShadowPatch, BOX_SHADOW_NUMBERS, BOX_SHADOW_RANGES, type BoxShadow, type BoxShadowNumber } from '../../domain/boxShadow'
 import {
   FONT_SCALE_PRESETS,
   FONT_SCALE_RANGE,
@@ -102,7 +104,7 @@ import {
 } from '../../domain/constants'
 import type { LogoReservation } from '../../domain/geometry'
 import { deckLogoLayout, type LogoDeck, type ThemeLogoPatch } from '../../domain/logo'
-import { ok, type Result } from '../../domain/result'
+import { err, ok, type Result } from '../../domain/result'
 import {
   SURFACE_BLUR_RANGE,
   SURFACE_BRIGHTNESS_RANGE,
@@ -176,6 +178,13 @@ export interface ThemeEffectsView extends ThemeSurfaceEffects {
 
 export interface ThemeView {
   fonts: ThemeFontsView
+  /**
+   * Utgått, beholdt for klienter fra før `fonts` (§ 15.6 B): skriften
+   * slidetitlene tegnes i (`fonts.titles`). Fjernes i en senere versjon.
+   */
+  headingFont: ThemeFontView
+  /** Utgått, beholdt for klienter fra før `fonts`: skriften brødteksten tegnes i (`fonts.body`). */
+  bodyFont: ThemeFontView
   /** Luft: one multiplier on every distance in the deck. */
   spacing: number
   /** Skriftstørrelse: one multiplier on every type size in the deck. */
@@ -195,8 +204,6 @@ export interface ThemeView {
    * noe selv (§ 14.3).
    */
   cardEffects: ThemeEffectsView
-  /** Om vanlige slides viser fremdriftsindikatoren (§ 15.6 F). */
-  progressIndicator: boolean
   /**
    * Logoen i temaet, eller `null` uten logo. Den settes med `set_theme_logo`,
    * eller i editorens temaeditor; her leses den, så det er tydelig hvorfor
@@ -294,6 +301,8 @@ export function themeView(deck: LogoDeck): ThemeView {
   const { theme } = deck
   return {
     fonts: fontsView(theme.fonts),
+    headingFont: fontView(themeFont(theme, 'titles')),
+    bodyFont: fontView(themeFont(theme, 'body')),
     spacing: theme.spacing,
     fontScale: theme.fontScale,
     boxShadows: theme.boxShadows,
@@ -301,7 +310,6 @@ export function themeView(deck: LogoDeck): ThemeView {
     titledCardStyle: theme.titledCardStyle,
     slideTitleStyle: theme.slideTitleStyle,
     cardEffects: effectsView(theme.cardEffects),
-    progressIndicator: theme.progressIndicator,
     logo: logoView(deck),
   }
 }
@@ -329,6 +337,35 @@ const roleFontSchema = fontIdSchema.nullable().optional()
 
 /** «quicksand, atkinson, …» — the choices, in the description as well as the enum. */
 const fontChoices = GUARANTEED_FONT_IDS.join(', ')
+
+/** Hva hvert tall i skyggen er, med domenets grenser. */
+const BOX_SHADOW_HINTS: Readonly<Record<BoxShadowNumber, string>> = {
+  offsetX: 'Vannrett forskyvning i logiske px, positiv mot høyre',
+  offsetY: 'Loddrett forskyvning i logiske px, positiv nedover',
+  blur: 'Uskarphetsradius i logiske px; 0 er en skarp skygge',
+  spread: 'Spredning i logiske px; negativ gjør skyggen mindre enn flaten',
+  opacity: 'Skyggefargens dekkevne, 0 (usynlig) til 1',
+}
+
+/** Én skyggeverdi: et tall innenfor domenets grenser (`BOX_SHADOW_RANGES`). */
+function boxShadowNumber(property: BoxShadowNumber) {
+  const range = BOX_SHADOW_RANGES[property]
+  return z
+    .number()
+    .min(range.min)
+    .max(range.max)
+    .optional()
+    .describe(`${BOX_SHADOW_HINTS[property]}, ${range.min}–${range.max}.`)
+}
+
+/** Skyggen som delvis endring: utelatte verdier beholdes. */
+const boxShadowInputSchema = z.strictObject({
+  ...(Object.fromEntries(BOX_SHADOW_NUMBERS.map((property) => [property, boxShadowNumber(property)])) as Record<
+    BoxShadowNumber,
+    ReturnType<typeof boxShadowNumber>
+  >),
+  color: z.string().optional().describe('Skyggefargen som hex, #rrggbb eller #rgb. Dekkevnen står i opacity.'),
+})
 
 /** Det samme om effektene der det står: i set_theme og set_zone_card. */
 export const SURFACE_EFFECTS_HINT =
@@ -425,10 +462,23 @@ export const setThemeOperation = defineOperation({
       .describe(
         `Skriftstørrelse: én multiplikator på all typografi, inkludert tittelsonen og kortheaderen. Editorens trinn: ${presetHint(FONT_SCALE_PRESETS)}. Alt mellom ${FONT_SCALE_RANGE.min} og ${FONT_SCALE_RANGE.max} er lov.`,
       ),
+    headingFont: fontIdSchema
+      .optional()
+      .describe(
+        'Utgått: bruk fonts. Beholdt for eldre klienter. Setter skriften for slidetitler og korttitler slik overskriftsskriften alltid har gjort (den felles skriften, uten egne valg for titles og cardTitles); brødteksten beholder skriften den har. Kan ikke sendes sammen med fonts.',
+      ),
+    bodyFont: fontIdSchema
+      .optional()
+      .describe('Utgått: bruk fonts.body. Beholdt for eldre klienter. Kan ikke sendes sammen med fonts.'),
     boxShadows: z
       .boolean()
       .optional()
       .describe('Om kort, bilder, inndelingspiller og miniapp-rammer kaster skygge. Endrer ingen geometri.'),
+    boxShadow: boxShadowInputSchema
+      .optional()
+      .describe(
+        'Skyggen kort, bilder, inndelingspiller og miniapp-rammer kaster når boxShadows er på: forskyvning, uskarphet, spredning, farge og dekkevne, i logiske px (sliden er 1600 × 900). Utelatte verdier beholdes, og verdiene beholdes også mens skyggene er av. Standard er offsetX 0, offsetY 5, blur 16, spread 0, color #000000 og opacity 0.28. Endrer ingen geometri.',
+      ),
     titledCardStyle: z
       .enum(TITLED_CARD_STYLES)
       .optional()
@@ -460,7 +510,9 @@ export const setThemeOperation = defineOperation({
       // in the only sense that matters here: a bigger type size that hides text
       // is refused *together with* the font that came with it, so a deck never
       // ends up half-way into a theme nobody asked for.
-      const themed = setTheme(presentation, patchFrom(input, presentation.theme), structuralOptions(context))
+      const patch = patchFrom(input, presentation.theme)
+      if (!patch.ok) return patch
+      const themed = setTheme(presentation, patch.value, structuralOptions(context))
       if (!themed.ok) return themed
       return ok({
         presentation: themed.value,
@@ -474,24 +526,58 @@ export const setThemeOperation = defineOperation({
 function patchFrom(
   input: {
     fonts?: FontsInput
+    headingFont?: FontId
+    bodyFont?: FontId
     spacing?: number
     fontScale?: number
     boxShadows?: boolean
+    boxShadow?: Partial<BoxShadow>
     titledCardStyle?: TitledCardStyle
     slideTitleStyle?: SlideTitleStyle
     cardEffects?: ThemeEffectsInput
   },
   current: PresentationTheme,
-): Partial<PresentationTheme> {
-  return {
+): Result<Partial<PresentationTheme>> {
+  const fonts = sentFonts(current.fonts, input)
+  if (!fonts.ok) return fonts
+  const boxShadow = input.boxShadow === undefined ? undefined : applyBoxShadowPatch(current.boxShadow, input.boxShadow)
+  if (boxShadow && !boxShadow.ok) return boxShadow
+  return ok({
     ...(input.cardEffects === undefined ? {} : { cardEffects: mergedCardEffects(current.cardEffects, input.cardEffects) }),
-    ...(input.fonts === undefined ? {} : { fonts: mergedFonts(current.fonts, input.fonts) }),
+    ...(fonts.value === undefined ? {} : { fonts: fonts.value }),
+    ...(boxShadow === undefined ? {} : { boxShadow: boxShadow.value }),
     ...(input.spacing === undefined ? {} : { spacing: input.spacing }),
     ...(input.fontScale === undefined ? {} : { fontScale: input.fontScale }),
     ...(input.boxShadows === undefined ? {} : { boxShadows: input.boxShadows }),
     ...(input.titledCardStyle === undefined ? {} : { titledCardStyle: input.titledCardStyle }),
     ...(input.slideTitleStyle === undefined ? {} : { slideTitleStyle: input.slideTitleStyle }),
+  })
+}
+
+/**
+ * Skriftene et kall ber om, eller `undefined` når det ikke ber om noen.
+ * `fonts` er kontrakten; `headingFont` og `bodyFont` er de utgåtte navnene fra
+ * før rollene fantes, med sin gamle betydning: overskriftsskriften gjaldt
+ * slidetitler og korttitler, brødskriften brødteksten. Begge deler i samme kall
+ * ville gitt to svar på det samme, så det avvises.
+ */
+function sentFonts(
+  current: ThemeFonts,
+  input: { fonts?: FontsInput; headingFont?: FontId; bodyFont?: FontId },
+): Result<ThemeFonts | undefined> {
+  const legacy = input.headingFont !== undefined || input.bodyFont !== undefined
+  if (input.fonts !== undefined && legacy) {
+    return err('INVALID_ARGUMENT', 'Send enten fonts eller de utgåtte headingFont/bodyFont, ikke begge.')
   }
+  if (input.fonts !== undefined) return ok(mergedFonts(current, input.fonts))
+  if (!legacy) return ok(undefined)
+  let fonts = current
+  if (input.headingFont !== undefined) {
+    const { titles: _titles, cardTitles: _cardTitles, ...rest } = fonts
+    fonts = withChosenFont(rest, 'titles', fontStackFor(input.headingFont), ['cardTitles'])
+  }
+  if (input.bodyFont !== undefined) fonts = { ...fonts, body: fontStackFor(input.bodyFont) }
+  return ok(fonts)
 }
 
 /** Det et kall kan sende for skriftene: en id setter, `null` følger den felles. */

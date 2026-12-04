@@ -53,7 +53,8 @@ function withDoc<T extends UntitledCardContent | TitledCardContent>(card: T, doc
 
 /**
  * Tittelpiller og kort helt gjennomsiktige, bare med lysstyrke. Aksentformateringen
- * arver tittelpillene. Det andre kortet er heldekkende.
+ * har de samme valgene som tittelpillene (fra v28 følger den fellesverdien, ikke
+ * tittelpillene). Det andre kortet er heldekkende.
  */
 function pillDeck(): Presentation {
   const base = createPresentation({ title: 'Pilleeffekter' })
@@ -72,7 +73,6 @@ function pillDeck(): Presentation {
         ...NEUTRAL_THEME_SURFACE_EFFECTS,
         card: { opacity: 0, blur: 0, brightness: CARD_BRIGHTNESS },
         titlePill: { opacity: 0, blur: 0, brightness: PILL_BRIGHTNESS },
-        // Aksentformateringen følger fellesverdien (§ 15.6 D); her har den tittelpillenes effekt.
         accent: { opacity: 0, blur: 0, brightness: PILL_BRIGHTNESS },
       },
     },
@@ -263,7 +263,7 @@ function animatedPillDeck(): Presentation {
     ...NEUTRAL_THEME_SURFACE_EFFECTS,
     card: { opacity: 0.3, blur: 0, brightness: 1 },
     titlePill: ANIMATED_PILL,
-    accent: { ...ANIMATED_PILL },
+    accent: ANIMATED_PILL,
   }
   const deck: Presentation = {
     ...base,
@@ -312,7 +312,11 @@ function shrunkTitledDeck(): Presentation {
     ...base,
     theme: {
       ...base.theme,
-      cardEffects: { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: { opacity: 0, blur: 0, brightness: 1.4 }, accent: { opacity: 0, blur: 0, brightness: 1.4 } },
+      cardEffects: {
+        ...NEUTRAL_THEME_SURFACE_EFFECTS,
+        titlePill: { opacity: 0, blur: 0, brightness: 1.4 },
+        accent: { opacity: 0, blur: 0, brightness: 1.4 },
+      },
     },
     slides: [base.slides[0], { ...slide, title: titleDoc('Forminsket'), root }],
   }
