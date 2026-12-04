@@ -163,7 +163,7 @@ import { ImageBriefModal } from './ImageBriefModal'
 import { ImageDepositIntroModal } from './ImageDepositIntroModal'
 import { ImageDepositModal } from './ImageDepositModal'
 import { ThemeWorkspace } from './theme/ThemeWorkspace'
-import { ThemeWorkspaceScope } from './theme/themeWorkspaceContext'
+import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import { useUserSettings } from '../../state/userSettings'
 import { PresentView } from '../present/PresentView'
@@ -525,11 +525,17 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
    * editor stays open until the write lands, and the save error already on
    * screen explains why. Pressing again tries once more.
    */
-  const handleBack = useCallback(async (): Promise<void> => {
-    setLeaving(true)
-    const saved = await leaveWhenSaved(autosaveRef.current, onClose)
-    if (!saved) setLeaving(false)
-  }, [onClose])
+  const leaveTheme = useLeaveTheme()
+  const handleBack = useCallback((): void => {
+    // En malendring som pågår, avsluttes først (lagres i malen eller settes
+    // tilbake), slik som når temaflaten lukkes; ellers går editoren rett ut.
+    leaveTheme(() => {
+      setLeaving(true)
+      void leaveWhenSaved(autosaveRef.current, onClose).then((saved) => {
+        if (!saved) setLeaving(false)
+      })
+    })
+  }, [leaveTheme, onClose])
 
   useEffect(() => {
     return () => {
@@ -2276,7 +2282,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       selectedKind: viewedDerivedPage === null ? (selectedLeaf?.content?.kind ?? null) : null,
       canEditZones: viewedDerivedPage === null && contentSlide !== null,
       sandboxCount: presentation.sandbox.length + (presentation.sandboxSlides?.length ?? 0),
-      onBack: () => void handleBack(),
+      onBack: handleBack,
       backPending: leaving,
       onRename: () => {
         setRenameValue(presentation.title)
