@@ -518,7 +518,7 @@ export const setThemeOperation = defineOperation({
       .boolean()
       .optional()
       .describe(
-        `Om fremdriftsindikatoren vises: en stripe på ${PROGRESS_BAR_HEIGHT} px helt nederst på hver ordinær side, forsiden og inndelinger med, i aksentfargen til inndelingen som styrer siden. Den fylles fra 1/N på første side til helt full på siste. Referanseslides og QR-siden har den aldri og telles ikke. Standard er på. Slått på tar den ${PROGRESS_BAR_HEIGHT} px av hovedsonens høyde på hver slide, så en endring som ville gjort en sone for liten avvises med ZONE_TOO_SMALL, og en som ville skjult tekst med CONTENT_DOES_NOT_FIT. Slått av gir hver slide like mye mer plass.`,
+        `Om fremdriftsindikatoren vises: en stripe på ${PROGRESS_BAR_HEIGHT} px helt nederst på hver ordinær side etter forsiden, inndelinger med, i aksentfargen til inndelingen som styrer siden. Den fylles fra 1/N på første slide etter forsiden til helt full på siste. Forsiden, referanseslides og QR-siden har den aldri og telles ikke. Standard er på. Slått på tar den ${PROGRESS_BAR_HEIGHT} px av hovedsonens høyde på hver slide, så en endring som ville gjort en sone for liten avvises med ZONE_TOO_SMALL, og en som ville skjult tekst med CONTENT_DOES_NOT_FIT. Slått av gir hver slide like mye mer plass.`,
       ),
   }),
   run(context, input): Promise<AgentResult<{ presentationId: string; theme: ThemeView }>> {

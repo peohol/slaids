@@ -128,7 +128,7 @@ describe('det som kommer ut', () => {
       slideId: deck.slideId,
     })
 
-    // Forsiden er 1/2 og sliden 2/2: referansesliden etter den telles ikke.
+    // Forsiden telles ikke, så sliden er 1/1: referansesliden etter den telles heller ikke.
     if (shown) expect(html).toMatch(/data-testid="slide-progress-fill" style="[^"]*width:100%;/)
     else expect(html).not.toContain('data-testid="slide-progress"')
     expect(view.revision).toBe(presentationRevision(presentation))
