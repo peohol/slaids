@@ -11,7 +11,7 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { openTheme, nestedContentDeck, stage, watchForErrors } from './helpers'
+import { openTheme, nestedContentDeck, stage, watchForErrors, closeTheme, showThemeExample } from './helpers'
 
 /** Forfedrene til kortflatene (og flatene selv) som ville skjult slidens bakgrunn for et filter. */
 async function backdropRoots(page: Page): Promise<{ surfaces: number; roots: string[] }> {
@@ -48,10 +48,11 @@ test.describe('kortflater og slidens bakgrunn', () => {
     expect(editor.roots, 'editoren og filmstripen').toEqual([])
 
     await openTheme(page)
+    await showThemeExample(page)
     await expect(page.getByTestId('theme-preview')).toBeVisible()
     const theme = await backdropRoots(page)
     expect(theme.roots, 'temaforhåndsvisningen').toEqual([])
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     await page.getByTestId('present').click()
     await expect(page.getByTestId('present-view')).toBeVisible()

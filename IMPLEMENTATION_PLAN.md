@@ -3829,7 +3829,7 @@ editoren, valideringen, migreringen og agentkontrakten leser den listen.
 Når en ny presentasjon opprettes, spørres det bare om **tittelen**. Dekket
 lages med gjeldende standardtema, og temaeditoren åpnes straks over det – se
 § 15.1. Fonter, luft, skriftstørrelse, kortutseende og forsidens to farger
-velges der, i den samme editoren som **Presentasjon → Tema** åpner.
+velges der, i temaflaten som alltid står nederst i editoren (§ 15.6 A).
 
 Fontene gjelder globalt i presentasjonen. Bakgrunnsfargen gjør det ikke: den
 settes på forsiden og arves av slidene fram til neste seksjon – se §8.5.
@@ -3929,10 +3929,10 @@ allerede er lagret lokalt, gjelder til brukeren velger en mal som standard.
 
 > § 15.6 A erstatter ThemeModal med en ikke-modal arbeidsflate; felles opprettelsesflyt og ekte renderer består.
 
-**Én editor.** Temaflaten (`ThemeWorkspace`, § 15.6 A) er den samme
-komponenten uansett hvor den åpnes fra: rett etter at et dekk er opprettet, og
-fra **Presentasjon → Tema**. Det finnes ingen egen «ny presentasjon»-variant av
-den.
+**Én editor.** Temaflaten (`ThemeWorkspace`, § 15.6 A) står alltid nederst i
+editoren, sammenfoldet til vanlig og fast utfoldet rett etter at et dekk er
+opprettet. Det finnes ingen egen «ny presentasjon»-variant av den, og ingen
+menyoppføring som åpner den.
 
 **Opprettelse er tittel og ingenting annet.** Dialogen for ny presentasjon har
 tittelfeltet, **Avbryt** og **Opprett**. **Opprett** gjør tre ting i rekkefølge:
@@ -3940,11 +3940,11 @@ tittelfeltet, **Avbryt** og **Opprett**. **Opprett** gjør tre ting i rekkefølg
 1. lager dekket med `createDeck` i gjeldende standardtema og standardfargene
    (`DEFAULT_BACKGROUND_COLOR`, `DEFAULT_PILL_COLOR`) og lagrer det;
 2. åpner det i editoren;
-3. åpner temaflaten under det.
+3. folder ut temaflaten under det.
 
-Dekket finnes fra trinn 1. Å lukke temaflaten med krysset er å beholde dekket
-slik det er, aldri å angre opprettelsen. Hver endring i temaflaten er en
-vanlig, angrebar dokumentendring, akkurat som når den åpnes fra menyen.
+Dekket finnes fra trinn 1. Å folde sammen temaflaten er å beholde dekket slik
+det er, aldri å angre opprettelsen. Hver endring i temaflaten er en vanlig,
+angrebar dokumentendring.
 
 **Forsidens farger.** Temaflatens Farger-fane har forsidens
 bakgrunnsfarge og aksentfarge. De er *forsidens* (`slides[0]`), ikke nye globale
@@ -4354,22 +4354,45 @@ løsning under implementeringen, slik at spesifikasjonen igjen er entydig.
 - Samme arbeidsflate ved opprettelse: dagens titteldialog lager
   dekket og åpner temaet direkte i editoren. Ingen egen variant.
   Andre dialoger som gradienteditoren kan fortsatt være modale.
+- *Endret av eieren 4.12.2026 (erstatter «Behold Presentasjon → Tema»,
+  lukking og eksempelets plass over):* Flaten står alltid nederst og
+  kan ikke skjules helt; den er sammenfoldet til fanerekken som
+  utgangspunkt og åpnes ikke lenger fra Presentasjon-menyen. På stor
+  skjerm folder den seg animert ut når pekeren kommer over den
+  sammenfoldet, og sammen igjen når pekeren går ut; en knapp slår
+  dette av, så den bare åpnes og lukkes for hånd. Eksempelet er skjult
+  som standard og vises, omtrent fire ganger større enn før, til høyre
+  over Eksempel-knappen. «Gjenopprett» setter temaet tilbake til
+  tilstanden da presentasjonen ble åpnet.
 
 *Løsning:* `src/ui/editor/theme/`. `ThemeWorkspace` tegnes av begge skallene
 der statuslinjen stod (som er fjernet; sidenummeret står i filmstripen).
-Tilstanden (åpen, fane, høyde per skall, sammenfoldet, eksempel per skall,
-lukkede grupper, bildet av temaet ved åpning) står i en egen liten butikk
-(`themeWorkspaceStore.ts`), så den overlever skallbytte og navigasjon; fane,
-høyde og eksempelvalg huskes med `prefs.ts`. Høyden begrenses så sliden alltid
-beholder minst 30 % av plassen. Fanene er en liste (`themeTabs.ts` +
+Tilstanden (fane, høyde per skall, sammenfoldet, kikk, pekervalg, eksempel
+per skall, lukkede grupper, bildet av temaet da presentasjonen ble åpnet)
+står i en egen liten butikk (`themeWorkspaceStore.ts`), så den overlever
+skallbytte og navigasjon; editoren knytter flaten til dekket når det lastes
+(`attach`) og løser den når editoren lukkes (`detach`). Fane, høyde og
+pekervalg huskes med `prefs.ts`; eksemplet skjules når et dekk åpnes og når
+flaten foldes sammen. Et kikk (pekeren over en sammenfoldet flate) legger
+flaten over sliden med negativ toppmarg, så sliden står stille; et trykk på
+en fane eller pilknappen folder den fast ut, og da tar den plass fra sliden.
+Pekeren som går ut, folder den sammen etter et kort opphold. Høyden begrenses
+så sliden alltid beholder minst 30 % av plassen. Fanene er en liste (`themeTabs.ts` +
 `tabs/`) av små grupper (`ThemeGroup`, med tilbakestilling per gruppe via
 `themeChange.ts`), så en ny gruppe er én komponent og én linje i sin fane.
 Endringer går gjennom `setTheme` med `HUMAN_EDIT`; «Opprinnelig» er et utkast
-(`showPreview`) av `applyThemeTemplate` med temaet fra åpningen, og ryddes ved
-lukking. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
+(`showPreview`) av `applyThemeTemplate` med temaet fra åpningen; knappen står
+i fanerekken, så den kan slås av også når flaten er sammenfoldet, og utkastet
+ryddes når editoren lukkes. «Gjenopprett» er `restoreTheme` med det samme bildet, ett
+angrebart steg. Et gjenopprettingspunkt (også det «Avbryt» i en malendring
+bruker) holder logofilen sin hel i editoren (`retainAssets`), så en
+bildeoptimalisering ikke beskjærer eller sletter den, og følger filer som er
+byttet ut uten angresteg (`assetReplacements`). Er logofilen slettet for godt,
+settes resten av temaet tilbake uten logo, og personen får beskjed. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
 meldes med `useThemeTask`, så «Lagre i malen» venter på det også om fanen
-byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i filmstripens spalte;
-filmstripen får like mye luft nederst som eksemplet tar.
+byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i en skjerm til høyre
+over flaten, rett over Eksempel-knappen, fire filmstripebredder bred så langt
+vinduet tillater, og lavere i lave vinduer.
 
 ### B. Skriftvelger og Google Fonts
 
@@ -5132,14 +5155,14 @@ for radene som fantes fra før uten å røre `document` – og dermed uten å fl
 
 ## 22\. Editor shell
 
-> Etter § 15.6 A fjernes den gamle bunnstatuslinjen; temaarbeidsflaten ligger nederst når åpen.
+> Etter § 15.6 A fjernes den gamle bunnstatuslinjen; temaarbeidsflaten står alltid nederst.
 
 Editoren skal minst ha:
 
 - top toolbar;
 - slide-filmstrip/sidebar;
 - sentral slide stage;
-- temaflaten nederst når den er åpen (§ 15.6 A); ingen statuslinje;
+- temaflaten nederst, alltid til stede og sammenfoldet til vanlig (§ 15.6 A); ingen statuslinje;
 - enkel indikator for innholdsmodus vs sonemodus (Innhold/Soner i verktøylinjen);
 - autosave-status.
 

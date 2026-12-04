@@ -4080,9 +4080,25 @@
   flex-direction: column;
   flex: 0 0 auto;
   min-height: 0;
+  box-sizing: border-box;
   border-top: 1px solid var(--chrome-border-strong);
   background: var(--chrome-bg-raised);
   box-shadow: 0 -8px 20px -16px var(--chrome-shadow-strong);
+  /* Folding glir: høyden, og for en flate pekeren har foldet ut, hvor høyt den når over sliden. */
+  transition:
+    height 0.2s ease,
+    margin-top 0.2s ease;
+}
+
+/* Foldet ut av pekeren ligger flaten over sliden, med en tydeligere skygge. */
+.theme-workspace[data-peeking] {
+  box-shadow: 0 -12px 28px -12px var(--chrome-shadow-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-workspace {
+    transition: none;
+  }
 }
 
 /*
@@ -4254,10 +4270,17 @@
 .theme-workspace__body {
   flex: 1;
   min-height: 0;
+  /* Sammenfoldet er valgene borte når foldingen har glidd ferdig. */
+  transition: visibility 0s;
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   background: var(--chrome-bg-inset);
+}
+
+.theme-workspace[data-collapsed] .theme-workspace__body {
+  visibility: hidden;
+  transition-delay: 0.2s;
 }
 
 .theme-workspace__groups {
@@ -4519,18 +4542,23 @@ span.theme-shadow__color {
 }
 
 /* ------------------------------------------------------------------ *
- * Eksempelskjermen: en liten skjerm som stikker opp til venstre over flaten,
- * over nederste del av filmstripen. Filmstripen gir plass under seg
- * (`--theme-example-height`), så «Ny slide» aldri havner bak den.
+ * Eksempelskjermen: en skjerm som stikker opp til høyre over flaten, over
+ * Eksempel-knappen som viser den. Omtrent fire ganger så bred som filmstripens
+ * miniatyrer, men aldri bredere enn plassen ved siden av filmstripen, og aldri
+ * høyere enn plassen sliden over har.
  * ------------------------------------------------------------------ */
 
 .theme-example {
+  --theme-example-width: min(
+    calc(4 * (var(--filmstrip-width) - 16px)),
+    calc(100vw - var(--filmstrip-width) - 32px)
+  );
   position: absolute;
   bottom: calc(100% + 8px);
-  left: 8px;
+  right: 8px;
   z-index: 6;
   box-sizing: border-box;
-  width: calc(var(--filmstrip-width) - 16px);
+  width: var(--theme-example-width);
   padding: 4px 6px 6px;
   border: 1px solid var(--chrome-border-strong);
   border-radius: var(--radius-md);
@@ -4561,14 +4589,10 @@ span.theme-shadow__color {
   min-height: 22px;
 }
 
-/* I lave vinduer krymper eksemplet etter plassen sliden har igjen. */
+/* Eksemplet krymper etter plassen sliden over har igjen. */
 .theme-example .theme-preview {
   max-width: none;
-  max-height: max(60px, calc(var(--theme-stage-room, 400px) * 0.45 - 40px));
-}
-
-.editor .filmstrip {
-  padding-bottom: var(--theme-example-height, 0px);
+  max-height: max(60px, calc(var(--theme-stage-room, 400px) - 56px));
 }
 
 /* ------------------------------------------------------------------ *
@@ -4623,7 +4647,7 @@ span.theme-shadow__color {
 }
 
 .theme-workspace[data-shell='compact'] .theme-example {
-  width: min(46vw, 240px);
+  --theme-example-width: calc(100vw - 16px);
 }
 
 /* ------------------------------------------------------------------ *

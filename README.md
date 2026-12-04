@@ -87,25 +87,32 @@ layoutet er nestet.
 
 **Tema**
 
-- temaet redigeres i **temaflaten**, en ikke-modal flate under gjeldende slide
-  (Presentasjon → Tema, og straks etter at et nytt dekk er opprettet). Sliden
-  over krymper til plassen som er igjen, beskjæres aldri, og navigasjon
-  mellom slides virker mens flaten er åpen
+- temaet redigeres i **temaflaten**, som alltid står nederst i editoren under
+  gjeldende slide. Til vanlig er den sammenfoldet til fanerekken; den kan ikke
+  skjules helt, og den står fast åpen straks etter at et nytt dekk er
+  opprettet. Et trykk på en fane eller pilknappen folder den ut og lar den
+  stå; da krymper sliden over til plassen som er igjen, beskjæres aldri, og
+  navigasjon mellom slides virker mens flaten er åpen
+- på stor skjerm folder flaten seg ut, animert og over sliden, når pekeren
+  kommer over den, og sammen igjen når pekeren går ut. Knappen med siktet
+  slår dette av, så flaten bare åpnes og lukkes for hånd; valget huskes
 - seks faner: Maler, Logo, Utforming, Skrift, Farger og Effekter, med små
   grupper side om side (fanen ruller sidelengs ved behov) og tilbakestilling
   per gruppe. Fargefanen endrer forsidens farger og sier fra når gjeldende
   slide styres av en annen inndeling
 - hver endring vises straks på sliden og er vanlige angresteg, også etter at
-  flaten er lukket; ett dra i en glidebryter er ett angresteg
-- «Opprinnelig» viser temaet slik det var da flaten ble åpnet, uten å endre
-  dokumentet eller historikken
-- et eksempel tegnet av den ekte rendreren (slidetittel, begge korttyper,
-  aksent, brødtekst, inndelingspille og logo) står som en liten skjerm over
-  flaten, i filmstripens spalte; det kan skjules
+  flaten er foldet sammen; ett dra i en glidebryter er ett angresteg
+- «Opprinnelig» viser temaet slik det var da presentasjonen ble åpnet, uten å
+  endre dokumentet eller historikken. «Gjenopprett» setter temaet, forsidens
+  farger og logoen tilbake dit, som ett angrebart steg
+- «Eksempel» viser en slide tegnet av den ekte rendreren (slidetittel, begge
+  korttyper, aksent, brødtekst, inndelingspille og logo) som en stor skjerm
+  til høyre over flaten, rett over knappen. Den er skjult når presentasjonen
+  åpnes og når flaten foldes sammen
 - høyden dras eller stilles med piltastene, og flaten kan foldes sammen til
   fanerekken uten å lukkes. På telefon står gruppene under hverandre og kan
-  legges sammen, og eksemplet er skjult til det slås på. Fane, høyde og
-  eksempelvalg huskes som innstillinger i nettleseren, ikke i dekket
+  legges sammen. Fane, høyde og pekervalget huskes som innstillinger i
+  nettleseren, ikke i dekket
 - editoren har ingen statuslinje: sidenummeret står i filmstripen, og
   hurtigtastene under Verktøy
 

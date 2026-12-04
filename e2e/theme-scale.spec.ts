@@ -17,6 +17,7 @@ import {
   watchForErrors,
   worstOverflow,
   zoneRects,
+  closeTheme,
 } from './helpers'
 
 /** What «Luftig» comes to: one step above the «Normal» a new deck opens in. */
@@ -67,7 +68,7 @@ test.describe('luft and skriftstørrelse', () => {
 
     await openTheme(page, 'layout')
     await page.getByTestId(`theme-spacing-${AIRY}`).click()
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     // One dial, every distance: the slide gap and the card padding move
     // together, so there is still exactly one gap — a wider one.
@@ -92,7 +93,7 @@ test.describe('luft and skriftstørrelse', () => {
     const before = await renderedBodySize(page)
     await openTheme(page, 'fonts')
     await page.getByTestId('theme-font-scale-1.6').click()
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     await expect.poll(() => renderedBodySize(page)).toBeGreaterThan(before)
     expect(await worstOverflow(page)).toBeLessThanOrEqual(1)
@@ -145,7 +146,7 @@ test.describe('luft and skriftstørrelse', () => {
     await page.getByTestId('theme-template-as-default').check()
     await page.getByTestId('theme-template-submit').click()
     await expect(toast(page, 'nye presentasjoner starter i den')).toBeVisible()
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
 
     // Reloading lands back in the deck that was open, so go to the library
     // first — and wait for it, since leaving saves before it lets go.

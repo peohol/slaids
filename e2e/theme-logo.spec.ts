@@ -20,6 +20,7 @@ import {
   watchForErrors,
   zoneRects,
   type ZoneRect,
+  showThemeExample,
 } from './helpers'
 
 /** En bred logo, tre ganger så bred som høy. */
@@ -130,6 +131,7 @@ test.describe('logo i temaet', () => {
       await uploadLogo(page)
       await expect(page.getByTestId('theme-logo-thumb').locator('img')).toBeVisible()
       // Eksempelsliden tegner logoen også.
+      await showThemeExample(page)
       await expect(page.getByTestId('theme-preview').getByTestId('slide-logo')).toBeVisible()
       await closeTheme(page)
 

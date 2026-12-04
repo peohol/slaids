@@ -11,7 +11,7 @@
  * Avhengighetene kan byttes ut, så reglene kan testes uten lager og editor.
  */
 
-import { applyThemeTemplate, registerAsset } from '../../domain/commands'
+import { applyThemeTemplate, registerAsset, replacedAssetId } from '../../domain/commands'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
 import { newThemeTemplateId } from '../../domain/ids'
 import { describeError, err, ok, type Result } from '../../domain/result'
@@ -149,18 +149,71 @@ export function themeRestorePoint(presentation: Presentation): ThemeRestorePoint
 }
 
 /**
+ * Hold logofilen til et tema som kan settes tilbake, hel, under `owner` – eller
+ * slipp den (`null`). En optimalisering beskjærer eller sletter den da ikke selv
+ * om den bare vises i en beskåret sone; å slette ubrukte filer kan fortsatt
+ * slette den, og da settes temaet tilbake uten logo.
+ */
+export function retainRestoreLogo(
+  owner: string,
+  point: ThemeRestorePoint | null,
+  dependencies: Pick<ThemeTemplateDependencies, 'store'> = DEFAULTS,
+): void {
+  dependencies.store.getState().retainAssets(owner, point?.logoAssetId ? [point.logoAssetId] : [])
+}
+
+/**
+ * Det av punktet som kan brukes på presentasjonen slik den er nå. Logoen
+ * finnes der den står nå om filen er byttet ut uten angresteg
+ * (`replacements`, fra bildeoptimaliseringen). En logo hvis fil ikke lenger
+ * finnes i presentasjonen (slettet for godt), kan ikke settes tilbake; resten
+ * av temaet kan, uten logo.
+ */
+export function restorableTheme(
+  point: ThemeRestorePoint,
+  presentation: Presentation,
+  replacements: ReadonlyMap<string, string>,
+): { content: ThemeTemplateContent; logoAssetId: string | null; logoMissing: boolean } {
+  const { content } = point
+  const logoAssetId = point.logoAssetId && replacedAssetId(point.logoAssetId, replacements)
+  if (!logoAssetId || !content.logo) return { content, logoAssetId, logoMissing: false }
+  const asset = presentation.assets.find((entry) => entry.id === logoAssetId)
+  if (!asset) return { content: { ...content, logo: null }, logoAssetId: null, logoMissing: true }
+  if (asset.id === point.logoAssetId) return { content, logoAssetId, logoMissing: false }
+  // En utbyttet fil beskrives av filen som står nå, slik temaet blir etter
+  // gjenopprettingen – ellers ser et tema som er satt tilbake, endret ut.
+  const { id: _id, ...file } = asset
+  const settings = { ...content.logo.settings, aspect: asset.width / asset.height }
+  return { content: { ...content, logo: { file, settings } }, logoAssetId, logoMissing: false }
+}
+
+/** Det som sies når temaet settes tilbake uten logoen det hadde. */
+export const RESTORED_WITHOUT_LOGO = 'Den opprinnelige logofilen er slettet, så temaet er satt tilbake uten logo.'
+
+/**
+ * Hvordan en gjenoppretting gikk: satt tilbake (med eller uten logo), avvist
+ * av kommandoen, eller ikke forsøkt fordi en annen presentasjon er åpnet.
+ */
+export type RestoreOutcome = 'restored' | 'restored-without-logo' | 'refused' | 'moved-on'
+
+/**
  * Sett temaet, forsidens farger og logoen tilbake slik de var, som ett
  * angrebart steg. Gjør ingenting når en annen presentasjon er åpnet.
  */
 export function restoreTheme(
   point: ThemeRestorePoint,
   dependencies: Pick<ThemeTemplateDependencies, 'store'> = DEFAULTS,
-): boolean {
+): RestoreOutcome {
   const state = dependencies.store.getState()
-  if (state.presentation?.id !== point.presentationId) return false
-  return state.run(RESTORE_LABEL, (current) =>
-    applyThemeTemplate(current, point.content, point.logoAssetId, HUMAN_EDIT),
-  )
+  if (state.presentation?.id !== point.presentationId) return 'moved-on'
+  let logoMissing = false
+  const restored = state.run(RESTORE_LABEL, (current) => {
+    const usable = restorableTheme(point, current, state.assetReplacements)
+    logoMissing = usable.logoMissing
+    return applyThemeTemplate(current, usable.content, usable.logoAssetId, HUMAN_EDIT)
+  })
+  if (!restored) return 'refused'
+  return logoMissing ? 'restored-without-logo' : 'restored'
 }
 
 /** Hvordan det gikk: brukt, eller hvorfor ikke. */

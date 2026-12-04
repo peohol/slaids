@@ -8,6 +8,7 @@ import {
   openTheme,
   showThemeTab,
   stage,
+  waitForSaved,
   watchForErrors,
   zoneRects,
 } from './helpers'
@@ -112,6 +113,15 @@ test('«Opprinnelig» tegner logo og referanseside med samme tema som stripen', 
   await closeTheme(page)
   await expect(stage(page).getByTestId('slide-logo')).toBeVisible()
   const tall = await stageLogoHeight(page)
+  // «Opprinnelig» er temaet slik det var da presentasjonen ble åpnet: åpne den på nytt her.
+  const shownSlide = await page.getByTestId('filmstrip-item').evaluateAll((items) =>
+    items.findIndex((item) => item.classList.contains('filmstrip__item--active')),
+  )
+  await waitForSaved(page)
+  await page.reload()
+  if (shownSlide > 0) await page.getByTestId('filmstrip-item').nth(shownSlide).click()
+  await expect(stage(page).getByTestId('slide-logo')).toBeVisible()
+  await expect.poll(() => stageLogoHeight(page)).toBeCloseTo(tall, 0)
 
   // Stripen på igjen: logoen får ikke lenger gå helt ned.
   const toggle = (await openTheme(page, 'layout')).getByTestId('theme-progress')

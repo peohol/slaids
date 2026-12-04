@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { showThemeTab, themeWorkspace, addContentToZone, addPage, stage, waitForSaved, zoneRects } from './helpers'
+import { showThemeTab, themeWorkspace, addContentToZone, addPage, stage, waitForSaved, zoneRects, closeTheme } from './helpers'
 import { areaOf, difference, expectMoving, visible } from './meshMotion'
 
 /**
@@ -42,7 +42,7 @@ async function animatedFront(page: Page, field: 'background' | 'accent' = 'backg
   await expect(dialog.getByTestId('mesh-play')).toBeVisible()
   await dialog.getByTestId('gradient-dialog-done').click()
   await page.keyboard.press('Escape')
-  await page.getByTestId('theme-done').click()
+  await closeTheme(page)
   await waitForSaved(page)
 }
 

@@ -809,20 +809,52 @@ export async function showThemeTab(page: Page, tab: ThemeTab): Promise<Locator> 
   return panel
 }
 
-/** Åpne temaflaten fra Presentasjon → Tema, eventuelt på en bestemt fane. */
+/**
+ * Fold ut temaflaten, som alltid står nederst i editoren, eventuelt på en
+ * bestemt fane. Et trykk på utfoldingsknappen lar den stå åpen.
+ */
 export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
-  await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  await expect(themeWorkspace(page)).toBeVisible()
-  return tab ? showThemeTab(page, tab) : themeWorkspace(page)
+  const workspace = themeWorkspace(page)
+  await expect(workspace).toBeVisible()
+  if ((await workspace.getAttribute('data-collapsed')) !== null || (await workspace.getAttribute('data-peeking')) !== null) {
+    await workspace.getByTestId('theme-workspace-collapse').click()
+  }
+  await expect(workspace).not.toHaveAttribute('data-collapsed')
+  await expect(workspace).not.toHaveAttribute('data-peeking')
+  await themeWorkspaceSettled(page)
+  return tab ? showThemeTab(page, tab) : workspace
 }
 
-/** Lukk temaflaten. Endringene beholdes. */
-export async function closeTheme(page: Page): Promise<void> {
-  await themeWorkspace(page).getByTestId('theme-done').click()
-  await expect(themeWorkspace(page)).toHaveCount(0)
-  // Scenen får mer plass når flaten lukkes, og ny skala et bilde eller to
-  // senere. Et punkt på sliden regnet om før det, treffer der sliden var.
+/**
+ * Vent til temaflaten har foldet seg ut eller sammen og scenen har fått sin nye
+ * plass. Flaten glir, og et punkt målt underveis treffer der den var.
+ */
+async function themeWorkspaceSettled(page: Page): Promise<void> {
+  await themeWorkspace(page).evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+  )
   await stageSettled(page)
+}
+
+/** Vis eksempelsliden over temaflaten. Den er skjult når en presentasjon åpnes. */
+export async function showThemeExample(page: Page): Promise<Locator> {
+  const toggle = themeWorkspace(page).getByTestId('theme-example-toggle')
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  const example = page.getByTestId('theme-example')
+  await expect(example).toBeVisible()
+  return example
+}
+
+/** Fold sammen temaflaten. Den står igjen som fanerekken, og endringene beholdes. */
+export async function closeTheme(page: Page): Promise<void> {
+  const workspace = themeWorkspace(page)
+  if ((await workspace.getAttribute('data-collapsed')) === null) {
+    await workspace.getByTestId('theme-workspace-collapse').click()
+  }
+  await expect(workspace).toHaveAttribute('data-collapsed', '')
+  // Scenen får mer plass når flaten foldes sammen, og ny skala et bilde eller to
+  // senere. Et punkt på sliden regnet om før det, treffer der sliden var.
+  await themeWorkspaceSettled(page)
 }
 
 /** Plassene i Skrifter-fanen: den felles skriften og hver rolle som kan ha sin egen. */

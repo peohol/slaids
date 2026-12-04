@@ -371,6 +371,21 @@ export function replaceAssetUses(
   return ok(touch({ ...next, assets: [...assets, to] }))
 }
 
+/**
+ * Where a file stands now, after files were replaced without an undo step
+ * (`replacements` goes from the file that went to the one shown in its place,
+ * and may chain). A file that was not replaced answers with itself.
+ */
+export function replacedAssetId(id: string, replacements: ReadonlyMap<string, string>): string {
+  let current = id
+  const seen = new Set<string>()
+  while (replacements.has(current) && !seen.has(current)) {
+    seen.add(current)
+    current = replacements.get(current)!
+  }
+  return current
+}
+
 /** A picture node re-pointed at another file, carrying that file's proportions. */
 function inlineNodePointingAt(node: RichNode, assetId: string, aspect: number | null): RichNode {
   const attrs: Record<string, unknown> = { ...node.attrs, assetId }

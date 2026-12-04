@@ -16,7 +16,7 @@
 
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
-import { backToLibrary, clickZone, stage, zoneRects } from './helpers'
+import { backToLibrary, clickZone, stage, zoneRects, closeTheme } from './helpers'
 
 declare global {
   interface Window {
@@ -64,7 +64,7 @@ const TASKS: Task[] = [
       await page.getByTestId('new-presentation').click()
       await page.getByTestId('presentation-title-input').fill('Oppgavematrise')
       await page.getByTestId('create-presentation').click()
-      await page.getByTestId('theme-done').click()
+      await closeTheme(page)
       await expect(page.getByTestId('stage-slide')).toBeVisible()
     },
   },

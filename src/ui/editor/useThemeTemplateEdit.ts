@@ -28,17 +28,22 @@
  * lagring av malen.
  */
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ThemeTemplate, ThemeTemplateVisibility } from '../../domain/themeTemplate'
 import { useEditorStore } from '../../state/store'
 import { notify } from '../../state/toast'
 import {
   applyThemeTemplateToOpenDeck,
+  RESTORED_WITHOUT_LOGO,
   restoreTheme,
+  retainRestoreLogo,
   themeRestorePoint,
   updateThemeTemplateFromDeck,
   type ThemeRestorePoint,
 } from './themeTemplates'
+
+/** Navnet temaet fra før malendringen holder logofilen sin under; se `retainRestoreLogo`. */
+const EDIT_OWNER = 'theme-template-edit'
 
 export const WAIT_MESSAGE = 'Vent litt: temaeditoren er ikke ferdig med forrige endring.'
 
@@ -147,12 +152,27 @@ export function useThemeTemplateEdit(): ThemeTemplateEdit {
     setEditing((current) => (current ? { ...current, ...patch } : current))
   }, [])
 
+  // Temaet fra før malendringen holder logofilen sin hel så lenge endringen pågår.
+  const restorePoint = editing?.restore ?? null
+  useEffect(() => {
+    retainRestoreLogo(EDIT_OWNER, restorePoint)
+    return () => retainRestoreLogo(EDIT_OWNER, null)
+  }, [restorePoint])
+
   const cancel = useCallback((): boolean => {
     if (busy || settling) {
       notify.info(WAIT_MESSAGE)
       return false
     }
-    if (editing) restoreTheme(editing.restore)
+    if (editing) {
+      const outcome = restoreTheme(editing.restore)
+      if (outcome === 'refused') {
+        // Presentasjonen står som malen gjorde den; endringen pågår, så den kan prøves igjen eller lagres.
+        notify.error('Temaet kunne ikke settes tilbake, så malendringen er ikke avbrutt.')
+        return false
+      }
+      if (outcome === 'restored-without-logo') notify.info(RESTORED_WITHOUT_LOGO)
+    }
     setEditing(null)
     return true
   }, [editing, busy, settling])

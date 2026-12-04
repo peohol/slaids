@@ -430,8 +430,9 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         if (cancelled) return
         setPresentation(loaded)
         setLoading(false)
-        // Et nettopp opprettet dekk åpner rett i temaarbeidsflaten (§ 15.1, § 15.6 A).
-        if (openThemeOnLoad) useThemeWorkspace.getState().openFor(loaded)
+        // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
+        // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
+        useThemeWorkspace.getState().attach(loaded, openThemeOnLoad)
         /*
          * A deck that is waiting for its pictures says so as it opens.
          *
@@ -454,7 +455,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   }, [presentationId, openThemeOnLoad, setLoadError, setLoading, setPresentation])
 
   // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
-  useEffect(() => () => useThemeWorkspace.getState().close(), [])
+  useEffect(() => () => useThemeWorkspace.getState().detach(), [])
 
   /**
    * How many pictures the deck is still waiting for, or 0.
@@ -2310,17 +2311,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       onShowShortcuts: () => setShortcutsOpen(true),
       onEditAutocorrect: () => setAutocorrectOpen(true),
       onPresent: () => setPresenting(true),
-      onOpenTheme: () => {
-        // Temaflaten er en stor flate: på en kompakt skjerm viker det som ellers
-        // fyller bunnen for den – panelet, sonemodusens panel, Ideer og Sandkassen.
-        if (compact) {
-          setCompactPanel(null)
-          setMode('content')
-          setIdeasOpen(false)
-          setSandboxOpen(false)
-        }
-        useThemeWorkspace.getState().openFor(presentation)
-      },
       onOpenImageBrief: () => setImageStep('brief'),
       onOptimizeImages: () => setOptimizeScope({ kind: 'all' }),
       onOpenFiles: () => setFilesOpen(true),

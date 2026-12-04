@@ -95,7 +95,6 @@ function mountShared(): HTMLElement {
           onToggleIdeas={noop}
           onToggleSandbox={noop}
           onPresent={noop}
-          onOpenTheme={noop}
           onOpenImageBrief={noop}
           onOptimizeImages={noop}
           onOpenFiles={noop}

@@ -14,7 +14,6 @@ export interface PresentationToolHandlers {
   /** False on a derived page or the cover: there is no zone tree for a template. */
   canEditZones: boolean
   onRename: () => void
-  onOpenTheme: () => void
   onOpenTemplates: () => void
   onOpenReferences: () => void
   onOpenImageBrief: () => void
@@ -30,7 +29,6 @@ export interface PresentationToolHandlers {
 export function presentationToolEntries(handlers: PresentationToolHandlers): MenuAction[] {
   return [
     { kind: 'action', id: 'rename', label: 'Gi presentasjonen nytt navn …', icon: 'edit', testId: 'menu-rename', onSelect: handlers.onRename },
-    { kind: 'action', id: 'theme', label: 'Tema …', icon: 'palette', testId: 'open-theme', onSelect: handlers.onOpenTheme },
     {
       kind: 'action',
       id: 'templates',

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HISTORY_REVEAL_DELAY_MS, shownPresentation, useEditorStore } from './store'
+import { HISTORY_REVEAL_DELAY_MS, retainedAssetIds, shownPresentation, useEditorStore } from './store'
 import { useToasts } from './toast'
 import { createInteractiveSlide, createPresentation } from '../domain/presentation'
 import { createLeaf, createSplit, findNode } from '../domain/layout'
@@ -771,5 +771,36 @@ describe('image deposit guard', () => {
     expect(committed).toBe(true)
     expect(useEditorStore.getState().pendingDepositBreak).toBeNull()
     expect(depositIsOpen(useEditorStore.getState().presentation as Presentation)).toBe(true)
+  })
+})
+
+describe('files replaced and held outside the document', () => {
+  it('collects replacements from irreversible rewrites, and forgets them for the next deck', () => {
+    const deck = createPresentation({ title: 'Filer' })
+    const store = useEditorStore.getState()
+    store.setPresentation(deck)
+    store.replaceDocument(deck, new Map([['a_1', 'a_2']]))
+    store.replaceDocument(deck, new Map([['a_2', 'a_3']]))
+    store.replaceDocument(deck)
+    expect(useEditorStore.getState().assetReplacements).toEqual(
+      new Map([
+        ['a_1', 'a_2'],
+        ['a_2', 'a_3'],
+      ]),
+    )
+    store.setPresentation(createPresentation({ title: 'Neste' }))
+    expect(useEditorStore.getState().assetReplacements.size).toBe(0)
+  })
+
+  it('answers the held files by the id they have now, and lets an owner go', () => {
+    const store = useEditorStore.getState()
+    store.setPresentation(createPresentation({ title: 'Holdt' }))
+    store.retainAssets('tema', ['a_1'])
+    store.retainAssets('mal', ['a_9'])
+    store.replaceDocument(useEditorStore.getState().presentation!, new Map([['a_1', 'a_2'], ['a_2', 'a_3']]))
+    expect(retainedAssetIds(useEditorStore.getState())).toEqual(new Set(['a_3', 'a_9']))
+    store.retainAssets('mal', [])
+    store.retainAssets('tema', [])
+    expect(useEditorStore.getState().retainedAssets.size).toBe(0)
   })
 })

@@ -38,7 +38,7 @@
 
 import { acceptAsset } from '../domain/assetIngress'
 import { hashBytes } from '../domain/assetHash'
-import { mergeDuplicateAssets, replaceAssetUses, usedAssetIds } from '../domain/commands'
+import { mergeDuplicateAssets, replaceAssetUses, replacedAssetId, usedAssetIds } from '../domain/commands'
 import { newAssetId } from '../domain/ids'
 import { rasterFacts, stripRasterMetadata } from '../domain/imageMetadata'
 import {
@@ -189,6 +189,8 @@ export interface ImageAnalysis {
   duplicates: MergedDuplicate[]
   items: AnalysisItem[]
   summary: AnalysisSummary
+  /** Filer som holdes hele utenfor dokumentet, slik de heter etter sammenslåingen. */
+  retained: ReadonlySet<string>
 }
 
 export interface ProgressReport {
@@ -204,6 +206,12 @@ export interface AnalysisDependencies {
   processor: RasterProcessor
   onProgress?: (progress: ProgressReport) => void
   signal?: AbortSignal
+  /**
+   * Filer noen utenfor dokumentet trenger hele – logoen i et tema som kan
+   * settes tilbake. De beskjæres ikke, og en sone som beskjæres, får sin egen
+   * kopi mens originalen blir liggende. Se `EditorState.retainedAssets`.
+   */
+  retained?: ReadonlySet<string>
 }
 
 /**
@@ -250,7 +258,9 @@ export async function analyzeImages(
   }
 
   // Step two: what each remaining file would become.
-  const plans = planOptimization(working, scope)
+  const merges = new Map(duplicates.map((duplicate) => [duplicate.ref.id, duplicate.keptId]))
+  const retained = new Set([...(deps.retained ?? [])].map((id) => replacedAssetId(id, merges)))
+  const plans = planOptimization(working, scope, retained)
   const items: AnalysisItem[] = []
   for (const [index, plan] of plans.entries()) {
     throwIfAborted(signal)
@@ -266,6 +276,7 @@ export async function analyzeImages(
     duplicates,
     items,
     summary: summarize(presentation, scope, duplicates, items),
+    retained,
   }
 }
 
@@ -517,8 +528,12 @@ export interface ApplyDependencies {
    * moved since the analysis would otherwise be cut where it used to be.
    */
   current: () => Presentation | null
-  /** Put the rewritten document in the editor. Irreversible; see the store. */
-  commit: (presentation: Presentation) => void
+  /**
+   * Put the rewritten document in the editor. Irreversible; see the store.
+   * `replacements` goes from every file the document stopped naming to the file
+   * now shown in its place, for whoever kept an id from before.
+   */
+  commit: (presentation: Presentation, replacements: ReadonlyMap<string, string>) => void
   /** Store the committed document. Resolves `true` once it is stored. */
   save: () => Promise<boolean>
   /**
@@ -567,6 +582,12 @@ export interface ApplyReport {
   deferred: string[]
   /** Bytes gone from the store, counting only what actually happened. */
   savedBytes: number
+  /**
+   * Every file the document no longer names, to the file now shown in its
+   * place — for whoever kept an id from before (the theme's restore point).
+   * A file replaced in one panel only is still named, and is not here.
+   */
+  replacements: Map<string, string>
 }
 
 export class StaleAnalysisError extends Error {
@@ -594,7 +615,15 @@ export async function applyImageOptimization(
     throw new StaleAnalysisError()
   }
 
-  const report: ApplyReport = { replaced: 0, failed: [], saved: false, orphaned: [], deferred: [], savedBytes: 0 }
+  const report: ApplyReport = {
+    replaced: 0,
+    failed: [],
+    saved: false,
+    orphaned: [],
+    deferred: [],
+    savedBytes: 0,
+    replacements: new Map(),
+  }
   const presentationId = analysis.source.id
 
   // 1. Store every new file, under a new id. Nothing references them yet, so a
@@ -619,6 +648,7 @@ export async function applyImageOptimization(
   let next = analysis.presentation
   const toDelete: string[] = analysis.duplicates.map((duplicate) => duplicate.ref.id)
   let savedBytes = analysis.duplicates.reduce((sum, duplicate) => sum + duplicate.ref.byteSize, 0)
+  for (const duplicate of analysis.duplicates) report.replacements.set(duplicate.ref.id, duplicate.keptId)
   for (const entry of stored) {
     const { plan } = entry.item
     const replaced = replaceAssetUses(next, {
@@ -635,6 +665,11 @@ export async function applyImageOptimization(
       continue
     }
     next = replaced.value
+    if (plan.only && analysis.retained.has(plan.ref.id) && !next.assets.some((asset) => asset.id === plan.ref.id)) {
+      // Sonen fikk sin egen beskårne kopi; originalen holdes hel utenfor
+      // dokumentet og blir liggende, slik en fjernet logo blir det.
+      next = { ...next, assets: [...next.assets, plan.ref] }
+    }
     primeAssetCache(entry.ref.id, { ref: entry.ref, blob: entry.blob })
     if (entry.item.outcome.kind === 'optimized') {
       savedBytes += entry.item.outcome.before - entry.item.outcome.after
@@ -642,7 +677,10 @@ export async function applyImageOptimization(
     report.replaced += 1
     // A fork leaves the original in use; a replacement leaves it referenced by
     // nothing, which is when — and only when — its bytes may go.
-    if (!next.assets.some((asset) => asset.id === plan.ref.id)) toDelete.push(plan.ref.id)
+    if (!next.assets.some((asset) => asset.id === plan.ref.id)) {
+      toDelete.push(plan.ref.id)
+      report.replacements.set(plan.ref.id, entry.ref.id)
+    }
   }
   report.replaced += analysis.duplicates.length
 
@@ -653,7 +691,7 @@ export async function applyImageOptimization(
 
   // 3. Commit and save. The old files are still there, so a save that does not
   //    land leaves the stored document consistent with the stored files.
-  deps.commit(next)
+  deps.commit(next, report.replacements)
   progress({ phase: 'saving', done: 0, total: 1 })
   report.saved = await deps.save()
 

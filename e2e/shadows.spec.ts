@@ -7,7 +7,7 @@
  */
 
 import { expect, test, type Locator, type Page } from './fixtures'
-import { chooseFromToolbarMenu, createPresentation, stage, waitForSaved, watchForErrors } from './helpers'
+import { createPresentation, openTheme, stage, waitForSaved, watchForErrors } from './helpers'
 
 const undo = (page: Page) => page.keyboard.press('Control+z')
 
@@ -28,11 +28,7 @@ async function drawnShadow(target: Locator): Promise<string> {
 
 /** Temaarbeidsflaten åpnet på Effekter-fanen, med skyggegruppen synlig. */
 async function openShadows(page: Page): Promise<Locator> {
-  if (!(await page.getByTestId('theme-workspace').isVisible())) {
-    await chooseFromToolbarMenu(page, 'presentation', 'open-theme')
-  }
-  const workspace = page.getByTestId('theme-workspace')
-  await workspace.getByTestId('theme-tab-button-effects').click()
+  const workspace = await openTheme(page, 'effects')
   const group = workspace.getByTestId('theme-group-shadows')
   await expect(group).toBeVisible()
   return group

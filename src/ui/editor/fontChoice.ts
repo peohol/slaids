@@ -4,7 +4,7 @@
  *
  * Et valg hører til dekket og skriftene slik de var da det ble tatt. Det
  * forkastes når et nyere valg tas (også i en annen velger, etter et
- * fanebytte), når temaflaten lukkes eller et annet dekk åpnes, og når
+ * fanebytte), når editoren lukkes eller et annet dekk åpnes, og når
  * skriftene er endret på annen måte mens det ventet – en tilbakestilling,
  * «Følger felles», angre. Et fanebytte alene forkaster det ikke.
  */
@@ -44,7 +44,7 @@ export function beginFontChoice(): FontChoice {
   }
 }
 
-/** Forkast alle valg som venter: temaflaten lukkes, eller et annet dekk åpnes. */
+/** Forkast alle valg som venter: editoren lukkes, eller et annet dekk åpnes. */
 export function cancelFontChoices(): void {
   latest += 1
 }

@@ -794,11 +794,59 @@ describe('applying', () => {
     const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
 
     expect(report).toMatchObject({ replaced: 1, saved: true })
+    // Originalen står fortsatt i den andre sonen, så den er ikke byttet ut.
+    expect(report.replacements.size).toBe(0)
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([forkId, 'a_shared'])
     expect(stored.assets.map((asset) => asset.id).sort()).toEqual([forkId, 'a_shared'].sort())
     expect(await repository.getAsset('a_shared')).not.toBeNull()
     expect(await repository.getAsset(forkId)).not.toBeNull()
+  })
+
+  it('never crops a file held whole outside the document: the whole deck replaces it whole', async () => {
+    // Logoen i temaet som kan settes tilbake, er tatt bort fra temaet, men den
+    // samme filen står fortsatt i en sone som ellers ville blitt beskåret.
+    const repository = freshRepository()
+    const original = bigFile(3)
+    const deck = deckWith(createLeaf(createImage('a_logo')), [ref('a_logo', original)])
+    await seed(repository, deck, { a_logo: original })
+
+    const analysis = await analyzeImages(
+      deck,
+      { kind: 'all' },
+      { repository, processor: fakeProcessor(), retained: new Set(['a_logo']) },
+    )
+    const item = analysis.items.find((entry) => entry.plan.ref.id === 'a_logo')!
+    expect(item.plan).toMatchObject({ mode: 'shared', only: null })
+    expect(item.plan.raster?.crop).toBe(false)
+
+    const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+    const newId = optimizedOf(analysis, 'a_logo').ref.id
+    // Hele bildet er byttet ut med et helt bilde, så punktet kan følge det.
+    expect(report.replacements).toEqual(new Map([['a_logo', newId]]))
+  })
+
+  it('forks a cropped panel off a file held whole outside the document, and keeps the original', async () => {
+    const repository = freshRepository()
+    const original = bigFile(4)
+    const deck = deckWith(createLeaf(createImage('a_logo')), [ref('a_logo', original)])
+    await seed(repository, deck, { a_logo: original })
+    const slide = contentAt(deck, 1)
+
+    const analysis = await analyzeImages(
+      deck,
+      { kind: 'panel', slideId: slide.id, nodeId: slide.root.id },
+      { repository, processor: fakeProcessor(), retained: new Set(['a_logo']) },
+    )
+    const forkId = optimizedOf(analysis, 'a_logo').ref.id
+    expect(analysis.items[0].plan).toMatchObject({ mode: 'fork' })
+    const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+
+    expect(report.replacements.size).toBe(0)
+    const stored = await repository.loadPresentation(deck.id)
+    expect(panelAssetIds(stored)).toEqual([forkId])
+    expect(stored.assets.map((asset) => asset.id).sort()).toEqual([forkId, 'a_logo'].sort())
+    expect(await repository.getAsset('a_logo')).not.toBeNull()
   })
 
   it('replaces a shared file everywhere at once, sized by its largest use', async () => {
@@ -813,7 +861,9 @@ describe('applying', () => {
     const newId = optimizedOf(analysis, 'a_shared').ref.id
     expect(optimizedOf(analysis, 'a_shared').operations).toEqual(['downscale', 'metadata'])
 
-    await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+    const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
+    // Den som har tatt vare på en id fra før (temaets gjenopprettingspunkt), får vite hvor filen står nå.
+    expect(report.replacements).toEqual(new Map([['a_shared', newId]]))
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual([newId, newId])
     expect(stored.assets.map((asset) => asset.id)).toEqual([newId])
@@ -834,6 +884,7 @@ describe('applying', () => {
 
     const report = await applyImageOptimization(analysis, editorFor(repository, deck).deps)
     expect(report).toMatchObject({ replaced: 1, saved: true, savedBytes: bytes.byteLength })
+    expect(report.replacements).toEqual(new Map([['a_copy', 'a_first']]))
     const stored = await repository.loadPresentation(deck.id)
     expect(panelAssetIds(stored)).toEqual(['a_first', 'a_first'])
     expect(stored.assets.map((asset) => asset.id)).toEqual(['a_first'])
@@ -871,7 +922,15 @@ describe('applying', () => {
       commit,
       save: async () => true,
     })
-    expect(report).toEqual({ replaced: 0, failed: [], saved: false, orphaned: [], deferred: [], savedBytes: 0 })
+    expect(report).toEqual({
+      replaced: 0,
+      failed: [],
+      saved: false,
+      orphaned: [],
+      deferred: [],
+      savedBytes: 0,
+      replacements: new Map(),
+    })
     expect(commit).not.toHaveBeenCalled()
   })
 })

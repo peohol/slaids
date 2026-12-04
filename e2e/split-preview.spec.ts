@@ -18,6 +18,7 @@ import {
   watchForErrors,
   zoneRects,
   type ZoneRect,
+  closeTheme,
 } from './helpers'
 
 /**
@@ -304,7 +305,7 @@ test.describe('split preview', () => {
     await createPresentation(page, 'Mal i annen luft')
     await openTheme(page, 'layout')
     await page.getByTestId('theme-spacing-2.4').click()
-    await page.getByTestId('theme-done').click()
+    await closeTheme(page)
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'y')
 

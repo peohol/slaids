@@ -6,6 +6,7 @@ import {
   stage,
   watchForErrors,
   zoneRects,
+  closeTheme,
 } from './helpers'
 import { FONT_SCALE_PRESETS } from '../src/domain/metrics'
 import { decodePng } from './png'
@@ -95,8 +96,8 @@ test.describe('sitat', () => {
       if (scale !== 1) {
         await openTheme(page, 'fonts')
         await page.getByTestId(`theme-font-scale-${scale}`).click()
-        await page.getByTestId('theme-done').click()
-        await expect(page.getByTestId('theme-workspace')).toHaveCount(0)
+        await closeTheme(page)
+        await expect(page.getByTestId('theme-workspace')).toHaveAttribute('data-collapsed', '')
       }
       const layout = await quoteLayout(field)
       const slideScale = await stage(page).evaluate((slide) => slide.getBoundingClientRect().width / 1600)
