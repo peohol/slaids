@@ -816,10 +816,16 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
   return tab ? showThemeTab(page, tab) : themeWorkspace(page)
 }
 
-/** Lukk temaflaten. Endringene beholdes. */
+/**
+ * Lukk temaflaten. Endringene beholdes.
+ *
+ * Stagen får plassen flaten hadde og finner sin nye skala et bilde eller to
+ * senere (se `stageSettled`), så lukkingen er ferdig først når den står stille.
+ */
 export async function closeTheme(page: Page): Promise<void> {
   await themeWorkspace(page).getByTestId('theme-done').click()
   await expect(themeWorkspace(page)).toHaveCount(0)
+  await stageSettled(page)
 }
 
 /** Plassene i Skrifter-fanen: den felles skriften og hver rolle som kan ha sin egen. */

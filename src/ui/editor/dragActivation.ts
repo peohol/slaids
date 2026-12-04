@@ -77,19 +77,52 @@ function activationFor(event: Event): PointerActivationConstraint | undefined {
  * The pointer sensor, with the activation constraint taken from the surface
  * that was pressed. Anything that asks for nothing keeps the constraint the
  * sensor was configured with.
+ *
+ * And a drag only keeps the click that ends it. dnd-kit stops every click for
+ * a moment after a drag – the browser sends one where the pointer was let go –
+ * but it lifts that guard on a timer, and a timer waits behind the work the
+ * drop itself causes. A click the person has already begun on something else
+ * in the meantime is not the drag's, and was being thrown away: the first
+ * press on a menu right after a drag did nothing. So the guard is also lifted
+ * as soon as a new press or key starts, which the drag's own click never has.
  */
 export class SurfacePointerSensor extends PointerSensor {
   constructor(props: PointerSensorProps) {
     const asked = activationFor(props.event)
-    super(
-      asked
-        ? {
-            ...props,
-            options: { ...props.options, activationConstraint: asked },
-          }
-        : props,
-    )
+    let release = (): void => undefined
+    const thenRelease = (done: () => void) => (): void => {
+      done()
+      release()
+    }
+    super({
+      ...props,
+      ...(asked ? { options: { ...props.options, activationConstraint: asked } } : {}),
+      onEnd: thenRelease(props.onEnd),
+      onCancel: thenRelease(props.onCancel),
+    })
+    release = () => releaseClickGuardOnNextInput(this)
   }
+}
+
+/** What a new interaction starts with, before its click. */
+const NEW_INPUT = ['pointerdown', 'keydown'] as const
+
+/**
+ * Lift the sensor's click guard at the start of the next interaction.
+ *
+ * The guard is dnd-kit's own listener set, which it does not expose; if a
+ * later version moves it, this does nothing and the guard ends on its timer as
+ * before.
+ */
+function releaseClickGuardOnNextInput(sensor: PointerSensor): void {
+  const guard = (sensor as unknown as { documentListeners?: { removeAll?: unknown } }).documentListeners
+  const removeAll = guard?.removeAll
+  if (typeof removeAll !== 'function') return
+  const lift = (): void => {
+    removeAll.call(guard)
+    for (const type of NEW_INPUT) window.removeEventListener(type, lift, true)
+  }
+  for (const type of NEW_INPUT) window.addEventListener(type, lift, true)
 }
 
 /**
