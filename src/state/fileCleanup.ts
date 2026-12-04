@@ -15,7 +15,9 @@
  *  2. opprydningen kjøres;
  *  3. det lagrede dokumentet leses inn igjen og erstatter editorens. Det
  *     tømmer angrehistorikken, som optimaliseringen gjør: et angresteg som
- *     pekte på en slettet fil, ville vært en slide med et hull.
+ *     pekte på en slettet fil, ville vært en slide med et hull. Det gjelder
+ *     også når svaret fra serveren går tapt: da er det lagrede dokumentet
+ *     fasiten for om noe ble slettet.
  */
 
 import { pruneAssets } from '../domain/commands'
@@ -74,21 +76,53 @@ export async function deleteUnusedFiles(input: {
   }
 
   const run = input.run ?? defaultCleanupRunner()
-  const result = await run({ presentationId: input.presentationId, assetIds: [...input.assetIds] })
+  let result: DeletedUnusedAssets
+  try {
+    result = await run({ presentationId: input.presentationId, assetIds: [...input.assetIds] })
+  } catch (error) {
+    // Uten svar vet vi ikke om serveren rakk å lagre. Det lagrede dokumentet
+    // avgjør: er filer borte der, tar editoren det inn, ellers er ingenting gjort.
+    const removed = await reconcile(input, repository).catch(() => null)
+    throw new FileCleanupError(unknownOutcomeMessage(error, removed))
+  }
   for (const file of result.deleted) forgetCachedAsset(file.assetId)
 
-  if (result.deleted.length > 0) {
-    let stored: Presentation
+  // `notFound` betyr at filene allerede er borte fra det lagrede dokumentet,
+  // for eksempel etter et forsøk der svaret gikk tapt. Editoren må da også få
+  // det lagrede dokumentet, ellers står den igjen med en utdatert versjon.
+  if (result.deleted.length > 0 || result.notFound.length > 0) {
     try {
-      stored = await repository.loadPresentation(input.presentationId)
+      await reconcile(input, repository)
     } catch {
       throw new FileCleanupError(
         'Filene er slettet, men presentasjonen kunne ikke lastes inn på nytt. Last inn siden på nytt før du fortsetter.',
       )
     }
-    input.adopt(stored)
   }
   return { ...result, orphaned: result.deleted.filter((file) => !file.fileRemoved).length }
+}
+
+/**
+ * Leser det lagrede dokumentet og tar det inn i editoren hvis noen av de
+ * forespurte filene er borte fra det. Svarer med hvor mange som er borte.
+ */
+async function reconcile(
+  input: { presentationId: string; assetIds: readonly string[]; adopt: (presentation: Presentation) => void },
+  repository: SlaidsRepository,
+): Promise<number> {
+  const stored = await repository.loadPresentation(input.presentationId)
+  const kept = new Set(stored.assets.map((file) => file.id))
+  const removed = input.assetIds.filter((id) => !kept.has(id))
+  for (const id of removed) forgetCachedAsset(id)
+  if (removed.length > 0) input.adopt(stored)
+  return removed.length
+}
+
+function unknownOutcomeMessage(error: unknown, removed: number | null): string {
+  const reason = error instanceof FileCleanupError ? error.message : 'Opprydningen ble avbrutt.'
+  if (removed === null) return `${reason} Last inn siden på nytt før du fortsetter, så du ser hva som er lagret.`
+  if (removed === 0) return `${reason} Ingen filer er slettet.`
+  return `${reason} ${removed} ${removed === 1 ? 'fil' : 'filer'} ble likevel slettet, og oversikten viser nå det som er lagret.`
 }
 
 /** Serveren når presentasjonene ligger i Supabase, ellers lokalt. */
@@ -112,7 +146,7 @@ export function serverCleanupRunner(
         signal: AbortSignal.timeout(CLEANUP_TIMEOUT_MS),
       })
     } catch {
-      throw new FileCleanupError('Fikk ikke kontakt med serveren. Ingen filer er slettet.')
+      throw new FileCleanupError('Fikk ikke svar fra serveren.')
     }
     const envelope = (await response.json().catch(() => null)) as
       | { ok: true; data: DeletedUnusedAssets }

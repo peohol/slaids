@@ -5418,7 +5418,11 @@ brukerens vanlige innlogging (som PDF-eksporten); i lokal modus kjøres den
 samme operasjonen i nettleseren mot det lokale lageret. Editoren lagrer det
 den har før kallet, og tar det lagrede dokumentet inn igjen etterpå
 (`replaceDocument`), som tømmer angrehistorikken – et angresteg som pekte på en
-slettet fil, ville vært en slide med et hull.
+slettet fil, ville vært en slide med et hull. Går svaret tapt (nettfeil eller
+tidsavbrudd), er utfallet ukjent: editoren leser da det lagrede dokumentet og
+tar det inn hvis noen av filene er borte der, og sier hvor mange som ble
+slettet. Et nytt forsøk der filene allerede er borte (`notFound`), tar også det
+lagrede dokumentet inn, så editoren aldri står igjen med en utdatert versjon.
 
 **Deduplisering.** Hver fil-id har sine egne bytes (stien er
 `eier/presentasjon/id`); identiske bytes slås sammen til én id ved opplasting og

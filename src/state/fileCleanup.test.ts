@@ -108,6 +108,57 @@ describe('deleteUnusedFiles', () => {
     expect(ran).toBe(false)
     expect(await repository.getAsset(ids[0])).not.toBeNull()
   })
+  it('avstemmer med det lagrede dokumentet når svaret går tapt etter at serveren har slettet', async () => {
+    const { repository, presentationId, ids } = await setup()
+    const adopted: Presentation[] = []
+    const failure = deleteUnusedFiles({
+      presentationId,
+      assetIds: ids,
+      save: async () => true,
+      adopt: (stored) => adopted.push(stored),
+      run: async (input) => {
+        await localCleanupRunner(repository)(input)
+        throw new FileCleanupError('Fikk ikke svar fra serveren.')
+      },
+      repository,
+    })
+    await expect(failure).rejects.toThrow('2 filer ble likevel slettet')
+    expect(adopted).toHaveLength(1)
+    expect(adopted[0].assets).toEqual([])
+
+    // Et nytt forsøk finner ingenting å slette, men editoren får likevel det lagrede dokumentet.
+    const retried: Presentation[] = []
+    const outcome = await deleteUnusedFiles({
+      presentationId,
+      assetIds: ids,
+      save: async () => true,
+      adopt: (stored) => retried.push(stored),
+      run: localCleanupRunner(repository),
+      repository,
+    })
+    expect(outcome.deleted).toEqual([])
+    expect([...outcome.notFound].sort()).toEqual([...ids].sort())
+    expect(retried).toHaveLength(1)
+  })
+
+  it('sier at ingenting er slettet når svaret går tapt før serveren gjorde noe', async () => {
+    const { repository, presentationId, ids } = await setup()
+    const adopted: Presentation[] = []
+    await expect(
+      deleteUnusedFiles({
+        presentationId,
+        assetIds: ids,
+        save: async () => true,
+        adopt: (stored) => adopted.push(stored),
+        run: async () => {
+          throw new FileCleanupError('Fikk ikke svar fra serveren.')
+        },
+        repository,
+      }),
+    ).rejects.toThrow('Fikk ikke svar fra serveren. Ingen filer er slettet.')
+    expect(adopted).toEqual([])
+    expect(await repository.getAsset(ids[0])).not.toBeNull()
+  })
 })
 
 describe('serverCleanupRunner', () => {
