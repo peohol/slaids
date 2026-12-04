@@ -2,6 +2,7 @@ import { expect, test } from './fixtures'
 import {
   expectCurrentPage,
   addContentToZone,
+  chooseFromToolbarMenu,
   clickZone,
   closeReferenceModal,
   createPresentation,
@@ -293,7 +294,7 @@ test.describe('keyboard shortcuts', () => {
 
   test('shows the shortcut reference', async ({ page }) => {
     await createPresentation(page, 'Referanse for taster')
-    await page.getByTestId('show-shortcuts').click()
+    await chooseFromToolbarMenu(page, 'tools', 'menu-shortcuts')
     await expect(page.getByTestId('shortcuts-modal')).toBeVisible()
     await expect(page.getByTestId('shortcuts-modal')).toContainText('Ctrl + E')
     await expect(page.getByTestId('shortcuts-modal')).toContainText('Soneredigering')
