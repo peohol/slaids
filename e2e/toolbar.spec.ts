@@ -11,7 +11,15 @@
 
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
-import { addContentToZone, createPresentation, waitForSaved, watchForErrors, zoneRects } from './helpers'
+import {
+  addContentToZone,
+  closeTheme,
+  createPresentation,
+  themeWorkspace,
+  waitForSaved,
+  watchForErrors,
+  zoneRects,
+} from './helpers'
 
 /** A presentation whose first zone holds an untitled card, selected. */
 async function withSelectedCard(page: Page, title: string): Promise<void> {
@@ -149,10 +157,11 @@ test.describe('presentation and tools menus', () => {
     for (const id of ['menu-rename', 'open-theme', 'open-templates', 'open-references', 'open-image-brief', 'optimize-images']) {
       await expect(menu(page).getByTestId(id)).toBeVisible()
     }
+    // Temaet åpnes som flaten under sliden, ikke som en dialog (§ 15.6 A).
     await menu(page).getByTestId('open-theme').click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(themeWorkspace(page)).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await closeTheme(page)
 
     await page.getByTestId('toolbar-menu-tools').click()
     await expect(menu(page).getByTestId('open-ideas')).toHaveAttribute('aria-checked', 'false')

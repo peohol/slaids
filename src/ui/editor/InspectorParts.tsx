@@ -8,7 +8,7 @@
  */
 
 import { create } from 'zustand'
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { useUserSettings } from '../../state/userSettings'
 import type { MenuAction } from '../components/contextMenu'
@@ -110,8 +110,23 @@ export function InspectorFold({
 }) {
   const open = useFolds((state) => state.open[id] ?? false)
   const setOpen = useFolds((state) => state.set)
+  /*
+   * Nettleseren melder at en fold ble åpnet eller lukket i en egen oppgave,
+   * etter selve klikket eller tastetrykket. Velges en annen sone før det, er
+   * panelet allerede bygd på nytt, og meldingen kommer til et element ingen
+   * lytter på lenger. Det folden faktisk viste, leses derfor også av når den
+   * forsvinner, så den neste står slik personen forlot den.
+   */
+  const element = useRef<HTMLDetailsElement>(null)
+  useLayoutEffect(() => {
+    const details = element.current
+    return () => {
+      if (details && details.open !== (useFolds.getState().open[id] ?? false)) setOpen(id, details.open)
+    }
+  }, [id, setOpen])
   return (
     <details
+      ref={element}
       className="inspector-fold"
       open={open}
       onToggle={(event) => {
