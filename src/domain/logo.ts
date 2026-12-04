@@ -477,6 +477,21 @@ function computeDeckLogoLayout(deck: LogoDeck): DeckLogoLayout | null {
   return { assetId: logo.assetId, aspect: logo.aspect, sections, slides }
 }
 
+/**
+ * Slidene med tittel der logoen står i egen stripe selv om temaet vil ha den
+ * på tittelens rad: tittelen er en kantforankret pille på logoens side
+ * (§ 15.6 E). Tom når logoen ikke vil stå på raden. Det temaeditoren forklarer.
+ */
+export function logoTitleRowConflicts(deck: LogoDeck): string[] {
+  const options = geometryForDeck(deck)
+  if (!options.logo?.titleRow) return []
+  return deck.slides.flatMap((slide) =>
+    slide.kind === 'content' && slide.title !== null && computeTitleRow(titlePlacementOf(slide), options) === null
+      ? [slide.id]
+      : [],
+  )
+}
+
 /** Stripen logoen reserverer på dekkets vanlige slides, eller `null`. */
 export function logoReservationFor(deck: LogoDeck): LogoReservation | null {
   return deckLogoLayout(deck)?.slides?.reservation ?? null
