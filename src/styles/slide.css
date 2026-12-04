@@ -130,7 +130,7 @@
  * be scrolled by a caret placed in its text, which would slide the content out
  * of its own frame. So a scaled zone clips it, with `clip` rather than
  * `hidden` because only `clip` cannot scroll. The margin lets a card's drop
- * shadow (`CARD_SHADOW`) still fall into the gap; a zone at normal size is not
+ * shadow (`cardShadow`) still fall into the gap; a zone at normal size is not
  * clipped here at all.
  */
 .zone-fit__clip {

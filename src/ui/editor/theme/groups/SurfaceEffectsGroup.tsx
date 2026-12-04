@@ -2,15 +2,15 @@
  * Effektfanens bakgrunnseffekter (§ 14.3, § 14.4): dekkevne, uskarphet og
  * lysstyrke for kortene, korttitlene, tittelpillene og aksentformateringen.
  *
- * Kort og korttitler som ikke har valgt noe selv, følger temaet; aksent-
- * formateringen arver tittelpillene egenskap for egenskap til den endres.
+ * Kort og korttitler som ikke har valgt noe selv, følger temaet; hver egenskap
+ * i hver gruppe følger fellesverdien til den kobles fri (§ 15.6 D).
  */
 
 import { setTheme } from '../../../../domain/commands'
 import { HUMAN_EDIT } from '../../../../domain/commands/manualLayout'
 import { ok } from '../../../../domain/result'
 import {
-  inheritedProperties,
+  linkedSurfaceProperties,
   THEME_SURFACE_GROUPS,
   themeGroupEffect,
   withThemeSurfaceValue,
@@ -20,8 +20,8 @@ import { ThemeGroup } from '../ThemeGroup'
 import { themeGroupReset } from '../themeChange'
 import type { ThemeTabProps } from '../themeTabs'
 
-/** Aksentformateringen arver tittelpillene; «Standard» sier det. */
-const ACCENT_INHERIT = { following: 'Følger tittelpillene', reset: 'Bruk tittelpillenes verdi' }
+/** En koblet egenskap følger fellesverdien; «Standard» sier det. */
+const SHARED_INHERIT = { following: 'Følger fellesverdien', reset: 'Bruk fellesverdien' }
 
 export function SurfaceEffectsGroup({ presentation, shown }: ThemeTabProps) {
   const effects = shown.theme.cardEffects
@@ -39,8 +39,8 @@ export function SurfaceEffectsGroup({ presentation, shown }: ThemeTabProps) {
             key={group}
             legend={SURFACE_LEGENDS[group]}
             value={themeGroupEffect(effects, group)}
-            inherited={group === 'accent' ? inheritedProperties(effects.accent) : undefined}
-            inheritWording={ACCENT_INHERIT}
+            inherited={linkedSurfaceProperties(effects, group)}
+            inheritWording={SHARED_INHERIT}
             command={(current, property, value) => {
               const next = withThemeSurfaceValue(current.theme.cardEffects, group, property, value)
               return next === current.theme.cardEffects

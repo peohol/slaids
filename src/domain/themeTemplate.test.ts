@@ -85,9 +85,10 @@ describe('lagret innhold', () => {
     const { content } = themeTemplateContent(createPresentation({ title: 'v25' }))
     const cardEffects = { card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 0.8, blur: 0 } }
     expect(parseThemeTemplateContent({ ...content, theme: { ...content.theme, cardEffects } })?.theme.cardEffects).toEqual({
-      card: { opacity: 0.4, blur: 10, brightness: 1 },
-      cardTitle: { opacity: 0.8, blur: 0, brightness: 1 },
-      titlePill: { opacity: 1, blur: 0, brightness: 1 },
+      shared: { opacity: 1, blur: 0, brightness: 1 },
+      card: { opacity: 0.4, blur: 10 },
+      cardTitle: { opacity: 0.8 },
+      titlePill: {},
       accent: {},
     })
   })

@@ -18,7 +18,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { FONT_OPTIONS, GUARANTEED_FONT_IDS, findFontById, isGuaranteedFont } from '../domain/fonts'
+import { FONT_OPTIONS, GUARANTEED_FONT_IDS, findFontById, isGuaranteedFont, themeFont } from '../domain/fonts'
 import { MIN_TEXT_WIDTH } from '../domain/constants'
 import { computeMainRect, computeSlideGeometry, computeTitleRect } from '../domain/geometry'
 import {
@@ -137,34 +137,55 @@ describe('å lese temaet', () => {
       presentationId: deck.presentationId,
     })
     expect(view.theme).toEqual({
-      headingFont: {
-        fontId: 'quicksand',
-        label: 'Quicksand',
-        stack: expect.any(String),
-        guaranteed: true,
-      },
-      bodyFont: {
-        fontId: 'atkinson',
-        label: 'Atkinson Hyperlegible Next',
-        stack: expect.any(String),
-        guaranteed: true,
+      fonts: {
+        base: { fontId: 'quicksand', label: 'Quicksand', stack: expect.any(String), guaranteed: true },
+        titles: {
+          fontId: 'quicksand',
+          label: 'Quicksand',
+          stack: expect.any(String),
+          guaranteed: true,
+          followsBase: true,
+        },
+        cardTitles: {
+          fontId: 'quicksand',
+          label: 'Quicksand',
+          stack: expect.any(String),
+          guaranteed: true,
+          followsBase: true,
+        },
+        body: {
+          fontId: 'atkinson',
+          label: 'Atkinson Hyperlegible Next',
+          stack: expect.any(String),
+          guaranteed: true,
+          followsBase: false,
+        },
       },
       spacing: DEFAULT_SPACING,
       fontScale: DEFAULT_FONT_SCALE,
       boxShadows: true,
+      boxShadow: { offsetX: 0, offsetY: 5, blur: 16, spread: 0, color: '#000000', opacity: 0.28 },
       titledCardStyle: 'joined',
       slideTitleStyle: 'text',
       cardEffects: {
-        card: { opacity: 1, blur: 0, brightness: 1 },
-        cardTitle: { opacity: 1, blur: 0, brightness: 1 },
-        titlePill: { opacity: 1, blur: 0, brightness: 1 },
+        shared: { opacity: 1, blur: 0, brightness: 1 },
+        card: {},
+        cardTitle: {},
+        titlePill: {},
         accent: {},
+        effective: {
+          card: { opacity: 1, blur: 0, brightness: 1 },
+          cardTitle: { opacity: 1, blur: 0, brightness: 1 },
+          titlePill: { opacity: 1, blur: 0, brightness: 1 },
+          accent: { opacity: 1, blur: 0, brightness: 1 },
+        },
       },
+      progressIndicator: true,
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
     // document stores — an agent can see both without being handed the JSON.
-    expect(view.theme.headingFont.stack).toBe(findFontById('quicksand')?.stack)
+    expect(view.theme.fonts.titles.stack).toBe(findFontById('quicksand')?.stack)
   })
 
   it('viser logoen, hvor stor den tegnes og stripen den tar, og sonene er regnet uten den', async () => {
@@ -232,49 +253,58 @@ describe('set_theme', () => {
 
     const result = await ok<{ theme: ThemeView; revision: string }>(context, 'set_theme', {
       presentationId: deck.presentationId,
-      headingFont: 'space-grotesk',
-      bodyFont: 'source-sans',
+      fonts: { base: 'space-grotesk', body: 'source-sans' },
       spacing: 2.4,
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
       slideTitleStyle: 'pill',
       cardEffects: {
-        card: { opacity: 0.6, blur: 12, brightness: 1.5 },
+        shared: { opacity: 0.8 },
+        card: { opacity: 0.6, blur: 16, brightness: 1.5 },
         cardTitle: { blur: 8 },
         titlePill: { opacity: 0.5, brightness: 1.4 },
-        accent: { blur: 6, brightness: null },
+        accent: { blur: 4, brightness: null },
       },
     })
-    // Det som ble utelatt (korttittelens dekkevne), beholder verdien det hadde;
-    // aksentformateringen lagrer bare det den har valgt selv, og null arver.
+    // Fellesverdien endres bare for det som ble sendt; et tall i en gruppe
+    // frikobler egenskapen, og null kobler den til fellesverdien igjen.
     const cardEffects = {
-      card: { opacity: 0.6, blur: 12, brightness: 1.5 },
-      cardTitle: { opacity: 1, blur: 8, brightness: 1 },
-      titlePill: { opacity: 0.5, blur: 0, brightness: 1.4 },
-      accent: { blur: 6 },
+      shared: { opacity: 0.8, blur: 0, brightness: 1 },
+      card: { opacity: 0.6, blur: 16, brightness: 1.5 },
+      cardTitle: { blur: 8 },
+      titlePill: { opacity: 0.5, brightness: 1.4 },
+      accent: { blur: 4 },
     }
     expect(result.theme).toMatchObject({
-      headingFont: { fontId: 'space-grotesk' },
-      bodyFont: { fontId: 'source-sans' },
+      fonts: { base: { fontId: 'space-grotesk' }, body: { fontId: 'source-sans', followsBase: false } },
       spacing: 2.4,
       fontScale: 1.75,
       boxShadows: false,
       titledCardStyle: 'tab',
       slideTitleStyle: 'pill',
-      cardEffects,
+      cardEffects: {
+        ...cardEffects,
+        effective: {
+          card: { opacity: 0.6, blur: 16, brightness: 1.5 },
+          cardTitle: { opacity: 0.8, blur: 8, brightness: 1 },
+          titlePill: { opacity: 0.5, blur: 0, brightness: 1.4 },
+          accent: { opacity: 0.8, blur: 4, brightness: 1 },
+        },
+      },
     })
 
     const document = await stored(context, deck.presentationId)
     expect(document.theme).toEqual({
-      headingFontFamily: findFontById('space-grotesk')?.stack,
-      bodyFontFamily: findFontById('source-sans')?.stack,
+      fonts: { base: findFontById('space-grotesk')?.stack, body: findFontById('source-sans')?.stack },
       spacing: 2.4,
       fontScale: 1.75,
       boxShadows: false,
+      boxShadow: { offsetX: 0, offsetY: 5, blur: 16, spread: 0, color: '#000000', opacity: 0.28 },
       titledCardStyle: 'tab',
       slideTitleStyle: 'pill',
       cardEffects,
+      progressIndicator: true,
     })
     // And the answer is a reading an agent can write against straight away.
     expect(result.revision).toBe(
@@ -296,7 +326,7 @@ describe('set_theme', () => {
       fontScale: 1.6,
     })
     expect(after.theme.spacing).toBe(2.4)
-    expect(after.theme.bodyFont.fontId).toBe('atkinson')
+    expect(after.theme.fonts.body.fontId).toBe('atkinson')
 
     // Slidetittelens utseende likeså: satt én gang, beholdt av et kall uten det.
     await ok(context, 'set_theme', { presentationId: deck.presentationId, slideTitleStyle: 'pill' })
@@ -371,16 +401,18 @@ describe('kontrakten set_theme publiserer', () => {
     // Generated from `domain/fonts.ts`, so a web font added to the editor's
     // chooser is a font an agent can pick in the same commit — and a
     // hand-written list here would be the copy that falls behind.
-    const properties = described()
-    expect(properties.headingFont).toMatchObject({ type: 'string', enum: GUARANTEED_FONT_IDS })
-    expect(properties.bodyFont).toMatchObject({ type: 'string', enum: GUARANTEED_FONT_IDS })
+    const fonts = (described().fonts as { properties: Record<string, unknown> }).properties
+    expect(fonts.base).toMatchObject({ type: 'string', enum: GUARANTEED_FONT_IDS })
+    for (const role of ['titles', 'cardTitles', 'body']) {
+      expect(JSON.stringify(fonts[role]), role).toContain(JSON.stringify(GUARANTEED_FONT_IDS))
+    }
     expect(GUARANTEED_FONT_IDS).toContain('quicksand')
   })
 
   it('tilbyr bare fonter Slaids kan hente selv, ikke editorens lokale', () => {
     // The contract that keeps a fit answer and a rendered preview describing the
     // same font: an agent cannot name a font the renderer would substitute.
-    const enumerated = described().headingFont as { enum: string[] }
+    const enumerated = (described().fonts as { properties: Record<string, unknown> }).properties.base as { enum: string[] }
     for (const font of FONT_OPTIONS) {
       expect(enumerated.enum.includes(font.id), font.id).toBe(isGuaranteedFont(font))
     }
@@ -419,7 +451,7 @@ describe('kontrakten set_theme publiserer', () => {
 
     const font = await fails(context, 'set_theme', {
       presentationId: deck.presentationId,
-      bodyFont: 'comic-sans',
+      fonts: { body: 'comic-sans' },
     })
     expect(font.code).toBe('INVALID_INPUT')
 
@@ -427,7 +459,7 @@ describe('kontrakten set_theme publiserer', () => {
     // catalogue is refused the same way, by the schema, before anything runs.
     const local = await fails(context, 'set_theme', {
       presentationId: deck.presentationId,
-      bodyFont: 'calibri',
+      fonts: { body: 'calibri' },
     })
     expect(local.code).toBe('INVALID_INPUT')
 
@@ -516,7 +548,7 @@ describe('en temaendring som ville skjult innhold', () => {
       // The heading font only touches titles and could never hide this zone's
       // body text; it is refused all the same, because the theme is one value
       // and half a theme is not a state anybody asked for.
-      headingFont: 'source-sans',
+      fonts: { titles: 'source-sans' },
       spacing: SPACING_RANGE.max,
     })
     expect(refused.code).toBe('CONTENT_DOES_NOT_FIT')
@@ -700,21 +732,21 @@ describe('fonten en hodeløs måling dømmer etter', () => {
 
     const wide = await fails(context, 'set_theme', {
       presentationId: deck.presentationId,
-      bodyFont: 'merriweather',
+      fonts: { body: 'merriweather' },
     })
     expect(wide.code).toBe('CONTENT_DOES_NOT_FIT')
 
     const narrow = await ok<{ theme: ThemeView }>(context, 'set_theme', {
       presentationId: deck.presentationId,
-      bodyFont: 'source-sans',
+      fonts: { body: 'source-sans' },
     })
-    expect(narrow.theme.bodyFont.fontId).toBe('source-sans')
+    expect(narrow.theme.fonts.body.fontId).toBe('source-sans')
 
     // Both are web fonts, and neither was downloaded: no network took part in
     // either answer, and they still differ — because the number comes from the
     // catalogue's entry for the font that was named.
     const document = await stored(context, deck.presentationId)
-    expect(document.theme.bodyFontFamily).toBe(findFontById('source-sans')?.stack)
+    expect(themeFont(document.theme, 'body')).toBe(findFontById('source-sans')?.stack)
   })
 
   it('måler seksjonsslides også, og sier hvilken det var', async () => {
@@ -749,14 +781,14 @@ describe('fonten en hodeløs måling dømmer etter', () => {
 
     const refused = await fails(context, 'set_theme', {
       presentationId: created.presentationId,
-      headingFont: 'merriweather',
+      fonts: { titles: 'merriweather' },
     })
     expect(refused.code).toBe('CONTENT_DOES_NOT_FIT')
     expect(refused.details?.slideId).toBe(frontId)
     // A section has no zone tree, so the room its one line has is the only
     // rectangle there is to report — and it is the prospective one.
     expect(refused.details?.rect).toMatchObject({ width: expect.any(Number) })
-    expect((await stored(context, created.presentationId)).theme.headingFontFamily).toBe(
+    expect(themeFont((await stored(context, created.presentationId)).theme, 'titles')).toBe(
       findFontById('quicksand')?.stack,
     )
   })
@@ -789,7 +821,7 @@ describe('fonten en hodeløs måling dømmer etter', () => {
 
     const refused = await fails(context, 'set_theme', {
       presentationId: created.presentationId,
-      headingFont: 'merriweather',
+      fonts: { titles: 'merriweather' },
     })
     expect(refused.code).toBe('CONTENT_DOES_NOT_FIT')
     expect(refused.details).toMatchObject({ subject: 'slide-title', slideId })

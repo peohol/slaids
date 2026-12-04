@@ -10,7 +10,8 @@
  * skillelinjer, kantlinjer og skygger tegnes som før, og den endrer verken
  * plassbehov, sonegeometri eller hvor man kan klikke.
  *
- * Temaet har én effekt per type flate (`CardSurfaceEffects`). Hvert innhold kan
+ * Temaet har én fellesverdi per egenskap og fire grupper som er koblet til den
+ * eller frikoblet egenskap for egenskap (`ThemeSurfaceEffects`). Hvert innhold kan
  * overstyre hver egenskap for hver flate det har, hver for seg
  * (`SurfaceEffectOverrides`). Den kanoniske formen for arv er at egenskapen
  * mangler: et innhold uten overstyring har ingen `surfaceEffects`, en flate
@@ -64,34 +65,36 @@ export type SurfaceProperty = (typeof SURFACE_PROPERTIES)[number]
 export type CardSurfaceEffects = Record<SurfaceKind, SurfaceEffect>
 
 /**
- * Temaets grupper av bakgrunnseffekter (§ 14.4), i den rekkefølgen editoren
- * viser dem: kortbakgrunn, korttittelbakgrunn, tittelpiller og
+ * Temaets grupper av bakgrunnseffekter (§ 14.4, § 15.6 D), i den rekkefølgen
+ * editoren viser dem: kortbakgrunn, korttittelbakgrunn, tittelpiller og
  * aksentformatering.
  *
  * `titlePill` gjelder alle tittelpiller: pillene på forsiden og
  * inndelingssidene, og slidetittelen når temaet tegner den som pille.
  * `accent` gjelder aksentformateringen i teksten (overskrifter tegnet som
- * pille) og arver tittelpillenes effekt egenskap for egenskap; temaet lagrer
- * bare det aksentformateringen har valgt selv.
+ * pille).
  */
 export const THEME_SURFACE_GROUPS = ['card', 'cardTitle', 'titlePill', 'accent'] as const
 export type ThemeSurfaceGroup = (typeof THEME_SURFACE_GROUPS)[number]
 
-/** Gruppene temaet alltid lagrer fullstendig. */
-export const FULL_THEME_SURFACES = ['card', 'cardTitle', 'titlePill'] as const satisfies readonly ThemeSurfaceGroup[]
-
-/** Det et innhold har valgt selv for én flate. En manglende egenskap arves. */
+/** Det et innhold eller en gruppe har valgt selv for én flate. En manglende egenskap arves. */
 export type SurfaceEffectOverride = Partial<SurfaceEffect>
 
 /**
- * Bakgrunnseffektene temaet lagrer (`PresentationTheme.cardEffects`): én
- * fullstendig effekt for kortene, korttitlene og tittelpillene, og
- * aksentformateringens egne valg over tittelpillenes (et tomt objekt arver
- * alt).
+ * Bakgrunnseffektene temaet lagrer (`PresentationTheme.cardEffects`, § 15.6 D).
+ *
+ * Én fellesverdi per egenskap (`shared`) og, for hver gruppe, det gruppen har
+ * frikoblet. En egenskap som mangler i gruppen, er **koblet**: den tegnes med
+ * fellesverdien og følger den når fellesverdien endres. En egenskap gruppen
+ * har, er frikoblet og står fast. Alle fire gruppene lagres alltid, også når
+ * de er tomme (alt koblet), så formen er den samme for editoren, lagringen og
+ * agentene. Fellesverdiene kopieres aldri inn i gruppene.
+ *
+ * Kort og korttitler kan i tillegg overstyre egenskap for egenskap per kort
+ * (`SurfaceEffectOverrides`); det legges over gruppens effektive verdi.
  */
-export interface ThemeSurfaceEffects extends CardSurfaceEffects {
-  titlePill: SurfaceEffect
-  accent: SurfaceEffectOverride
+export interface ThemeSurfaceEffects extends Record<ThemeSurfaceGroup, SurfaceEffectOverride> {
+  shared: SurfaceEffect
 }
 
 /** Det et innhold har valgt selv. En manglende flate arver begge egenskapene. */
@@ -111,65 +114,113 @@ export const NEUTRAL_CARD_SURFACE_EFFECTS: CardSurfaceEffects = Object.freeze({
   cardTitle: NEUTRAL_SURFACE_EFFECT,
 })
 
-/** Temaets standard: ingen effekt noe sted, og aksentformateringen arver tittelpillene. */
+/** Temaets standard: nøytral fellesverdi, og alle grupper koblet til den. */
 export const NEUTRAL_THEME_SURFACE_EFFECTS: ThemeSurfaceEffects = Object.freeze({
-  ...NEUTRAL_CARD_SURFACE_EFFECTS,
-  titlePill: NEUTRAL_SURFACE_EFFECT,
+  shared: NEUTRAL_SURFACE_EFFECT,
+  card: Object.freeze({}),
+  cardTitle: Object.freeze({}),
+  titlePill: Object.freeze({}),
   accent: Object.freeze({}),
 })
 
-/** Et nytt temas effekter, som egne objekter det kan endres i. */
+/** Et nytt temas effekter, som egne objekter det kan endres i. Nøytralt og koblet. */
 export function neutralThemeSurfaceEffects(): ThemeSurfaceEffects {
-  return {
-    card: { ...NEUTRAL_SURFACE_EFFECT },
-    cardTitle: { ...NEUTRAL_SURFACE_EFFECT },
-    titlePill: { ...NEUTRAL_SURFACE_EFFECT },
-    accent: {},
-  }
+  return { shared: { ...NEUTRAL_SURFACE_EFFECT }, card: {}, cardTitle: {}, titlePill: {}, accent: {} }
+}
+
+/** Effekten en gruppe i temaet tegnes med: egne valg over fellesverdien. */
+export function themeGroupEffect(effects: ThemeSurfaceEffects, group: ThemeSurfaceGroup): SurfaceEffect {
+  return withOverride(effects.shared, effects[group])
+}
+
+/** Hvilke av gruppens egenskaper som er koblet til fellesverdien. */
+export function linkedSurfaceProperties(effects: ThemeSurfaceEffects, group: ThemeSurfaceGroup): Record<SurfaceProperty, boolean> {
+  return inheritedProperties(effects[group])
+}
+
+/** Temaets effekter, eller nøytrale for et tema som ikke har dem (et delvis tema i en test eller et utdrag). */
+function effectsOf(theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): ThemeSurfaceEffects {
+  return theme.cardEffects ?? NEUTRAL_THEME_SURFACE_EFFECTS
+}
+
+/**
+ * Effekten kortbakgrunnen og korttittelen har i temaet, før et enkelt korts
+ * egne valg – det `effectiveSurfaceEffect` legger kortets overstyringer over.
+ */
+export function themeCardSurfaceEffects(theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): CardSurfaceEffects {
+  const effects = effectsOf(theme)
+  return { card: themeGroupEffect(effects, 'card'), cardTitle: themeGroupEffect(effects, 'cardTitle') }
 }
 
 /**
  * Effekten på tittelpillene: pillene på forsiden og inndelingssidene, og
  * slidetittelen når den er en pille (`SLIDE_TITLE_STYLES`). Det ene stedet
- * temaet bestemmer den, så alle tittelpiller tegnes med samme flate. Et tema
- * fra før gruppen fantes, har nøytral effekt – slik pillene alltid så ut.
+ * temaet bestemmer den, så alle tittelpiller tegnes med samme flate.
  */
 export function titlePillEffect(theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): SurfaceEffect {
-  return theme.cardEffects?.titlePill ?? NEUTRAL_SURFACE_EFFECT
+  return themeGroupEffect(effectsOf(theme), 'titlePill')
 }
 
 /**
- * Effekten på aksentformateringen i teksten: tittelpillenes, med
- * aksentformateringens egne valg lagt over egenskap for egenskap. Fargen
- * påvirker den ikke – en overskrift med egen farge har samme effekt.
+ * Effekten på aksentformateringen i teksten. Fargen påvirker den ikke – en
+ * overskrift med egen farge har samme effekt.
  */
 export function accentEffect(theme: Partial<Pick<PresentationTheme, 'cardEffects'>>): SurfaceEffect {
-  return withOverride(titlePillEffect(theme), theme.cardEffects?.accent)
+  return themeGroupEffect(effectsOf(theme), 'accent')
 }
 
+/**
+ * Grensene for **lagrede** verdier: det et dokument, en mal eller en import kan
+ * inneholde og fortsatt være gyldig. De er videre enn trinnene et nytt valg
+ * kan ta (`SURFACE_STEPS`), så eldre verdier utenfor trinnene – som lysstyrke
+ * under 100 % – bevares til noen aktivt endrer dem (§ 15.6 D).
+ */
 export const SURFACE_OPACITY_RANGE = Object.freeze({ min: 0, max: 1 })
 
-/**
- * Uskarphetens grenser, felles for alle innganger.
- *
- * 24 px etter målingene i etappe 1 (`docs/CARD_SURFACE_EFFECTS_TRIAL.md`):
- * over en animert bakgrunn koster uskarpheten mer jo større radiusen er, og
- * over omtrent 24 px gir mer radius knapt synlig forskjell på en mesh-gradient.
- */
-export const SURFACE_BLUR_RANGE = Object.freeze({ min: 0, max: 24 })
+/** Uskarphetens grenser for lagrede verdier, i px. Største trinn er 32 (`SURFACE_STEPS`). */
+export const SURFACE_BLUR_RANGE = Object.freeze({ min: 0, max: 32 })
 
 /**
- * Lysstyrkens grenser som faktor: 0 (svart) til 3 (300 %), med 1 som nøytral.
- * Redigeres i hele prosent.
+ * Lysstyrkens grenser for lagrede verdier som faktor: 0 (svart) til 3 (300 %),
+ * med 1 som nøytral. Nye valg tar trinnene 1–2 (`SURFACE_STEPS`).
  */
 export const SURFACE_BRIGHTNESS_RANGE = Object.freeze({ min: 0, max: 3 })
 
-/** Grensene for hver egenskap, felles for alle innganger. */
+/** Grensene for hver egenskap i lagrede data, felles for alle innganger. */
 export const SURFACE_RANGES: Readonly<Record<SurfaceProperty, { min: number; max: number }>> = Object.freeze({
   opacity: SURFACE_OPACITY_RANGE,
   blur: SURFACE_BLUR_RANGE,
   brightness: SURFACE_BRIGHTNESS_RANGE,
 })
+
+/** Tiendedeler fra `from` til `to` som eksakte desimaltall (0.1, ikke 0.30000000000000004). */
+function tenths(from: number, to: number): readonly number[] {
+  const steps: number[] = []
+  for (let tenth = Math.round(from * 10); tenth <= Math.round(to * 10); tenth += 1) steps.push(tenth / 10)
+  return Object.freeze(steps)
+}
+
+/**
+ * Verdiene et **nytt** valg kan ta (§ 15.6 D), i stigende rekkefølge, felles
+ * for glidebrytere, tallfelt, kommandoer og agentverktøy: opasitet 0–100 % i
+ * trinn på 10 prosentpoeng, uskarphet 0, 1, 2, 4, 8, 16 og 32 px, lysstyrke
+ * 100–200 % i trinn på 10 prosentpoeng.
+ */
+export const SURFACE_STEPS: Readonly<Record<SurfaceProperty, readonly number[]>> = Object.freeze({
+  opacity: tenths(0, 1),
+  blur: Object.freeze([0, 1, 2, 4, 8, 16, 32]),
+  brightness: tenths(1, 2),
+})
+
+/**
+ * Om `value` kan velges aktivt for egenskapen: et av trinnene, eller den
+ * verdien feltet allerede viser (`shown`) – så en eldre verdi utenfor trinnene
+ * kan beholdes, og en koblet gruppe kan frikobles på en eldre fellesverdi.
+ */
+export function isActiveSurfaceValue(property: SurfaceProperty, value: number, shown?: number): boolean {
+  if (shown !== undefined && value === shown) return true
+  return SURFACE_STEPS[property].some((step) => Math.abs(step - value) < 1e-9)
+}
 
 /** Hva en egenskap kan være, slik en feilmelding sier det. */
 const RANGE_TEXT: Record<SurfaceProperty, string> = {
@@ -178,7 +229,7 @@ const RANGE_TEXT: Record<SurfaceProperty, string> = {
   brightness: `brightness må være et tall fra ${SURFACE_BRIGHTNESS_RANGE.min} til ${SURFACE_BRIGHTNESS_RANGE.max} (1 er nøytral).`,
 }
 
-/** Om `value` er en gyldig verdi for egenskapen. */
+/** Om `value` er en gyldig lagret verdi for egenskapen. */
 export function isSurfaceValue(property: SurfaceProperty, value: unknown): value is number {
   const range = SURFACE_RANGES[property]
   return typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max
@@ -199,7 +250,7 @@ export function surfaceEffectRefusal(value: unknown): string | null {
 
 /**
  * Hvorfor én flates egne valg ikke er gyldige, eller `null`. Et tomt objekt er
- * gyldig bare der `allowEmpty` sier det (aksentformateringen i temaet).
+ * gyldig bare der `allowEmpty` sier det (gruppene i temaet).
  */
 function overrideRefusal(key: string, override: unknown, allowEmpty: boolean): string | null {
   if (!isRecord(override)) return `${key} må være et objekt.`
@@ -214,12 +265,14 @@ function overrideRefusal(key: string, override: unknown, allowEmpty: boolean): s
 
 /** Hvorfor temaets effekter ikke er gyldige, eller `null` når de er det. */
 export function themeSurfaceEffectsRefusal(value: unknown): string | null {
-  if (!isRecord(value)) return 'Bakgrunnseffektene må være et objekt med card, cardTitle, titlePill og accent.'
-  for (const surface of FULL_THEME_SURFACES) {
-    const refusal = surfaceEffectRefusal(value[surface])
-    if (refusal) return `${surface}: ${refusal}`
+  if (!isRecord(value)) return 'Bakgrunnseffektene må være et objekt med shared, card, cardTitle, titlePill og accent.'
+  const shared = surfaceEffectRefusal(value.shared)
+  if (shared) return `shared: ${shared}`
+  for (const group of THEME_SURFACE_GROUPS) {
+    const refusal = overrideRefusal(group, value[group], true)
+    if (refusal) return refusal
   }
-  return overrideRefusal('accent', value.accent, true)
+  return null
 }
 
 /** En gyldig effekt med bare de kjente egenskapene, i fast rekkefølge. */
@@ -239,9 +292,10 @@ function pickOverride(override: SurfaceEffectOverride): SurfaceEffectOverride {
 /** Temaets gyldige effekter med bare de kjente gruppene og egenskapene. */
 export function pickThemeSurfaceEffects(effects: ThemeSurfaceEffects): ThemeSurfaceEffects {
   return {
-    card: pickSurfaceEffect(effects.card),
-    cardTitle: pickSurfaceEffect(effects.cardTitle),
-    titlePill: pickSurfaceEffect(effects.titlePill),
+    shared: pickSurfaceEffect(effects.shared),
+    card: pickOverride(effects.card),
+    cardTitle: pickOverride(effects.cardTitle),
+    titlePill: pickOverride(effects.titlePill),
     accent: pickOverride(effects.accent),
   }
 }
@@ -260,11 +314,20 @@ export function surfaceEffectOrNeutral(value: unknown): SurfaceEffect {
   return effect
 }
 
+/** Bare de gyldige egenskapene i lagrede egne valg. */
+function validOverride(value: unknown): SurfaceEffectOverride {
+  const stored = isRecord(value) ? value : {}
+  const kept: SurfaceEffectOverride = {}
+  for (const property of SURFACE_PROPERTIES) {
+    if (isSurfaceValue(property, stored[property])) kept[property] = stored[property]
+  }
+  return kept
+}
+
 /**
- * Kortflatenes lagrede effekter (kortbakgrunn og korttittel), med nøytral
- * verdi for hver flate og egenskap som mangler eller er ugyldig – slik temaer
- * fra før innstillingene så ut. Brukt av migreringene fra før tittelpillene
- * fikk effekter, og av `themeSurfaceEffectsOrNeutral`.
+ * Kortflatenes lagrede effekter (kortbakgrunn og korttittel) i formen fra før
+ * § 14.4, med nøytral verdi for hver flate og egenskap som mangler eller er
+ * ugyldig. Brukt av migreringene til v25 og v26.
  */
 export function cardSurfaceEffectsOrNeutral(value: unknown): CardSurfaceEffects {
   const stored = isRecord(value) ? value : {}
@@ -272,29 +335,80 @@ export function cardSurfaceEffectsOrNeutral(value: unknown): CardSurfaceEffects 
 }
 
 /**
- * Temaets lagrede effekter med nøytral verdi for hver gruppe og egenskap som
- * mangler eller er ugyldig, og bare aksentformateringens gyldige egne valg –
- * slik temaer fra før gruppene fantes, så ut. Delt av migreringene,
- * reparasjonen av lagrede dekk og temamalene.
+ * De effektive verdiene i formen fra v27 (§ 14.4): kort, korttittel og
+ * tittelpiller fullstendige, aksentformateringen som egne valg over
+ * tittelpillene. Manglende og ugyldige verdier er nøytrale.
  */
-export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffects {
-  const stored = isRecord(value) ? value : {}
-  const accent = isRecord(stored.accent) ? stored.accent : {}
-  const ownAccent: SurfaceEffectOverride = {}
-  for (const property of SURFACE_PROPERTIES) {
-    if (isSurfaceValue(property, accent[property])) ownAccent[property] = accent[property]
-  }
+function legacyGroupEffects(stored: Record<string, unknown>): Record<ThemeSurfaceGroup, SurfaceEffect> {
+  const titlePill = surfaceEffectOrNeutral(stored.titlePill)
   return {
-    ...cardSurfaceEffectsOrNeutral(stored),
-    titlePill: surfaceEffectOrNeutral(stored.titlePill),
-    accent: ownAccent,
+    card: surfaceEffectOrNeutral(stored.card),
+    cardTitle: surfaceEffectOrNeutral(stored.cardTitle),
+    titlePill,
+    accent: withOverride(titlePill, validOverride(stored.accent)),
   }
 }
 
 /**
- * Temaets effekter med én egenskap i én gruppe endret. `null` går tilbake til
- * det arvede – bare aksentformateringen arver, de andre gruppene har alltid en
- * verdi og beholder den.
+ * Fellesverdien for én egenskap ut fra gruppenes verdier: den hyppigste. Ved
+ * likhet vinner den nøytrale verdien om den er blant de like, ellers den som
+ * kommer først i gruppenes rekkefølge. Deterministisk, så samme dekk alltid
+ * migreres likt.
+ */
+function sharedValue(property: SurfaceProperty, values: readonly number[]): number {
+  const counts = new Map<number, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  const most = Math.max(...counts.values())
+  const tied = values.filter((value) => counts.get(value) === most)
+  const neutral = NEUTRAL_SURFACE_EFFECT[property]
+  return tied.includes(neutral) ? neutral : tied[0]
+}
+
+/**
+ * Gruppenes effektive verdier som fellesverdi og frikoblede avvik: tapsfritt,
+ * for hver gruppe og egenskap tegnes nøyaktig samme verdi som før.
+ */
+export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, SurfaceEffect>): ThemeSurfaceEffects {
+  const shared = { ...NEUTRAL_SURFACE_EFFECT }
+  for (const property of SURFACE_PROPERTIES) {
+    shared[property] = sharedValue(
+      property,
+      THEME_SURFACE_GROUPS.map((group) => groups[group][property]),
+    )
+  }
+  const effects = neutralThemeSurfaceEffects()
+  effects.shared = shared
+  for (const group of THEME_SURFACE_GROUPS) {
+    for (const property of SURFACE_PROPERTIES) {
+      if (groups[group][property] !== shared[property]) effects[group][property] = groups[group][property]
+    }
+  }
+  return effects
+}
+
+/**
+ * Temaets lagrede effekter, reparert: manglende eller ugyldig fellesverdi blir
+ * nøytral, og gruppene beholder bare gyldige egne valg. Et tema i formen fra
+ * før fellesverdien (v27, med `titlePill` fullstendig og uten `shared`) gjøres
+ * om tapsfritt (`linkedThemeSurfaceEffects`). Delt av migreringen,
+ * reparasjonen av lagrede dekk og lesingen av temamaler, så de ikke kan være
+ * uenige.
+ */
+export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffects {
+  const stored = isRecord(value) ? value : {}
+  if (!isRecord(stored.shared)) return linkedThemeSurfaceEffects(legacyGroupEffects(stored))
+  return {
+    shared: surfaceEffectOrNeutral(stored.shared),
+    card: validOverride(stored.card),
+    cardTitle: validOverride(stored.cardTitle),
+    titlePill: validOverride(stored.titlePill),
+    accent: validOverride(stored.accent),
+  }
+}
+
+/**
+ * Temaets effekter med én egenskap i én gruppe endret: et tall frikobler
+ * egenskapen med den verdien, `null` kobler den til fellesverdien igjen.
  */
 export function withThemeSurfaceValue(
   effects: ThemeSurfaceEffects,
@@ -302,17 +416,20 @@ export function withThemeSurfaceValue(
   property: SurfaceProperty,
   value: number | null,
 ): ThemeSurfaceEffects {
-  if (group === 'accent') {
-    const { [property]: _previous, ...rest } = effects.accent
-    return { ...effects, accent: value === null ? rest : { ...rest, [property]: value } }
-  }
-  if (value === null) return effects
-  return { ...effects, [group]: { ...effects[group], [property]: value } }
+  const { [property]: _previous, ...rest } = effects[group]
+  return { ...effects, [group]: value === null ? rest : { ...rest, [property]: value } }
 }
 
-/** Effekten en gruppe i temaet tegnes med; aksentformateringen med det den arver. */
-export function themeGroupEffect(effects: ThemeSurfaceEffects, group: ThemeSurfaceGroup): SurfaceEffect {
-  return group === 'accent' ? withOverride(effects.titlePill, effects.accent) : effects[group]
+/**
+ * Temaets effekter med fellesverdien for én egenskap endret. Bare koblede
+ * grupper følger med; frikoblede grupper og enkeltkort med egne valg står fast.
+ */
+export function withSharedSurfaceValue(
+  effects: ThemeSurfaceEffects,
+  property: SurfaceProperty,
+  value: number,
+): ThemeSurfaceEffects {
+  return { ...effects, shared: { ...effects.shared, [property]: value } }
 }
 
 /* ------------------------------------------------------------------ *

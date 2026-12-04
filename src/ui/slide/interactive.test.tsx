@@ -18,7 +18,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bestTextColor } from '../../domain/color'
-import { fontStackFor } from '../../domain/fonts'
+import { fontStackFor, themeFont } from '../../domain/fonts'
 import { deckPages, deckProgress, deckSectionColors } from '../../domain/pages'
 import { createInteractiveSlide, createPresentation } from '../../domain/presentation'
 import { sectionAt } from '../../domain/testDecks'
@@ -397,8 +397,8 @@ describe('flaten som kan starte appen', () => {
     expect(srcdoc).toContain(escapeHtmlAttribute(`--slaids-background: ${BACKGROUND}`))
     expect(srcdoc).toContain(escapeHtmlAttribute(`--slaids-accent: ${ACCENT}`))
     // The theme's two font roles, as stacks.
-    expect(srcdoc).toContain(escapeHtmlAttribute(`--slaids-heading-font: ${presentation.theme.headingFontFamily}`))
-    expect(srcdoc).toContain(escapeHtmlAttribute(`--slaids-body-font: ${presentation.theme.bodyFontFamily}`))
+    expect(srcdoc).toContain(escapeHtmlAttribute(`--slaids-heading-font: ${themeFont(presentation.theme, 'titles')}`))
+    expect(srcdoc).toContain(escapeHtmlAttribute(`--slaids-body-font: ${themeFont(presentation.theme, 'body')}`))
     // And Slaids' base stylesheet, so an app with no CSS is still the deck's.
     expect(srcdoc).toContain(escapeHtmlAttribute('font-family: var(--slaids-body-font)'))
     click(host, 'exit-interactive')
@@ -454,7 +454,7 @@ describe('flaten som kan starte appen', () => {
     // Somebody changes the deck's font. The new family is still on its way.
     const switched: Presentation = {
       ...before,
-      theme: { ...before.theme, headingFontFamily: NEXT_STACK, bodyFontFamily: NEXT_STACK },
+      theme: { ...before.theme, fonts: { base: NEXT_STACK } },
     }
     await rerender(switched)
 

@@ -58,8 +58,7 @@ describe('hvilke familier som hentes', () => {
     expect(
       previewFontFamilies({
         ...defaultTheme(),
-        headingFontFamily: 'Arial, Helvetica, sans-serif',
-        bodyFontFamily: 'Arial, Helvetica, sans-serif',
+        fonts: { base: 'Arial, Helvetica, sans-serif' },
       }),
     ).toEqual([])
   })

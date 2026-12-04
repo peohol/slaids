@@ -448,8 +448,7 @@ describe('fontene', () => {
       ...presentation,
       theme: {
         ...presentation.theme,
-        headingFontFamily: 'Arial, Helvetica, sans-serif',
-        bodyFontFamily: 'Arial, Helvetica, sans-serif',
+        fonts: { base: 'Arial, Helvetica, sans-serif' },
       },
     }
 

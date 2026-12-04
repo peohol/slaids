@@ -641,7 +641,7 @@ async function buildSampleDeck(context: TestDeckContext): Promise<Presentation> 
   const op = <T,>(name: string, input: Record<string, unknown>) =>
     agentOperation<T>(context, name, { presentationId: id, ...input })
 
-  await op('set_theme', { headingFont: 'quicksand', bodyFont: 'atkinson', boxShadows: true })
+  await op('set_theme', { fonts: { base: 'quicksand', body: 'atkinson' }, boxShadows: true })
   const reference = await op<{ reference: { id: string } }>('add_reference', {
     title: 'Om søkbare PDF-filer',
     authors: 'Nordmann, K., Hansen, P.',

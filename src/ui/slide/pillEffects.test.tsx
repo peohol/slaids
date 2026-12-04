@@ -13,7 +13,7 @@ import { createUntitledCard } from '../../domain/content'
 import { createPresentation } from '../../domain/presentation'
 import { titleDoc } from '../../domain/richdoc'
 import { surfaceStackTextLook } from '../../domain/surfaceContrast'
-import { NEUTRAL_SURFACE_EFFECT, type SurfaceEffect, type ThemeSurfaceEffects } from '../../domain/surfaceEffect'
+import { themeGroupEffect, NEUTRAL_SURFACE_EFFECT, type SurfaceEffect, type ThemeSurfaceEffects } from '../../domain/surfaceEffect'
 import type { ContentSlide, PresentationTheme, RichDoc, SectionSlide } from '../../domain/types'
 import { pillTokenStyle } from './pillTokens'
 import { RichDocView } from './RichDocView'
@@ -109,18 +109,18 @@ describe('tittelpillene', () => {
 })
 
 describe('aksentformateringen', () => {
-  it('arver tittelpillene egenskap for egenskap, og kan overstyre hver for seg', () => {
-    const inherited = pages(themeWith({ titlePill: TRANSLUCENT })).slide.querySelector<HTMLElement>('.slide')!
+  it('følger fellesverdien egenskap for egenskap, og kan frikobles hver for seg', () => {
+    const inherited = pages(themeWith({ shared: TRANSLUCENT })).slide.querySelector<HTMLElement>('.slide')!
     expect(inherited.dataset.accentSurface).toBe('filter')
     expect(inherited.style.getPropertyValue('--slaids-accent-opacity')).toBe('0.4')
     expect(inherited.style.getPropertyValue('--slaids-accent-blur')).toBe('8px')
     expect(inherited.style.getPropertyValue('--slaids-accent-brightness')).toBe('1.5')
 
     // Bare dekkevnen overstyrt: uten uskarphet og lysstyrke trengs bare fyllaget.
-    const own = pages(themeWith({ titlePill: TRANSLUCENT, accent: { blur: 0, brightness: 1 } })).slide
+    const own = pages(themeWith({ shared: TRANSLUCENT, accent: { blur: 0, brightness: 1 } })).slide
     expect(own.querySelector<HTMLElement>('.slide')!.dataset.accentSurface).toBe('fill')
-    // Heldekkende aksentformatering under gjennomsiktige tittelpiller: som før.
-    const opaque = pages(themeWith({ titlePill: TRANSLUCENT, accent: { opacity: 1 } })).slide
+    // Heldekkende aksentformatering når resten er gjennomsiktig: som før.
+    const opaque = pages(themeWith({ shared: TRANSLUCENT, accent: { opacity: 1 } })).slide
     expect(opaque.querySelector<HTMLElement>('.slide')!.dataset.accentSurface).toBeUndefined()
   })
 
@@ -134,17 +134,17 @@ describe('aksentformateringen', () => {
 
   it('velger teksten i aksentpillen mot kortet den står i, med effektene ganget sammen', () => {
     const accent = { opacity: 0, blur: 0, brightness: 1.5 }
-    const theme = themeWith({ titlePill: accent, card: { opacity: 0, blur: 0, brightness: 1.5 } })
+    const theme = themeWith({ shared: accent, card: { opacity: 0, blur: 0, brightness: 1.5 } })
     const card = pages(theme).slide.querySelector<HTMLElement>('.zone-content--card')!
     // Kortet helt gjennomsiktig og 150 % lysere, pillen det samme igjen: 225 % av den mørke bakgrunnen.
     const expected = surfaceStackTextLook(DARK, [
-      { fill: '#ffffff', effect: theme.cardEffects.card },
+      { fill: '#ffffff', effect: themeGroupEffect(theme.cardEffects, 'card') },
       { fill: ACCENT, effect: accent },
     ])
     expect(card.style.getPropertyValue('--slaids-heading-pill-text')).toBe(expected.color)
     const picked = card.querySelectorAll<HTMLElement>('.rd-heading')[1]
     const pickedLook = surfaceStackTextLook(DARK, [
-      { fill: '#ffffff', effect: theme.cardEffects.card },
+      { fill: '#ffffff', effect: themeGroupEffect(theme.cardEffects, 'card') },
       { fill: '#a64d79', effect: accent },
     ])
     expect(picked.style.color).toBe(pickedLook.color === WHITE ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)')

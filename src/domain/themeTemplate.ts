@@ -17,7 +17,7 @@
  */
 
 import { defaultTheme } from './presentation'
-import { themeSurfaceEffectsOrNeutral } from './surfaceEffect'
+import { themeInCurrentShape } from './migrations'
 import { themeTemplateContentSchema } from './schema'
 import type { Fill } from './fill'
 import type { AssetRef, Presentation, PresentationTheme, ThemeLogo } from './types'
@@ -85,15 +85,12 @@ export function themeTemplateContent(presentation: Presentation): {
 export function parseThemeTemplateContent(input: unknown): ThemeTemplateContent | null {
   if (!input || typeof input !== 'object') return null
   const stored = input as { theme?: unknown }
-  // Bakgrunnseffektene er nøstet: en mal lagret før en egenskap fantes (som
-  // lysstyrken eller tittelpillene), får den nøytrale verdien i stedet for å avvises.
+  // Temaet gjøres om til dagens form på samme måte som i et dekk, så en mal
+  // lagret før en innstilling fantes (som skriftrollene eller fellesverdien for
+  // effektene) får den samme verdien et dekk ville fått, i stedet for å avvises.
   const theme =
     stored.theme && typeof stored.theme === 'object'
-      ? {
-          ...defaultTheme(),
-          ...stored.theme,
-          cardEffects: themeSurfaceEffectsOrNeutral((stored.theme as { cardEffects?: unknown }).cardEffects),
-        }
+      ? { ...defaultTheme(), ...themeInCurrentShape(stored.theme as Record<string, unknown>) }
       : stored.theme
   const parsed = themeTemplateContentSchema.safeParse({ ...stored, theme })
   return parsed.success ? (parsed.data as ThemeTemplateContent) : null

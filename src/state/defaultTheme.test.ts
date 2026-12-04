@@ -32,12 +32,10 @@ describe('standardtemaet', () => {
   })
 
   it('beholder fonter og skalaer fra før en innstilling fantes, og gir den nye standardverdien', () => {
-    const { boxShadows: _shadows, titledCardStyle: _style, ...older } = {
-      ...defaultTheme(),
-      headingFontFamily: 'Georgia, serif',
-    }
+    const { boxShadows: _shadows, titledCardStyle: _style, fonts, ...rest } = defaultTheme()
+    const older = { ...rest, headingFontFamily: 'Georgia, serif', bodyFontFamily: fonts.body }
     writePref('defaultTheme', older)
-    expect(readDefaultTheme()).toEqual({ ...defaultTheme(), headingFontFamily: 'Georgia, serif' })
+    expect(readDefaultTheme()).toEqual({ ...defaultTheme(), fonts: { base: 'Georgia, serif', body: fonts.body } })
   })
 
   it('faller tilbake til standarden når det lagrede ikke er et tema', () => {

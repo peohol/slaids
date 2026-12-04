@@ -493,9 +493,11 @@ og rolig hastighet. Eksport og miniatyrer viser stillbildet.
 
 Kortene kan i tillegg gjøres gjennomsiktige og få bakgrunnen uskarp og lysere
 eller mørkere bak seg (§ 14.3: `opacity`, `blur` og `brightness`, der 1 er
-nøytral lysstyrke). Kortbakgrunnen og korttittelen stilles hver for seg, felles i temaet
-(`cardEffects` i `set_theme`) og ved behov per kort (`surfaceEffects` i
-`set_zone_card`, der `null` går tilbake til temaet). Standard er heldekkende kort
+nøytral lysstyrke). Temaet har én fellesverdi per egenskap (`cardEffects.shared` i
+`set_theme`), og kortbakgrunnen, korttittelen, tittelpillene og aksentformateringen
+følger den til en egenskap frikobles med et eget tall (`null` kobler den til igjen).
+Ved behov kan et enkelt kort overstyre (`surfaceEffects` i `set_zone_card`, der
+`null` går tilbake til temaet). Standard er heldekkende kort
 uten effekt, og det passer de fleste dekk. Effektene er et virkemiddel som henger
 sammen med bakgrunnen: over en gradient eller mesh-gradient kan en svak
 gjennomsiktighet med litt uskarphet la bakgrunnen skimte gjennom uten at teksten
@@ -515,11 +517,10 @@ inndelingspillene. Pillen er like bred som teksten og står der tittelens
 justering sier. Den gjør tittelsonen litt høyere og gir teksten litt mindre
 bredde, så den passer best med korte titler og aksentfarger med god kontrast.
 
-Tittelpillene (forsiden, inndelingene og slidetitlene som pille) har sin egen
-gruppe av bakgrunnseffekter i temaet (`cardEffects.titlePill`), med de samme
-tre egenskapene. Aksentformateringen i teksten – overskrifter tegnet som pille –
-følger tittelpillene egenskap for egenskap til du overstyrer den
-(`cardEffects.accent`, der `null` går tilbake til tittelpillenes verdi). En
+Tittelpillene (forsiden, inndelingene og slidetitlene som pille) og
+aksentformateringen i teksten – overskrifter tegnet som pille – er egne grupper
+av bakgrunnseffekter i temaet (`cardEffects.titlePill` og `cardEffects.accent`),
+med de samme tre egenskapene, og følger fellesverdien til de frikobles. En
 pille i et gjennomsiktig kort ser kortet bak seg, så lysstyrkene ganges sammen;
 hold dem nær 1 når både kortet og pillene har lysstyrke, og kontroller
 kontrasten.

@@ -14,12 +14,19 @@ import {
   surfaceEffectRefusal,
   surfaceLayers,
   surfaceOverridesOf,
+  isActiveSurfaceValue,
+  linkedSurfaceProperties,
+  SURFACE_STEPS,
+  THEME_SURFACE_GROUPS,
+  themeCardSurfaceEffects,
   themeGroupEffect,
   themeSurfaceEffectsOrNeutral,
   titlePillEffect,
+  withSharedSurfaceValue,
   withSurfaceOverrides,
   withThemeSurfaceValue,
   type CardSurfaceEffects,
+  type SurfaceEffect,
   type ThemeSurfaceEffects,
 } from './surfaceEffect'
 import { createImage, createTitledCard, createTitledImageCard, createUntitledCard } from './content'
@@ -182,10 +189,12 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
     deck.theme.cardEffects = { card: { opacity: 0.4, blur: 10 }, cardTitle: { opacity: 0.7, blur: 0 } }
     const migrated = migratePresentation({ ...deck, schemaVersion: 25 })
     if (!migrated.ok) throw new Error(migrated.error.message)
+    // Fellesverdien er den hyppigste verdien; avvikene er frikoblet med sin verdi.
     expect(migrated.value.theme.cardEffects).toEqual({
-      card: { opacity: 0.4, blur: 10, brightness: 1 },
-      cardTitle: { opacity: 0.7, blur: 0, brightness: 1 },
-      titlePill: NEUTRAL_SURFACE_EFFECT,
+      shared: NEUTRAL_SURFACE_EFFECT,
+      card: { opacity: 0.4, blur: 10 },
+      cardTitle: { opacity: 0.7 },
+      titlePill: {},
       accent: {},
     })
     expect(validatePresentation(migrated.value).ok).toBe(true)
@@ -193,11 +202,18 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
 
   it('lar setTheme bare ta gyldige effekter', () => {
     const deck = createPresentation({ title: 'Tema' })
-    const effects = { ...theme, titlePill: { opacity: 0.6, blur: 6, brightness: 1.4 }, accent: { brightness: 0.8 } }
+    const effects: ThemeSurfaceEffects = {
+      shared: { opacity: 0.8, blur: 4, brightness: 1 },
+      card: { opacity: 0.5 },
+      cardTitle: {},
+      titlePill: { opacity: 0.6, blur: 6, brightness: 1.4 },
+      accent: { brightness: 0.8 },
+    }
     const themed = setTheme(deck, { cardEffects: effects })
     if (!themed.ok) throw new Error(themed.error.message)
     expect(themed.value.theme.cardEffects).toEqual(effects)
-    expect(setTheme(deck, { cardEffects: { ...effects, card: { opacity: 1, blur: 99, brightness: 1 } } }).ok).toBe(false)
+    expect(setTheme(deck, { cardEffects: { ...effects, card: { blur: 99 } } }).ok).toBe(false)
+    expect(setTheme(deck, { cardEffects: { ...effects, shared: { opacity: 1, blur: 0 } as never } }).ok).toBe(false)
     expect(setTheme(deck, { cardEffects: { ...effects, accent: { brightness: 4 } } }).ok).toBe(false)
     expect(setTheme(deck, { cardEffects: { ...effects, accent: { glow: 1 } as never } }).ok).toBe(false)
   })
@@ -214,43 +230,125 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
   })
 })
 
-describe('tittelpillene og aksentformateringen i temaet (§ 14.4)', () => {
+describe('fellesverdi og kobling per gruppe og egenskap (§ 15.6 D)', () => {
   const pill = { opacity: 0.5, blur: 6, brightness: 1.5 }
-  const effects: ThemeSurfaceEffects = { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: pill, accent: { blur: 0 } }
+  const effects: ThemeSurfaceEffects = { ...NEUTRAL_THEME_SURFACE_EFFECTS, titlePill: pill, accent: { blur: 4 } }
 
-  it('lar aksentformateringen arve tittelpillene egenskap for egenskap', () => {
+  it('tegner hver gruppe med egne valg over fellesverdien', () => {
     expect(titlePillEffect({ cardEffects: effects })).toEqual(pill)
-    expect(accentEffect({ cardEffects: effects })).toEqual({ opacity: 0.5, blur: 0, brightness: 1.5 })
-    expect(themeGroupEffect(effects, 'accent')).toEqual(accentEffect({ cardEffects: effects }))
-    expect(themeGroupEffect(effects, 'titlePill')).toBe(pill)
+    expect(accentEffect({ cardEffects: effects })).toEqual({ opacity: 1, blur: 4, brightness: 1 })
+    expect(themeGroupEffect(effects, 'card')).toBe(NEUTRAL_SURFACE_EFFECT)
+    expect(themeCardSurfaceEffects({ cardEffects: effects })).toEqual({ card: NEUTRAL_SURFACE_EFFECT, cardTitle: NEUTRAL_SURFACE_EFFECT })
+    expect(linkedSurfaceProperties(effects, 'accent')).toEqual({ opacity: true, blur: false, brightness: true })
     // Et tema uten effektene (som i målingen) tegnes nøytralt.
     expect(accentEffect({})).toEqual(NEUTRAL_SURFACE_EFFECT)
   })
 
-  it('overstyrer og nullstiller aksentens egenskaper, men aldri de andre gruppenes', () => {
-    const brighter = withThemeSurfaceValue(effects, 'accent', 'brightness', 0.8)
-    expect(brighter.accent).toEqual({ blur: 0, brightness: 0.8 })
-    expect(withThemeSurfaceValue(brighter, 'accent', 'blur', null).accent).toEqual({ brightness: 0.8 })
-    expect(withThemeSurfaceValue(effects, 'titlePill', 'opacity', 0.2).titlePill).toEqual({ ...pill, opacity: 0.2 })
-    expect(withThemeSurfaceValue(effects, 'card', 'blur', null)).toBe(effects)
-    // Endringen lager nye objekter og lar det gamle temaet stå.
-    expect(effects.accent).toEqual({ blur: 0 })
+  it('lar fellesjusteringen endre bare koblede verdier', () => {
+    const shared = withSharedSurfaceValue(effects, 'blur', 16)
+    expect(themeGroupEffect(shared, 'card').blur).toBe(16)
+    expect(themeGroupEffect(shared, 'cardTitle').blur).toBe(16)
+    // Frikoblede grupper står fast.
+    expect(themeGroupEffect(shared, 'titlePill').blur).toBe(6)
+    expect(themeGroupEffect(shared, 'accent').blur).toBe(4)
+    // Fellesverdien kopieres aldri inn i gruppene.
+    expect(shared.card).toEqual({})
+    expect(effects.shared.blur).toBe(0)
   })
 
-  it('reparerer lagrede effekter gruppe for gruppe', () => {
+  it('frikobler med et tall og kobler igjen med null, uten å røre andre grupper', () => {
+    const unlinked = withThemeSurfaceValue(effects, 'card', 'opacity', 0.7)
+    expect(unlinked.card).toEqual({ opacity: 0.7 })
+    const relinked = withThemeSurfaceValue(unlinked, 'card', 'opacity', null)
+    expect(relinked.card).toEqual({})
+    expect(themeGroupEffect(relinked, 'card')).toEqual(NEUTRAL_SURFACE_EFFECT)
+    expect(relinked.titlePill).toBe(pill)
+    expect(effects.card).toEqual({})
+  })
+
+  it('har trinn for nye valg, men beholder eldre verdier utenfor trinnene', () => {
+    expect(SURFACE_STEPS.opacity).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
+    expect(SURFACE_STEPS.blur).toEqual([0, 1, 2, 4, 8, 16, 32])
+    expect(SURFACE_STEPS.brightness).toEqual([1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2])
+    expect(isActiveSurfaceValue('opacity', 0.3)).toBe(true)
+    expect(isActiveSurfaceValue('opacity', 0.35)).toBe(false)
+    expect(isActiveSurfaceValue('blur', 12)).toBe(false)
+    expect(isActiveSurfaceValue('brightness', 0.8)).toBe(false)
+    // Det feltet allerede viser, kan alltid beholdes: frikobling på en eldre fellesverdi.
+    expect(isActiveSurfaceValue('blur', 12, 12)).toBe(true)
+    expect(isActiveSurfaceValue('brightness', 0.8, 0.8)).toBe(true)
+    // Lagrede data kan ha alt innenfor de videre grensene.
+    expect(SURFACE_BLUR_RANGE.max).toBe(32)
+    expect(SURFACE_BRIGHTNESS_RANGE).toEqual({ min: 0, max: 3 })
+  })
+
+  it('reparerer lagrede effekter i dagens form', () => {
     expect(themeSurfaceEffectsOrNeutral(undefined)).toEqual(NEUTRAL_THEME_SURFACE_EFFECTS)
     expect(
       themeSurfaceEffectsOrNeutral({
-        card: { opacity: 0.4, blur: 3, brightness: 2 },
+        shared: { opacity: 0.4, blur: 'mye' },
+        card: { blur: 8, glow: 1 },
         titlePill: { opacity: 7 },
-        accent: { opacity: 0.3, blur: 'mye', glow: 1 },
+        accent: 'ingen',
       }),
-    ).toEqual({
-      card: { opacity: 0.4, blur: 3, brightness: 2 },
-      cardTitle: NEUTRAL_SURFACE_EFFECT,
-      titlePill: NEUTRAL_SURFACE_EFFECT,
-      accent: { opacity: 0.3 },
+    ).toEqual({ shared: { opacity: 0.4, blur: 0, brightness: 1 }, card: { blur: 8 }, cardTitle: {}, titlePill: {}, accent: {} })
+  })
+})
+
+describe('migrering av effektene til fellesverdi (v27 → v28)', () => {
+  const v27 = (cardEffects: unknown) => {
+    const deck = JSON.parse(JSON.stringify(createPresentation({ title: 'v27' })))
+    deck.theme.cardEffects = cardEffects
+    const migrated = migratePresentation({ ...deck, schemaVersion: 27 })
+    if (!migrated.ok) throw new Error(migrated.error.message)
+    expect(validatePresentation(migrated.value).ok).toBe(true)
+    return migrated.value.theme.cardEffects
+  }
+  const legacyGroups = (legacy: { card: SurfaceEffect; cardTitle: SurfaceEffect; titlePill: SurfaceEffect; accent: Partial<SurfaceEffect> }) => ({
+    card: legacy.card,
+    cardTitle: legacy.cardTitle,
+    titlePill: legacy.titlePill,
+    accent: { ...legacy.titlePill, ...legacy.accent },
+  })
+
+  it('tegner hver gruppe med nøyaktig samme verdi som før, også aksenten som arvet tittelpillene', () => {
+    const legacies = [
+      { card: NEUTRAL_SURFACE_EFFECT, cardTitle: NEUTRAL_SURFACE_EFFECT, titlePill: { opacity: 0.5, blur: 6, brightness: 1.5 }, accent: { blur: 0 } },
+      { card: { opacity: 0.8, blur: 8, brightness: 0.7 }, cardTitle: { opacity: 0.8, blur: 8, brightness: 0.7 }, titlePill: NEUTRAL_SURFACE_EFFECT, accent: {} },
+      { card: { opacity: 0.55, blur: 24, brightness: 2.6 }, cardTitle: { opacity: 0.3, blur: 3, brightness: 1 }, titlePill: { opacity: 0.55, blur: 3, brightness: 1 }, accent: { opacity: 0.3 } },
+    ]
+    for (const legacy of legacies) {
+      const migrated = v27(legacy)
+      const expected = legacyGroups(legacy)
+      for (const group of THEME_SURFACE_GROUPS) {
+        expect(themeGroupEffect(migrated, group), `${JSON.stringify(legacy)} ${group}`).toEqual(expected[group])
+      }
+    }
+  })
+
+  it('velger den hyppigste verdien som fellesverdi, nøytral ved likhet, ellers første gruppe', () => {
+    const all = (effect: SurfaceEffect) => ({ card: effect, cardTitle: effect, titlePill: effect, accent: {} })
+    expect(v27(all({ opacity: 0.8, blur: 8, brightness: 1.2 }))).toEqual({
+      shared: { opacity: 0.8, blur: 8, brightness: 1.2 },
+      card: {},
+      cardTitle: {},
+      titlePill: {},
+      accent: {},
     })
+    // To mot to: nøytral vinner når den er blant de like.
+    const neutralTie = v27({ card: NEUTRAL_SURFACE_EFFECT, cardTitle: NEUTRAL_SURFACE_EFFECT, titlePill: { opacity: 0.5, blur: 0, brightness: 1 }, accent: {} })
+    expect(neutralTie.shared.opacity).toBe(1)
+    expect(neutralTie.titlePill).toEqual({ opacity: 0.5 })
+    expect(neutralTie.accent).toEqual({ opacity: 0.5 })
+    // To mot to uten nøytral: den første gruppens verdi.
+    const firstTie = v27({
+      card: { opacity: 0.5, blur: 0, brightness: 1 },
+      cardTitle: { opacity: 0.5, blur: 0, brightness: 1 },
+      titlePill: { opacity: 0.7, blur: 0, brightness: 1 },
+      accent: {},
+    })
+    expect(firstTie.shared.opacity).toBe(0.5)
+    expect(firstTie.titlePill).toEqual({ opacity: 0.7 })
   })
 
   it('gir v26-dekk nøytrale tittelpiller og aksent, og vanlige slidetitler', () => {
@@ -261,9 +359,10 @@ describe('tittelpillene og aksentformateringen i temaet (§ 14.4)', () => {
     if (!migrated.ok) throw new Error(migrated.error.message)
     expect(migrated.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
     expect(migrated.value.theme.cardEffects).toEqual({
+      shared: NEUTRAL_SURFACE_EFFECT,
       card: { opacity: 0.4, blur: 10, brightness: 1.2 },
-      cardTitle: NEUTRAL_SURFACE_EFFECT,
-      titlePill: NEUTRAL_SURFACE_EFFECT,
+      cardTitle: {},
+      titlePill: {},
       accent: {},
     })
     expect(migrated.value.theme.slideTitleStyle).toBe('text')

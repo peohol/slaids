@@ -24,6 +24,7 @@ import { geometryForTheme, themeMetrics } from '../../domain/metrics'
 import { QR_PAGE_ID } from '../../domain/pages'
 import { useSectionColorsFor, useSlideRender } from './SlideRenderContext'
 import { slideTokenStyle } from './SlideView'
+import { themeFont } from '../../domain/fonts'
 
 /** Big enough to scan across a room, small enough to leave the page airy. */
 const QR_SIZE = 380
@@ -58,7 +59,7 @@ export function QrPageView({ url }: { url: string }) {
         className="qr-page__heading"
         style={{
           ...textLook,
-          fontFamily: theme.headingFontFamily,
+          fontFamily: themeFont(theme, 'titles'),
           fontSize: metrics.titleFontSize,
           lineHeight: TITLE_LINE_HEIGHT,
         }}

@@ -149,13 +149,13 @@ describe('lesing gir det samme over begge transportene', () => {
     // not a difference between the transports.
     const both = await bothWays(harnessed, 'set_theme', {
       presentationId: deck.presentationId,
-      headingFont: 'space-grotesk',
+      fonts: { base: 'space-grotesk' },
       spacing: 2.4,
     })
     const theme = (data: unknown): unknown => (data as { theme: unknown }).theme
     expect(theme(both.restData)).toEqual(theme(both.mcpData))
     expect(theme(both.restData)).toMatchObject({
-      headingFont: { fontId: 'space-grotesk' },
+      fonts: { titles: { fontId: 'space-grotesk' } },
       spacing: 2.4,
     })
 
@@ -451,7 +451,7 @@ describe('feilene er de samme feilene', () => {
     const deck = await newPresentation(harnessed)
     const both = await refusedBothWays(harnessed, 'set_theme', {
       presentationId: deck.presentationId,
-      bodyFont: 'papyrus',
+      fonts: { body: 'papyrus' },
     })
     expect(both.rest).toEqual(both.mcp)
     expect(both.rest.code).toBe('INVALID_INPUT')

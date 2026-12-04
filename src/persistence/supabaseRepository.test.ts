@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { themeFont } from '../domain/fonts'
 import { createPresentation, presentationByteSize } from '../domain/presentation'
 import { presentationRevision } from '../domain/revision'
 import { CURRENT_SCHEMA_VERSION } from '../domain/schema'
@@ -159,8 +160,8 @@ describe('SupabaseSlaidsRepository – lesing', () => {
         .map(({ kind: _kind, ...rest }) => rest),
       theme: {
         backgroundColor: '#ffffff',
-        headingFontFamily: current.theme.headingFontFamily,
-        bodyFontFamily: current.theme.bodyFontFamily,
+        headingFontFamily: themeFont(current.theme, 'titles'),
+        bodyFontFamily: themeFont(current.theme, 'body'),
       },
     }
 
