@@ -19,7 +19,7 @@ export function ProgressGroup({ presentation }: ThemeTabProps) {
     <ThemeGroup
       id="progress"
       title="Fremdriftsindikator"
-      hint="En tynn stripe nederst på hver slide som viser hvor langt ut i presentasjonen du er. Referanseslides og QR-siden har den ikke og telles ikke med."
+      hint="En tynn stripe nederst som viser hvor langt ut i presentasjonen du er. Referanseslides og QR-siden har den ikke og telles ikke med."
       {...themeGroupReset(theme, ['progressIndicator'], 'theme-progress-reset')}
     >
       <div className="theme-switch-row">
