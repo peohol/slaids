@@ -4295,7 +4295,7 @@ ikke med i filen: ellers ville hver import lage en ny kopi av hver mal.
 
 ## 15.6\. Ny temaarbeidsflate og utvidede temavalg (4.12.2026)
 
-**Status: vedtatt produktplan, ikke implementert.** Formulert av ChatGPT
+**Status: implementert 4.12.2026** (PR #203, #204, #209, #205 og #213; akseptkontrollen står under G). Formulert av ChatGPT
 på grunnlag av eierens bestilling og godkjente designforslag. Denne
 paragrafen erstatter motstridende eldre krav i §§ 8, 8.6, 13.3,
 14.3–14.4, 15–15.5, 22, 44 og 44.6. Eksisterende arkitektur og øvrige
@@ -4384,7 +4384,11 @@ Endringer går gjennom `setTheme` med `HUMAN_EDIT`; «Opprinnelig» er et utkast
 (`showPreview`) av `applyThemeTemplate` med temaet fra åpningen; knappen står
 i fanerekken, så den kan slås av også når flaten er sammenfoldet, og utkastet
 ryddes når editoren lukkes. «Gjenopprett» er `restoreTheme` med det samme bildet, ett
-angrebart steg. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
+angrebart steg. Et gjenopprettingspunkt (også det «Avbryt» i en malendring
+bruker) holder logofilen sin hel i editoren (`retainAssets`), så en
+bildeoptimalisering ikke beskjærer eller sletter den, og følger filer som er
+byttet ut uten angresteg (`assetReplacements`). Er logofilen slettet for godt,
+settes resten av temaet tilbake uten logo, og personen får beskjed. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
 meldes med `useThemeTask`, så «Lagre i malen» venter på det også om fanen
 byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i en skjerm til høyre
 over flaten, rett over Eksempel-knappen, fire filmstripebredder bred så langt
@@ -4603,6 +4607,25 @@ bygg og tester grønne. Ingen konkurrerende skjemaøkninger.
   tilgjengelighet og berøring. Kjør relevante unit-/integrasjons-/
   e2e-tester, typecheck, lint og build etter AGENTS.md.
   Rapporter faktisk verifikasjon og gjenstående manuell aksept.
+
+*Løsning og akseptkontroll (4.12.2026).* Arbeidet ble flettet i rekkefølgen
+#203 (grunnlaget: temamodell v28, migrering, felles kontroller og
+agentkontrakt) → #204 (F) → #209 (A, med B, C og D) → #205 (E, skjema v29) →
+#213 (bryteren for F i Utforming). Den felles kontrakten står i
+`docs/THEME_WORKSPACE_CONTRACT.md`. Kontrollert på `main` etter siste
+fletting: typesjekk, lint, bygg, alle enhetstester – blant dem REST/MCP-
+paritet, PDF-paritet og agentløkken med ekte rendering – og hele
+nettlesersuiten på GitHub. Visuelt er temaflaten sett i 1600 × 1000,
+1100 × 640 og på telefon (412 × 892): alle seks faner nås, sliden skaleres
+uten å beskjæres, og appen ruller aldri som helhet. Et dekk med kantforankret
+tittelpille, mesh-bakgrunn, gjennomsiktige kort, egen skygge, egen skrift for
+titlene og fremdriftsindikator ser likt ut i editor, miniatyr og
+presentasjon. Gjenstår som manuell aksept: rotasjon og skjermtastatur på en
+ekte telefon, og begge PDF-veiene med produksjonens skrifter. Etter
+publisering må verktøylisten til Slaids Dev i ChatGPT oppdateres:
+`set_theme` (`fonts`, `boxShadow`, `cardEffects`, `slideTitleStyle` med
+`edge-pill`, `progressIndicator`), `set_theme_logo` (`slides.titleRow`),
+`inspect_slide` (`logoSharesTitleRow`) og det nye `list_fonts`.
 
 ---
 

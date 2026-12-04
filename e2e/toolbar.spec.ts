@@ -11,7 +11,14 @@
 
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
-import { addContentToZone, createPresentation, waitForSaved, watchForErrors, zoneRects } from './helpers'
+import {
+  addContentToZone,
+  createPresentation,
+  themeWorkspace,
+  waitForSaved,
+  watchForErrors,
+  zoneRects,
+} from './helpers'
 
 /** A presentation whose first zone holds an untitled card, selected. */
 async function withSelectedCard(page: Page, title: string): Promise<void> {
@@ -149,8 +156,9 @@ test.describe('presentation and tools menus', () => {
     for (const id of ['menu-rename', 'open-templates', 'open-references', 'open-image-brief', 'optimize-images']) {
       await expect(menu(page).getByTestId(id)).toBeVisible()
     }
-    // Temaet har sin egen flate nederst, ikke en menyoppføring.
+    // Temaet har sin egen flate nederst, alltid til stede, ikke en menyoppføring (§ 15.6 A).
     await expect(menu(page).getByTestId('open-theme')).toHaveCount(0)
+    await expect(themeWorkspace(page)).toBeVisible()
     await menu(page).getByTestId('open-templates').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
