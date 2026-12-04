@@ -58,6 +58,7 @@ import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
 import { themeFontStacks } from '../../domain/fonts'
+import { textCharacters } from '../../domain/richdoc'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -174,9 +175,10 @@ export function PresentationPlayer({
   const [controlsVisible, setControlsVisible] = useState(true)
   const hideAt = useRef(0)
 
+  const deckText = useMemo(() => textCharacters(deck), [deck])
   useEffect(() => {
-    void ensureWebFonts(themeFontStacks(deck.theme))
-  }, [deck.theme])
+    void ensureWebFonts(themeFontStacks(deck.theme), deckText)
+  }, [deck.theme, deckText])
 
   // A page can disappear under the viewer: the reference slides are recomputed
   // on every edit, and the QR page goes when sharing is turned off.

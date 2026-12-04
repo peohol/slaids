@@ -54,7 +54,7 @@ import { HUMAN_EDIT, setSplitWeightsByHand } from '../../domain/commands/manualL
 import { contentIsEmpty, createContentOfKind, imagePanelOf } from '../../domain/content'
 import { CONTENT_KIND_ICONS, CONTENT_KIND_TONES, contentKindOptions } from './contentKinds'
 import { citationLabelsFor } from '../../domain/references'
-import { isDocEmpty } from '../../domain/richdoc'
+import { isDocEmpty, textCharacters } from '../../domain/richdoc'
 import { VIDEO_PROVIDERS, providerList } from '../../domain/video'
 import { TITLE_NODE_ID, computeSlideGeometry } from '../../domain/geometry'
 import {
@@ -546,6 +546,9 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   }, [sandboxOpen])
 
   const themeFonts = presentation ? themeFontStacks(presentation.theme).join('|') : ''
+  // Tegnene dekket bruker: et nytt tegn (for eksempel et annet skriftsystem) lastes også.
+  const deckText = useMemo(() => textCharacters(presentation), [presentation])
+  const warnedFonts = useRef('')
 
   /**
    * Web fonts are loaded and waited for.
@@ -559,10 +562,13 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   useEffect(() => {
     if (!themeFonts) return
     let cancelled = false
-    void ensureWebFonts(themeFonts.split('|')).then((loaded) => {
+    void ensureWebFonts(themeFonts.split('|'), deckText).then((loaded) => {
       if (cancelled) return
       setFontLoad({ fonts: themeFonts, failed: loaded.failed.length })
-      if (loaded.failed.length > 0) {
+      // Én advarsel per skriftvalg, ikke én for hvert nytt tegn som skrives.
+      if (loaded.failed.length === 0) warnedFonts.current = ''
+      else if (warnedFonts.current !== themeFonts) {
+        warnedFonts.current = themeFonts
         notify.warning(
           `Fonten «${loaded.failed.join('», «')}» kunne ikke lastes. Slidene vises med reservefonten.`,
         )
@@ -571,7 +577,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     return () => {
       cancelled = true
     }
-  }, [themeFonts])
+  }, [themeFonts, deckText])
 
   /**
    * Derived rather than synchronised: a theme change makes the previous load

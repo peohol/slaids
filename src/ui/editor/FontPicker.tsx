@@ -43,6 +43,8 @@ import { notify } from '../../state/toast'
 import { updateUserSettings, useUserSettings } from '../../state/userSettings'
 import { Icon } from '../components/Icon'
 import { ensureWebFonts } from '../fonts'
+import { textCharacters } from '../../domain/richdoc'
+import { useEditorStore } from '../../state/store'
 import { beginFontChoice } from './fontChoice'
 import {
   fontSampleFamily,
@@ -470,7 +472,9 @@ export function useFontCommit() {
       if (font.stack === current) return true
       setPendingId(font.id)
       try {
-        const { failed } = await ensureWebFonts([font.stack])
+        // Også tegnene dekket faktisk bruker, så fit måles mot dem.
+        const deck = useEditorStore.getState().presentation
+        const { failed } = await ensureWebFonts([font.stack], textCharacters(deck))
         if (!choice.current()) return false
         if (failed.length > 0) {
           notify.error(
