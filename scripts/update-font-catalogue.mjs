@@ -16,9 +16,12 @@
  * et for smalt ville latt tekst bli skjult. Margen er valgt slik at den
  * kuraterte katalogens håndsatte verdier stort sett ligger innenfor.
  *
- * En familie som ikke kan lastes, tas ikke med. En familie som mangler tegn i
- * prøveteksten, tas med uten bredde (`null`): den kan velges i editoren, der
- * Slaids måler den ekte teksten, men aldri av en agent.
+ * En familie som mangler tegn i prøveteksten, tas med uten bredde (`null`):
+ * den kan velges i editoren, der Slaids måler den ekte teksten, men aldri av en
+ * agent. En måling som feiler (nett, tidsfrist), fjerner ingenting: familien
+ * beholder forrige målte bredde, og familier som forsvant fra Googles liste,
+ * beholdes (`font-catalogue-rows.mjs`). Feiler mer enn hver tiende måling,
+ * skrives ingenting.
  *
  * Miljø: `PLAYWRIGHT_CHROMIUM_EXECUTABLE` peker på en annen Chromium enn
  * Playwrights egen; `FONT_CATALOGUE_LIMIT` måler bare de første N familiene
@@ -28,6 +31,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium } from '@playwright/test'
+import { CATALOGUE_COLUMNS, measurementsTooBroken, mergeCatalogueRows } from './font-catalogue-rows.mjs'
 
 const METADATA_URL = 'https://fonts.google.com/metadata/fonts'
 const CSS_URL = 'https://fonts.googleapis.com/css2'
@@ -125,33 +129,31 @@ async function measure(page, family, weights, css) {
   )
 }
 
-async function describe(page, family) {
-  const weights = uprightWeights(family)
-  if (weights.length === 0) return null
-  const loads = loadedWeights(weights)
-  let css
+/** Det Google sier om familien, uten måling. */
+function metadataOf(family) {
+  return {
+    family: family.family,
+    category: slug(family.category),
+    popularity: family.popularity,
+    weights: uprightWeights(family),
+    subsets: family.subsets.filter((subset) => subset !== 'menu'),
+  }
+}
+
+/** Bredden, `null` når familien mangler tegn, eller `{ failed }` når målingen ikke kunne gjøres. */
+async function measureFamily(page, entry) {
   try {
-    css = await sampleCss(family.family, loads)
+    const loads = loadedWeights(entry.weights)
+    const css = await sampleCss(entry.family, loads)
+    const measured = await measure(page, entry.family, loads, css)
+    if (!measured.loaded) return { failed: 'lastet ikke i Chromium' }
+    const advance = measured.covered
+      ? Math.ceil(Math.max(...measured.advances) * ADVANCE_MARGIN * 100) / 100
+      : null
+    return { advance }
   } catch (error) {
-    console.warn(`Hopper over ${family.family}: ${error.message}`)
-    return null
+    return { failed: error.message }
   }
-  const measured = await measure(page, family.family, loads, css)
-  if (!measured.loaded) {
-    console.warn(`Hopper over ${family.family}: lastet ikke i Chromium`)
-    return null
-  }
-  const advance = measured.covered
-    ? Math.ceil(Math.max(...measured.advances) * ADVANCE_MARGIN * 100) / 100
-    : null
-  return [
-    family.family,
-    slug(family.category),
-    family.popularity,
-    weights,
-    family.subsets.filter((subset) => subset !== 'menu'),
-    advance,
-  ]
 }
 
 async function main() {
@@ -163,22 +165,22 @@ async function main() {
     .slice()
     .sort((a, b) => a.family.localeCompare(b.family, 'en'))
     .slice(0, limit)
+    .map(metadataOf)
+    // En familie uten oppretthengende vekter kan ikke lastes som tekstfont.
+    .filter((entry) => entry.weights.length > 0)
 
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?.trim()
   const browser = await chromium.launch(executablePath ? { executablePath } : {})
-  const rows = new Array(families.length)
+  const measurements = new Map()
   let next = 0
   let done = 0
   async function worker() {
     const page = await browser.newPage()
     while (next < families.length) {
-      const index = next++
-      try {
-        rows[index] = await describe(page, families[index])
-      } catch (error) {
-        console.warn(`Hopper over ${families[index].family}: ${error.message}`)
-        rows[index] = null
-      }
+      const entry = families[next++]
+      const measured = await measureFamily(page, entry)
+      if ('failed' in measured) console.warn(`Kunne ikke måle ${entry.family}: ${measured.failed}`)
+      measurements.set(entry.family, measured)
       done += 1
       if (done % 100 === 0) console.log(`${done}/${families.length}`)
     }
@@ -187,7 +189,6 @@ async function main() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
   await browser.close()
 
-  const kept = rows.filter(Boolean)
   const previous = (() => {
     try {
       return JSON.parse(readFileSync(OUTPUT, 'utf8'))
@@ -195,12 +196,19 @@ async function main() {
       return null
     }
   })()
-  // Et svar som mangler mange familier, er en feil hos Google eller i nettet,
-  // ikke en katalog som er blitt mindre. Da beholdes den kjente.
-  if (previous && kept.length < previous.families.length * 0.9) {
+  const { rows: kept, failed, retained } = mergeCatalogueRows(families, measurements, previous?.families ?? null)
+  // Mange feil på én gang er nettet eller Google, ikke enkeltfamilier. Da
+  // beholdes den kjente katalogen uendret.
+  if (measurementsTooBroken(failed.length, families.length)) {
     throw new Error(
-      `Bare ${kept.length} familier kunne leses (forrige katalog hadde ${previous.families.length}). Katalogen er ikke endret.`,
+      `${failed.length} av ${families.length} familier kunne ikke måles. Katalogen er ikke endret.`,
     )
+  }
+  /** Noen få navn er nok til å se hva som skjedde; resten er et tall. */
+  const some = (names) => names.slice(0, 20).join(', ') + (names.length > 20 ? ` og ${names.length - 20} til` : '')
+  if (failed.length > 0) console.warn(`${failed.length} familier beholdt forrige måling: ${some(failed)}`)
+  if (retained.length > 0) {
+    console.warn(`${retained.length} familier beholdt fra forrige katalog (ikke i Googles liste): ${some(retained)}`)
   }
 
   const body = [
@@ -209,7 +217,7 @@ async function main() {
     `  "updated": ${JSON.stringify(new Date().toISOString().slice(0, 10))},`,
     `  "sample": ${JSON.stringify(SAMPLE)},`,
     `  "advanceMargin": ${ADVANCE_MARGIN},`,
-    '  "columns": ["family", "category", "popularity", "weights", "subsets", "advance"],',
+    `  "columns": ${JSON.stringify(CATALOGUE_COLUMNS).replace(/,/g, ', ')},`,
     '  "families": [',
     kept.map((row) => `    ${JSON.stringify(row)}`).join(',\n'),
     '  ]',

@@ -20,7 +20,8 @@
  * `domain/fonts.ts`.
  */
 
-import { googleFontsHref, webFontFaces, webFontsFor } from '../domain/fonts'
+import { findFontByFamily, googleFontsHref, webFontFaces, webFontsFor } from '../domain/fonts'
+import { fontCoverageText } from './fontSamples'
 
 /**
  * How long to wait for a family before calling it unavailable.
@@ -45,8 +46,33 @@ export interface FontLoadOutcome {
 
 /** Families whose complete face set is confirmed usable, keyed by authored family. */
 const usable = new Set<string>()
+/**
+ * Tegnene som er bekreftet lastet for hver familie.
+ *
+ * Google deler en familie i filer etter tegnområde (`unicode-range`). Et
+ * `load()` uten tekst laster bare filen for mellomrom – for en latinsk font den
+ * latinske, for en khmer-font kanskje ingen av dem som trengs. Derfor lastes og
+ * kontrolleres alltid tegnene fonten er laget for (`fontCoverageText`) og
+ * tegnene som faktisk skal tegnes, når de er kjent.
+ */
+const coveredText = new Map<string, Set<string>>()
+/** Stilark som har lastet. */
+const loadedSheets = new WeakSet<HTMLLinkElement>()
 /** In-flight (or settled-successful) loads, so concurrent callers share one request. */
 const pending = new Map<string, Promise<boolean>>()
+
+/** De ulike tegnene i teksten, uten mellomrom og linjeskift. */
+function characters(text: string): string[] {
+  return [...new Set(text.replace(/\s+/g, ''))]
+}
+
+/** Tegnene familien trenger som ikke er bekreftet lastet ennå. */
+function missingText(family: string, text: string): string {
+  const font = findFontByFamily(family)
+  const wanted = characters(`${font ? fontCoverageText(font) : ''}${text}`)
+  const covered = coveredText.get(family)
+  return wanted.filter((char) => !covered?.has(char)).join('')
+}
 
 function injectStylesheet(family: string): HTMLLinkElement {
   if (!document.querySelector('link[data-slaids-font-preconnect]')) {
@@ -74,15 +100,24 @@ function injectStylesheet(family: string): HTMLLinkElement {
 /** Resolves once the stylesheet for this family has loaded, or rejects. */
 function stylesheetReady(link: HTMLLinkElement): Promise<void> {
   // `sheet` is populated only for a stylesheet that has actually loaded, which
-  // is how a link element reused across calls reports "already there".
-  if (link.sheet) return Promise.resolve()
+  // is how a link element reused across calls reports "already there". Et
+  // stilark vi selv har sett laste, huskes også: en senere lasting av nye tegn
+  // for samme familie skal ikke vente på en hendelse som allerede har skjedd.
+  if (link.sheet || loadedSheets.has(link)) return Promise.resolve()
   return new Promise((resolve, reject) => {
-    link.addEventListener('load', () => resolve(), { once: true })
+    link.addEventListener(
+      'load',
+      () => {
+        loadedSheets.add(link)
+        resolve()
+      },
+      { once: true },
+    )
     link.addEventListener('error', () => reject(new Error('stylesheet')), { once: true })
   })
 }
 
-async function loadFamily(family: string): Promise<boolean> {
+async function loadFamily(family: string, text: string): Promise<boolean> {
   if (typeof document === 'undefined') return false
   const link = injectStylesheet(family)
   await stylesheetReady(link)
@@ -107,9 +142,11 @@ async function loadFamily(family: string): Promise<boolean> {
    * gjelder hele løkken; rundene er begrenset bare så et `check()` som aldri
    * sier ja, ikke kan gå i ring.
    */
+  // Uten kjente tegn får nettleseren velge, slik den alltid har gjort.
+  const sample = text === '' ? undefined : text
   for (let round = 0; round < LOAD_ROUNDS; round += 1) {
-    await Promise.all(specs.map((spec) => fonts.load(spec)))
-    if (specs.every((spec) => fonts.check(spec))) return true
+    await Promise.all(specs.map((spec) => fonts.load(spec, sample)))
+    if (specs.every((spec) => fonts.check(spec, sample))) return true
   }
   return false
 }
@@ -129,23 +166,35 @@ function withTimeout(work: Promise<boolean>, ms: number): Promise<boolean> {
  *
  * Resolves when there is nothing left to wait for, listing what worked and what
  * did not. System stacks resolve immediately and touch the network not at all.
+ *
+ * `text` er teksten som skal tegnes, om den er kjent (for eksempel dekkets
+ * tekst): da ventes det også på filene for akkurat de tegnene, ikke bare for
+ * dem fonten er laget for. En familie som allerede har alle tegnene, svarer
+ * straks.
  */
-export function ensureWebFonts(stacks: string[]): Promise<FontLoadOutcome> {
+export function ensureWebFonts(stacks: string[], text = ''): Promise<FontLoadOutcome> {
   const families = webFontsFor(stacks)
   if (families.length === 0 || typeof document === 'undefined') {
     return Promise.resolve({ ready: [], failed: [] })
   }
 
   const loads = families.map((family) => {
-    if (usable.has(family)) return Promise.resolve(true)
-    let load = pending.get(family)
+    const missing = missingText(family, text)
+    if (usable.has(family) && missing === '') return Promise.resolve(true)
+    const key = `${family}\u0000${missing}`
+    let load = pending.get(key)
     if (!load) {
-      load = withTimeout(loadFamily(family), FONT_TIMEOUT_MS).then((ok) => {
-        pending.delete(family)
-        if (ok) usable.add(family)
+      load = withTimeout(loadFamily(family, missing), FONT_TIMEOUT_MS).then((ok) => {
+        pending.delete(key)
+        if (ok) {
+          usable.add(family)
+          const covered = coveredText.get(family) ?? new Set<string>()
+          for (const char of missing) covered.add(char)
+          coveredText.set(family, covered)
+        }
         return ok
       })
-      pending.set(family, load)
+      pending.set(key, load)
     }
     return load
   })
@@ -167,5 +216,6 @@ export function webFontsReady(stacks: string[]): boolean {
 /** Test seam: forget what has been loaded so a case can start from nothing. */
 export function resetWebFontsForTest(): void {
   usable.clear()
+  coveredText.clear()
   pending.clear()
 }

@@ -22,8 +22,9 @@ export const FONT_SAMPLE_TEXT = 'Blåbærsyltetøy på Ærøya – 2026'
 
 /**
  * Prøvetekst i andre skriftsystemer, for fonter som filtreres fram for dem
- * eller som ikke har latinske bokstaver i det hele tatt. Et skriftsystem uten
- * tekst her vises med den norske.
+ * eller som ikke har latinske bokstaver i det hele tatt. En font uten latinske
+ * bokstaver og uten tekst her får ingen prøvetekst (`fontSampleText` gir
+ * `null`), så et eksempel aldri vises i en annen font enn den valgte.
  */
 const SCRIPT_SAMPLES: Readonly<Record<string, string>> = {
   cyrillic: 'Съешь же ещё этих мягких булок',
@@ -40,17 +41,52 @@ const SCRIPT_SAMPLES: Readonly<Record<string, string>> = {
   devanagari: 'ऋषियों को सताने वाले',
   bengali: 'বাংলা লেখার নমুনা',
   tamil: 'தமிழ் எழுத்து மாதிரி',
+  khmer: 'អក្សរខ្មែរ ភាសាខ្មែរ',
+  lao: 'ພາສາລາວ ຕົວອັກສອນ',
+  myanmar: 'မြန်မာဘာသာ စာလုံး',
+  sinhala: 'සිංහල අක්ෂර',
+  ethiopic: 'የአማርኛ ፊደል',
+  armenian: 'Հայերեն այբուբեն',
+  georgian: 'ქართული დამწერლობა',
+  telugu: 'తెలుగు లిపి',
+  kannada: 'ಕನ್ನಡ ಲಿಪಿ',
+  malayalam: 'മലയാളം ലിപി',
+  gujarati: 'ગુજરાતી લિપિ',
+  gurmukhi: 'ਪੰਜਾਬੀ ਲਿਪੀ',
+  oriya: 'ଓଡ଼ିଆ ଲିପି',
+  tibetan: 'བོད་ཡིག',
+  emoji: '😀 🎉 🌍 ❤️',
+}
+
+/**
+ * Om fonten har latinske bokstaver, så den norske prøveteksten og navnet kan
+ * vises i den: et latinsk tegnsett, eller en målt bredde (målingen bruker en
+ * norsk og engelsk prøvetekst). En familie Google ikke oppgir tegnsett for,
+ * regnes som latinsk; mangler den æ, ø eller å, sier raden det.
+ */
+export function fontHasLatin(font: FontOption): boolean {
+  return font.subsets.length === 0 || font.subsets.includes('latin') || font.advance !== undefined
 }
 
 /**
  * Teksten en rad viser: skriftsystemet det filtreres på, om fonten har det;
- * ellers norsk, om fonten har latinske bokstaver; ellers dens eget.
+ * ellers norsk, om fonten har latinske bokstaver; ellers dens eget; ellers
+ * `null` – ingen prøvetekst, i stedet for en tekst fonten ikke kan tegne.
  */
-export function fontSampleText(font: FontOption, subset?: string): string {
+export function fontSampleText(font: FontOption, subset?: string): string | null {
   if (subset && font.subsets.includes(subset) && SCRIPT_SAMPLES[subset]) return SCRIPT_SAMPLES[subset]
-  if (font.subsets.includes('latin')) return FONT_SAMPLE_TEXT
+  if (fontHasLatin(font)) return FONT_SAMPLE_TEXT
   const own = font.subsets.find((entry) => SCRIPT_SAMPLES[entry])
-  return own ? SCRIPT_SAMPLES[own] : FONT_SAMPLE_TEXT
+  return own ? SCRIPT_SAMPLES[own] : null
+}
+
+/**
+ * Tegnene som må være lastet før fonten regnes som klar (`ui/fonts.ts`): det
+ * fonten er laget for å vise. Tom for en font uten kjent prøvetekst; da lastes
+ * det nettleseren selv velger.
+ */
+export function fontCoverageText(font: FontOption): string {
+  return fontSampleText(font) ?? ''
 }
 
 /** Hver prøvetekst får et fast nummer, så en familie kan ha flere eksempler. */
@@ -117,7 +153,8 @@ async function loadSample(font: FontOption, text: string): Promise<void> {
     }, TIMEOUT_MS)
   })
   const load = async (): Promise<FontFace> => {
-    const href = googleFontSampleHref(family, `${font.label}${text}`)
+    // Navnet tegnes i fonten bare når den har latinske bokstaver; se `FontRow`.
+    const href = googleFontSampleHref(family, `${fontHasLatin(font) ? font.label : ''}${text}`)
     const response = await fetch(href, { signal: controller.signal })
     if (!response.ok) throw new Error(`stilarket svarte ${response.status}`)
     const url = FONT_FILE.exec(await response.text())?.[1]

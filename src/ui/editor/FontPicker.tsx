@@ -45,6 +45,7 @@ import { Icon } from '../components/Icon'
 import { ensureWebFonts } from '../fonts'
 import {
   fontSampleFamily,
+  fontHasLatin,
   fontSampleText,
   fontSampleState,
   retryFontSample,
@@ -99,18 +100,19 @@ export const subsetLabel = (subset: string): string => SUBSET_LABELS[subset] ?? 
  * Én rad
  * ------------------------------------------------------------------ */
 
+/** Eksempelets tilstand; `null` for en font uten prøvetekst, der ingenting lastes. */
 function useFontSample(
   font: FontOption,
-  text: string,
+  text: string | null,
   element: HTMLElement | null,
   root: HTMLElement | null,
 ) {
   const state = useSyncExternalStore(
-    (listener) => subscribeFontSample(font, text, listener),
-    () => fontSampleState(font, text),
+    (listener) => (text === null ? () => {} : subscribeFontSample(font, text, listener)),
+    () => (text === null ? null : fontSampleState(font, text)),
   )
   useEffect(() => {
-    if (!element) return
+    if (!element || text === null) return
     if (typeof IntersectionObserver === 'undefined') return wantFontSample(font, text)
     let release: (() => void) | null = null
     const observer = new IntersectionObserver(
@@ -151,11 +153,16 @@ function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick
   const text = fontSampleText(font, subset)
   const state = useFontSample(font, text, element, root)
   const ready = state === 'ready'
-  const family = fontSampleFamily(font, text)
+  const family = text === null ? undefined : fontSampleFamily(font, text)
+  const latin = fontHasLatin(font)
   const notes = [
     categoryLabel(font.category),
     ...(isWebFont(font) ? [] : ['lokal, avhenger av maskinen']),
-    ...(isWebFont(font) && font.advance === undefined ? ['mangler æ, ø eller å'] : []),
+    ...(!latin
+      ? [`bare ${font.subsets.map(subsetLabel).join(', ')}`]
+      : isWebFont(font) && font.advance === undefined
+        ? ['mangler æ, ø eller å']
+        : []),
   ]
   return (
     <li ref={setElement} className="font-row" data-selected={selected || undefined}>
@@ -177,14 +184,18 @@ function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick
         onClick={() => onPick(font)}
         disabled={busy}
         data-font-id={font.id}
-        data-sample={state}
+        data-sample={state ?? 'none'}
         data-testid={`font-option-${font.id}`}
       >
-        <span className="font-row__name" style={ready ? { fontFamily: family } : undefined}>
+        <span className="font-row__name" style={ready && latin ? { fontFamily: family } : undefined}>
           {font.label}
         </span>
         <span className="font-row__notes">{notes.join(' · ')}</span>
-        {state === 'failed' ? (
+        {text === null ? (
+          <span className="font-row__sample font-row__sample--missing">
+            Ingen prøvetekst for dette skriftsystemet.
+          </span>
+        ) : state === 'failed' ? (
           <span className="font-row__sample font-row__sample--failed">Eksempelet kunne ikke lastes.</span>
         ) : ready ? (
           <span className="font-row__sample" style={{ fontFamily: family }}>
@@ -201,7 +212,7 @@ function FontRow({ font, subset, selected, favorite, pending, busy, root, onPick
           <Icon name="check" className="font-row__check" />
         ) : null}
       </button>
-      {state === 'failed' && (
+      {state === 'failed' && text !== null && (
         <button
           type="button"
           className="btn btn--sm font-row__retry"
