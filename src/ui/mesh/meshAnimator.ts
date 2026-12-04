@@ -303,6 +303,12 @@ export class MeshAnimator {
 
   private readonly tick = (now: number) => {
     this.handle = 0
+    // «Redusert bevegelse» slått på uten at `change` kom fram – Chromium lar den av og
+    // til utebli for denne lytteren. Løkken ser det selv og gir stillbildet tilbake.
+    if (!this.enabled) {
+      this.refreshAll()
+      return
+    }
     const interval = frameInterval(this.averageMs)
     if (++this.skipped >= interval) {
       this.skipped = 0
