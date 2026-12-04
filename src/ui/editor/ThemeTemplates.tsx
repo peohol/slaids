@@ -4,7 +4,7 @@
  * standard for nye presentasjoner; egne maler kan endres og slettes. Gjeldende
  * tema lagres som ny mal med navn og synlighet.
  *
- * Å endre en mal (`useThemeTemplateEdit`) styres av temaeditoren, som eier
+ * Å endre en mal (`useThemeTemplateEdit`) styres av temaarbeidsflaten, som eier
  * knappene for å lagre og avbryte; her står skjemaet for navn og synlighet.
  *
  * Mine maler er brukerens private maler. Delte maler er alle delte, også
@@ -25,6 +25,7 @@ import { useUserSettings } from '../../state/userSettings'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { RadioRow } from './ThemeLogoSettings'
+import { ThemeGroup } from './theme/ThemeGroup'
 import {
   applyThemeTemplateToOpenDeck,
   chooseDefaultThemeTemplate,
@@ -148,9 +149,11 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
   }
 
   return (
-    <div className="field theme-templates" data-testid="theme-templates">
-      <div className="theme-templates__head">
-        <label id="theme-templates-label">Temamaler</label>
+    <ThemeGroup
+      id="templates"
+      title="Temamaler"
+      wide
+      actions={
         <button
           type="button"
           className="btn btn--sm"
@@ -161,7 +164,10 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
         >
           Lagre som mal …
         </button>
-      </div>
+      }
+      hint="En mal setter tema, forsidens farger og logo i ett steg, som kan angres. Senere endringer i malen endrer ikke presentasjoner som allerede har brukt den. Stjernen velger malen nye presentasjoner starter i. Blyanten endrer en av dine egne maler."
+    >
+      <div className="theme-templates" data-testid="theme-templates">
 
       {edit.editing && <EditTemplateForm edit={edit} />}
 
@@ -178,7 +184,7 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
         />
       )}
 
-      <div className="inspector__actions" role="group" aria-labelledby="theme-templates-label">
+      <div className="segmented theme-templates__tabs" role="group" aria-label="Hvilke maler">
         {TABS.map((entry) => (
           <button
             key={entry.visibility}
@@ -226,11 +232,6 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
           ))}
         </ul>
       )}
-      <p className="hint">
-        En mal setter tema, forsidens farger og logo i ett steg, som kan angres. Senere endringer i
-        malen endrer ikke presentasjoner som allerede har brukt den. Stjernen velger malen nye
-        presentasjoner starter i. Blyanten endrer en av dine egne maler.
-      </p>
 
       <ConfirmDialog
         open={deleting !== null}
@@ -245,7 +246,8 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
         onConfirm={() => deleting && void remove(deleting)}
         onCancel={() => setDeleting(null)}
       />
-    </div>
+      </div>
+    </ThemeGroup>
   )
 }
 

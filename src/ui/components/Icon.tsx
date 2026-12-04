@@ -97,6 +97,8 @@ export type IconName =
   | 'users'
   | 'video'
   | 'external'
+  | 'effects'
+  | 'compare'
 
 const PATHS: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -246,6 +248,17 @@ const PATHS: Record<IconName, React.ReactNode> = {
   tools: <path d="M14.7 6.3a4 4 0 015 5l-2.2-2.2-2.3.5-.5 2.3 2.2 2.2a4 4 0 01-5-5zM12.8 11.2L4.5 19.5" />,
   /* Round and back to where it started. */
   reset: <path d="M4 12a8 8 0 108-8 8 8 0 00-6.3 3M4 4v4h4" />,
+  /* Skygger og bakgrunnseffekter: et stort og et lite glimt. */
+  effects: (
+    <path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6zM17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />
+  ),
+  /* Før og etter: en flate delt i to, den ene halvdelen fylt. */
+  compare: (
+    <>
+      <path d="M4 5h16v14H4zM12 5v14" />
+      <path d="M4 5h8v14H4z" fill="currentColor" stroke="none" />
+    </>
+  ),
 }
 
 /**

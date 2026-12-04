@@ -156,14 +156,15 @@ import { defaultSplitAxis, splitCheck, type SplitCheck } from './splitDraft'
 import { ShortcutsModal } from './ShortcutsModal'
 import { editorShortcutFor, splitAxisFor } from './editorShortcuts'
 import { AutocorrectModal } from './AutocorrectModal'
-import { StatusBar } from './StatusBar'
 import { TemplateModal } from './TemplateModal'
 import { TextToolbar } from './TextToolbar'
 import { depositIsWaiting } from '../../domain/imageDeposit'
 import { ImageBriefModal } from './ImageBriefModal'
 import { ImageDepositIntroModal } from './ImageDepositIntroModal'
 import { ImageDepositModal } from './ImageDepositModal'
-import { ThemeModal } from './ThemeModal'
+import { ThemeWorkspace } from './theme/ThemeWorkspace'
+import { ThemeWorkspaceScope } from './theme/themeWorkspaceContext'
+import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import { useUserSettings } from '../../state/userSettings'
 import { PresentView } from '../present/PresentView'
 import { useSurfacePointerSensor } from './dragActivation'
@@ -289,7 +290,6 @@ export function EditorView({
   /** Reference to scroll to and highlight when the list is opened from a pill. */
   const [focusedReference, setFocusedReference] = useState<string | null>(null)
   const [templatesOpen, setTemplatesOpen] = useState(false)
-  const [themeOpen, setThemeOpen] = useState(openThemeOnLoad)
   /**
    * Where the deck's picture errand is on screen, as one value.
    *
@@ -413,6 +413,8 @@ export function EditorView({
         if (cancelled) return
         setPresentation(loaded)
         setLoading(false)
+        // Et nettopp opprettet dekk åpner rett i temaarbeidsflaten (§ 15.1, § 15.6 A).
+        if (openThemeOnLoad) useThemeWorkspace.getState().openFor(loaded)
         /*
          * A deck that is waiting for its pictures says so as it opens.
          *
@@ -432,7 +434,10 @@ export function EditorView({
     return () => {
       cancelled = true
     }
-  }, [presentationId, setLoadError, setLoading, setPresentation])
+  }, [presentationId, openThemeOnLoad, setLoadError, setLoading, setPresentation])
+
+  // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
+  useEffect(() => () => useThemeWorkspace.getState().close(), [])
 
   /**
    * How many pictures the deck is still waiting for, or 0.
@@ -1855,6 +1860,9 @@ export function EditorView({
        * about.
        */
       if (target?.closest?.('[role="dialog"]')) return
+      // Det samme gjelder temaflaten: fanene, høydehåndtaket og valgene der
+      // har sine egne piltaster, og et trykk der skal ikke bla i dekket.
+      if (target?.closest?.('[data-theme-workspace]')) return
 
       /*
        * Up and down move through the deck — but not over the shoulder of
@@ -2276,7 +2284,11 @@ export function EditorView({
       onShowShortcuts: () => setShortcutsOpen(true),
       onEditAutocorrect: () => setAutocorrectOpen(true),
       onPresent: () => setPresenting(true),
-      onOpenTheme: () => setThemeOpen(true),
+      onOpenTheme: () => {
+        // Temaflaten er en stor flate: på en kompakt skjerm viker panelet for den.
+        if (compact) setCompactPanel(null)
+        useThemeWorkspace.getState().openFor(presentation)
+      },
       onOpenImageBrief: () => setImageStep('brief'),
       onOptimizeImages: () => setOptimizeScope({ kind: 'all' }),
       onToggleShare: toggleShare,
@@ -2322,9 +2334,7 @@ export function EditorView({
     ),
     stage: stageNode,
     inspector: inspectorNode,
-    statusBar: (
-      <StatusBar presentation={presentation} onShowShortcuts={() => setShortcutsOpen(true)} />
-    ),
+    themeWorkspace: <ThemeWorkspace shell={compact ? 'compact' : 'desktop'} />,
     ideas: <IdeasWindow open={ideasOpen} onClose={() => setIdeasOpen(false)} />,
     sandbox: (
       <SandboxWindow
@@ -2403,7 +2413,9 @@ export function EditorView({
           setDropTargets(new Set())
         }}
       >
-        <Shell {...shellProps} />
+        <ThemeWorkspaceScope>
+          <Shell {...shellProps} />
+        </ThemeWorkspaceScope>
 
         <DragOverlay dropAnimation={null}>
           {draggedItem && (
@@ -2492,7 +2504,6 @@ export function EditorView({
         currentSlide={contentSlide}
         onApplyTemplate={createSlideFromTemplate}
       />
-      <ThemeModal open={themeOpen} onOpenChange={setThemeOpen} />
       {imageStep === 'intro' && depositCount > 0 && (
         <ImageDepositIntroModal
           expectedCount={depositCount}
