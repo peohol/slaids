@@ -1134,7 +1134,7 @@ brutte tilstanden `depositIsOpen` finnes for å nekte — nådd ved å trykke Ct
 
 ## 8\. Tittelsone
 
-> Ny kantforankret pille og logorad er vedtatt i § 15.6 E; dagens pille og énlinjeinvariant er utgangspunktet.
+> Kantforankret pille (`edge-pill`) og logo på tittelens rad: se § 15.6 E (implementert, skjema v29). Énlinjeinvarianten gjelder uendret.
 
 Den opprinnelige visjonen beskrev tittelen som innholdsdrevet i høyde. Dette skaper ustabil geometri og bør unngås.
 
@@ -3969,7 +3969,7 @@ Komposisjonen lagres aldri og er ikke en del av dokumentet.
 
 ## 15.2\. Logo
 
-> Samme-linje-plassering i øvre hjørner: se § 15.6 E.
+> Logo på samme rad som slidetittelen i øvre hjørner (`slides.titleRow`): se § 15.6 E (implementert, skjema v29).
 
 En presentasjon kan ha **én logo**, og den er en del av temaet:
 
@@ -4448,6 +4448,25 @@ dekk og maler til eksakt dagens aktive skygge eller ingen skygge.
   direkte manipulering, hard minimumsgeometri og gjeldende
   HUMAN_EDIT-/agentregler. Ingen overlapp eller tap av synlig
   innhold. Ingen parallell geometrimotor.
+
+**Løsning (skjema v29).** `SLIDE_TITLE_STYLES` er `text`, `pill` og
+`edge-pill`; `ThemeLogo.slides.titleRow` er ønsket om rad (påkrevd, `false`
+for alle dekk og maler fra før). `computeSlideGeometry` leser tittelens
+justering fra sliden selv (`titlePlacementOf`), og `computeTitleRect`,
+`computeMainRect` og `computeTitleLineRect` tar justeringen i stedet for et
+ja/nei, så rad, stripe og kantpille avgjøres ett sted for alle lesere.
+`LogoReservation.titleRow` bærer logoens side og bredde; en slide som kan dele
+rad (`canShareTitleRow`), får raden `max(tittelsone, logo)` høy med begge
+midtstilt i den, og tittelsonen er smalere med logoens bredde pluss ett gap. En
+logo på raden tar høyst halve raden (`LOGO_TITLE_ROW_MAX_SHARE`), så tittelen
+alltid har plass; ellers tegnes logoen lavere, som før. Kantpillen har
+polstring bare innvendig (`titleLineRectIn`) og tegnes av `TitlePill` med
+negativ marg ut til kanten. Fit-vakten måler alle slides på nytt når logoens
+rad endres. Temaflaten forklarer avvik: Utforming sier fra når gjeldende slide
+har midtstilt tittel med kantpille, og Logo sier hvor mange slides (og om
+gjeldende) som får egen stripe. Agent: `slideTitleStyle` i `set_theme`,
+`slides.titleRow` i `set_theme_logo`, og `logoSharesTitleRow` per slide i
+`inspect_slide`.
 
 ### F. Valgfri fremdriftsindikator
 
