@@ -895,11 +895,18 @@ test.describe('kompakt arbeidsflate', () => {
     const overview = (await page.getByTestId('compact-panel').boundingBox())!
     const topBar = (await page.getByTestId('compact-top-bar').boundingBox())!
     const tabBar = (await page.getByTestId('compact-tab-bar').boundingBox())!
-    // Everything between the two bars, in both orientations: the overview is
+    const theme = (await page.getByTestId('theme-workspace').boundingBox())!
+    // Everything between the top bar and the theme workspace's tab row, which
+    // always stands above the tab bar, in both orientations: the overview is
     // navigation, not a drawer beside a sliver of the current slide.
     expect(overview.y).toBeLessThanOrEqual(topBar.y + topBar.height + 1)
-    expect(overview.y + overview.height).toBeGreaterThanOrEqual(tabBar.y - 1)
+    expect(overview.y + overview.height).toBeGreaterThanOrEqual(theme.y - 1)
+    expect(theme.y + theme.height).toBeLessThanOrEqual(tabBar.y + 1)
     expect(overview.width).toBeCloseTo(topBar.width, 0)
+    // And with a panel open, the theme workspace is only its row of tabs: the
+    // way back to the theme, not a second bar taking the panel's room.
+    await expect(page.getByTestId('theme-workspace').getByRole('heading', { name: 'Tema' })).toBeHidden()
+    expect(theme.height).toBeLessThanOrEqual(48)
 
     // The pages use the room: wider than the desktop column's thumbnail, and
     // together filling the row they are in.
@@ -1774,7 +1781,10 @@ test.describe('kompakt arbeidsflate', () => {
     // The presentation's tools are the «Presentasjon» menu's entries, named as
     // there (a dialog still says so with its «…»), and the helpers the
     // «Verktøy» menu's.
-    await expect(page.getByTestId('compact-tool-theme')).toHaveText('Tema …')
+    await expect(page.getByTestId('compact-tool-references')).toHaveText('Referanser …')
+    // The theme is not a dialog any more: it is the theme workspace's, always
+    // there at the bottom, and nowhere in the menu.
+    await expect(page.getByTestId('compact-tool-theme')).toHaveCount(0)
     await expect(page.getByTestId('compact-tool-shortcuts')).toHaveText('Hurtigtaster')
     await expect(page.getByTestId('toggle-share')).toBeVisible()
   })
