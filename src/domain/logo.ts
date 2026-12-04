@@ -197,7 +197,8 @@ function sectionBlocks(geometry: SectionGeometry, section: SectionSlide): {
 /**
  * Sideflatens nederste kant for en inndeling: oversiden av
  * fremdriftsindikatoren når temaet viser den, ellers slidens bunn. Forsiden
- * er en ordinær side og har indikatoren som de andre (§ 15.6 F).
+ * tegner ingen indikator (`deckProgress`), men har samme gulv som inndelingene
+ * etter den, slik pillene også har samme plass: logoen står likt på begge.
  */
 export function sectionFloor(theme: Pick<Partial<PresentationTheme>, 'progressIndicator'>): number {
   return SLIDE_HEIGHT - progressReservation(theme)
