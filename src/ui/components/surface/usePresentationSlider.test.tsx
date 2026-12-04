@@ -163,12 +163,12 @@ describe('usePresentationSlider', () => {
     step((s) => s.onCancel())
     expect(probe.shown).toBe(100)
     // Mer fra den samme pekeren er ikke en ny, direkte endring.
-    step((s) => s.onAdjust(45))
+    step((s) => s.onAdjust(40))
     expect(steps()).toBe(0)
     act(() => void window.dispatchEvent(new Event('pointerup')))
     // Etterpå er en endring uten bevegelse rundt seg (et hjelpemiddel) en vanlig endring.
-    step((s) => s.onAdjust(45))
-    expect(saved()).toBe(45)
+    step((s) => s.onAdjust(40))
+    expect(saved()).toBe(40)
     expect(steps()).toBe(1)
   })
 
