@@ -198,7 +198,7 @@ export interface ThemeView {
   boxShadow: BoxShadow
   /** Hvordan et kort med tittel tegner tittelen. */
   titledCardStyle: TitledCardStyle
-  /** Hvordan slidetittelen på vanlige slides tegnes: ren tekst eller tittelpille. */
+  /** Hvordan slidetittelen på vanlige slides tegnes: ren tekst, tittelpille eller kantforankret tittelpille. */
   slideTitleStyle: SlideTitleStyle
   /**
    * Bakgrunnseffektene – opasitet (opacity 0–1), bakgrunnsuskarphet (blur i
@@ -241,11 +241,15 @@ export interface ThemeLogoView {
     visible: boolean
     position: LogoSlidePosition
     height: number
+    /** Logoen i et øvre hjørne står på tittelens rad der det går (§ 15.6 E). */
+    titleRow: boolean
     drawnHeight: number | null
     /**
      * Stripen logoen tar langs én kant av innholdsområdet på hver vanlig
      * slide, inkludert gapet til tittel og hovedsone. Rektanglene
-     * `inspect_slide` gir, er allerede regnet uten den.
+     * `inspect_slide` gir, er allerede regnet uten den. Med `titleRow` står
+     * logoen i stedet på tittelens rad på slides som har tittel, og stripen
+     * gjelder bare de andre (`logoSharesTitleRow` i `inspect_slide`).
      */
     reservedEdge: LogoReservation['edge'] | null
     reservedSize: number | null
@@ -496,7 +500,7 @@ export const setThemeOperation = defineOperation({
       .enum(SLIDE_TITLE_STYLES)
       .optional()
       .describe(
-        'Hvordan slidetittelen på vanlige slides tegnes: text = ren tekst rett på bakgrunnen (standard); pill = teksten i en tittelpille i aksentfargen til inndelingen som styrer sliden, formet som pillene på inndelingssidene, like bred som teksten og plassert etter tittelens justering. Tekstfargen følger kontrasten mot aksenten. pill gjør tittelsonen høyere og gir tittelteksten litt mindre bredde, så hovedsonen får mindre høyde; en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT.',
+        'Hvordan slidetittelen på vanlige slides tegnes: text = ren tekst rett på bakgrunnen (standard); pill = teksten i en tittelpille i aksentfargen til inndelingen som styrer sliden, formet som pillene på inndelingssidene, like bred som teksten og plassert etter tittelens justering. Tekstfargen følger kontrasten mot aksenten. edge-pill = samme pille, men kantforankret: en venstre- eller høyrejustert tittel får fyllet helt ut til slidekanten på den siden, med bare den innvendige enden avrundet, og teksten står der ren tekst ville stått; en midtstilt tittel tegnes som pill. Stilen er global, justeringen per slide (titleAlign). pill og edge-pill gjør tittelsonen høyere og gir tittelteksten litt mindre bredde, så hovedsonen får mindre høyde; en endring som ville skjult tekst avvises med CONTENT_DOES_NOT_FIT. En edge-pill kan ikke dele rad med en logo på samme side (se set_theme_logo slides.titleRow).',
       ),
     cardEffects: z
       .strictObject({
@@ -687,6 +691,12 @@ export const setThemeLogoOperation = defineOperation({
             'Hvor på vanlige slides. Øverst: tittel og hovedsone flyttes ned. Venstre/høyre: bare hovedsonen blir smalere. Nederst: en stripe over fremdriftsindikatoren.',
           ),
         height: logoHeightSchema.optional().describe('Ønsket høyde på vanlige slides.'),
+        titleRow: z
+          .boolean()
+          .optional()
+          .describe(
+            'Bare for top-left og top-right: true = logoen står på samme rad som slidetittelen i stedet for i en egen stripe over den. Tittelsonen blir da smalere på logoens side, med ett gap mellom, og en midtstilt tittel sentreres i plassen som er igjen. Raden blir høyere bare hvis logoen er høyere enn tittelen, og logoen tar høyst halve raden. Slides uten tittel, og slides der en edge-pill-tittel er justert mot logoens side, beholder egen stripe; inspect_slide sier per slide om logoen deler rad (logoSharesTitleRow). false (standard) = egen stripe.',
+          ),
       })
       .optional()
       .describe('Logoen på vanlige slides.'),

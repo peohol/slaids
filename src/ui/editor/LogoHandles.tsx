@@ -31,7 +31,6 @@ import {
   logoChoiceOf,
   logoGroupOf,
   logoGroupPatch,
-  logoGrowth,
   logoHandlesFor,
   logoLimits,
   logoMoveTargets,
@@ -43,11 +42,12 @@ import {
   type LogoGroup,
   type LogoHandle,
   type LogoMoveTarget,
+  type DeckLogoLayout,
   type LogoPage,
   type Point,
   type ThemeLogoPatch,
 } from '../../domain/logo'
-import type { Rect } from '../../domain/types'
+import type { PresentationTheme, Rect } from '../../domain/types'
 import { useEditorStore } from '../../state/store'
 import { SlideRenderProvider, useSlideRender } from '../slide/SlideRenderContext'
 
@@ -120,8 +120,9 @@ interface LogoDrag {
   startCentre: Point
   targets: readonly LogoMoveTarget[]
   limit: number
-  growth: Point
-  aspect: number
+  /** Dekkets logo da draget startet: høyden regnes fra den, ikke fra forslaget. */
+  layout: DeckLogoLayout
+  theme: PresentationTheme
 }
 
 /**
@@ -134,13 +135,15 @@ export function LogoHandles({ page, scale }: { page: LogoPage; scale: number }) 
   const run = useEditorStore((state) => state.run)
   const overlayRef = useRef<HTMLDivElement | null>(null)
   const drag = useRef<LogoDrag | null>(null)
-  const [dragging, setDragging] = useState(false)
+  // Håndtakene står slik de var da draget startet: et håndtak som forsvant
+  // midt i draget (en kant som slutter å flytte seg), ville avbryte det.
+  const [frozen, setFrozen] = useState<readonly LogoHandle[] | null>(null)
   const rect = logoRectOnPage(logo, page, theme)
 
   const end = (): LogoDrag | null => {
     const current = drag.current
     drag.current = null
-    setDragging(false)
+    setFrozen(null)
     return current
   }
 
@@ -170,10 +173,10 @@ export function LogoHandles({ page, scale }: { page: LogoPage; scale: number }) 
       startCentre: { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2 },
       targets: handle === null ? logoMoveTargets(presentation, page) : [],
       limit: logoLimits(presentation)?.[group] ?? drawn.height,
-      growth: logoGrowth(layout, page),
-      aspect: layout.aspect,
+      layout,
+      theme: presentation.theme,
     }
-    setDragging(true)
+    setFrozen(logoHandlesFor(layout, page, presentation.theme))
     setPreview({ patch: {}, moving: handle === null })
   }
 
@@ -194,11 +197,11 @@ export function LogoHandles({ page, scale }: { page: LogoPage; scale: number }) 
       return
     }
     const height = resizedLogoHeight({
-      height: current.startHeight,
-      aspect: current.aspect,
+      layout: current.layout,
+      page,
+      theme: current.theme,
       handle: current.handle,
       delta,
-      growth: current.growth,
       limit: current.limit,
     })
     if (height === current.height) return
@@ -236,9 +239,9 @@ export function LogoHandles({ page, scale }: { page: LogoPage; scale: number }) 
     <LogoFrame
       rect={rect}
       overlayRef={overlayRef}
-      dragging={dragging}
+      dragging={frozen !== null}
       handleSize={HANDLE_SCREEN_PX / (scale || 1)}
-      handles={logoHandlesFor(logo, page).filter((handle) => !roomless || handle.length === 2)}
+      handles={(frozen ?? logoHandlesFor(logo, page, theme)).filter((handle) => !roomless || handle.length === 2)}
     />
   )
 }

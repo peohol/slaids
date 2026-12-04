@@ -589,6 +589,14 @@ export interface ThemeLogo {
     visible: boolean
     position: LogoSlidePosition
     height: number
+    /**
+     * Logoen i et øvre hjørne står på samme rad som slidetittelen i stedet
+     * for i en egen stripe over den (§ 15.6 E). Et ønske for hele dekket:
+     * slides uten tittel, og slides der en kantforankret tittelpille står på
+     * logoens side, får den egne stripen likevel (`logo.ts`). Betyr ingenting
+     * for de andre plassene.
+     */
+    titleRow: boolean
   }
 }
 

@@ -168,9 +168,20 @@ export function fitContextFor(presentation: Presentation, citationStyle?: Citati
   }
 }
 
-/** Om logoen reserverer det samme i to tilstander – en endring der flytter hver vanlig slide. */
+/**
+ * Om logoen reserverer det samme i to tilstander – en endring der flytter hver
+ * vanlig slide. Også om den står på tittelens rad og hvor bred den er der
+ * (§ 15.6 E): det avgjør tittelsonens bredde og hovedsonens høyde.
+ */
 function sameLogoReservation(a: FitContext, b: FitContext): boolean {
-  return a.logo?.edge === b.logo?.edge && (a.logo?.size ?? 0) === (b.logo?.size ?? 0)
+  const rowA = a.logo?.titleRow ?? null
+  const rowB = b.logo?.titleRow ?? null
+  return (
+    a.logo?.edge === b.logo?.edge &&
+    (a.logo?.size ?? 0) === (b.logo?.size ?? 0) &&
+    rowA?.side === rowB?.side &&
+    rowA?.width === rowB?.width
+  )
 }
 
 /** Every document rendered on a slide, including its title zone. */

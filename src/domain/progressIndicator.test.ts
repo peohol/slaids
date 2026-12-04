@@ -37,8 +37,8 @@ describe('plassen indikatoren tar', () => {
   })
 
   it('gir hovedsonen og inndelingene stripen tilbake når den er av', () => {
-    const mainOn = computeMainRect(true, geometryForTheme(on))
-    const mainOff = computeMainRect(true, geometryForTheme(off))
+    const mainOn = computeMainRect('center', geometryForTheme(on))
+    const mainOff = computeMainRect('center', geometryForTheme(off))
     expect(mainOff.height - mainOn.height).toBe(PROGRESS_BAR_HEIGHT)
     expect(mainOff.y).toBe(mainOn.y)
 
@@ -49,8 +49,8 @@ describe('plassen indikatoren tar', () => {
 
   it('reserverer aldri noe på en avledet side, uansett tema', () => {
     const deck = createPresentation({ title: 'Referanser' })
-    const derivedOn = computeMainRect(true, { ...geometryForDeck({ ...deck, theme: on }), ...DERIVED_PAGE_GEOMETRY })
-    const ordinaryOff = computeMainRect(true, geometryForDeck({ ...deck, theme: off }))
+    const derivedOn = computeMainRect('center', { ...geometryForDeck({ ...deck, theme: on }), ...DERIVED_PAGE_GEOMETRY })
+    const ordinaryOff = computeMainRect('center', geometryForDeck({ ...deck, theme: off }))
     expect(derivedOn).toEqual(ordinaryOff)
   })
 })

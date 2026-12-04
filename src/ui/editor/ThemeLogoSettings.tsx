@@ -25,7 +25,7 @@ import {
   type LogoSlidePosition,
 } from '../../domain/constants'
 import { IMAGE_FILE_ACCEPT } from '../../domain/imageBytes'
-import { logoLimits } from '../../domain/logo'
+import { logoLimits, logoTitleRowConflicts } from '../../domain/logo'
 import type { Presentation, ThemeLogo } from '../../domain/types'
 import { useAssetUrl } from '../../state/assetSource'
 import { uploadThemeLogo } from './logoUpload'
@@ -70,6 +70,14 @@ const POSITION_GRID: readonly (LogoSlidePosition | null)[] = [
 ]
 
 type Group = 'sections' | 'slides'
+
+/** Logoen i egen rad over tittelen, eller på samme rad som den (§ 15.6 E). */
+const TITLE_ROW_CHOICES = ['strip', 'row'] as const
+type TitleRowOption = (typeof TITLE_ROW_CHOICES)[number]
+const TITLE_ROW_LABELS: Record<TitleRowOption, string> = {
+  strip: 'Egen rad',
+  row: 'Samme rad som tittelen',
+}
 
 /**
  * Ett dra i en glidebryter er ett angresteg. Endringene slås sammen slik
@@ -215,6 +223,7 @@ function LogoPlacement({
             ),
           )}
         </div>
+        <TitleRowChoice presentation={presentation} logo={logo} patch={patch} />
         <SizeSlider
           group="slides"
           stored={logo.slides.height}
@@ -251,6 +260,51 @@ function LogoPlacement({
           onChange={(height) => patch(sizeLabel('sections'), { sections: { height } })}
         />
       </ThemeGroup>
+    </>
+  )
+}
+
+/**
+ * Om logoen i et øvre hjørne står på slidetittelens rad, og hvorfor den ikke
+ * gjør det der den ikke kan: på en slide med kantpille på logoens side står
+ * den i egen rad, og det sies her i stedet for å skje i stillhet.
+ */
+function TitleRowChoice({
+  presentation,
+  logo,
+  patch,
+}: {
+  presentation: Presentation
+  logo: ThemeLogo
+  patch: (label: string, change: ThemeLogoPatch) => void
+}) {
+  const currentSlideId = useEditorStore((state) => state.currentSlideId)
+  const corner = logo.slides.position === 'top-left' || logo.slides.position === 'top-right'
+  const conflicts = corner && logo.slides.titleRow ? logoTitleRowConflicts(presentation) : []
+  return (
+    <>
+      <RadioRow
+        label="Logoen og slidetittelen"
+        name="theme-logo-title-row"
+        options={TITLE_ROW_CHOICES}
+        labels={TITLE_ROW_LABELS}
+        value={logo.slides.titleRow ? 'row' : 'strip'}
+        disabled={!logo.slides.visible || !corner}
+        testId="theme-logo-title-row"
+        onChange={(choice) => patch('theme-logo-title-row', { slides: { titleRow: choice === 'row' } })}
+      />
+      {!corner && logo.slides.visible && (
+        <p className="hint" data-testid="theme-logo-title-row-corner">
+          Logoen kan stå på samme rad som tittelen når den står i et av de øverste hjørnene.
+        </p>
+      )}
+      {conflicts.length > 0 && (
+        <p className="hint" data-testid="theme-logo-title-row-conflicts">
+          {conflicts.length === 1 ? 'På én slide' : `På ${conflicts.length} slides`}
+          {currentSlideId && conflicts.includes(currentSlideId) ? ' (også denne)' : ''} står logoen i egen rad,
+          fordi tittelpillen går ut til samme kant. Midtstill tittelen eller flytt den til motsatt side.
+        </p>
+      )}
     </>
   )
 }

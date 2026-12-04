@@ -816,15 +816,12 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
   return tab ? showThemeTab(page, tab) : themeWorkspace(page)
 }
 
-/**
- * Lukk temaflaten. Endringene beholdes.
- *
- * Stagen får plassen flaten hadde og finner sin nye skala et bilde eller to
- * senere (se `stageSettled`), så lukkingen er ferdig først når den står stille.
- */
+/** Lukk temaflaten. Endringene beholdes. */
 export async function closeTheme(page: Page): Promise<void> {
   await themeWorkspace(page).getByTestId('theme-done').click()
   await expect(themeWorkspace(page)).toHaveCount(0)
+  // Scenen får mer plass når flaten lukkes, og ny skala et bilde eller to
+  // senere. Et punkt på sliden regnet om før det, treffer der sliden var.
   await stageSettled(page)
 }
 

@@ -321,7 +321,8 @@ test.describe('split preview', () => {
     await page.getByTestId('split-weight-1').fill('3')
 
     const geometry = geometryForTheme(defaultTheme())
-    const main = computeMainRect(hasTitle, geometry)
+    // Malens nye tittel er ikke justert, og står midtstilt.
+    const main = computeMainRect(hasTitle ? 'center' : null, geometry)
     const expected = splitRect(main, 'y', [1, 3], geometry.gap)
     const measure = await measurePreview(page)
     expectBounded(measure, { w: main.width, h: main.height })

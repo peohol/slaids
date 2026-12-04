@@ -5,6 +5,7 @@
 import {
   SECTION_SUBTITLE_NODE_ID,
   computeMainRect,
+  titlePlacementOf,
   computeTitleLineRect,
   TITLE_NODE_ID,
 } from '../geometry'
@@ -90,7 +91,7 @@ export function addSlide(
   // a caller that supplies a root with content in it gets the same placement
   // check as any other way of putting content on a slide. There is no baseline
   // to regress from on a brand new slide, so this one is absolute.
-  const mainRect = computeMainRect(hasTitle, geometryFor(presentation, input.geometry))
+  const mainRect = computeMainRect(titlePlacementOf(slide), geometryFor(presentation, input.geometry))
   for (const [key, overflow] of subtreeOverflow(slide.root, mainRect, context, input)) {
     if (overflow > FIT_TOLERANCE) {
       const part = partOfKey(key)
@@ -106,7 +107,7 @@ export function addSlide(
   // The UI only ever creates slides with an empty title, which is exactly why
   // this is checked here: a headless caller that supplies one must not get a
   // weaker rule than a caller that types the same text afterwards.
-  const titleRect = slide.title ? computeTitleLineRect(true, geometryFor(presentation, input.geometry)) : null
+  const titleRect = computeTitleLineRect(titlePlacementOf(slide), geometryFor(presentation, input.geometry))
   if (slide.title && titleRect && input.fitsTitle) {
     const fit = input.fitsTitle(slide.title, titleRect, context)
     if (!fit.fits) {
@@ -403,14 +404,15 @@ export function setSlideHasTitle(
 
   // Adding a title shrinks the main area by TITLE_ZONE_HEIGHT + G, so both the
   // structural minimum and the content itself must still fit.
-  const mainRect = computeMainRect(true, geometryFor(presentation, options.geometry))
+  const title = options.title ?? titleDoc('')
+  const mainRect = computeMainRect(titlePlacementOf({ title }), geometryFor(presentation, options.geometry))
   if (!subtreeFitsHelper(slide.root, mainRect, geometryFor(presentation, options.geometry))) {
     return err(
       'ZONE_TOO_SMALL',
       'Layoutet får ikke plass når overskriftssonen legges til. Forenkle soneinndelingen først.',
     )
   }
-  const next = withSlide(presentation, { ...slide, title: options.title ?? titleDoc('') })
+  const next = withSlide(presentation, { ...slide, title })
   // One guard for both halves: the main area has to keep fitting its content,
   // and a restored title has to fit the zone it is going back into — under the
   // typography in force *now*, which may not be the typography it was written

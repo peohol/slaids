@@ -3,11 +3,12 @@
  * tittelpille i aksentfargen. Pillen er like bred som teksten pluss
  * polstringen, står der tittelens justering sier, holder seg innenfor
  * tittelsonen, og en for lang tittel settes mindre i den. Et dekk lagret før
- * valget fantes, har fortsatt ren tekst.
+ * valget fantes, har fortsatt ren tekst. En kantpille (§ 15.6 E) går ut til
+ * slidekanten tittelen er justert mot, og er en vanlig pille når den er midtstilt.
  */
 
 import { expect, test, type Page } from './fixtures'
-import { DEFAULT_PILL_COLOR, SECTION_PILL_PADDING_X_EM } from '../src/domain/constants'
+import { DEFAULT_PILL_COLOR, SECTION_PILL_PADDING_X_EM, SLIDE_WIDTH, type SlideTitleStyle } from '../src/domain/constants'
 import { themeMetrics } from '../src/domain/metrics'
 import { createPresentation as createDeck, defaultTheme } from '../src/domain/presentation'
 import { titleDoc } from '../src/domain/richdoc'
@@ -76,20 +77,30 @@ async function titleParts(page: Page): Promise<TitleParts> {
   })
 }
 
+/** Velger en tittelstil i temaflaten og lukker den. */
+async function chooseTitleStyle(page: Page, style: SlideTitleStyle): Promise<void> {
+  await openTheme(page, 'layout')
+  const modal = page.getByTestId('theme-workspace')
+  await page.getByTestId(`theme-slide-title-${style}`).click()
+  await expect(page.getByTestId(`theme-slide-title-${style}`)).toBeChecked()
+  await modal.getByTestId('theme-done').click()
+  await expect(modal).toHaveCount(0)
+}
+
 async function choosePill(page: Page): Promise<void> {
   await openTheme(page, 'layout')
   const modal = page.getByTestId('theme-workspace')
   await expect(modal).toBeVisible()
-  const plain = modal.getByRole('radio', { name: 'Slidetittel som ren tekst' })
-  const pill = modal.getByRole('radio', { name: 'Slidetittel i en tittelpille' })
+  const plain = modal.getByRole('radio', { name: 'Slidetittel som ren tekst', exact: true })
+  const pill = modal.getByRole('radio', { name: 'Slidetittel i en tittelpille', exact: true })
   await expect(plain).toBeChecked()
-  // Eksemplet har inndelingspillen, og slidetittelen tegnes som pille først når den er valgt.
-  const examplePill = modal.getByTestId('theme-preview').locator('.slide-title--pill')
+  // Eksempelslidens tittel tegnes av slidens egen rendrer: pille først når den er valgt.
+  const previewPill = modal.getByTestId('theme-preview').locator('[data-title-style]')
   await expect(modal.getByTestId('theme-preview-section-pill')).toBeVisible()
-  await expect(examplePill).toHaveCount(0)
+  await expect(previewPill).toHaveCount(0)
   await page.getByTestId('theme-slide-title-pill').click()
   await expect(pill).toBeChecked()
-  await expect(examplePill).toBeVisible()
+  await expect(previewPill).toHaveAttribute('data-title-style', 'pill')
   await modal.getByTestId('theme-done').click()
   await expect(modal).toHaveCount(0)
 }
@@ -175,6 +186,41 @@ test.describe('slidetitler i pilleformat', () => {
 
       // Miniatyren tegner den samme pillen.
       await expect(page.getByTestId('filmstrip-item').nth(1).locator('.slide-title--pill')).toHaveCount(1)
+      expect(guard.errors).toEqual([])
+    },
+  )
+
+  test(
+    'en kantpille går ut til kanten tittelen er justert mot, og en midtstilt tittel får vanlig pille',
+    { tag: '@pr' },
+    async ({ page }) => {
+      const guard = watchForErrors(page)
+      await createPresentation(page, 'Kantpille')
+      await chooseTitleStyle(page, 'edge-pill')
+      await typeTitle(page, 'Kort tittel')
+      const title = stage(page).locator('.slide-title-zone')
+
+      // Midtstilt: ingen kant å gå ut til, så pillen er en vanlig pille.
+      await expect(title).toHaveAttribute('data-title-style', 'pill')
+      expectPillAroundText(await titleParts(page))
+
+      // Venstre: pillen begynner i slidekanten, og teksten står i tittelsonens kant, på linje med innholdet.
+      await align(page, 'left')
+      await expect(title).toHaveAttribute('data-title-style', 'edge-pill')
+      const left = await titleParts(page)
+      expect(Math.abs(left.pill.x)).toBeLessThanOrEqual(1)
+      expect(Math.abs(left.text.x - left.zone.x)).toBeLessThanOrEqual(1.5)
+      expect(Math.abs(left.pill.x + left.pill.w - (left.text.x + left.text.w + PADDING_X))).toBeLessThanOrEqual(1.5)
+
+      // Høyre: speilvendt, pillen slutter i slidekanten.
+      await align(page, 'right')
+      const right = await titleParts(page)
+      expect(Math.abs(right.pill.x + right.pill.w - SLIDE_WIDTH)).toBeLessThanOrEqual(1)
+      expect(Math.abs(right.text.x + right.text.w - (right.zone.x + right.zone.w))).toBeLessThanOrEqual(1.5)
+      expect(Math.abs(right.pill.x - (right.text.x - PADDING_X))).toBeLessThanOrEqual(1.5)
+
+      // Miniatyren tegner den samme kantpillen.
+      await expect(page.getByTestId('filmstrip-item').nth(1).locator('[data-title-style="edge-pill"]')).toHaveCount(1)
       expect(guard.errors).toEqual([])
     },
   )
