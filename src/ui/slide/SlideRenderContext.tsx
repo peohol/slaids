@@ -5,7 +5,7 @@ import type { GeometryOptions } from '../../domain/geometry'
 import type { DeckLogoLayout } from '../../domain/logo'
 import { geometryForTheme } from '../../domain/metrics'
 import { DEFAULT_BACKGROUND_COLOR, DEFAULT_PILL_COLOR } from '../../domain/constants'
-import { renderFontStack } from '../../domain/fonts'
+import { renderThemeFonts } from '../../domain/fonts'
 import type { DeckProgress, DeckSectionColors, SectionColors } from '../../domain/pages'
 import type { CitationLabelContext } from '../../domain/references'
 import type { PresentationTheme } from '../../domain/types'
@@ -88,15 +88,8 @@ export function SlideRenderProvider({
   value: SlideRenderValue
   children: React.ReactNode
 }) {
-  const headingFontFamily = renderFontStack(value.theme.headingFontFamily)
-  const bodyFontFamily = renderFontStack(value.theme.bodyFontFamily)
-  const renderedValue =
-    headingFontFamily === value.theme.headingFontFamily && bodyFontFamily === value.theme.bodyFontFamily
-      ? value
-      : {
-          ...value,
-          theme: { ...value.theme, headingFontFamily, bodyFontFamily },
-        }
+  const fonts = renderThemeFonts(value.theme.fonts)
+  const renderedValue = fonts === value.theme.fonts ? value : { ...value, theme: { ...value.theme, fonts } }
   return <SlideRenderContext.Provider value={renderedValue}>{children}</SlideRenderContext.Provider>
 }
 

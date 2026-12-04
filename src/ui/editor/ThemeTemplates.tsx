@@ -33,6 +33,7 @@ import {
   type SavedThemeTemplate,
 } from './themeTemplates'
 import type { ThemeTemplateEdit } from './useThemeTemplateEdit'
+import { themeFont } from '../../domain/fonts'
 
 const VISIBILITY_LABELS: Record<ThemeTemplateVisibility, string> = {
   private: 'Bare meg',
@@ -361,7 +362,7 @@ function TemplateSwatch({ template }: { template: ThemeTemplate }) {
       <span className="theme-template__accent" style={{ background: fillCss(front.accentColor) }} />
       <span
         className="theme-template__sample"
-        style={{ fontFamily: theme.headingFontFamily, color: fillBaseColor(front.accentColor) }}
+        style={{ fontFamily: themeFont(theme, 'titles'), color: fillBaseColor(front.accentColor) }}
       >
         Aa
       </span>

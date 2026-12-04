@@ -31,6 +31,7 @@ import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { surfaceBackground } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 import { TitleFitLine, type TitleFitLineProps } from './TitleFitLine'
+import { themeFont } from '../../domain/fonts'
 
 /** Siden en kantforankret pille går ut til, og hvor langt utenfor boksen kanten er. */
 export interface TitlePillEdge {
@@ -64,7 +65,7 @@ export function TitlePill({ fill, edge, fontSize, className, style, children, ..
       style={{
         ...surface.style,
         ...textLookStyle(text, { pill: true }),
-        fontFamily: theme.headingFontFamily,
+        fontFamily: themeFont(theme, 'titles'),
         lineHeight: `${fontSize * TITLE_LINE_HEIGHT}px`,
         ...pillShape(fontSize, edge),
         ...style,

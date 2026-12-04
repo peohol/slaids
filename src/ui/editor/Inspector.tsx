@@ -22,6 +22,7 @@ import {
   inheritedSurfaceProperties,
   NEUTRAL_CARD_SURFACE_EFFECTS,
   surfacesOfKind,
+  themeCardSurfaceEffects,
 } from '../../domain/surfaceEffect'
 import { SURFACE_LEGENDS, SurfaceEffectControls } from '../components/surface/SurfaceEffectControls'
 import { HUMAN_EDIT, setBodyWeightsByHand } from '../../domain/commands/manualLayout'
@@ -125,7 +126,7 @@ export function Inspector({
   const theme = useEditorStore((state) => state.presentation?.theme)
   // Det som vises mens en glidebryter dras: utkastet, ikke dokumentet slik det er lagret.
   const shown = useShownPresentation()
-  const themeEffects = shown?.theme.cardEffects ?? NEUTRAL_CARD_SURFACE_EFFECTS
+  const themeEffects = shown ? themeCardSurfaceEffects(shown.theme) : NEUTRAL_CARD_SURFACE_EFFECTS
   const geometryOptions = useSlideGeometryOptions()
   const assets = useEditorStore((state) => state.presentation?.assets)
   // The colours a swatch offers as "the default" are the governing section's:

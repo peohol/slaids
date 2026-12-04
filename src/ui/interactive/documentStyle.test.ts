@@ -8,6 +8,7 @@
  * the fallback stack rather than an app that will not start.
  */
 
+import { themeFont } from '../../domain/fonts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultTheme } from '../../domain/presentation'
 import { interactiveBaseStylesheet, interactiveThemeCss } from '../../domain/interactiveStyle'
@@ -42,7 +43,7 @@ function fakeFetch(options: { faceStatus?: number } = {}) {
 describe('fontene en miniapp får', () => {
   it('kommer som data-URL-er, så dokumentet ikke trenger nettverk for å tegnes riktig', async () => {
     const { fetchImpl } = fakeFetch()
-    const css = await interactiveFontCss([defaultTheme().headingFontFamily], { fetch: fetchImpl })
+    const css = await interactiveFontCss([themeFont(defaultTheme(), 'titles')], { fetch: fetchImpl })
 
     expect(css).toContain('@font-face')
     expect(css).toContain('url(data:font/woff2;base64,')
@@ -58,7 +59,7 @@ describe('fontene en miniapp får', () => {
 
   it('gir tom CSS når en font ikke kan hentes, i stedet for å la appen vente', async () => {
     const { fetchImpl } = fakeFetch({ faceStatus: 503 })
-    expect(await interactiveFontCss([defaultTheme().headingFontFamily], { fetch: fetchImpl })).toBe('')
+    expect(await interactiveFontCss([themeFont(defaultTheme(), 'titles')], { fetch: fetchImpl })).toBe('')
   })
 })
 

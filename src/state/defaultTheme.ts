@@ -14,6 +14,8 @@
 
 import { defaultTheme } from '../domain/presentation'
 import { themeSchema } from '../domain/schema'
+import { themeInCurrentShape } from '../domain/migrations'
+import { themeWithoutLogo } from '../domain/logo'
 import type { PresentationTheme } from '../domain/types'
 import { readPref, writePref } from './prefs'
 
@@ -24,12 +26,10 @@ export function readDefaultTheme(): PresentationTheme {
   if (!stored) return defaultTheme()
   // Lagt over dagens standardverdier, så et tema lagret før en innstilling
   // fantes, beholder fonter og skalaer og får den nye innstillingens standard.
-  // Logoen er en fil i én presentasjon og leses ikke: skjemaet uten den
-  // stryker den, så en logo lagret i et eldre format aldri gjør temaet ugyldig.
-  const parsed = themeSchema
-    .omit({ logo: true })
-    .safeParse(typeof stored === 'object' ? { ...defaultTheme(), ...stored } : stored)
-  return parsed.success ? parsed.data : defaultTheme()
+  const parsed = themeSchema.safeParse(
+    typeof stored === 'object' ? { ...defaultTheme(), ...themeInCurrentShape(stored as Record<string, unknown>) } : stored,
+  )
+  return parsed.success ? themeWithoutLogo(parsed.data) : defaultTheme()
 }
 
 /**

@@ -26,7 +26,6 @@ import {
   CARD_HEADER_HEIGHT,
   CARD_PADDING,
   CARD_RADIUS,
-  CARD_SHADOW,
   DEFAULT_SLIDE_TITLE_STYLE,
   DEFAULT_TITLED_CARD_STYLE,
   SECTION_PILL_PADDING_X_EM,
@@ -46,6 +45,7 @@ import {
   type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
+import { boxShadowCss, themeBoxShadow } from './boxShadow'
 import type { PresentationTheme } from './types'
 
 export interface ThemeMetrics {
@@ -243,7 +243,7 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
  * miniappenes stilkontrakt, så å skru dem av skrur av alle.
  */
 export function cardShadow(theme?: Partial<PresentationTheme>): string {
-  return theme?.boxShadows === false ? 'none' : CARD_SHADOW
+  return theme?.boxShadows === false ? 'none' : boxShadowCss(themeBoxShadow(theme))
 }
 
 /**

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_HEADING_FONT } from '../fonts'
 import { createPresentation } from '../presentation'
 import { createLeaf, createSplit, findLeaf, findNode, findSplit } from '../layout'
 import {
@@ -1206,7 +1207,7 @@ describe('content fit on structural changes', () => {
 
 describe('theme validation', () => {
   it('rejects an empty font stack', () => {
-    expect(setTheme(base(), { bodyFontFamily: '  ' }).ok).toBe(false)
+    expect(setTheme(base(), { fonts: { base: DEFAULT_HEADING_FONT, body: '  ' } }).ok).toBe(false)
   })
 })
 

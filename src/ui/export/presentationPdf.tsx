@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { deckAssetIds } from '../../domain/commands/assets'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { fillBaseColor, type Fill } from '../../domain/fill'
-import { webFontFaces, webFontsFor } from '../../domain/fonts'
+import { webFontFaces, webFontsFor, themeFontStacks } from '../../domain/fonts'
 import { deckLogoLayout } from '../../domain/logo'
 import { deckPages, deckProgress, deckSectionColors, pageSlide, type DeckPage } from '../../domain/pages'
 import { citationLabelsFor } from '../../domain/references'
@@ -43,10 +43,7 @@ export async function exportPresentationPdf(
   if (pages.length === 0) throw new Error('Presentasjonen har ingen sider å eksportere.')
   options.onProgress?.(0, pages.length)
 
-  const families = webFontsFor([
-    presentation.theme.headingFontFamily,
-    presentation.theme.bodyFontFamily,
-  ])
+  const families = webFontsFor(themeFontStacks(presentation.theme))
   const fonts = await inlineFontFaces(families)
   if (fonts.missing.length > 0) {
     throw new Error(`Kunne ikke laste skrifttypene ${fonts.missing.join(', ')}. Prøv igjen når du er tilkoblet nettet.`)
