@@ -464,12 +464,6 @@ export function FontPicker({
  * Å ta et valg i bruk
  * ------------------------------------------------------------------ */
 
-/**
- * Et skriftvalg tas i bruk først når nettleseren faktisk kan tegne skriften,
- * så fit måles mot den og ikke mot reservefonten (`ensureWebFonts`). En skrift
- * som ikke kan lastes, avvises og sies høyt. Et valg som ble tatt i bruk,
- * havner øverst i «Nylig brukt».
- */
 /** Tegnene dekket i editoren tegner nå, med referansesidene (`deckCharacters`). */
 function deckText(): string {
   const deck = useEditorStore.getState().presentation
@@ -477,6 +471,12 @@ function deckText(): string {
   return deckCharacters(deck, deckPages(deck, { citationStyle: useUserSettings.getState().citationStyle }))
 }
 
+/**
+ * Et skriftvalg tas i bruk først når nettleseren faktisk kan tegne skriften,
+ * så fit måles mot den og ikke mot reservefonten (`ensureWebFonts`). En skrift
+ * som ikke kan lastes, avvises og sies høyt. Et valg som ble tatt i bruk,
+ * havner øverst i «Nylig brukt».
+ */
 export function useFontCommit() {
   const [pendingId, setPendingId] = useState<string | null>(null)
 
