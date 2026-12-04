@@ -19,6 +19,7 @@ import { create } from 'zustand'
 import type { ThemeTemplateVisibility } from '../../../domain/themeTemplate'
 import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
+import { useEditorStore } from '../../../state/store'
 import { themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
 
@@ -130,7 +131,11 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     }
     set({ open: true, collapsed: false, origin: themeRestorePoint(presentation), showingOrigin: false })
   },
-  close: () => set({ open: false, origin: null, showingOrigin: false }),
+  close: () => {
+    // Det opprinnelige temaet er bare et utkast på skjermen; det skal ikke bli stående etter lukking.
+    if (get().showingOrigin) useEditorStore.getState().showPreview(null)
+    set({ open: false, origin: null, showingOrigin: false })
+  },
   setTab: (tab) => {
     writePref('themeWorkspace.tab', tab)
     // Å velge en fane i en sammenfoldet flate er å be om å se den.
