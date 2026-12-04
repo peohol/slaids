@@ -168,6 +168,32 @@ describe('lesing gir det samme over begge transportene', () => {
     expect((read.restData as { theme: { spacing: number } }).theme.spacing).toBe(2.4)
   })
 
+  it('set_theme tar skyggen delvis og de utgåtte skriftnavnene likt begge veier', async () => {
+    const harnessed = harness()
+    const deck = await newPresentation(harnessed, 'Skygge begge veier')
+    const theme = (data: unknown) => (data as { theme: Record<string, unknown> }).theme
+
+    const shadow = await bothWays(harnessed, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadow: { blur: 8 },
+    })
+    expect(theme(shadow.restData)).toEqual(theme(shadow.mcpData))
+    // Det som ikke ble sendt, beholdes.
+    expect(theme(shadow.restData).boxShadow).toEqual({ offsetX: 0, offsetY: 5, blur: 8, spread: 0, color: '#000000', opacity: 0.28 })
+
+    const legacy = await bothWays(harnessed, 'set_theme', {
+      presentationId: deck.presentationId,
+      headingFont: 'space-grotesk',
+      bodyFont: 'source-sans',
+    })
+    expect(theme(legacy.restData)).toEqual(theme(legacy.mcpData))
+    expect(theme(legacy.restData)).toMatchObject({
+      headingFont: { fontId: 'space-grotesk' },
+      bodyFont: { fontId: 'source-sans' },
+      fonts: { titles: { fontId: 'space-grotesk' }, cardTitles: { fontId: 'space-grotesk' }, body: { fontId: 'source-sans' } },
+    })
+  })
+
   it('sandkassen er den samme på tvers av transportene, id for id', async () => {
     const harnessed = harness()
     const deck = await newPresentation(harnessed, 'Sandkasse begge veier')

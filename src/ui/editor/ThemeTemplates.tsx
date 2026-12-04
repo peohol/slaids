@@ -26,6 +26,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { RadioRow } from './ThemeLogoSettings'
 import { ThemeGroup } from './theme/ThemeGroup'
+import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import {
   applyThemeTemplateToOpenDeck,
   chooseDefaultThemeTemplate,
@@ -52,7 +53,8 @@ function errorText(error: unknown, fallback: string): string {
 export function ThemeTemplates({ presentation, edit }: { presentation: Presentation; edit: ThemeTemplateEdit }) {
   const [templates, setTemplates] = useState<ThemeTemplate[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [tab, setTab] = useState<ThemeTemplateVisibility>('private')
+  const tab = useThemeWorkspace((state) => state.templateList)
+  const setTab = useThemeWorkspace((state) => state.setTemplateList)
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ThemeTemplate | null>(null)
@@ -79,16 +81,13 @@ export function ThemeTemplates({ presentation, edit }: { presentation: Presentat
     }
   }, [reloadToken])
 
-  // En endret mal kan ha byttet synlighet; listen henter seg inn og viser den.
-  // Justert under rendringen, slik React anbefaler for tilstand som følger en
-  // annen: ingen ekstra runde gjennom en effekt.
+  // En endret mal kan ha endret navn og synlighet; listen henter seg inn igjen.
+  // (Hvilken liste som vises, styrer `ThemeWorkspaceScope`.) Justert under
+  // rendringen, slik React anbefaler for tilstand som følger en annen.
   const [shownSaved, setShownSaved] = useState(edit.saved)
   if (edit.saved !== shownSaved) {
     setShownSaved(edit.saved)
-    if (edit.saved) {
-      setTab(edit.saved.visibility)
-      setReloadToken((token) => token + 1)
-    }
+    if (edit.saved) setReloadToken((token) => token + 1)
   }
 
   const editingId = edit.editing?.template.id ?? null

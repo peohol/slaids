@@ -24,6 +24,7 @@ import {
   worstOverflow,
   zoneRects,
   type ZoneRect,
+  expectZonePath,
 } from './helpers'
 
 /** The leaves on the slide, `n` for air and `c` for anything else, left to right / top to bottom. */
@@ -370,7 +371,7 @@ test.describe('compressing zones into air', () => {
       // One level up: the row the zone and its air make.
       await select(page, zoneOnly)
       await page.keyboard.press('ArrowUp')
-      await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 1')
+      await expectZonePath(page, 'Rot › 1')
       const pieces = async (): Promise<number> =>
         page.evaluate(
           () =>
@@ -404,7 +405,7 @@ test.describe('compressing zones into air', () => {
         await page.getByTestId('undo').click()
         await select(page, zoneOnly)
         await page.keyboard.press('ArrowUp')
-        await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 1')
+        await expectZonePath(page, 'Rot › 1')
       }
 
       // Back the other way: the group grown into its air until it is gone.

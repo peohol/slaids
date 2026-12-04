@@ -91,6 +91,11 @@ theme.cardEffects: {
   `linkedSurfaceProperties(effects, group)`.
 - Endre gjennom `withThemeSurfaceValue(effects, group, prop, tall | null)`
   (`null` kobler) og `withSharedSurfaceValue`.
+- **Aktive valg tar trinnene.** `setTheme` (temaet) og `setSurfaceEffect`
+  (hvert kort) godtar et endret tall bare når det er et av trinnene, eller
+  verdien feltet viste før endringen (`themeSurfaceChoiceRefusal`,
+  `patchSurfaceOverride`). Uendrede verdier og kobling er alltid lov. En
+  temamal tas i bruk med `applyThemeTemplate` og beholder verdiene sine.
 - Lagret område:
   - opasitet 0–1;
   - uskarphet 0–32 px;
@@ -104,7 +109,8 @@ theme.cardEffects: {
 - Migreringen er tapsfri. `shared` blir den vanligste effektive verdien blant
   gruppene. Ved likt antall vinner den nøytrale verdien hvis den er blant de
   like, ellers den første i gruppeordenen. Gruppene beholder bare det som
-  avviker.
+  avviker, med ett unntak: aksentens egne valg fra v27 blir stående
+  frikoblet også når tallet er likt fellesverdien.
 
 ### Fremdriftsindikator (F)
 
@@ -112,8 +118,9 @@ theme.cardEffects: {
 theme.progressIndicator: boolean   // standard true, også for gamle dekk
 ```
 
-Grunnlaget lagrer, validerer og eksponerer verdien. F kobler den til
-tegningen.
+Grunnlaget lagrer og validerer verdien i domenet. Den har ingen virkning
+ennå og er derfor **ikke** i agentkontrakten. F kobler den til tegningen og
+legger den i `set_theme` og temavisningen i samme PR.
 
 ## 4. Felles kompakte kontroller
 
@@ -147,20 +154,26 @@ Begge transportene genereres fra den samme operasjonen
 
 - `fonts: { base?, titles?, cardTitles?, body? }`. Verdien er en font-id fra
   katalogen. `null` på en rolle betyr «følg `base`».
+- `headingFont` og `bodyFont` er **utgått, men virker fortsatt** for eldre
+  klienter, med sin gamle betydning: `headingFont` setter skriften for
+  slidetitler og korttitler (den felles skriften, uten egne valg for de to
+  rollene) og holder brødteksten fast; `bodyFont` setter brødteksten. Sendt
+  sammen med `fonts` avvises kallet (`INVALID_ARGUMENT`).
 - `boxShadow: { offsetX?, offsetY?, blur?, spread?, color?, opacity? }`, med
-  delvis oppdatering. `boxShadows` er fortsatt av/på.
+  delvis oppdatering: utelatte verdier beholdes, også mens skyggene er av.
+  `boxShadows` er fortsatt av/på.
 - `cardEffects: { shared?, card?, cardTitle?, titlePill?, accent? }`. På en
   gruppe frikobler et tall egenskapen, og `null` kobler den til `shared` igjen.
-- `progressIndicator: boolean`.
-- `headingFont` og `bodyFont` er **fjernet**.
+  Nye tall må være trinn (se § 3).
 
 **Ut (temavisningen i `get_presentation` / `set_theme`):**
 
 - `fonts` med `base` og hver rolle (`fontId`, `stack`, `guaranteed`,
   `followsBase`);
+- `headingFont` og `bodyFont` (utgått): skriften titlene og brødteksten
+  tegnes i;
 - `boxShadow`;
-- `cardEffects` i lagret form pluss `effective` per gruppe;
-- `progressIndicator`.
+- `cardEffects` i lagret form pluss `effective` per gruppe.
 
 Etter at endringer i verktøyene er ute i produksjon, må Peder trykke
 **Oppdater** på Slaids Dev-koblingen i ChatGPT, fordi verktøylisten ikke varsler
@@ -168,6 +181,20 @@ om endringer selv.
 
 E og F legger til sine felt i den samme operasjonen og i
 `docs/AGENT_PRESENTATION_DESIGN.md`.
+
+### Utsatt til de neste PR-ene
+
+Grunnlaget lover ikke mer enn det som virker. Dette kommer senere:
+
+- **A:** den nye arbeidsflaten med faner. Til da er dagens temadialog
+  tilpasset modellen: én velger for titler (korttitlene følger med når de
+  følger den felles skriften) og én for brødtekst, og en «Felles»-rad for
+  bakgrunnseffektene.
+- **B:** skriftvelgeren per rolle og Google Fonts.
+- **C:** skyggekontrollene i arbeidsflaten.
+- **D:** koblingsknappene for effektene i arbeidsflaten og egenskapspanelet.
+- **E:** `'edge-pill'` og logoens tittelrad (v29).
+- **F:** at `progressIndicator` virker, og feltet i agentkontrakten.
 
 ## 6. Filer og eierskap
 

@@ -18,6 +18,7 @@ import {
   zoneRects,
   type ZoneRect,
   chooseFromToolbarMenu,
+  expectZonePath,
 } from './helpers'
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect width="100" height="60" fill="#4d6680"/></svg>`
@@ -122,11 +123,11 @@ test.describe('zone editing', () => {
 
     const zones = await zoneRects(page)
     await clickZone(page, zones[0])
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 1')
+    await expectZonePath(page, 'Rot › 1')
 
     const gapCentre = zones[0].x + zones[0].w + G / 2
     await clickSlide(page, gapCentre, zones[0].y + 200)
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot')
+    await expectZonePath(page, 'Rot')
   })
 
   test('navigates the hierarchy with the arrow keys', async ({ page }) => {
@@ -135,19 +136,19 @@ test.describe('zone editing', () => {
     await splitSelected(page, [1, 1, 1], 'x')
 
     await page.keyboard.press('ArrowDown')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 1')
+    await expectZonePath(page, 'Rot › 1')
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 2')
+    await expectZonePath(page, 'Rot › 2')
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 3')
+    await expectZonePath(page, 'Rot › 3')
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 1')
+    await expectZonePath(page, 'Rot › 1')
     await page.keyboard.press('ArrowLeft')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot › 3')
+    await expectZonePath(page, 'Rot › 3')
     await page.keyboard.press('ArrowUp')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot')
+    await expectZonePath(page, 'Rot')
     await page.keyboard.press('ArrowUp')
-    await expect(page.getByTestId('status-breadcrumb')).toHaveText('Rot')
+    await expectZonePath(page, 'Rot')
   })
 
   test('allows any ratio while the zone is still empty', async ({ page }) => {

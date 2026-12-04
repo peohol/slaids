@@ -6,7 +6,9 @@
 
 import { expect, test, type Locator, type Page } from './fixtures'
 import { PALETTE } from '../src/domain/color'
-import { FONT_OPTIONS } from '../src/domain/fonts'
+import { FONT_OPTIONS, fontStackFor } from '../src/domain/fonts'
+import { createPresentation } from '../src/domain/presentation'
+import { openImportedDeck } from './deckArchive'
 import { FONT_SCALE_PRESETS } from '../src/domain/metrics'
 import {
   showThemeTab,
@@ -14,6 +16,8 @@ import {
   addPage,
   createFromLibrary,
   watchForErrors,
+  chooseThemeFont,
+  themeWorkspace,
 } from './helpers'
 
 const PREVIEW_TEXTS = [
@@ -135,7 +139,7 @@ test.describe('temaeditoren', () => {
     const preview = modal.getByTestId('theme-preview').locator('.slide')
 
     const georgia = FONT_OPTIONS.find((font) => font.id === 'georgia')!
-    await modal.getByTestId('theme-body-font').selectOption({ value: georgia.stack })
+    await chooseThemeFont(page, 'body', georgia.label)
     await expect
       .poll(() => preview.getByText('Her er mer brødtekst.').evaluate((node) => getComputedStyle(node).fontFamily))
       .toContain(georgia.stack.split(',')[0].replaceAll("'", ''))
@@ -193,5 +197,29 @@ test.describe('temaeditoren', () => {
     await page.keyboard.press('Control+z')
     await expect.poll(() => backgroundOf(thumbPage(page, 0))).not.toBe(rgb(background))
     expect(await backgroundOf(thumbPage(page, 2))).toBe(rgb(later))
+  })
+
+  test('«Titler» i skriftvelgeren endrer titlene i et dekk der titlene har egen skrift, og ikke korttitlene', async ({ page }) => {
+    const watcher = watchForErrors(page)
+    const deck = createPresentation({ title: 'Egne roller' })
+    deck.theme = {
+      ...deck.theme,
+      fonts: { base: fontStackFor('quicksand'), titles: fontStackFor('merriweather'), body: fontStackFor('atkinson') },
+    }
+    await openImportedDeck(page, deck, 'roller.slaids')
+    const workspace = await openTheme(page, 'fonts')
+    const preview = themeWorkspace(page).getByTestId('theme-preview')
+    const family = (target: Locator) => target.first().evaluate((node) => getComputedStyle(node).fontFamily)
+    await expect(workspace.getByTestId('theme-titles-font')).toHaveAttribute('data-font-id', 'merriweather')
+    // Inndelingspillen tegnes i titlenes skrift, korttittelen i korttitlenes.
+    await expect.poll(() => family(preview.getByText('Inndeling', { exact: true }))).toContain('Merriweather')
+
+    await chooseThemeFont(page, 'titles', 'Georgia')
+    await expect(workspace.getByTestId('theme-titles-font')).toHaveAttribute('data-font-id', 'georgia')
+    await expect.poll(() => family(preview.getByText('Inndeling', { exact: true }))).toContain('Georgia')
+    // Korttitlene fulgte den felles skriften, og gjør det fortsatt.
+    expect(await family(preview.locator('.card-header'))).toContain('Quicksand')
+    expect(await family(preview.getByText('Her er mer brødtekst.'))).toContain('Atkinson')
+    expect(watcher.errors).toEqual([])
   })
 })

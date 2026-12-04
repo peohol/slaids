@@ -158,6 +158,15 @@ export async function expectCurrentPage(page: Page, text: string): Promise<void>
 }
 
 /**
+ * Hvor den valgte sonen står i sonetreet, slik inspektørens sti viser det:
+ * `'Rot › 1'`. (Stien stod før også i statuslinjen, som er fjernet, § 15.6 A.)
+ */
+export async function expectZonePath(page: Page, path: string): Promise<void> {
+  const items = page.getByTestId('inspector-breadcrumb').getByRole('button')
+  await expect.poll(async () => (await items.allTextContents()).join(' › ')).toBe(path)
+}
+
+/**
  * Opprett et dekk fra biblioteket som står framme, slik en person gjør det:
  * bare tittelen, og så åpner temaflaten seg under det nye dekket (§ 15.1,
  * § 15.6 A). Flaten lukkes, som beholder dekket slik det ble laget.
@@ -811,6 +820,26 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
 export async function closeTheme(page: Page): Promise<void> {
   await themeWorkspace(page).getByTestId('theme-done').click()
   await expect(themeWorkspace(page)).toHaveCount(0)
+}
+
+/** Plassene i Skrifter-fanen: den felles skriften og hver rolle som kan ha sin egen. */
+export type ThemeFontSlot = 'base' | 'titles' | 'card-titles' | 'body'
+
+/**
+ * Velg en skrift for én plass i Skrifter-fanen, slik en person gjør: plassen,
+ * søk på navnet, så raden med akkurat det navnet. Fanen må være åpen.
+ */
+export async function chooseThemeFont(page: Page, slot: ThemeFontSlot, label: string): Promise<void> {
+  const workspace = themeWorkspace(page)
+  await workspace.getByTestId(`theme-${slot}-font`).click()
+  await workspace.getByTestId('font-search').fill(label)
+  const name = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+  await workspace
+    .getByTestId('font-list')
+    .locator('.font-row__main')
+    .filter({ has: page.locator('.font-row__name', { hasText: name }) })
+    .first()
+    .click()
 }
 
 /** Radioknappen for ett kortutseende i temadialogen. */

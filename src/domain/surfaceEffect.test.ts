@@ -16,7 +16,9 @@ import {
   surfaceOverridesOf,
   isActiveSurfaceValue,
   linkedSurfaceProperties,
+  SURFACE_PROPERTIES,
   SURFACE_STEPS,
+  themeSurfaceChoiceRefusal,
   THEME_SURFACE_GROUPS,
   themeCardSurfaceEffects,
   themeGroupEffect,
@@ -133,19 +135,44 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
   })
 
   it('endrer, beholder og nullstiller egenskaper, og avviser flater og tall som ikke finnes', () => {
-    const first = patchSurfaceOverride(titled(), 'card', { opacity: 0.3, blur: 6 })
+    const neutral = NEUTRAL_SURFACE_EFFECT
+    const first = patchSurfaceOverride(titled(), 'card', { opacity: 0.3, blur: 8 }, neutral)
     if (!first.ok) throw new Error(first.error.message)
-    const kept = patchSurfaceOverride(first.value, 'card', { blur: null })
+    const kept = patchSurfaceOverride(first.value, 'card', { blur: null }, neutral)
     if (!kept.ok) throw new Error(kept.error.message)
     expect(kept.value.surfaceEffects).toEqual({ card: { opacity: 0.3 } })
-    const cleared = patchSurfaceOverride(kept.value, 'card', { opacity: null })
+    const cleared = patchSurfaceOverride(kept.value, 'card', { opacity: null }, neutral)
     if (!cleared.ok) throw new Error(cleared.error.message)
     expect(cleared.value.surfaceEffects).toBeUndefined()
 
-    expect(patchSurfaceOverride(createTitledImageCard(null, 'Bilde'), 'card', { opacity: 0.5 }).ok).toBe(false)
-    expect(patchSurfaceOverride(createImage(), 'cardTitle', { opacity: 0.5 }).ok).toBe(false)
-    for (const bad of [-0.1, 1.1, Number.NaN]) expect(patchSurfaceOverride(titled(), 'card', { opacity: bad }).ok).toBe(false)
-    expect(patchSurfaceOverride(titled(), 'card', { blur: SURFACE_BLUR_RANGE.max + 0.5 }).ok).toBe(false)
+    expect(patchSurfaceOverride(createTitledImageCard(null, 'Bilde'), 'card', { opacity: 0.5 }, neutral).ok).toBe(false)
+    expect(patchSurfaceOverride(createImage(), 'cardTitle', { opacity: 0.5 }, neutral).ok).toBe(false)
+    for (const bad of [-0.1, 1.1, Number.NaN]) expect(patchSurfaceOverride(titled(), 'card', { opacity: bad }, neutral).ok).toBe(false)
+    expect(patchSurfaceOverride(titled(), 'card', { blur: SURFACE_BLUR_RANGE.max + 0.5 }, neutral).ok).toBe(false)
+  })
+
+  it('tar nye valg bare på trinnene, men lar kortet beholde eller overta en eldre verdi det viser', () => {
+    const neutral = NEUTRAL_SURFACE_EFFECT
+    // Hvert trinn er et lovlig nytt valg; et tall mellom trinnene er det ikke.
+    for (const property of SURFACE_PROPERTIES) {
+      for (const step of SURFACE_STEPS[property]) {
+        expect(patchSurfaceOverride(titled(), 'card', { [property]: step }, neutral).ok, `${property} ${step}`).toBe(true)
+      }
+    }
+    for (const [property, value] of [['opacity', 0.35], ['blur', 12], ['brightness', 0.8], ['brightness', 2.5]] as const) {
+      const refused = patchSurfaceOverride(titled(), 'card', { [property]: value }, neutral)
+      expect(refused.ok, `${property} ${value}`).toBe(false)
+      if (!refused.ok) expect(refused.error.message).toContain('trinnene')
+    }
+    // Et kort med en eldre egen verdi kan sende den samme verdien igjen (en rundtur) …
+    const legacy = withSurfaceOverrides(titled(), { card: { blur: 12 } })
+    expect(patchSurfaceOverride(legacy, 'card', { blur: 12, opacity: 0.5 }, neutral).ok).toBe(true)
+    // … og et kort som arver en eldre verdi fra temaet, kan gjøre den til sin egen uten å endre utseendet.
+    const inheritedLegacy = { ...neutral, brightness: 0.8 }
+    const own = patchSurfaceOverride(titled(), 'card', { brightness: 0.8 }, inheritedLegacy)
+    if (!own.ok) throw new Error(own.error.message)
+    expect(own.value.surfaceEffects).toEqual({ card: { brightness: 0.8 } })
+    expect(patchSurfaceOverride(titled(), 'card', { brightness: 0.9 }, inheritedLegacy).ok).toBe(false)
   })
 
   it('tar med effektene for flatene begge typene har ved konvertering', () => {
@@ -206,8 +233,8 @@ describe('temaets effekter og kortets egne valg (etappe 2)', () => {
       shared: { opacity: 0.8, blur: 4, brightness: 1 },
       card: { opacity: 0.5 },
       cardTitle: {},
-      titlePill: { opacity: 0.6, blur: 6, brightness: 1.4 },
-      accent: { brightness: 0.8 },
+      titlePill: { opacity: 0.6, blur: 8, brightness: 1.4 },
+      accent: { brightness: 2 },
     }
     const themed = setTheme(deck, { cardEffects: effects })
     if (!themed.ok) throw new Error(themed.error.message)
@@ -282,6 +309,53 @@ describe('fellesverdi og kobling per gruppe og egenskap (§ 15.6 D)', () => {
     expect(SURFACE_BRIGHTNESS_RANGE).toEqual({ min: 0, max: 3 })
   })
 
+  it('godtar som nytt valg bare trinn, eller det feltet viste før endringen', () => {
+    const legacy: ThemeSurfaceEffects = {
+      ...NEUTRAL_THEME_SURFACE_EFFECTS,
+      shared: { opacity: 1, blur: 12, brightness: 0.8 },
+      titlePill: { opacity: 0.35 },
+    }
+    // Ingen endring og frikobling på det feltet viser (også eldre verdier) er lov.
+    expect(themeSurfaceChoiceRefusal(legacy, legacy)).toBeNull()
+    expect(themeSurfaceChoiceRefusal(legacy, withThemeSurfaceValue(legacy, 'card', 'blur', 12))).toBeNull()
+    expect(themeSurfaceChoiceRefusal(legacy, withThemeSurfaceValue(legacy, 'accent', 'brightness', 0.8))).toBeNull()
+    // Kobling er alltid lov, også bort fra en eldre egen verdi.
+    expect(themeSurfaceChoiceRefusal(legacy, withThemeSurfaceValue(legacy, 'titlePill', 'opacity', null))).toBeNull()
+    // Trinn er lov i fellesverdien og i hver gruppe.
+    for (const property of SURFACE_PROPERTIES) {
+      for (const step of SURFACE_STEPS[property]) {
+        expect(themeSurfaceChoiceRefusal(legacy, withSharedSurfaceValue(legacy, property, step))).toBeNull()
+        for (const group of THEME_SURFACE_GROUPS) {
+          expect(themeSurfaceChoiceRefusal(legacy, withThemeSurfaceValue(legacy, group, property, step))).toBeNull()
+        }
+      }
+    }
+    // Nye verdier mellom trinnene avvises, i fellesverdien og i gruppene.
+    expect(themeSurfaceChoiceRefusal(legacy, withSharedSurfaceValue(legacy, 'blur', 13))).toContain('trinnene')
+    expect(themeSurfaceChoiceRefusal(legacy, withSharedSurfaceValue(legacy, 'brightness', 0.9))).toContain('trinnene')
+    expect(themeSurfaceChoiceRefusal(legacy, withThemeSurfaceValue(legacy, 'card', 'opacity', 0.35))).toContain('card:')
+    // En frikoblet gruppe kan ikke ta en annen gruppes eldre verdi.
+    expect(themeSurfaceChoiceRefusal(legacy, withThemeSurfaceValue(legacy, 'cardTitle', 'opacity', 0.35))).toContain('cardTitle:')
+  })
+
+  it('lar setTheme avvise nye verdier mellom trinnene, men bevare eldre verdier', () => {
+    const deck = createPresentation({ title: 'Trinn' })
+    const legacyDeck = {
+      ...deck,
+      theme: { ...deck.theme, cardEffects: { ...deck.theme.cardEffects, shared: { opacity: 1, blur: 12, brightness: 0.8 } } },
+    }
+    const effects = legacyDeck.theme.cardEffects
+    const refused = setTheme(legacyDeck, { cardEffects: withSharedSurfaceValue(effects, 'blur', 10) })
+    expect(refused.ok).toBe(false)
+    const unlinked = setTheme(legacyDeck, { cardEffects: withThemeSurfaceValue(effects, 'card', 'blur', 12) })
+    if (!unlinked.ok) throw new Error(unlinked.error.message)
+    expect(unlinked.value.theme.cardEffects.card).toEqual({ blur: 12 })
+    // En annen endring i temaet rører ikke de eldre verdiene.
+    const spaced = setTheme(unlinked.value, { boxShadows: false })
+    if (!spaced.ok) throw new Error(spaced.error.message)
+    expect(spaced.value.theme.cardEffects.shared).toEqual({ opacity: 1, blur: 12, brightness: 0.8 })
+  })
+
   it('reparerer lagrede effekter i dagens form', () => {
     expect(themeSurfaceEffectsOrNeutral(undefined)).toEqual(NEUTRAL_THEME_SURFACE_EFFECTS)
     expect(
@@ -349,6 +423,24 @@ describe('migrering av effektene til fellesverdi (v27 → v28)', () => {
     })
     expect(firstTie.shared.opacity).toBe(0.5)
     expect(firstTie.titlePill).toEqual({ opacity: 0.7 })
+  })
+
+  it('beholder aksentens uttrykkelige valg frikoblet, også når tallet er lik fellesverdien', () => {
+    const migrated = v27({
+      card: NEUTRAL_SURFACE_EFFECT,
+      cardTitle: NEUTRAL_SURFACE_EFFECT,
+      titlePill: NEUTRAL_SURFACE_EFFECT,
+      accent: { opacity: 1 },
+    })
+    expect(migrated.shared).toEqual(NEUTRAL_SURFACE_EFFECT)
+    expect(migrated.accent).toEqual({ opacity: 1 })
+    // En senere fellesjustering endrer gruppene som fulgte, men ikke aksentens valg.
+    const adjusted = withSharedSurfaceValue(migrated, 'opacity', 0.5)
+    expect(themeGroupEffect(adjusted, 'accent').opacity).toBe(1)
+    expect(themeGroupEffect(adjusted, 'titlePill').opacity).toBe(0.5)
+    expect(themeGroupEffect(adjusted, 'card').opacity).toBe(0.5)
+    // Det aksenten arvet fra tittelpillene, følger fellesverdien.
+    expect(themeGroupEffect(adjusted, 'accent').blur).toBe(adjusted.shared.blur)
   })
 
   it('gir v26-dekk nøytrale tittelpiller og aksent, og vanlige slidetitler', () => {

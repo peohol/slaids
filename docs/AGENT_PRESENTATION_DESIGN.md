@@ -510,6 +510,14 @@ verken svart eller hvit tekst når kravet, tegnes teksten hvit med tynn svart
 kontur og skygge – en nødløsning, ikke en garanti for lesbarhet. Bruk samme effekt i hele
 dekket eller en inndeling, og kontroller med en rendret forhåndsvisning.
 
+Kort, bilder, piller og miniapp-rammer kaster én felles skygge (§ 15.6 C).
+`boxShadows` i `set_theme` skrur den av og på og beholder verdiene; `boxShadow`
+endrer `blur`, `spread`, `offsetX`, `offsetY`, `color` og `opacity` hver for seg,
+i logiske slide-px. Standardskyggen er myk og nøytral og passer de fleste dekk.
+En skarp, farget eller langt forskjøvet skygge er et tydelig stiltrekk: bruk den
+bevisst, i hele dekket, og sjekk at den ikke når inn over nabokortene i gapet.
+Skyggen er bare maling og endrer aldri plassen innholdet har.
+
 Slidetittelen kan tegnes som ren tekst (standard) eller som en tittelpille i
 aksentfargen til inndelingen som styrer sliden (`slideTitleStyle` i
 `set_theme`). Valget gjelder hele dekket og gir slidetitlene samme form som

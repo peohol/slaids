@@ -14,6 +14,7 @@ import { assetOperations } from './operations/assets'
 import { contentOperations } from './operations/content'
 import { sectionOperations } from './operations/sections'
 import { deckOperations } from './operations/deck'
+import { fontOperations } from './operations/fonts'
 import { gradientOperations } from './operations/gradients'
 import { interactiveOperations } from './operations/interactive'
 import { layoutOperations } from './operations/layout'
@@ -50,6 +51,7 @@ export const operations: readonly AnyAgentOperation[] = [
   ...deckOperations,
   ...libraryOperations,
   ...themeOperations,
+  ...fontOperations,
   ...themeTemplateOperations,
   ...gradientOperations,
   ...sectionOperations,

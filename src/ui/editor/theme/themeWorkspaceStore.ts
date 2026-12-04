@@ -16,11 +16,12 @@
  */
 
 import { create } from 'zustand'
+import type { ThemeTemplateVisibility } from '../../../domain/themeTemplate'
 import type { Presentation } from '../../../domain/types'
 import { readPref, writePref } from '../../../state/prefs'
+import { useEditorStore } from '../../../state/store'
 import { themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
-
 
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
 export type ThemeShell = 'desktop' | 'compact'
@@ -94,6 +95,8 @@ export interface ThemeWorkspaceState {
   origin: ThemeRestorePoint | null
   /** Om «Vis opprinnelig» er trykket inn. Se `ThemeWorkspace` for når det gjelder. */
   showingOrigin: boolean
+  /** Hvilken malliste Maler-fanen viser; står til personen bytter, også når fanen byttes. */
+  templateList: ThemeTemplateVisibility
 
   /** Åpne flaten over denne presentasjonen, eller folde den ut om den allerede er åpen. */
   openFor: (presentation: Presentation) => void
@@ -104,6 +107,7 @@ export interface ThemeWorkspaceState {
   setExample: (shell: ThemeShell, visible: boolean) => void
   toggleGroup: (id: string) => void
   setShowingOrigin: (showing: boolean) => void
+  setTemplateList: (list: ThemeTemplateVisibility) => void
 }
 
 export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
@@ -115,6 +119,7 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
   closedGroups: new Set(),
   origin: null,
   showingOrigin: false,
+  templateList: 'private',
 
   openFor: (presentation) => {
     const state = get()
@@ -126,7 +131,11 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     }
     set({ open: true, collapsed: false, origin: themeRestorePoint(presentation), showingOrigin: false })
   },
-  close: () => set({ open: false, origin: null, showingOrigin: false }),
+  close: () => {
+    // Det opprinnelige temaet er bare et utkast på skjermen; det skal ikke bli stående etter lukking.
+    if (get().showingOrigin) useEditorStore.getState().showPreview(null)
+    set({ open: false, origin: null, showingOrigin: false })
+  },
   setTab: (tab) => {
     writePref('themeWorkspace.tab', tab)
     // Å velge en fane i en sammenfoldet flate er å be om å se den.
@@ -150,4 +159,5 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     set({ closedGroups: next })
   },
   setShowingOrigin: (showingOrigin) => set({ showingOrigin }),
+  setTemplateList: (templateList) => set({ templateList }),
 }))

@@ -49,7 +49,7 @@ import { titleDoc } from '../richdoc'
 import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
 import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
-import { pickThemeSurfaceEffects, themeSurfaceEffectsRefusal } from '../surfaceEffect'
+import { pickThemeSurfaceEffects, themeSurfaceChoiceRefusal, themeSurfaceEffectsRefusal } from '../surfaceEffect'
 import { boxShadowOrDefault, boxShadowRefusal } from '../boxShadow'
 import { pickThemeFonts, themeFontsRefusal } from '../fonts'
 
@@ -551,6 +551,10 @@ function reconcile(presentation: Presentation): Result<Presentation> {
  * Theme values are validated here, not only in the schema: an invalid colour
  * would be autosaved and then rejected on load, leaving the presentation
  * permanently unopenable.
+ *
+ * Dette er kommandoen for et aktivt valg – i temaeditoren og fra agentene – så
+ * endrede bakgrunnseffekter må ta trinnene (`themeSurfaceChoiceRefusal`). En
+ * temamal tas i bruk med `applyThemeTemplate`, som beholder verdiene den har.
  */
 export function setTheme(
   presentation: Presentation,
@@ -596,7 +600,10 @@ export function setTheme(
     next.titledCardStyle = theme.titledCardStyle
   }
   if (theme.cardEffects !== undefined) {
-    const refusal = themeSurfaceEffectsRefusal(theme.cardEffects)
+    // Først om verdiene kan lagres i det hele tatt, så om det som endres er et lovlig nytt valg (§ 15.6 D).
+    const refusal =
+      themeSurfaceEffectsRefusal(theme.cardEffects) ??
+      themeSurfaceChoiceRefusal(presentation.theme.cardEffects, theme.cardEffects)
     if (refusal) return err('INVALID_ARGUMENT', refusal)
     next.cardEffects = pickThemeSurfaceEffects(theme.cardEffects)
   }

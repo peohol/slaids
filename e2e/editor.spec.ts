@@ -17,6 +17,7 @@ import {
   chooseKindInInspector,
   chooseSlideAction,
   openSlideMenu,
+  chooseThemeFont,
 } from './helpers'
 
 test.describe('slides and content', () => {
@@ -459,7 +460,7 @@ test.describe('slides and content', () => {
     // Colour is a section's, so the theme modal offers none: what is global is
     // the two typefaces and the two scales.
     await expect(page.locator('[data-testid="theme-workspace"] [data-testid="palette"]')).toHaveCount(0)
-    await page.getByTestId('theme-body-font').selectOption({ label: 'Merriweather' })
+    await chooseThemeFont(page, 'body', 'Merriweather')
     await page.getByTestId('theme-done').click()
 
     const font = await page.evaluate(

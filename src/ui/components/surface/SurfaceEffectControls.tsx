@@ -1,107 +1,98 @@
 /**
- * Bakgrunnseffektene for én type flate (§ 14.3): «Opasitet» i prosent,
- * «Bakgrunnsuskarphet» i px og «Bakgrunnslysstyrke» i prosent (100 % er
- * nøytral), hver med en glidebryter og et tallfelt. Felles for temaeditoren og egenskapspanelet.
+ * Bakgrunnseffektene for én flate (§ 14.3, § 14.4, § 15.6 D): «Opasitet» i
+ * prosent, «Uskarphet» i px og «Lysstyrke» i prosent (100 % er nøytral), hver
+ * som en felles kompakt kontroll (`RangeControl`) med de samme trinnene som
+ * kommandoene godtar (`SURFACE_STEPS`). Felles for temaflatens effektgruppe og
+ * egenskapspanelet.
  *
  * Et drag vises straks på sliden, tegnet av den samme rendreren, og blir ett
- * angresteg når det slippes; Escape legger det tilbake
- * (`usePresentationSlider`). Tallfeltet lagrer når man er ferdig med det, så
- * alt kan stilles uten å dra – på en telefon også.
+ * angresteg når det slippes; Escape legger det tilbake. En eldre verdi utenfor
+ * trinnene vises som den er, merket «Eldre verdi», til noen endrer den.
  *
- * I egenskapspanelet har hver egenskap «Standard» ved navnet: den er trykket
- * inn når kortet arver temaets verdi, og et trykk på den gir arven tilbake.
- * Glidebryteren og tallfeltet står på linjen under, så de får plass også i
- * et smalt panel.
+ * En flate som kan følge noe – en gruppe i temaet fellesverdien, et kort
+ * temaet – har en koblingsknapp per egenskap (`LinkToggle`). Koblet er
+ * kontrollen avslått og viser verdien den følger; et trykk frikobler på
+ * nøyaktig den verdien, så ingenting endrer seg før man drar. Et nytt trykk
+ * kobler igjen og tar over det den følger.
  */
 
-import { useId } from 'react'
 import {
-  SURFACE_BLUR_RANGE,
-  SURFACE_BRIGHTNESS_RANGE,
-  SURFACE_OPACITY_RANGE,
   SURFACE_PROPERTIES,
+  SURFACE_STEPS,
   type SurfaceEffect,
+  type SurfaceKind,
   type SurfaceProperty,
   type ThemeSurfaceGroup,
 } from '../../../domain/surfaceEffect'
 import type { Result } from '../../../domain/result'
 import type { Presentation } from '../../../domain/types'
 import { useEditorStore } from '../../../state/store'
-import { NumberField } from '../gradient/NumberField'
-import { formatNumber } from '../gradient/format'
-import { sliderGestureProps } from '../sliderGesture'
-import { usePresentationSlider } from './usePresentationSlider'
+import { LinkToggle } from '../controls/LinkToggle'
+import { RangeControl } from '../controls/RangeControl'
 
-/** Flatenes navn i editoren, de samme i temaeditoren og egenskapspanelet. */
-export const SURFACE_LEGENDS: Record<ThemeSurfaceGroup, string> = {
+/** Flatenes navn i editoren, de samme i temaflaten og egenskapspanelet. */
+export const SURFACE_LEGENDS: Record<ThemeSurfaceGroup | SurfaceKind, string> = {
   card: 'Kortbakgrunn',
   cardTitle: 'Korttittelbakgrunn',
   titlePill: 'Tittelpiller',
   accent: 'Aksentformatering',
 }
 
-/** Hva «Standard» sier om arven: hva verdien følger, og hva et trykk gir tilbake. */
-export interface InheritWording {
-  following: string
-  reset: string
-}
-
-const THEME_INHERIT: InheritWording = { following: 'Følger temaet', reset: 'Bruk temaets verdi' }
+/** En lagret verdi i visningens enhet, uten flyttallsstøy (0,3 → 30, ikke 30,000000000000004). */
+const percent = (value: number) => Math.round(value * 1000) / 10
 
 /** Hvordan en egenskap vises: navnet, enheten og tallet slik brukeren ser det. */
 const PROPERTY_VIEW: Record<
   SurfaceProperty,
-  { label: string; unit: string; max: number; shown: (value: number) => number; stored: (shown: number) => number }
+  { label: string; unit: string; shown: (stored: number) => number; stored: (shown: number) => number }
 > = {
-  opacity: {
-    label: 'Opasitet',
-    unit: '%',
-    max: SURFACE_OPACITY_RANGE.max * 100,
-    shown: (value) => Math.round(value * 100),
-    stored: (shown) => shown / 100,
-  },
-  blur: {
-    label: 'Bakgrunnsuskarphet',
-    unit: 'px',
-    max: SURFACE_BLUR_RANGE.max,
-    shown: (value) => Math.round(value),
-    stored: (shown) => shown,
-  },
-  brightness: {
-    label: 'Bakgrunnslysstyrke',
-    unit: '%',
-    max: SURFACE_BRIGHTNESS_RANGE.max * 100,
-    shown: (value) => Math.round(value * 100),
-    stored: (shown) => shown / 100,
-  },
+  opacity: { label: 'Opasitet', unit: '%', shown: percent, stored: (shown) => shown / 100 },
+  blur: { label: 'Uskarphet', unit: 'px', shown: (stored) => stored, stored: (shown) => shown },
+  brightness: { label: 'Lysstyrke', unit: '%', shown: percent, stored: (shown) => shown / 100 },
 }
 
-/** Én egenskap endret: et tall setter verdien, `null` gir arven tilbake. */
+/** Trinnene i visningens enhet, regnet én gang. */
+const SHOWN_STEPS: Record<SurfaceProperty, readonly number[]> = {
+  opacity: SURFACE_STEPS.opacity.map(PROPERTY_VIEW.opacity.shown),
+  blur: SURFACE_STEPS.blur.map(PROPERTY_VIEW.blur.shown),
+  brightness: SURFACE_STEPS.brightness.map(PROPERTY_VIEW.brightness.shown),
+}
+
+/** Én egenskap endret: et tall setter (og frikobler) verdien, `null` kobler den igjen. */
 export type SurfaceEffectCommand = (
   presentation: Presentation,
   property: SurfaceProperty,
   value: number | null,
 ) => Result<Presentation>
 
+/** Koblingen for en flate som kan følge noe. */
+export interface SurfaceLink {
+  /** Hvilke egenskaper som følger nå. */
+  linked: Record<SurfaceProperty, boolean>
+  /** Hva de følger, slik knappen sier det: «fellesverdien», «temaet». */
+  source: string
+  /**
+   * Effekten flaten tegnes med i dokumentet kommandoen kjører på – den
+   * frikoblingen starter på, så et trykk aldri endrer utseendet.
+   */
+  effectOf: (presentation: Presentation) => SurfaceEffect
+}
+
 export interface SurfaceEffectControlsProps {
   /** Flatens navn, som «Kortbakgrunn». */
   legend: string
-  /** Effekten flaten tegnes med nå – arvet eller egen. */
+  /** Vis navnet som overskrift over kontrollene; utelatt der det står i en rad- eller gruppeoverskrift. */
+  showLegend?: boolean
+  /** Effekten flaten tegnes med nå – fulgt eller egen. */
   value: SurfaceEffect
   command: SurfaceEffectCommand
+  /** Utelatt for en flate som ikke følger noe (fellesverdien selv). */
+  link?: SurfaceLink
   /**
    * Hva kontrollene endrer, som en nøkkel – kortet og flaten, eller temaets
-   * flate. En bevegelse er bundet til målet den begynte på.
+   * gruppe. En bevegelse er bundet til målet den begynte på.
    */
   target: string
-  /**
-   * Hvilke egenskaper som arves: kortets fra temaet i egenskapspanelet,
-   * aksentformateringens fra tittelpillene i temaeditoren. Utelatt for en flate
-   * som ikke arver fra noe.
-   */
-  inherited?: Record<SurfaceProperty, boolean>
-  /** Hva den arver fra, i knappens forklaring. Standard er temaet. */
-  inheritWording?: InheritWording
   /** Navnet endringene står under i angrehistorikken. */
   historyLabel: string
   testId: string
@@ -109,111 +100,58 @@ export interface SurfaceEffectControlsProps {
 
 export function SurfaceEffectControls({
   legend,
+  showLegend = true,
   value,
   command,
+  link,
   target,
-  inherited,
-  inheritWording = THEME_INHERIT,
   historyLabel,
   testId,
 }: SurfaceEffectControlsProps) {
-  return (
-    <fieldset className="surface-effect" data-testid={testId}>
-      <legend className="surface-effect__legend">{legend}</legend>
-      {SURFACE_PROPERTIES.map((property) => (
-        <SurfaceEffectSlider
-          key={property}
-          property={property}
-          value={value[property]}
-          inherited={inherited?.[property]}
-          inheritWording={inheritWording}
-          command={command}
-          target={`${target}/${property}`}
-          historyLabel={`${historyLabel}-${property}`}
-          testId={`${testId}-${property}`}
-        />
-      ))}
-    </fieldset>
-  )
-}
-
-function SurfaceEffectSlider({
-  property,
-  value,
-  inherited,
-  inheritWording,
-  command,
-  target,
-  historyLabel,
-  testId,
-}: {
-  property: SurfaceProperty
-  value: number
-  inherited: boolean | undefined
-  inheritWording: InheritWording
-  command: SurfaceEffectCommand
-  target: string
-  historyLabel: string
-  testId: string
-}) {
-  const id = useId()
-  const view = PROPERTY_VIEW[property]
-  const shown = view.shown(value)
-  const set = (next: number) => (presentation: Presentation) =>
-    command(presentation, property, view.stored(Math.min(view.max, Math.max(0, Math.round(next)))))
-  const slider = usePresentationSlider<number>(historyLabel, (presentation, next) => set(next)(presentation), {
-    value: shown,
-    target,
-  })
   const run = useEditorStore((state) => state.run)
-  const filled = (shown / view.max) * 100
-  const text = `${formatNumber(shown)} ${view.unit}`
   return (
-    <div className="surface-effect__row">
-      <div className="surface-effect__head">
-        <label htmlFor={id} className="surface-effect__label">
-          {view.label}
-        </label>
-        {inherited !== undefined && (
-          <button
-            type="button"
-            className={inherited ? 'btn btn--sm btn--active surface-effect__inherit' : 'btn btn--sm surface-effect__inherit'}
-            aria-pressed={inherited}
-            title={inherited ? inheritWording.following : inheritWording.reset}
-            onClick={() => {
-              if (!inherited) run(historyLabel, (presentation) => command(presentation, property, null))
-            }}
-            data-testid={`${testId}-standard`}
-          >
-            Standard
-          </button>
-        )}
-      </div>
-      <input
-        id={id}
-        type="range"
-        className="surface-effect__range"
-        min={0}
-        max={view.max}
-        step={1}
-        value={shown}
-        style={{
-          background: `linear-gradient(to right, var(--chrome-accent) ${filled}%, var(--chrome-swatch-edge) ${filled}%)`,
-        }}
-        aria-valuetext={inherited ? `${text}, standard` : text}
-        onChange={(event) => slider.onAdjust(Number(event.target.value))}
-        {...sliderGestureProps(slider)}
-        data-testid={`${testId}-slider`}
-      />
-      <NumberField
-        label={view.label}
-        hideLabel
-        value={shown}
-        unit={view.unit}
-        step={1}
-        onCommit={(next) => run(historyLabel, set(next))}
-        testId={`${testId}-number`}
-      />
+    <div className="surface-effect" role="group" aria-label={legend} data-testid={testId}>
+      {showLegend && (
+        <div className="surface-effect__legend" aria-hidden="true">
+          {legend}
+        </div>
+      )}
+      {SURFACE_PROPERTIES.map((property) => {
+        const view = PROPERTY_VIEW[property]
+        const linked = link?.linked[property] ?? false
+        const label = `${historyLabel}-${property}`
+        const subject = `${view.label} for ${legend.toLowerCase()}`
+        return (
+          <RangeControl
+            key={property}
+            label={view.label}
+            value={view.shown(value[property])}
+            unit={view.unit}
+            steps={SHOWN_STEPS[property]}
+            disabled={linked}
+            valueNote={linked ? `følger ${link?.source}` : undefined}
+            command={(presentation, shown) => command(presentation, property, view.stored(shown))}
+            target={`${target}/${property}`}
+            historyLabel={label}
+            testId={`${testId}-${property}`}
+            adornment={
+              link && (
+                <LinkToggle
+                  linked={linked}
+                  source={link.source}
+                  subject={subject}
+                  onToggle={() =>
+                    run(label, (presentation) =>
+                      command(presentation, property, linked ? link.effectOf(presentation)[property] : null),
+                    )
+                  }
+                  testId={`${testId}-${property}-link`}
+                />
+              )
+            }
+          />
+        )
+      })}
     </div>
   )
 }

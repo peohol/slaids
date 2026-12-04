@@ -222,6 +222,45 @@ export function isActiveSurfaceValue(property: SurfaceProperty, value: number, s
   return SURFACE_STEPS[property].some((step) => Math.abs(step - value) < 1e-9)
 }
 
+/** Trinnene slik en feilmelding sier dem, for eksempel «0, 1, 2, 4, 8, 16 eller 32». */
+function stepList(property: SurfaceProperty): string {
+  const steps = SURFACE_STEPS[property].map(String)
+  return `${steps.slice(0, -1).join(', ')} eller ${steps[steps.length - 1]}`
+}
+
+/** Hva et nytt valg kan være, slik en feilmelding sier det. */
+const STEP_TEXT: Record<SurfaceProperty, string> = {
+  opacity: `opacity må være ett av trinnene ${stepList('opacity')}, eller verdien feltet har nå.`,
+  blur: `blur må være ett av trinnene ${stepList('blur')} px, eller verdien feltet har nå.`,
+  brightness: `brightness må være ett av trinnene ${stepList('brightness')} (1 er nøytral), eller verdien feltet har nå.`,
+}
+
+/**
+ * Hvorfor en endring av temaets effekter ikke er et lovlig **aktivt** valg,
+ * eller `null` (§ 15.6 D). Lagrede data kontrolleres mot grensene
+ * (`themeSurfaceEffectsRefusal`); her kontrolleres bare det som endres: en ny
+ * fellesverdi eller en ny egen verdi i en gruppe må være et av trinnene, eller
+ * nøyaktig det feltet viste før endringen. Slik står en eldre verdi utenfor
+ * trinnene til noen endrer den, og en gruppe kan frikobles på en eldre
+ * fellesverdi. Å koble en egenskap (fjerne gruppens verdi) er alltid lov.
+ */
+export function themeSurfaceChoiceRefusal(previous: ThemeSurfaceEffects, next: ThemeSurfaceEffects): string | null {
+  for (const property of SURFACE_PROPERTIES) {
+    const shared = next.shared[property]
+    if (shared !== previous.shared[property] && !isActiveSurfaceValue(property, shared, previous.shared[property])) {
+      return STEP_TEXT[property]
+    }
+    for (const group of THEME_SURFACE_GROUPS) {
+      const own = next[group][property]
+      if (own === undefined || own === previous[group][property]) continue
+      if (!isActiveSurfaceValue(property, own, themeGroupEffect(previous, group)[property])) {
+        return `${group}: ${STEP_TEXT[property]}`
+      }
+    }
+  }
+  return null
+}
+
 /** Hva en egenskap kan være, slik en feilmelding sier det. */
 const RANGE_TEXT: Record<SurfaceProperty, string> = {
   opacity: `opacity må være et tall fra ${SURFACE_OPACITY_RANGE.min} til ${SURFACE_OPACITY_RANGE.max}.`,
@@ -367,8 +406,16 @@ function sharedValue(property: SurfaceProperty, values: readonly number[]): numb
 /**
  * Gruppenes effektive verdier som fellesverdi og frikoblede avvik: tapsfritt,
  * for hver gruppe og egenskap tegnes nøyaktig samme verdi som før.
+ *
+ * `explicit` er egenskaper brukeren uttrykkelig hadde valgt for en gruppe
+ * (aksentformateringens egne valg i v27). De blir frikoblet også når tallet
+ * tilfeldigvis er lik fellesverdien, så en senere fellesjustering ikke endrer
+ * et valg brukeren tok.
  */
-export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, SurfaceEffect>): ThemeSurfaceEffects {
+export function linkedThemeSurfaceEffects(
+  groups: Record<ThemeSurfaceGroup, SurfaceEffect>,
+  explicit: Partial<Record<ThemeSurfaceGroup, SurfaceEffectOverride>> = {},
+): ThemeSurfaceEffects {
   const shared = { ...NEUTRAL_SURFACE_EFFECT }
   for (const property of SURFACE_PROPERTIES) {
     shared[property] = sharedValue(
@@ -380,7 +427,8 @@ export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, Surf
   effects.shared = shared
   for (const group of THEME_SURFACE_GROUPS) {
     for (const property of SURFACE_PROPERTIES) {
-      if (groups[group][property] !== shared[property]) effects[group][property] = groups[group][property]
+      const chosen = explicit[group]?.[property] !== undefined
+      if (chosen || groups[group][property] !== shared[property]) effects[group][property] = groups[group][property]
     }
   }
   return effects
@@ -396,7 +444,9 @@ export function linkedThemeSurfaceEffects(groups: Record<ThemeSurfaceGroup, Surf
  */
 export function themeSurfaceEffectsOrNeutral(value: unknown): ThemeSurfaceEffects {
   const stored = isRecord(value) ? value : {}
-  if (!isRecord(stored.shared)) return linkedThemeSurfaceEffects(legacyGroupEffects(stored))
+  if (!isRecord(stored.shared)) {
+    return linkedThemeSurfaceEffects(legacyGroupEffects(stored), { accent: validOverride(stored.accent) })
+  }
   return {
     shared: surfaceEffectOrNeutral(stored.shared),
     card: validOverride(stored.card),
@@ -525,17 +575,21 @@ function sameOverrides(a: SurfaceEffectOverrides | undefined, b: SurfaceEffectOv
 
 /**
  * Én flates overstyring endret: et tall settes, `null` arver, utelatt beholdes.
- * Avvist når innholdet ikke har flaten, eller et tall er utenfor grensene.
+ * Avvist når innholdet ikke har flaten, eller et nytt tall verken er et av
+ * trinnene eller det flaten viser nå. `inherited` er temaets effekt for flaten
+ * (`themeCardSurfaceEffects`), det kortet viser der det ikke har egne valg.
  */
 export function patchSurfaceOverride<T extends ZoneContent>(
   content: T,
   surface: SurfaceKind,
   patch: SurfaceEffectPatch,
+  inherited: SurfaceEffect,
 ): Result<T> {
   if (!surfacesOfKind(content.kind).includes(surface)) {
     return err('INVALID_CONTENT', SURFACE_MISSING[surface])
   }
   const current = surfaceOverridesOf(content)[surface] ?? {}
+  const shown = withOverride(inherited, current)
   const next: SurfaceEffectOverride = { ...current }
   for (const property of SURFACE_PROPERTIES) {
     const value = patch[property]
@@ -545,6 +599,10 @@ export function patchSurfaceOverride<T extends ZoneContent>(
       continue
     }
     if (!isSurfaceValue(property, value)) return err('INVALID_ARGUMENT', RANGE_TEXT[property])
+    // Et nytt valg tar trinnene; en eldre verdi kortet viser nå, kan beholdes eller gjøres til kortets egen.
+    if (value !== current[property] && !isActiveSurfaceValue(property, value, shown[property])) {
+      return err('INVALID_ARGUMENT', STEP_TEXT[property])
+    }
     next[property] = value
   }
   return ok(withSurfaceOverrides(content, { ...surfaceOverridesOf(content), [surface]: next }))

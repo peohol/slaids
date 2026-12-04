@@ -36,7 +36,7 @@ import { DEFAULT_LOGO_SECTION_HEIGHT, DEFAULT_LOGO_SLIDE_HEIGHT } from '../domai
 import { contentAt } from '../domain/testDecks'
 import type { PresentationView, ContentSlideInspection } from './operations/deck'
 import type { ThemeView } from './operations/theme'
-import { describeOperations, runOperation } from './registry'
+import { describeOperations, findOperation, runOperation } from './registry'
 import type { AgentContext, AgentError, AgentResult } from './types'
 
 let counter = 0
@@ -161,6 +161,9 @@ describe('å lese temaet', () => {
           followsBase: false,
         },
       },
+      // De utgåtte navnene fra før rollene, for eldre klienter.
+      headingFont: { fontId: 'quicksand', label: 'Quicksand', stack: expect.any(String), guaranteed: true },
+      bodyFont: { fontId: 'atkinson', label: 'Atkinson Hyperlegible Next', stack: expect.any(String), guaranteed: true },
       spacing: DEFAULT_SPACING,
       fontScale: DEFAULT_FONT_SCALE,
       boxShadows: true,
@@ -180,7 +183,6 @@ describe('å lese temaet', () => {
           accent: { opacity: 1, blur: 0, brightness: 1 },
         },
       },
-      progressIndicator: true,
       logo: null,
     })
     // The id is the name `set_theme` takes back, and the stack is what the
@@ -348,6 +350,63 @@ describe('set_theme', () => {
     )
   })
 
+  it('endrer skyggen delvis og beholder resten, også mens skyggene er av', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const first = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadow: { blur: 8, color: '#336699' },
+    })
+    expect(first.theme.boxShadow).toEqual({ offsetX: 0, offsetY: 5, blur: 8, spread: 0, color: '#336699', opacity: 0.28 })
+    const off = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadows: false,
+      boxShadow: { offsetX: -4 },
+    })
+    expect(off.theme.boxShadows).toBe(false)
+    expect(off.theme.boxShadow).toEqual({ offsetX: -4, offsetY: 5, blur: 8, spread: 0, color: '#336699', opacity: 0.28 })
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(off.theme.boxShadow)
+
+    for (const boxShadow of [{ blur: 999 }, { color: 'blå' }, { glow: 1 }]) {
+      const refused = await fails(context, 'set_theme', { presentationId: deck.presentationId, boxShadow })
+      expect(['INVALID_INPUT', 'INVALID_ARGUMENT'], JSON.stringify(boxShadow)).toContain(refused.code)
+    }
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(off.theme.boxShadow)
+  })
+
+  it('tar fortsatt imot de utgåtte headingFont og bodyFont, med den gamle betydningen', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    // Korttitlene hadde egen skrift; overskriftsskriften gjaldt både titler og korttitler.
+    await ok(context, 'set_theme', { presentationId: deck.presentationId, fonts: { cardTitles: 'merriweather' } })
+    const legacy = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      headingFont: 'space-grotesk',
+    })
+    expect(legacy.theme.fonts.titles.fontId).toBe('space-grotesk')
+    expect(legacy.theme.fonts.cardTitles.fontId).toBe('space-grotesk')
+    // Brødteksten står der den sto.
+    expect(legacy.theme.fonts.body.fontId).toBe('atkinson')
+    expect(legacy.theme.headingFont.fontId).toBe('space-grotesk')
+
+    const body = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      bodyFont: 'source-sans',
+    })
+    expect(body.theme.bodyFont.fontId).toBe('source-sans')
+    expect(body.theme.fonts.titles.fontId).toBe('space-grotesk')
+
+    // Gamle og nye navn i samme kall gir to svar på det samme, og avvises uten å skrive.
+    const before = await stored(context, deck.presentationId)
+    const both = await fails(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      headingFont: 'quicksand',
+      fonts: { base: 'inter' },
+    })
+    expect(both.code).toBe('INVALID_ARGUMENT')
+    expect(await stored(context, deck.presentationId)).toEqual(before)
+  })
+
   it('lar utelatte felter stå', async () => {
     const context = freshContext()
     const deck = await newDeck(context)
@@ -368,6 +427,39 @@ describe('set_theme', () => {
     })
     expect(kept.theme.slideTitleStyle).toBe('pill')
     expect((await stored(context, deck.presentationId)).theme.slideTitleStyle).toBe('pill')
+  })
+
+  it('endrer skyggen egenskap for egenskap, og av/på beholder verdiene', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const before = (await stored(context, deck.presentationId)).theme.boxShadow
+
+    const first = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadow: { blur: 0, offsetX: -12, color: '#AB0' },
+    })
+    expect(first.theme.boxShadow).toEqual({ ...before, blur: 0, offsetX: -12, color: '#aabb00' })
+
+    // Et kall med bare én egenskap rører ikke de andre, og bryteren rører ingen av dem.
+    await ok(context, 'set_theme', { presentationId: deck.presentationId, boxShadow: { opacity: 0.5 } })
+    const off = await ok<{ theme: ThemeView }>(context, 'set_theme', {
+      presentationId: deck.presentationId,
+      boxShadows: false,
+    })
+    const expected = { ...before, blur: 0, offsetX: -12, color: '#aabb00', opacity: 0.5 }
+    expect(off.theme).toMatchObject({ boxShadows: false, boxShadow: expected })
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(expected)
+  })
+
+  it('avviser en skygge utenfor grensene eller med ukjent egenskap, uten å skrive', async () => {
+    const context = freshContext()
+    const deck = await newDeck(context)
+    const before = (await stored(context, deck.presentationId)).theme.boxShadow
+    for (const boxShadow of [{ blur: 65 }, { spread: -33 }, { offsetY: 99 }, { opacity: 1.2 }, { color: 'rød' }, { radius: 4 }]) {
+      const refused = await fails(context, 'set_theme', { presentationId: deck.presentationId, boxShadow })
+      expect(refused.code).toBe('INVALID_INPUT')
+    }
+    expect((await stored(context, deck.presentationId)).theme.boxShadow).toEqual(before)
   })
 
   it('avviser et ukjent utseende på slidetittelen uten å skrive', async () => {
@@ -429,30 +521,41 @@ describe('kontrakten set_theme publiserer', () => {
     return entry.inputSchema.properties as Record<string, unknown>
   }
 
-  it('gjør de gyldige fontvalgene oppdagbare, fra fontkatalogen selv', () => {
-    // Generated from `domain/fonts.ts`, so a web font added to the editor's
-    // chooser is a font an agent can pick in the same commit — and a
-    // hand-written list here would be the copy that falls behind.
-    const fonts = (described().fonts as { properties: Record<string, unknown> }).properties
-    expect(fonts.base).toMatchObject({ type: 'string', enum: GUARANTEED_FONT_IDS })
-    for (const role of ['titles', 'cardTitles', 'body']) {
-      expect(JSON.stringify(fonts[role]), role).toContain(JSON.stringify(GUARANTEED_FONT_IDS))
+  it('gjør fontvalgene oppdagbare uten tusenvis av enumverdier i skjemaet', () => {
+    // Hele Google Fonts-katalogen er i domenet (§ 15.6 B). Skjemaet er en
+    // streng som peker til list_fonts og nevner Slaids' anbefalte, ikke en enum.
+    const properties = described()
+    const fonts = properties.fonts as { description: string; properties: Record<string, unknown> }
+    expect(fonts.description).toContain('list_fonts')
+    expect(fonts.description).toContain('quicksand')
+    for (const role of ['base', 'titles', 'cardTitles', 'body']) {
+      const schema = JSON.stringify(fonts.properties[role])
+      expect(schema, role).toContain('"string"')
+      expect(schema, role).not.toContain('"enum"')
     }
-    expect(GUARANTEED_FONT_IDS).toContain('quicksand')
+    expect(JSON.stringify(properties).length).toBeLessThan(40_000)
   })
 
-  it('tilbyr bare fonter Slaids kan hente selv, ikke editorens lokale', () => {
-    // The contract that keeps a fit answer and a rendered preview describing the
-    // same font: an agent cannot name a font the renderer would substitute.
-    const enumerated = (described().fonts as { properties: Record<string, unknown> }).properties.base as { enum: string[] }
+  it('tar nøyaktig de garanterte fontene, og avviser lokale med forslag', async () => {
+    // Kontrakten som holder et fit-svar og et rendret preview om samme font:
+    // en agent kan ikke navngi en font rendreren ville byttet ut, eller en font
+    // estimatoren ikke har en målt bredde for.
+    const input = findOperation('set_theme')!.input
     for (const font of FONT_OPTIONS) {
-      expect(enumerated.enum.includes(font.id), font.id).toBe(isGuaranteedFont(font))
+      const parsed = input.safeParse({ presentationId: 'p', fonts: { base: font.id, cardTitles: font.id } })
+      expect(parsed.success, font.id).toBe(isGuaranteedFont(font))
     }
-    // Named out loud, because these are the ones that used to be selectable:
-    // a container that draws a preview has no Calibri and no Segoe UI.
-    expect(enumerated.enum).not.toContain('calibri')
-    expect(enumerated.enum).not.toContain('segoe')
-    expect(enumerated.enum).not.toContain('times')
+    expect(input.safeParse({ presentationId: 'p', fonts: { titles: null } }).success).toBe(true)
+    expect(GUARANTEED_FONT_IDS).toContain('quicksand')
+    expect(GUARANTEED_FONT_IDS).toContain('playfair-display')
+    // Navngitt høyt, fordi disse en gang kunne velges: en container som tegner
+    // et preview, har ingen Calibri og ingen Segoe UI.
+    for (const local of ['calibri', 'segoe', 'times']) {
+      expect(GUARANTEED_FONT_IDS).not.toContain(local)
+    }
+    const refused = input.safeParse({ presentationId: 'p', fonts: { body: 'playfair' + '-dispaly' } })
+    expect(refused.success).toBe(false)
+    expect(JSON.stringify(refused.error?.issues)).toContain('playfair-display')
   })
 
   it('publiserer domenets egne grenser for de to skalaene', () => {

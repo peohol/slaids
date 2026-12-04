@@ -31,7 +31,7 @@ import { useAssetUrl } from '../../state/assetSource'
 import { uploadThemeLogo } from './logoUpload'
 import { useEditorStore } from '../../state/store'
 import { ThemeGroup } from './theme/ThemeGroup'
-import { useThemeBusy } from './theme/themeWorkspaceContext'
+import { useThemeTask } from './theme/themeWorkspaceContext'
 
 const VISIBILITY_LABELS: Record<LogoSectionVisibility, string> = {
   none: 'Ingen',
@@ -91,13 +91,13 @@ export function ThemeLogoSettings({ presentation }: { presentation: Presentation
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   // Sier fra mens en logo lastes opp, så det som venter på den (en mal som lagres), kan vente.
-  useThemeBusy('logo', busy)
+  const track = useThemeTask()
   const logo = presentation.theme.logo ?? null
 
   const upload = async (file: File): Promise<void> => {
     setBusy(true)
     try {
-      await uploadThemeLogo(file)
+      await track(uploadThemeLogo(file))
     } finally {
       setBusy(false)
     }
