@@ -2712,30 +2712,6 @@
   padding-left: 16px;
 }
 
-.new-slide__choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.new-slide__choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 16px;
-  border: 1px solid var(--chrome-border);
-  border-radius: var(--radius-md);
-  background: var(--chrome-bg-inset);
-  cursor: pointer;
-  text-align: left;
-}
-
-.new-slide__choice:hover {
-  border-color: var(--chrome-accent);
-  background: var(--chrome-accent-soft);
-}
-
 /*
  * A presented deck is shown in a dark room whatever the app's appearance is:
  * the black around the slide and its controls are part of the show, not of

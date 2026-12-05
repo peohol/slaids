@@ -468,7 +468,7 @@ export function FontPicker({
 function deckText(): string {
   const deck = useEditorStore.getState().presentation
   if (!deck) return ''
-  return deckCharacters(deck, deckPages(deck, { citationStyle: useUserSettings.getState().citationStyle }))
+  return deckCharacters(deck, deckPages(deck))
 }
 
 /**

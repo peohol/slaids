@@ -16,7 +16,7 @@
 
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
-import { backToLibrary, clickZone, stage, zoneRects, closeTheme } from './helpers'
+import { backToLibrary, clickZone, stage, zoneRects, closeTheme, removeSlideTitle } from './helpers'
 
 declare global {
   interface Window {
@@ -75,7 +75,6 @@ const TASKS: Task[] = [
     run: async (page) => {
       const before = await page.getByTestId('filmstrip-item').count()
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-with-title').click()
       await expect(page.getByTestId('filmstrip-item')).toHaveCount(before + 1)
     },
   },
@@ -116,15 +115,14 @@ const TASKS: Task[] = [
     budget: 4,
     setup: async (page) => {
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-without-title').click()
+      await removeSlideTitle(page)
     },
     run: async (page) => {
       await page.getByTestId('mode-zone').click()
       const [zone] = await zoneRects(page)
       await clickZone(page, zone)
+      // «Del sone» deler i to med en gang.
       await page.getByTestId('inspector-action-split').click()
-      await page.getByTestId('split-count').fill('2')
-      await page.getByTestId('split-apply').click()
       await expect(page.getByTestId('split-modal')).toBeHidden()
       await expect.poll(async () => (await zoneRects(page)).length).toBe(2)
     },

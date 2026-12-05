@@ -23,7 +23,8 @@ import { emptyDoc, mergeAdjacentCitations, titleDoc, trimTrailingBlankLines } fr
 import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
-import type { Presentation, RichDoc } from './types'
+import type { CitationStyle, Presentation, RichDoc } from './types'
+import { storedCitationStyle } from './citationStyle'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
 import { boxShadowOrDefault } from './boxShadow'
@@ -836,6 +837,16 @@ const migrate27to28: MigrationFn = (data) => ({ ...data, schemaVersion: 28, them
 const migrate28to29: MigrationFn = (data) => ({ ...data, schemaVersion: 29, theme: themeInCurrentShape((data.theme ?? {}) as Raw) })
 
 /**
+ * v29 → v30: henvisningsstilen hører til presentasjonen (`citationStyle`).
+ *
+ * Feltet fylles inn i `repairPresentation`, med dokumentets egen stil eller
+ * `legacyCitationStyle` (se `src/domain/citationStyle.ts`). Versjonsnummeret
+ * er det som verner valget: en eldre Slaids avviser et v30-dokument i stedet
+ * for å lese det, fjerne det ukjente feltet og lagre det uten.
+ */
+const migrate29to30: MigrationFn = (data) => ({ ...data, schemaVersion: 30 })
+
+/**
  * Et lagret tema i dagens form, reparert: felt fra før v28 gjøres om, og
  * manglende eller ugyldige verdier i feltene v28 innførte blir standard. Delt
  * av migreringen, `repairPresentation`, temamalene (`parseThemeTemplateContent`)
@@ -908,6 +919,15 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   26: migrate26to27,
   27: migrate27to28,
   28: migrate28to29,
+  29: migrate29to30,
+}
+
+export interface MigrationOptions {
+  /**
+   * Stilen et dokument uten `citationStyle` leses med: eierens valg fra før
+   * stilen hørte til presentasjonen. Nummerert når utelatt.
+   */
+  legacyCitationStyle?: CitationStyle
 }
 
 /**
@@ -927,7 +947,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
  * malformed note list make a presentation unopenable would trade something
  * worth keeping for something that is not.
  */
-export function repairPresentation(data: Raw): Raw {
+export function repairPresentation(data: Raw, options: MigrationOptions = {}): Raw {
   const theme = (data.theme ?? {}) as Raw
   const repairedTheme = {
     ...themeInCurrentShape(theme),
@@ -968,6 +988,9 @@ export function repairPresentation(data: Raw): Raw {
        id it can, so nothing that was readable moves. */
     ideas: normalizeIdeas(data.ideas),
     theme: repairedTheme,
+    /* Et dokument som har stilen, beholder den; ett fra før den hørte til
+       presentasjonen, får den det viste. */
+    citationStyle: storedCitationStyle(data.citationStyle, options.legacyCitationStyle ?? 'numbered'),
   }
 }
 
@@ -987,7 +1010,7 @@ export function detectSchemaVersion(input: unknown): number {
 }
 
 /** Run migrations then validate. Returns a typed error rather than throwing. */
-export function migratePresentation(input: unknown): Result<Presentation> {
+export function migratePresentation(input: unknown, options: MigrationOptions = {}): Result<Presentation> {
   if (!input || typeof input !== 'object') {
     return err('INVALID_CONTENT', 'Presentasjonsdataene er ikke et objekt.')
   }
@@ -1016,7 +1039,7 @@ export function migratePresentation(input: unknown): Result<Presentation> {
     version = next
   }
 
-  const validation = validatePresentation(repairPresentation(data))
+  const validation = validatePresentation(repairPresentation(data, options))
   if (!validation.ok || !validation.value) {
     const detail = validation.issues
       .slice(0, 5)

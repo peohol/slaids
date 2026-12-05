@@ -38,7 +38,7 @@ export const SLIDE_ACTIONS = {
   duplicate: { label: 'Dupliser', icon: 'duplicate' },
   insertAfter: { label: 'Sett inn etter denne', icon: 'plus' },
   toSandbox: { label: 'Flytt sliden til sandkassen', icon: 'sandbox' },
-  remove: { label: 'Slett …', icon: 'trash' },
+  remove: { label: 'Slett', icon: 'trash' },
 } as const
 
 /**

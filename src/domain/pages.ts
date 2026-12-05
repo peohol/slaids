@@ -21,7 +21,6 @@
  */
 
 import { buildReferenceSlides } from './referenceSlides'
-import type { CitationStyle } from './references'
 import { collectLeaves } from './layout'
 import { textCharacters } from './richdoc'
 import type { DeckSource, SectionSlide, Slide, VideoMedia } from './types'
@@ -44,7 +43,6 @@ export type DeckPage =
   | { kind: 'qr'; id: string; shareUrl: string }
 
 export interface DeckPageOptions {
-  citationStyle?: CitationStyle
   /**
    * The share link, when sharing is on. `null` — the ordinary case — means
    * there is no QR page at all. Nor is there one when the deck has turned it
@@ -64,7 +62,7 @@ export function deckPages(deck: DeckSource, options: DeckPageOptions = {}): Deck
   for (const slide of deck.slides) {
     pages.push(authoredPage(slide))
   }
-  for (const slide of buildReferenceSlides(deck, options.citationStyle)) {
+  for (const slide of buildReferenceSlides(deck)) {
     pages.push({ kind: 'reference-slide', id: slide.id, slide })
   }
   const shareUrl = options.shareUrl?.trim()

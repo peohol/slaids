@@ -183,6 +183,35 @@ describe('SupabaseSlaidsRepository – lesing', () => {
     expect(loaded.theme.fontScale).toBe(FONT_SCALE_RANGE.min)
   })
 
+  it('leser et dokument fra før henvisningsstilen hørte til presentasjonen med eierens valg', async () => {
+    const { citationStyle: _style, ...old } = JSON.parse(JSON.stringify(createPresentation({ title: 'Fra før' })))
+    const settingsOwners: unknown[] = []
+    const { repository } = repositoryFor({
+      resolve: (record) => {
+        if (record.table === 'slaids_user_settings') {
+          settingsOwners.push(filterValue(record, 'owner_id'))
+          return { data: { citation_style: 'author-year' } }
+        }
+        return { data: { document: { ...old, schemaVersion: 29 }, owner_id: 'eieren', version: 3 } }
+      },
+    })
+    expect((await repository.loadPresentation(old.id)).citationStyle).toBe('author-year')
+    // Eierens valg, ikke den innloggedes.
+    expect(settingsOwners).toEqual(['eieren'])
+  })
+
+  it('lar et dokument med eget valg beholde det, uten å spørre etter standardvalget', async () => {
+    const own = JSON.parse(JSON.stringify(createPresentation({ title: 'Valgt', citationStyle: 'numbered' })))
+    const { repository, fake } = repositoryFor({
+      resolve: (record) =>
+        record.table === 'slaids_user_settings'
+          ? { data: { citation_style: 'author-year' } }
+          : { data: { document: own, owner_id: 'eieren', version: 3 } },
+    })
+    expect((await repository.loadPresentation(own.id)).citationStyle).toBe('numbered')
+    expect(fake.queries.some((query) => query.table === 'slaids_user_settings')).toBe(false)
+  })
+
   it('avviser et ugyldig remote dokument i stedet for å slippe det inn i domenet', async () => {
     const { repository } = repositoryFor({
       resolve: () => ({ data: { document: { schemaVersion: 7, slides: 'ikke en liste' }, version: 1 } }),
@@ -856,15 +885,15 @@ describe('SupabaseSlaidsRepository – temamaler', () => {
     const read = repositoryFor({ resolve: () => ({ data: { default_theme_template_id: 'tt_2' } }) })
     expect((await read.repository.getUserSettings(null)).defaultThemeTemplateId).toBe('tt_2')
     // En rad fra før kolonnen fantes: «ikke valgt», ikke en feil.
-    const older = repositoryFor({ resolve: () => ({ data: { fewer_dialogs: true } }) })
-    expect(await older.repository.getUserSettings(null)).toMatchObject({ fewerDialogs: true, defaultThemeTemplateId: null })
+    const older = repositoryFor({ resolve: () => ({ data: { citation_style: 'author-year' } }) })
+    expect(await older.repository.getUserSettings(null)).toMatchObject({ citationStyle: 'author-year', defaultThemeTemplateId: null })
 
     const write = repositoryFor({ resolve: () => ({ data: null }) })
     await write.repository.updateUserSettings(null, { defaultThemeTemplateId: null })
     const upsert = write.fake.queries.at(-1)!
     expect(upsert.table).toBe(USER_SETTINGS_TABLE)
     expect(upsert.values).toMatchObject({ owner_id: TEST_OWNER_ID, default_theme_template_id: null })
-    expect(upsert.values).not.toHaveProperty('fewer_dialogs')
+    expect(upsert.values).not.toHaveProperty('citation_style')
   })
 })
 

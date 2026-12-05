@@ -15,16 +15,15 @@
  * reader, since a menu is labelled by its trigger.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { bestTextColor } from '../../domain/color'
-import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { fillCss, fillTextColor, sameFill, type Fill } from '../../domain/fill'
 import { AnimatedMark, gradientLabel } from './fill/GradientSwatches'
 import { builtInGradients, type LibraryGradient } from '../../domain/gradientLibrary'
 import { ensureGradientLibrary, useGradientLibrary } from '../../state/gradientLibrary'
-import { useContextMenu, type MenuAction, type MenuEntry, type MenuSwatches } from './contextMenu'
+import { useContextMenu, type MenuEntry, type MenuSwatches } from './contextMenu'
 import { focusIsLost } from './focusKeeping'
 import { useInsideViewportX } from './insideViewport'
 import {
@@ -89,14 +88,7 @@ function SubmenuContent({ testId, children }: { testId: string; children: React.
   )
 }
 
-function Entries({
-  entries,
-  onConfirm,
-}: {
-  entries: MenuEntry[]
-  /** An entry that asks first hands itself here instead of running. */
-  onConfirm: (entry: MenuAction) => void
-}) {
+function Entries({ entries }: { entries: MenuEntry[] }) {
   return (
     <>
       {entries.map((entry, index) => {
@@ -121,7 +113,7 @@ function Entries({
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal>
                   <SubmenuContent testId={`menu-${entry.id}-content`}>
-                    <Entries entries={entry.entries} onConfirm={onConfirm} />
+                    <Entries entries={entry.entries} />
                   </SubmenuContent>
                 </DropdownMenu.Portal>
               </DropdownMenu.Sub>
@@ -135,7 +127,7 @@ function Entries({
               disabled: entry.disabled,
               textValue: entry.label,
               'data-testid': entry.testId ?? `menu-${entry.id}`,
-              onSelect: afterClose(entry.confirm ? () => onConfirm(entry) : entry.onSelect),
+              onSelect: afterClose(entry.onSelect),
             }
             const body = (
               <>
@@ -183,12 +175,10 @@ function ItemBody({ entry }: { entry: Exclude<MenuEntry, { kind: 'separator' | '
   )
 }
 
-export function ContextMenuHost({ skipConfirmations = false }: { skipConfirmations?: boolean }) {
+export function ContextMenuHost() {
   const menu = useContextMenu((state) => state.menu)
   const close = useContextMenu((state) => state.close)
   const contentRef = useRef<HTMLDivElement>(null)
-  /** The entry whose question is on screen, once its menu has gone. */
-  const [asking, setAsking] = useState<MenuAction | null>(null)
 
   /*
    * A menu is about something at a place on screen. When the page moves under
@@ -229,75 +219,52 @@ export function ContextMenuHost({ skipConfirmations = false }: { skipConfirmatio
     return () => window.cancelAnimationFrame(frame)
   }, [menu])
 
-  const question = asking?.confirm ? (
-    <ConfirmDialog
-      open
-      title={asking.confirm.title}
-      message={asking.confirm.message}
-      confirmLabel={asking.confirm.confirmLabel}
-      onConfirm={() => {
-        setAsking(null)
-        asking.onSelect()
-      }}
-      onCancel={() => setAsking(null)}
-    />
-  ) : null
-
-  if (!menu) return question
+  if (!menu) return null
 
   return (
-    <>
-      {question}
-      <DropdownMenu.Root
-        key={menu.serial}
-        open
-        // Not modal: a right-click elsewhere while one menu is open should open
-        // the next one there, not land on a page that ignores the pointer.
-        modal={false}
-        onOpenChange={(open) => {
-          if (!open) close()
-        }}
+    <DropdownMenu.Root
+      key={menu.serial}
+      open
+      // Not modal: a right-click elsewhere while one menu is open should open
+      // the next one there, not land on a page that ignores the pointer.
+      modal={false}
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <DropdownMenu.Trigger
+        className="context-menu__anchor"
+        style={{ left: menu.anchor.x, top: menu.anchor.y }}
+        tabIndex={-1}
       >
-        <DropdownMenu.Trigger
-          className="context-menu__anchor"
-          style={{ left: menu.anchor.x, top: menu.anchor.y }}
-          tabIndex={-1}
+        {menu.title ?? 'Hurtigmeny'}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          ref={contentRef}
+          className="context-menu"
+          data-testid="context-menu"
+          side="bottom"
+          align="start"
+          sideOffset={2}
+          collisionPadding={VIEWPORT_MARGIN}
+          loop
+          // The browser's own menu has no business on top of this one.
+          onContextMenu={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // Back where it was — unless the chosen entry has sent the focus
+            // somewhere on purpose: a dialog, or the caret in a field.
+            if (focusIsLost(contentRef.current) && menu.returnFocus?.isConnected) {
+              menu.returnFocus.focus({ preventScroll: true })
+            }
+          }}
         >
-          {menu.title ?? 'Hurtigmeny'}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            ref={contentRef}
-            className="context-menu"
-            data-testid="context-menu"
-            side="bottom"
-            align="start"
-            sideOffset={2}
-            collisionPadding={VIEWPORT_MARGIN}
-            loop
-            // The browser's own menu has no business on top of this one.
-            onContextMenu={(event) => event.preventDefault()}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              // Back where it was — unless the chosen entry has sent the focus
-              // somewhere on purpose: a dialog, or the caret in a field.
-              if (focusIsLost(contentRef.current) && menu.returnFocus?.isConnected) {
-                menu.returnFocus.focus({ preventScroll: true })
-              }
-            }}
-          >
-            {menu.title && <DropdownMenu.Label className="context-menu__title">{menu.title}</DropdownMenu.Label>}
-            <Entries
-              entries={menu.entries}
-              onConfirm={(entry) => {
-                if (skipConfirmations) entry.onSelect()
-                else setAsking(entry)
-              }}
-            />
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-    </>
+          {menu.title && <DropdownMenu.Label className="context-menu__title">{menu.title}</DropdownMenu.Label>}
+          <Entries entries={menu.entries} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   )
 }
 

@@ -32,6 +32,7 @@
  * pointing at bytes nobody is ever going to write.
  */
 
+import { isCitationStyle, type CitationStyle } from '../domain/citationStyle'
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate'
 import { acceptAsset, type AcceptedAsset } from '../domain/assetIngress'
 import { migratePresentation } from '../domain/migrations'
@@ -208,6 +209,7 @@ export async function importSlaidsArchive(
   // this library's folders or at nothing.
   const existingFolders = new Set((await repository.listFolders()).map((folder) => folder.id))
 
+  let importerCitationStyle: Promise<CitationStyle> | undefined
   for (const [path, bytes] of Object.entries(entries)) {
     if (!path.startsWith('presentations/') || !path.endsWith('.json')) continue
     let parsed: unknown
@@ -217,7 +219,22 @@ export async function importSlaidsArchive(
       report.errors.push(`${path}: kunne ikke leses som JSON.`)
       continue
     }
-    const migrated = migratePresentation(parsed)
+    // Et dokument fra før henvisningsstilen hørte til presentasjonen, leses med
+    // den som importerer sitt valg. Kan ikke valget hentes, importeres det ikke
+    // i stedet for å skifte stil i det stille.
+    let legacyCitationStyle: CitationStyle | undefined
+    if (!isCitationStyle((parsed as { citationStyle?: unknown } | null)?.citationStyle)) {
+      try {
+        legacyCitationStyle = await (importerCitationStyle ??= repository
+          .getUserSettings(null)
+          .then((settings) => settings.citationStyle))
+      } catch {
+        report.errors.push(`${path}: henvisningsstilen din kunne ikke hentes. Prøv importen igjen.`)
+        importerCitationStyle = undefined
+        continue
+      }
+    }
+    const migrated = migratePresentation(parsed, { legacyCitationStyle })
     if (!migrated.ok) {
       report.errors.push(`${path}: ${migrated.error.message}`)
       continue

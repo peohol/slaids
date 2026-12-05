@@ -145,7 +145,7 @@ test.describe('context menu in zone mode', () => {
     expect(a.w + b.w).toBeCloseTo(left.w + right.w, 0)
   })
 
-  test('asks before deleting a zone', async ({ page }) => {
+  test('sletter en sone med en gang, og angre henter den tilbake', async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -153,13 +153,10 @@ test.describe('context menu in zone mode', () => {
     const [, right] = await zoneRects(page)
     await rightClickZone(page, right)
     await page.getByTestId('menu-delete').click()
-    const dialog = page.getByTestId('confirm-dialog')
-    await expect(dialog).toBeVisible()
-    // The question has the focus, not the slide behind it.
-    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
-    expect(await zoneRects(page)).toHaveLength(2)
-    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     await zonesOnceThere(page, 1)
+    await page.keyboard.press('Control+z')
+    await zonesOnceThere(page, 2)
   })
 
   test('opens from the keyboard on the selected zone and closes without leaving zone mode', async ({ page }) => {
@@ -258,7 +255,7 @@ test.describe('context menu in content mode', () => {
     await expect(stage(page).locator('.subfield strong')).toHaveText('Fet tekst')
   })
 
-  test('edits a table from a cell, and asks before deleting it', async ({ page }) => {
+  test('redigerer en tabell fra en celle, og sletter den', async ({ page }) => {
     await createPresentation(page, 'Tabellmeny')
     await writeInContainer(page, 'Tabell')
     await leaveField(page)
@@ -277,7 +274,6 @@ test.describe('context menu in content mode', () => {
     await leaveField(page)
     await stage(page).locator('.subfield td').first().click({ button: 'right' })
     await page.getByTestId('menu-del-table').click()
-    await page.getByTestId('confirm-accept').click()
     await expect(stage(page).locator('.subfield table')).toHaveCount(0)
   })
 
@@ -338,7 +334,6 @@ test.describe('context menu in content mode', () => {
     await stage(page).locator('.image-caption').click({ button: 'right' })
     await expect(menu(page)).toContainText('Bildetekst')
     await page.getByTestId('menu-caption-remove').click()
-    await page.getByTestId('confirm-accept').click()
     await expect(stage(page).locator(`.slide-zone[data-node-id="${zone.id}"] .image-caption`)).toHaveCount(0)
   })
 
@@ -369,7 +364,6 @@ test.describe('context menu in content mode', () => {
 
     await picture.click({ button: 'right' })
     await page.getByTestId('menu-remove-inline-image').click()
-    await page.getByTestId('confirm-accept').click()
     await expect(picture).toHaveCount(0)
   })
 

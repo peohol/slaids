@@ -4,6 +4,7 @@ import {
   citationLabelsFor,
   compressNumbers,
   computeReferenceNumbering,
+  deckCitationStyle,
   formatReference,
   planReferenceSlides,
   referenceEntries,
@@ -138,24 +139,55 @@ describe('formatReference', () => {
 
 describe('forfatter og år', () => {
   it('gir entydige etiketter for siterte kilder og de samme etikettene på referansesliden', () => {
-    const presentation = presentationWithCitations()
+    const presentation: Presentation = { ...presentationWithCitations(), citationStyle: 'author-year' }
     presentation.references = [
       { ...presentation.references[0], authors: 'Hansen, Ola; Dahl, Eli' },
       { ...presentation.references[1], authors: 'Hansen, Ola; Haugen, Kari' },
       { ...presentation.references[2], authors: '', year: '' },
       { ...presentation.references[3], authors: 'Hansen, Ola; Berg, Anja' },
     ]
-    const { numbering, authorYearLabels } = citationLabelsFor(presentation, 'author-year')
+    const { numbering, authorYearLabels } = citationLabelsFor(presentation)
     expect(citationLabel(['r2', 'r1', 'r2', 'r3', 'r4'], numbering, authorYearLabels)).toBe(
-      'Hansen et al., 2024a; Hansen et al., 2024b; Tredje, u.å.',
+      'Hansen et al., 2024a; Hansen et al., 2024b; Tredje',
     )
-    expect(referenceEntries(presentation, 'author-year').map((entry) => entry.authorYearLabel)).toEqual([
+    expect(referenceEntries(presentation).map((entry) => entry.authorYearLabel)).toEqual([
       'Hansen et al., 2024a',
       'Hansen et al., 2024b',
-      'Tredje, u.å.',
+      'Tredje',
     ])
   })
+
+  it('bruker bare forfatternavnet når året mangler, og skiller like navn med en bokstav', () => {
+    const base = presentationWithCitations()
+    const presentation: Presentation = {
+      ...base,
+      citationStyle: 'author-year',
+      references: [
+        { ...base.references[0], authors: 'Berg, Anja', year: '' },
+        { ...base.references[1], authors: 'Berg, Anja', year: ' ' },
+        { ...base.references[2], authors: 'Dahl, Eli', year: '' },
+        base.references[3],
+      ],
+    }
+    const labels = referenceEntries(presentation).map((entry) => entry.authorYearLabel)
+    expect(labels).toEqual(['Berg a', 'Berg b', 'Dahl'])
+    expect(labels.join(' ')).not.toContain('u.å.')
+  })
+
+  it('følger presentasjonens eget valg, og er nummerert når valget mangler', () => {
+    const presentation = presentationWithCitations()
+    expect(deckCitationStyle(presentation)).toBe('numbered')
+    expect(citationLabelsFor(presentation).authorYearLabels).toBeUndefined()
+    expect(referenceEntries(presentation).every((entry) => entry.authorYearLabel === undefined)).toBe(true)
+    const authorYear: Presentation = { ...presentation, citationStyle: 'author-year' }
+    expect(deckCitationStyle(authorYear)).toBe('author-year')
+    expect(citationLabelsFor(authorYear).authorYearLabels?.size).toBe(numberingSize(authorYear))
+  })
 })
+
+function numberingSize(presentation: Presentation): number {
+  return computeReferenceNumbering(presentation).size
+}
 
 describe('planReferenceSlides', () => {
   const entries = referenceEntries(presentationWithCitations())

@@ -27,7 +27,7 @@ import { deckAssetIds } from './commands/assets'
 import { withoutDepositNumbers } from './imageDeposit'
 import { migratePresentation } from './migrations'
 import { showsShareQrPage } from './pages'
-import { splitReferences, type CitationStyle } from './references'
+import { deckCitationStyle, splitReferences } from './references'
 import { err, ok, type Result } from './result'
 import type {
   AssetRef,
@@ -62,7 +62,6 @@ export interface SharedPresentationSnapshot extends DeckSource {
   slides: DeckSlides
   /** Only the references that are actually cited, in numbering order. */
   references: Reference[]
-  citationStyle?: CitationStyle
   /** Only the assets the slides actually show. */
   assets: AssetRef[]
   publishedAt: string
@@ -114,6 +113,9 @@ export function buildSharedSnapshot(
     // Publikums valg, ikke arbeidskopiens: uten QR-siden slutter den delte
     // presentasjonen der den redigerte gjør. Bare «av» skrives.
     ...(showsShareQrPage(published) ? {} : { shareQrPage: false }),
+    // Alltid skrevet ut, også nummerert: delingsfunksjonen bruker eierens valg
+    // bare for en kopi publisert før valget fulgte presentasjonen.
+    citationStyle: deckCitationStyle(published),
     publishedAt,
   }
   // The same defensive round-trip the repository does before a write: what

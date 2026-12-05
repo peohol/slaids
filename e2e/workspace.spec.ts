@@ -44,15 +44,14 @@ test.describe('workspace transitions', () => {
 
     // Something to lose: a second slide, content, typed text and a split.
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.locator('[data-testid="empty-zone-untitled-card"]').first().click()
     await stage(page).locator('.subfield .tiptap').first().click({ position: { x: 4, y: 4 } })
     await page.keyboard.insertText('Skrevet før rotasjon')
     await expect(stage(page)).toContainText('Skrevet før rotasjon')
 
     await page.getByTestId('mode-zone').click()
+    // «Del sone» deler i to like deler med en gang.
     await page.getByTestId('inspector-action-split').click()
-    await page.getByTestId('split-apply').click()
     await expect(page.getByTestId('zone-ratios')).toHaveText('1 : 1')
 
     const slidesBefore = await page.getByTestId('filmstrip-item').count()
@@ -100,7 +99,6 @@ test.describe('workspace transitions', () => {
     await page.setViewportSize(TABLET_LANDSCAPE)
     await createPresentation(page, 'Modus over terskelen')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.locator('[data-testid="empty-zone-untitled-card"]').first().click()
 
     // Zone mode on the desktop is the zone panel on the compact workspace —

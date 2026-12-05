@@ -23,6 +23,7 @@ import { mergeNegativeSpace } from './negativeSpace'
 import { titleDoc } from './richdoc'
 import { CURRENT_SCHEMA_VERSION } from './schema'
 import type {
+  CitationStyle,
   ContentSlide,
   DeckSlides,
   InteractiveSlide,
@@ -161,6 +162,8 @@ export interface CreatePresentationInput {
   /** The colours the first section sets, and every slide after it inherits. */
   accentColor?: Fill
   backgroundColor?: Fill
+  /** Henvisningsstilen – eierens standardvalg (`UserSettings.citationStyle`). Nummerert når utelatt. */
+  citationStyle?: CitationStyle
 }
 
 export function createPresentation(input: CreatePresentationInput): Presentation {
@@ -187,6 +190,8 @@ export function createPresentation(input: CreatePresentationInput): Presentation
     // is something you make when you have enough notes to want one.
     ideas: [],
     assets: [],
+    // Alltid skrevet ut, så presentasjonen beholder stilen selv om standardvalget endres.
+    citationStyle: input.citationStyle ?? 'numbered',
     createdAt: now,
     updatedAt: now,
   }

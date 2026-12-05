@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { UserSettings } from '../../domain/userSettings'
 import { repository } from '../../persistence/activeRepository'
 import { loadUserSettings, saveUserSettings, useUserSettings } from '../../state/userSettings'
+import { CitationStyleSelect } from '../components/CitationStyleSelect'
 import { Modal } from '../components/Modal'
 
 export function UserSettingsModal({
@@ -22,7 +23,7 @@ export function UserSettingsModal({
    * Feiler lagringen, viser kontrollene igjen det som faktisk er lagret.
    */
   const [pending, setPending] = useState<Partial<UserSettings>>({})
-  const { citationStyle, fewerDialogs } = { ...stored, ...pending }
+  const { citationStyle } = { ...stored, ...pending }
 
   async function changeSettings(patch: Partial<UserSettings>): Promise<void> {
     setSaving(true)
@@ -43,7 +44,7 @@ export function UserSettingsModal({
       open={open}
       onOpenChange={onOpenChange}
       title="Brukerinnstillinger"
-      description="Gjelder alle presentasjonene dine."
+      description="Standardvalg for presentasjonene dine."
       testId="user-settings-modal"
       width={480}
       footer={
@@ -61,32 +62,15 @@ export function UserSettingsModal({
         </>
       ) : (
         <>
-          <label className="field">
-            <span className="field__label">Henvisninger på slides</span>
-            <select
-              className="select"
-              value={citationStyle}
-              disabled={status !== 'ready' || saving}
-              onChange={(event) => void changeSettings({
-                citationStyle: event.currentTarget.value === 'author-year' ? 'author-year' : 'numbered',
-              })}
-            >
-              <option value="numbered">Nummerert</option>
-              <option value="author-year">Forfatter, år</option>
-            </select>
-          </label>
-          <label className="user-settings-option">
-            <input
-              type="checkbox"
-              checked={fewerDialogs}
-              disabled={status !== 'ready' || saving}
-              onChange={(event) => void changeSettings({ fewerDialogs: event.currentTarget.checked })}
-            />
-            Færre popuper
-          </label>
+          <CitationStyleSelect
+            label="Referanser"
+            value={citationStyle}
+            disabled={status !== 'ready' || saving}
+            testId="default-citation-style"
+            onChange={(style) => void changeSettings({ citationStyle: style })}
+          />
           <p className="hint">
-            Hopp over bekreftelser for angrebare handlinger. Nye slides får overskrift, og «Del sone»
-            deler sonen i to like deler. Avansert deling er tilgjengelig i sonemenyen.
+            Gjelder nye presentasjoner. Hver presentasjon kan endre valget i referansevinduet.
           </p>
         </>
       )}

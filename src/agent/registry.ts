@@ -28,7 +28,6 @@ import { themeOperations } from './operations/theme'
 import { themeTemplateOperations } from './operations/themeTemplates'
 import { validationOperations } from './operations/validation'
 import { videoOperations } from './operations/video'
-import { storageFailure } from './presentation'
 import {
   agentErr,
   type AgentContext,
@@ -180,19 +179,8 @@ export async function runOperation(
     })
   }
 
-  // Hvert dekk-kall får eierens gjeldende valg i sin egen kontekst.
-  // Bibliotekskall uten presentasjons-ID trenger ingen visningsinnstillinger.
-  let requestContext = context
-  if (typeof parsed.data === 'object' && parsed.data !== null && 'presentationId' in parsed.data) {
-    try {
-      requestContext = { ...context, userSettings: await context.repository.getUserSettings(null) }
-    } catch (error) {
-      return storageFailure(error, 'Kunne ikke hente brukerens visningsvalg.', { operation: name })
-    }
-  }
-
   try {
-    return await operation.run(requestContext, parsed.data)
+    return await operation.run(context, parsed.data)
   } catch (error) {
     if (error instanceof RepositoryConflictError) {
       return agentErr('CONFLICT', error.message, { operation: name })

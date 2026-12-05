@@ -1,8 +1,12 @@
 import type { CitationStyle } from './references'
 
 export interface UserSettings {
+  /**
+   * Henvisningsstilen en ny presentasjon starter med. Hver presentasjon lagrer
+   * sitt eget valg (`DeckSource.citationStyle`), så en endring her rører ingen
+   * presentasjon som allerede finnes.
+   */
   citationStyle: CitationStyle
-  fewerDialogs: boolean
   /**
    * Temamalen nye presentasjoner starter i (§ 15.4), eller `null` når brukeren
    * ikke har valgt noen. Da gjelder standardtemaet.
@@ -16,7 +20,6 @@ export interface UserSettings {
 
 export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   citationStyle: 'numbered',
-  fewerDialogs: false,
   defaultThemeTemplateId: null,
   favoriteFonts: [],
   recentFonts: [],

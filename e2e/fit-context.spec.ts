@@ -33,6 +33,7 @@ import {
   createFromLibrary,
   chooseThemeFont,
   closeTheme,
+  removeSlideTitle,
 } from './helpers'
 
 /* ------------------------------------------------------------------ *
@@ -224,7 +225,6 @@ test.describe('restoring a slide title', () => {
 
   async function removeTitle(page: Page): Promise<void> {
     await page.getByTestId('toggle-title').click()
-    await page.getByTestId('confirm-accept').click()
     await expect(stage(page).locator('[data-testid="slide-title"]')).toHaveCount(0)
   }
 
@@ -374,7 +374,7 @@ test.describe('citation numbering and fit', () => {
 
     // Slide 2 cites four more, which are 3–6 while that title still stands.
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     const second = (await zoneRects(page))[0]
     await addContentToZone(page, second.id, 'untitled-card')
     const secondField = stage(page)
@@ -385,7 +385,6 @@ test.describe('citation numbering and fit', () => {
     // Slide 3's own title holds one pill citing A1, A2, B1 and B2 — consecutive
     // today — and is then filled to the last character it holds at normal size.
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await citeExisting(page, titleField, ['Kilde A1', 'Kilde A2', 'Kilde B1', 'Kilde B2'])
     await expect(stage(page).locator('.rd-citation')).toHaveText('1–4')
     await fillLineToCapacity(page, titleField)
@@ -395,8 +394,6 @@ test.describe('citation numbering and fit', () => {
     // the deck's first ordinary slide is index 1.
     await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
     await page.getByTestId('toggle-title').click()
-    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
-    await page.getByTestId('confirm-accept').click()
     await expect(page.getByTestId('slide-title')).toHaveCount(0)
     await expect(toast(page, 'renummererer citations')).toHaveCount(0)
 
@@ -427,7 +424,7 @@ test.describe('citation numbering and fit', () => {
     await expect(firstZone.locator('.rd-citation')).toHaveText('1, 2')
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     const second = (await zoneRects(page))[0]
     await addContentToZone(page, second.id, 'untitled-card')
     const secondField = stage(page)
@@ -436,7 +433,6 @@ test.describe('citation numbering and fit', () => {
     await citeNewReferences(page, secondField, ['Kilde B1', 'Kilde B2'])
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     const titleField = stage(page).locator('[data-testid="slide-title"] .tiptap')
     await citeExisting(page, titleField, ['Kilde A1', 'Kilde A2', 'Kilde B1', 'Kilde B2'])
     await expect(stage(page).locator('.rd-citation')).toHaveText('1–4')
@@ -482,7 +478,7 @@ test.describe('citation numbering and fit', () => {
 
     // A second slide, cited before the first one once it is moved in front.
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     const second = await zoneRects(page)
     await addContentToZone(page, second[0].id, 'untitled-card')
     await stage(page).locator(`.slide-zone[data-node-id="${second[0].id}"] .tiptap`).first().click()

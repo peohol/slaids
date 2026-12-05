@@ -12,7 +12,6 @@
  */
 
 import type { PreviewAssetReader } from '../agent/preview'
-import type { CitationStyle } from '../domain/references'
 import type { AssetRef, Presentation } from '../domain/types'
 
 const MB = 1024 * 1024
@@ -116,8 +115,6 @@ function megapixels(pixels: number): string {
 export interface DeckPdfRequest {
   /** Dekket slik det er lagret. Eksporten skriver aldri til det. */
   presentation: Presentation
-  /** Eierens visningsvalg, som i presentasjonsmodus. */
-  citationStyle?: CitationStyle
   /** Filene leses fra samme lager som dekket, med samme tilgang. */
   assets: PreviewAssetReader
   /** Stopper eksporten. Nettleserfanen lukkes, og svaret blir `PDF_FAILED`. */

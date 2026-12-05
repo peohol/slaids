@@ -320,7 +320,6 @@ test.describe('alignment', () => {
   test('shows a placeholder where the text it stands in for will be', async ({ page }) => {
     await createPresentation(page, 'Plassholder')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     /*
      * A title is centred, so its placeholder has to be — it used to sit at the

@@ -33,7 +33,7 @@ import {
 import { clearDefaultTheme } from '../../state/defaultTheme'
 import { useEditorStore } from '../../state/store'
 import { notify } from '../../state/toast'
-import { saveUserSettings, useUserSettings } from '../../state/userSettings'
+import { currentUserSettings, saveUserSettings } from '../../state/userSettings'
 import { placeStoredAsset, writtenAssetIds, type PlacementDependencies, type PlacementOutcome } from './placeStoredAsset'
 
 export interface ThemeTemplateDependencies extends PlacementDependencies {
@@ -287,11 +287,7 @@ export async function startInThemeTemplate(
 export async function defaultThemeTemplate(
   dependencies: Pick<ThemeTemplateDependencies, 'templates' | 'library'> = DEFAULTS,
 ): Promise<ThemeTemplate | null> {
-  const state = useUserSettings.getState()
-  const id =
-    state.status === 'ready'
-      ? state.defaultThemeTemplateId
-      : (await dependencies.library.getUserSettings(state.ownerId)).defaultThemeTemplateId
+  const id = (await currentUserSettings(dependencies.library)).defaultThemeTemplateId
   if (!id) return null
   const list = await dependencies.templates.listThemeTemplates()
   return list.find((template) => template.id === id) ?? null

@@ -19,6 +19,7 @@ import {
   openSlideMenu,
   chooseThemeFont,
   closeTheme,
+  removeSlideTitle,
 } from './helpers'
 
 test.describe('slides and content', () => {
@@ -29,11 +30,10 @@ test.describe('slides and content', () => {
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(2)
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(3)
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-without-title').click()
+    await removeSlideTitle(page)
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(4)
     await expect(page.getByTestId('slide-title')).toHaveCount(0)
 
@@ -41,8 +41,7 @@ test.describe('slides and content', () => {
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(5)
 
     await chooseSlideAction(page, 1, 'delete-slide')
-    await expect(page.getByTestId('confirm-dialog')).toContainText('Slette slide 2?')
-    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(4)
     expect(guard.errors).toEqual([])
   })
@@ -57,7 +56,7 @@ test.describe('slides and content', () => {
     await createPresentation(page, 'Lang filmstripe')
     for (let i = 0; i < 7; i += 1) {
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-without-title').click()
+      await removeSlideTitle(page)
     }
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(9)
 
@@ -75,7 +74,6 @@ test.describe('slides and content', () => {
       await expect(button).toBeVisible()
     }
     await chooseSlideAction(page, 8, 'delete-slide')
-    await page.getByTestId('confirm-accept').click()
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(8)
   })
 
@@ -89,7 +87,7 @@ test.describe('slides and content', () => {
     await createPresentation(page, 'Dra slides')
     for (let i = 0; i < 3; i += 1) {
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-without-title').click()
+      await removeSlideTitle(page)
     }
     const order = async (): Promise<string[]> =>
       page.evaluate(() =>
@@ -162,7 +160,7 @@ test.describe('slides and content', () => {
     await createPresentation(page, 'Animerte bytter')
     for (let i = 0; i < 2; i += 1) {
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-without-title').click()
+      await removeSlideTitle(page)
     }
     const items = page.getByTestId('filmstrip-item')
     await expect(items).toHaveCount(4)
@@ -232,7 +230,7 @@ test.describe('slides and content', () => {
     await createPresentation(page, 'Flytt uten dra')
     for (let i = 0; i < 2; i += 1) {
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-without-title').click()
+      await removeSlideTitle(page)
     }
     const order = async (): Promise<string[]> =>
       page.evaluate(() =>
@@ -277,7 +275,7 @@ test.describe('slides and content', () => {
     await createPresentation(page, 'Tastatur')
     for (let i = 0; i < 2; i += 1) {
       await page.getByTestId('add-slide').click()
-      await page.getByTestId('new-slide-without-title').click()
+      await removeSlideTitle(page)
     }
     const order = async (): Promise<string[]> =>
       page.evaluate(() =>
@@ -315,7 +313,6 @@ test.describe('slides and content', () => {
     await page.keyboard.type('Første slide')
 
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Andre slide')
     await expect(stage(page)).toContainText('Andre slide')
@@ -347,14 +344,13 @@ test.describe('slides and content', () => {
     expect(again.h).toBeCloseTo(withTitle.h, 0)
   })
 
-  test('confirms before removing a title that has text, and restores it', async ({ page }) => {
+  test('fjerner en tittel med tekst uten å spørre, og henter den tilbake', async ({ page }) => {
     await createPresentation(page, 'Overskriftstekst')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Tekst som ikke skal forsvinne')
 
     await page.getByTestId('toggle-title').click()
-    await expect(page.getByTestId('confirm-dialog')).toBeVisible()
-    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     await expect(page.getByTestId('slide-title')).toHaveCount(0)
 
     await page.getByTestId('toggle-title').click()
@@ -444,8 +440,7 @@ test.describe('slides and content', () => {
     await createPresentation(page, 'Angre')
     await enterZoneMode(page)
     await page.getByTestId('inspector-action-split').click()
-    await page.getByTestId('split-apply').click()
-    expect(await zoneRects(page)).toHaveLength(2)
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(2)
 
     await page.getByTestId('undo').click()
     expect(await zoneRects(page)).toHaveLength(1)

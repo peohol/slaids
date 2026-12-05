@@ -36,6 +36,8 @@ import {
 } from '../../state/libraryActions'
 import { useAppearance } from '../../state/appearance'
 import { readDefaultTheme } from '../../state/defaultTheme'
+import { currentUserSettings } from '../../state/userSettings'
+import type { CitationStyle } from '../../domain/citationStyle'
 import { defaultThemeTemplate, startInThemeTemplate } from '../editor/themeTemplates'
 import type { Folder, Presentation, PresentationSummary } from '../../domain/types'
 import { copyToClipboard } from '../components/clipboard'
@@ -93,6 +95,10 @@ export interface OpenOptions {
   /** Åpne temaeditoren straks dekket er lastet – det et nytt dekk gjør (§ 15.1). */
   openTheme?: boolean
 }
+
+/** Når brukerens standardvalg for henvisninger ikke kan hentes ved oppretting. */
+export const CITATION_DEFAULT_UNAVAILABLE =
+  'Kunne ikke hente standardvalget ditt for referanser, så presentasjonen ble ikke laget. Prøv igjen.'
 
 export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOptions) => void }) {
   const [summaries, setSummaries] = useState<PresentationSummary[]>([])
@@ -193,27 +199,38 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
    * lastet (§ 15.1). Dekket er lagret før editoren åpnes, så å lukke
    * temaeditoren beholder det.
    */
-  const create = async (result: NewPresentationResult): Promise<void> => {
+  const create = async (result: NewPresentationResult): Promise<boolean> => {
     // Navnet er også forsidens første linje. Et navn for langt for linjen tas
     // imot og settes i mindre skrift der.
+    // Henvisningsstilen er brukerens standardvalg; presentasjonen beholder den
+    // selv om standardvalget endres senere. Kan valget ikke hentes, lages ingen
+    // presentasjon med feil stil: vinduet står åpent, og brukeren kan prøve igjen.
+    let citationStyle: CitationStyle
+    try {
+      citationStyle = (await currentUserSettings(repository)).citationStyle
+    } catch {
+      notify.error(CITATION_DEFAULT_UNAVAILABLE)
+      return false
+    }
     const created = createDeck(
-      { title: result.title, theme: readDefaultTheme(), folderId: activeFolder },
+      { title: result.title, theme: readDefaultTheme(), folderId: activeFolder, citationStyle },
       HUMAN_EDIT,
     )
     if (!created.ok) {
       notify.error(describeError(created.error))
-      return
+      return false
     }
     const presentation = created.value
     try {
       await repository.savePresentation(presentation)
     } catch (error) {
       notify.error(error instanceof Error ? error.message : 'Kunne ikke opprette presentasjonen.')
-      return
+      return false
     }
     await startInDefaultTemplate(presentation)
     setCreating(false)
     onOpen(presentation.id, { openTheme: true })
+    return true
   }
 
   const handleDuplicate = async (id: string): Promise<void> => {
@@ -314,7 +331,6 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
         server: () => requestServerPdf(summary.id),
         raster: () =>
           exportPresentationPdf(repository, summary.id, {
-            ownerId: sessionUserId,
             onProgress: (completed, total) => setPdfProgress({ title: summary.title, completed, total }),
           }),
       })
@@ -803,7 +819,7 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
       <NewPresentationModal
         open={creating}
         onOpenChange={setCreating}
-        onCreate={(result) => void create(result)}
+        onCreate={create}
       />
 
       <Modal

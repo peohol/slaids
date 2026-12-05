@@ -10,25 +10,21 @@ import {
   createPresentation,
   drawnSmaller,
   enterZoneMode,
-  setUserSetting,
   stage,
   zoneRects,
 } from './helpers'
 
-test('færre popuper for angrebare handlinger, med bekreftelse for permanent sletting', async ({ page }) => {
+test('angrebare handlinger skjer uten popuper, men permanent sletting spør fortsatt', async ({ page }) => {
   await page.goto('/')
+  // Valget finnes ikke lenger: oppførselen gjelder alltid.
   await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()
-  const option = page.getByRole('checkbox', { name: 'Færre popuper' })
-  await expect(option).not.toBeChecked()
-  await option.click()
-  // Lagret når avkrysningen er tilgjengelig igjen; først da gjelder valget.
-  await expect(option).toBeEnabled()
-  await expect(option).toBeChecked()
-  await page.getByTestId('user-settings-modal').getByRole('button', { name: 'Lukk', exact: true }).click()
+  const settings = page.getByTestId('user-settings-modal')
+  await expect(settings.getByRole('checkbox')).toHaveCount(0)
+  await expect(settings).not.toContainText('Færre popuper')
+  await settings.getByRole('button', { name: 'Lukk', exact: true }).click()
 
   await createPresentation(page, 'Færre popuper')
   await page.getByTestId('add-slide').click()
-  await expect(page.getByTestId('new-slide-modal')).toBeHidden()
   await expectCurrentPage(page, 'Slide 3 av 3')
   await expect(stage(page).getByTestId('slide-title')).toBeVisible()
 
@@ -67,9 +63,6 @@ test('færre popuper for angrebare handlinger, med bekreftelse for permanent sle
 })
 
 test('hurtigdeling beholder tekst i sliden når første barn krever forminskning', async ({ page }) => {
-  await page.goto('/')
-  await setUserSetting(page, 'Færre popuper', true)
-
   await createPresentation(page, 'Behold tekst ved hurtigdeling')
   const [root] = await zoneRects(page)
   await addContentToZone(page, root.id, 'container')

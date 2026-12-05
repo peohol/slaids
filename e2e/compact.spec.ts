@@ -26,6 +26,7 @@ import {
   zoneRects,
   chooseSlideAction,
   addPage,
+  openSplitDialog,
 } from './helpers'
 import {
   closeKeyboard,
@@ -65,7 +66,6 @@ async function addSlides(page: Page, count: number): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
   }
 }
 
@@ -126,12 +126,10 @@ async function exitFocus(page: Page): Promise<void> {
   await expect(page.getByTestId('editor')).toHaveAttribute('data-focus', 'slide')
 }
 
-/** Split the selected zone in two, through the dialog the panel offers. */
+/** Del den valgte sonen i to fra panelet: «Del sone» gjør det med en gang. */
 async function splitSelectedZone(page: Page): Promise<void> {
   await openPanel(page, 'zone')
   await page.getByTestId('inspector-action-split').click()
-  await expect(page.getByTestId('split-modal')).toBeVisible()
-  await page.getByTestId('split-apply').click()
   await expect(page.getByTestId('split-modal')).toBeHidden()
 }
 
@@ -211,9 +209,7 @@ test.describe('kompakt arbeidsflate', () => {
     await createPresentation(page, 'Rekkefølge')
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
 
     await openPanel(page, 'slides')
     // The mandatory front page, and the three ordinary slides after it.
@@ -248,8 +244,6 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(page.getByTestId('inspector')).toBeVisible()
 
     await page.getByTestId('inspector-action-split').click()
-    await expect(page.getByTestId('split-modal')).toBeVisible()
-    await page.getByTestId('split-apply').click()
     await expect(page.getByTestId('split-modal')).toBeHidden()
 
     // The split happened, the ratios are the whole numbers the domain stores,
@@ -384,13 +378,15 @@ test.describe('kompakt arbeidsflate', () => {
     await createPresentation(page, 'Over tastaturet')
 
     await openPanel(page, 'slides')
-    await page.getByTestId('add-slide').click()
+    await page.getByTestId('add-page-menu').click()
+    await page.getByTestId('add-section').click()
     await expect(page.locator('[role="dialog"]').first()).toBeVisible()
     await openKeyboard(page)
     // The buttons that finish the job, not merely the dialog's top edge.
-    expect(await isOnScreen(page, 'new-slide-with-title')).toBe(true)
+    expect(await isOnScreen(page, 'create-section')).toBe(true)
     await closeKeyboard(page)
-    await page.getByTestId('new-slide-with-title').click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0)
 
     // Ideas is a sheet with a text field in its own footer: the one surface
     // where being under the keyboard would hide the thing it exists for.
@@ -406,13 +402,11 @@ test.describe('kompakt arbeidsflate', () => {
     await createPresentation(page, 'Rotasjon')
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await closePanel(page)
     await addCardToRootZone(page)
 
     await openPanel(page, 'zone')
     await page.getByTestId('inspector-action-split').click()
-    await page.getByTestId('split-apply').click()
     await expect(page.getByTestId('split-modal')).toBeHidden()
 
     const slideBefore = await page.getByTestId('inspector-breadcrumb').textContent()
@@ -464,7 +458,8 @@ test.describe('kompakt arbeidsflate', () => {
   }) => {
     await createPresentation(page, 'Modal')
     await openPanel(page, 'slides')
-    await page.getByTestId('add-slide').click()
+    await page.getByTestId('add-page-menu').click()
+    await page.getByTestId('add-section').click()
 
     const dialog = page.locator('[role="dialog"]').first()
     await expect(dialog).toBeVisible()
@@ -475,8 +470,8 @@ test.describe('kompakt arbeidsflate', () => {
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.y).toBeGreaterThanOrEqual(0)
     // The action that finishes the job is on screen, not below the fold.
-    await expect(page.getByTestId('new-slide-with-title')).toBeInViewport()
-    await page.getByTestId('new-slide-with-title').click()
+    await expect(page.getByTestId('create-section')).toBeInViewport()
+    await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   })
 
@@ -484,7 +479,6 @@ test.describe('kompakt arbeidsflate', () => {
     await createPresentation(page, 'Visning')
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     // Start from the front, so there is somewhere to go next.
     await openPanel(page, 'slides')
     await page.getByTestId('filmstrip-item').first().getByTestId('filmstrip-thumb').click()
@@ -657,9 +651,7 @@ test.describe('kompakt arbeidsflate', () => {
      * written out rather than hovered for: there is no pointer to hover with.
      */
     await createPresentation(page, 'Velger på mobil')
-    await openPanel(page, 'zone')
-    await page.getByTestId('inspector-action-split').click()
-    await expect(page.getByTestId('split-modal')).toBeVisible()
+    await openSplitDialog(page)
     await page.getByTestId('split-axis-y').click()
     await page.getByTestId('split-count').fill('3')
     await expect(page.getByTestId('split-weight-2')).toBeVisible()
@@ -709,9 +701,7 @@ test.describe('kompakt arbeidsflate', () => {
      * tooltip with: the explanation has to belong to the choice it is about.
      */
     await createPresentation(page, 'To grunner')
-    await openPanel(page, 'zone')
-    await page.getByTestId('inspector-action-split').click()
-    await expect(page.getByTestId('split-modal')).toBeVisible()
+    await openSplitDialog(page)
     await page.getByTestId('split-axis-y').click()
     await page.getByTestId('split-count').fill('3')
     await expect(page.getByTestId('split-weight-2')).toBeVisible()
@@ -755,7 +745,6 @@ test.describe('kompakt arbeidsflate', () => {
 
     // Split it, pick one half by name, and reach each ratio in its fold.
     await page.getByTestId('inspector-action-split').click()
-    await page.getByTestId('split-apply').click()
     await expect(page.getByTestId('split-modal')).toBeHidden()
     await expect(page.getByTestId('inspector-child-0')).toContainText('Kort med tittel')
     await page.getByTestId('inspector-child-1').click()
@@ -1004,7 +993,6 @@ test.describe('kompakt arbeidsflate', () => {
      */
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await openPanel(page, 'slides')
     const order = await slideOrder(page)
     // The slide just added, not the front page: a section draws no slide stage

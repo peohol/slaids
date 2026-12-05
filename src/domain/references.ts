@@ -17,10 +17,12 @@ import { contentCitationIds } from './content'
 import { sandboxContent } from './docs'
 import { collectContent } from './layout'
 import { collectCitationIds } from './richdoc'
+import { deckCitationStyle } from './citationStyle'
 import type { DeckSource, Presentation, Reference } from './types'
 
+export type { CitationStyle } from './types'
+export { deckCitationStyle } from './citationStyle'
 export type ReferenceNumbering = ReadonlyMap<string, number>
-export type CitationStyle = 'numbered' | 'author-year'
 
 export interface CitationLabelContext {
   numbering: ReferenceNumbering
@@ -72,8 +74,17 @@ function authorYearParts(reference: Reference): { author: string; year: string }
   const author = first?.split(',')[0]?.trim() || reference.title.trim() || 'Ukjent forfatter'
   return {
     author: authors.length > 1 ? `${author} et al.` : author,
-    year: reference.year.trim() || 'u.å.',
+    year: reference.year.trim(),
   }
+}
+
+/**
+ * Forfatter og år, med bokstaven som skiller ellers like henvisninger. Uten år
+ * er forfatteren hele henvisningen; bokstaven står da etter navnet.
+ */
+function authorYearLabel({ author, year }: { author: string; year: string }, suffix: string): string {
+  if (year) return `${author}, ${year}${suffix}`
+  return suffix ? `${author} ${suffix}` : author
 }
 
 function yearSuffix(index: number): string {
@@ -100,20 +111,17 @@ function computeAuthorYearLabels(
   const labels = new Map<string, string>()
   for (const group of groups.values()) {
     group.forEach((reference, index) => {
-      const { author, year } = authorYearParts(reference)
       const suffix = group.length > 1 ? yearSuffix(index) : ''
-      labels.set(reference.id, `${author}, ${year}${suffix}`)
+      labels.set(reference.id, authorYearLabel(authorYearParts(reference), suffix))
     })
   }
   return labels
 }
 
-export function citationLabelsFor(
-  deck: DeckSource,
-  style: CitationStyle = 'numbered',
-): CitationLabelContext {
+/** Henvisningenes etiketter i presentasjonens egen stil (`DeckSource.citationStyle`). */
+export function citationLabelsFor(deck: DeckSource): CitationLabelContext {
   const numbering = computeReferenceNumbering(deck)
-  return style === 'author-year'
+  return deckCitationStyle(deck) === 'author-year'
     ? { numbering, authorYearLabels: computeAuthorYearLabels(deck.references, numbering) }
     : { numbering }
 }
@@ -245,8 +253,8 @@ export interface ReferenceEntry {
   url: string
 }
 
-export function referenceEntries(deck: DeckSource, style?: CitationStyle): ReferenceEntry[] {
-  const { numbering, authorYearLabels } = citationLabelsFor(deck, style)
+export function referenceEntries(deck: DeckSource): ReferenceEntry[] {
+  const { numbering, authorYearLabels } = citationLabelsFor(deck)
   const byId = new Map(deck.references.map((reference) => [reference.id, reference]))
   const ids = [...numbering.keys()]
   if (authorYearLabels) {

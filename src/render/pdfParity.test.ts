@@ -244,18 +244,19 @@ interface DeckReport {
 /** Skriv ut et dekk, les filen, og sammenlign hver side med skjermbildet. */
 async function checkDeck(
   name: string,
-  presentation: Presentation,
+  deck: Presentation,
   assets: PreviewAssetReader,
   citationStyle: CitationStyle,
 ): Promise<DeckReport> {
-  const pages = deckPages(presentation, { citationStyle })
+  const presentation: Presentation = { ...deck, citationStyle }
+  const pages = deckPages(presentation)
   // Måling av hva et dekk koster uten grensene, til å sette grensene med.
   const limits = process.env.SLAIDS_PDF_PARITY_NO_LIMITS
     ? { pages: Infinity, assetBytes: Infinity, imagePixels: Infinity, documentBytes: Infinity, backdropSurfaces: Infinity }
     : undefined
   const render = deckPdfRenderer(chromiumPdfPrinter({ browser }), { limits })
   const started = performance.now()
-  const outcome = await render({ presentation, citationStyle, assets })
+  const outcome = await render({ presentation, assets })
   if (!outcome.ok) throw new Error(`${outcome.error.code}: ${outcome.error.message}`)
   const pdf = outcome.value.bytes
   const pdfMs = performance.now() - started
@@ -289,7 +290,7 @@ async function checkDeck(
     let mismatchProbe: PageDiff | undefined
     for (const [index, page] of pages.entries()) {
       const pageAssets = await loadPreviewAssets(page, presentation.theme, assets)
-      const document = previewDocument({ presentation, citationStyle, page, assets: pageAssets.source, fonts })
+      const document = previewDocument({ presentation, page, assets: pageAssets.source, fonts })
       const shot = await rasterize({ ...document, scale: SCALE })
       expect(shot.fontsReady).toBe(true)
       const screen = decodePng(shot.bytes)

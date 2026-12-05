@@ -93,7 +93,7 @@ export interface ZoneMenu {
  * The zone's own actions, as every surface names and draws them.
  *
  * The menu here, the inspector and the icon row over a selected zone all offer
- * these, and a person who learnt «Tøm sone …» in one of them should find the
+ * these, and a person who learnt «Tøm sone» in one of them should find the
  * same words and the same picture in the others. An ellipsis means the action
  * asks something before it acts — a target, a confirmation, a dialog.
  */
@@ -102,8 +102,8 @@ export const ZONE_ACTIONS = {
   editSplit: { label: 'Rediger deling …', icon: 'edit' },
   moveContent: { label: 'Flytt innholdet til en annen sone …', icon: 'target' },
   toSandbox: { label: 'Flytt til sandkassen', icon: 'sandbox' },
-  clear: { label: 'Tøm sone …', icon: 'eraser' },
-  remove: { label: 'Slett sone …', icon: 'trash' },
+  clear: { label: 'Tøm sone', icon: 'eraser' },
+  remove: { label: 'Slett sone', icon: 'trash' },
 } as const satisfies Record<string, { label: string; icon: IconName }>
 
 /** Why the root cannot be removed — said wherever «Slett sone» is offered. */

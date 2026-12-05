@@ -2,7 +2,11 @@
  * Reference manager.
  *
  * References are stable ids; the numbers the reader sees are derived. Deleting
- * a live reference removes every citation that points at it, so it is confirmed.
+ * a live reference removes every citation that points at it.
+ *
+ * Som all annen sletting i editoren angres den med Ctrl+Z i stedet for å spørre
+ * først. Presentasjonens egen henvisningsstil (nummerert eller forfatter–år)
+ * velges her.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -10,16 +14,21 @@ import {
   addReference,
   deleteReference,
   deleteUnusedReferences,
+  setCitationStyle,
   updateReference,
 } from '../../domain/commands'
-import { computeReferenceNumbering, formatReference, splitReferences } from '../../domain/references'
+import {
+  computeReferenceNumbering,
+  deckCitationStyle,
+  formatReference,
+  splitReferences,
+} from '../../domain/references'
 import { useActiveEditor } from '../../state/activeEditor'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
 import { useEditorStore } from '../../state/store'
-import { useUserSettings } from '../../state/userSettings'
 import type { Reference } from '../../domain/types'
 import { Modal } from '../components/Modal'
-import { ConfirmDialog } from '../components/ConfirmDialog'
+import { CitationStyleSelect } from '../components/CitationStyleSelect'
 import { Icon } from '../components/Icon'
 import { notify } from '../../state/toast'
 import { lookupReferenceMetadata, parseReferenceIdentifier } from '../../state/referenceMetadata'
@@ -39,13 +48,9 @@ export function ReferenceModal({
 }) {
   const presentation = useEditorStore((state) => state.presentation)
   const run = useEditorStore((state) => state.run)
-  const fewerDialogs = useUserSettings((state) => state.fewerDialogs)
   const editor = useActiveEditor((state) => state.editor)
-  const authorYear = useUserSettings((state) => state.citationStyle === 'author-year')
   const [draft, setDraft] = useState(EMPTY)
   const [editing, setEditing] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<Reference | null>(null)
-  const [clearingUnused, setClearingUnused] = useState(false)
   const [identifier, setIdentifier] = useState('')
   const [lookupStatus, setLookupStatus] = useState('')
   const [lookingUp, setLookingUp] = useState(false)
@@ -61,6 +66,8 @@ export function ReferenceModal({
 
   if (!presentation) return null
 
+  const citationStyle = deckCitationStyle(presentation)
+  const authorYear = citationStyle === 'author-year'
   const numbering = computeReferenceNumbering(presentation)
   const { used, unused } = splitReferences(presentation)
   const canSubmit = Boolean(draft.title.trim() || draft.authors.trim() || draft.url.trim())
@@ -195,10 +202,7 @@ export function ReferenceModal({
         className="btn btn--sm btn--icon"
         aria-label="Slett referanse"
         data-testid="delete-reference"
-        onClick={() => {
-          if (fewerDialogs) removeReference(reference)
-          else setDeleting(reference)
-        }}
+        onClick={() => removeReference(reference)}
       >
         <Icon name="close" size={14} />
       </button>
@@ -206,179 +210,156 @@ export function ReferenceModal({
   )
 
   return (
-    <>
-      <Modal
-        open={open}
-        onOpenChange={changeOpen}
-        title="Referanser"
-        description={authorYear
-          ? 'Henvisninger vises med forfatter og år.'
-          : 'Nummereringen følger rekkefølgen referansene først brukes i.'}
-        testId="reference-modal"
-        width={720}
-        footer={
-          <button type="button" className="btn" onClick={() => changeOpen(false)}>
-            Lukk
+    <Modal
+      open={open}
+      onOpenChange={changeOpen}
+      title="Referanser"
+      description={authorYear
+        ? 'Henvisninger vises med forfatter og år.'
+        : 'Nummereringen følger rekkefølgen referansene først brukes i.'}
+      testId="reference-modal"
+      width={720}
+      footer={
+        <button type="button" className="btn" onClick={() => changeOpen(false)}>
+          Lukk
+        </button>
+      }
+    >
+      <CitationStyleSelect
+        label="Henvisninger i denne presentasjonen"
+        value={citationStyle}
+        testId="citation-style"
+        // En person avvises aldri for plassens skyld: tekst som ikke lenger
+        // får plass i normal størrelse, tegnes mindre.
+        onChange={(style) => run('citation-style', (current) => setCitationStyle(current, style, HUMAN_EDIT))}
+      />
+
+      <div className="reference-form">
+        {!editing && (
+          <form
+            className="field reference-lookup"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void lookup(identifier)
+            }}
+          >
+            <label htmlFor="reference-identifier">DOI eller PubMed-ID</label>
+            <div className="reference-lookup__row">
+              <input
+                id="reference-identifier"
+                className="input"
+                type="text"
+                value={identifier}
+                maxLength={512}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => clearLookup(event.currentTarget.value)}
+                onPaste={(event) => {
+                  const value = event.clipboardData.getData('text/plain')
+                  if (!parseReferenceIdentifier(value)) return
+                  event.preventDefault()
+                  void lookup(value.trim())
+                }}
+              />
+              <button type="submit" className="btn" disabled={!identifier.trim() || lookingUp}>
+                Hent
+              </button>
+            </div>
+            <span className="hint" role="status">{lookupStatus}</span>
+          </form>
+        )}
+        <div className="field">
+          <label htmlFor="reference-title">Tittel</label>
+          <input
+            id="reference-title"
+            className="input"
+            value={draft.title}
+            data-testid="reference-title"
+            onChange={typedTitle.onChange}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="reference-authors">Forfatter(e)</label>
+          <input
+            id="reference-authors"
+            className="input"
+            value={draft.authors}
+            onChange={typedAuthors.onChange}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="reference-url">Hyperkobling</label>
+          <input
+            id="reference-url"
+            className="input"
+            value={draft.url}
+            onChange={(event) => setDraft({ ...draft, url: event.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="reference-year">År</label>
+          <input
+            id="reference-year"
+            className="input"
+            value={draft.year}
+            onChange={(event) => setDraft({ ...draft, year: event.target.value })}
+          />
+        </div>
+        <div className="reference-form__actions">
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!canSubmit}
+            onClick={submit}
+            data-testid="save-reference"
+          >
+            {editing ? 'Lagre endringer' : 'Legg til og sett inn'}
           </button>
-        }
-      >
-        <div className="reference-form">
-          {!editing && (
-            <form
-              className="field reference-lookup"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void lookup(identifier)
-              }}
-            >
-              <label htmlFor="reference-identifier">DOI eller PubMed-ID</label>
-              <div className="reference-lookup__row">
-                <input
-                  id="reference-identifier"
-                  className="input"
-                  type="text"
-                  value={identifier}
-                  maxLength={512}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(event) => clearLookup(event.currentTarget.value)}
-                  onPaste={(event) => {
-                    const value = event.clipboardData.getData('text/plain')
-                    if (!parseReferenceIdentifier(value)) return
-                    event.preventDefault()
-                    void lookup(value.trim())
-                  }}
-                />
-                <button type="submit" className="btn" disabled={!identifier.trim() || lookingUp}>
-                  Hent
-                </button>
-              </div>
-              <span className="hint" role="status">{lookupStatus}</span>
-            </form>
-          )}
-          <div className="field">
-            <label htmlFor="reference-title">Tittel</label>
-            <input
-              id="reference-title"
-              className="input"
-              value={draft.title}
-              data-testid="reference-title"
-              onChange={typedTitle.onChange}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="reference-authors">Forfatter(e)</label>
-            <input
-              id="reference-authors"
-              className="input"
-              value={draft.authors}
-              onChange={typedAuthors.onChange}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="reference-url">Hyperkobling</label>
-            <input
-              id="reference-url"
-              className="input"
-              value={draft.url}
-              onChange={(event) => setDraft({ ...draft, url: event.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="reference-year">År</label>
-            <input
-              id="reference-year"
-              className="input"
-              value={draft.year}
-              onChange={(event) => setDraft({ ...draft, year: event.target.value })}
-            />
-          </div>
-          <div className="reference-form__actions">
+          {editing && (
             <button
               type="button"
-              className="btn btn--primary"
-              disabled={!canSubmit}
-              onClick={submit}
-              data-testid="save-reference"
+              className="btn"
+              onClick={() => {
+                setEditing(null)
+                setDraft(EMPTY)
+              }}
             >
-              {editing ? 'Lagre endringer' : 'Legg til og sett inn'}
+              Avbryt
             </button>
-            {editing && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setEditing(null)
-                  setDraft(EMPTY)
-                }}
-              >
-                Avbryt
-              </button>
-            )}
-            <span className="hint">Minst tittel, forfatter eller lenke må fylles ut.</span>
-          </div>
+          )}
+          <span className="hint">Minst tittel, forfatter eller lenke må fylles ut.</span>
         </div>
+      </div>
 
-        <div>
-          <h3 className="reference-heading">I bruk ({used.length})</h3>
-          {used.length === 0 ? (
-            <p className="hint">Ingen referanser er brukt ennå.</p>
-          ) : (
-            <ul className="reference-list">{used.map((reference) => renderRow(reference, true))}</ul>
+      <div>
+        <h3 className="reference-heading">I bruk ({used.length})</h3>
+        {used.length === 0 ? (
+          <p className="hint">Ingen referanser er brukt ennå.</p>
+        ) : (
+          <ul className="reference-list">{used.map((reference) => renderRow(reference, true))}</ul>
+        )}
+      </div>
+
+      <div>
+        <div className="reference-heading-row">
+          <h3 className="reference-heading">Ubrukte ({unused.length})</h3>
+          {unused.length > 0 && (
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={clearUnused}
+              data-testid="clear-unused-references"
+            >
+              <Icon name="trash" size={14} /> Slett alle ubrukte
+            </button>
           )}
         </div>
-
-        <div>
-          <div className="reference-heading-row">
-            <h3 className="reference-heading">Ubrukte ({unused.length})</h3>
-            {unused.length > 0 && (
-              <button
-                type="button"
-                className="btn btn--sm"
-                onClick={() => {
-                  if (fewerDialogs) clearUnused()
-                  else setClearingUnused(true)
-                }}
-                data-testid="clear-unused-references"
-              >
-                <Icon name="trash" size={14} /> Slett alle ubrukte
-              </button>
-            )}
-          </div>
-          {unused.length === 0 ? (
-            <p className="hint">Ingen ubrukte referanser.</p>
-          ) : (
-            <ul className="reference-list">{unused.map((reference) => renderRow(reference, false))}</ul>
-          )}
-        </div>
-      </Modal>
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Slette referansen?"
-        message={
-          deleting && numbering.has(deleting.id)
-            ? 'Referansen er i bruk. Alle henvisninger til den fjernes fra teksten.'
-            : 'Referansen slettes fra listen.'
-        }
-        onConfirm={() => {
-          if (!deleting) return
-          removeReference(deleting)
-          setDeleting(null)
-        }}
-        onCancel={() => setDeleting(null)}
-      />
-
-      <ConfirmDialog
-        open={clearingUnused}
-        title="Slette alle ubrukte referanser?"
-        message={`${unused.length} referanse(r) som ikke er i bruk slettes.`}
-        onConfirm={() => {
-          clearUnused()
-          setClearingUnused(false)
-        }}
-        onCancel={() => setClearingUnused(false)}
-      />
-    </>
+        {unused.length === 0 ? (
+          <p className="hint">Ingen ubrukte referanser.</p>
+        ) : (
+          <ul className="reference-list">{unused.map((reference) => renderRow(reference, false))}</ul>
+        )}
+      </div>
+    </Modal>
   )
 }

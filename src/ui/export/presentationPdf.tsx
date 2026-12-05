@@ -21,8 +21,6 @@ import { emulateBackdropFilters } from './backdropEmulation'
 import { SlideRenderProvider } from '../slide/SlideRenderContext'
 
 export interface PresentationPdfOptions {
-  /** Brukeren hvis visningsvalg eksporten skal følge. Lokalt lager bruker null. */
-  ownerId?: string | null
   onProgress?: (completedPages: number, totalPages: number) => void
 }
 
@@ -36,11 +34,8 @@ export async function exportPresentationPdf(
   presentationId: string,
   options: PresentationPdfOptions = {},
 ): Promise<Blob> {
-  const [presentation, settings] = await Promise.all([
-    repository.loadPresentation(presentationId),
-    repository.getUserSettings(options.ownerId ?? null),
-  ])
-  const pages = deckPages(presentation, { citationStyle: settings.citationStyle })
+  const presentation = await repository.loadPresentation(presentationId)
+  const pages = deckPages(presentation)
   if (pages.length === 0) throw new Error('Presentasjonen har ingen sider å eksportere.')
   options.onProgress?.(0, pages.length)
 
@@ -77,7 +72,7 @@ export async function exportPresentationPdf(
     const colors = deckSectionColors(pages)
     const renderValue = {
       theme: presentation.theme,
-      ...citationLabelsFor(presentation, settings.citationStyle),
+      ...citationLabelsFor(presentation),
       sectionColors: colors,
       progress: deckProgress(pages),
       logo: deckLogoLayout(presentation),

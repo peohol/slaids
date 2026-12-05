@@ -135,40 +135,20 @@ describe('SplitModal as a draft', () => {
     expect(byTestId('split-removed')).toBeNull()
   })
 
-  it('asks once more, with the count, before deleting — and can rescue instead', () => {
+  it('bruker det valgte utfallet med en gang – redder som standard, sletter når det er valgt', () => {
     const onApply = vi.fn<(result: SplitModalResult) => string | null>(() => null)
     render(editThree(onApply))
     click('split-count-decrease')
 
-    // Rescuing is the default and needs no second question.
     click('split-apply')
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ removedDisposition: 'sandbox' }))
-    onApply.mockClear()
 
+    // Sletting kan angres, så valget og «Bruk» er nok – ingen ekstra spørsmål.
     click('removed-delete')
     click('split-apply')
-    expect(onApply).not.toHaveBeenCalled()
-    const confirm = byTestId('confirm-dialog')!
-    expect(confirm.textContent).toContain('Slette 2 innholdselementer?')
-    expect(confirm.textContent).toContain('Sone 3 fjernes.')
-
-    // Cancelling the question changes nothing.
-    act(() =>
-      [...confirm.querySelectorAll('button')]
-        .find((button) => button.textContent === 'Avbryt')!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true })),
-    )
     expect(byTestId('confirm-dialog')).toBeNull()
-    expect(onApply).not.toHaveBeenCalled()
-
-    click('split-apply')
-    click('confirm-accept')
-    expect(onApply).toHaveBeenCalledTimes(1)
+    expect(onApply).toHaveBeenCalledTimes(2)
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ removedDisposition: 'delete', weights: [1, 1] }))
-
-    click('split-apply')
-    click('confirm-alternative')
-    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ removedDisposition: 'sandbox' }))
   })
 
   it('asks the dry run once the fields rest, and shows and obeys its verdict before «Bruk»', () => {

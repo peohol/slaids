@@ -6,10 +6,10 @@
 import { mapPresentationDocs } from '../docs'
 import { newReferenceId } from '../ids'
 import { touch } from '../presentation'
-import { citedReferenceIds, isReferenceValid } from '../references'
+import { citedReferenceIds, deckCitationStyle, isReferenceValid } from '../references'
 import { removeCitations, replaceCitationId } from '../richdoc'
 import { err, ok, type Result } from '../result'
-import type { Presentation, Reference } from '../types'
+import type { CitationStyle, Presentation, Reference } from '../types'
 import { guardFit } from './fitGuard'
 import type { StructuralOptions } from './types'
 
@@ -54,9 +54,26 @@ export function updateReference(
   const references = [...presentation.references]
   references[index] = { id, ...normalized }
   const next = touch({ ...presentation, references })
-  return options.citationStyle === 'author-year'
+  return deckCitationStyle(presentation) === 'author-year'
     ? guardFit(presentation, next, options, 'Endringen gjør at en henvisning tar for mye plass.')
     : ok(next)
+}
+
+/**
+ * Velg hvordan presentasjonens henvisninger vises.
+ *
+ * Henvisningene får nye etiketter, og en forfatter–år-etikett er bredere enn et
+ * tall. En agent avvises derfor hvis teksten et sted ikke lenger får plass; en
+ * person i editoren (`HUMAN_EDIT`) får den tegnet mindre.
+ */
+export function setCitationStyle(
+  presentation: Presentation,
+  style: CitationStyle,
+  options: StructuralOptions = {},
+): Result<Presentation> {
+  if (deckCitationStyle(presentation) === style) return ok(presentation)
+  const next = touch({ ...presentation, citationStyle: style })
+  return guardFit(presentation, next, options, 'Henvisningene tar for mye plass med denne visningen.')
 }
 
 /** Removes the reference and every citation pointing at it. */

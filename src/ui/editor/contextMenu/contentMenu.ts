@@ -36,7 +36,6 @@ import {
 } from '../../../domain/content'
 import { findLeaf } from '../../../domain/layout'
 import { describeError, type Result } from '../../../domain/result'
-import { docToPlainText, isDocEmpty } from '../../../domain/richdoc'
 import type { ImagePanel, Presentation, ZoneContent } from '../../../domain/types'
 import { SEPARATOR, type MenuAction, type MenuEntry } from '../../components/contextMenu'
 import { INHERITS_FROM_SECTION, pillSource } from '../colorInheritance'
@@ -133,28 +132,18 @@ function captionPositionEntries(input: ContentMenuInput, content: ZoneContent, p
 }
 
 /**
- * Removing a picture's caption: asked first when it has words in it, with the
- * words, and straight away when it has none. The inspector offers this same
- * entry, so the question is the same from either place.
+ * Fjerner et bildes bildetekst med en gang; det kan angres. Inspektøren tilbyr
+ * det samme valget.
  */
 export function removeCaptionEntry(
   input: Pick<ContentMenuInput, 'slide' | 'nodeId' | 'commit'>,
-  panel: ImagePanel,
 ): MenuAction {
-  const written = panel.caption !== null && !isDocEmpty(panel.caption.doc)
   return {
     kind: 'action',
     id: 'caption-remove',
-    label: written ? 'Fjern bildeteksten …' : 'Fjern bildeteksten',
+    label: 'Fjern bildeteksten',
     icon: 'trash',
     danger: true,
-    confirm: written
-      ? {
-          title: 'Fjerne bildeteksten?',
-          message: `«${docToPlainText(panel.caption?.doc).slice(0, 80)}» fjernes. Du kan angre etterpå.`,
-          confirmLabel: 'Fjern bildeteksten',
-        }
-      : undefined,
     onSelect: () =>
       input.commit('caption-remove', (presentation) =>
         setImageCaption(presentation, { slideId: input.slide.id, nodeId: input.nodeId, remove: true }),
@@ -172,7 +161,7 @@ function captionSection(input: ContentMenuInput, content: ZoneContent, panel: Im
         setImageCaption(presentation, { slideId: input.slide.id, nodeId: input.nodeId, color }),
       ),
     ),
-    removeCaptionEntry(input, panel),
+    removeCaptionEntry(input),
   ]
 }
 
@@ -208,7 +197,7 @@ function imageSection(
       icon: 'text',
       entries: [
         ...captionPositionEntries(input, content, panel),
-        ...(panel.caption ? [SEPARATOR, removeCaptionEntry(input, panel)] : []),
+        ...(panel.caption ? [SEPARATOR, removeCaptionEntry(input)] : []),
       ],
     },
     { kind: 'action', id: 'optimize-image', label: 'Optimaliser bildet …', icon: 'optimize', onSelect: () => handlers.optimizePanel(nodeId) },

@@ -32,6 +32,8 @@ import {
 } from '../domain/autocorrect'
 import { newShareToken, newThemeTemplateLogoVersion } from '../domain/ids'
 import { migratePresentation } from '../domain/migrations'
+import { isCitationStyle } from '../domain/citationStyle'
+import type { Result } from '../domain/result'
 import { presentationByteSize } from '../domain/presentation'
 import { presentationRevision } from '../domain/revision'
 import { assetRefSchema, folderSchema, validateLayoutTemplate } from '../domain/schema'
@@ -187,6 +189,12 @@ interface PresentationListRow {
   created_at: string | null
   updated_at: string | null
   deleted_at: string | null
+}
+
+/** Det et dokument leses med: selve dokumentet og hvem som eier det. */
+interface StoredDocumentRow {
+  document: unknown
+  owner_id?: unknown
 }
 
 interface VersionRow {
@@ -481,6 +489,21 @@ export class SupabaseSlaidsRepository
     }
   }
 
+  /**
+   * Et lagret dokument, migrert. Et dokument fra før henvisningsstilen hørte
+   * til presentasjonen, leses med eierens valg – det det viste. Migrasjonen
+   * `20261204200000_slaids_citation_style_per_deck` skriver valget inn i alle
+   * rader, så dette gjelder bare en rad fra før den er kjørt, og appen kan
+   * publiseres før eller etter den.
+   */
+  private async migrateStored(row: StoredDocumentRow): Promise<Result<Presentation>> {
+    const own = (row.document as { citationStyle?: unknown } | null)?.citationStyle
+    const legacyCitationStyle = isCitationStyle(own)
+      ? undefined
+      : (await this.getUserSettings(typeof row.owner_id === 'string' ? row.owner_id : null)).citationStyle
+    return migratePresentation(row.document, { legacyCitationStyle })
+  }
+
   async loadPresentation(id: string): Promise<Presentation> {
     const { data, error } = await this.scoped(
       this.client
@@ -490,7 +513,7 @@ export class SupabaseSlaidsRepository
         // share UI having asked first. `deleted_at` comes along because a trashed
         // deck is refused here, the same way Dexie refuses it: it is restored,
         // not opened.
-        .select('document, version, is_published, deleted_at')
+        .select('document, owner_id, version, is_published, deleted_at')
         .eq('id', id),
     ).maybeSingle()
     if (error) fail(`Kunne ikke hente presentasjonen «${id}»`, error)
@@ -499,7 +522,7 @@ export class SupabaseSlaidsRepository
       throw new RepositoryNotFoundError(trashedMessage(id))
     }
 
-    const migrated = migratePresentation((data as { document: unknown }).document)
+    const migrated = await this.migrateStored(data as StoredDocumentRow)
     if (!migrated.ok) throw new RepositoryError(migrated.error.message, migrated.error)
 
     // The row came back, so it exists. `0` never matches one (`version >= 1`),
@@ -1066,13 +1089,13 @@ export class SupabaseSlaidsRepository
 
     for (const { id } of (listed.data ?? []) as { id: string }[]) {
       const { data, error } = await this.scoped(
-        this.client.from(PRESENTATIONS_TABLE).select('document, version').eq('id', id),
+        this.client.from(PRESENTATIONS_TABLE).select('document, owner_id, version').eq('id', id),
       ).maybeSingle()
       if (error) fail('Kunne ikke hente en presentasjon i mappen', error)
       // Deleted for good since the listing: nothing left to publish.
       if (!data) continue
 
-      const migrated = migratePresentation((data as { document: unknown }).document)
+      const migrated = await this.migrateStored(data as StoredDocumentRow)
       if (!migrated.ok) {
         throw new RepositoryError(
           `Presentasjonen «${id}» i mappen kunne ikke leses, så mappen ble ikke delt (${migrated.error.message}).`,
@@ -1518,7 +1541,6 @@ export class SupabaseSlaidsRepository
     if (error) fail('Kunne ikke hente brukerinnstillingene', error)
     const row = (data ?? {}) as Record<string, unknown>
     return {
-      fewerDialogs: row.fewer_dialogs === true,
       citationStyle: row.citation_style === 'author-year' ? 'author-year' : 'numbered',
       defaultThemeTemplateId:
         typeof row.default_theme_template_id === 'string' ? row.default_theme_template_id : null,
@@ -1534,7 +1556,6 @@ export class SupabaseSlaidsRepository
     }
     const columns: Record<keyof UserSettings, string> = {
       citationStyle: 'citation_style',
-      fewerDialogs: 'fewer_dialogs',
       defaultThemeTemplateId: 'default_theme_template_id',
       favoriteFonts: 'favorite_fonts',
       recentFonts: 'recent_fonts',

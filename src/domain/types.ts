@@ -679,10 +679,28 @@ export interface DeckSource {
    * enhver annen endring. Se `setShareQrPage`.
    */
   shareQrPage?: boolean
+  /**
+   * Hvordan henvisningene i teksten vises: nummerert eller med forfatter og år.
+   *
+   * Valget hører til presentasjonen, slik at den ser lik ut for alle som åpner
+   * den. Brukerinnstillingen «Referanser» bestemmer bare hva en ny presentasjon
+   * starter med. En lagret presentasjon har alltid feltet (fra schemaVersion
+   * 30): dokumenter fra før fikk det skrevet inn ved overgangen, med stilen de
+   * viste da, så et senere skifte av standardvalget endrer ingen av dem (se
+   * `src/domain/citationStyle.ts`). Her er det valgfritt bare fordi tegningen
+   * også tar imot deler av et dekk; fraværende leses som nummerert. Les det med
+   * `deckCitationStyle`, endre det med `setCitationStyle`.
+   */
+  citationStyle?: CitationStyle
 }
+
+/** Hvordan henvisninger vises. Se `DeckSource.citationStyle`. */
+export type CitationStyle = 'numbered' | 'author-year'
 
 export interface Presentation extends DeckSource {
   schemaVersion: number
+  /** Alltid lagret. Se `DeckSource.citationStyle`. */
+  citationStyle: CitationStyle
   id: string
   title: string
   folderId: string | null

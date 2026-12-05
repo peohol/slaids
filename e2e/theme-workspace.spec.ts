@@ -116,7 +116,6 @@ test.describe('temaflaten på stor skjerm', () => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Navigasjon')
     await page.getByTestId('add-slide').click()
-    await page.getByTestId('new-slide-with-title').click()
     await openTheme(page, 'colors')
     await expectCurrentPage(page, 'Slide 3 av 3')
     await page.getByTestId('filmstrip-thumb').nth(1).click()

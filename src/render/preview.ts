@@ -76,7 +76,6 @@ export function slidePreviewRenderer(
       const assets = await loadPreviewAssets(request.page, request.presentation.theme, request.assets)
       const document = previewDocument({
         presentation: request.presentation,
-        citationStyle: request.citationStyle,
         page: request.page,
         assets: assets.source,
         fonts,

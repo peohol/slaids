@@ -64,12 +64,14 @@ import { computeSlideGeometry } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { findSlide } from '../../domain/presentation'
 import { showsShareQrPage } from '../../domain/pages'
+import { deckCitationStyle } from '../../domain/references'
 import { presentationRevision } from '../../domain/revision'
 import { docToPlainText } from '../../domain/richdoc'
 import type { FitContext } from '../../domain/fit'
 import type {
   Axis,
   CaptionPosition,
+  CitationStyle,
   ContentSlide,
   LayoutNode,
   Presentation,
@@ -96,6 +98,7 @@ import {
   missingFolder,
   mutatePresentation,
   savePresentation,
+  storageFailure,
   structuralOptions,
 } from '../presentation'
 import {
@@ -275,6 +278,8 @@ export interface PresentationView {
    * `true`). Se `set_share_qr_page`.
    */
   shareQrPage: boolean
+  /** Hvordan henvisningene vises. Se `set_citation_style`. */
+  citationStyle: CitationStyle
   slideCount: number
   assetCount: number
   referenceCount: number
@@ -328,6 +333,7 @@ export function presentationView(presentation: Presentation): PresentationView {
     theme: themeView(presentation),
     imageContext: presentation.imageContext ?? null,
     shareQrPage: showsShareQrPage(presentation),
+    citationStyle: deckCitationStyle(presentation),
     slideCount: presentation.slides.length,
     assetCount: presentation.assets.length,
     referenceCount: presentation.references.length,
@@ -383,6 +389,10 @@ export const createPresentationOperation = defineOperation({
     backgroundColor: agentFillSchema(
       'Hex-farge eller gradient for sidene, fra forsiden og fram til neste inndeling.',
     ).optional(),
+    citationStyle: z
+      .enum(['numbered', 'author-year'])
+      .optional()
+      .describe('Hvordan henvisninger vises. Utelatt bruker brukerens standardvalg, slik editoren gjør.'),
   }),
   async run(context, input): Promise<AgentResult<PresentationView>> {
     // A named folder has to be one the library actually has, for the same reason
@@ -391,6 +401,17 @@ export const createPresentationOperation = defineOperation({
     // two doors into a folder cannot disagree.
     const missing = await missingFolder(context, input.folderId ?? null)
     if (missing) return missing
+
+    // Henvisningsstilen er brukerens standardvalg når agenten ikke velger selv,
+    // som for en presentasjon laget i biblioteket.
+    let citationStyle = input.citationStyle
+    if (!citationStyle) {
+      try {
+        citationStyle = (await context.repository.getUserSettings(null)).citationStyle
+      } catch (error) {
+        return storageFailure(error, 'Kunne ikke hente brukerens standardvalg.', { operation: 'create_presentation' })
+      }
+    }
 
     // The same command the library uses, so an agent's presentation is not a
     // second kind of presentation: same schema version, same default theme, same
@@ -405,6 +426,7 @@ export const createPresentationOperation = defineOperation({
         frontSubtitle: input.frontSubtitle,
         accentColor: input.accentColor,
         backgroundColor: input.backgroundColor,
+        citationStyle,
       },
       structuralOptions(context),
     )
@@ -1056,7 +1078,7 @@ function inspectZones(
     ...context.geometry,
   }).rects
   const zones: ZoneInspection[] = []
-  collectZones(slide.root, rects, fitContextFor(presentation, context.userSettings?.citationStyle), context, zones)
+  collectZones(slide.root, rects, fitContextFor(presentation), context, zones)
   return zones
 }
 

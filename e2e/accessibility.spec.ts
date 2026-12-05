@@ -76,15 +76,16 @@ test.describe('tilgjengelighet på desktop', () => {
         [
           'en dialog',
           async () => {
-            await page.getByTestId('add-slide').click()
-            await expect(page.getByTestId('new-slide-modal')).toBeVisible()
+            await page.getByTestId('add-page-menu').click()
+            await page.getByTestId('add-section').click()
+            await expect(page.getByTestId('new-section-modal')).toBeVisible()
           },
         ],
         [
           'forsiden, der det meste er utilgjengelig',
           async () => {
             await page.keyboard.press('Escape')
-            await expect(page.getByTestId('new-slide-modal')).toBeHidden()
+            await expect(page.getByTestId('new-section-modal')).toBeHidden()
             await page.getByTestId('filmstrip-thumb').first().click()
             await expect(page.getByTestId('mode-zone')).toBeDisabled()
           },

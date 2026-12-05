@@ -154,6 +154,16 @@ describe('slaids-share og eierens status', () => {
     expect(tables[PRESENTATIONS_TABLE][0].shared_document).toEqual(SNAPSHOT)
   })
 
+  it('bruker presentasjonens egen henvisningsstil, og eierens bare for en eldre kopi uten den', async () => {
+    tables[USER_SETTINGS_TABLE][0].citation_style = 'author-year'
+    for (const style of ['numbered', 'author-year']) {
+      tables[PRESENTATIONS_TABLE][0].shared_document = { ...SNAPSHOT, citationStyle: style }
+      expect(await (await get(`?token=${DECK_TOKEN}`)).json()).toMatchObject({ citationStyle: style })
+    }
+    tables[PRESENTATIONS_TABLE][0].shared_document = SNAPSHOT
+    expect(await (await get(`?token=${DECK_TOKEN}`)).json()).toMatchObject({ citationStyle: 'author-year' })
+  })
+
   it('svarer 404 på alle lenkene mens eieren er deaktivert, og som før etter reaktivering', async () => {
     setActive(false)
     for (const link of LINKS) {

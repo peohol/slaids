@@ -39,7 +39,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { autoplayVideoKeys, deckCharacters, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
-import { citationLabelsFor, type CitationStyle } from '../../domain/references'
+import { citationLabelsFor } from '../../domain/references'
 import type { DeckSource, VideoMedia } from '../../domain/types'
 import { deckLogoLayout } from '../../domain/logo'
 import { VIDEO_PROVIDER_LABELS, videoDisplayLabel, videoWatchUrl } from '../../domain/video'
@@ -115,7 +115,6 @@ function PlayerPage({ page, scale }: { page: DeckPage; scale: number }) {
 
 export interface PresentationPlayerProps {
   deck: DeckSource
-  citationStyle?: CitationStyle
   /** The share link, when sharing is on: what the derived QR page points at. */
   shareUrl?: string | null
   startIndex?: number
@@ -129,21 +128,20 @@ export interface PresentationPlayerProps {
 
 export function PresentationPlayer({
   deck,
-  citationStyle,
   shareUrl = null,
   startIndex = 0,
   onExit = null,
 }: PresentationPlayerProps) {
   const pages = useMemo(
-    () => deckPages(deck, { shareUrl, citationStyle }),
-    [deck, shareUrl, citationStyle],
+    () => deckPages(deck, { shareUrl }),
+    [deck, shareUrl],
   )
   const progress = useMemo(
     () => deckProgress(pages),
     [pages],
   )
   const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
-  const citationLabels = useMemo(() => citationLabelsFor(deck, citationStyle), [deck, citationStyle])
+  const citationLabels = useMemo(() => citationLabelsFor(deck), [deck])
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startIndex), pages.length - 1))
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)

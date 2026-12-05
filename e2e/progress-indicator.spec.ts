@@ -29,7 +29,6 @@ test('fremdriftsindikatoren slås av og på i Utforming, og forsiden har den ald
   const guard = watchForErrors(page)
   await createPresentation(page, 'Fremdrift')
   await page.getByTestId('add-slide').click()
-  await page.getByTestId('new-slide-with-title').click()
 
   await expect(stage(page).getByTestId('slide-progress')).toHaveCount(1)
   const [before] = await zoneRects(page)

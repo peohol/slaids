@@ -248,7 +248,8 @@ describe('deckCharacters', () => {
       ...deck,
       references: [{ id: 'r1', title: 'Исследование', authors: 'Παπαδόπουλος', url: 'https://例え.jp/ŝ', year: '२०२६' }],
     }
-    const chars = deckCharacters(cited, deckPages(cited, { citationStyle: 'author-year' }))
+    const authorYear = { ...cited, citationStyle: 'author-year' as const }
+    const chars = deckCharacters(authorYear, deckPages(authorYear))
     for (const char of 'ИсΠπ例ŝ२') expect(chars).toContain(char)
     // Dekkets egen tekst er med, og ingen mellomrom.
     expect(chars).toContain('å')

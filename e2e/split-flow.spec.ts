@@ -89,25 +89,14 @@ test.describe('split dialog flow', () => {
     },
   )
 
-  test('deletes content only after a second question that names the count', async ({ page }) => {
+  test('sletter innhold når det er valgt, ved «Bruk», og angre henter det tilbake', async ({ page }) => {
     await nestedContentDeck(page, 'Sletting')
     await openSplitDialog(page)
     await page.getByTestId('split-count').fill('2')
     await page.getByTestId('removed-delete').click()
     await page.getByTestId('split-apply').click()
 
-    const confirm = page.getByTestId('confirm-dialog')
-    await expect(confirm).toContainText('Slette 2 innholdselementer?')
-    await expect(confirm.getByTestId('confirm-accept')).toHaveText('Slett 2 innholdselementer')
-    // Saying no to the question keeps the draft and changes nothing.
-    await confirm.getByRole('button', { name: 'Avbryt' }).click()
-    await expect(confirm).toBeHidden()
-    await expect(page.getByTestId('split-modal')).toBeVisible()
-    expect(await zoneRects(page)).toHaveLength(4)
-    await expect(cards(page)).toHaveCount(2)
-
-    await page.getByTestId('split-apply').click()
-    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     await expect(page.getByTestId('split-modal')).toBeHidden()
     expect(await zoneRects(page)).toHaveLength(2)
     await expect(cards(page)).toHaveCount(0)

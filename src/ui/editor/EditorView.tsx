@@ -52,10 +52,9 @@ import {
   type VideoTarget,
 } from '../../domain/commands'
 import { HUMAN_EDIT, setSplitWeightsByHand } from '../../domain/commands/manualLayout'
-import { contentIsEmpty, createContentOfKind, imagePanelOf } from '../../domain/content'
+import { createContentOfKind, imagePanelOf } from '../../domain/content'
 import { CONTENT_KIND_ICONS, CONTENT_KIND_TONES, contentKindOptions } from './contentKinds'
 import { citationLabelsFor } from '../../domain/references'
-import { isDocEmpty } from '../../domain/richdoc'
 import { VIDEO_PROVIDERS, providerList } from '../../domain/video'
 import { TITLE_NODE_ID, computeSlideGeometry } from '../../domain/geometry'
 import {
@@ -72,8 +71,6 @@ import { DEFAULT_PILL_COLOR } from '../../domain/constants'
 import {
   breadcrumbLabels,
   cloneSubtreeWithNewIds,
-  collectContent,
-  countContent,
   findLeaf,
   findNode,
   findParent,
@@ -89,14 +86,13 @@ import { useEditorStore, useShownPresentation, type ActiveField } from '../../st
 import { notify } from '../../state/toast'
 import { useWebFonts } from '../useWebFonts'
 import { copyZoneToClipboard, cutZoneToClipboard, pasteClipboardIntoZone } from './zoneClipboard'
-import { imageTransferFiles, uploadZoneImage, zoneImageRequest, type ZoneImageRequest } from './zoneImage'
+import { imageTransferFiles, uploadZoneImage, zoneImageRequest } from './zoneImage'
 import type { InteractiveSource } from '../../domain/interactive'
 import type { OptimizationScope } from '../../domain/imageOptimization'
 import type {
   Axis,
   LayoutTemplate,
   Presentation,
-  Slide,
   TitleDoc,
   ZoneContentKind,
 } from '../../domain/types'
@@ -142,7 +138,7 @@ import { VideoStage } from './VideoStage'
 import { EditorStage, type StageMenuHit } from './EditorStage'
 import { LogoDragScope } from './LogoHandles'
 import { Filmstrip } from './Filmstrip'
-import { insertionIndex, pageName, placementText, withPlacement, type NewPageRequest } from './pageKinds'
+import { insertionIndex, placementText, withPlacement, type NewPageRequest } from './pageKinds'
 import { Inspector } from './Inspector'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 import { Icon } from '../components/Icon'
@@ -153,7 +149,6 @@ import { ImageUploadModal } from './ImageUploadModal'
 import { IdeasWindow } from './IdeasWindow'
 import { NewInteractiveModal } from './NewInteractiveModal'
 import { NewSectionModal } from './NewSectionModal'
-import { NewSlideModal } from './NewSlideModal'
 import { ReferenceModal } from './ReferenceModal'
 import { SandboxWindow } from './SandboxWindow'
 import { SplitModal, type SplitModalResult } from './SplitModal'
@@ -170,7 +165,6 @@ import { ImageDepositModal } from './ImageDepositModal'
 import { ThemeWorkspace } from './theme/ThemeWorkspace'
 import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
-import { useUserSettings } from '../../state/userSettings'
 import { PresentView } from '../present/PresentView'
 import { useSurfacePointerSensor } from './dragActivation'
 import type { ZoneAction } from './ZoneOverlay'
@@ -287,7 +281,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   const mode = useEditorStore((state) => state.mode)
   const setMode = useEditorStore((state) => state.setMode)
   const toggleMode = useEditorStore((state) => state.toggleMode)
-  const fewerDialogs = useUserSettings((state) => state.fewerDialogs)
   const run = useEditorStore((state) => state.run)
   const runStructural = useEditorStore((state) => state.runStructural)
   const depositBreak = useEditorStore((state) => state.pendingDepositBreak)
@@ -328,7 +321,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
    * videoslide spør gjennom `newPage`, som de andre nye sidene.
    */
   const [videoTarget, setVideoTarget] = useState<VideoTarget | null>(null)
-  const [replacingZoneImage, setReplacingZoneImage] = useState<ZoneImageRequest | null>(null)
   /** The picture optimiser, and which files it is about. `null` while closed. */
   const [optimizeScope, setOptimizeScope] = useState<OptimizationScope | null>(null)
   const [filesOpen, setFilesOpen] = useState(false)
@@ -338,12 +330,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   const [renameOpen, setRenameOpen] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [presenting, setPresenting] = useState(false)
-  const [deletingSlide, setDeletingSlideDialog] = useState<Slide | null>(null)
-  const [deletingZoneId, setDeletingZoneId] = useState<string | null>(null)
-  const [clearingZoneId, setClearingZoneId] = useState<string | null>(null)
   const [dragItemId, setDragItemId] = useState<string | null>(null)
   const [derivedView, setDerivedView] = useState<{ id: string; from: string } | null>(null)
-  const [removingTitle, setRemovingTitle] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [autocorrectOpen, setAutocorrectOpen] = useState(false)
   /** Titles removed in this session, so toggling the zone back on restores the text. */
@@ -593,7 +581,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
    * turning `Del` off makes the QR page disappear by itself, because nothing
    * ever put it in `presentation.slides`.
    */
-  const citationStyle = useUserSettings((state) => state.citationStyle)
   /*
    * Pagineres fra det viste dekket (`shown`): et utkast fra temaflaten eller
    * «Opprinnelig» flytter logo og fremdriftsstripe, og referansesidene må
@@ -601,8 +588,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
    * dokumentet selv. Kommandoene leser fortsatt det lagrede dokumentet.
    */
   const pages = useMemo(
-    () => (shown ? deckPages(shown, { shareUrl, citationStyle }) : []),
-    [shown, shareUrl, citationStyle],
+    () => (shown ? deckPages(shown, { shareUrl }) : []),
+    [shown, shareUrl],
   )
   const derived = useMemo(() => pages.filter(isDerivedPage), [pages])
 
@@ -669,8 +656,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       : null
 
   const citationLabels = useMemo(
-    () => (presentation ? citationLabelsFor(presentation, citationStyle) : { numbering: new Map<string, number>() }),
-    [presentation, citationStyle],
+    () => (presentation ? citationLabelsFor(presentation) : { numbering: new Map<string, number>() }),
+    [presentation],
   )
 
   const selectedNode =
@@ -682,7 +669,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       ? computeSlideGeometry(contentSlide, geometryForDeck(presentation))
       : null
   const selectedRect = geometry && selectedNodeId ? geometry.rects.get(selectedNodeId) : undefined
-  const quickSplitAxis = fewerDialogs && selectedRect ? defaultSplitAxis(selectedRect) : null
+  const quickSplitAxis = selectedRect ? defaultSplitAxis(selectedRect) : null
   /**
    * The content kinds as they stand for the selected zone.
    *
@@ -908,22 +895,18 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   )
 
   const setNewPage = useCallback((request: NewPageRequest) => {
-    if (fewerDialogs && request.kind === 'content') {
+    if (request.kind === 'content') {
       insertSlide(true, undefined, request)
     } else {
       setNewPageDialog(request)
     }
-  }, [fewerDialogs, insertSlide])
+  }, [insertSlide])
 
   const removeSlide = useCallback(
     (slideId: string) => run('delete-slide', (current) => deleteSlide(current, slideId)),
     [run],
   )
 
-  const setDeletingSlide = useCallback((slide: Slide) => {
-    if (fewerDialogs) removeSlide(slide.id)
-    else setDeletingSlideDialog(slide)
-  }, [fewerDialogs, removeSlide])
 
   const removeZone = useCallback(
     (action: 'clear' | 'delete', slideId: string, nodeId: string, contentDisposition: ContentDisposition) => {
@@ -1177,12 +1160,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     const request = zoneImageRequest(file, nodeId)
     if (!request) return
     cancelPlacement()
-    if (request.content && !imagePanelOf(request.content) && !fewerDialogs) {
-      setReplacingZoneImage(request)
-      return
-    }
-    void uploadZoneImage(request, fewerDialogs ? 'delete' : undefined)
-  }, [cancelPlacement, fewerDialogs])
+    void uploadZoneImage(request, 'delete')
+  }, [cancelPlacement])
 
   /** The target was pressed. Same commands a drop would have run. */
   const commitPlacement = useCallback(
@@ -1419,16 +1398,10 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         void runStructural('reorder-zone', (current) =>
           reorderLayoutNode(current, { slideId, nodeId, toIndex, ...HUMAN_EDIT }),
         ),
-      clear: (nodeId) => {
-        if (fewerDialogs) removeZone('clear', slideId, nodeId, 'delete')
-        else setClearingZoneId(nodeId)
-      },
-      remove: (nodeId) => {
-        if (fewerDialogs) removeZone('delete', slideId, nodeId, 'delete')
-        else setDeletingZoneId(nodeId)
-      },
+      clear: (nodeId) => removeZone('clear', slideId, nodeId, 'delete'),
+      remove: (nodeId) => removeZone('delete', slideId, nodeId, 'delete'),
     }
-  }, [addContentTo, applyContentKindTo, beginPlacement, contentSlide, fewerDialogs, removeZone, runStructural])
+  }, [addContentTo, applyContentKindTo, beginPlacement, contentSlide, removeZone, runStructural])
 
   /**
    * Del sonen det skrives i, og la markøren følge teksten.
@@ -1999,15 +1972,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
             videoTarget !== null &&
             run('video-edit', (current) => setVideoAt(current, videoTarget, video, HUMAN_EDIT)),
         }
-  /** What the delete question calls the page it is about — «slide 3», «inndeling 5». */
-  const deletingSlideIndex = deletingSlide
-    ? presentation.slides.findIndex((each) => each.id === deletingSlide.id)
-    : -1
-  const deletingSlideName =
-    deletingSlide && deletingSlideIndex >= 0
-      ? pageName(deletingSlide.kind, deletingSlideIndex).toLowerCase()
-      : 'siden'
-
   if (presenting) {
     return (
       <PresentView
@@ -2021,18 +1985,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       />
     )
   }
-
-  // Recomputed on every render, so a dialog can never act on a stale snapshot.
-  const deletingZoneNode =
-    contentSlide && deletingZoneId ? findNode(contentSlide.root, deletingZoneId) : null
-  const deletingZoneHasContent = deletingZoneNode ? countContent(deletingZoneNode) > 0 : false
-  const clearingZoneNode =
-    contentSlide && clearingZoneId ? findNode(contentSlide.root, clearingZoneId) : null
-  // Only what has something in it is worth asking about or rescuing: deliberate
-  // air and an untouched card leave nothing behind when they go.
-  const clearingZoneKeeps = clearingZoneNode
-    ? collectContent(clearingZoneNode).some((content) => !contentIsEmpty(content))
-    : false
 
   const draggedItem = dragItemId
     ? presentation.sandbox.find((item) => item.id === dragItemId) ?? null
@@ -2290,10 +2242,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       },
       onToggleTitle: () => {
         if (contentSlide?.title != null) {
-          if (!fewerDialogs && !isDocEmpty(contentSlide.title)) {
-            setRemovingTitle(true)
-            return
-          }
           removeTitle()
           return
         }
@@ -2349,7 +2297,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
           setDerivedView(currentSlideId ? { id: pageId, from: currentSlideId } : null)
         }
         onSelectAuthored={() => setDerivedView(null)}
-        onRequestDelete={setDeletingSlide}
+        onRequestDelete={(slide) => removeSlide(slide.id)}
         onRequestNewPage={setNewPage}
         // On a compact workspace the strip is the whole slide overview rather
         // than a column beside the stage, so its pages are drawn as big as the
@@ -2462,14 +2410,13 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         </DragOverlay>
       </DndContext>
 
-      <ContextMenuHost skipConfirmations={fewerDialogs} />
+      <ContextMenuHost />
 
       {splitOpen && selectedRect && contentSlide && selectedNodeId && (
         <SplitModal
           key={`split-${selectedNodeId}`}
           open={splitOpen}
           onOpenChange={setSplitOpen}
-          fewerDialogs={fewerDialogs}
           targetRect={selectedRect}
           theme={presentation?.theme}
           targetLabels={breadcrumbLabels(contentSlide.root, selectedNodeId)}
@@ -2483,15 +2430,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         />
       )}
 
-      <NewSlideModal
-        open={newPage?.kind === 'content'}
-        placement={newPagePlacement}
-        onOpenChange={closeNewPage}
-        onCreate={(hasTitle) => {
-          insertSlide(hasTitle, undefined, newPage ?? {})
-          setNewPageDialog(null)
-        }}
-      />
 
       <NewSectionModal
         open={newPage?.kind === 'section'}
@@ -2613,22 +2551,6 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         />
       </Modal>
 
-      <ConfirmDialog
-        open={replacingZoneImage !== null}
-        title="Erstatte soneinnholdet med bildet?"
-        message="Sonen har innhold fra før. Du kan slette det eller flytte det til sandkassen."
-        confirmLabel="Slett og sett inn"
-        alternativeLabel="Flytt til sandkassen"
-        onConfirm={() => {
-          if (replacingZoneImage) void uploadZoneImage(replacingZoneImage, 'delete')
-          setReplacingZoneImage(null)
-        }}
-        onAlternative={() => {
-          if (replacingZoneImage) void uploadZoneImage(replacingZoneImage, 'sandbox')
-          setReplacingZoneImage(null)
-        }}
-        onCancel={() => setReplacingZoneImage(null)}
-      />
 
       <ConfirmDialog
         open={depositBreak !== null}
@@ -2639,86 +2561,9 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         onCancel={cancelDepositBreak}
       />
 
-      <ConfirmDialog
-        open={removingTitle}
-        title="Fjerne overskriftssonen?"
-        message="Overskriften har tekst. Teksten kan hentes tilbake ved å slå sonen på igjen, eller med Ctrl+Z."
-        confirmLabel="Fjern sonen"
-        onConfirm={() => {
-          removeTitle()
-          setRemovingTitle(false)
-        }}
-        onCancel={() => setRemovingTitle(false)}
-      />
 
-      <ConfirmDialog
-        open={deletingSlide !== null}
-        title={`Slette ${deletingSlideName}?`}
-        message={`${deletingSlideName.charAt(0).toUpperCase()}${deletingSlideName.slice(1)} og alt innhold på den fjernes. Du kan angre etterpå.`}
-        onConfirm={() => {
-          if (!deletingSlide) return
-          removeSlide(deletingSlide.id)
-          setDeletingSlideDialog(null)
-        }}
-        onCancel={() => setDeletingSlideDialog(null)}
-      />
 
-      <ConfirmDialog
-        open={deletingZoneId !== null}
-        title="Slette sonen?"
-        message={
-          deletingZoneHasContent
-            ? 'Sonen har innhold. Du kan flytte innholdet til sandkassen i stedet for å slette det.'
-            : 'Sonen fjernes, og søsknene fyller plassen.'
-        }
-        confirmLabel={deletingZoneHasContent ? 'Slett innholdet' : 'Slett sonen'}
-        alternativeLabel={deletingZoneHasContent ? 'Flytt til sandkassen' : undefined}
-        onAlternative={
-          deletingZoneHasContent
-            ? () => {
-                if (!deletingZoneId) return
-                removeZone('delete', slide.id, deletingZoneId, 'sandbox')
-                setDeletingZoneId(null)
-              }
-            : undefined
-        }
-        onConfirm={() => {
-          if (!deletingZoneId) return
-          // Hvis nytt innhold dukket opp etter at dialogen ble åpnet, tas det vare på.
-          removeZone('delete', slide.id, deletingZoneId, deletingZoneHasContent ? 'delete' : 'sandbox')
-          setDeletingZoneId(null)
-        }}
-        onCancel={() => setDeletingZoneId(null)}
-      />
 
-      <ConfirmDialog
-        open={clearingZoneId !== null}
-        title="Tømme sonen?"
-        message={
-          clearingZoneKeeps
-            ? 'Alle subsoner og alt innhold i denne sonen fjernes.'
-            : clearingZoneNode?.kind === 'split'
-              ? 'Delingen fjernes, og sonen blir tom.'
-              : 'Sonen blir tom.'
-        }
-        confirmLabel={clearingZoneKeeps ? 'Tøm og slett innhold' : 'Tøm sone'}
-        alternativeLabel={clearingZoneKeeps ? 'Flytt innhold til sandkassen' : undefined}
-        onAlternative={
-          clearingZoneKeeps
-            ? () => {
-                if (!clearingZoneId) return
-                removeZone('clear', slide.id, clearingZoneId, 'sandbox')
-                setClearingZoneId(null)
-              }
-            : undefined
-        }
-        onConfirm={() => {
-          if (!clearingZoneId) return
-          removeZone('clear', slide.id, clearingZoneId, 'delete')
-          setClearingZoneId(null)
-        }}
-        onCancel={() => setClearingZoneId(null)}
-      />
     </SlideRenderProvider>
   )
 }
