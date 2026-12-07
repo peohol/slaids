@@ -11,7 +11,8 @@ import { createPresentation, createSection, createSlide } from '../../domain/pre
 import { docToPlainText } from '../../domain/richdoc'
 import type { Presentation, Slide } from '../../domain/types'
 import { useEditorStore } from '../../state/store'
-import { TransitionGroup } from './TransitionGroup'
+import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/constants'
+import { TransitionGroup, durationSteps } from './TransitionGroup'
 
 const store = useEditorStore.getState
 const deck = () => store().presentation!
@@ -129,5 +130,16 @@ describe('TransitionGroup', () => {
   it('tegner ingenting for en side som ikke er en forfattet slide', () => {
     mount('__share_qr__')
     expect(container!.innerHTML).toBe('')
+  })
+})
+
+describe('durationSteps', () => {
+  it('går fra nedre til øvre grense, stigende, og har standardene med', () => {
+    const steps = durationSteps()
+    expect(steps[0]).toBe(TRANSITION_MIN_MS)
+    expect(steps.at(-1)).toBe(TRANSITION_MAX_MS)
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps)
+    expect(new Set(steps).size).toBe(steps.length)
+    for (const ms of Object.values(TRANSITION_DEFAULT_MS)) expect(steps).toContain(ms)
   })
 })

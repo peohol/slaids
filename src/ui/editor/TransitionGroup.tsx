@@ -19,7 +19,7 @@
 
 import { useId } from 'react'
 import { setDeckTransition, setSectionTransition, setSlideTransition } from '../../domain/commands'
-import { TRANSITION_KINDS } from '../../domain/constants'
+import { TRANSITION_DEFAULT_MS, TRANSITION_KINDS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/constants'
 import type { Result } from '../../domain/result'
 import { docToPlainText } from '../../domain/richdoc'
 import {
@@ -39,8 +39,18 @@ export const TRANSITION_KIND_LABELS: Readonly<Record<SlideTransitionKind, string
   'fade-through': 'Ton via svart',
 }
 
-/** Varighetene glidebryteren går langs, innenfor 100–2000 ms. Standardene (250 og 400) er med. */
-const DURATION_STEPS: readonly number[] = [100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1500, 2000]
+/**
+ * Varighetene glidebryteren går langs, fra domenets nedre til øvre grense:
+ * fint inndelt der forskjellene merkes, grovere oppover. Standardene er alltid
+ * med, så «tilbake til standard» er et trinn på skalaen.
+ */
+export function durationSteps(min = TRANSITION_MIN_MS, max = TRANSITION_MAX_MS): number[] {
+  const steps = new Set<number>([min, max, ...Object.values(TRANSITION_DEFAULT_MS)])
+  for (let ms = min; ms <= max; ms += ms < 300 ? 50 : ms < 1000 ? 100 : 250) steps.add(ms)
+  return [...steps].filter((ms) => ms >= min && ms <= max).sort((a, b) => a - b)
+}
+
+const DURATION_STEPS: readonly number[] = durationSteps()
 
 const INHERIT = 'inherit'
 
