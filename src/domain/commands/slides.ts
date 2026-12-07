@@ -34,8 +34,7 @@ import { FONT_SCALE_RANGE, SPACING_RANGE } from '../metrics'
 import { syncImagePlaceholders } from './imagePlan'
 import type { StructuralOptions } from './types'
 import {
-  createInteractiveSlide,
-  createVideoSlide,
+  cloneSlide,
   createPresentation,
   createSection,
   createSlide,
@@ -48,7 +47,7 @@ import type { CreatePresentationInput } from '../presentation'
 import { titleDoc } from '../richdoc'
 import { normalizeFill, type Fill } from '../fill'
 import { err, ok, type Result } from '../result'
-import type { LayoutNode, Presentation, PresentationTheme, Slide, TitleDoc } from '../types'
+import type { LayoutNode, Presentation, PresentationTheme, TitleDoc } from '../types'
 import { pickThemeSurfaceEffects, themeSurfaceChoiceRefusal, themeSurfaceEffectsRefusal } from '../surfaceEffect'
 import { boxShadowOrDefault, boxShadowRefusal } from '../boxShadow'
 import { pickThemeFonts, themeFontsRefusal } from '../fonts'
@@ -166,46 +165,11 @@ export function canDeleteSlide(presentation: Presentation, slideId: string): boo
 export function duplicateSlide(presentation: Presentation, slideId: string): Result<Presentation> {
   const index = slideIndexOf(presentation, slideId)
   if (index < 0) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.')
-  const duplicated = copyOf(presentation.slides[index])
+  const duplicated = cloneSlide(presentation.slides[index])
   const slides = [...presentation.slides]
   slides.splice(index + 1, 0, duplicated)
   // A copy always lands after its original, so the first slide is untouched.
   return withSlides(presentation, slides)
-}
-
-/**
- * A slide copied, whichever kind it is, with every identity inside it renewed.
- *
- * Every kind is named: a fourth kind of slide would be a compile error here,
- * not a copy that silently came out as some other kind.
- */
-function copyOf(source: Slide): Slide {
-  switch (source.kind) {
-    case 'section':
-      return {
-        ...createSection({
-          accentColor: source.accentColor,
-          backgroundColor: source.backgroundColor,
-        }),
-        title: structuredClone(source.title),
-        subtitle: structuredClone(source.subtitle),
-      }
-    case 'content':
-      return {
-        ...createSlide({
-          hasTitle: source.title !== null,
-          root: cloneSubtreeWithNewIds(source.root),
-        }),
-        title: source.title ? (structuredClone(source.title) as TitleDoc) : null,
-      }
-    case 'interactive':
-      // The source is copied as it stands — it is a file, and a copy of a file
-      // is the same bytes. Only the identity is new.
-      return createInteractiveSlide(source)
-    case 'video':
-      // Referansen og valgene følger med; bare identiteten er ny.
-      return createVideoSlide(source.video)
-  }
 }
 
 /**
