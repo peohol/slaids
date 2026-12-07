@@ -93,7 +93,7 @@ const NO_STEPS_WHY: Record<'section' | 'interactive' | 'video', string> = {
 }
 
 /** Verktøyene i flatens hode når presentasjonstrinnene vises: avspilling og publikumsvisning. */
-export function StepsWorkspaceTools() {
+export function StepsWorkspaceTools({ derivedPage = false }: { derivedPage?: boolean }) {
   const slide = useEditorStore((state) => state.currentContentSlide())
   const playing = useStepsWorkspace((state) => state.playing)
   const setPlaying = useStepsWorkspace((state) => state.setPlaying)
@@ -102,7 +102,8 @@ export function StepsWorkspaceTools() {
   const setAudience = useStepsWorkspace((state) => state.setAudience)
   const expand = useThemeWorkspace((state) => state.expand)
   const count = slide ? stepCount(slide) : 0
-  if (!slide) return null
+  // En avledet side har ingen trinn å spille av.
+  if (!slide || derivedPage) return null
 
   return (
     <>

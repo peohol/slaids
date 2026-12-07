@@ -151,10 +151,17 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     await expect(rows.nth(1).locator('.steps-row__description')).toHaveText(before ?? '')
     await expect(rows.nth(1)).toHaveAttribute('aria-current', 'step')
 
-    // Avspilling: fra utgangstilstanden, piltastene blar, Escape stopper.
+    // Avspilling: fra utgangstilstanden. Rett etter et klikk på «Spill av» går
+    // mellomrom til neste trinn (det trykker ikke knappen igjen), piltastene
+    // blar, Escape stopper.
     await page.getByTestId('steps-play').click()
     await expect(viewport(page)).toHaveAttribute('data-step-preview', '0')
     await expect(page.getByTestId('steps-stage-badge')).toContainText('avspilling')
+    await page.keyboard.press(' ')
+    await expect(viewport(page)).toHaveAttribute('data-step-preview', '1')
+    await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('ArrowLeft')
+    await expect(viewport(page)).toHaveAttribute('data-step-preview', '0')
     await page.keyboard.press('ArrowRight')
     await expect(viewport(page)).toHaveAttribute('data-step-preview', '1')
     await page.keyboard.press('ArrowRight')

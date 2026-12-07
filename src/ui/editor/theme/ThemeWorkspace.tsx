@@ -240,7 +240,7 @@ export function ThemeWorkspace({
 
           <div className="theme-workspace__tools">
             {surface === 'steps' ? (
-              <StepsWorkspaceTools />
+              <StepsWorkspaceTools derivedPage={derivedPage} />
             ) : edit.editing ? (
               <>
                 <button

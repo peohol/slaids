@@ -16,7 +16,7 @@
  *   setter bare nytt mål; rendereren animerer fra der den står.
  */
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { computeSlideGeometry } from '../../../domain/geometry'
 import { collectLeaves } from '../../../domain/layout'
 import { eligibleElements, elementLabel, stepCount, stepStateAt, stepTiming } from '../../../domain/presentationSteps'
@@ -112,8 +112,23 @@ export function StepsStage({
     else setTargets([target])
   }
 
+  // Når avspillingen starter, får merket på scenen fokus. Ellers står fokus på
+  // knappen som startet den, og mellomrom ville trykke den (stoppe) i stedet
+  // for å gå til neste trinn. Merket er ingen knapp, så tastene blar.
+  const badgeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (playing) badgeRef.current?.focus({ preventScroll: true })
+  }, [playing])
+
   const badge = (
-    <div className="steps-stage-badge" data-testid="steps-stage-badge" data-playing={playing ? '' : undefined} role="status">
+    <div
+      ref={badgeRef}
+      tabIndex={-1}
+      className="steps-stage-badge"
+      data-testid="steps-stage-badge"
+      data-playing={playing ? '' : undefined}
+      role="status"
+    >
       <Icon name="steps" size={14} />
       <span>
         {count === 0

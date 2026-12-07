@@ -6320,6 +6320,11 @@ span.theme-shadow__color {
   font-weight: 550;
 }
 
+/* Merket får fokus når avspillingen starter, for tastenes skyld; det er ingen tabulatorstopp. */
+.steps-stage-badge:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .steps-stage-badge > .icon {
   color: var(--chrome-accent);
 }
