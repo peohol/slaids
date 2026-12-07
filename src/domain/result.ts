@@ -59,6 +59,14 @@ export type DomainErrorCode =
    * `domain/negativeSpace.ts`.
    */
   | 'NEGATIVE_SPACE_CANNOT_MERGE'
+  /** En overgangsinnstilling Slaids ikke kan lagre (`domain/transitionStorage.ts`). */
+  | 'INVALID_TRANSITION'
+  /**
+   * Presentasjonstrinn som bryter reglene i § 24.1 A (`presentationStepsRefusal`).
+   * `details` peker på `stepIndex`, `actionIndex` og `targetId` der det gjelder.
+   */
+  | 'INVALID_STEPS'
+  | 'STEP_NOT_FOUND'
 
 export interface DomainError {
   code: DomainErrorCode
@@ -140,6 +148,9 @@ export const ERROR_MESSAGES_NB: Record<DomainErrorCode, string> = {
   TITLE_ABSENT: 'Sliden har ingen overskrift.',
   NEGATIVE_SPACE_CANNOT_MERGE:
     'Luften her kan ikke slås sammen med luften ved siden av uten å endre forholdet mellom sonene.',
+  INVALID_TRANSITION: 'Overgangen kan ikke brukes.',
+  INVALID_STEPS: 'Presentasjonstrinnene er ugyldige.',
+  STEP_NOT_FOUND: 'Fant ikke trinnet.',
 }
 
 export function describeError(error: DomainError): string {

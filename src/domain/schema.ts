@@ -26,6 +26,7 @@ import {
   LOGO_SECTION_VISIBILITIES,
   LOGO_SLIDE_POSITIONS,
   SLIDE_HEIGHT,
+  TRANSITION_KINDS,
   type PlannedImageField,
 } from './constants'
 import { validateTree } from './layout'
@@ -47,8 +48,10 @@ import { boxShadowOrDefault, boxShadowRefusal, type BoxShadow } from './boxShado
 import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 import { CITATION_STYLES } from './citationStyle'
+import { transitionRefusal } from './transitionStorage'
+import { presentationStepsRefusal, type StepsRefusal } from './stepIntegrity'
 
-export const CURRENT_SCHEMA_VERSION = 30
+export const CURRENT_SCHEMA_VERSION = 31
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -325,11 +328,55 @@ export const layoutNodeSchema: z.ZodType<LayoutNode> = z.lazy(() =>
   ]),
 )
 
+/**
+ * En overgangsinnstilling (§ 24.1). Formen står her; om varigheten er lovlig,
+ * spørres `transitionRefusal` om, den samme regelen kommandoene følger.
+ */
+export const slideTransitionSchema = z
+  .object({
+    kind: z.enum(TRANSITION_KINDS),
+    durationMs: z.number().optional(),
+  })
+  .superRefine((transition, context) => {
+    const refusal = transitionRefusal(transition)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal, path: ['durationMs'] })
+  })
+
+/**
+ * Presentasjonstrinnene på en innholdsslide (§ 24.1 A). Formen står her;
+ * reglene som avhenger av sliden – målene finnes, én handling av hver type,
+ * lovlige varigheter – er `presentationStepsRefusal`, som
+ * `validatePresentation` spør sammen med treets invarianter.
+ */
+const stepTargetsSchema = z.array(z.string().min(1))
+const stepDurationSchema = z.number().optional()
+export const stepActionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('reveal'), targets: stepTargetsSchema, durationMs: stepDurationSchema }),
+  z.object({ kind: z.literal('hide'), targets: stepTargetsSchema, durationMs: stepDurationSchema }),
+  z.object({
+    kind: z.literal('highlight'),
+    targets: stepTargetsSchema,
+    durationMs: stepDurationSchema,
+    dimOpacity: z.number().optional(),
+  }),
+  z.object({ kind: z.literal('clear-highlight'), durationMs: stepDurationSchema }),
+])
+export const presentationStepSchema = z.object({
+  id: z.string().min(1),
+  actions: z.array(stepActionSchema),
+})
+export const presentationStepsSchema = z.object({
+  steps: z.array(presentationStepSchema),
+  initialVisibility: z.record(z.string(), z.enum(['hidden', 'visible'])).optional(),
+})
+
 export const contentSlideSchema = z.object({
   id: z.string().min(1),
   kind: z.literal('content'),
   title: richDocSchema.nullable(),
   root: layoutNodeSchema,
+  transition: slideTransitionSchema.optional(),
+  presentationSteps: presentationStepsSchema.optional(),
 })
 
 /**
@@ -346,6 +393,8 @@ export const sectionSlideSchema = z.object({
   subtitle: richDocSchema,
   accentColor: fillSchema,
   backgroundColor: fillSchema,
+  transition: slideTransitionSchema.optional(),
+  sectionTransition: slideTransitionSchema.optional(),
 })
 
 /**
@@ -371,6 +420,7 @@ export const interactiveSlideSchema = z.object({
   /* Read from the list rather than written out, so adding a version is one
      edit in `constants.ts` and not two that can disagree. */
   styleContract: z.literal([...INTERACTIVE_STYLE_CONTRACTS]),
+  transition: slideTransitionSchema.optional(),
 })
 
 /** En videoslide: bare videoen, ingen sonetre, tittel eller farger. */
@@ -378,6 +428,7 @@ export const videoSlideSchema = z.object({
   id: z.string().min(1),
   kind: z.literal('video'),
   video: videoMediaSchema,
+  transition: slideTransitionSchema.optional(),
 })
 
 export const slideSchema = z.discriminatedUnion('kind', [
@@ -534,6 +585,9 @@ export const presentationSchema = z.object({
      senere skifte av brukerens standardvalg aldri endrer den. Et dokument fra
      før får stilen det viste skrevet inn (`src/domain/citationStyle.ts`). */
   citationStyle: z.enum(CITATION_STYLES),
+  /* Valgfritt: fraværende er ingen overgang, slik alle dekk fra før v31
+     skiftet side. Se `DeckSource.transition`. */
+  transition: slideTransitionSchema.optional(),
   theme: themeSchema,
   /* At least one slide, and the first one is a section. The refinement is the
      runtime half of `DeckSlides`: it is the only place a stored document is
@@ -614,6 +668,13 @@ function toIssues(error: z.ZodError): ValidationIssue[] {
   }))
 }
 
+/** Hvor i en sekvens en avvisning står, som sti etter `presentationSteps`. */
+function stepsIssuePath(refusal: StepsRefusal): string {
+  if (refusal.stepIndex === undefined) return refusal.targetId ? `.initialVisibility.${refusal.targetId}` : ''
+  const action = refusal.actionIndex === undefined ? '' : `.actions.${refusal.actionIndex}`
+  return `.steps.${refusal.stepIndex}${action}`
+}
+
 /** Validate a presentation, including layout-tree invariants. */
 export function validatePresentation(input: unknown): SchemaResult<Presentation> {
   const parsed = presentationSchema.safeParse(input)
@@ -623,6 +684,10 @@ export function validatePresentation(input: unknown): SchemaResult<Presentation>
   const validateContentTree = (slide: z.infer<typeof contentSlideSchema>, path: string): void => {
     for (const violation of validateTree(slide.root)) {
       issues.push({ path: `${path}.root.${violation.nodeId}`, message: violation.message })
+    }
+    if (slide.presentationSteps) {
+      const refusal = presentationStepsRefusal(slide, slide.presentationSteps)
+      if (refusal) issues.push({ path: `${path}.presentationSteps${stepsIssuePath(refusal)}`, message: refusal.message })
     }
   }
   parsed.data.slides.forEach((slide, index) => {
