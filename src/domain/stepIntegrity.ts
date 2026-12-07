@@ -27,7 +27,7 @@
  *     `before`.
  *
  * Nye veier som skriver et dokument etter en kommando, skal gå gjennom en av
- * disse. `stepIntegrity.test.ts` holder listen ærlig.
+ * disse. `src/agent/stepCommitPaths.test.ts` prøver begge commit-veiene.
  */
 
 import {
