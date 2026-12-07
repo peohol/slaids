@@ -32,7 +32,7 @@ Alle agent-PR-er kontrolleres uavhengig og slås sammen etter [REVIEW.md](REVIEW
 - Koordinatoren fordeler arbeidet, avklarer avhengigheter og følger fremdriften til PR-ene er slått sammen, avsluttet eller eksplisitt avventer en beslutning.
 - Arbeidstråden dokumenterer oppgave, akseptansekriterier (eventuelt med peker til planen), gjennomførte tester og kjente begrensninger i PR-en. Bruk utkast mens arbeidet pågår, og meld PR-en klar til kontroll når den er ferdig. Arbeidstråden retter funn fra kontrolløren og Codex, svarer i PR-en og melder den nye versjonen klar. Den slår ikke sammen egen PR.
 - Den uavhengige kontrolløren har ikke skrevet endringen. Den kontrollerer hver PR-versjon, gir tilbakemelding og slår sammen innenfor mandatet i `REVIEW.md`. Peder beholder sin fullmakt.
-- Peder skal ikke måtte videreformidle PR-numre, be om ny kontroll eller slå sammen. Han involveres bare ved reelle produktmessige, prinsipielle eller sikkerhetsmessige beslutninger. Prod-migreringer og deploy krever fortsatt hans ja. Ved forhold som krever avklaring etter mandatet, stans den berørte PR-en og løft spørsmålet til koordinatoren.
+- Peder skal ikke måtte videreformidle PR-numre, be om ny kontroll eller slå sammen. Han involveres bare ved reelle produktmessige, prinsipielle eller sikkerhetsmessige beslutninger. Prod-migreringer, deploy av Supabase-funksjoner og andre manuelle produksjonssteg krever fortsatt hans ja, og gjøres før PR-en slås sammen. Selve sammenslåingen, som publiserer `main` automatisk, krever ikke hans ja. Ved forhold som krever avklaring etter mandatet, stans den berørte PR-en og løft spørsmålet til koordinatoren.
 
 ## Viktige tekniske grenser
 

@@ -35,7 +35,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 5. Kontrollagenten skriver én PR-kommentar med beslutning og svarer kontrolltråden.
    - **Retting nødvendig:** kontrolltråden sender arbeidstråden en direkte melding med lenke til kommentaren og funnene i kort form. Arbeidstråden retter, pusher, svarer én gang i PR-en og melder den nye SHA-en. Så kontrolleres den nye versjonen av en ny kontrollagent.
    - **Godkjent:** kontrolltråden sjekker vilkårene i `REVIEW.md` § 5 og slår sammen bundet til SHA-en. Deretter skriver den en kort bekreftelse i PR-en og gir beskjed til arbeidstråden og til tråder som venter på denne PR-en.
-6. Koordinatoren melder ferdig resultat til Peder når hele oppdraget er slått sammen. Gjelder det en prod-migrering eller deploy, ber koordinatoren om Peders ja før PR-en slås sammen, fordi `main` publiseres automatisk.
+6. Koordinatoren melder ferdig resultat til Peder når hele oppdraget er slått sammen. Sammenslåingen publiserer `main` automatisk og krever ikke Peders ja. Trenger PR-en manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), ber koordinatoren om Peders ja og gjør steget **før** PR-en slås sammen.
 
 ## 3. Oppstart
 
@@ -55,7 +55,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 
 ### Ny kontrolltråd
 - Les `REVIEW.md` og dette dokumentet fra `main`.
-- Hent åpne, ikke-utkast PR-er (`gh api 'repos/peohol/slaids/pulls?state=open'`). Abonner på dem som venter på kontroll, og start kontroll av gjeldende head-SHA.
+- Hent åpne PR-er som ikke er utkast (`gh api 'repos/peohol/slaids/pulls?state=open&per_page=100' --jq '.[] | select(.draft | not) | {number, head: .head.sha}'`). Abonner på dem som venter på kontroll, og start kontroll av gjeldende head-SHA.
 - Oppdater oversikten i prosjektmappen.
 
 ## 4. Instruks for arbeidstråder
@@ -121,7 +121,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
    - Avklar selv eller med koordinatoren det som allerede følger av planen.
    - Bare reelle produktmessige, prinsipielle eller sikkerhetsmessige spørsmål går til Peder, via koordinatoren.
 6. **Grenser for rettingsrunder:**
-   - Står samme vesentlige funn igjen etter to rettingsrunder, eller gir tre runder ikke konvergens, skal kontrolltråden finne årsaken sammen med arbeidstråden. Den skal ikke bare starte en ny runde (`REVIEW.md` § 6).
+   - Står samme vesentlige funn igjen etter to rettingsrunder, eller gir tre runder ikke konvergens, stanser kontrolltråden PR-en og løfter saken til prosjektkoordinatoren, som finner årsaken sammen med arbeidstråden (`REVIEW.md` § 6). Kontrolltråden starter ikke bare en ny runde.
    - Et lite, ikke-blokkerende funn kan arbeidstråden ta i en egen oppfølgings-PR etter at hoved-PR-en er slått sammen.
 
 ## 6. Fast oppdrag for kontrollagenten
@@ -139,7 +139,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
    - tilgrensende kode
    - testene
    - tidligere funn og Codex-tråder
-4. Kjør målrettede tester. Ikke kjør hele E2E-pakken lokalt, den kjører i CI.
+4. Kjør målrettede tester når det trengs og er mulig. Ikke kjør hele E2E-pakken lokalt, den kjører i CI.
    - Prøv å ødelegge den nye regelen midlertidig for å se at testen feiler. Pushes aldri.
    - Ikke påstå at noe er testet uten at det er gjort.
 5. Skriv **én** vanlig PR-kommentar (`gh api repos/peohol/slaids/issues/<n>/comments -F body=@fil`). Ikke skriv innebygde tråder, fordi regelsettet krever at alle tråder er løst. Kommentaren skal være konsis:
@@ -181,7 +181,7 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 
 | Situasjon | Tiltak |
 |---|---|
-| Arbeidstråden melder ikke fra, men PR-en er klar | Kontrolltråden eller koordinatoren finner klare PR-er med `gh api 'repos/peohol/slaids/pulls?state=open'`. Abonner og start kontroll. |
+| Arbeidstråden melder ikke fra, men PR-en er klar | Kontrolltråden eller koordinatoren finner klare PR-er med samme oppslag som i § 3 («Ny kontrolltråd»). Abonner og start kontroll. |
 | Ny commit uten melding fra arbeidstråden | Hendelsen `check_suite.completed` med ny `head_sha` er signalet. Start kontroll av den nye SHA-en. |
 | Melding fra arbeidstråden, men ingen GitHub-hendelse | Sjekk at abonnementet finnes. Abonner på nytt om nødvendig, og bruk SHA-en fra `gh api`. |
 | Arbeidstråden svarer ikke på funn | Send én påminnelse med `message_thread`. Er tråden avsluttet eller borte, ber kontrolltråden koordinatoren om en ny arbeidstråd med lenke til PR-en og funnene. Kontrolltråden retter ikke selv. |
@@ -189,6 +189,7 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 | Sammenslåingen gir 409 | Head-SHA-en er endret. Kontroller den nye versjonen. |
 | Konflikt med `main` | Be arbeidstråden flette `origin/main` inn (ikke rebase og ikke force-push), og kontroller deretter den nye SHA-en. |
 | CI feiler | Arbeidstråden finner årsaken og retter den. Én ny kjøring er lov. Tester svekkes aldri. Feiler det samme også på `main`, kan arbeidstråden vise det og rette i egen PR. |
+| Kontrolltråden har selv skrevet PR-en | Samme rutine: ny kontrollagent, SHA-bundet sammenslåing, og det nevnes i bekreftelsen (`REVIEW.md` § 7). |
 | Kontrolltråden er borte eller avsluttet | Koordinatoren følger «Ny koordinatorsesjon» i § 3 og starter en ny kontrolltråd. |
 | Push avvist fordi grenen er slått sammen og slettet | Lag en ny gren fra `main` og en ny PR. |
 
@@ -219,7 +220,7 @@ Disse forholdene er verifisert i praksis:
 
 **Lokale tester i skycontaineren**
 - Playwright i Claude-containeren trenger `PLAYWRIGHT_CHROMIUM_EXECUTABLE` satt til den forhåndsinstallerte Chromium. Sjekk stien med `ls /opt/pw-browsers`.
-- Tester for offentlig visning heter `*-auth.spec.ts`, og telefontester heter `*compact.spec.ts`. Se [E2E_CI.md](E2E_CI.md).
+- Tester som trenger Supabase-modus (blant annet offentlig visning) heter `*-auth.spec.ts`, og telefontester heter `*compact.spec.ts`. Se [E2E_CI.md](E2E_CI.md).
 
 ## 9. Oversikt
 
