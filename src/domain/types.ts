@@ -392,18 +392,86 @@ export type LayoutNode = SplitNode | LeafNode
  * ------------------------------------------------------------------ */
 
 /**
+ * Overgangstypene mellom slides (§ 24.1 A): momentant, krysstoning og toning ut
+ * og inn via presentasjonsflatens nøytrale bakgrunn.
+ */
+export type SlideTransitionKind = 'none' | 'crossfade' | 'fade-through'
+
+/**
+ * Én lagret overgangsinnstilling. `durationMs` lagres bare når den avviker fra
+ * typens standard (`TRANSITION_DEFAULT_MS`), og aldri på `none`. Hvordan
+ * innstillingene arves, står i `domain/transitions.ts`.
+ */
+export interface SlideTransition {
+  kind: SlideTransitionKind
+  durationMs?: number
+}
+
+/**
+ * Overgangen *inn* til en forfattet slide ved fremovernavigasjon, når sliden
+ * overstyrer det den ellers arver. Fraværende betyr arv: inndelingens, ellers
+ * presentasjonens, ellers ingen overgang.
+ */
+export interface WithSlideTransition {
+  transition?: SlideTransition
+}
+
+/**
  * An ordinary slide: a title zone that may be absent, and a tree of zones.
  *
  * `kind` is stored rather than inferred from which fields are present, so the
  * two slide kinds are told apart the same way everywhere — the schema, the
  * renderer, the commands — instead of each one guessing from a field.
  */
-export interface ContentSlide {
+/**
+ * Et mål for et presentasjonstrinn (§ 24.1): id-en til et element – innholdet
+ * i en endesone, aldri endesonens node-id – eller id-en til en delingsnode,
+ * som da står for elementene under den.
+ */
+export type StepTargetId = string
+
+export type StepActionKind = 'reveal' | 'hide' | 'highlight' | 'clear-highlight'
+
+/**
+ * Én handling i et trinn. `durationMs` og `dimOpacity` lagres bare når de
+ * avviker fra standard (`STEP_DEFAULT_MS`, `DEFAULT_DIM_OPACITY` i
+ * `domain/presentationSteps.ts`); 0 ms er momentant.
+ */
+export type StepAction =
+  | { kind: 'reveal'; targets: StepTargetId[]; durationMs?: number }
+  | { kind: 'hide'; targets: StepTargetId[]; durationMs?: number }
+  | { kind: 'highlight'; targets: StepTargetId[]; durationMs?: number; dimOpacity?: number }
+  | { kind: 'clear-highlight'; durationMs?: number }
+
+/** Ett trykk på «neste» innenfor sliden: én eller flere samtidige handlinger. */
+export interface PresentationStep {
+  /** Stabil, `newStepId()`. */
+  id: string
+  actions: StepAction[]
+}
+
+export type StepInitialVisibility = 'hidden' | 'visible'
+
+/**
+ * En innholdsslides presentasjonstrinn. Lagres bare med minst ett trinn.
+ * Trinnene påvirker aldri geometri, fit eller formatering – bare hva publikum
+ * ser under presentasjon. Se `domain/presentationSteps.ts` og
+ * `domain/stepIntegrity.ts`.
+ */
+export interface PresentationSteps {
+  steps: PresentationStep[]
+  /** Eksplisitt utgangstilstand per mål. Fraværende mål får den avledede. */
+  initialVisibility?: Record<StepTargetId, StepInitialVisibility>
+}
+
+export interface ContentSlide extends WithSlideTransition {
   id: string
   kind: 'content'
   /** `null` means the slide has no title zone. */
   title: TitleDoc | null
   root: LayoutNode
+  /** Presentasjonstrinnene (§ 24.1). Fraværende betyr ingen trinn. */
+  presentationSteps?: PresentationSteps
 }
 
 /**
@@ -425,7 +493,7 @@ export interface ContentSlide {
  * `accentColor`. So an author restyles a whole part of a deck by recolouring
  * its section, without a single stored document changing.
  */
-export interface SectionSlide {
+export interface SectionSlide extends WithSlideTransition {
   id: string
   kind: 'section'
   title: TitleDoc
@@ -434,6 +502,12 @@ export interface SectionSlide {
   accentColor: Fill
   /** The page colour for this section and every slide that follows it. */
   backgroundColor: Fill
+  /**
+   * Overgangen for inndelingen og alle slides fram til neste inndeling, der de
+   * ikke har sin egen (§ 24.1). Fraværende betyr presentasjonens. `transition`
+   * er inndelingssidens egen overstyring, som for alle andre slides.
+   */
+  sectionTransition?: SlideTransition
 }
 
 /**
@@ -458,7 +532,7 @@ export interface SectionSlide {
  * never as string length. `name` is what the cover shows and `fileName` is
  * what was uploaded; both are plain text and are drawn as text.
  */
-export interface InteractiveSlide {
+export interface InteractiveSlide extends WithSlideTransition {
   id: string
   kind: 'interactive'
   name: string
@@ -483,7 +557,7 @@ export interface InteractiveSlide {
  * opprettes først når det finnes en gyldig videoreferanse, så `video` er
  * aldri `null` her.
  */
-export interface VideoSlide {
+export interface VideoSlide extends WithSlideTransition {
   id: string
   kind: 'video'
   video: VideoMedia
@@ -692,6 +766,12 @@ export interface DeckSource {
    * `deckCitationStyle`, endre det med `setCitationStyle`.
    */
   citationStyle?: CitationStyle
+  /**
+   * Presentasjonens standardovergang mellom slides (§ 24.1). Fraværende betyr
+   * ingen overgang, slik alle presentasjoner skiftet side før valget fantes.
+   * Publiseres med øyeblikksbildet, som resten av det publikum ser.
+   */
+  transition?: SlideTransition
 }
 
 /** Hvordan henvisninger vises. Se `DeckSource.citationStyle`. */

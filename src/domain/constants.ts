@@ -5,7 +5,7 @@
  * defined here. Nothing in the codebase may hardcode these numbers.
  */
 
-import type { TextAlign, VerticalAlign } from './types'
+import type { SlideTransitionKind, TextAlign, VerticalAlign } from './types'
 
 /** Logical slide width. All geometry is computed in this coordinate space. */
 export const SLIDE_WIDTH = 1600
@@ -633,3 +633,23 @@ export const PLANNED_IMAGE_FIELD_LABELS: Record<PlannedImageField, string> = {
  * going to execute in one go anyway.
  */
 export const MAX_PLANNED_IMAGES = 60
+
+/* ------------------------------------------------------------------ *
+ * Overganger mellom slides
+ * ------------------------------------------------------------------ */
+
+/** Overgangstypene, i den rekkefølgen de tilbys. */
+export const TRANSITION_KINDS = ['none', 'crossfade', 'fade-through'] as const satisfies readonly SlideTransitionKind[]
+
+/**
+ * Standardvarigheten per animert overgangstype, i millisekunder. Toning via
+ * nøytral bakgrunn er 400 ms til sammen: halvparten ut, halvparten inn.
+ */
+export const TRANSITION_DEFAULT_MS: Readonly<Record<Exclude<SlideTransitionKind, 'none'>, number>> = Object.freeze({
+  crossfade: 250,
+  'fade-through': 400,
+})
+
+/** Grensene en lagret overgangsvarighet holdes innenfor, i hele millisekunder (§ 24.1 A). */
+export const TRANSITION_MIN_MS = 100
+export const TRANSITION_MAX_MS = 2000
