@@ -9506,7 +9506,8 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
   `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item`,
   `add_reference`, `update_reference`, `delete_reference`, `upload_asset`,
   `create_svg_asset`, `set_zone_asset`, `add_interactive_slide`,
-  `set_interactive_slide`.
+  `set_interactive_slide`, `set_transition`, `set_presentation_steps`
+  (§ 24.1 J).
 - En interaktiv slide (§ 8.7) listes og inspiseres med navn, filnavn og
   `htmlByteSize`, aldri med kilden; de to operasjonene tar kilden inn gjennom
   den samme døren som opplastingsdialogen, og `render_slide_preview` tegner
