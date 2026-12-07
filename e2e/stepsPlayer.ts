@@ -69,12 +69,22 @@ export interface MotionRecord {
   maxVideoFrames: number
   maxMiniapps: number
   leavingNotInert: boolean
+  /** Trinntilstanden på den utgående siden, hver gang den så annerledes ut (`leavingSnapshot`). */
+  leavingStates: string[]
+}
+
+/** Trinntilstanden på en side som tekst: `node=tilstand` sortert, slik `recordMotion` skriver den. */
+export function leavingSnapshot(built: StepsDeck, shown: Record<string, ElementShown>): string {
+  return Object.entries(shown)
+    .map(([content, state]) => `${built.zoneOf[content]}=${state}`)
+    .sort()
+    .join(',')
 }
 
 /** Start opptak av spillerens tilstand. Returnerer en funksjon som stopper og leser opptaket. */
 export async function recordMotion(page: Page): Promise<() => Promise<MotionRecord>> {
   await presentView(page).evaluate((root) => {
-    const record: MotionRecord = { transitions: [], animating: false, maxPages: 0, maxVideoFrames: 0, maxMiniapps: 0, leavingNotInert: false }
+    const record: MotionRecord = { transitions: [], animating: false, maxPages: 0, maxVideoFrames: 0, maxMiniapps: 0, leavingNotInert: false, leavingStates: [] }
     const look = () => {
       const transition = root.getAttribute('data-transition')
       if (transition && record.transitions.at(-1) !== transition) record.transitions.push(transition)
@@ -84,6 +94,11 @@ export async function recordMotion(page: Page): Promise<() => Promise<MotionReco
       record.maxMiniapps = Math.max(record.maxMiniapps, root.querySelectorAll('.interactive-runtime').length)
       for (const leaving of root.querySelectorAll('.present__page[data-role="leaving"]')) {
         if (!leaving.hasAttribute('inert')) record.leavingNotInert = true
+        const snapshot = [...leaving.querySelectorAll<HTMLElement>('.slide-zone[data-step-state]')]
+          .map((zone) => `${zone.dataset.nodeId}=${zone.dataset.stepState}`)
+          .sort()
+          .join(',')
+        if (record.leavingStates.at(-1) !== snapshot) record.leavingStates.push(snapshot)
       }
     }
     const observer = new MutationObserver(look)

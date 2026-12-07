@@ -21,7 +21,7 @@ import {
   expectedPositions,
   type StepsDeck,
 } from './stepsDeck'
-import { expectPosition, playerSettled, presentView, readPosition, recordMotion } from './stepsPlayer'
+import { expectPosition, leavingSnapshot, playerSettled, presentView, readPosition, recordMotion } from './stepsPlayer'
 import { serveVideoHost } from './videoHost'
 import { createUntitledCard } from '../src/domain/content'
 import { createLeaf, createSplit } from '../src/domain/layout'
@@ -238,6 +238,12 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
       expect(record.leavingNotInert, 'den utgående siden er inert').toBe(false)
       expect(record.maxVideoFrames, 'aldri to videospillere').toBeLessThanOrEqual(1)
       expect(record.maxMiniapps, 'aldri to miniapper').toBeLessThanOrEqual(1)
+      // Den utgående siden står i trinnet den ble forlatt i, uendret hele overgangen.
+      if (expected) {
+        expect(record.leavingStates, `utgående side ${positions[i - 1].page} inn til side ${into.page}`).toEqual([
+          leavingSnapshot(built, positions[i - 1].shown),
+        ])
+      }
     }
 
     // Bakover brukes overgangen til siden med høyest indeks av de to, motsatt vei.
@@ -250,6 +256,8 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
       const record = await stop()
       const expected = turnsPage ? EXPECTED_TRANSITION_INTO[from.page] : null
       expect(record.transitions, `overgang tilbake fra side ${from.page}`).toEqual(expected ? [expected] : [])
+      // Bakover fra utgangstilstanden: ingen skjult eller nedtonet tilstand endrer seg på siden som forlates.
+      if (expected) expect(record.leavingStates, `utgående side ${from.page} bakover`).toEqual([leavingSnapshot(built, from.shown)])
     }
     expect(guard.errors).toEqual([])
   })
