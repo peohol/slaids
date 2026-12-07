@@ -584,7 +584,39 @@ Repeter den samme visuelle grammatikken for like semantiske roller:
 
 Varier geometrien når innholdsrelasjonen endres. Et godt dekk trenger ikke at hver slide ser ulik ut, men det skal heller ikke falle tilbake til samme layout bare fordi den er enkel å produsere.
 
-## 12. Anti-mønstre
+## 12. Overganger og presentasjonstrinn
+
+Overganger og presentasjonstrinn er pedagogiske verktøy for å styre publikums oppmerksomhet – ikke dekorasjon. Begge er av som standard, og et dekk uten dem er et godt dekk.
+
+### Overganger mellom slides
+
+Standard er momentant sideskift. En rolig `crossfade` eller `fade-through` (via presentasjonsflatens mørke bakgrunn) kan gjøre skiftene mykere. Arven har tre nivåer – presentasjonen, inndelingen og den enkelte sliden – og nærmeste nivå vinner.
+
+- Velg én standard for hele dekket, med standardvarigheten.
+- Bruk eventuelt en annen overgang inn til inndelingene, for å markere at en ny del begynner.
+- Ikke gi enkeltslides egne overganger for effektens skyld. En overgang skal ikke legges merke til.
+- Slides med video skifter alltid momentant, og redusert bevegelse gjør alle skift momentane.
+
+### Presentasjonstrinn
+
+Et presentasjonstrinn er ett trykk på «neste» innenfor en vanlig innholdsslide. Et trinn kan avdekke, skjule eller fremheve hele kort, bilder og grupper av dem (en delt sone står for alt under den), eller oppheve fremhevingen. Flere handlinger i ett trinn skjer samtidig.
+
+Bruk trinn når de har en pedagogisk grunn:
+
+- **Gradvis avdekking** når publikum ellers ville lest foran det du sier: en rekke argumenter som bygger på hverandre, en prosess i steg, et spørsmål før svaret, en hypotese før resultatet.
+- **Fremheving** når én del av en kompleks slide skal diskuteres mens resten står som kontekst: ett kort i en sammenligning, én del av en figur med forklarende kort rundt. De andre synlige elementene tones ned.
+
+Bruk dem ikke:
+
+- på hver slide, eller for å avdekke hvert kort én for én når kortene uansett leses som én helhet;
+- som pynt, eller for å gjøre en enkel slide «levende»;
+- med lange varigheter – standardvarighetene er korte med vilje.
+
+Et skjult kort beholder plassen sin, så sliden må fortsatt være komponert som en helhet: det publikum ser i siste trinn er den samme sliden som i redigering, PDF og miniatyrer, der alt innhold alltid vises. Trinn påvirker aldri layout, fit eller formatering. Videoer og miniapper er ikke en del av trinnene.
+
+Les målene fra slidens inspeksjon før du skriver trinnene: et element er innholdets egen id (ikke sonens node-id), og en gruppe er id-en til en delt sone. Sjekk resultatet med en rendret forhåndsvisning av utgangstilstanden og av de viktigste trinnene.
+
+## 13. Anti-mønstre
 
 Unngå aktivt:
 
@@ -616,9 +648,10 @@ Unngå aktivt:
 - nested splits uten faktisk hierarki;
 - asymmetri uten semantisk grunn;
 - tekst lagt inn bare for å fylle tom plass;
+- presentasjonstrinn på hver slide, trinn som avdekker kort én for én uten pedagogisk grunn, eller ulike overganger slide for slide for effektens skyld;
 - å levere en presentasjon som bare er strukturelt validert, uten at representative slides – særlig med egenprodusert SVG – faktisk er rendret og sett på.
 
-## 13. Arbeidsflyt
+## 14. Arbeidsflyt
 
 For hver slide:
 

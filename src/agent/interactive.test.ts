@@ -160,6 +160,7 @@ describe('å lese en interaktiv slide', () => {
       htmlByteSize: view.htmlByteSize,
       // Which design contract the app was written against: what it inherits.
       styleContract: 1,
+      transition: { own: null, effective: { kind: 'none', durationMs: 0, source: 'default' } },
     })
     expect(presentation.slideCount).toBe(3)
     expect(JSON.stringify(presentation)).not.toContain('<script>')

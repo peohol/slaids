@@ -34,6 +34,7 @@ import {
 import { fillWarningExplanations, fillWarnings, type FillWarning } from '../../domain/fillWarnings'
 import { findPresentationIssues, findSlideIssues, type InvariantIssue } from '../../domain/validation'
 import { findSlide } from '../../domain/presentation'
+import { stepWarnings, type StepWarning } from '../../domain/presentationSteps'
 import { presentationRevision } from '../../domain/revision'
 import type { Presentation } from '../../domain/types'
 import { defineOperation, presentationIdSchema, slideIdSchema } from '../operation'
@@ -56,6 +57,27 @@ export interface ValidationReport {
    * gjør ikke `valid` false, men det er et lesbarhetsfunn som skal besvares.
    */
   contrast: SlideContrast[]
+  /**
+   * Presentasjonstrinn som trolig ikke gjør det som var ment (§ 24.1 C) – det
+   * editoren varsler om: et element som aldri vises, fremheving av bare skjulte
+   * elementer, avdekking av noe som er synlig og skjuling av noe som er skjult.
+   * Lovlig, så det gjør ikke `valid` false, men skal besvares før levering.
+   */
+  steps: SlideStepWarnings[]
+}
+
+export interface SlideStepWarnings {
+  slideId: string
+  warnings: StepWarning[]
+}
+
+/** Trinnvarslene for slidene, bare de som har noen. */
+function stepFindings(presentation: Presentation, slideIds: readonly string[]): SlideStepWarnings[] {
+  return slideIds.flatMap((slideId) => {
+    const slide = findSlide(presentation, slideId)
+    const warnings = slide ? stepWarnings(slide) : []
+    return warnings.length ? [{ slideId, warnings }] : []
+  })
 }
 
 export interface SlideContrast {
@@ -75,7 +97,8 @@ function contrastFindings(presentation: Presentation, slideIds: readonly string[
 }
 
 const CONTRAST_HINT =
-  ' `contrast` lister flatene der verken svart eller hvit tekst får nok kontrast – en gradient som går fra lyst til mørkt, eller et gjennomsiktig kort over en urolig bakgrunn. Det er lovlig og gjør ikke `valid` false, men skal rettes før levering: en roligere gradient eller høyere opacity.'
+  ' `contrast` lister flatene der verken svart eller hvit tekst får nok kontrast – en gradient som går fra lyst til mørkt, eller et gjennomsiktig kort over en urolig bakgrunn. Det er lovlig og gjør ikke `valid` false, men skal rettes før levering: en roligere gradient eller høyere opacity.' +
+  ' `steps` lister presentasjonstrinn som trolig ikke virker som ment, for eksempel et element som aldri vises; også det er lovlig, men skal rettes.'
 
 export const validateSlideOperation = defineOperation({
   name: 'validate_slide',
@@ -110,6 +133,7 @@ export const validateSlideOperation = defineOperation({
       issues,
       advice: findSlideAdvice(slide),
       contrast: contrastFindings(presentation, [slide.id]),
+      steps: stepFindings(presentation, [slide.id]),
     })
   },
 })
@@ -135,6 +159,10 @@ export const validatePresentationOperation = defineOperation({
       issues,
       advice: findPresentationAdvice(loaded.value),
       contrast: contrastFindings(
+        loaded.value,
+        loaded.value.slides.map((slide) => slide.id),
+      ),
+      steps: stepFindings(
         loaded.value,
         loaded.value.slides.map((slide) => slide.id),
       ),

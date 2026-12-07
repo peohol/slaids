@@ -28,6 +28,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SURFACE_PROPERTIES, surfaceStepList } from '../../domain/surfaceEffect'
+import { TRANSITION_DEFAULT_MS } from '../../domain/transitions'
+import { DEFAULT_DIM_OPACITY, STEP_DEFAULT_MS } from '../../domain/presentationSteps'
 import {
   ACCENT_RULE,
   AUDIENCE_CONTENT_RULE,
@@ -38,6 +40,8 @@ import {
   MESH_GRADIENT_RULE,
   CARD_EFFECTS_RULE,
   SLIDE_TITLE_STYLE_RULE,
+  PRESENTATION_STEPS_RULE,
+  TRANSITION_RULE,
   CONTENT_KIND_RULE,
   DECK_SELF_CHECK,
   DESIGN_DOCS_PATH,
@@ -98,6 +102,8 @@ const NORMATIVE = [
   MESH_GRADIENT_RULE,
   CARD_EFFECTS_RULE,
   SLIDE_TITLE_STYLE_RULE,
+  PRESENTATION_STEPS_RULE,
+  TRANSITION_RULE,
   REPEATED_FALLBACK_RULE,
   CONTENT_KIND_RULE,
   NEGATIVE_SPACE_RULE,
@@ -186,6 +192,21 @@ describe('det agenten vet før første kall', () => {
     expect(MCP_INSTRUCTIONS).toContain(MESH_GRADIENT_RULE)
     expect(MESH_GRADIENT_RULE).toMatch(/animert/)
     expect(MESH_GRADIENT_RULE).toMatch(/bak tekst/)
+  })
+
+  it('forklarer når presentasjonstrinn og overganger er pedagogisk nyttige, og fraråder overdreven bruk', () => {
+    expect(MCP_INSTRUCTIONS).toContain(PRESENTATION_STEPS_RULE)
+    expect(MCP_INSTRUCTIONS).toContain(TRANSITION_RULE)
+    expect(PRESENTATION_STEPS_RULE).toMatch(/leste foran|lest foran/)
+    expect(PRESENTATION_STEPS_RULE).toMatch(/ikke på hver slide/)
+    expect(PRESENTATION_STEPS_RULE).toMatch(/aldri layout/)
+    expect(TRANSITION_RULE).toMatch(/én standard for hele dekket/)
+    // Standardene kommer fra domenet, ikke fra en avskrift.
+    expect(PRESENTATION_STEPS_RULE).toContain(`${STEP_DEFAULT_MS.reveal} ms`)
+    expect(PRESENTATION_STEPS_RULE).toContain(`${DEFAULT_DIM_OPACITY}`)
+    expect(TRANSITION_RULE).toContain(`${TRANSITION_DEFAULT_MS.crossfade} ms`)
+    const guide = readFileSync(join(process.cwd(), DESIGN_DOCS_PATH), 'utf8')
+    expect(guide).toMatch(/## \d+\. Overganger og presentasjonstrinn/)
   })
 
   it('forklarer gjennomsiktige og uskarpe kort som et virkemiddel, med lesbarheten først', () => {

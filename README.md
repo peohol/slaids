@@ -795,8 +795,10 @@ museklikk eller databasetilgang:
 | `delete_unused_references`                                             | rydder bort referanser ingenting siterer      |
 | `set_citation_style`                                                   | nummererte henvisninger eller forfatter–år, for én presentasjon |
 | `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
-| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren) |
-| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den |
+| `set_transition`                                                       | overgangen mellom slides (ingen, krysstoning, toning via mørk bakgrunn) for presentasjonen, en inndeling eller én slide; `null` går tilbake til arv. `inspect_slide` og `get_presentation` viser eget valg, hva som gjelder og hvor det kommer fra |
+| `set_presentation_steps`                                               | presentasjonstrinnene på en innholdsslide (avdekk, skjul, fremhev, opphev fremheving), hele sekvensen på én gang; `inspect_slide` viser trinnene med beskrivelser, utgangstilstanden, målene (`stepTargetId`) og med `step` tilstanden i ett trinn |
+| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `steps` presentasjonstrinn som trolig ikke virker som ment |
+| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `step` slik den ser ut i ett presentasjonstrinn, ellers med alt innhold |
 
 For bilder finnes det nøyaktig to dører inn, to steder et bilde kan stå, to
 operasjoner for å bestemme hvordan et bilde som fyller sonen er beskåret, og én
