@@ -5452,10 +5452,17 @@ skjult.
 ### D. Domeneregler for strukturendringer
 
 Trinnene peker på stabile id-er, aldri på posisjon. Én funksjon,
-`reconcileSlideSteps(before, after)` (A), kjøres der alle kommandoer skriver
-en slide (`withSlide`/`withSlides` i `presentation.ts`, sammen med
-`normalizedSlide`), og en variant uten `before` i `repairPresentation` ved
-innlasting. Ingen kommando trenger å huske trinnene selv.
+`reconcilePresentationSteps(before, after)` (A), avstemmer hver
+innholdsslide (parret på slide-id) mellom dokumentet **før kommandoen** og
+dokumentet **når hele kommandoen er ferdig**. Den kjøres én gang per
+kommando i den felles commit-veien som editoren og Agent Core begge bruker,
+aldri ved mellomliggende `withSlide`-skrivinger inne i en kommando: en
+flytting som først tømmer kilden og så fyller målet (`transferZoneContent`),
+skal ikke miste trinnet underveis. En variant uten `before` kjøres i
+`repairPresentation` ved innlasting. Ingen enkeltkommando trenger å huske
+trinnene, og tilstandsfunksjonen tåler mellomtilstander med ugyldige id-er.
+A dokumenterer i koden hvilke commit-veier som finnes, og tester at alle
+avstemmer.
 
 - **Ugyldig mål** (finnes ikke på sliden, eller er ikke lenger et element):
   fjernes. Var det en gruppe som forsvant (en deling som kollapset eller ble
@@ -5485,8 +5492,10 @@ innlasting. Ingen kommando trenger å huske trinnene selv.
   og trinn-id-ene fornyes. Det samme gjelder alle andre veier som kopierer en
   hel slide.
 - **Duplisering eller kopiering av en sone/et innhold**, lim inn og
-  plassering fra sandkassen gir nye id-er uten trinn: kopien er synlig hele
-  tiden.
+  plassering fra sandkassen gir nye id-er, og ingen trinn peker på kopien
+  direkte. Havner kopien under en gruppe som er mål, følger den gruppens
+  handlinger og avledede utgangstilstand som alt annet innhold i gruppen
+  (C, regel 4). Ellers er den synlig hele tiden.
 - **Sandkassen**: innhold som parkeres, forlater trinnene. En hel slide som
   parkeres (`sandboxSlides`), beholder trinnene sine og får dem tilbake
   ved «Sett tilbake».
@@ -5677,7 +5686,7 @@ som trenger en endring i en annens fil, avtaler den med eieren.
 
 | Tråd | Eier | PR |
 |---|---|---|
-| A | typer i `types.ts`, skjema v31 og validering, kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcileSlideSteps`, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
+| A | typer i `types.ts`, skjema v31 og validering, kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcilePresentationSteps` i commit-veien, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
 | C | `src/domain/presentationSteps.ts` (tilstand, tid, beskrivelser, varsler), `src/ui/present/presentationCursor.ts`, trinneffekten i `SlideView`/flatelagene og `SlideRenderContext.step`, markøren i `PresentationPlayer` | C1 (ren domene og markør) kan bygge på A1s gren; C2 (spiller og rendring) etter A1 |
 | B | `src/domain/transitions.ts`, sideovergangen i spilleren (egen komponent rundt sidene), overgangsgruppen i editoren | B1 etter A1; spillerdelen rebases på C2 |
 | D | arbeidsflaten «Presentasjonstrinn», den delte bunnflaten med temaflaten, forhåndsvisning, valg av mål, avspilling på scenen, filmstripemerker | etter A1, C1 og C2 |
