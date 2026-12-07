@@ -90,10 +90,18 @@ interface RowProps {
   governs: boolean
   /** Linjen som sier hvor verdien kommer fra, eller hva en egen verdi styrer. */
   source: string
+  /**
+   * Det raden endrer: slidens eller inndelingens id, eller dekket. Et drag med
+   * varighetsbryteren er bundet til det, så et drag som pågår mens en annen
+   * slide velges, aldri lagres på feil sted.
+   */
+  subject: string
+  /** Raden vises, men kan ikke endres (forsidens egen overgang spilles aldri). */
+  inert?: boolean
   set: (presentation: Presentation, transition: SlideTransition | null) => Result<Presentation>
 }
 
-function TransitionRow({ scope, label, level, governs, source, set }: RowProps) {
+function TransitionRow({ scope, label, level, governs, source, subject, inert = false, set }: RowProps) {
   const id = useId()
   const run = useEditorStore((state) => state.run)
   const { own, inherited } = level
@@ -101,6 +109,8 @@ function TransitionRow({ scope, label, level, governs, source, set }: RowProps) 
   // Presentasjonen har ingenting over seg: uten egen verdi er den «Ingen».
   const value = own?.kind ?? (inherited ? INHERIT : 'none')
   const choose = (transition: SlideTransition | null) => run(history, (presentation) => set(presentation, transition))
+  // Kildelinjen og «Gjelder» hører til både typevalget og «Arv»-knappen.
+  const describedBy = [`${id}-source`, governs ? `${id}-governs` : null].filter(Boolean).join(' ')
 
   return (
     <div
@@ -113,14 +123,19 @@ function TransitionRow({ scope, label, level, governs, source, set }: RowProps) 
         <label className="transition-row__label" htmlFor={id}>
           {label}
         </label>
-        {governs && <span className="transition-row__governs">Gjelder</span>}
+        {governs && (
+          <span className="transition-row__governs" id={`${id}-governs`}>
+            Gjelder
+          </span>
+        )}
       </div>
       <div className="transition-row__choice">
         <select
           id={id}
           className="select"
           value={value}
-          aria-describedby={`${id}-source`}
+          disabled={inert}
+          aria-describedby={describedBy}
           data-testid="transition-kind"
           data-scope={scope}
           onChange={(event) => {
@@ -141,8 +156,10 @@ function TransitionRow({ scope, label, level, governs, source, set }: RowProps) 
         <button
           type="button"
           className="btn btn--sm"
-          disabled={!own}
+          disabled={inert || !own}
           title={own ? undefined : 'Ingen egen overgang å fjerne'}
+          aria-label={`${label}: ${scope === 'deck' ? 'ingen overgang' : 'arv overgangen'}`}
+          aria-describedby={describedBy}
           data-testid="transition-inherit"
           data-scope={scope}
           onClick={() => choose(null)}
@@ -150,15 +167,16 @@ function TransitionRow({ scope, label, level, governs, source, set }: RowProps) 
           {scope === 'deck' ? 'Ingen' : 'Arv'}
         </button>
       </div>
-      {own && own.kind !== 'none' && (
+      {own && own.kind !== 'none' && !inert && (
         <div data-testid="transition-duration" data-scope={scope}>
           <RangeControl
             label="Varighet"
             value={transitionDuration(own)}
             unit="ms"
             steps={DURATION_STEPS}
+            offScale="exact"
             command={(presentation, durationMs) => set(presentation, { kind: own.kind, durationMs })}
-            target={`${history}-duration`}
+            target={`${history}-duration:${subject}`}
             historyLabel={`${history}-duration`}
             testId={`transition-duration-${scope}`}
           />
@@ -182,7 +200,10 @@ export function TransitionGroup({ slideId }: { slideId: string }) {
   const front = presentation.slides[0].id === section.id
   const sectionLabel = sectionName(section, front)
   const isSection = slideId === section.id
+  // Forsiden vises først: ingen side kommer før den, så ingen overgang inn til den spilles.
+  const isFront = presentation.slides[0].id === slideId
   const effective = levels.slide.effective
+  const governs = (...sources: ResolvedTransition['source'][]) => !isFront && sources.includes(effective.source)
   const inheritedText = (level: TransitionLevel) =>
     level.inherited ? `Arver ${describeTransition(level.inherited)} ${originText(level.inherited, sectionLabel)}.` : ''
 
@@ -193,16 +214,24 @@ export function TransitionGroup({ slideId }: { slideId: string }) {
       hint="Overgangen inn til sliden når du blar fremover. Når du blar bakover, spilles den samme overgangen motsatt vei."
     >
       <p className="transition-summary" data-testid="transition-summary">
-        Inn til denne {isSection ? 'siden' : 'sliden'}: <strong>{describeTransition(effective)}</strong>
+        {isFront ? (
+          'Forsiden vises først, så ingen overgang spilles inn til den. Inndelingen og presentasjonen under gjelder for de neste slidene.'
+        ) : (
+          <>
+            Inn til denne {isSection ? 'siden' : 'sliden'}: <strong>{describeTransition(effective)}</strong>
+          </>
+        )}
       </p>
       <div className="transition-rows">
         <TransitionRow
           scope="slide"
           label={isSection ? 'Denne siden' : 'Denne sliden'}
           level={levels.slide}
-          governs={effective.source === 'slide'}
+          governs={governs('slide')}
+          subject={slideId}
+          inert={isFront}
           source={
-            presentation.slides[0].id === slideId
+            isFront
               ? 'Forsiden vises først, så en overgang inn til den spilles aldri.'
               : levels.slide.own
                 ? 'Egen overgang for denne sliden.'
@@ -214,7 +243,8 @@ export function TransitionGroup({ slideId }: { slideId: string }) {
           scope="section"
           label={sectionLabel}
           level={levels.section}
-          governs={effective.source === 'section'}
+          governs={governs('section')}
+          subject={section.id}
           source={
             levels.section.own
               ? 'Gjelder inndelingen og slidene i den som ikke har sin egen.'
@@ -226,7 +256,8 @@ export function TransitionGroup({ slideId }: { slideId: string }) {
           scope="deck"
           label="Presentasjonen"
           level={levels.deck}
-          governs={effective.source === 'deck' || effective.source === 'default'}
+          governs={governs('deck', 'default')}
+          subject="deck"
           source={
             levels.deck.own
               ? 'Standard for slides som verken har sin egen eller arver fra en inndeling.'
