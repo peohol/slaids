@@ -1,14 +1,29 @@
 /**
- * Hvordan en overgangsinnstilling lagres (§ 24.1 A): én skrivemåte, og hva som
- * ikke kan lagres.
+ * Overganger mellom slides (IMPLEMENTATION_PLAN.md § 24.1 A og B).
  *
- * Arven – hvilken overgang en side faktisk får – står i `domain/transitions.ts`.
- * Her står bare reglene for én innstilling, delt av kommandoene, skjemaet og
- * reparasjonen ved innlasting, så de tre ikke kan være uenige.
+ * Standarder og grenser, og hvordan én innstilling lagres: én skrivemåte, og
+ * hva som ikke kan lagres. Delt av kommandoene, skjemaet og reparasjonen ved
+ * innlasting, så de tre ikke kan være uenige. Arven – hvilken overgang en side
+ * faktisk får – bygger på dette.
  */
 
-import { TRANSITION_DEFAULT_MS, TRANSITION_KINDS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from './constants'
 import type { SlideTransition, SlideTransitionKind } from './types'
+
+/** Overgangstypene, i den rekkefølgen de tilbys. */
+export const TRANSITION_KINDS = ['none', 'crossfade', 'fade-through'] as const satisfies readonly SlideTransitionKind[]
+
+/**
+ * Standardvarigheten per animert overgangstype, i millisekunder. Toning via
+ * nøytral bakgrunn er 400 ms til sammen: halvparten ut, halvparten inn.
+ */
+export const TRANSITION_DEFAULT_MS: Readonly<Record<Exclude<SlideTransitionKind, 'none'>, number>> = Object.freeze({
+  crossfade: 250,
+  'fade-through': 400,
+})
+
+/** Grensene en lagret overgangsvarighet holdes innenfor, i hele millisekunder. */
+export const TRANSITION_MIN_MS = 100
+export const TRANSITION_MAX_MS = 2000
 
 /** Om en verdi er en av overgangstypene. */
 export function isTransitionKind(value: unknown): value is SlideTransitionKind {
