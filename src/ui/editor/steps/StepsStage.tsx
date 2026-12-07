@@ -15,7 +15,7 @@
  *   setter bare nytt mål; rendereren animerer fra der den står.
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { computeSlideGeometry } from '../../../domain/geometry'
 import { collectLeaves } from '../../../domain/layout'
 import { eligibleElements, elementLabel, stepCount, stepStateAt, stepTiming } from '../../../domain/presentationSteps'
@@ -60,12 +60,11 @@ export function StepsStage({
   const clearTargets = useStepsWorkspace((state) => state.clearTargets)
 
   // Animasjon bare mellom nabotrinn under avspilling; ellers vises raden som den er.
-  const previousRow = useRef(row)
-  const from = previousRow.current
-  const timing = playing && Math.abs(row - from) === 1 ? stepTiming(slide, from, row) : NO_TIMING
-  useEffect(() => {
-    previousRow.current = row
-  }, [row])
+  const from = Math.min(useStepsWorkspace((state) => state.from), count)
+  const timing = useMemo(
+    () => (playing && Math.abs(row - from) === 1 ? stepTiming(slide, from, row) : NO_TIMING),
+    [playing, slide, from, row],
+  )
 
   const state = useMemo(() => stepStateAt(slide, row), [slide, row])
   const value = useMemo(() => ({ ...render, step: { state, timing } }), [render, state, timing])

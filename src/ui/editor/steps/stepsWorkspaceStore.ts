@@ -19,6 +19,8 @@ export interface StepsWorkspaceState {
   slideId: string | null
   /** Valgt rad: 0 er utgangstilstanden, k er tilstanden etter trinn k. */
   row: number
+  /** Raden før den siste endringen: avspillingen animerer fra den til `row` når de er naboer. */
+  from: number
   /** Mål markert på sliden: innholds-id-er og delingsnoders id-er, i den rekkefølgen de ble valgt. */
   targets: readonly string[]
   /**
@@ -43,7 +45,7 @@ export interface StepsWorkspaceState {
   setPlaying: (playing: boolean) => void
 }
 
-const FRESH = { row: 0, targets: [] as readonly string[], playing: false }
+const FRESH = { row: 0, from: 0, targets: [] as readonly string[], playing: false }
 
 export const useStepsWorkspace = create<StepsWorkspaceState>((set, get) => ({
   slideId: null,
@@ -54,7 +56,7 @@ export const useStepsWorkspace = create<StepsWorkspaceState>((set, get) => ({
   forSlide: (slideId) => {
     if (get().slideId !== slideId) set({ slideId, ...FRESH })
   },
-  selectRow: (row) => set({ row: Math.max(0, Math.round(row)) }),
+  selectRow: (row) => set({ from: get().row, row: Math.max(0, Math.round(row)) }),
   setTargets: (targets) => set({ targets: [...new Set(targets)] }),
   toggleTarget: (target) => {
     const current = get().targets
