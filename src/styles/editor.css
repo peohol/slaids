@@ -995,6 +995,23 @@
   color: var(--chrome-accent-text);
 }
 
+/* Egen overgang og antall presentasjonstrinn (§ 24.1 I): stille, i nummerraden. */
+.filmstrip__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.filmstrip__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--chrome-text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .zone-host {
   width: 100%;
   height: 100%;
@@ -4643,7 +4660,8 @@ span.theme-shadow__color {
 @container theme-head (min-width: 720px) {
   .theme-workspace[data-shell='compact'] .theme-tabs {
     order: 0;
-    flex-basis: auto;
+    /* Fanene tar plassen som er igjen og ruller i den, så raden aldri brytes. */
+    flex: 1 1 0;
     border-top: none;
   }
 }
@@ -5719,6 +5737,684 @@ span.theme-shadow__color {
 
 .theme-workspace[data-shell='compact'] .theme-font-sample {
   width: auto;
+}
+
+/* ------------------------------------------------------------------ *
+ * Bunnflatens valg: Tema | Presentasjonstrinn (§ 24.1 I)
+ * ------------------------------------------------------------------ */
+
+.bottom-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  margin-left: 4px;
+  padding: 2px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 999px;
+  background: var(--chrome-bg-inset);
+}
+
+.bottom-switch__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--chrome-text-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.bottom-switch__option:hover {
+  color: var(--chrome-text);
+}
+
+.bottom-switch__option[aria-pressed='true'] {
+  background: var(--chrome-bg-raised);
+  color: var(--chrome-text);
+  box-shadow: 0 1px 2px var(--chrome-shadow);
+}
+
+.bottom-switch__option[aria-pressed='true'] svg {
+  color: var(--chrome-accent);
+}
+
+.bottom-switch__option:focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 1px;
+}
+
+/* Smalt hode: bare ikonet på det som ikke er valgt. */
+@container theme-head (max-width: 760px) {
+  .bottom-switch__option[aria-pressed='false'] span {
+    display: none;
+  }
+}
+
+.theme-workspace[data-shell='compact'] .bottom-switch {
+  margin: 6px 0;
+}
+
+/* En finger trenger hele 44 px; valget mister rammen sin i stedet for å bli høyere enn raden. */
+:root[data-coarse='true'] .bottom-switch {
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+
+:root[data-coarse='true'] .bottom-switch__option {
+  min-width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+
+/*
+ * Med et panel oppe på kompakt flate er bunnflaten én rad: valget, som bare
+ * ikoner, og temafanene ved siden av – veien tilbake til begge, uten å ta
+ * panelets plass.
+ */
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .bottom-switch {
+  margin: 0;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .bottom-switch__option span {
+  display: none;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .bottom-switch__option {
+  padding: 0 10px;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .theme-tabs {
+  order: 0;
+  flex-basis: auto;
+  flex: 1 1 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * Arbeidsflaten «Presentasjonstrinn»
+ * ------------------------------------------------------------------ */
+
+.steps-workspace__why {
+  max-width: 52ch;
+  margin: 0;
+}
+
+.steps-workspace[data-kind='derived'] {
+  padding: 16px;
+}
+
+.steps-mini {
+  height: 24px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+
+/*
+ * Trinnlisten er en rekkefølge og tegnes som en: nummererte stasjoner på én
+ * loddrett linje, med utgangstilstanden øverst. Den valgte stasjonen er fylt.
+ */
+.steps-list {
+  --steps-station: 24px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 280px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.steps-list__item {
+  position: relative;
+}
+
+/* Linjen mellom stasjonene. */
+.steps-list__item + .steps-list__item::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: calc(8px + var(--steps-station) / 2 - 1px);
+  width: 2px;
+  height: 14px;
+  background: var(--chrome-border-strong);
+}
+
+.steps-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--chrome-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.steps-row:hover {
+  background: var(--chrome-overlay-hover);
+}
+
+.steps-row[aria-current='step'] {
+  background: var(--chrome-accent-soft);
+}
+
+.steps-row:focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: -2px;
+}
+
+.steps-row__number {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--steps-station);
+  height: var(--steps-station);
+  border: 2px solid var(--chrome-border-strong);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--chrome-bg-raised);
+  color: var(--chrome-text-dim);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps-row[aria-current='step'] .steps-row__number {
+  border-color: var(--chrome-accent);
+  background: var(--chrome-accent);
+  color: #fff;
+}
+
+.steps-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.steps-row__title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.steps-row__description {
+  overflow: hidden;
+  color: var(--chrome-text-dim);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.steps-row__warning {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-top: 3px;
+  color: var(--chrome-warning);
+}
+
+.steps-list__tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--chrome-border);
+}
+
+.steps-list__tools .btn--primary {
+  margin-right: auto;
+}
+
+/* Markeringen på sliden. */
+.steps-marking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--chrome-bg-inset);
+}
+
+.steps-marking__label {
+  color: var(--chrome-text-dim);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.steps-marking__empty {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.steps-marking__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.steps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--chrome-border-control);
+  border-radius: 999px;
+  background: var(--chrome-bg-raised);
+}
+
+.steps-chip[data-group] {
+  border-style: dashed;
+}
+
+.steps-chip__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 8px;
+  border: none;
+  background: none;
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.steps-chip__label > span:first-of-type {
+  overflow: hidden;
+  max-width: 22ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.steps-chip__note {
+  color: var(--chrome-text-faint);
+}
+
+.steps-chip__remove {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 2px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--chrome-text-dim);
+  cursor: pointer;
+}
+
+.steps-chip__remove:hover {
+  background: var(--chrome-overlay-hover);
+  color: var(--chrome-text);
+}
+
+/* Handlingene i ett trinn: fire rader, de som er på, er åpne. */
+.step-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-action {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--chrome-border);
+}
+
+.step-action__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px 0 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--chrome-text-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step-action__toggle:hover {
+  background: var(--chrome-overlay-hover);
+  color: var(--chrome-text);
+}
+
+.step-action__toggle[aria-pressed='true'] {
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+
+.step-action__toggle:focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 1px;
+}
+
+.step-action__check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--chrome-border-control);
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.step-action__toggle[aria-pressed='true'] .step-action__check {
+  border-color: var(--chrome-accent);
+  background: var(--chrome-accent);
+  color: #fff;
+}
+
+.step-action__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.step-action__targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.step-action__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.step-action__controls .range-control {
+  flex: 1 1 200px;
+  min-width: 180px;
+}
+
+.steps-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--chrome-text-dim);
+  font-size: var(--text-xs);
+}
+
+.steps-warnings li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.steps-warnings .icon {
+  flex: 0 0 auto;
+  color: var(--chrome-warning);
+}
+
+/* Utgangstilstanden, element for element. */
+.steps-initial {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.steps-initial__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--chrome-border);
+}
+
+.steps-initial__row[data-marked] {
+  box-shadow: inset 3px 0 0 var(--chrome-accent);
+  padding-left: 8px;
+}
+
+.steps-initial__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.steps-initial__auto {
+  padding-left: 8px;
+  color: var(--chrome-text-faint);
+  font-size: var(--text-xs);
+}
+
+.steps-segmented {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border: 1px solid var(--chrome-border-control);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.steps-segmented__option {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  background: var(--chrome-bg-raised);
+  color: var(--chrome-text-dim);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.steps-segmented__option + .steps-segmented__option {
+  border-left: 1px solid var(--chrome-border-control);
+}
+
+.steps-segmented__option[aria-pressed='true'] {
+  background: var(--chrome-accent-soft);
+  color: var(--chrome-accent-text);
+  font-weight: 600;
+}
+
+.steps-segmented__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.steps-segmented__option:focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: -2px;
+}
+
+/* Kompakt: kolonnene under hverandre, listen og handlingene i full bredde. */
+.theme-workspace[data-shell='compact'] .steps-list {
+  width: auto;
+  max-height: none;
+}
+
+.theme-workspace[data-shell='compact'] .step-action {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.theme-workspace[data-shell='compact'] :is(.steps-row, .step-action__toggle, .steps-segmented__option) {
+  min-height: 40px;
+}
+
+/* Med finger er alt som trykkes på, minst 44 px høyt – også brikkene i «Markert». */
+:root[data-coarse='true'] :is(.steps-row, .step-action__toggle, .steps-segmented__option, .steps-chip__label) {
+  min-height: 44px;
+}
+
+:root[data-coarse='true'] .steps-chip__remove {
+  width: 44px;
+  height: 44px;
+  margin-right: 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * Scenen mens trinn forhåndsvises
+ * ------------------------------------------------------------------ */
+
+/* En tynn ramme rundt hele scenen: dette er en forhåndsvisning, ikke redigering. */
+.stage-viewport[data-step-preview] {
+  box-shadow: inset 0 0 0 2px var(--chrome-accent);
+}
+
+.steps-stage-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--chrome-accent);
+  border-radius: 999px;
+  background: var(--chrome-bg-raised);
+  box-shadow: 0 2px 8px var(--chrome-shadow);
+  color: var(--chrome-text);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+/* Merket får fokus når avspillingen starter, for tastenes skyld; det er ingen tabulatorstopp. */
+.steps-stage-badge:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.steps-stage-badge > .icon {
+  color: var(--chrome-accent);
+}
+
+.steps-stage-badge__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 4px;
+  border-left: 1px solid var(--chrome-border);
+}
+
+/* Målene ligger over sliden i slidens egne mål; bare knappene tar imot trykk. */
+.steps-targets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.steps-target {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--slaids-card-radius, 16px);
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.steps-target:hover {
+  box-shadow: inset 0 0 0 4px var(--chrome-preview-mark-strong);
+}
+
+.steps-target:focus-visible {
+  outline: 6px solid var(--chrome-focus-ring, var(--chrome-accent));
+  outline-offset: 4px;
+}
+
+.steps-target[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 6px var(--chrome-accent),
+    0 0 0 12px var(--chrome-accent-soft);
+}
+
+/* Et skjult element står igjen som et svakt omriss, så det kan velges. */
+.steps-targets:not([data-audience]) .steps-target[data-hidden] {
+  border: 4px dashed var(--chrome-preview-mark-strong);
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 18px,
+    var(--chrome-preview-mark) 18px 22px
+  );
+}
+
+.steps-target__tag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--chrome-bg-raised);
+  color: var(--chrome-text-dim);
+  font-family: system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.steps-group-outline {
+  box-sizing: border-box;
+  border: 6px dashed var(--chrome-accent);
+  border-radius: calc(var(--slaids-card-radius, 16px) + 8px);
+  pointer-events: none;
+}
+
+.steps-group-outline__label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--chrome-accent);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /*
