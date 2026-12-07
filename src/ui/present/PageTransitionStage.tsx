@@ -33,7 +33,7 @@
  * overgang kan bli stående, og markøren venter aldri på den.
  */
 
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { DeckPage } from '../../domain/pages'
 import { NO_TRANSITION, type PlayedTransition } from '../../domain/transitions'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
@@ -115,7 +115,11 @@ export function PageTransitionStage({
     setShown({ page, step, motion })
   }
 
-  useEffect(() => {
+  /*
+   * Meldingen går før bildet tegnes: `data-transition` og `data-animating` står
+   * på visningen i det samme bildet som kopien, ikke ett bilde etter.
+   */
+  useLayoutEffect(() => {
     if (!run) return
     onTransitionChange?.(run.transition.kind)
     const timer = window.setTimeout(
