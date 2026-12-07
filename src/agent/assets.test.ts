@@ -1001,6 +1001,9 @@ describe('get_presentation og inspect_slide', () => {
       kind: 'content',
       hasTitle: true,
       title: '',
+      // Overgangen arves (ingen valgt), og sliden har ingen presentasjonstrinn.
+      transition: { own: null, effective: { kind: 'none', durationMs: 0, source: 'default' } },
+      stepCount: 0,
     })
     // A description, not the document: no layout tree, no rich text, no sandbox.
     expect(Object.keys(view)).not.toContain('slidesJson')
