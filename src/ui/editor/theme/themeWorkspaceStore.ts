@@ -39,6 +39,23 @@ import { isThemeTab, type ThemeTabId } from './themeTabs'
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
 export type ThemeShell = 'desktop' | 'compact'
 
+/**
+ * Hva bunnflaten viser (§ 24.1 I): temaet eller sidens presentasjonstrinn. De
+ * deler én flate – samme høyde, sammenfolding og kikk – og ett er åpent om
+ * gangen. Valget huskes mellom økter som en UI-preferanse.
+ */
+export const BOTTOM_SURFACES = [
+  { id: 'theme', label: 'Tema', icon: 'palette' },
+  { id: 'steps', label: 'Presentasjonstrinn', icon: 'steps' },
+] as const
+
+export type BottomSurface = (typeof BOTTOM_SURFACES)[number]['id']
+
+function readSurface(): BottomSurface {
+  const stored = readPref<unknown>('bottomWorkspace.surface', 'theme')
+  return BOTTOM_SURFACES.some((surface) => surface.id === stored) ? (stored as BottomSurface) : 'theme'
+}
+
 /** Høyden flaten åpner med før personen har valgt en selv, i CSS-piksler. */
 export const DEFAULT_WORKSPACE_HEIGHT: Record<ThemeShell, number> = { desktop: 300, compact: 320 }
 
@@ -90,6 +107,8 @@ function readHoverOpens(): boolean {
 export interface ThemeWorkspaceState {
   /** Om flaten hører til en presentasjon som er åpen i editoren. */
   open: boolean
+  /** Hva flaten viser: temaet eller presentasjonstrinnene. */
+  surface: BottomSurface
   tab: ThemeTabId
   /** Sammenfoldet: bare fanerekken vises. Flaten kan ikke lukkes helt. */
   collapsed: boolean
@@ -116,6 +135,8 @@ export interface ThemeWorkspaceState {
   attach: (presentation: Presentation, expanded?: boolean) => void
   /** Editoren lukkes: flaten hører ikke lenger til noen presentasjon. */
   detach: () => void
+  /** Vis temaet eller presentasjonstrinnene; å velge er å be om å se, så flaten foldes ut. */
+  setSurface: (surface: BottomSurface) => void
   setTab: (tab: ThemeTabId) => void
   /** Fold ut og la den stå. */
   expand: () => void
@@ -146,6 +167,7 @@ const FOLDED = { collapsed: true, peeking: false, example: NO_EXAMPLE } as const
 
 export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
   open: false,
+  surface: readSurface(),
   tab: readTab(),
   collapsed: true,
   peeking: false,
@@ -177,10 +199,16 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     retainRestoreLogo(ORIGIN_OWNER, null)
     set({ open: false, ...FOLDED, origin: null, showingOrigin: false })
   },
+  setSurface: (surface) => {
+    writePref('bottomWorkspace.surface', surface)
+    // Eksemplet hører til temaet; det står ikke igjen over presentasjonstrinnene.
+    set({ surface, ...UNFOLDED, ...(surface === 'theme' ? {} : { example: NO_EXAMPLE }) })
+  },
   setTab: (tab) => {
     writePref('themeWorkspace.tab', tab)
-    // Å velge en fane er å be om å se den, og å la den stå.
-    set({ tab, ...UNFOLDED })
+    // Å velge en fane er å be om å se den, og å la den stå – på temaet.
+    writePref('bottomWorkspace.surface', 'theme')
+    set({ tab, surface: 'theme', ...UNFOLDED })
   },
   expand: () => set(UNFOLDED),
   collapse: () => set(FOLDED),
@@ -203,7 +231,7 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
     set({ height: next })
   },
   setExample: (shell, visible) =>
-    set({ example: { ...get().example, [shell]: visible }, ...(visible ? UNFOLDED : {}) }),
+    set({ example: { ...get().example, [shell]: visible }, ...(visible ? { ...UNFOLDED, surface: 'theme' } : {}) }),
   toggleGroup: (id) => {
     const next = new Set(get().closedGroups)
     if (next.has(id)) next.delete(id)
