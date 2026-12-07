@@ -29,6 +29,7 @@ import { collectLeaves } from '../domain/layout'
 import { geometryForTheme } from '../domain/metrics'
 import { deckPages, type DeckPage } from '../domain/pages'
 import { findContentSlide } from '../domain/presentation'
+import { stepStateAt } from '../domain/presentationSteps'
 import { sectionAt } from '../domain/testDecks'
 import { realImageBase64 } from '../domain/testImages'
 import type { AgentContext } from '../agent/types'
@@ -526,5 +527,51 @@ describe('video (§ 26.1, 1A.2)', () => {
       expect(document.html).not.toContain('<button')
       expect(document.html).not.toMatch(/youtube\.com|youtu\.be|ytimg/)
     }
+  })
+})
+
+describe('presentasjonstrinn i forhåndsbildet (§ 24.1 E, H)', () => {
+  it('tegner tilstanden i et trinn bare når det er bedt om, med samme rektangler', async () => {
+    const context = testAgentContext()
+    const deck = await newAgentDeck(context)
+    const base = { presentationId: deck.presentationId, slideId: deck.slideId }
+    const split = await agentOperation<{ childNodeIds: string[] }>(context, 'split_zone', {
+      ...base,
+      nodeId: deck.rootNodeId,
+      axis: 'x',
+      weights: [1, 1],
+    })
+    for (const nodeId of split.childNodeIds) {
+      await agentOperation(context, 'set_zone_card', { ...base, nodeId, kind: 'titled-card', title: [{ text: 'Kort' }] })
+    }
+    const inspected = await agentOperation<{ zones: { nodeId: string; stepTargetId?: string }[] }>(context, 'inspect_slide', base)
+    const [, second] = split.childNodeIds.map((nodeId) => inspected.zones.find((zone) => zone.nodeId === nodeId)!.stepTargetId!)
+    await agentOperation(context, 'set_presentation_steps', {
+      ...base,
+      steps: [{ actions: [{ kind: 'reveal', targets: [second] }] }, { actions: [{ kind: 'highlight', targets: [second] }] }],
+    })
+    const presentation = await storedPresentation(context, deck.presentationId)
+    const slide = findContentSlide(presentation, deck.slideId)!
+    const page = pageFor(presentation, deck.slideId)
+    const at = (step?: number) =>
+      previewDocument({
+        presentation,
+        page,
+        assets: dataUrlAssetSource(new Map()),
+        ...(step === undefined ? {} : { step: stepStateAt(slide, step) }),
+      }).html
+    const stateOf = (html: string, nodeId: string) =>
+      new RegExp(`data-node-id="${nodeId}"[^>]*data-step-state="([a-z]+)"|data-step-state="([a-z]+)"[^>]*data-node-id="${nodeId}"`).exec(html)?.slice(1).find(Boolean)
+
+    // Uten trinn: alt innhold, og ingen trinnmarkering i det hele tatt.
+    expect(at()).not.toMatch(/data-step-state="/)
+    expect(stateOf(at(0), split.childNodeIds[1])).toBe('hidden')
+    expect(stateOf(at(0), split.childNodeIds[0])).toBe('visible')
+    expect(stateOf(at(2), split.childNodeIds[0])).toBe('dimmed')
+    expect(stateOf(at(2), split.childNodeIds[1])).toBe('focused')
+    // Geometrien er den samme i alle trinn.
+    const rects = (html: string) => html.match(/left:[\d.]+px;top:[\d.]+px;width:[\d.]+px;height:[\d.]+px/g)
+    expect(rects(at(0))).toEqual(rects(at()))
+    expect(rects(at(2))).toEqual(rects(at()))
   })
 })

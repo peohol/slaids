@@ -154,6 +154,19 @@ describe('presentasjonstrinn', () => {
     expect(unknown.ok ? null : unknown.error.code).toBe('INVALID_STEPS')
   })
 
+  it('avviser en utgangstilstand uten trinn i stedet for å glemme den stille', () => {
+    const { presentation, slideId, a } = deck()
+    for (const targetId of [a, 'ukjent']) {
+      const result = setPresentationSteps(presentation, { slideId, steps: [], initialVisibility: { [targetId]: 'hidden' } })
+      expect(result.ok ? null : result.error).toMatchObject({ code: 'INVALID_STEPS', details: { slideId } })
+    }
+    // Tom liste uten overstyringer, eller med `null`/`{}`, fjerner bare trinnene.
+    const set = unwrap(setPresentationSteps(presentation, { slideId, steps: [{ actions: [reveal(a)] }], initialVisibility: { [a]: 'visible' } }))
+    for (const initialVisibility of [undefined, null, {}]) {
+      expect('presentationSteps' in contentAt(unwrap(setPresentationSteps(set, { slideId, steps: [], initialVisibility })), 1)).toBe(false)
+    }
+  })
+
   it('svarer med samme dokument når sekvensen er den samme', () => {
     const { presentation, slideId, a } = deck()
     const set = unwrap(setPresentationSteps(presentation, { slideId, steps: [{ id: 's', actions: [reveal(a)] }] }))
