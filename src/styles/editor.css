@@ -995,6 +995,23 @@
   color: var(--chrome-accent-text);
 }
 
+/* Egen overgang og antall presentasjonstrinn (§ 24.1 I): stille, i nummerraden. */
+.filmstrip__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.filmstrip__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--chrome-text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .zone-host {
   width: 100%;
   height: 100%;
