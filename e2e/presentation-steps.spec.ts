@@ -290,9 +290,6 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
 
   test('videoen på en side med overgang i arv: momentant skifte og aldri to spillere', async ({ page }) => {
     const built = await presentStepsDeck(page)
-    await goToPage(page, built, P.overrides)
-    await page.keyboard.press('End')
-    await page.keyboard.press('Home')
     await goToPage(page, built, P.video)
     const surface = presentView(page).getByTestId('video-page')
     await expect(surface.getByTestId('video-placeholder')).toContainText('Testvideo')
@@ -301,9 +298,12 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     await expect(frame).toHaveAttribute('data-state', 'playing')
     await frame.evaluate((element) => ((element as unknown as { firstVisit: boolean }).firstVisit = true))
     const stop = await recordMotion(page)
+    // Videosiden har knappene festet under sliden; miniappsiden har dem ikke på
+    // skrivebordet, så veien tilbake derfra er piltasten.
     await page.getByTestId('present-next').click()
     await playerSettled(page)
-    await page.getByTestId('present-prev').click()
+    await expect(presentView(page)).toHaveAttribute('data-page', String(P.miniapp))
+    await page.keyboard.press('ArrowLeft')
     await playerSettled(page)
     const record = await stop()
     expect(record.transitions, 'momentant til og fra en videoside').toEqual([])
