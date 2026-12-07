@@ -3,8 +3,9 @@
  * (§ 24.1 I): sliden tegnet med den ekte rendereren i tilstanden på valgt rad,
  * med mål som kan markeres direkte på den.
  *
- * - Tilstanden gis rendereren gjennom `SlideRenderContext.step`, akkurat som i
- *   presentasjonsmodus. Ingen egen tegning av sliden, og ingen endring av
+ * - Tilstanden gis rendereren gjennom `PageStepProvider` rundt bare denne
+ *   sliden, akkurat som i presentasjonsmodus; filmstripen og miniatyrene får
+ *   den aldri. Ingen egen tegning av sliden, og ingen endring av
  *   geometrien: sonene står der de alltid står.
  * - Skjulte elementer tegnes ikke, men får et svakt stiplet omriss over seg så
  *   de kan velges – med mindre «Som publikum» er trykket inn.
@@ -22,7 +23,7 @@ import { eligibleElements, elementLabel, stepCount, stepStateAt, stepTiming } fr
 import type { ContentSlide, Rect } from '../../../domain/types'
 import { Icon } from '../../components/Icon'
 import { SlideProgressBar } from '../../slide/SlideProgressBar'
-import { SlideRenderProvider, useSlideGeometryOptions, useSlideRender } from '../../slide/SlideRenderContext'
+import { PageStepProvider, useSlideGeometryOptions } from '../../slide/SlideRenderContext'
 import { SlideView, absoluteStyle } from '../../slide/SlideView'
 import { StageSurface } from '../StageSurface'
 import type { StageZoom } from '../stageView'
@@ -44,7 +45,6 @@ export function StepsStage({
   zoom?: StageZoom
   onZoomChange?: (update: (current: StageZoom) => StageZoom) => void
 }) {
-  const render = useSlideRender()
   const options = useSlideGeometryOptions()
   const count = stepCount(slide)
   const rawRow = useStepsWorkspace((state) => state.row)
@@ -67,7 +67,7 @@ export function StepsStage({
   )
 
   const state = useMemo(() => stepStateAt(slide, row), [slide, row])
-  const value = useMemo(() => ({ ...render, step: { state, timing } }), [render, state, timing])
+  const value = useMemo(() => ({ state, timing }), [state, timing])
   const geometry = computeSlideGeometry(slide, options)
   const eligible = new Set(eligibleElements(slide))
   const leaves = collectLeaves(slide.root).filter((leaf) => leaf.content && eligible.has(leaf.content.id))
@@ -163,7 +163,7 @@ export function StepsStage({
       }}
     >
       {() => (
-        <SlideRenderProvider value={value}>
+        <PageStepProvider value={value}>
           <SlideView slide={slide} className="slide--steps">
             <SlideProgressBar pageId={slide.id} />
             {!playing && (
@@ -203,7 +203,7 @@ export function StepsStage({
               </div>
             )}
           </SlideView>
-        </SlideRenderProvider>
+        </PageStepProvider>
       )}
     </StageSurface>
   )
