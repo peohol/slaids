@@ -138,13 +138,13 @@ export const setPresentationStepsOperation = defineOperation({
     steps: z
       .array(stepInputSchema)
       .max(MAX_PRESENTATION_STEPS)
-      .describe(`Hele sekvensen i rekkefølge, høyst ${MAX_PRESENTATION_STEPS} trinn. Tom liste fjerner alle trinn.`),
+      .describe(`Hele sekvensen i rekkefølge, høyst ${MAX_PRESENTATION_STEPS} trinn. Tom liste fjerner alle trinn (og overstyringene); en tom liste sammen med overstyringer i initialVisibility avvises.`),
     initialVisibility: z
       .record(targetIdSchema, z.enum(['hidden', 'visible']))
       .nullable()
       .optional()
       .describe(
-        'Eksplisitt utgangstilstand per mål, for det som skal avvike fra den avledede (først avdekket = skjult, ellers synlig). En overstyring på en gruppe gjelder elementene under den som ikke har sin egen. Utelatt beholder dagens overstyringer; null fjerner dem alle.',
+        'Eksplisitt utgangstilstand per mål, for det som skal avvike fra den avledede (først avdekket = skjult, ellers synlig). En overstyring på en gruppe gjelder elementene under den som ikke har sin egen. Utelatt beholder dagens overstyringer; null fjerner dem alle. Kan bare lagres sammen med minst ett trinn: overstyringer med en tom trinnliste avvises med INVALID_STEPS.',
       ),
   }),
   run(context, input): Promise<AgentResult<SetPresentationStepsView>> {
