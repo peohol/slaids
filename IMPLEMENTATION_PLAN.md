@@ -5381,6 +5381,12 @@ i motsatt retning. Overgang spilles bare mellom nabosider (indeksforskjell
   avspillingskapabilitet og uten `InteractiveSlideSurface`, så det aldri
   finnes to aktive spillere eller miniapper. Den inngående siden er den
   eneste som får kapabiliteten, akkurat som i dag.
+- Kopien tegnes, ved både `crossfade` og `fade-through`, i trinnet den ble
+  forlatt i: `stepStateAt(slide, trinn ved avreise)` uten `timing`, altså
+  momentant og uendret under hele overgangen. Den inngående siden tegnes i
+  trinnet den kommer inn i (trinn 0 fremover, siste trinn bakover), også
+  uten animasjon. Skjult innhold blinker dermed aldri fram, og nedtoning
+  forsvinner ikke, i noen retning.
 - Mesh-animasjonen følger den felles tidsbasen (§ 14.2); en overgang starter
   den ikke på nytt. Fremdriftsindikatoren beholder betydningen sin og skal
   ikke hoppe eller vises dobbelt på en synlig forstyrrende måte.
@@ -5415,8 +5421,9 @@ Reglene, per element `e`:
    overstyring sier det; ellers gjelder overstyringen på nærmeste gruppe over
    `e` som har en; ellers er `e` skjult hvis og bare hvis dens første
    synlighetshandling (første `reveal` eller `hide` som treffer `e`, direkte
-   eller gjennom en gruppe, i trinnenes rekkefølge) er `reveal`. Ingen
-   fremheving i trinn 0.
+   eller gjennom en gruppe, i trinnenes rekkefølge) er `reveal`. Treffer
+   både `reveal` og `hide` `e` i det første trinnet som berører den, avgjør
+   det nærmeste målet, som i regel 2. Ingen fremheving i trinn 0.
 2. **Et trinn** anvendes på tilstanden før det: `reveal` gjør målene synlige,
    `hide` skjuler dem; treffer begge samme element i ett trinn, gjelder
    handlingen med det nærmeste målet (elementet selv, ellers den innerste
@@ -5461,8 +5468,10 @@ Trinnene peker på stabile id-er, aldri på posisjon. Én funksjon,
 `reconcilePresentationSteps(before, after)` (A), avstemmer hver
 innholdsslide (parret på slide-id) mellom dokumentet **før kommandoen** og
 dokumentet **når hele kommandoen er ferdig**. Den kjøres én gang per
-kommando i den felles commit-veien som editoren og Agent Core begge bruker,
-aldri ved mellomliggende `withSlide`-skrivinger inne i en kommando: en
+kommando der en kommando blir et nytt dokument – i dag to steder: `commit`
+i `src/state/store.ts` (editoren) og `mutatePresentation` i
+`src/agent/presentation.ts` (Agent Core). Aldri ved mellomliggende
+`withSlide`-skrivinger inne i en kommando: en
 flytting som først tømmer kilden og så fyller målet (`transferZoneContent`),
 skal ikke miste trinnet underveis. En variant uten `before` kjøres i
 `repairPresentation` ved innlasting. Ingen enkeltkommando trenger å huske
@@ -5477,6 +5486,10 @@ avstemmer.
   fjernes målet. Gir dette samme id i både `reveal` og `hide` i ett trinn,
   beholdes den i handlingen hvis mål var nærmest elementet i `before`, og
   fjernes fra den andre.
+- En overstyring av utgangstilstanden på en gruppe som forsvant, erstattes
+  på samme måte av overstyringer på elementene den hadde i `before` som
+  fortsatt finnes, med mindre et element har sin egen. Utgangstilstanden for
+  elementene som er igjen, snur dermed ikke.
 - Så fjernes handlinger uten mål (ikke `clear-highlight`), trinn uten
   handlinger, overstyringer av utgangstilstanden for mål som er borte, og
   `presentationSteps` når ingen trinn står igjen. Resultatet er
@@ -5514,11 +5527,16 @@ avstemmer.
 
 ### E. Rendring av trinntilstanden
 
-- Ny valgfri del av `SlideRenderContext`: `step?: { state: StepState;
-  timing: ReadonlyMap<string, number> }`. Uten den – editor, miniatyrer,
+- Trinntilstanden gis **per side**, aldri i den dekkvide
+  `SlideRenderContext` (som spilleren og editoren deler med filmstripen og
+  alle miniatyrer). En egen provider, `PageStepProvider` med verdien
+  `{ state: StepState; timing?: ReadonlyMap<string, number> }`, legges
+  rundt nøyaktig én sides undertre, slik `PageColorsProvider` gjør med
+  fargene, og `SlideView` leser den med `usePageStep()`. Spilleren gir én
+  til `current` og én til `leaving`; editorens trinnforhåndsvisning gir den
+  bare til scenens slide. Uten provider – editor, filmstripe, miniatyrer,
   PDF, delt forhåndsvisning, agentens preview uten `step` – tegnes sliden
-  nøyaktig som i dag, med samme DOM. Bare spilleren og editorens
-  trinnforhåndsvisning gir den.
+  nøyaktig som i dag, med samme DOM.
 - Effekten legges på endesonens eget element (`.slide-zone`), som skal
   beholde nøyaktig samme rektangel: aldri transform, størrelse, marg,
   display eller noe som endrer layout eller fit.
@@ -5612,7 +5630,7 @@ Ingen PDF-side per trinn.
   sekvensen på scenen med neste/forrige og piltastene.
 - **Forhåndsvisning.** Når arbeidsflaten er åpen på en innholdsslide med
   trinn, viser scenen tilstanden på valgt rad med ekte renderer og
-  `SlideRenderContext.step`. Det skal være tydelig: et merke på scenen
+  `PageStepProvider` rundt scenens slide (aldri filmstripen). Det skal være tydelig: et merke på scenen
   («Trinn 2 av 4 – forhåndsvisning»), og skjulte elementer tegnes som
   svake omriss slik at de kan velges, med en bryter for å se det publikum
   ser. Tekstredigering er av så lenge forhåndsvisningen vises.
@@ -5694,13 +5712,16 @@ Navnene er bindende for D og F; endringer avtales med F.
 ### L. Arbeidsdeling, filansvar og PR-rekkefølge
 
 Koordinatoren (denne paragrafen) eier kontrakten. Én eier per fil; den
-som trenger en endring i en annens fil, avtaler den med eieren.
+som trenger en endring i en annens fil, avtaler den med eieren. A oppretter
+`transitions.ts` og `presentationSteps.ts` med grunnfunksjonene og tabellene
+valideringen og avstemmingen trenger; B og C bygger videre i de samme filene,
+så ingen regel finnes i to utgaver.
 
 | Tråd | Eier | PR |
 |---|---|---|
-| A | typer i `types.ts`, skjema v31 og validering, kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcilePresentationSteps` i commit-veien, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
-| C | `src/domain/presentationSteps.ts` (tilstand, tid, beskrivelser, varsler), `src/ui/present/presentationCursor.ts`, trinneffekten i `SlideView`/flatelagene og `SlideRenderContext.step`, markøren i `PresentationPlayer` | C1 (ren domene og markør) kan bygge på A1s gren; C2 (spiller og rendring) etter A1 |
-| B | `src/domain/transitions.ts`, sideovergangen i spilleren (egen komponent rundt sidene), overgangsgruppen i editoren | B1 etter A1; spillerdelen rebases på C2 |
+| A | typer i `types.ts`, skjema v31 og validering, grunnfunksjonene og tabellene begge bygger på (standarder og grenser i `transitions.ts` og `presentationSteps.ts`, `eligibleElements`, `resolveStepTarget`), kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcilePresentationSteps` i begge commit-veiene, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
+| C | resten av `src/domain/presentationSteps.ts` (tilstand, tid, beskrivelser, varsler), `src/ui/present/presentationCursor.ts`, trinneffekten i `SlideView`/flatelagene og `PageStepProvider`, markøren i `PresentationPlayer` | C1 (ren domene og markør) kan bygge på A1s gren; C2 (spiller og rendring) etter A1 |
+| B | resten av `src/domain/transitions.ts` (`resolveSlideTransition`), sideovergangen i spilleren (egen komponent rundt sidene), overgangsgruppen i editoren | B1 etter A1; spillerdelen rebases på C2 |
 | D | arbeidsflaten «Presentasjonstrinn», den delte bunnflaten med temaflaten, forhåndsvisning, valg av mål, avspilling på scenen, filmstripemerker | etter A1, C1 og C2 |
 | E | Agent Core-operasjoner, REST/MCP-skjemaer, docs og agentinstruksjoner | etter A1, C1 og B1 |
 | F | testpresentasjon, e2e- og integrasjonstester, visuell kontroll | testplan straks; tester etter hvert som PR-ene kommer; sist |
@@ -5729,6 +5750,9 @@ gjennomsiktige kort med bakgrunnsuskarphet. Kontroller:
 - Videoer og miniapper virker som før; aldri to aktive spillere.
 - `prefers-reduced-motion` gir momentane endringer med samme trinn.
 - Bakgrunnsuskarpheten er bevart på nedtonede og avdekkede kort.
+- Under en overgang, i begge retninger, endrer ingen skjult eller nedtonet
+  tilstand seg på den utgående siden, og filmstripens miniatyrer viser
+  aldri trinntilstand.
 - Desktop og mobil er tilfredsstillende.
 - REST, MCP og editoren gir samme resultat for samme endring.
 
