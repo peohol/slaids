@@ -12,9 +12,12 @@
 
 import { z } from 'zod'
 import { setDeckTransition, setSectionTransition, setSlideTransition } from '../../domain/commands'
-import { TRANSITION_DEFAULT_MS, TRANSITION_KINDS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/constants'
 import { ok } from '../../domain/result'
 import {
+  TRANSITION_DEFAULT_MS,
+  TRANSITION_KINDS,
+  TRANSITION_MAX_MS,
+  TRANSITION_MIN_MS,
   slideTransitionLevels,
   transitionDuration,
   type ResolvedTransition,

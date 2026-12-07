@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SURFACE_PROPERTIES, surfaceStepList } from '../../domain/surfaceEffect'
-import { TRANSITION_DEFAULT_MS } from '../../domain/constants'
+import { TRANSITION_DEFAULT_MS } from '../../domain/transitions'
 import { DEFAULT_DIM_OPACITY, STEP_DEFAULT_MS } from '../../domain/presentationSteps'
 import {
   ACCENT_RULE,

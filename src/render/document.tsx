@@ -42,7 +42,7 @@ import type { Presentation } from '../domain/types'
 import { deckLogoLayout } from '../domain/logo'
 import { AssetSourceProvider, type AssetUrlSource } from '../state/assetSource'
 import { DeckPageView } from '../ui/slide/DeckPageView'
-import { SlideRenderProvider, type SlideRenderValue } from '../ui/slide/SlideRenderContext'
+import { PageStepProvider, SlideRenderProvider, type SlideRenderValue } from '../ui/slide/SlideRenderContext'
 import { previewFontFamilies, type PreviewFonts } from './fonts'
 import { PREVIEW_STYLESHEETS } from './styles'
 
@@ -107,7 +107,7 @@ export function previewDocument(request: PreviewDocumentRequest): PreviewDocumen
   const { presentation, page } = request
   const pages = deckPages(presentation)
   const fonts = documentFonts(presentation, request.fonts)
-  const markup = pageMarkup(request.assets, renderValue(request, pages), page)
+  const markup = pageMarkup(request.assets, renderValue(request, pages), page, request.step)
   return {
     html: documentHtml(
       fonts,
@@ -120,7 +120,7 @@ export function previewDocument(request: PreviewDocumentRequest): PreviewDocumen
   }
 }
 
-export interface DeckDocumentRequest extends Omit<PreviewDocumentRequest, 'page'> {
+export interface DeckDocumentRequest extends Omit<PreviewDocumentRequest, 'page' | 'step'> {
   /**
    * Sidene som skal med, i rekkefølge. Utelatt betyr hele dekket, slik
    * `deckPages` gir det med eierens henvisningsformat.
@@ -240,11 +240,14 @@ function renderValue(
 }
 
 /** Én side, tegnet av `DeckPageView` i konteksten `renderValue` gir. */
-function pageMarkup(assets: AssetUrlSource, value: SlideRenderValue, page: DeckPage): string {
+function pageMarkup(assets: AssetUrlSource, value: SlideRenderValue, page: DeckPage, step?: StepState): string {
+  // Et trinn tegnes statisk: uten `timing` er hver endring momentan (§ 24.1 E).
+  // Uten trinn finnes ingen provider, og markupen er den samme som før.
+  const view = <DeckPageView page={page} />
   return renderToStaticMarkup(
     <AssetSourceProvider value={assets}>
       <SlideRenderProvider value={value}>
-        <DeckPageView page={page} />
+        {step ? <PageStepProvider value={{ state: step }}>{view}</PageStepProvider> : view}
       </SlideRenderProvider>
     </AssetSourceProvider>,
   )

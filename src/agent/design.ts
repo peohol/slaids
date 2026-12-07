@@ -80,7 +80,7 @@ import {
   IMAGE_WORKFLOW_FORBIDDEN_CLOSINGS,
 } from '../domain/imageWorkflow'
 import { surfaceStepList } from '../domain/surfaceEffect'
-import { TRANSITION_DEFAULT_MS } from '../domain/constants'
+import { TRANSITION_DEFAULT_MS } from '../domain/transitions'
 import { DEFAULT_DIM_OPACITY, STEP_DEFAULT_MS } from '../domain/presentationSteps'
 
 /**
