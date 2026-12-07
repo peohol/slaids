@@ -23,6 +23,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { fillCss, type Fill } from '../../domain/fill'
 import { backdropFilterCss, surfaceLayers, type SurfaceEffect, type SurfaceLayerPlan } from '../../domain/surfaceEffect'
+import { stepScaledShadow } from '../../domain/boxShadow'
 
 export interface SurfaceBackground {
   /** Flatens egen stil: fyllet når den er heldekkende, ellers ingenting. */
@@ -68,7 +69,8 @@ export function surfaceBackground(
   const plan = surfaceLayers(effect) ?? (layered ? OPAQUE_LAYERS : null)
   if (!plan) return { style: { background: fillCss(fill), boxShadow: shadow }, layers: null, layered: false }
   return {
-    style: { background: 'transparent', boxShadow: shadow },
+    // Med filterlag tones skyggen av presentasjonstrinn gjennom fargene sine (`stepScaledShadow`).
+    style: { background: 'transparent', boxShadow: shadow && plan.filtered ? stepScaledShadow(shadow) : shadow },
     layered: true,
     layers: (
       <>
