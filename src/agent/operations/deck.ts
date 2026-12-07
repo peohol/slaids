@@ -63,6 +63,7 @@ import { interactiveByteSize } from '../../domain/interactive'
 import { computeSlideGeometry } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { findSlide } from '../../domain/presentation'
+import { isStepElement, stepCount } from '../../domain/presentationSteps'
 import { showsShareQrPage } from '../../domain/pages'
 import { deckCitationStyle } from '../../domain/references'
 import { presentationRevision } from '../../domain/revision'
@@ -111,6 +112,14 @@ import {
 } from '../text'
 import { agentErr, agentOk, type AgentContext, type AgentResult } from '../types'
 import { themeView, type ThemeView } from './theme'
+import { checkedStep, presentationStepSchema, presentationStepsView, type PresentationStepsView } from './stepsView'
+import {
+  deckTransitionView,
+  transitionSettingView,
+  transitionView,
+  type TransitionSettingView,
+  type TransitionView,
+} from './transitions'
 import type { Fill } from '../../domain/fill'
 
 /* ------------------------------------------------------------------ *
@@ -146,19 +155,34 @@ export type SlideSummary =
   | InteractiveSlideSummary
   | VideoSlideSummary
 
-export interface ContentSlideSummary {
+/**
+ * Det alle slidetyper har i oversikten: overgangen inn til sliden (§ 24.1 B) –
+ * slidens eget valg (`own`, `null` = arver) og hva som faktisk gjelder, med
+ * opphav. Se `set_transition`.
+ */
+interface SlideSummaryBase {
   slideId: string
   index: number
+  transition: TransitionView
+}
+
+export interface ContentSlideSummary extends SlideSummaryBase {
   kind: 'content'
   hasTitle: boolean
   /** The title as plain text; the stored form is rich text. */
   title: string
+  /** Hvor mange presentasjonstrinn sliden har (§ 24.1); 0 = ingen. Se `set_presentation_steps`. */
+  stepCount: number
 }
 
-export interface SectionSlideSummary {
-  slideId: string
-  index: number
+export interface SectionSlideSummary extends SlideSummaryBase {
   kind: 'section'
+  /**
+   * Overgangen inndelingen gir seg selv og slidene fram til neste inndeling,
+   * der de ikke har sin egen (`null` = presentasjonens). Se `set_transition`
+   * med `scope: 'section'`.
+   */
+  sectionTransition: TransitionSettingView | null
   /** The heading as plain text; the stored form is rich text. */
   title: string
   /** Empty when the section has no subheading — then the heading stands alone. */
@@ -178,9 +202,7 @@ export interface SectionSlideSummary {
  * overview unreadable long before it became a data question; the source is
  * what `set_interactive_slide` takes in, not what a summary hands out.
  */
-export interface InteractiveSlideSummary {
-  slideId: string
-  index: number
+export interface InteractiveSlideSummary extends SlideSummaryBase {
   kind: 'interactive'
   /** What the cover shows. */
   name: string
@@ -238,9 +260,7 @@ export function inspectVideo(video: VideoMedia): InspectedVideo {
  * En videoslide, slik en oversikt beskriver den: hele videoen fyller sliden,
  * så det finnes verken soner, tekst eller filer å rapportere – bare videoen.
  */
-export interface VideoSlideSummary {
-  slideId: string
-  index: number
+export interface VideoSlideSummary extends SlideSummaryBase {
   kind: 'video'
   video: InspectedVideo
 }
@@ -280,6 +300,11 @@ export interface PresentationView {
   shareQrPage: boolean
   /** Hvordan henvisningene vises. Se `set_citation_style`. */
   citationStyle: CitationStyle
+  /**
+   * Presentasjonens standardovergang mellom slides (§ 24.1); `none` når ingen
+   * er valgt. Se `set_transition` med `scope: 'deck'`.
+   */
+  transition: TransitionSettingView
   slideCount: number
   assetCount: number
   referenceCount: number
@@ -288,13 +313,14 @@ export interface PresentationView {
   slides: SlideSummary[]
 }
 
-function summarizeSlide(slide: Slide, index: number): SlideSummary {
+function summarizeSlide(slide: Slide, index: number, transition: TransitionView): SlideSummary {
+  const base = { slideId: slide.id, index, transition }
   switch (slide.kind) {
     case 'section':
       return {
-        slideId: slide.id,
-        index,
+        ...base,
         kind: 'section',
+        sectionTransition: slide.sectionTransition ? transitionSettingView(slide.sectionTransition) : null,
         title: docToPlainText(slide.title).trim(),
         subtitle: docToPlainText(slide.subtitle).trim(),
         accentColor: slide.accentColor,
@@ -302,8 +328,7 @@ function summarizeSlide(slide: Slide, index: number): SlideSummary {
       }
     case 'interactive':
       return {
-        slideId: slide.id,
-        index,
+        ...base,
         kind: 'interactive',
         name: slide.name,
         fileName: slide.fileName,
@@ -311,14 +336,14 @@ function summarizeSlide(slide: Slide, index: number): SlideSummary {
         styleContract: slide.styleContract,
       }
     case 'video':
-      return { slideId: slide.id, index, kind: 'video', video: inspectVideo(slide.video) }
+      return { ...base, kind: 'video', video: inspectVideo(slide.video) }
     case 'content':
       return {
-        slideId: slide.id,
-        index,
+        ...base,
         kind: 'content',
         hasTitle: slide.title !== null,
         title: docToPlainText(slide.title),
+        stepCount: stepCount(slide),
       }
   }
 }
@@ -334,11 +359,12 @@ export function presentationView(presentation: Presentation): PresentationView {
     imageContext: presentation.imageContext ?? null,
     shareQrPage: showsShareQrPage(presentation),
     citationStyle: deckCitationStyle(presentation),
+    transition: deckTransitionView(presentation),
     slideCount: presentation.slides.length,
     assetCount: presentation.assets.length,
     referenceCount: presentation.references.length,
     sandboxCount: presentation.sandbox.length,
-    slides: presentation.slides.map(summarizeSlide),
+    slides: presentation.slides.map((slide, index) => summarizeSlide(slide, index, transitionView(presentation, slide.id)!)),
   }
 }
 
@@ -744,6 +770,13 @@ export interface ZoneInspection {
   weights?: number[]
   childNodeIds?: string[]
   /**
+   * Id-en sonen har som mål for et presentasjonstrinn (§ 24.1): en delt sone
+   * er en gruppe med sin egen node-id, et kort eller bilde er innholdets id
+   * (som følger innholdet når det flyttes). Mangler for luft, tomme soner,
+   * notater og video, som aldri er mål.
+   */
+  stepTargetId?: string
+  /**
    * Leaf only: the zone has no content object at all.
    *
    * Told apart from `contentKind: 'negative-space'` and `contentKind: 'note'`
@@ -847,6 +880,13 @@ export interface ContentSlideInspection extends ContentSlideSummary {
    */
   logoSharesTitleRow?: boolean
   zones: ZoneInspection[]
+  /**
+   * Presentasjonstrinnene (§ 24.1): trinnene med beskrivelser, utgangstilstanden
+   * per element, målene som kan brukes og varsler – også når sliden ingen
+   * trinn har ennå, så målene kan leses før de skrives. Se
+   * `set_presentation_steps`.
+   */
+  presentationSteps: PresentationStepsView
 }
 
 export interface SectionSlideInspection extends SectionSlideSummary {
@@ -1008,7 +1048,13 @@ export const inspectSlide = defineOperation({
     'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for bakgrunnseffekter – opasitet, uskarphet og lysstyrke (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation.',
   mutates: false,
   scopes: ['presentations:read'],
-  input: z.strictObject({ presentationId: presentationIdSchema, slideId: slideIdSchema }),
+  input: z.strictObject({
+    presentationId: presentationIdSchema,
+    slideId: slideIdSchema,
+    step: presentationStepSchema.describe(
+      'Valgfritt, bare for innholdsslides med trinn: tilstanden i dette trinnet (0 = utgangstilstanden) kommer med som presentationSteps.state.',
+    ),
+  }),
   async run(context, input): Promise<AgentResult<SlideInspection>> {
     const loaded = await loadPresentation(context, input.presentationId)
     if (!loaded.ok) return loaded
@@ -1023,7 +1069,11 @@ export const inspectSlide = defineOperation({
       })
     }
 
-    const summary = summarizeSlide(slide, index)
+    if (input.step !== undefined) {
+      const step = checkedStep(presentation, slide, input.step)
+      if (!step.ok) return step
+    }
+    const summary = summarizeSlide(slide, index, transitionView(presentation, slide.id)!)
     const revision = presentationRevision(presentation)
     if (slide.kind === 'section' && summary.kind === 'section') {
       return agentOk({
@@ -1052,6 +1102,7 @@ export const inspectSlide = defineOperation({
       ...(docToTitleAlign(slide.title) ? { titleAlign: docToTitleAlign(slide.title) } : {}),
       ...logoRowInspection(slide, presentation, context),
       zones: inspectZones(slide, presentation, context),
+      presentationSteps: presentationStepsView(slide, input.step),
     })
   },
 })
@@ -1100,6 +1151,7 @@ function collectZones(
       axis: node.axis,
       weights: [...node.weights],
       childNodeIds: node.children.map((child) => child.id),
+      stepTargetId: node.id,
     })
     for (const child of node.children) collectZones(child, rects, fitContext, context, out)
     return
@@ -1129,6 +1181,7 @@ function collectZones(
     rect,
     empty: false,
     availableContentKinds: kinds,
+    ...(isStepElement(content) ? { stepTargetId: content.id } : {}),
     ...inspectContent(content),
     // See `ZoneInspection.reservedImageKinds`: only a zone that is waiting for a
     // file has a question to answer here, and each picture kind's own minimum

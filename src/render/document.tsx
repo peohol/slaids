@@ -37,6 +37,7 @@ import { fillBaseColor } from '../domain/fill'
 import { googleFontsHref } from '../domain/fonts'
 import { deckPages, deckProgress, deckSectionColors, type DeckPage } from '../domain/pages'
 import { citationLabelsFor } from '../domain/references'
+import type { StepState } from '../domain/presentationSteps'
 import type { Presentation } from '../domain/types'
 import { deckLogoLayout } from '../domain/logo'
 import { AssetSourceProvider, type AssetUrlSource } from '../state/assetSource'
@@ -58,6 +59,11 @@ export interface PreviewDocumentRequest {
    * come from, not a change to which faces the page uses.
    */
   fonts?: PreviewFonts
+  /**
+   * Tilstanden i et presentasjonstrinn (§ 24.1 E), tegnet statisk. Utelatt
+   * tegnes alt innhold, med nøyaktig samme markup som før trinnene fantes.
+   */
+  step?: StepState
 }
 
 export interface PreviewDocument {

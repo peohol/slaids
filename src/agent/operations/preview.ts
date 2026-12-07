@@ -33,7 +33,9 @@
 import { z } from 'zod'
 import { deckPages, type DeckPage } from '../../domain/pages'
 import { presentationRevision } from '../../domain/revision'
+import { stepStateAt, type StepState } from '../../domain/presentationSteps'
 import { defineOperation, presentationIdSchema, slideIdSchema } from '../operation'
+import { checkedStep, presentationStepSchema } from './stepsView'
 import { loadPresentation } from '../presentation'
 import type { AgentImage } from '../image'
 import { agentErr, agentOk, type AgentResult } from '../types'
@@ -63,6 +65,11 @@ export interface SlidePreviewView {
    * looking at something generated, not something it can go and change.
    */
   pageKind: DeckPage['kind']
+  /**
+   * Presentasjonstrinnet bildet viser (0 = utgangstilstanden), bare når det
+   * ble bedt om ett. Uten viser bildet alt innhold.
+   */
+  step?: number
   /** The reading this picture shows. Unchanged by rendering — nothing was written. */
   revision: string
   scale: number
@@ -82,7 +89,7 @@ export interface SlidePreviewView {
 export const renderSlidePreviewOperation = defineOperation({
   name: 'render_slide_preview',
   summary:
-    'Rendre én side av dekket til et PNG-bilde med Slaids’ egen renderer, slik den vises for et publikum, og se på resultatet. Endrer ingenting. Over REST kommer bildet som binær respons (`Content-Type: image/png`); send `Accept: application/json` for konvolutten med bildet som base64. Over MCP kommer det som en image-blokk. `slideId` er en slide – vanlig eller inndeling, forsiden inkludert – eller en avledet referanseside. Gradienter, gjennomsiktighet og bakgrunnsuskarphet tegnes som for publikum; en animert mesh-gradient vises som stillbildet ved start.',
+    'Rendre én side av dekket til et PNG-bilde med Slaids’ egen renderer, slik den vises for et publikum, og se på resultatet. Endrer ingenting. Over REST kommer bildet som binær respons (`Content-Type: image/png`); send `Accept: application/json` for konvolutten med bildet som base64. Over MCP kommer det som en image-blokk. `slideId` er en slide – vanlig eller inndeling, forsiden inkludert – eller en avledet referanseside. Gradienter, gjennomsiktighet og bakgrunnsuskarphet tegnes som for publikum; en animert mesh-gradient vises som stillbildet ved start. Uten `step` vises alt innhold, også det presentasjonstrinn skjuler; med `step` vises tilstanden i det trinnet.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({
@@ -98,6 +105,9 @@ export const renderSlidePreviewOperation = defineOperation({
       .describe(
         'Piksler per logisk enhet. 1 gir 1600×900, som er størrelsen publikum ser; lavere gir et mindre bilde og færre tokens.',
       ),
+    step: presentationStepSchema.describe(
+      'Valgfritt, bare for innholdsslides med presentasjonstrinn: tegn sliden slik publikum ser den i dette trinnet (0 = utgangstilstanden), med skjulte elementer borte og nedtonede elementer nedtonet. Utelatt tegnes alt innhold.',
+    ),
   }),
   async run(context, input): Promise<AgentResult<SlidePreviewView>> {
     const renderer = context.preview
@@ -130,10 +140,27 @@ export const renderSlidePreviewOperation = defineOperation({
       })
     }
 
+    let step: StepState | undefined
+    if (input.step !== undefined) {
+      // Bare en forfattet innholdsslide har trinn; en avledet side har ingen.
+      if (page.kind !== 'authored-slide') {
+        return agentErr('STEP_NOT_FOUND', 'Bare vanlige innholdsslides har presentasjonstrinn.', {
+          presentationId: presentation.id,
+          slideId: page.id,
+          step: input.step,
+          stepCount: 0,
+        })
+      }
+      const checked = checkedStep(presentation, page.slide, input.step)
+      if (!checked.ok) return checked
+      step = stepStateAt(page.slide, checked.value)
+    }
+
     const rendered = await renderer({
       presentation,
       page,
       scale: input.scale,
+      ...(step ? { step } : {}),
       // The store the deck was just read from, so a preview can never show a
       // file from somewhere this presentation is not.
       assets: context.repository,
@@ -152,6 +179,7 @@ export const renderSlidePreviewOperation = defineOperation({
       presentationId: presentation.id,
       slideId: page.id,
       pageKind: page.kind,
+      ...(input.step === undefined ? {} : { step: input.step }),
       // Read, not written: this is the revision the picture shows, and it is
       // still current for the next mutation.
       revision: presentationRevision(presentation),
