@@ -58,6 +58,8 @@ import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
 import { themeFontStacks } from '../../domain/fonts'
+import { deckTransitions, playedTransition } from '../../domain/transitions'
+import { PageTransitionStage } from './PageTransitionStage'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -142,12 +144,21 @@ export function PresentationPlayer({
   )
   const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
   const citationLabels = useMemo(() => citationLabelsFor(deck), [deck])
+  const transitions = useMemo(() => deckTransitions(deck, pages), [deck, pages])
+  const transitionBetween = useCallback(
+    (from: number, to: number) => playedTransition(pages, transitions, from, to),
+    [pages, transitions],
+  )
   const [index, setIndex] = useState(() => Math.min(Math.max(0, startIndex), pages.length - 1))
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const scale = useFitScale(stageRef, 1)
   // Den aktive siden spiller av animerte mesh-gradienter (§ 14.2, etappe 3).
   useMeshAnimation(stageRef)
+  const renderPage = useCallback(
+    (shownPage: DeckPage, _step: number) => <PlayerPage page={shownPage} scale={scale} />,
+    [scale],
+  )
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   const workspace = useWorkspace()
   /*
@@ -428,7 +439,15 @@ export function PresentationPlayer({
                   transformOrigin: 'top left',
                 }}
               >
-                {page && <PlayerPage page={page} scale={scale} />}
+                {page && (
+                  <PageTransitionStage
+                    page={page}
+                    index={current}
+                    step={0}
+                    renderPage={renderPage}
+                    transitionBetween={transitionBetween}
+                  />
+                )}
               </div>
             </div>
           </div>
