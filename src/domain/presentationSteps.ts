@@ -419,10 +419,32 @@ function elementName(content: ZoneContent): string {
   return contentText(content) || UNNAMED_LABELS[content.kind] || CONTENT_KIND_LABELS[content.kind]
 }
 
-function contentById(slide: Slide): Map<string, ZoneContent> {
-  const found = new Map<string, ZoneContent>()
-  if (slide.kind === 'content') for (const content of collectContent(slide.root)) found.set(content.id, content)
-  return found
+/**
+ * Navnet hvert innhold på sliden vises med. To elementer som ellers ville
+ * hett det samme – to tomme kort, to like titler – får et løpenummer i
+ * lesefølge («Kort uten tekst 1», «Kort uten tekst 2»), så en beskrivelse
+ * aldri nevner to ulike elementer med samme navn.
+ */
+function contentNames(slide: Slide): Map<string, string> {
+  const names = new Map<string, string>()
+  if (slide.kind !== 'content') return names
+  const contents = collectContent(slide.root)
+  const base = new Map(contents.map((content) => [content.id, elementName(content)]))
+  const elements = contents.filter(isStepElement)
+  const counts = new Map<string, number>()
+  for (const content of elements) counts.set(base.get(content.id)!, (counts.get(base.get(content.id)!) ?? 0) + 1)
+  const seen = new Map<string, number>()
+  for (const content of contents) {
+    const name = base.get(content.id)!
+    if (!isStepElement(content) || (counts.get(name) ?? 0) < 2) {
+      names.set(content.id, name)
+      continue
+    }
+    const number = (seen.get(name) ?? 0) + 1
+    seen.set(name, number)
+    names.set(content.id, `${name} ${number}`)
+  }
+  return names
 }
 
 function quoted(name: string): string {
@@ -444,12 +466,12 @@ function listOf(names: readonly string[]): string {
  * ellers typen. En gruppe er «gruppe med N elementer («A», «B» …)».
  */
 export function elementLabel(slide: Slide, targetId: string): string {
-  const contents = contentById(slide)
+  const contents = contentNames(slide)
   const own = contents.get(targetId)
-  if (own) return elementName(own)
+  if (own !== undefined) return own
   const members = slide.kind === 'content' ? resolveStepTarget(slide, targetId) : []
   if (members.length === 0) return 'ukjent element'
-  const names = members.map((id) => contents.get(id)).filter((c): c is ZoneContent => !!c).map(elementName)
+  const names = members.flatMap((id) => contents.get(id) ?? [])
   const sample = names.slice(0, 2).map(quoted).join(', ')
   const count = members.length === 1 ? '1 element' : `${members.length} elementer`
   return `gruppe med ${count} (${sample}${names.length > 2 ? ' …' : ''})`
@@ -477,8 +499,8 @@ export function describeStep(slide: Slide, step: number): string {
   if (step <= 0) {
     const hidden = [...initialVisibility(slide)].filter(([, entry]) => !entry.visible).map(([id]) => id)
     if (hidden.length === 0) return 'Utgangstilstand: alt vises'
-    const contents = contentById(slide)
-    return `Utgangstilstand: ${listOf(hidden.map((id) => elementName(contents.get(id)!)))} skjult`
+    const contents = contentNames(slide)
+    return `Utgangstilstand: ${listOf(hidden.map((id) => contents.get(id)!))} skjult`
   }
   const entry = stepsOf(slide)[step - 1]
   if (!entry) return ''
@@ -510,8 +532,8 @@ export function stepWarnings(slide: Slide): StepWarning[] {
   const steps = stepsOf(slide)
   if (steps.length === 0) return []
   const index = indexElements(slide)
-  const contents = contentById(slide)
-  const names = (ids: readonly string[]) => listOf(ids.map((id) => elementName(contents.get(id)!)))
+  const contents = contentNames(slide)
+  const names = (ids: readonly string[]) => listOf(ids.map((id) => contents.get(id)!))
   const states = rawStates(slide, index, steps.length)
   const warnings: StepWarning[] = []
   steps.forEach((step, k) => {

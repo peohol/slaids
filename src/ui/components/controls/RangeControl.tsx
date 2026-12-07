@@ -48,6 +48,14 @@ interface RangeControlBase {
   adornment?: ReactNode
   /** Det skjermlesere hører etter verdien, som «følger fellesverdien». */
   valueNote?: string
+  /**
+   * Hva en verdi mellom trinnene er. `'legacy'` (standard): en eldre verdi som
+   * merkes og beholdes, mens et tall som skrives, legges på nærmeste trinn.
+   * `'exact'`: enhver hel verdi innenfor grensene er like gyldig – trinnene er
+   * bare glidebryterens stopp – så den merkes ikke, og et tall som skrives,
+   * lagres som det er.
+   */
+  offScale?: 'legacy' | 'exact'
 }
 
 export type RangeControlProps = RangeControlBase &
@@ -60,19 +68,22 @@ export function rangeScaleOf(props: Pick<RangeControlProps, 'steps' | 'min' | 'm
 
 export function RangeControl(props: RangeControlProps) {
   const { label, value, unit, disabled = false, command, target, historyLabel, testId, adornment, valueNote } = props
+  const exact = props.offScale === 'exact'
   const id = useId()
   const scale = rangeScaleOf(props)
   const run = useEditorStore((state) => state.run)
   const slider = usePresentationSlider<number>(historyLabel, command, { value, target })
   const position = scale.positionOf(value)
-  const legacy = !scale.isOnScale(value)
+  const legacy = !exact && !scale.isOnScale(value)
   const filled = scale.positions > 1 ? (position / (scale.positions - 1)) * 100 : 0
   const text = [`${formatNumber(value)}${unit ? ` ${unit}` : ''}`, legacy ? 'eldre verdi' : null, valueNote ?? null]
     .filter(Boolean)
     .join(', ')
 
   const commit = (next: number) => {
-    const snapped = scale.snap(next)
+    const lowest = scale.valueAt(0)
+    const highest = scale.valueAt(scale.positions - 1)
+    const snapped = exact ? Math.round(Math.min(highest, Math.max(lowest, next))) : scale.snap(next)
     if (snapped !== value) run(historyLabel, (presentation) => command(presentation, snapped))
   }
 

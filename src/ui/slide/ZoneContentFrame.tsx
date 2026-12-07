@@ -13,7 +13,7 @@ import {
   SUBFIELD_DIVIDER_THICKNESS,
 } from '../../domain/constants'
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
-import { cardShadow, themeMetrics, type ThemeMetrics } from '../../domain/metrics'
+import { cardShadow, themeMetrics, zoneShadow, type ThemeMetrics } from '../../domain/metrics'
 import {
   accentEffect,
   drawnSurfaceEffect,
@@ -341,7 +341,7 @@ export function ZoneContentFrame({
   if (content.kind === 'untitled-card') {
     const text = surfaceText(content.backgroundColor, effects.card, colors.background)
     const layer = pillCardLayer(content, effects, colors.background)!
-    const surface = surfaceBackground(layer.fill, layer.effect, { shadow: cardShadow(theme) })
+    const surface = surfaceBackground(layer.fill, layer.effect, { shadow: zoneShadow(theme) })
     const accent = cardAccentScope(theme, inheritedPillFill(content, colors.accent), layer, colors.background)
     return (
       <div
@@ -381,7 +381,7 @@ export function ZoneContentFrame({
   const headerColor = inheritedPillFill(titled, colors.accent)
   const headerText = surfaceText(headerColor, effects.cardTitle, colors.background)
   const align = titleAlign(titled.title)
-  const look = titledCardStyles(tokens, cardShadow(theme), align, isImage)
+  const look = titledCardStyles(tokens, zoneShadow(theme), align, isImage)
   const { boxShadow: headerShadow, ...headerLook } = look.header
   const isTab = tokens.titledCardStyle === 'tab'
   /*

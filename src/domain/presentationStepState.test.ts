@@ -227,6 +227,23 @@ describe('navn og beskrivelser', () => {
     expect(elementLabel(f.slide, 'finnes-ikke')).toBe('ukjent element')
   })
 
+  it('nummererer elementer som ellers ville hett det samme, i lesefølge', () => {
+    const first = createUntitledCard()
+    const second = createUntitledCard()
+    const titled = createTitledCard('Mål')
+    const again = createTitledCard('Mål')
+    const root = createSplit('x', [1, 1, 1, 1, 1], [createLeaf(first), createLeaf(titled), createLeaf(second), createLeaf(again), createLeaf(createImage())])
+    const slide = withSteps(createSlide({ root }), [[{ kind: 'reveal', targets: [second.id] }, { kind: 'highlight', targets: [first.id] }]])
+    expect([first, second, titled, again].map((content) => elementLabel(slide, content.id))).toEqual([
+      'Kort uten tekst 1',
+      'Kort uten tekst 2',
+      'Mål 1',
+      'Mål 2',
+    ])
+    expect(elementLabel(slide, root.id)).toBe('gruppe med 5 elementer («Kort uten tekst 1», «Mål 1» …)')
+    expect(describeStep(slide, 1)).toBe('Avdekk «Kort uten tekst 2» · Fremhev «Kort uten tekst 1»')
+  })
+
   it('beskriver et trinn ut fra handlingene, i fast rekkefølge', () => {
     const f = fixture()
     const slide = withSteps(f.slide, [
