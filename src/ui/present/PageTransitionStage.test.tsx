@@ -64,8 +64,11 @@ function draw(transition: PlayedTransition = CROSSFADE) {
   )
 }
 
-/** En navigasjon, slik markøren melder den. */
-function goTo(page: number, step = 0, transition?: PlayedTransition) {
+/**
+ * En navigasjon, slik markøren melder den. `adjacent` er sann for «neste» og
+ * «forrige» mellom nabosider, usann for Home, End og hopp.
+ */
+function goTo(page: number, step = 0, transition?: PlayedTransition, adjacent = Math.abs(page - at.page) === 1) {
   const from = at.page
   at = {
     page,
@@ -73,7 +76,7 @@ function goTo(page: number, step = 0, transition?: PlayedTransition) {
     motion:
       page === from
         ? { kind: 'step', page, from: at.step, to: step }
-        : { kind: 'page', from, to: page, direction: page > from ? 1 : -1, adjacent: Math.abs(page - from) === 1 },
+        : { kind: 'page', from, to: page, direction: page > from ? 1 : -1, adjacent },
   }
   draw(transition)
 }
@@ -165,6 +168,18 @@ describe('PageTransitionStage', () => {
     )
     expect(layers()).toEqual(['current:c:0'])
     expect(reported).toEqual([])
+  })
+
+  it('skifter momentant ved Home, End og hopp, også til nabosiden', () => {
+    draw()
+    goTo(1, 0, CROSSFADE, false)
+    goTo(0, 0, { kind: 'fade-through', durationMs: 400 }, false)
+    expect(layers()).toEqual(['current:a:0'])
+    expect(stage().dataset.transition).toBeUndefined()
+    expect(reported).toEqual([])
+    // Det samme bytte med «neste» spilles.
+    goTo(1, 0, CROSSFADE)
+    expect(layers()).toEqual(['current:b:0', 'leaving:a:0'])
   })
 
   it('skifter momentant med redusert bevegelse', () => {
