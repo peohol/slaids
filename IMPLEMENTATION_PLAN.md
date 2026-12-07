@@ -5328,8 +5328,12 @@ Gyldighet (validering og kommandoer, samme funksjon):
   mål er enten id-en til et element på sliden eller id-en til en
   delingsnode på sliden. En endesones node-id er ikke et mål: den blir en
   gruppe-id i det øyeblikket sonen deles (`splitLeaf` gjenbruker id-en).
-- Et element kan ikke bli både avdekket og skjult i samme trinn, heller
-  ikke gjennom en gruppe.
+- Samme mål-id kan ikke stå i både `reveal` og `hide` i samme trinn.
+  Treffer de to handlingene samme element gjennom ulike mål (et element og
+  en gruppe rundt det, eller to nestede grupper), er det lovlig, og det
+  nærmeste målet vinner (C, regel 2). Derfor kan ingen strukturendring gjøre
+  en gyldig sekvens ugyldig ved at elementer flyttes inn i eller ut av
+  grupper.
 - `presentationSteps` finnes bare på ordinære innholdsslides
   (`ContentSlide` i `presentation.slides` eller `sandboxSlides`). Avledede
   referanseslides får aldri feltet.
@@ -5414,7 +5418,9 @@ Reglene, per element `e`:
    eller gjennom en gruppe, i trinnenes rekkefølge) er `reveal`. Ingen
    fremheving i trinn 0.
 2. **Et trinn** anvendes på tilstanden før det: `reveal` gjør målene synlige,
-   `hide` skjuler dem, `highlight` erstatter hele den forrige fremhevingen
+   `hide` skjuler dem; treffer begge samme element i ett trinn, gjelder
+   handlingen med det nærmeste målet (elementet selv, ellers den innerste
+   gruppen), `highlight` erstatter hele den forrige fremhevingen
    med sine mål og sin `dimOpacity`, `clear-highlight` opphever den.
 3. **Fremheving viser aldri noe.** Et skjult element forblir skjult, også om
    det er fremhevet. Fremhevingen er aktiv så lenge minst ett fremhevet
@@ -5468,7 +5474,9 @@ avstemmer.
   fjernes. Var det en gruppe som forsvant (en deling som kollapset eller ble
   erstattet ved omorganisering), erstattes den av de elementene den hadde i
   `before` som fortsatt finnes på sliden, i lesefølge. Uten `before`
-  fjernes målet.
+  fjernes målet. Gir dette samme id i både `reveal` og `hide` i ett trinn,
+  beholdes den i handlingen hvis mål var nærmest elementet i `before`, og
+  fjernes fra den andre.
 - Så fjernes handlinger uten mål (ikke `clear-highlight`), trinn uten
   handlinger, overstyringer av utgangstilstanden for mål som er borte, og
   `presentationSteps` når ingen trinn står igjen. Resultatet er
