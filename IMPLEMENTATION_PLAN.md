@@ -5308,8 +5308,9 @@ type StepAction =
   | { kind: 'clear-highlight'; durationMs?: number }
 ```
 
-Standarder og grenser (én tabell i domenet, `src/domain/presentationSteps.ts`
-og `src/domain/transitions.ts`, aldri gjentatt i UI eller agent):
+Standarder og grenser (ett sted i domenet: overgangenes i
+`src/domain/constants.ts`, trinnenes i `src/domain/presentationSteps.ts`;
+aldri gjentatt i UI eller agent):
 
 | Verdi | Standard | Lovlig |
 |---|---|---|
@@ -5712,16 +5713,18 @@ Navnene er bindende for D og F; endringer avtales med F.
 ### L. Arbeidsdeling, filansvar og PR-rekkefølge
 
 Koordinatoren (denne paragrafen) eier kontrakten. Én eier per fil; den
-som trenger en endring i en annens fil, avtaler den med eieren. A oppretter
-`transitions.ts` og `presentationSteps.ts` med grunnfunksjonene og tabellene
-valideringen og avstemmingen trenger; B og C bygger videre i de samme filene,
-så ingen regel finnes i to utgaver.
+som trenger en endring i en annens fil, avtaler den med eieren. A legger
+grunnfunksjonene og tabellene som validering og avstemming trenger, før B og
+C begynner: overgangenes standarder og grenser i `constants.ts` og
+lagringsreglene i `transitionStorage.ts`, trinnenes tabeller og
+`eligibleElements`/`resolveStepTarget` i `presentationSteps.ts`. B og C
+bygger på dem, så ingen regel finnes i to utgaver.
 
 | Tråd | Eier | PR |
 |---|---|---|
-| A | typer i `types.ts`, skjema v31 og validering, grunnfunksjonene og tabellene begge bygger på (standarder og grenser i `transitions.ts` og `presentationSteps.ts`, `eligibleElements`, `resolveStepTarget`), kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcilePresentationSteps` i begge commit-veiene, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
+| A | typer i `types.ts`, skjema v31 og validering, grunnfunksjonene og tabellene B og C bygger på (overgangenes standarder og grenser i `constants.ts`, lagringsreglene i `transitionStorage.ts`, trinnenes tabeller, `eligibleElements` og `resolveStepTarget` i `presentationSteps.ts`), kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcilePresentationSteps` i begge commit-veiene, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
 | C | resten av `src/domain/presentationSteps.ts` (tilstand, tid, beskrivelser, varsler), `src/ui/present/presentationCursor.ts`, trinneffekten i `SlideView`/flatelagene og `PageStepProvider`, markøren i `PresentationPlayer` | C1 (ren domene og markør) kan bygge på A1s gren; C2 (spiller og rendring) etter A1 |
-| B | resten av `src/domain/transitions.ts` (`resolveSlideTransition`), sideovergangen i spilleren (egen komponent rundt sidene), overgangsgruppen i editoren | B1 etter A1; spillerdelen rebases på C2 |
+| B | `src/domain/transitions.ts` (`resolveSlideTransition`), sideovergangen i spilleren (egen komponent rundt sidene), overgangsgruppen i editoren | B1 etter A1; spillerdelen rebases på C2 |
 | D | arbeidsflaten «Presentasjonstrinn», den delte bunnflaten med temaflaten, forhåndsvisning, valg av mål, avspilling på scenen, filmstripemerker | etter A1, C1 og C2 |
 | E | Agent Core-operasjoner, REST/MCP-skjemaer, docs og agentinstruksjoner | etter A1, C1 og B1 |
 | F | testpresentasjon, e2e- og integrasjonstester, visuell kontroll | testplan straks; tester etter hvert som PR-ene kommer; sist |
