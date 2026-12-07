@@ -35,7 +35,9 @@ export type NavigationCommand = 'next' | 'prev' | 'first' | 'last' | { goto: num
 
 /**
  * Hva som skjedde. `step` er et trinnskifte på samme side, `page` et
- * sidebytte. `adjacent` sier om sidene er naboer: bare da spilles en overgang.
+ * sidebytte. `adjacent` sier om byttet var et steg til nabosiden med «neste»
+ * eller «forrige»: bare da spilles en overgang. Home, End og direkte hopp er
+ * alltid momentane, også når målet tilfeldigvis er nabosiden (§ 24.1 B).
  */
 export type CursorMotion =
   | { kind: 'none' }
@@ -108,11 +110,16 @@ function target(at: PresentationCursor, command: NavigationCommand, pages: reado
  * Markøren gjøres først gyldig for dekket slik det er nå, så en kommando
  * aldri regnes fra en side eller et trinn som ikke finnes lenger.
  */
-export function navigate(cursor: PresentationCursor, command: NavigationCommand, pages: readonly DeckPage[]): Navigation {
+export function navigate(
+  cursor: PresentationCursor,
+  command: NavigationCommand,
+  pages: readonly DeckPage[],
+): Navigation {
   const at = clampCursor(cursor, pages)
   const next = target(at, command, pages)
   if (next.page === at.page && next.step === at.step) return { cursor: at, motion: NO_MOTION }
-  if (next.page === at.page) return { cursor: next, motion: { kind: 'step', page: at.page, from: at.step, to: next.step } }
+  if (next.page === at.page)
+    return { cursor: next, motion: { kind: 'step', page: at.page, from: at.step, to: next.step } }
   return {
     cursor: next,
     motion: {
@@ -120,7 +127,7 @@ export function navigate(cursor: PresentationCursor, command: NavigationCommand,
       from: at.page,
       to: next.page,
       direction: next.page > at.page ? 1 : -1,
-      adjacent: Math.abs(next.page - at.page) === 1,
+      adjacent: command === 'next' || command === 'prev',
     },
   }
 }

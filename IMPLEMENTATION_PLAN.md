@@ -5572,7 +5572,10 @@ avstemmer.
   Hver tegnet del får faktoren nøyaktig én gang, så nedtoning ganges aldri
   (`e2e/presentation-step-effects.spec.ts` måler det). Kortets egne verdier
   (opasitet, fyll, gradient, mesh, uskarphet, lysstyrke, skygge) endres
-  aldri, bare ganges med faktoren mens den er under 1.
+  aldri, bare ganges med faktoren mens den er under 1. En aksentpille med
+  effekt ligger i kortets fyll- og innholdsgruppe og har kortflaten som
+  bakgrunn (§ 14.4); mens kortet er nedtonet, får pillen opasitet på en
+  forfader og mister derfor sin egen uskarphet til nedtoningen er over.
 - Animasjonen er CSS-overganger mot måltilstanden, med varighet fra
   `timing`. En ny navigasjon midt i en animasjon setter et nytt mål fra der
   den står; det finnes ingen kø.
