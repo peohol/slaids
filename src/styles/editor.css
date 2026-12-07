@@ -2744,6 +2744,14 @@
   justify-content: center;
   z-index: 100;
   cursor: pointer;
+  /*
+   * Et vannrett sveip er spillerens: neste eller forrige trinn eller side.
+   * Uten dette tolker nettleseren et sveip mot høyre som «tilbake i
+   * historikken», og presentasjonen forsvinner midt i et foredrag. Loddrett
+   * rulling og knipezoom er som før, og rammer (miniapper, video) er egne
+   * dokumenter som ikke påvirkes.
+   */
+  touch-action: pan-y pinch-zoom;
 }
 
 .present__slide {
