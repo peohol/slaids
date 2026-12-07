@@ -44,18 +44,18 @@ enhetstestene før det blir en feil i nettleseren.
 | Lokal og offentlig visning er like | `presentation-steps-share-auth.spec.ts`: samme posisjoner og overganger fra et øyeblikksbilde laget med `buildSharedSnapshot` |
 | PDF inneholder alt faglig innhold | `presentation-steps.spec.ts`: én PDF-side per side (ikke per trinn), og kortene og bildet som er skjult i utgangstilstanden, er tegnet i PDF-en |
 | Duplisering, sletting, flytting, deling, konvertering, sandkasse, angre/gjør om | Enhetstester for `reconcileSlideSteps` og kommandoene (A); `presentation-steps.spec.ts`: en duplisert slide spiller samme sekvens med de nye elementene |
-| Den utgående siden står i trinnet den ble forlatt i | `presentation-steps.spec.ts`: under hver overgang, begge veier, har den utgående siden nøyaktig tilstanden ved avreise, og den endrer seg ikke før overgangen er over. Filmstripen viser aldri trinntilstand (testen for editoren, og for arbeidsflaten når D er flettet) |
+| Den utgående siden står i trinnet den ble forlatt i | `presentation-steps.spec.ts`: under hver overgang, begge veier, har den utgående siden nøyaktig tilstanden ved avreise, og den endrer seg ikke før overgangen er over. Filmstripen viser aldri trinntilstand, verken i vanlig redigering eller under forhåndsvisningen i arbeidsflaten |
 | Videoer og miniapper virker; aldri to aktive spillere | `presentation-steps.spec.ts`: momentant til og fra videosiden, høyst én spiller og én miniapp under alle skifter, den utgående siden er `inert`; en kjørende miniapp eier tastaturet. Hele `video*.spec.ts` og `interactive*.spec.ts` uendret |
 | Redusert bevegelse | `presentation-steps.spec.ts`: med `prefers-reduced-motion` er hver posisjon riktig straks etter trykket, uten `data-animating` eller `data-transition` |
 | Bakgrunnsuskarpheten bevares | `presentation-steps.spec.ts`: i hvert trinn på side 8 har ingen forfader til et filterlag opasitet, filter, maske eller blandingsmodus, og den effektive opasiteten er nøyaktig 1 eller nedtoningen (aldri ganget to ganger) |
 | Mesh starter ikke på nytt | `presentation-steps.spec.ts`: samme mesh-lag (DOM-element) gjennom alle trinn på side 7, bildet hopper ikke og beveger seg videre |
-| Desktop og mobil | `presentation-steps-compact.spec.ts` (telefon stående og liggende, smalt vindu med mus): knappene går gjennom trinnene, et trykk med finger viser kontrollene og blar ikke, sveip går til neste og forrige trinn, ingen sidelengs rulling. Arbeidsflaten på telefon prøves når D er flettet |
+| Desktop og mobil | `presentation-steps-compact.spec.ts` (telefon stående og liggende, smalt vindu med mus): knappene går gjennom trinnene, et trykk med finger viser kontrollene og blar ikke, sveip går til neste og forrige trinn, ingen sidelengs rulling. Arbeidsflaten på telefon prøves i Ds `steps-workspace.spec.ts` |
 | REST, MCP og editoren gir samme resultat | Enhetstester i E: hver operasjon går gjennom de samme kommandoene, samme avvisninger, og `render_slide_preview` med `step` bruker `stepStateAt` |
+| Forhåndsvisningen i editoren = presentasjonen | `presentation-steps.spec.ts`: på side 7–9 viser hver rad i arbeidsflaten «Presentasjonstrinn» nøyaktig de tilstandene og den effektive opasiteten som `expectedPositions` gir for det trinnet (`data-step-preview` = raden), sonene står der de står i vanlig redigering, og sammenfoldet er det ingen trinntilstand igjen |
 
-Testene for arbeidsflaten «Presentasjonstrinn» (D) skrives mot test-id-ene i
-§ 24.1 K når D-PR-en finnes: forhåndsvisning med `data-step-preview`, valg av
-mål på sliden, legg til / dupliser / slett / flytt, varighet og nedtoning som
-ett angresteg, og «Spill av».
+Selve arbeidsflaten – valg av mål på sliden, legg til / dupliser / slett /
+flytt, utgangstilstand, varighet og nedtoning som ett angresteg, «Spill av»
+og telefon – prøves i Ds `steps-workspace.spec.ts`.
 
 ## Visuell kontroll i nettleseren
 

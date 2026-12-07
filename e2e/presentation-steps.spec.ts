@@ -21,7 +21,16 @@ import {
   expectedPositions,
   type StepsDeck,
 } from './stepsDeck'
-import { expectPosition, leavingSnapshot, playerSettled, presentView, readPosition, recordMotion } from './stepsPlayer'
+import {
+  expectPosition,
+  leavingSnapshot,
+  playerSettled,
+  presentView,
+  readPosition,
+  readStepStates,
+  recordMotion,
+  slideZoneRects,
+} from './stepsPlayer'
 import { serveVideoHost } from './videoHost'
 import { createUntitledCard } from '../src/domain/content'
 import { createLeaf, createSplit } from '../src/domain/layout'
@@ -51,23 +60,6 @@ async function goToPage(page: Page, built: StepsDeck, target: number): Promise<v
   }
   await expect(presentView(page)).toHaveAttribute('data-page', String(target))
   await expect(presentView(page)).toHaveAttribute('data-step', '0')
-}
-
-/** Sonenes rektangler på siden som vises, i logiske slidepiksler. */
-async function presentedZoneRects(page: Page): Promise<Record<string, number[]>> {
-  return presentView(page).evaluate((root) => {
-    const current = root.querySelector('.present__page[data-role="current"]') ?? root
-    const slide = current.querySelector('.slide') as HTMLElement
-    const box = slide.getBoundingClientRect()
-    const scale = box.width / 1600
-    const round = (value: number) => Math.round(value * 100) / 100
-    return Object.fromEntries(
-      [...current.querySelectorAll<HTMLElement>('.slide-zone[data-node-id]')].map((zone) => {
-        const rect = zone.getBoundingClientRect()
-        return [zone.dataset.nodeId!, [rect.left - box.left, rect.top - box.top, rect.width, rect.height].map((v) => round(v / scale))]
-      }),
-    )
-  })
 }
 
 test.describe('presentasjonstrinn i presentasjonsmodus', () => {
@@ -137,13 +129,13 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built).filter((position) => position.page === P.nested)
     await goToPage(page, built, P.nested)
-    const initial = await presentedZoneRects(page)
+    const initial = await slideZoneRects(presentView(page))
     expect(Object.keys(initial)).toHaveLength(4)
 
     for (const position of positions) {
       if (position.step > 0) await page.keyboard.press('ArrowRight')
       await expectPosition(page, built, position, 'nøstet')
-      expect(await presentedZoneRects(page), `trinn ${position.step}`).toEqual(initial)
+      expect(await slideZoneRects(presentView(page)), `trinn ${position.step}`).toEqual(initial)
       for (const [content, state] of Object.entries(position.shown)) {
         const zone = presentView(page).locator(`.present__page[data-role="current"] .slide-zone[data-node-id="${built.zoneOf[content]}"]`)
         const hit = await zone.evaluate((element) => {
@@ -159,17 +151,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
 
     // Og de samme rektanglene som editoren tegner for sliden uten trinntilstand.
     await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
-    const editorRects = await stage(page).evaluate((element) => {
-      const box = element.getBoundingClientRect()
-      const scale = Number((element as HTMLElement).dataset.scale)
-      const round = (value: number) => Math.round(value * 100) / 100
-      return Object.fromEntries(
-        [...element.querySelectorAll<HTMLElement>('.slide-zone[data-node-id]')].map((zone) => {
-          const rect = zone.getBoundingClientRect()
-          return [zone.dataset.nodeId!, [rect.left - box.left, rect.top - box.top, rect.width, rect.height].map((v) => round(v / scale))]
-        }),
-      )
-    })
+    const editorRects = await slideZoneRects(stage(page))
     for (const [id, rect] of Object.entries(initial)) {
       rect.forEach((value, i) => expect(Math.abs(value - editorRects[id][i]), `${id} mot editoren`).toBeLessThanOrEqual(0.5))
     }
@@ -336,6 +318,50 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
   })
 })
 
+test.describe('arbeidsflaten «Presentasjonstrinn»', () => {
+  test('forhåndsvisningen på scenen viser de samme tilstandene som presentasjonen, uten å flytte noe', { tag: '@pr' }, async ({ page }) => {
+    const guard = watchForErrors(page)
+    const built = buildStepsDeck()
+    await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+    const viewport = page.getByTestId('stage-viewport')
+    const filmstrip = page.getByTestId('filmstrip-item')
+
+    for (const target of [P.nested, P.backdrop, P.overrides]) {
+      await filmstrip.nth(target - 1).getByTestId('filmstrip-thumb').click()
+      await motionSettled(stage(page))
+      // Vanlig redigering først: geometrien trinnene ikke skal endre.
+      const editing = await slideZoneRects(stage(page))
+      if (!(await page.getByTestId('steps-workspace').isVisible())) {
+        await page.getByTestId('bottom-surface-steps').click()
+      }
+      const positions = expectedPositions(built).filter((position) => position.page === target)
+      const rows = page.getByTestId('steps-workspace').getByTestId('steps-row')
+      await expect(rows, `side ${target}`).toHaveCount(positions.length)
+      // «Som publikum»: uten de stiplede omrissene over skjulte elementer.
+      const audience = page.getByTestId('steps-audience')
+      if ((await audience.getAttribute('aria-pressed')) !== 'true') await audience.click()
+      await expect(audience).toHaveAttribute('aria-pressed', 'true')
+
+      for (const position of positions) {
+        await rows.nth(position.step).click()
+        await expect(viewport).toHaveAttribute('data-step-preview', String(position.step))
+        await motionSettled(stage(page))
+        const where = `side ${target}, rad ${position.step}`
+        expect(await readStepStates(stage(page), built), where).toEqual({ shown: position.shown, opacity: position.opacity })
+        expect(await slideZoneRects(stage(page)), where).toEqual(editing)
+        // Filmstripen viser alltid hele sliden.
+        await expect(page.getByTestId('filmstrip').locator('[data-step-state]'), where).toHaveCount(0)
+      }
+    }
+
+    // Sammenfoldet er det vanlig redigering igjen, med alt innhold.
+    await page.getByTestId('theme-workspace-collapse').click()
+    await expect(viewport).not.toHaveAttribute('data-step-preview')
+    await expect(page.locator('[data-step-state]')).toHaveCount(0)
+    expect(guard.errors).toEqual([])
+  })
+})
+
 test.describe('redusert bevegelse', () => {
   test('alle trinn og sideskifter er momentane, med de samme trinnene', { tag: '@pr' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -381,7 +407,7 @@ test.describe('statisk tegning', () => {
     await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
     await motionSettled(stage(page))
     await expect(page.locator('[data-step-state]')).toHaveCount(0)
-    await expect(stage(page).locator('[data-step-preview]')).toHaveCount(0)
+    await expect(page.getByTestId('stage-viewport')).not.toHaveAttribute('data-step-preview')
     for (const text of ['Første poeng', 'Andre poeng', 'Løsningen']) await expect(stage(page).getByText(text)).toBeVisible()
     const opacities = await stage(page).evaluate((root) =>
       [...root.querySelectorAll('.slide-zone')].map((zone) => {
