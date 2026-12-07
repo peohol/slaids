@@ -17,6 +17,7 @@ import { createCaption, createImage, createTitledCard, createUntitledCard } from
 import { createLeaf, createSplit } from '../src/domain/layout'
 import { createPresentation } from '../src/domain/presentation'
 import { withSurfaceOverrides } from '../src/domain/surfaceEffect'
+import { DEFAULT_TITLED_CARD_STYLE, TITLED_CARD_STYLES, type TitledCardStyle } from '../src/domain/constants'
 import type { Presentation } from '../src/domain/types'
 
 const DIM = 0.3
@@ -24,8 +25,8 @@ const HIDE_MS = 2000
 const CAPTION = { type: 'doc' as const, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Bildetekst' }] }] }
 const ZONES = { glass: 'sone-glass', image: 'sone-bilde', plain: 'sone-kort' } as const
 
-/** Et fanekort med uskarp kropp, et bilde med bildetekst og et ugjennomsiktig kort. */
-function stepDeck(): Presentation {
+/** Et kort med tittel og uskarp kropp, et bilde med bildetekst og et ugjennomsiktig kort. */
+function stepDeck(look: TitledCardStyle): Presentation {
   const base = createPresentation({ title: 'Trinnenes virkning' })
   const slide = base.slides[1]
   if (slide.kind !== 'content') throw new Error('Forventet en innholdsslide')
@@ -36,7 +37,7 @@ function stepDeck(): Presentation {
   const leaf = (id: string, content: Parameters<typeof createLeaf>[0]) => ({ ...createLeaf(content), id })
   return {
     ...base,
-    theme: { ...base.theme, boxShadows: true, titledCardStyle: 'tab' },
+    theme: { ...base.theme, boxShadows: true, titledCardStyle: look },
     slides: [
       base.slides[0],
       {
@@ -108,9 +109,9 @@ async function painted(page: Page, nodeId: string): Promise<Painted[]> {
   }, nodeId)
 }
 
-async function present(page: Page) {
+async function present(page: Page, look: TitledCardStyle = DEFAULT_TITLED_CARD_STYLE) {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await openImportedDeck(page, stepDeck(), 'trinn.slaids')
+  await openImportedDeck(page, stepDeck(look), 'trinn.slaids')
   await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
   await page.getByTestId('present').click()
   const view = page.getByTestId('present-view')
@@ -119,47 +120,49 @@ async function present(page: Page) {
 }
 
 test.describe('presentasjonstrinn i sonene', () => {
-  test('nedtoning gir hver tegnet del faktoren nøyaktig én gang, også glass, fyll og skygger', { tag: '@pr' }, async ({ page }) => {
-    const watcher = watchForErrors(page)
-    const view = await present(page)
-    const before = { glass: await painted(page, ZONES.glass), image: await painted(page, ZONES.image) }
+  for (const look of TITLED_CARD_STYLES) {
+    test(`nedtoning gir hver tegnet del faktoren nøyaktig én gang, også glass, fyll og skygger (${look})`, { tag: '@pr' }, async ({ page }) => {
+      const watcher = watchForErrors(page)
+      const view = await present(page, look)
+      const before = { glass: await painted(page, ZONES.glass), image: await painted(page, ZONES.image) }
 
-    await page.keyboard.press('ArrowRight')
-    await expect(view).toHaveAttribute('data-step', '1')
-    for (const zone of ['glass', 'image'] as const) {
-      await expect(view.locator(`.slide-zone[data-node-id="${ZONES[zone]}"]`)).toHaveAttribute('data-step-state', 'dimmed')
-    }
-    await expect(view.locator(`.slide-zone[data-node-id="${ZONES.plain}"]`)).toHaveAttribute('data-step-state', 'focused')
+      await page.keyboard.press('ArrowRight')
+      await expect(view).toHaveAttribute('data-step', '1')
+      for (const zone of ['glass', 'image'] as const) {
+        await expect(view.locator(`.slide-zone[data-node-id="${ZONES[zone]}"]`)).toHaveAttribute('data-step-state', 'dimmed')
+      }
+      await expect(view.locator(`.slide-zone[data-node-id="${ZONES.plain}"]`)).toHaveAttribute('data-step-state', 'focused')
 
-    for (const zone of ['glass', 'image'] as const) {
-      const after = await painted(page, ZONES[zone])
-      expect(after).toHaveLength(before[zone].length)
-      const fill = await page.evaluate(
-        (id) => {
-          const zoneEl = document.querySelector(`[data-testid="present-view"] .slide-zone[data-node-id="${id}"]`)!
-          return [zoneEl, ...zoneEl.querySelectorAll('*')].findIndex((n) => n.matches('.surface-layer--filter ~ .surface-layer--fill'))
-        },
-        ZONES[zone],
-      )
-      if (zone === 'glass') expect(fill, 'fanekortet har et fyll ved siden av filterlaget').toBeGreaterThanOrEqual(0)
-      let shadows = 0
-      let parts = 0
-      before[zone].forEach((visible, index) => {
-        const dimmed = after[index]
-        if (visible.paints && visible.factor > 0.01) {
-          parts++
-          expect(dimmed.factor / visible.factor, `${zone}, del ${index}${index === fill ? ' (fyllet)' : ''}`).toBeCloseTo(DIM, 2)
-        }
-        if (visible.shadow > 0.001) {
-          shadows++
-          expect(dimmed.shadow / visible.shadow, `${zone}, skyggen på del ${index}`).toBeCloseTo(DIM, 2)
-        }
-      })
-      expect(parts, `${zone} har tegnede deler`).toBeGreaterThan(2)
-      expect(shadows, `${zone} har en skygge å tone`).toBeGreaterThan(0)
-    }
-    expect(watcher.errors).toEqual([])
-  })
+      for (const zone of ['glass', 'image'] as const) {
+        const after = await painted(page, ZONES[zone])
+        expect(after).toHaveLength(before[zone].length)
+        const fill = await page.evaluate(
+          (id) => {
+            const zoneEl = document.querySelector(`[data-testid="present-view"] .slide-zone[data-node-id="${id}"]`)!
+            return [zoneEl, ...zoneEl.querySelectorAll('*')].findIndex((n) => n.matches('.surface-layer--filter ~ .surface-layer--fill'))
+          },
+          ZONES[zone],
+        )
+        if (zone === 'glass') expect(fill, 'kortet har et fyll ved siden av filterlaget').toBeGreaterThanOrEqual(0)
+        let shadows = 0
+        let parts = 0
+        before[zone].forEach((visible, index) => {
+          const dimmed = after[index]
+          if (visible.paints && visible.factor > 0.01) {
+            parts++
+            expect(dimmed.factor / visible.factor, `${zone}, del ${index}${index === fill ? ' (fyllet)' : ''}`).toBeCloseTo(DIM, 2)
+          }
+          if (visible.shadow > 0.001) {
+            shadows++
+            expect(dimmed.shadow / visible.shadow, `${zone}, skyggen på del ${index}`).toBeCloseTo(DIM, 2)
+          }
+        })
+        expect(parts, `${zone} har tegnede deler`).toBeGreaterThan(2)
+        expect(shadows, `${zone} har en skygge å tone`).toBeGreaterThan(0)
+      }
+      expect(watcher.errors).toEqual([])
+    })
+  }
 
   test('en skjult sone toner ut før den blir usynlig', { tag: '@pr' }, async ({ page }) => {
     const watcher = watchForErrors(page)
