@@ -165,6 +165,8 @@ import { ImageDepositModal } from './ImageDepositModal'
 import { ThemeWorkspace } from './theme/ThemeWorkspace'
 import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
+import { StepsStage } from './steps/StepsStage'
+import { useStepsWorkspace } from './steps/stepsWorkspaceStore'
 import { PresentView } from '../present/PresentView'
 import { useSurfacePointerSensor } from './dragActivation'
 import type { ZoneAction } from './ZoneOverlay'
@@ -275,6 +277,14 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   const loadError = useEditorStore((state) => state.loadError)
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId)
   const currentSlideId = useEditorStore((state) => state.currentSlideId)
+  /*
+   * Scenen forhåndsviser presentasjonstrinn mens bunnflaten står utfoldet på
+   * dem (§ 24.1 I). Sammenfoldet, eller bare kikket fram av pekeren, er det
+   * vanlig redigering med alt innhold.
+   */
+  const stepsStage = useThemeWorkspace(
+    (state) => state.open && state.surface === 'steps' && !state.collapsed && !state.peeking,
+  )
   const setPresentation = useEditorStore((state) => state.setPresentation)
   const setLoading = useEditorStore((state) => state.setLoading)
   const setLoadError = useEditorStore((state) => state.setLoadError)
@@ -1729,6 +1739,9 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       // undo, no F5 — and no `preventDefault`, so a key on Slaids' own exit
       // button is still a press on that button.
       if (isInteractiveRuntimeActive()) return
+      // Avspilling av presentasjonstrinn på scenen eier piltastene, mellomrom
+      // og Escape, som i presentasjonsmodus (`StepsStage`).
+      if (useStepsWorkspace.getState().playing && !(event.ctrlKey || event.metaKey)) return
       const target = event.target as HTMLElement | null
       // The open context menu has the keyboard: its arrows walk its entries,
       // not the deck or the zones behind it.
@@ -2128,6 +2141,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     <InteractiveStage key={`stage:${interactive.id}`} slide={interactive} {...stageZoomProps} />
   ) : videoPage ? (
     <VideoStage key={`stage:${videoPage.id}`} slide={videoPage} {...stageZoomProps} />
+  ) : contentSlide && stepsStage ? (
+    <StepsStage slide={shownSlide?.kind === 'content' ? shownSlide : contentSlide} {...stageZoomProps} />
   ) : contentSlide ? (
     <LogoDragScope>
       <EditorStage
@@ -2307,7 +2322,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     ),
     stage: stageNode,
     inspector: inspectorNode,
-    themeWorkspace: <ThemeWorkspace shell={compact ? 'compact' : 'desktop'} />,
+    themeWorkspace: <ThemeWorkspace shell={compact ? 'compact' : 'desktop'} derivedPage={viewedDerivedPage !== null} />,
     ideas: <IdeasWindow open={ideasOpen} onClose={() => setIdeasOpen(false)} />,
     sandbox: (
       <SandboxWindow

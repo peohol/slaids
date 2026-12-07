@@ -99,6 +99,8 @@ export type IconName =
   | 'external'
   | 'effects'
   | 'compare'
+  | 'steps'
+  | 'eye'
 
 const PATHS: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -259,6 +261,10 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M4 5h8v14H4z" fill="currentColor" stroke="none" />
     </>
   ),
+  /* Presentasjonstrinn: tre flater som kommer til én etter én. */
+  steps: <path d="M4 18h5v-4H4zM10 18h5V10h-5zM16 18h4V6h-4z" />,
+  /* Det publikum ser. */
+  eye: <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" />,
 }
 
 /**

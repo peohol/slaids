@@ -1,6 +1,9 @@
 /**
- * Temaarbeidsflaten (§ 15.6 A): temaet redigeres i en ikke-modal flate nederst
- * i editoren, under gjeldende slide, i stedet for i en dialog over den.
+ * Bunnflaten (§ 15.6 A, § 24.1 I): temaet og sidens presentasjonstrinn
+ * redigeres i én ikke-modal flate nederst i editoren, under gjeldende slide, i
+ * stedet for i en dialog over den. Et valg i flatens hode bytter mellom dem;
+ * høyde, sammenfolding og kikk er felles. Resten av denne kommentaren gjelder
+ * temaet; presentasjonstrinnene står i `../steps/`.
  *
  * - Gjeldende slide krymper proporsjonalt til plassen som er igjen og viser
  *   hver endring straks. Alt går gjennom de vanlige kommandoene, så fit,
@@ -42,8 +45,15 @@ import { sameValue } from './themeChange'
 import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
 import { RESTORED_WITHOUT_LOGO, restorableTheme, restoreTheme } from '../themeTemplates'
 import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
-import { clampWorkspaceHeight, useThemeWorkspace, type ThemeShell } from './themeWorkspaceStore'
+import {
+  BOTTOM_SURFACES,
+  clampWorkspaceHeight,
+  useThemeWorkspace,
+  type BottomSurface,
+  type ThemeShell,
+} from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
+import { StepsWorkspace, StepsWorkspaceTools } from '../steps/StepsWorkspace'
 
 /** Omtrent hvor høy en sammenfoldet flate er (bare fanerekken), før den er målt. */
 const COLLAPSED_HEIGHT = 44
@@ -58,7 +68,14 @@ const UNPEEK_DELAY_MS = 250
 /** Ett trykk på en piltast på høydehåndtaket. */
 const RESIZE_STEP = 24
 
-export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
+export function ThemeWorkspace({
+  shell,
+  derivedPage = false,
+}: {
+  shell: ThemeShell
+  /** Scenen viser en avledet side: presentasjonstrinnene sier at den ikke har noen. */
+  derivedPage?: boolean
+}) {
   const presentation = useEditorStore((state) => state.presentation)
   const shown = useShownPresentation()
   const preview = useEditorStore((state) => state.preview)
@@ -91,7 +108,8 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
   if (!presentation || !shown || !workspace.open) return null
 
   const height = clampWorkspaceHeight(workspace.height[shell], room)
-  const exampleVisible = workspace.example[shell]
+  const surface = workspace.surface
+  const exampleVisible = surface === 'theme' && workspace.example[shell]
   const TabContent = THEME_TAB_CONTENT[workspace.tab]
   // En flate som pekeren har foldet ut, legger seg over sliden i stedet for å
   // ta plass fra den: sliden står stille mens pekeren går forbi.
@@ -184,8 +202,9 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
         data-shell={shell}
         data-collapsed={workspace.collapsed ? '' : undefined}
         data-peeking={peeking ? '' : undefined}
+        data-surface={surface}
         data-theme-workspace=""
-        aria-label="Tema"
+        aria-label={surface === 'theme' ? 'Tema' : 'Presentasjonstrinn'}
         style={
           {
             height: drawnHeight,
@@ -215,12 +234,14 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
         />
 
         <header className="theme-workspace__head" ref={headRef}>
-          {/* På kompakt flate står fanene på en egen rad, og raden over sier hva flaten er. */}
-          {shell === 'compact' && <h2 className="theme-workspace__title">Tema</h2>}
-          <ThemeTabList baseId={baseId} active={workspace.tab} onSelect={workspace.setTab} />
+          {/* Hva flaten viser. På kompakt flate står temafanene på en egen rad under. */}
+          <SurfaceSwitch active={surface} onSelect={workspace.setSurface} />
+          {surface === 'theme' && <ThemeTabList baseId={baseId} active={workspace.tab} onSelect={workspace.setTab} />}
 
           <div className="theme-workspace__tools">
-            {edit.editing ? (
+            {surface === 'steps' ? (
+              <StepsWorkspaceTools />
+            ) : edit.editing ? (
               <>
                 <button
                   type="button"
@@ -259,7 +280,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
                 <span className="theme-workspace__tool-label">Opprinnelig</span>
               </button>
             )}
-            {!edit.editing && (
+            {surface === 'theme' && !edit.editing && (
               <button
                 type="button"
                 className="btn btn--sm theme-workspace__tool"
@@ -276,6 +297,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
                 <span className="theme-workspace__tool-label">Gjenopprett</span>
               </button>
             )}
+            {surface === 'theme' && (
             <button
               type="button"
               className={exampleVisible ? 'btn btn--sm btn--active theme-workspace__tool' : 'btn btn--sm theme-workspace__tool'}
@@ -287,6 +309,7 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
               <Icon name="slide" size={14} />
               <span className="theme-workspace__tool-label">Eksempel</span>
             </button>
+            )}
             {shell === 'desktop' && (
               <button
                 type="button"
@@ -311,8 +334,16 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
               className="btn btn--ghost btn--icon btn--sm"
               aria-expanded={unfolded}
               aria-controls={`${baseId}-panel`}
-              aria-label={unfolded ? 'Fold sammen temaflaten' : 'Vis temavalgene'}
-              title={unfolded ? 'Fold sammen' : peeking ? 'La temaflaten stå åpen' : 'Vis temavalgene'}
+              aria-label={unfolded ? 'Fold sammen flaten' : surface === 'theme' ? 'Vis temavalgene' : 'Vis presentasjonstrinnene'}
+              title={
+                unfolded
+                  ? 'Fold sammen'
+                  : peeking
+                    ? 'La flaten stå åpen'
+                    : surface === 'theme'
+                      ? 'Vis temavalgene'
+                      : 'Vis presentasjonstrinnene'
+              }
               data-testid="theme-workspace-collapse"
               onClick={toggleFolded}
             >
@@ -321,22 +352,58 @@ export function ThemeWorkspace({ shell }: { shell: ThemeShell }) {
           </div>
         </header>
 
-        <div
-          className="theme-workspace__body"
-          role="tabpanel"
-          id={`${baseId}-panel`}
-          aria-labelledby={`${baseId}-tab-${workspace.tab}`}
-          inert={workspace.collapsed || undefined}
-          aria-hidden={workspace.collapsed || undefined}
-          data-testid={`theme-tab-${workspace.tab}`}
-        >
-          <div className="theme-workspace__groups">
-            <TabContent presentation={presentation} shown={shown} />
+        {surface === 'theme' ? (
+          <div
+            className="theme-workspace__body"
+            role="tabpanel"
+            id={`${baseId}-panel`}
+            aria-labelledby={`${baseId}-tab-${workspace.tab}`}
+            inert={workspace.collapsed || undefined}
+            aria-hidden={workspace.collapsed || undefined}
+            data-testid={`theme-tab-${workspace.tab}`}
+          >
+            <div className="theme-workspace__groups">
+              <TabContent presentation={presentation} shown={shown} />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            className="theme-workspace__body"
+            id={`${baseId}-panel`}
+            inert={workspace.collapsed || undefined}
+            aria-hidden={workspace.collapsed || undefined}
+          >
+            <StepsWorkspace presentation={presentation} derivedPage={derivedPage} />
+          </div>
+        )}
 
       </section>
     </ThemeShellProvider>
+  )
+}
+
+/**
+ * Valget mellom temaet og presentasjonstrinnene: to knapper side om side, den
+ * som vises er trykket inn. Et trykk folder flaten ut på det valgte, også når
+ * det allerede var valgt – som et trykk på en fane.
+ */
+function SurfaceSwitch({ active, onSelect }: { active: BottomSurface; onSelect: (surface: BottomSurface) => void }) {
+  return (
+    <div className="bottom-switch" role="group" aria-label="Hva flaten viser">
+      {BOTTOM_SURFACES.map((surface) => (
+        <button
+          key={surface.id}
+          type="button"
+          className="bottom-switch__option"
+          aria-pressed={surface.id === active}
+          data-testid={`bottom-surface-${surface.id}`}
+          onClick={() => onSelect(surface.id)}
+        >
+          <Icon name={surface.icon} size={15} />
+          <span>{surface.label}</span>
+        </button>
+      ))}
+    </div>
   )
 }
 

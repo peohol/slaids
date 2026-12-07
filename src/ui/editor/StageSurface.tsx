@@ -91,6 +91,8 @@ export interface StageSurfaceProps {
   note?: ReactNode
   /** Et merke i hjørnet av scenen om siden som redigeres: kontrastmerket. */
   badge?: ReactNode
+  /** Presentasjonstrinnet scenen forhåndsviser (§ 24.1 I), 0 = utgangstilstanden. Fraværende i vanlig redigering. */
+  stepPreview?: number
   /** The page itself, at 1600 × 900. The scale is passed for the few that need it. */
   children: (scale: number) => ReactNode
 }
@@ -136,6 +138,7 @@ export function StageSurface({
   onContextMenu,
   note,
   badge,
+  stepPreview,
   children,
 }: StageSurfaceProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -243,6 +246,7 @@ export function StageSurface({
       /* This stage answers a pinch itself, so the stylesheet takes the
          browser's out of the way here and only here. */
       data-pinch={onZoomChange ? '' : undefined}
+      data-step-preview={stepPreview}
       onPointerDown={(event) => {
         onPointerDown?.(event)
         /* Every press is offered to the recogniser as well, so a second finger
