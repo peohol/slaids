@@ -20,6 +20,7 @@ import { newAssetId, newPresentationId, newSandboxId, newSlideId } from './ids'
 import { mapDeckSlides } from './deckSlides'
 import { cloneContentWithNewIds, cloneSubtreeWithNewIds, createLeaf } from './layout'
 import { mergeNegativeSpace } from './negativeSpace'
+import { remapPresentationSteps } from './stepIntegrity'
 import { titleDoc } from './richdoc'
 import { CURRENT_SCHEMA_VERSION } from './schema'
 import type {
@@ -321,12 +322,32 @@ export function summarize(
 
 /** Every slide copied, with every identity inside it made new. */
 function cloneSlides(slides: DeckSlides): DeckSlides {
-  return mapDeckSlides(slides, {
-    section: cloneSection,
-    content: cloneContentSlide,
-    interactive: cloneInteractiveSlide,
-    video: (slide) => ({ ...slide, id: newSlideId(), video: cloneVideoMedia(slide.video) }),
-  })
+  return mapDeckSlides(slides, SLIDE_CLONERS)
+}
+
+const SLIDE_CLONERS = {
+  section: cloneSection,
+  content: cloneContentSlide,
+  interactive: cloneInteractiveSlide,
+  video: (slide: VideoSlide): VideoSlide => ({ ...slide, id: newSlideId(), video: cloneVideoMedia(slide.video) }),
+}
+
+/**
+ * Én slide kopiert, hvilken type den enn er, med hver identitet i den fornyet.
+ * Innstillingene (overgangen) følger med, og presentasjonstrinnene peker på
+ * kopiens elementer (§ 24.1 D).
+ */
+export function cloneSlide(slide: Slide): Slide {
+  switch (slide.kind) {
+    case 'section':
+      return SLIDE_CLONERS.section(slide)
+    case 'content':
+      return SLIDE_CLONERS.content(slide)
+    case 'interactive':
+      return SLIDE_CLONERS.interactive(slide)
+    case 'video':
+      return SLIDE_CLONERS.video(slide)
+  }
 }
 
 /** The source is an immutable string, so the only thing to renew is the id. */
@@ -344,12 +365,16 @@ function cloneSection(slide: SectionSlide): SectionSlide {
 }
 
 function cloneContentSlide(slide: ContentSlide): ContentSlide {
-  return {
+  const ids = new Map<string, string>()
+  const copy: ContentSlide = {
     ...slide,
     id: newSlideId(),
     title: slide.title ? structuredClone(slide.title) : null,
-    root: cloneSubtreeWithNewIds(slide.root),
+    root: cloneSubtreeWithNewIds(slide.root, ids),
   }
+  return slide.presentationSteps
+    ? { ...copy, presentationSteps: remapPresentationSteps(slide.presentationSteps, ids) }
+    : copy
 }
 
 export function findSlide(presentation: Presentation, slideId: string): Slide | null {

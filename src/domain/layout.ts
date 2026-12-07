@@ -221,21 +221,28 @@ export function withQuantizedRatios(node: LayoutNode): LayoutNode {
   return unchanged ? node : { ...node, weights, children }
 }
 
-/** Deep clone a subtree with brand new ids for every node, content and subfield. */
-export function cloneSubtreeWithNewIds(node: LayoutNode): LayoutNode {
+/**
+ * Deep clone a subtree with brand new ids for every node, content and subfield.
+ *
+ * `ids`, når det er gitt, får gammel → ny id for hver node og hvert innhold, så
+ * presentasjonstrinnene på en kopi av en hel slide kan peke på kopiene (§ 24.1 D).
+ */
+export function cloneSubtreeWithNewIds(node: LayoutNode, ids?: Map<string, string>): LayoutNode {
+  const id = newNodeId()
+  ids?.set(node.id, id)
   if (node.kind === 'leaf') {
     return {
-      id: newNodeId(),
+      id,
       kind: 'leaf',
-      content: node.content ? cloneContentWithNewIds(node.content) : null,
+      content: node.content ? cloneContentWithNewIds(node.content, ids) : null,
     }
   }
   return {
-    id: newNodeId(),
+    id,
     kind: 'split',
     axis: node.axis,
     weights: [...node.weights],
-    children: node.children.map(cloneSubtreeWithNewIds),
+    children: node.children.map((child) => cloneSubtreeWithNewIds(child, ids)),
   }
 }
 
@@ -258,9 +265,10 @@ export function cloneSubtreeWithNewIds(node: LayoutNode): LayoutNode {
  * both claiming 3 would be exactly the broken state `depositIsOpen` exists to
  * refuse, reached by pressing Ctrl+V.
  */
-export function cloneContentWithNewIds(content: ZoneContent): ZoneContent {
+export function cloneContentWithNewIds(content: ZoneContent, ids?: Map<string, string>): ZoneContent {
   const base = withoutDepositNumber(structuredCloneSafe(content))
   base.id = newContentId()
+  ids?.set(content.id, base.id)
   const body = bodyOf(base)
   if (!body) return base
   // `base` is already a deep clone, so only the ids are left to replace.

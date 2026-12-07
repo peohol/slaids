@@ -30,6 +30,7 @@ import { estimateFitChecker, estimateTitleFitChecker } from '../domain/fit'
 import { computeSlideGeometry, TITLE_NODE_ID } from '../domain/geometry'
 import { findContentSlide } from '../domain/presentation'
 import { presentationRevision } from '../domain/revision'
+import { reconcilePresentationSteps } from '../domain/stepIntegrity'
 import type { StructuralOptions } from '../domain/commands'
 import type { DomainError, Result } from '../domain/result'
 import type { Presentation, Rect } from '../domain/types'
@@ -269,8 +270,14 @@ export async function mutatePresentation<T extends object>(
   const conflict = revisionConflict(loaded.value, request.expectedRevision, loadedRevision)
   if (conflict) return conflict
 
-  const applied = apply(loaded.value)
-  if (!applied.ok) return { ok: false, error: describeFailure(loaded.value, applied.error, request, context) }
+  const result = apply(loaded.value)
+  if (!result.ok) return { ok: false, error: describeFailure(loaded.value, result.error, request, context) }
+  // Én avstemming per operasjon, mot dokumentet før den (§ 24.1 D) – den
+  // samme som editorens commit, så REST, MCP og editoren rydder trinn likt.
+  const applied = {
+    ...result,
+    value: { ...result.value, presentation: reconcilePresentationSteps(loaded.value, result.value.presentation) },
+  }
 
   // Nothing to store: the operation was asked for a state the document is
   // already in. It answers with the reading it has, which is the same reading
