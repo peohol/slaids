@@ -5234,8 +5234,9 @@ Krav:
 
 ## 24.1\. Overganger og presentasjonstrinn (7.12.2026)
 
-**Status: spesifisert 7.12.2026, ikke implementert.** Formulert på grunnlag
-av eierens bestilling «Overganger og presentasjonstrinn» (7.12.2026).
+**Status: spesifisert 7.12.2026, under implementering.** Datamodellen (A) er
+bygget, og det samme er trinntilstand, navigasjon og trinnrendring (C).
+Formulert på grunnlag av eierens bestilling «Overganger og presentasjonstrinn» (7.12.2026).
 Paragrafen er normativ for arbeidstrådene A–F og erstatter motstridende
 eldre krav i §§ 5, 23, 24, 25, 27, 33.1, 33.2, 43.5, 44 og 44.5.7. Øvrige
 invariants består. Oppdater berørte paragrafer og README til faktisk
@@ -5543,15 +5544,26 @@ avstemmer.
   display eller noe som endrer layout eller fit.
 - **Skjult**: opasitet 0, og etter overgangen `visibility: hidden`,
   `pointer-events: none`, `inert` og `aria-hidden`. Plassen står.
-- **Ingen opasitet på en forfader til et filterlag.** En sone hvis flater
-  har filterlag (§ 14.3, `surface-layer--filter`), får faktoren som en
-  arvet CSS-variabel (`--slaids-step-opacity`), og den anvendes på flatens
-  egne lag: et eget skyggelag, filterlaget og én felles gruppe for fyll og
-  innhold. Soner uten filterlag kan få faktoren som `opacity` på sonens
-  innhold. Aksentpiller med effekt ligger i fyll- og innholdsgruppen; deres
-  bakgrunn er kortflaten (§ 14.4). Kortets egne verdier (opasitet, fyll,
-  gradient, mesh, uskarphet, lysstyrke, skygge) endres aldri, bare ganges
-  med faktoren mens den er under 1.
+- **Ingen opasitet på en forfader til et bakteppe.** Opasitet, filter
+  eller maske på en forfader til et `backdrop-filter` gjør uskarpheten
+  borte (målt i Chromium). Sonen får derfor faktoren som en arvet
+  CSS-variabel (`--slaids-step-opacity`), og `slide.css` fordeler den med
+  `:has()` (bygget, tråd C):
+  - En sone uten bakteppe (`.surface-layer--filter`, `.image-caption`) får
+    faktoren som `opacity` på seg selv.
+  - I en sone med bakteppe får de øverste delene uten bakteppe under seg
+    faktoren som `opacity`, og det samme gjør bakteppet selv: opasitet på
+    elementet som har `backdrop-filter`, bevarer uskarpheten.
+  - Fyllaget ved siden av et filterlag har sin egen dekkevne som stil, så
+    faktoren ganges inn med `filter: opacity()` der.
+  - Elementer over et bakteppe (bildepanelet, kortet med tittel) får ingen
+    opasitet. Skyggene deres tones gjennom fargene: `zoneShadow` ganger
+    alfaen med `--slaids-step-shadow-opacity`, som settes tilbake til 1
+    under alt som allerede har opasitet.
+  Hver tegnet del får faktoren nøyaktig én gang, så nedtoning ganges aldri
+  (`e2e/presentation-step-effects.spec.ts` måler det). Kortets egne verdier
+  (opasitet, fyll, gradient, mesh, uskarphet, lysstyrke, skygge) endres
+  aldri, bare ganges med faktoren mens den er under 1.
 - Animasjonen er CSS-overganger mot måltilstanden, med varighet fra
   `timing`. En ny navigasjon midt i en animasjon setter et nytt mål fra der
   den står; det finnes ingen kø.

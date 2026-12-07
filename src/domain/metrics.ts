@@ -46,7 +46,7 @@ import {
   type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
-import { boxShadowCss, boxShadowReach, themeBoxShadow } from './boxShadow'
+import { boxShadowCss, boxShadowReach, stepScaledShadow, themeBoxShadow } from './boxShadow'
 import type { PresentationTheme } from './types'
 
 export interface ThemeMetrics {
@@ -245,6 +245,17 @@ export function themeMetrics(theme?: Partial<PresentationTheme>): ThemeMetrics {
  */
 export function cardShadow(theme?: Partial<PresentationTheme>): string {
   return theme?.boxShadows === false ? 'none' : boxShadowCss(themeBoxShadow(theme))
+}
+
+/**
+ * Skyggen innholdet i en sone kaster: `cardShadow`, med fargenes dekkevne
+ * ganget med presentasjonstrinnets faktor (`--slaids-step-shadow-opacity`,
+ * § 24.1 E). En flate over et filterlag kan ikke tones med opasitet uten å
+ * miste uskarpheten, så trinnet toner skyggen dens gjennom fargene. Uten
+ * trinn er faktoren 1 og skyggen den samme som `cardShadow`.
+ */
+export function zoneShadow(theme?: Partial<PresentationTheme>): string {
+  return stepScaledShadow(cardShadow(theme))
 }
 
 /**

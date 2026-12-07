@@ -9,6 +9,7 @@ import { renderThemeFonts } from '../../domain/fonts'
 import type { DeckProgress, DeckSectionColors, SectionColors } from '../../domain/pages'
 import type { CitationLabelContext } from '../../domain/references'
 import type { PresentationTheme } from '../../domain/types'
+import type { StepState } from '../../domain/presentationSteps'
 import { defaultTheme } from '../../domain/presentation'
 
 export interface SlideRenderValue extends CitationLabelContext {
@@ -52,6 +53,7 @@ export interface SlideRenderValue extends CitationLabelContext {
    */
   onCitationClick?: (referenceIds: string[]) => void
 }
+
 
 /** What a deck is drawn in before any section has had its say. */
 export const DEFAULT_SECTION_COLORS: SectionColors = {
@@ -128,4 +130,32 @@ export function usePageColors(): SectionColors {
 export function useSectionColorsFor(pageId: string): SectionColors {
   const { sectionColors } = useSlideRender()
   return sectionColors.get(pageId) ?? DEFAULT_SECTION_COLORS
+}
+
+/**
+ * Presentasjonstrinnet én side vises i (§ 24.1 E): tilstanden per element
+ * (`stepStateAt`) og hvor lenge hvert element bruker på å komme dit
+ * (`stepTiming`; et element som mangler, endres momentant).
+ *
+ * Som sidens farger hører trinnet til ett sideundertre, ikke til dekket: en
+ * scene kan tegne flere sider samtidig – filmstripen alle, spilleren den som
+ * kommer inn og den som går ut – og hver av dem har sitt eget trinn eller
+ * ingen. Bare spilleren og editorens trinnforhåndsvisning gir det. Uten det
+ * – editoren, miniatyrene, PDF og forhåndsbildene – tegnes sliden nøyaktig som
+ * før, med alt innhold.
+ */
+export interface PageStep {
+  state: StepState
+  timing?: ReadonlyMap<string, number>
+}
+
+const PageStepContext = createContext<PageStep | null>(null)
+
+export function PageStepProvider({ value, children }: { value: PageStep | null; children: React.ReactNode }) {
+  return <PageStepContext.Provider value={value}>{children}</PageStepContext.Provider>
+}
+
+/** Trinnet siden som tegnes nå vises i, eller `null` når den vises som vanlig. */
+export function usePageStep(): PageStep | null {
+  return useContext(PageStepContext)
 }
