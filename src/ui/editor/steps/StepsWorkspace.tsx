@@ -35,7 +35,7 @@ import { TransitionGroup } from '../TransitionGroup'
 import { InitialStateEditor } from './InitialStateEditor'
 import { StepEditor } from './StepEditor'
 import { actionOf } from './stepActions'
-import { useStepsWorkspace } from './stepsWorkspaceStore'
+import { STEPS_PLAY_ATTRIBUTE, useStepsWorkspace } from './stepsWorkspaceStore'
 
 export interface StepsWorkspaceProps {
   presentation: Presentation
@@ -139,6 +139,7 @@ export function StepsWorkspaceTools({ derivedPage = false }: { derivedPage?: boo
               : 'Spill av trinnene på scenen. Bla med piltastene, mellomrom eller knappene på scenen.'
         }
         data-testid="steps-play"
+        {...{ [STEPS_PLAY_ATTRIBUTE]: '' }}
         onClick={() => {
           expand()
           if (!playing) selectRow(0)
