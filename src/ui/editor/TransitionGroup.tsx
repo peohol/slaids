@@ -19,17 +19,20 @@
 
 import { useId } from 'react'
 import { setDeckTransition, setSectionTransition, setSlideTransition } from '../../domain/commands'
-import { TRANSITION_DEFAULT_MS, TRANSITION_KINDS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/constants'
 import type { Result } from '../../domain/result'
 import { docToPlainText } from '../../domain/richdoc'
 import {
+  TRANSITION_DEFAULT_MS,
+  TRANSITION_KINDS,
+  TRANSITION_MAX_MS,
+  TRANSITION_MIN_MS,
   slideTransitionLevels,
   transitionDuration,
   type ResolvedTransition,
   type TransitionLevel,
 } from '../../domain/transitions'
 import type { Presentation, SectionSlide, SlideTransition, SlideTransitionKind } from '../../domain/types'
-import { useEditorStore } from '../../state/store'
+import { useEditorStore, useShownPresentation } from '../../state/store'
 import { RangeControl } from '../components/controls/RangeControl'
 import { ThemeGroup } from './theme/ThemeGroup'
 
@@ -169,7 +172,8 @@ function TransitionRow({ scope, label, level, governs, source, set }: RowProps) 
 }
 
 export function TransitionGroup({ slideId }: { slideId: string }) {
-  const presentation = useEditorStore((state) => state.presentation)
+  // Det som vises: utkastet mens varighetsbryteren dras, ellers dokumentet.
+  const presentation = useShownPresentation()
   const levels = presentation ? slideTransitionLevels(presentation, slideId) : null
   if (!presentation || !levels) return null
 

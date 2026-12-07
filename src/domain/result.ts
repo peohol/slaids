@@ -59,7 +59,7 @@ export type DomainErrorCode =
    * `domain/negativeSpace.ts`.
    */
   | 'NEGATIVE_SPACE_CANNOT_MERGE'
-  /** En overgangsinnstilling Slaids ikke kan lagre (`domain/transitionStorage.ts`). */
+  /** En overgangsinnstilling Slaids ikke kan lagre (`domain/transitions.ts`). */
   | 'INVALID_TRANSITION'
   /**
    * Presentasjonstrinn som bryter reglene i § 24.1 A (`presentationStepsRefusal`).
