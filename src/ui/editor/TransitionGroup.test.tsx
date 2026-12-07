@@ -12,7 +12,7 @@ import { createPresentation, createSection, createSlide } from '../../domain/pre
 import { docToPlainText } from '../../domain/richdoc'
 import type { Presentation, Slide } from '../../domain/types'
 import { useEditorStore } from '../../state/store'
-import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/constants'
+import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/transitions'
 import { TransitionGroup, durationSteps } from './TransitionGroup'
 
 const store = useEditorStore.getState

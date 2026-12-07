@@ -29,7 +29,7 @@ import { storedCitationStyle } from './citationStyle'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
 import { boxShadowOrDefault } from './boxShadow'
-import { repairedTransition } from './transitionStorage'
+import { repairedTransition } from './transitions'
 import { logoSettingsWithDefaults } from './logo'
 import {
   DEFAULT_FONT_SCALE,

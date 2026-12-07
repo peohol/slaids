@@ -19,10 +19,13 @@
 
 import { useId } from 'react'
 import { setDeckTransition, setSectionTransition, setSlideTransition } from '../../domain/commands'
-import { TRANSITION_DEFAULT_MS, TRANSITION_KINDS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/constants'
 import type { Result } from '../../domain/result'
 import { docToPlainText } from '../../domain/richdoc'
 import {
+  TRANSITION_DEFAULT_MS,
+  TRANSITION_KINDS,
+  TRANSITION_MAX_MS,
+  TRANSITION_MIN_MS,
   slideTransitionLevels,
   transitionDuration,
   type ResolvedTransition,
