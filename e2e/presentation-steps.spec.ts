@@ -257,7 +257,13 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
       Array.from({ length: samples.length / 3 }, (_, i) => 0.2126 * samples[3 * i] + 0.7152 * samples[3 * i + 1] + 0.0722 * samples[3 * i + 2])
     const stop = await recordMotion(page)
     await page.keyboard.press('ArrowRight')
-    // Bildene tas så lenge overgangen faktisk spilles.
+    // Overgangen merkes først i effekten etter at den nye siden er lagt inn, så
+    // vent på merket før bildene tas – så lenge overgangen faktisk spilles.
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="present-view"]')?.hasAttribute('data-animating'),
+      null,
+      { polling: 'raf' },
+    )
     const frames: number[][] = []
     while (frames.length < 20 && (await presentView(page).getAttribute('data-animating')) !== null) {
       frames.push(await visible(page, area))
