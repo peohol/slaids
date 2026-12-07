@@ -22,7 +22,10 @@ import {
   type StepsDeck,
 } from './stepsDeck'
 import {
+  TRANSITION_FRACTIONS,
   expectPosition,
+  frozenTransition,
+  leavingNow,
   leavingSnapshot,
   playerSettled,
   presentView,
@@ -258,29 +261,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     const lightness = (samples: number[]) =>
       Array.from({ length: samples.length / 3 }, (_, i) => 0.2126 * samples[3 * i] + 0.7152 * samples[3 * i + 1] + 0.0722 * samples[3 * i + 2])
     const stop = await recordMotion(page)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
-    await page.keyboard.press('ArrowRight')
-    // Merket settes i samme bilde som kopien av siden som forlates.
-    await expect(presentView(page)).toHaveAttribute('data-transition', 'fade-through')
-    await expect(presentView(page)).toHaveAttribute('data-animating', /.*/)
-    // Hvert mellombilde tas med animasjonene frosset på en kjent andel av overgangen.
-    const frames: number[][] = []
-    for (const at of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
-      const running = await page.evaluate((fraction) => {
-        // Overgangens egne animasjoner: de endelige (mesh-bakgrunnen går i det uendelige).
-        const animations = document.getAnimations().filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
-        for (const animation of animations) {
-          animation.pause()
-          animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) * fraction
-        }
-        return animations.length
-      }, at)
-      expect(running, 'overgangen er animert').toBeGreaterThan(0)
-      frames.push(await visible(page, area))
-    }
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.playState === 'paused' && animation.play()))
-    await page.clock.resume()
-    await playerSettled(page)
+    const frames = await frozenTransition(page, 'ArrowRight', 'fade-through', () => visible(page, area))
     expect((await stop()).transitions, 'overgangen spilles').toEqual(['fade-through'])
     const entering = await visible(page, area)
     const [before, after] = [lightness(leaving), lightness(entering)]
@@ -290,7 +271,28 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     }
     // Og den går gjennom den mørke flaten: midt i er bildet mørkere enn begge sidene.
     const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
-    expect(mean(lightness(frames[4])), 'mørkere enn begge sidene midt i').toBeLessThan(0.8 * Math.min(mean(before), mean(after)))
+    expect(mean(lightness(frames[TRANSITION_FRACTIONS.indexOf(0.5)])), 'mørkere enn begge sidene midt i').toBeLessThan(0.8 * Math.min(mean(before), mean(after)))
+  })
+
+  test('siden som forlates står i trinnet den ble forlatt i, på hvert punkt i overgangen, begge veier', async ({ page }) => {
+    await page.clock.install()
+    const built = await presentStepsDeck(page)
+    const positions = expectedPositions(built)
+    const lastOnBackdrop = positions.filter((position) => position.page === P.backdrop).at(-1)!
+    const firstOnOverrides = positions.find((position) => position.page === P.overrides)!
+    // Fremover forlates side 8 med fremhevingen aktiv: de nedtonede kortene står nedtonet.
+    await goToPage(page, built, P.backdrop)
+    for (let step = 0; step < lastOnBackdrop.step; step++) {
+      await page.keyboard.press('ArrowRight')
+      await playerSettled(page)
+    }
+    await expectPosition(page, built, lastOnBackdrop, 'før overgangen fremover')
+    const forward = await frozenTransition(page, 'ArrowRight', 'crossfade', () => leavingNow(page))
+    expect(forward, 'side 8 forlatt fremover').toEqual(TRANSITION_FRACTIONS.map(() => leavingSnapshot(built, lastOnBackdrop)))
+    // Bakover forlates side 9 i utgangstilstanden: det skjulte kortet står skjult.
+    await expectPosition(page, built, firstOnOverrides, 'før overgangen bakover')
+    const backward = await frozenTransition(page, 'ArrowLeft', 'crossfade', () => leavingNow(page))
+    expect(backward, 'side 9 forlatt bakover').toEqual(TRANSITION_FRACTIONS.map(() => leavingSnapshot(built, firstOnOverrides)))
   })
 
   test('videoen på en side med overgang i arv: momentant skifte og aldri to spillere', async ({ page }) => {

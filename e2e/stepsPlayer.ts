@@ -115,6 +115,61 @@ export function leavingSnapshot(built: StepsDeck, position: Pick<StepsPosition, 
     .join(',')
 }
 
+/** Trinntilstand og effektiv opasitet på kopien av siden som forlates nå, som `leavingSnapshot`. */
+export async function leavingNow(page: Page): Promise<string> {
+  await installZoneReader(page)
+  return presentView(page).evaluate((root) => {
+    const leaving = root.querySelector('.present__page[data-role="leaving"]')
+    if (!leaving) return 'ingen side forlates'
+    return (window as unknown as { stepZones: ZoneReader }).stepZones(leaving, leaving)
+      .map((zone) => `${zone.node}=${zone.state}@${zone.opacity}`)
+      .sort()
+      .join(',')
+  })
+}
+
+/** Andelene av en overgang `frozenTransition` måler på. */
+export const TRANSITION_FRACTIONS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+
+/**
+ * Spill én overgang med tasten `key` og mål den frosset på hver andel i
+ * `TRANSITION_FRACTIONS`, så målingen ikke avhenger av hvor raskt den går.
+ * Krever at sidens klokke er installert (`page.clock.install()` før siden
+ * lastes): tidsuret som avslutter overgangen går ikke før målingen er ferdig.
+ * Bare de endelige animasjonene fryses; en animert mesh-bakgrunn går i det
+ * uendelige og står stille med klokken.
+ */
+export async function frozenTransition<T>(
+  page: Page,
+  key: string,
+  kind: string,
+  measure: (fraction: number) => Promise<T>,
+): Promise<T[]> {
+  const view = presentView(page)
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
+  await page.keyboard.press(key)
+  // Merket settes i samme bilde som kopien av siden som forlates.
+  await expect(view).toHaveAttribute('data-transition', kind)
+  await expect(view).toHaveAttribute('data-animating', /.*/)
+  const measured: T[] = []
+  for (const fraction of TRANSITION_FRACTIONS) {
+    const frozen = await page.evaluate((at) => {
+      const animations = document.getAnimations().filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+      for (const animation of animations) {
+        animation.pause()
+        animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) * at
+      }
+      return animations.length
+    }, fraction)
+    expect(frozen, `overgangen er animert (${kind})`).toBeGreaterThan(0)
+    measured.push(await measure(fraction))
+  }
+  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.playState === 'paused' && animation.play()))
+  await page.clock.resume()
+  await playerSettled(page)
+  return measured
+}
+
 /** Start opptak av spillerens tilstand. Returnerer en funksjon som stopper og leser opptaket. */
 export async function recordMotion(page: Page): Promise<() => Promise<MotionRecord>> {
   await installZoneReader(page)
