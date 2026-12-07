@@ -118,6 +118,31 @@ layoutet er nestet.
 - editoren har ingen statuslinje: sidenummeret står i filmstripen, og
   hurtigtastene under Verktøy
 
+**Presentasjonstrinn** (§ 24.1)
+
+- den nederste flaten har et valg «Tema | Presentasjonstrinn»; høyde,
+  sammenfolding og kikk er felles, og valget huskes i nettleseren
+- «Presentasjonstrinn» viser først overgangen inn til siden, så en nummerert
+  trinnliste med «Utgangstilstand» øverst og en beskrivelse av hvert trinn.
+  Trinn legges til fra markeringen, dupliseres, flyttes og slettes
+- kort og bilder markeres ved å trykke på dem på sliden (Shift eller
+  «Marker flere» legger til, «Gruppen rundt» velger delingen over). Et trinn
+  har én eller flere samtidige handlinger – avdekk, skjul, fremhev, opphev
+  fremheving – med varighet («Momentant» er 0) og nedtoning for fremheving.
+  Utgangstilstanden kan settes per element: Automatisk, Synlig eller Skjult
+- mens flaten er åpen, viser scenen valgt rad med den ekte rendreren, med en
+  ramme og et merke («Trinn 2 av 4 – forhåndsvisning»); skjulte elementer står
+  som stiplede omriss, med mindre «Som publikum» er trykket inn.
+  Filmstripen viser aldri trinntilstand, og sammenfoldet flate er vanlig
+  redigering med alt innhold
+- «Spill av» blar gjennom trinnene med animasjon (piler, mellomrom, PageUp/
+  PageDown, knappene på merket; Escape stopper). Avspillingen stopper når
+  flaten foldes sammen eller «Tema» velges, og Enter eller mellomrom på en
+  knapp er et trykk på knappen, som i presentasjonsmodus
+- inndelinger, miniapper, videoslides og avledede sider har ingen trinn, og
+  flaten sier hvorfor; filmstripen merker sider med egen overgang og antall
+  trinn
+
 **Seksjoner**
 
 - `+ Ny seksjon` ved siden av `+ Ny slide`: en side med en stor overskrift og en

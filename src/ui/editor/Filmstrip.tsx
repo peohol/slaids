@@ -217,6 +217,44 @@ function Thumb({ width, children }: { width: number; children: React.ReactNode }
  * section moved up there with the menu becomes the front page — but a gesture
  * that could only ever be refused is not offered.
  */
+/**
+ * Små merker i nummerraden (§ 24.1 I): en side som har sin egen overgang, og
+ * hvor mange presentasjonstrinn en innholdsslide har. Ingenting for sider som
+ * bare arver og ikke har trinn – det er de fleste, og de skal se ut som før.
+ */
+function PresentationMarks({ slide }: { slide: Slide }) {
+  const steps = slide.kind === 'content' ? (slide.presentationSteps?.steps.length ?? 0) : 0
+  const ownTransition = slide.transition !== undefined || (slide.kind === 'section' && slide.sectionTransition !== undefined)
+  if (steps === 0 && !ownTransition) return null
+  return (
+    <span className="filmstrip__marks">
+      {ownTransition && (
+        <span
+          className="filmstrip__mark"
+          data-testid="filmstrip-transition"
+          role="img"
+          aria-label="Egen overgang"
+          title={slide.kind === 'section' && slide.sectionTransition !== undefined ? 'Egen overgang for inndelingen' : 'Egen overgang inn til siden'}
+        >
+          <Icon name="transition" size={12} />
+        </span>
+      )}
+      {steps > 0 && (
+        <span
+          className="filmstrip__mark"
+          data-testid="filmstrip-steps"
+          role="img"
+          aria-label={steps === 1 ? 'Ett presentasjonstrinn' : `${steps} presentasjonstrinn`}
+          title={steps === 1 ? 'Ett presentasjonstrinn' : `${steps} presentasjonstrinn`}
+        >
+          <Icon name="steps" size={12} />
+          {steps}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function SlideThumb({
   slide,
   drawn,
@@ -320,6 +358,7 @@ function SlideThumb({
           <div className="filmstrip__index">
             <span className="filmstrip__number">{index + 1}</span>
             {badged && <span className="filmstrip__badge">{pageKindName(slide.kind, index)}</span>}
+            <PresentationMarks slide={slide} />
             {!frontPage && (
               <span className="filmstrip__grip" aria-hidden="true" data-drag-activation="immediate">
                 <Icon name="grip" size={14} />
