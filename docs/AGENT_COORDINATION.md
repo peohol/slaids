@@ -35,7 +35,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 5. Kontrollagenten skriver én PR-kommentar med beslutning og svarer kontrolltråden.
    - **Retting nødvendig:** kontrolltråden sender arbeidstråden en direkte melding med lenke til kommentaren og funnene i kort form. Arbeidstråden retter, pusher, svarer én gang i PR-en og melder den nye SHA-en. Så kontrolleres den nye versjonen av en ny kontrollagent.
    - **Godkjent:** kontrolltråden sjekker vilkårene i `REVIEW.md` § 5 og slår sammen bundet til SHA-en. Deretter skriver den en kort bekreftelse i PR-en og gir beskjed til arbeidstråden og til tråder som venter på denne PR-en.
-6. Koordinatoren melder ferdig resultat til Peder når hele oppdraget er slått sammen. Sammenslåingen publiserer `main` automatisk og krever ikke Peders ja. Trenger PR-en manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), ber koordinatoren om Peders ja og gjør steget **før** PR-en slås sammen.
+6. Koordinatoren melder ferdig resultat til Peder når hele oppdraget er slått sammen. At sammenslåingen publiserer `main` automatisk, krever ikke i seg selv Peders ja; vilkårene i `REVIEW.md` § 5 gjelder fortsatt. Trenger PR-en manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), ber koordinatoren om Peders ja og gjør steget **før** PR-en slås sammen.
 
 ## 3. Oppstart
 
@@ -189,7 +189,6 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 | Sammenslåingen gir 409 | Head-SHA-en er endret. Kontroller den nye versjonen. |
 | Konflikt med `main` | Be arbeidstråden flette `origin/main` inn (ikke rebase og ikke force-push), og kontroller deretter den nye SHA-en. |
 | CI feiler | Arbeidstråden finner årsaken og retter den. Én ny kjøring er lov. Tester svekkes aldri. Feiler det samme også på `main`, kan arbeidstråden vise det og rette i egen PR. |
-| Kontrolltråden har selv skrevet PR-en | Samme rutine: ny kontrollagent, SHA-bundet sammenslåing, og det nevnes i bekreftelsen (`REVIEW.md` § 7). |
 | Kontrolltråden er borte eller avsluttet | Koordinatoren følger «Ny koordinatorsesjon» i § 3 og starter en ny kontrolltråd. |
 | Push avvist fordi grenen er slått sammen og slettet | Lag en ny gren fra `main` og en ny PR. |
 

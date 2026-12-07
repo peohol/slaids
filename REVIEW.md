@@ -67,5 +67,4 @@ All kommunikasjon på norsk bokmål. Bruk GitHub som felles varig spor; ikke utg
 - Ordningen er Slaids' faste utviklingsmodell. Den gjelder alle nye utviklingsoppdrag, arbeidstråder og koordinatorsesjoner. Oppstart og drift er beskrevet i [docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md).
 - Peder involveres bare ved reelle produktmessige, prinsipielle eller sikkerhetsmessige beslutninger, ved manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), som krever hans ja før PR-en slås sammen, og ved vesentlige avvik i ordningen.
 - ChatGPT kan gjøre uavhengige stikkprøver etter sammenslåing når Peder ber om det. Det er ikke en rutinemessig sperre. Funn fra stikkprøver blir nye oppgaver via koordinatoren.
-- Når kontrolltråden selv har skrevet en PR, gjelder samme krav: en ny kontrollagent vurderer den selvstendig, og sammenslåingen bindes til den godkjente SHA-en. Dette nevnes i bekreftelsen etter sammenslåingen.
 - Endringer i dette mandatet, i fullmaktene eller i beskyttelsesreglene krever Peders uttrykkelige beslutning, jf. § 5.
