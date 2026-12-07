@@ -29,7 +29,7 @@ import { SlideView, absoluteStyle } from '../../slide/SlideView'
 import { StageSurface } from '../StageSurface'
 import type { StageZoom } from '../stageView'
 import { isGroupTarget } from './stepTargets'
-import { useStepsWorkspace } from './stepsWorkspaceStore'
+import { STEPS_PLAY_ATTRIBUTE, useStepsWorkspace } from './stepsWorkspaceStore'
 
 /** Tastene som blar i avspillingen – de samme som i presentasjonsmodus. */
 const NEXT_KEYS = new Set(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'])
@@ -119,6 +119,24 @@ export function StepsStage({
   useEffect(() => {
     if (playing) badgeRef.current?.focus({ preventScroll: true })
   }, [playing])
+  // Fokus går aldri tapt: blir en knapp på merket deaktivert (første eller
+  // siste trinn), tar merket fokus; forsvinner knappene fordi avspillingen
+  // stoppes derfra, går fokus tilbake til «Spill av».
+  const wasPlaying = useRef(playing)
+  useEffect(() => {
+    const stopped = wasPlaying.current && !playing
+    wasPlaying.current = playing
+    if (!playing && !stopped) return
+    const active = document.activeElement
+    const badge = badgeRef.current
+    const lost = active === null || active === document.body || (active instanceof HTMLButtonElement && active.disabled)
+    if (!lost) return
+    if (playing) {
+      if (active !== badge) badge?.focus({ preventScroll: true })
+    } else {
+      document.querySelector<HTMLElement>(`[${STEPS_PLAY_ATTRIBUTE}]`)?.focus({ preventScroll: true })
+    }
+  }, [playing, row])
 
   const badge = (
     <div

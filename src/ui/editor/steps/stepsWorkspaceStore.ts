@@ -45,6 +45,12 @@ export interface StepsWorkspaceState {
   setPlaying: (playing: boolean) => void
 }
 
+/**
+ * Merker «Spill av»-knappen i flatens hode, så scenen kan gi den fokus igjen
+ * når avspillingen stoppes fra merket (der «Stopp»-knappen forsvinner).
+ */
+export const STEPS_PLAY_ATTRIBUTE = 'data-steps-play'
+
 const FRESH = { row: 0, from: 0, targets: [] as readonly string[], playing: false }
 
 export const useStepsWorkspace = create<StepsWorkspaceState>((set, get) => ({

@@ -195,9 +195,15 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     await page.getByTestId('steps-play-prev').focus()
     await page.keyboard.press('Enter')
     await expect(viewport(page)).toHaveAttribute('data-step-preview', '1')
+    // Fokus går ikke tapt når «Forrige trinn» blir deaktivert på utgangstilstanden.
+    await page.keyboard.press('Enter')
+    await expect(viewport(page)).toHaveAttribute('data-step-preview', '0')
+    await expect(page.getByTestId('steps-stage-badge')).toBeFocused()
     await page.getByTestId('steps-play-stop').focus()
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'false')
+    // «Stopp» forsvinner med avspillingen; fokus går tilbake til «Spill av».
+    await expect(page.getByTestId('steps-play')).toBeFocused()
 
     // «Tema» midt i avspillingen stopper den, og editoren får tastene igjen.
     const thumbs = page.getByTestId('filmstrip-thumb')
