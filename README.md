@@ -2257,6 +2257,10 @@ Regler som gjelder overalt:
 - Domene-, geometri- og repository-lagene er React-uavhengige, slik at REST- og
   MCP-API-et er bygget på nøyaktig de samme kommandoene som editoren.
 - Alt som lagres har `schemaVersion` og valideres med Zod ved innlasting.
+- Presentasjonstrinn (§ 24.1) peker på innholds-id-er og delingsnoder, aldri på
+  posisjon. Ingen kommando rydder dem selv: `reconcilePresentationSteps`
+  (`src/domain/stepIntegrity.ts`) kjøres én gang per kommando i editorens
+  `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved innlasting.
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte
   visningen, filmstripen, den offscreen fit-målingen og agentens rendrede
   preview tegner alle `DeckPageView` under `src/styles/slide.css`. Previewet er

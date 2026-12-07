@@ -18,16 +18,18 @@ import {
 } from './constants'
 import { WHITE, normalizeHex } from './color'
 import { err, ok, type Result } from './result'
-import { CURRENT_SCHEMA_VERSION, validatePresentation } from './schema'
+import { CURRENT_SCHEMA_VERSION, contentSlideSchema, validatePresentation } from './schema'
+import { reconcileSlideSteps } from './stepIntegrity'
 import { emptyDoc, mergeAdjacentCitations, titleDoc, trimTrailingBlankLines } from './richdoc'
 import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
-import type { CitationStyle, Presentation, RichDoc } from './types'
+import type { CitationStyle, ContentSlide, Presentation, RichDoc } from './types'
 import { storedCitationStyle } from './citationStyle'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
 import { boxShadowOrDefault } from './boxShadow'
+import { repairedTransition } from './transitions'
 import { logoSettingsWithDefaults } from './logo'
 import {
   DEFAULT_FONT_SCALE,
@@ -847,6 +849,16 @@ const migrate28to29: MigrationFn = (data) => ({ ...data, schemaVersion: 29, them
 const migrate29to30: MigrationFn = (data) => ({ ...data, schemaVersion: 30 })
 
 /**
+ * v30 → v31: overganger mellom slides og presentasjonstrinn (§ 24.1).
+ *
+ * Alle de nye feltene er valgfrie, og fravær betyr det dekkene gjorde før:
+ * momentane sideskift og ingen trinn. Derfor skrives ingenting inn. Versjons-
+ * nummeret er det som verner valgene: en eldre Slaids avviser et v31-dokument
+ * i stedet for å lese det, fjerne de ukjente feltene og lagre det uten.
+ */
+const migrate30to31: MigrationFn = (data) => ({ ...data, schemaVersion: 31 })
+
+/**
  * Et lagret tema i dagens form, reparert: felt fra før v28 gjøres om, og
  * manglende eller ugyldige verdier i feltene v28 innførte blir standard. Delt
  * av migreringen, `repairPresentation`, temamalene (`parseThemeTemplateContent`)
@@ -920,6 +932,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   27: migrate27to28,
   28: migrate28to29,
   29: migrate29to30,
+  30: migrate30to31,
 }
 
 export interface MigrationOptions {
@@ -970,10 +983,10 @@ export function repairPresentation(data: Raw, options: MigrationOptions = {}): R
   }
 
   const repaired = repairColors(data) as Raw
-  const slides = asArray(repaired.slides)
+  const slides = asArray(repaired.slides).map(repairedSlidePlayback)
   const front = (slides[0] ?? {}) as Raw
   return {
-    ...repaired,
+    ...withRepairedTransition(repaired, 'transition'),
     /* The front page is rebuilt rather than refused, for the same reason the
        theme's colours are coerced: a deck whose first slide is not a section is
        one the schema refuses, and an otherwise perfectly readable document
@@ -991,7 +1004,38 @@ export function repairPresentation(data: Raw, options: MigrationOptions = {}): R
     /* Et dokument som har stilen, beholder den; ett fra før den hørte til
        presentasjonen, får den det viste. */
     citationStyle: storedCitationStyle(data.citationStyle, options.legacyCitationStyle ?? 'numbered'),
+    ...(Array.isArray(repaired.sandboxSlides)
+      ? { sandboxSlides: repaired.sandboxSlides.map(repairedSlidePlayback) }
+      : {}),
   }
+}
+
+/**
+ * Avspillingen på én slide (§ 24.1), reparert ved innlasting.
+ *
+ * Overgangsinnstillingene leses leniently (`repairedTransition`): en ugyldig
+ * innstilling blir arv i stedet for å gjøre dokumentet uåpnelig – de er
+ * avspillingspynt, ikke innhold. Presentasjonstrinnene avstemmes uten
+ * `before` (`reconcileSlideSteps`): mål som ikke finnes på sliden, fjernes.
+ * Bare en slide som ellers har gyldig form, avstemmes; en ødelagt slide
+ * meldes av valideringen som før.
+ */
+function repairedSlidePlayback(slide: unknown): unknown {
+  if (!slide || typeof slide !== 'object' || Array.isArray(slide)) return slide
+  const raw = slide as Raw
+  const keys = raw.kind === 'section' ? ['transition', 'sectionTransition'] : ['transition']
+  const repaired = keys.reduce(withRepairedTransition, raw)
+  if (repaired.kind !== 'content' || repaired.presentationSteps === undefined) return repaired
+  if (!contentSlideSchema.safeParse(repaired).success) return repaired
+  return reconcileSlideSteps(null, repaired as unknown as ContentSlide)
+}
+
+/** `owner` med feltet `key` reparert, eller uten det når det ikke kan leses. */
+function withRepairedTransition(owner: Raw, key: string): Raw {
+  if (!(key in owner)) return owner
+  const { [key]: stored, ...rest } = owner
+  const transition = repairedTransition(stored)
+  return transition ? { ...rest, [key]: transition } : rest
 }
 
 function clampScale(

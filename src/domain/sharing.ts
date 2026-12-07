@@ -116,6 +116,9 @@ export function buildSharedSnapshot(
     // Alltid skrevet ut, også nummerert: delingsfunksjonen bruker eierens valg
     // bare for en kopi publisert før valget fulgte presentasjonen.
     citationStyle: deckCitationStyle(published),
+    // Presentasjonens standardovergang (§ 24.1 G); slidenes egne overganger og
+    // trinn står i slidene. Fraværende er ingen overgang, som før.
+    ...(published.transition ? { transition: published.transition } : {}),
     publishedAt,
   }
   // The same defensive round-trip the repository does before a write: what
@@ -147,6 +150,8 @@ const envelopeSchema = z.object({
   references: z.unknown(),
   citationStyle: z.enum(['numbered', 'author-year']).optional(),
   shareQrPage: z.boolean().optional(),
+  /* Valideres av presentasjonsskjemaet sammen med resten av dekket. */
+  transition: z.unknown().optional(),
   assets: z.unknown(),
 })
 
@@ -177,6 +182,7 @@ export function parseSharedSnapshot(input: unknown): Result<SharedPresentationSn
     cover: parsed.cover,
     slides: parsed.slides,
     references: parsed.references,
+    ...(parsed.transition === undefined ? {} : { transition: parsed.transition }),
     sandbox: [],
     ideas: [],
     assets: parsed.assets,
@@ -196,6 +202,7 @@ export function parseSharedSnapshot(input: unknown): Result<SharedPresentationSn
     references: deck.references,
     ...(parsed.citationStyle ? { citationStyle: parsed.citationStyle } : {}),
     ...(parsed.shareQrPage === false ? { shareQrPage: false } : {}),
+    ...(deck.transition ? { transition: deck.transition } : {}),
     assets: deck.assets,
     publishedAt: parsed.publishedAt,
   })

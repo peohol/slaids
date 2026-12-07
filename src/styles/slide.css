@@ -1774,3 +1774,80 @@ button.interactive-page__activate:focus-visible {
   -webkit-line-clamp: 1;
 }
 
+
+/*
+ * Presentasjonstrinn (§ 24.1 E, `stepEffect.ts`).
+ *
+ * Sonen får trinnets faktor som `--slaids-step-opacity` og varigheten som
+ * `--slaids-step-ms`. Rektangelet er urørt i alle trinn: ingenting her endrer
+ * størrelse, marg, transform eller display.
+ *
+ * Opasitet på et element gjør det til en egen gruppe for `backdrop-filter`
+ * under seg, og uskarpheten ser da bare det som er tegnet inni gruppen. Et
+ * «bakteppe» her er et filterlag (§ 14.3) eller en bildetekst (som har sin
+ * egen uskarphet). Derfor:
+ *
+ *  - En sone uten bakteppe får faktoren som opasitet på seg selv.
+ *  - I en sone med bakteppe får de øverste delene uten bakteppe under seg
+ *    faktoren som opasitet, og det samme gjør bakteppet selv: opasitet på
+ *    elementet som har `backdrop-filter`, bevarer uskarpheten.
+ *  - Fyllaget ved siden av et filterlag har sin egen dekkevne som stil, så
+ *    faktoren ganges inn med et filter der.
+ *  - Elementene over et bakteppe får ingen opasitet. Skyggene deres tones
+ *    gjennom fargene (`cardShadow` leser `--slaids-step-shadow-opacity`), og
+ *    variabelen settes tilbake til 1 under alt som allerede har opasitet.
+ *
+ * Hver sone har nøyaktig én faktor, regnet ut i domenet, og hver tegnet del
+ * får den nøyaktig én gang, så nedtoning ganges aldri.
+ */
+.slide-zone[data-step-state] {
+  --slaids-step-ease: ease;
+  /* Skjult blir usynlig først når uttoningen er ferdig; se `hidden` under. */
+  --slaids-step-hide-delay: 0ms;
+  transition: visibility 0s linear var(--slaids-step-hide-delay);
+}
+
+.slide-zone[data-step-state]:not(:has(.surface-layer--filter, .image-caption)) {
+  opacity: var(--slaids-step-opacity, 1);
+  transition:
+    opacity var(--slaids-step-ms, 0ms) var(--slaids-step-ease),
+    visibility 0s linear var(--slaids-step-hide-delay);
+}
+
+.slide-zone[data-step-state]:has(.surface-layer--filter, .image-caption) {
+  --slaids-step-shadow-opacity: var(--slaids-step-opacity, 1);
+}
+
+.slide-zone[data-step-state] :has(.surface-layer--filter, .image-caption) {
+  transition: box-shadow var(--slaids-step-ms, 0ms) var(--slaids-step-ease);
+}
+
+.slide-zone[data-step-state]:has(.surface-layer--filter, .image-caption)
+  > :not(:has(.surface-layer--filter, .image-caption)),
+.slide-zone[data-step-state]
+  :has(.surface-layer--filter, .image-caption)
+  > :not(:has(.surface-layer--filter, .image-caption)):not(.surface-layer--filter ~ .surface-layer--fill) {
+  --slaids-step-shadow-opacity: 1;
+  opacity: var(--slaids-step-opacity, 1);
+  transition: opacity var(--slaids-step-ms, 0ms) var(--slaids-step-ease);
+}
+
+.slide-zone[data-step-state]:has(.surface-layer--filter, .image-caption) .surface-layer--filter ~ .surface-layer--fill {
+  filter: opacity(var(--slaids-step-opacity, 1));
+  transition: filter var(--slaids-step-ms, 0ms) var(--slaids-step-ease);
+}
+
+/* Skjult: tonet ut, deretter usynlig og utenfor rekkevidde. Plassen står. */
+.slide-zone[data-step-state='hidden'] {
+  --slaids-step-hide-delay: var(--slaids-step-ms, 0ms);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-zone[data-step-state],
+  .slide-zone[data-step-state] * {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
