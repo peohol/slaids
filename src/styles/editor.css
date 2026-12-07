@@ -5712,79 +5712,81 @@ span.theme-shadow__color {
 }
 
 /*
- * Overganger mellom slides (`PageTransitionStage`). Den levende siden står
- * alltid i sitt eget lag uten opasitet eller filter; en overgang legger en
- * inert kopi av siden som forlates, og ved «ton via svart» et slør i
- * presentasjonens egen nøytrale farge, over den.
+ * Gruppen «Overgang» (`TransitionGroup`, § 24.1 I): tre nivåer som en stige,
+ * nærmeste øverst. En skinne til venstre binder dem sammen; nivået som
+ * bestemmer overgangen, har skinnen i aksentfargen og merket «Gjelder».
  */
-.present {
-  --present-ground: #000;
-  background: var(--present-ground);
+.transition-summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--chrome-text);
 }
 
-.present__pages,
-.present__page {
-  position: relative;
-  width: 100%;
-  height: 100%;
+.transition-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.present__page--leaving,
-.present__veil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+.transition-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--chrome-border);
 }
 
-.present__page--leaving {
-  z-index: 1;
+.transition-row[data-governs] {
+  border-left-color: var(--chrome-accent);
 }
 
-.present__page--crossfade {
-  animation: present-crossfade-out var(--present-transition-ms, 250ms) ease-in-out forwards;
+.transition-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
-/* Kopien står til sløret dekker den helt, midtveis, og forsvinner da. */
-.present__page--fade-through {
-  animation: present-through-hide var(--present-transition-ms, 400ms) step-end forwards;
+.transition-row__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--chrome-text);
 }
 
-.present__veil {
-  z-index: 2;
-  background: var(--present-ground);
-  opacity: 0;
-  animation: present-through-veil var(--present-transition-ms, 400ms) linear forwards;
+.transition-row__governs {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  color: var(--chrome-accent-text);
+  background: var(--chrome-accent-soft);
 }
 
-@keyframes present-crossfade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
+.transition-row__choice {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
 }
 
-@keyframes present-through-hide {
-  0% {
-    visibility: visible;
-  }
-  50%,
-  100% {
-    visibility: hidden;
-  }
+.transition-row__choice .select {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-@keyframes present-through-veil {
-  0% {
-    opacity: 0;
-    animation-timing-function: ease-in;
-  }
-  50% {
-    opacity: 1;
-    animation-timing-function: ease-out;
-  }
-  100% {
-    opacity: 0;
-  }
+.transition-summary,
+.transition-row__source.hint {
+  /* Forklaringene bestemmer ikke gruppens bredde; de brytes etter kontrollene. */
+  contain: inline-size;
+}
+
+.transition-row__source.hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--chrome-text-dim);
 }

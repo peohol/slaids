@@ -1,55 +1,36 @@
 /**
- * Overganger mellom slides (IMPLEMENTATION_PLAN.md, overganger og
- * presentasjonstrinn).
+ * Overganger mellom slides: hvilken overgang som gjelder inn til en side, og
+ * hvilken avspilleren spiller ved et sidebytte (IMPLEMENTATION_PLAN.md § 24.1 B).
  *
  * Tre nivåer, der det nærmeste vinner:
  *
- *   slidens egen overgang → den styrende inndelingens → presentasjonens → ingen
+ *   sidens egen `transition` → den styrende inndelingens `sectionTransition`
+ *   → dekkets `transition` → ingen
  *
  * En inndeling styrer seg selv og sidene etter den fram til neste inndeling,
- * etter nøyaktig samme regel som fargene (`deckSectionColors`). Fravær betyr
- * arv på alle nivåer, og fravær på presentasjonen betyr ingen overgang – så et
- * dokument fra før overgangene fantes, skifter side momentant som før.
+ * etter samme regel som fargene (`deckSectionColors`). Fravær betyr arv på alle
+ * nivåer, og fravær på dekket betyr ingen overgang – så et dokument fra før
+ * overgangene fantes, skifter side momentant som før.
  *
- * En slides overgang er overgangen *inn* til den ved fremovernavigasjon. Ved
- * tilbakenavigasjon spilles den samme overgangen i motsatt retning, altså den
- * til siden som forlates. Avledede sider (referanseslides og QR-siden) har ingen
- * egen innstilling og arver fra den siste inndelingen.
+ * En sides overgang er overgangen *inn* til den ved fremovernavigasjon. Ved
+ * tilbakenavigasjon spilles den samme overgangen motsatt vei, altså den til
+ * siden som forlates. Avledede sider (referanseslides og QR-siden) har ingen
+ * egen innstilling og arver fra inndelingen som styrer dem, og dekket.
+ *
+ * Standardene og grensene står i `constants.ts`, lagringsreglene i
+ * `transitionStorage.ts`; her leses bare det som er lagret.
  */
 
-import { isDerivedPage, pageVideos, type DeckPage } from './pages'
-import type { DeckSource, SectionSlide, Slide } from './types'
-
-/** Overgangstypene. */
-export type TransitionKind = 'none' | 'crossfade' | 'fade-through'
-
-/**
- * Én lagret overgangsinnstilling. `durationMs` lagres bare når den avviker fra
- * typens standard (`TRANSITION_DEFAULT_MS`).
- */
-export interface SlideTransition {
-  kind: TransitionKind
-  durationMs?: number
-}
-
-/** Standardvarighetene. Ton via svart er 400 ms til sammen: halvparten ut, halvparten inn. */
-export const TRANSITION_DEFAULT_MS: Readonly<Record<Exclude<TransitionKind, 'none'>, number>> = Object.freeze({
-  crossfade: 250,
-  'fade-through': 400,
-})
-
-/** Grensene en varighet holdes innenfor. */
-export const TRANSITION_MIN_MS = 50
-export const TRANSITION_MAX_MS = 3000
+import { TRANSITION_DEFAULT_MS } from './constants'
+import { pageVideos, type DeckPage } from './pages'
+import type { DeckSource, SectionSlide, Slide, SlideTransition, SlideTransitionKind } from './types'
 
 /** Hvor en virksom overgang kommer fra. */
 export type TransitionSource = 'slide' | 'section' | 'deck' | 'default'
 
-/** En overgang slik den virker: type, varighet og hvor den er arvet fra. */
-export interface EffectiveTransition {
-  kind: TransitionKind
-  /** 0 for `none`. */
-  durationMs: number
+/** En overgang slik den virker: type, varighet (0 for `none`) og opphav. */
+export interface ResolvedTransition {
+  transition: Required<SlideTransition>
   source: TransitionSource
   /** Inndelingen den er arvet fra, når `source` er `'section'`. */
   sectionId?: string
@@ -58,117 +39,131 @@ export interface EffectiveTransition {
 /** Det avspilleren faktisk spiller ved ett sidebytte. */
 export type PlayedTransition =
   | { kind: 'none' }
-  | { kind: Exclude<TransitionKind, 'none'>; durationMs: number }
+  | { kind: Exclude<SlideTransitionKind, 'none'>; durationMs: number }
 
 export const NO_TRANSITION: PlayedTransition = Object.freeze({ kind: 'none' })
 
-/** Varigheten en innstilling har: sin egen, ellers typens standard. */
+/** Varigheten en innstilling virker med: sin egen, ellers typens standard; 0 for `none`. */
 export function transitionDuration(transition: SlideTransition): number {
-  if (transition.kind === 'none') return 0
-  return clampTransitionDuration(transition.durationMs ?? TRANSITION_DEFAULT_MS[transition.kind])
+  return transition.kind === 'none' ? 0 : (transition.durationMs ?? TRANSITION_DEFAULT_MS[transition.kind])
 }
 
-export function clampTransitionDuration(ms: number): number {
-  if (!Number.isFinite(ms)) return TRANSITION_MIN_MS
-  return Math.round(Math.min(TRANSITION_MAX_MS, Math.max(TRANSITION_MIN_MS, ms)))
-}
-
-/** Feltene som bærer innstillingene, lest smalt så tegningen kan få deler av et dekk. */
-type WithTransition = { transition?: SlideTransition }
-type SectionWithTransition = SectionSlide & { sectionTransition?: SlideTransition }
-
-function slideTransitionOf(slide: Slide): SlideTransition | undefined {
-  return (slide as Slide & WithTransition).transition
-}
-
-function sectionTransitionOf(section: SectionSlide): SlideTransition | undefined {
-  return (section as SectionWithTransition).sectionTransition
-}
-
-function deckTransitionOf(deck: Pick<DeckSource, 'slides'>): SlideTransition | undefined {
-  return (deck as Pick<DeckSource, 'slides'> & WithTransition).transition
-}
-
-function effective(transition: SlideTransition, source: TransitionSource, sectionId?: string): EffectiveTransition {
+function resolved(transition: SlideTransition, source: TransitionSource, sectionId?: string): ResolvedTransition {
   return {
-    kind: transition.kind,
-    durationMs: transitionDuration(transition),
+    transition: { kind: transition.kind, durationMs: transitionDuration(transition) },
     source,
     ...(sectionId === undefined ? {} : { sectionId }),
   }
 }
 
-const DEFAULT_TRANSITION: EffectiveTransition = Object.freeze({ kind: 'none', durationMs: 0, source: 'default' })
+const DEFAULT: ResolvedTransition = Object.freeze({
+  transition: Object.freeze({ kind: 'none', durationMs: 0 }),
+  source: 'default',
+}) as ResolvedTransition
 
-/** Det en side arver når den selv ikke har noen innstilling: inndelingens, ellers dekkets. */
-function inherited(deck: Pick<DeckSource, 'slides'>, section: SectionSlide | null): EffectiveTransition {
-  const fromSection = section ? sectionTransitionOf(section) : undefined
-  if (section && fromSection) return effective(fromSection, 'section', section.id)
-  const fromDeck = deckTransitionOf(deck)
-  return fromDeck ? effective(fromDeck, 'deck') : DEFAULT_TRANSITION
+type Deck = Pick<DeckSource, 'slides' | 'transition'>
+
+/** Det et nivå under `section` arver: inndelingens overgang, ellers dekkets, ellers ingen. */
+function inheritedFrom(deck: Deck, section: SectionSlide | null): ResolvedTransition {
+  if (section?.sectionTransition) return resolved(section.sectionTransition, 'section', section.id)
+  return deck.transition ? resolved(deck.transition, 'deck') : DEFAULT
 }
 
-/**
- * Den virksomme overgangen inn til hver side, per side-ID. Avledede sider arver
- * fra den siste inndelingen, slik de arver fargene derfra.
- */
-export function deckTransitions(
-  deck: Pick<DeckSource, 'slides'>,
-  pages: readonly DeckPage[],
-): ReadonlyMap<string, EffectiveTransition> {
-  const result = new Map<string, EffectiveTransition>()
-  let section: SectionSlide | null = null
-  for (const page of pages) {
-    const slide = page.kind === 'authored-slide' ? page.slide : null
-    if (slide?.kind === 'section') section = slide
-    const own = slide ? slideTransitionOf(slide) : undefined
-    result.set(page.id, own ? effective(own, 'slide') : inherited(deck, section))
-  }
-  return result
+/** Overgangen inn til én side, gitt inndelingen som styrer den. */
+function forPage(deck: Deck, page: DeckPage, section: SectionSlide | null): ResolvedTransition {
+  const own = page.kind === 'authored-slide' ? page.slide.transition : undefined
+  return own ? resolved(own, 'slide') : inheritedFrom(deck, section)
 }
 
-/**
- * Det én forfattet slide arver om den ikke har sin egen innstilling, og hva den
- * har nå. Til inspektøren og agentene, som viser arven.
- */
-export function slideTransitionInfo(
-  deck: Pick<DeckSource, 'slides'>,
-  slideId: string,
-): { own: SlideTransition | null; inherited: EffectiveTransition; effective: EffectiveTransition } | null {
-  let section: SectionSlide | null = null
-  for (const slide of deck.slides) {
-    if (slide.kind === 'section') section = slide
-    if (slide.id !== slideId) continue
-    const own = slideTransitionOf(slide) ?? null
-    const fromAbove = inherited(deck, section)
-    return { own, inherited: fromAbove, effective: own ? effective(own, 'slide') : fromAbove }
+/** Inndelingen som styrer siden på `index`: den selv eller den nærmeste før den. */
+function governingSection(pages: readonly DeckPage[], index: number): SectionSlide | null {
+  for (let at = Math.min(index, pages.length - 1); at >= 0; at -= 1) {
+    const page = pages[at]
+    if (page.kind === 'authored-slide' && page.slide.kind === 'section') return page.slide
   }
   return null
 }
 
-/** Det en inndeling sender videre om den selv ikke overstyrer: presentasjonens. */
-export function sectionTransitionInfo(
-  deck: Pick<DeckSource, 'slides'>,
-  section: SectionSlide,
-): { own: SlideTransition | null; inherited: EffectiveTransition } {
-  return { own: sectionTransitionOf(section) ?? null, inherited: inherited(deck, null) }
+/**
+ * Den virksomme overgangen inn til siden på `pageIndex` (§ 24.1 B). En indeks
+ * utenfor dekket gir standarden, ingen overgang.
+ */
+export function resolveSlideTransition(deck: Deck, pages: readonly DeckPage[], pageIndex: number): ResolvedTransition {
+  const page = pages[pageIndex]
+  if (!page) return DEFAULT
+  return forPage(deck, page, governingSection(pages, pageIndex))
 }
 
 /**
- * Overgangen avspilleren spiller fra side `from` til side `to`.
+ * Den samme oppløsningen for alle sider på én gang, per side-ID: det
+ * avspilleren slår opp i ved hvert sidebytte.
+ */
+export function deckTransitions(deck: Deck, pages: readonly DeckPage[]): ReadonlyMap<string, ResolvedTransition> {
+  const result = new Map<string, ResolvedTransition>()
+  let section: SectionSlide | null = null
+  for (const page of pages) {
+    if (page.kind === 'authored-slide' && page.slide.kind === 'section') section = page.slide
+    result.set(page.id, forPage(deck, page, section))
+  }
+  return result
+}
+
+/** Ett nivå i arven: det som er lagret der, og det nivået ville arvet uten det. */
+export interface TransitionLevel {
+  own: SlideTransition | null
+  /** `null` på dekkets nivå: det finnes ingenting over det. */
+  inherited: ResolvedTransition | null
+  effective: ResolvedTransition
+}
+
+/** De tre nivåene for én forfattet slide, til editoren og agentene. */
+export interface SlideTransitionLevels {
+  slide: TransitionLevel
+  section: TransitionLevel & { sectionId: string }
+  deck: TransitionLevel
+}
+
+/**
+ * Arven for én forfattet slide, nivå for nivå. `null` når sliden ikke finnes
+ * blant dekkets slides (en avledet side har ingen egen innstilling).
+ */
+export function slideTransitionLevels(deck: Deck, slideId: string): SlideTransitionLevels | null {
+  let section: SectionSlide | null = null
+  let slide: Slide | null = null
+  for (const each of deck.slides) {
+    if (each.kind === 'section') section = each
+    if (each.id === slideId) {
+      slide = each
+      break
+    }
+  }
+  // Den første sliden er alltid en inndeling (`DeckSlides`), så en funnet slide har en.
+  if (!slide || !section) return null
+  const fromDeck = deck.transition ? resolved(deck.transition, 'deck') : DEFAULT
+  const fromSection = inheritedFrom(deck, section)
+  const own = slide.transition ?? null
+  return {
+    slide: { own, inherited: fromSection, effective: own ? resolved(own, 'slide') : fromSection },
+    section: { own: section.sectionTransition ?? null, inherited: fromDeck, effective: fromSection, sectionId: section.id },
+    deck: { own: deck.transition ?? null, inherited: null, effective: fromDeck },
+  }
+}
+
+/**
+ * Overgangen avspilleren spiller fra side `from` til side `to` (§ 24.1 B).
  *
- * - Bare mellom naboer: Home, End og direkte hopp skifter momentant.
- * - Overgangen er den til siden med høyest indeks: inn til den nye ved
- *   fremover, den samme i motsatt retning ved bakover.
- * - Momentant når en av sidene har video. En animert overgang ville vist to
- *   spillere samtidig, eller latt en spillende video hoppe til stillbildet sitt.
+ * - Bare mellom naboer: Home, End, direkte hopp og første visning er momentane.
+ * - Overgangen er den til siden med høyest indeks av de to: inn til den nye
+ *   ved fremover, den samme motsatt vei ved bakover.
+ * - Momentant når en av sidene har video: en animert overgang ville vist to
+ *   spillere samtidig, eller latt en spillende video hoppe til stillbildet.
  *
- * Redusert bevegelse og en miniapp som kjører, er avspillerens sak: det er
- * tilstand i nettleseren, ikke i dekket.
+ * Redusert bevegelse, en kjørende miniapp og et bytte midt i en overgang er
+ * avspillerens sak: det er tilstand i nettleseren, ikke i dekket.
  */
 export function playedTransition(
   pages: readonly DeckPage[],
-  transitions: ReadonlyMap<string, EffectiveTransition>,
+  transitions: ReadonlyMap<string, ResolvedTransition>,
   from: number,
   to: number,
 ): PlayedTransition {
@@ -177,13 +172,6 @@ export function playedTransition(
   const entering = pages[to]
   if (!leaving || !entering) return NO_TRANSITION
   if (pageVideos(leaving).length > 0 || pageVideos(entering).length > 0) return NO_TRANSITION
-  const later = to > from ? entering : leaving
-  const transition = transitions.get(later.id)
-  if (!transition || transition.kind === 'none') return NO_TRANSITION
-  return { kind: transition.kind, durationMs: transition.durationMs }
-}
-
-/** Om en side kan ha sin egen overgang: bare forfattede slides. */
-export function pageHasOwnTransition(page: DeckPage): boolean {
-  return !isDerivedPage(page)
+  const { transition } = transitions.get((to > from ? entering : leaving).id) ?? DEFAULT
+  return transition.kind === 'none' ? NO_TRANSITION : { kind: transition.kind, durationMs: transition.durationMs }
 }
