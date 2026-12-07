@@ -208,14 +208,17 @@ export function buildStepsDeck(): StepsDeck {
   const backdrop = withSteps(createSlide({ title: 'Fremheving over mesh', root: createSplit('x', [1, 1, 1], [glassA, glassB, glassC]) }), {
     steps: [
       step({ kind: 'highlight', targets: [t.glassB] }),
+      // Slutter med fremhevingen aktiv, så den nedtonede tilstanden står på
+      // kopien av siden under overgangen videre.
       step({ kind: 'highlight', targets: [t.glassA, t.glassC], dimOpacity: 0.5 }),
-      step({ kind: 'clear-highlight' }),
     ],
   })
   const overrides = withSteps(createSlide({ title: 'Utgangstilstand og varighet', root: createSplit('x', [1, 1], [forcedVisible, instantCard]) }), {
     initialVisibility: { [t.forcedVisible]: 'visible' },
     steps: [
-      step({ kind: 'reveal', targets: [t.instantCard], durationMs: 0 }),
+      // Første synlighetshandling for «Overstyrt» er en avdekking, så uten
+      // overstyringen var den skjult fra start; med den er den synlig.
+      step({ kind: 'reveal', targets: [t.instantCard, t.forcedVisible], durationMs: 0 }),
       step({ kind: 'hide', targets: [t.forcedVisible] }),
       step({ kind: 'reveal', targets: [t.forcedVisible], durationMs: 600 }),
     ],
@@ -357,7 +360,7 @@ export function expectedPositions(built: StepsDeck): StepsPosition[] {
       n(D, H, D, F), // fremhev «Løsning» (erstatter) og skjul «Betydning»
       n(V, H, V, V), // opphev fremhevingen
     ]),
-    ...page(P.backdrop, [g(V, V, V), g(D, F, D), g(F, D, F), g(V, V, V)], [0.3, 0.3, 0.5, 0.3]),
+    ...page(P.backdrop, [g(V, V, V), g(D, F, D), g(F, D, F)], [0.3, 0.3, 0.5]),
     ...page(P.overrides, [o(V, H), o(V, V), o(H, V), o(V, V)]),
     ...page(P.video),
     ...page(P.miniapp),

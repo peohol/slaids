@@ -26,8 +26,8 @@ enhetstestene før det blir en feil i nettleseren.
 | 5 | Innholdsslide med egen `none` | momentant |
 | 6 | Inndeling «Presentasjonstrinn» med animert mesh, uten egen overgang | crossfade (presentasjonen) |
 | 7 | Nøstet tre 2 × (1 + 2): to grupper, tre kort og et bilde. Trinn: avdekk venstre gruppe → avdekk bilde og kort samtidig → fremhev «Problem» → fremhev «Løsning» og skjul «Betydning» (to samtidige handlinger, fremhevingen erstattes) → opphev | crossfade |
-| 8 | Tre gjennomsiktige kort med bakgrunnsuskarphet over mesh. Trinn: fremhev B (30 %) → fremhev A og C (50 %) → opphev | crossfade |
-| 9 | Eksplisitt utgangstilstand «synlig» og momentan avdekking (0 ms) | crossfade |
+| 8 | Tre gjennomsiktige kort med bakgrunnsuskarphet over mesh. Trinn: fremhev B (30 %) → fremhev A og C (50 %). Slutter med fremhevingen aktiv, så kopien under overgangen videre er nedtonet | crossfade |
+| 9 | Eksplisitt utgangstilstand «synlig» på et kort som ellers ville vært skjult (første handling er en avdekking), momentan avdekking (0 ms) | crossfade |
 | 10 | Videoslide (autoplay merket) | momentant (video) |
 | 11 | Miniappslide | momentant (fra en videoside) |
 | 12 | Innholdsslide med referanse | crossfade |
@@ -43,8 +43,8 @@ enhetstestene før det blir en feil i nettleseren.
 | Eldre presentasjoner oppfører seg som før | `presentation-steps.spec.ts`: et dekk uten de nye feltene blar momentant, `data-step-count="0"`, ingen `data-step-state`; hele `present.spec.ts` uendret. Migreringstest (A) |
 | Lokal og offentlig visning er like | `presentation-steps-share-auth.spec.ts`: samme posisjoner og overganger fra et øyeblikksbilde laget med `buildSharedSnapshot` |
 | PDF inneholder alt faglig innhold | `presentation-steps.spec.ts`: én PDF-side per side (ikke per trinn), og kortene og bildet som er skjult i utgangstilstanden, er tegnet i PDF-en |
-| Duplisering, sletting, flytting, deling, konvertering, sandkasse, angre/gjør om | Enhetstester for `reconcileSlideSteps` og kommandoene (A); `presentation-steps.spec.ts`: en duplisert slide spiller samme sekvens med de nye elementene |
-| Den utgående siden står i trinnet den ble forlatt i | `presentation-steps.spec.ts`: under hver overgang, begge veier, har den utgående siden nøyaktig tilstanden ved avreise, og den endrer seg ikke før overgangen er over. Filmstripen viser aldri trinntilstand, verken i vanlig redigering eller under forhåndsvisningen i arbeidsflaten |
+| Duplisering, sletting, flytting, deling, konvertering, sandkasse, angre/gjør om | Enhetstester for `reconcileSlideSteps` og kommandoene (A); `presentation-steps.spec.ts`: en duplisert slide spiller samme sekvens, element for element (kopiens soner paret med originalens i lesefølge) |
+| Den utgående siden står i trinnet den ble forlatt i | `presentation-steps.spec.ts`: under hver overgang, begge veier, har den utgående siden nøyaktig tilstanden og den effektive opasiteten per sone (regnet opp til kopien, uten overgangens egen toning) ved avreise, og de endrer seg ikke før overgangen er over. Side 8 forlates med aktiv fremheving, så en nedtonet tilstand prøves begge veier. Filmstripen viser aldri trinntilstand, verken i vanlig redigering eller under forhåndsvisningen i arbeidsflaten |
 | Videoer og miniapper virker; aldri to aktive spillere | `presentation-steps.spec.ts`: momentant til og fra videosiden, høyst én spiller og én miniapp under alle skifter, den utgående siden er `inert`; en kjørende miniapp eier tastaturet. Hele `video*.spec.ts` og `interactive*.spec.ts` uendret |
 | Redusert bevegelse | `presentation-steps.spec.ts`: med `prefers-reduced-motion` er hver posisjon riktig straks etter trykket, uten `data-animating` eller `data-transition` |
 | Bakgrunnsuskarpheten bevares | `presentation-steps.spec.ts`: i hvert trinn på side 8 har ingen forfader til et filterlag opasitet, filter, maske eller blandingsmodus, og den effektive opasiteten er nøyaktig 1 eller nedtoningen (aldri ganget to ganger) |

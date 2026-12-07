@@ -33,7 +33,7 @@ import {
 } from './stepsPlayer'
 import { serveVideoHost } from './videoHost'
 import { createUntitledCard } from '../src/domain/content'
-import { createLeaf, createSplit } from '../src/domain/layout'
+import { collectLeaves, createLeaf, createSplit } from '../src/domain/layout'
 import { createPresentation, createSlide } from '../src/domain/presentation'
 
 const P = STEPS_DECK_PAGES
@@ -223,7 +223,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
       // Den utgående siden står i trinnet den ble forlatt i, uendret hele overgangen.
       if (expected) {
         expect(record.leavingStates, `utgående side ${positions[i - 1].page} inn til side ${into.page}`).toEqual([
-          leavingSnapshot(built, positions[i - 1].shown),
+          leavingSnapshot(built, positions[i - 1]),
         ])
       }
     }
@@ -239,15 +239,17 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
       const expected = turnsPage ? EXPECTED_TRANSITION_INTO[from.page] : null
       expect(record.transitions, `overgang tilbake fra side ${from.page}`).toEqual(expected ? [expected] : [])
       // Bakover fra utgangstilstanden: ingen skjult eller nedtonet tilstand endrer seg på siden som forlates.
-      if (expected) expect(record.leavingStates, `utgående side ${from.page} bakover`).toEqual([leavingSnapshot(built, from.shown)])
+      if (expected) expect(record.leavingStates, `utgående side ${from.page} bakover`).toEqual([leavingSnapshot(built, from)])
     }
     expect(guard.errors).toEqual([])
   })
 
   test('fade ut – fade inn går gjennom presentasjonsflatens bakgrunn, uten lysglimt', async ({ page }) => {
+    // Sidens klokke styres, så overgangen står til den er målt: tidsuret som
+    // avslutter den går ikke før klokken slippes.
+    await page.clock.install()
     const built = await presentStepsDeck(page)
     await goToPage(page, built, P.transitionsSection)
-    // Midt i overgangen inn til side 3: ingen piksel er lysere enn den lyseste av de to sidene.
     const slide = presentView(page).locator('.present__stage')
     const area = await areaOf(slide)
     const leaving = await visible(page, area)
@@ -256,31 +258,39 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     const lightness = (samples: number[]) =>
       Array.from({ length: samples.length / 3 }, (_, i) => 0.2126 * samples[3 * i] + 0.7152 * samples[3 * i + 1] + 0.0722 * samples[3 * i + 2])
     const stop = await recordMotion(page)
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
     await page.keyboard.press('ArrowRight')
-    // Overgangen merkes først i effekten etter at den nye siden er lagt inn, så
-    // vent på merket før bildene tas – så lenge overgangen faktisk spilles.
-    await page.waitForFunction(
-      () => document.querySelector('[data-testid="present-view"]')?.hasAttribute('data-animating'),
-      null,
-      { polling: 'raf' },
-    )
+    // Merket settes i samme bilde som kopien av siden som forlates.
+    await expect(presentView(page)).toHaveAttribute('data-transition', 'fade-through')
+    await expect(presentView(page)).toHaveAttribute('data-animating', /.*/)
+    // Hvert mellombilde tas med animasjonene frosset på en kjent andel av overgangen.
     const frames: number[][] = []
-    while (frames.length < 20 && (await presentView(page).getAttribute('data-animating')) !== null) {
+    for (const at of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+      const running = await page.evaluate((fraction) => {
+        // Overgangens egne animasjoner: de endelige (mesh-bakgrunnen går i det uendelige).
+        const animations = document.getAnimations().filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+        for (const animation of animations) {
+          animation.pause()
+          animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) * fraction
+        }
+        return animations.length
+      }, at)
+      expect(running, 'overgangen er animert').toBeGreaterThan(0)
       frames.push(await visible(page, area))
     }
+    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.playState === 'paused' && animation.play()))
+    await page.clock.resume()
     await playerSettled(page)
     expect((await stop()).transitions, 'overgangen spilles').toEqual(['fade-through'])
-    expect(frames.length, 'minst ett bilde midt i overgangen').toBeGreaterThan(0)
     const entering = await visible(page, area)
     const [before, after] = [lightness(leaving), lightness(entering)]
     for (const [f, frame] of frames.entries()) {
       const brighter = lightness(frame).filter((value, i) => value > Math.max(before[i], after[i]) + 8)
       expect(brighter, `bilde ${f}: punkter lysere enn begge sidene`).toEqual([])
     }
-    // Og den går gjennom den mørke flaten: et mellombilde er mørkere enn begge sidene.
+    // Og den går gjennom den mørke flaten: midt i er bildet mørkere enn begge sidene.
     const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
-    const darkest = Math.min(...frames.map((frame) => mean(lightness(frame))))
-    expect(darkest, 'mørkere enn begge sidene midt i').toBeLessThan(0.8 * Math.min(mean(before), mean(after)))
+    expect(mean(lightness(frames[4])), 'mørkere enn begge sidene midt i').toBeLessThan(0.8 * Math.min(mean(before), mean(after)))
   })
 
   test('videoen på en side med overgang i arv: momentant skifte og aldri to spillere', async ({ page }) => {
@@ -438,18 +448,26 @@ test.describe('statisk tegning', () => {
     const view = presentView(page)
     await expect(view).toHaveAttribute('data-page', String(P.nested + 1))
     const expected = expectedPositions(built).filter((position) => position.page === P.nested)
+    // Originalens elementer i lesefølge; kopiens soner står i den samme rekkefølgen.
+    const original = built.deck.slides.find((slide) => slide.id === built.slideIds.nested)
+    if (original?.kind !== 'content') throw new Error('Side 7 er ikke en innholdsslide.')
+    const order = collectLeaves(original.root).flatMap((leaf) => (leaf.content && leaf.content.id in expected[0].shown ? [leaf.content.id] : []))
+    expect(order).toHaveLength(4)
     for (const position of expected) {
       if (position.step > 0) await page.keyboard.press('ArrowRight')
       await playerSettled(page)
       await expect(view).toHaveAttribute('data-step', String(position.step))
       await expect(view).toHaveAttribute('data-step-count', String(position.stepCount))
-      const states = await view.evaluate((root) =>
-        [...root.querySelectorAll<HTMLElement>('.slide-zone[data-step-state]')].filter((zone) => !zone.closest('[data-role="leaving"]')).map((zone) => zone.dataset.stepState),
+      const zones = await view.evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>('.present__page[data-role="current"] .slide-zone[data-step-state]')].map((zone) => ({
+          node: zone.dataset.nodeId!,
+          state: zone.dataset.stepState,
+        })),
       )
-      // Kopien har nye id-er, men den samme rekkefølgen av tilstander.
-      expect(states.sort(), `kopien, trinn ${position.step}`).toEqual(Object.values(position.shown).sort())
+      // Kopien har nye id-er, men hvert element har samme tilstand som sitt original.
+      expect(zones.map((zone) => zone.state), `kopien, trinn ${position.step}`).toEqual(order.map((id) => position.shown[id]))
       // Og ingen av originalens soner.
-      for (const node of Object.values(built.zoneOf)) await expect(view.locator(`.slide-zone[data-node-id="${node}"]`)).toHaveCount(0)
+      for (const zone of zones) expect(Object.values(built.zoneOf), `kopien, trinn ${position.step}`).not.toContain(zone.node)
     }
   })
 

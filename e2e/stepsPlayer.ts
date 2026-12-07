@@ -19,6 +19,39 @@ export async function playerSettled(page: Page): Promise<void> {
   await motionSettled(view)
 }
 
+/** En sones trinntilstand og effektive opasitet, slik siden selv måler dem. */
+interface ZoneSeen {
+  node: string
+  state: string
+  opacity: number
+}
+
+type ZoneReader = (root: Element, top: Element | null) => ZoneSeen[]
+
+/**
+ * Legg målingen inn i siden, én gang, så spilleren, editorens scene og
+ * opptaket av den utgående siden måles med nøyaktig samme regel:
+ * tilstanden fra `data-step-state`, og opasiteten som produktet fra teksten
+ * eller bildet og opp til, men ikke med, `top` (`null`: hele dokumentet).
+ * Skjult (`visibility: hidden`) er 0. Avrundet til to desimaler.
+ */
+async function installZoneReader(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const host = window as unknown as { stepZones?: ZoneReader }
+    if (host.stepZones) return
+    host.stepZones = (root, top) =>
+      [...root.querySelectorAll<HTMLElement>('.slide-zone[data-step-state]')]
+        .filter((zone) => top !== null || !zone.closest('[data-role="leaving"]'))
+        .map((zone) => {
+          // Teksten eller bildet: det som har en farge publikum ser, under alle lagene.
+          const ink = zone.querySelector('img.image-panel__img, .tiptap p, p') ?? zone
+          let opacity = getComputedStyle(ink).visibility === 'hidden' ? 0 : 1
+          for (let at: Element | null = ink; at && at !== top; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity)
+          return { node: zone.dataset.nodeId!, state: zone.dataset.stepState!, opacity: Math.round(opacity * 100) / 100 }
+        })
+  })
+}
+
 /**
  * Hvert elements trinntilstand og effektive opasitet under `root`: spilleren
  * eller editorens scene. Sonene på en utgående side i en overgang telles ikke.
@@ -27,28 +60,15 @@ export async function readStepStates(
   root: Locator,
   built: StepsDeck,
 ): Promise<Pick<StepsPosition, 'shown' | 'opacity'>> {
-  const zones = await root.evaluate((element) => {
-    /** Produktet av opasiteten fra elementet og opp til dokumentet: det publikum ser. */
-    const seen = (node: Element): number => {
-      let product = getComputedStyle(node).visibility === 'hidden' ? 0 : 1
-      for (let at: Element | null = node; at; at = at.parentElement) product *= Number(getComputedStyle(at).opacity)
-      return product
-    }
-    return [...element.querySelectorAll<HTMLElement>('.slide-zone[data-step-state]')]
-      .filter((zone) => !zone.closest('[data-role="leaving"]'))
-      .map((zone) => {
-        // Teksten eller bildet: det som har en farge publikum ser, under alle lagene.
-        const ink = zone.querySelector('img.image-panel__img, .tiptap p, p') ?? zone
-        return { node: zone.dataset.nodeId!, state: zone.dataset.stepState!, opacity: seen(ink) }
-      })
-  })
+  await installZoneReader(root.page())
+  const zones = await root.evaluate((element) => (window as unknown as { stepZones: ZoneReader }).stepZones(element, null))
   const contentOf = Object.fromEntries(Object.entries(built.zoneOf).map(([content, node]) => [node, content]))
   const shown: Record<string, ElementShown> = {}
   const opacity: Record<string, number> = {}
   for (const zone of zones) {
     const id = contentOf[zone.node] ?? `ukjent sone ${zone.node}`
     shown[id] = zone.state as ElementShown
-    opacity[id] = Math.round(zone.opacity * 100) / 100
+    opacity[id] = zone.opacity
   }
   return { shown, opacity }
 }
@@ -80,21 +100,26 @@ export interface MotionRecord {
   maxVideoFrames: number
   maxMiniapps: number
   leavingNotInert: boolean
-  /** Trinntilstanden på den utgående siden, hver gang den så annerledes ut (`leavingSnapshot`). */
+  /** Trinntilstand og effektiv opasitet på den utgående siden, hver gang de så annerledes ut (`leavingSnapshot`). */
   leavingStates: string[]
 }
 
-/** Trinntilstanden på en side som tekst: `node=tilstand` sortert, slik `recordMotion` skriver den. */
-export function leavingSnapshot(built: StepsDeck, shown: Record<string, ElementShown>): string {
-  return Object.entries(shown)
-    .map(([content, state]) => `${built.zoneOf[content]}=${state}`)
+/**
+ * Trinntilstanden og den effektive opasiteten på en side som tekst,
+ * `node=tilstand@opasitet` sortert, slik `recordMotion` skriver den.
+ */
+export function leavingSnapshot(built: StepsDeck, position: Pick<StepsPosition, 'shown' | 'opacity'>): string {
+  return Object.entries(position.shown)
+    .map(([content, state]) => `${built.zoneOf[content]}=${state}@${position.opacity[content]}`)
     .sort()
     .join(',')
 }
 
 /** Start opptak av spillerens tilstand. Returnerer en funksjon som stopper og leser opptaket. */
 export async function recordMotion(page: Page): Promise<() => Promise<MotionRecord>> {
+  await installZoneReader(page)
   await presentView(page).evaluate((root) => {
+    const read = (window as unknown as { stepZones: ZoneReader }).stepZones
     const record: MotionRecord = { transitions: [], animating: false, maxPages: 0, maxVideoFrames: 0, maxMiniapps: 0, leavingNotInert: false, leavingStates: [] }
     const look = () => {
       const transition = root.getAttribute('data-transition')
@@ -105,8 +130,9 @@ export async function recordMotion(page: Page): Promise<() => Promise<MotionReco
       record.maxMiniapps = Math.max(record.maxMiniapps, root.querySelectorAll('.interactive-runtime').length)
       for (const leaving of root.querySelectorAll('.present__page[data-role="leaving"]')) {
         if (!leaving.hasAttribute('inert')) record.leavingNotInert = true
-        const snapshot = [...leaving.querySelectorAll<HTMLElement>('.slide-zone[data-step-state]')]
-          .map((zone) => `${zone.dataset.nodeId}=${zone.dataset.stepState}`)
+        // Opasiteten regnes opp til kopien selv, så overgangens egen toning ikke tas med.
+        const snapshot = read(leaving, leaving)
+          .map((zone) => `${zone.node}=${zone.state}@${zone.opacity}`)
           .sort()
           .join(',')
         if (record.leavingStates.at(-1) !== snapshot) record.leavingStates.push(snapshot)
