@@ -138,15 +138,26 @@ export async function recordMotion(page: Page): Promise<() => Promise<MotionReco
         if (record.leavingStates.at(-1) !== snapshot) record.leavingStates.push(snapshot)
       }
     }
+    // Endringer i DOM-en fanges med en gang de skjer, og endringer som bare
+    // skjer i CSS (en opasitet som tones), fanges i hvert bilde.
     const observer = new MutationObserver(look)
     observer.observe(root, { subtree: true, childList: true, attributes: true })
-    look()
-    ;(window as unknown as { stepsMotion: { record: MotionRecord; observer: MutationObserver } }).stepsMotion = { record, observer }
+    let frame = 0
+    const everyFrame = () => {
+      look()
+      frame = requestAnimationFrame(everyFrame)
+    }
+    everyFrame()
+    const stop = () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+    ;(window as unknown as { stepsMotion: { record: MotionRecord; stop: () => void } }).stepsMotion = { record, stop }
   })
   return async () =>
     presentView(page).evaluate(() => {
-      const motion = (window as unknown as { stepsMotion: { record: MotionRecord; observer: MutationObserver } }).stepsMotion
-      motion.observer.disconnect()
+      const motion = (window as unknown as { stepsMotion: { record: MotionRecord; stop: () => void } }).stepsMotion
+      motion.stop()
       return motion.record
     })
 }
