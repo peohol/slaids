@@ -16,7 +16,7 @@
  *   setter bare nytt mål; rendereren animerer fra der den står.
  */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { computeSlideGeometry } from '../../../domain/geometry'
 import { collectLeaves } from '../../../domain/layout'
 import { eligibleElements, elementLabel, stepCount, stepStateAt, stepTiming } from '../../../domain/presentationSteps'
@@ -74,6 +74,20 @@ export function StepsStage({
   const leaves = collectLeaves(slide.root).filter((leaf) => leaf.content && eligible.has(leaf.content.id))
   const markedGroups = targets.filter((target) => isGroupTarget(slide, target))
 
+  const badgeRef = useRef<HTMLDivElement>(null)
+  /**
+   * Om fokus stod på en knapp i merket da avspillingen ble stoppet. Bare da
+   * går fokus til «Spill av» – knappene forsvinner med avspillingen. Stoppes
+   * den mens fokus står et annet sted (siden, flaten), blir fokus der.
+   */
+  const returnFocusToPlay = useRef(false)
+  const stopPlaying = useCallback((): void => {
+    const badge = badgeRef.current
+    const active = document.activeElement
+    returnFocusToPlay.current = badge !== null && active !== badge && active !== null && badge.contains(active)
+    setPlaying(false)
+  }, [setPlaying])
+
   // Avspillingen styres fra tastaturet som en presentasjon, men bare mens den pågår.
   useEffect(() => {
     if (!playing) return
@@ -84,7 +98,7 @@ export function StepsStage({
       if (isPressOnOwner(event)) return
       if (event.key === 'Escape') {
         event.preventDefault()
-        setPlaying(false)
+        stopPlaying()
         return
       }
       const current = useStepsWorkspace.getState().row
@@ -98,7 +112,7 @@ export function StepsStage({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [playing, count, selectRow, setPlaying])
+  }, [playing, count, selectRow, setPlaying, stopPlaying])
 
   // En slide uten trinn har ingenting å spille av: avspillingen stopper.
   const storedPlaying = useStepsWorkspace((state) => state.playing)
@@ -115,25 +129,26 @@ export function StepsStage({
   // Når avspillingen starter, får merket på scenen fokus. Ellers står fokus på
   // knappen som startet den, og mellomrom ville trykke den (stoppe) i stedet
   // for å gå til neste trinn. Merket er ingen knapp, så tastene blar.
-  const badgeRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (playing) badgeRef.current?.focus({ preventScroll: true })
   }, [playing])
   // Fokus går aldri tapt: blir en knapp på merket deaktivert (første eller
   // siste trinn), tar merket fokus; forsvinner knappene fordi avspillingen
-  // stoppes derfra, går fokus tilbake til «Spill av».
+  // stoppes mens fokus stod på en av dem, går fokus tilbake til «Spill av».
   const wasPlaying = useRef(playing)
   useEffect(() => {
     const stopped = wasPlaying.current && !playing
     wasPlaying.current = playing
     if (!playing && !stopped) return
+    const returnFocus = returnFocusToPlay.current
+    returnFocusToPlay.current = false
     const active = document.activeElement
     const badge = badgeRef.current
     const lost = active === null || active === document.body || (active instanceof HTMLButtonElement && active.disabled)
     if (!lost) return
     if (playing) {
       if (active !== badge) badge?.focus({ preventScroll: true })
-    } else {
+    } else if (returnFocus) {
       document.querySelector<HTMLElement>(`[${STEPS_PLAY_ATTRIBUTE}]`)?.focus({ preventScroll: true })
     }
   }, [playing, row])
@@ -180,7 +195,7 @@ export function StepsStage({
             className="btn btn--ghost btn--icon btn--sm"
             aria-label="Stopp avspillingen"
             data-testid="steps-play-stop"
-            onClick={() => setPlaying(false)}
+            onClick={stopPlaying}
           >
             <Icon name="close" size={14} />
           </button>

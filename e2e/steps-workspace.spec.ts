@@ -204,6 +204,21 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'false')
     // «Stopp» forsvinner med avspillingen; fokus går tilbake til «Spill av».
     await expect(page.getByTestId('steps-play')).toBeFocused()
+    // Det samme med Escape mens fokus står på en knapp i merket.
+    await page.getByTestId('steps-play').click()
+    await page.keyboard.press('ArrowRight')
+    await page.getByTestId('steps-play-prev').focus()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByTestId('steps-play')).toBeFocused()
+    // Men stoppes avspillingen mens fokus står på siden, blir fokus der:
+    // «Spill av» tar ikke tastene som skal bla i dekket.
+    await page.getByTestId('steps-play').click()
+    await blur(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByTestId('steps-play')).not.toBeFocused()
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
 
     // «Tema» midt i avspillingen stopper den, og editoren får tastene igjen.
     const thumbs = page.getByTestId('filmstrip-thumb')
