@@ -12,7 +12,10 @@ alltid følger gjeldende skjema. Det brukes av nettlesertestene (lokal og
 offentlig visning, PDF, telefon). `expectedPositions` skriver ut hver
 posisjon (side, trinn, hvert elements tilstand og effektive opasitet) for
 hånd fra reglene i § 24.1 C, ikke fra domenefunksjonen, så testene prøver
-både domenet og spilleren.
+både domenet og spilleren. `src/domain/stepsTestDeck.test.ts` kontrollerer
+at domenet (`stepStateAt`, `resolveSlideTransition`, `duplicateSlide`,
+innlasting) gir nøyaktig de samme forventningene, så et avvik fanges i
+enhetstestene før det blir en feil i nettleseren.
 
 | Side | Innhold | Overgang inn (forfra) |
 | --- | --- | --- |

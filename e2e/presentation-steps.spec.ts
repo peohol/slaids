@@ -273,19 +273,26 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     // samme punktet er på sidene på hver side av overgangen.
     const lightness = (samples: number[]) =>
       Array.from({ length: samples.length / 3 }, (_, i) => 0.2126 * samples[3 * i] + 0.7152 * samples[3 * i + 1] + 0.0722 * samples[3 * i + 2])
+    const stop = await recordMotion(page)
     await page.keyboard.press('ArrowRight')
+    // Bildene tas så lenge overgangen faktisk spilles.
     const frames: number[][] = []
-    for (let i = 0; i < 8; i++) {
+    while (frames.length < 20 && (await presentView(page).getAttribute('data-animating')) !== null) {
       frames.push(await visible(page, area))
-      await page.waitForTimeout(40)
     }
     await playerSettled(page)
+    expect((await stop()).transitions, 'overgangen spilles').toEqual(['fade-through'])
+    expect(frames.length, 'minst ett bilde midt i overgangen').toBeGreaterThan(0)
     const entering = await visible(page, area)
     const [before, after] = [lightness(leaving), lightness(entering)]
     for (const [f, frame] of frames.entries()) {
       const brighter = lightness(frame).filter((value, i) => value > Math.max(before[i], after[i]) + 8)
       expect(brighter, `bilde ${f}: punkter lysere enn begge sidene`).toEqual([])
     }
+    // Og den går gjennom den mørke flaten: et mellombilde er mørkere enn begge sidene.
+    const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+    const darkest = Math.min(...frames.map((frame) => mean(lightness(frame))))
+    expect(darkest, 'mørkere enn begge sidene midt i').toBeLessThan(0.8 * Math.min(mean(before), mean(after)))
   })
 
   test('videoen på en side med overgang i arv: momentant skifte og aldri to spillere', async ({ page }) => {

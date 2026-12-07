@@ -39,8 +39,11 @@ import type {
   ContentSlide,
   LeafNode,
   Presentation,
+  PresentationSteps,
   RichDoc,
   Slide,
+  SlideTransition,
+  StepAction,
   TitledCardContent,
   UntitledCardContent,
 } from '../src/domain/types'
@@ -109,20 +112,6 @@ export const STEPS_IMAGE_ASSET: AssetRef = {
   width: 320,
   height: 200,
   isVector: true,
-}
-
-/*
- * Overganger og trinn, slik § 24.1 A beskriver dem. Typene speiler kontrakten
- * til arbeidstråd A er flettet; da byttes de mot importen fra `types.ts`.
- */
-export type SlideTransition = { kind: 'none' } | { kind: 'crossfade' | 'fade-through'; durationMs?: number }
-export type StepAction =
-  | { kind: 'reveal' | 'hide'; targets: string[]; durationMs?: number }
-  | { kind: 'highlight'; targets: string[]; durationMs?: number; dimOpacity?: number }
-  | { kind: 'clear-highlight'; durationMs?: number }
-export interface PresentationSteps {
-  steps: { id: string; actions: StepAction[] }[]
-  initialVisibility?: Record<string, 'hidden' | 'visible'>
 }
 
 /** Elementene og gruppene trinnene peker på, med faste navn (innholds-id eller delingsnodens id). */
@@ -204,9 +193,8 @@ export function buildStepsDeck(): StepsDeck {
   let stepNumber = 0
   const step = (...actions: StepAction[]) => ({ id: `st-test-${++stepNumber}`, actions })
 
-  const withSteps = (slide: ContentSlide, steps: PresentationSteps): ContentSlide =>
-    ({ ...slide, presentationSteps: steps }) as ContentSlide
-  const withTransition = <S extends Slide>(slide: S, transition: SlideTransition): S => ({ ...slide, transition }) as S
+  const withSteps = (slide: ContentSlide, presentationSteps: PresentationSteps): ContentSlide => ({ ...slide, presentationSteps })
+  const withTransition = <S extends Slide>(slide: S, transition: SlideTransition): S => ({ ...slide, transition })
 
   const nested = withSteps(createSlide({ title: 'Nøstet sonetre', root: rootGroup }), {
     steps: [
@@ -258,7 +246,7 @@ export function buildStepsDeck(): StepsDeck {
   })
   const cited = createSlide({ title: 'Med referanse', root: createLeaf(withDoc(createUntitledCard(), citing('En påstand med kilde'))) })
 
-  let deck = {
+  let deck: Presentation = {
     ...base,
     transition: { kind: 'crossfade' } satisfies SlideTransition,
     slides: [
@@ -277,7 +265,7 @@ export function buildStepsDeck(): StepsDeck {
     ],
     assets: [STEPS_IMAGE_ASSET],
     references: [{ id: REFERENCE_ID, title: 'Om gradvis avdekking', authors: 'Nordmann, K.', url: 'https://example.org/trinn', year: '2024' }],
-  } as Presentation
+  }
   // Animert mesh på forsiden og bak trinnene.
   for (const [sectionId, color, seed] of [
     [cover.id, '#3355aa', 1],
