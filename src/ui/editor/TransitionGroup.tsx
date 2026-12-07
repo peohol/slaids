@@ -29,7 +29,7 @@ import {
   type TransitionLevel,
 } from '../../domain/transitions'
 import type { Presentation, SectionSlide, SlideTransition, SlideTransitionKind } from '../../domain/types'
-import { useEditorStore } from '../../state/store'
+import { useEditorStore, useShownPresentation } from '../../state/store'
 import { RangeControl } from '../components/controls/RangeControl'
 import { ThemeGroup } from './theme/ThemeGroup'
 
@@ -169,7 +169,8 @@ function TransitionRow({ scope, label, level, governs, source, set }: RowProps) 
 }
 
 export function TransitionGroup({ slideId }: { slideId: string }) {
-  const presentation = useEditorStore((state) => state.presentation)
+  // Det som vises: utkastet mens varighetsbryteren dras, ellers dokumentet.
+  const presentation = useShownPresentation()
   const levels = presentation ? slideTransitionLevels(presentation, slideId) : null
   if (!presentation || !levels) return null
 

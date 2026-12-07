@@ -7,6 +7,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setSlideTransition } from '../../domain/commands'
 import { createPresentation, createSection, createSlide } from '../../domain/presentation'
 import { docToPlainText } from '../../domain/richdoc'
 import type { Presentation, Slide } from '../../domain/types'
@@ -117,6 +118,17 @@ describe('TransitionGroup', () => {
     })
     act(() => void number!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
     expect(slideAt(1).transition).toEqual({ kind: 'crossfade', durationMs: 600 })
+  })
+
+  it('viser utkastet mens varighetsbryteren dras, uten å lagre det', () => {
+    mount(slideAt(1).id)
+    choose('slide', 'crossfade')
+    const id = slideAt(1).id
+    act(() => store().showPreview((current) => setSlideTransition(current, id, { kind: 'crossfade', durationMs: 800 })))
+    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('800 ms')
+    expect(slideAt(1).transition).toEqual({ kind: 'crossfade' })
+    act(() => store().showPreview(null))
+    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('250 ms')
   })
 
   it('kaller forsidens del «Første del» og sier at forsidens egen overgang aldri spilles', () => {
