@@ -183,9 +183,12 @@ export function renderPlayerPage(
   return (
     <div className="present__page" data-role={role} inert={role === 'leaving' ? true : undefined}>
       {role === 'leaving' ? (
-        <PageStep page={page} step={step} stepFrom={null}>
-          <DeckPageView page={page} />
-        </PageStep>
+        // Uten avspillingskapabilitet: den utgående siden kan aldri starte en spiller.
+        <VideoPlaybackProvider value={null}>
+          <PageStep page={page} step={step} stepFrom={null}>
+            <DeckPageView page={page} />
+          </PageStep>
+        </VideoPlaybackProvider>
       ) : (
         <PlayerPage page={page} step={step} stepFrom={options.stepFrom ?? null} scale={options.scale} />
       )}
