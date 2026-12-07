@@ -2718,10 +2718,12 @@
  * the editor, so every chrome token inside it resolves to its dark half.
  */
 .present {
+  /* Den nøytrale flaten rundt sliden; også sløret i en overgang (`.present__veil`). */
+  --present-ground: #000;
   color-scheme: dark;
   position: fixed;
   inset: 0;
-  background: #000;
+  background: var(--present-ground);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5797,4 +5799,77 @@ span.theme-shadow__color {
   margin: 0;
   font-size: var(--text-xs);
   color: var(--chrome-text-dim);
+}
+
+/*
+ * Overganger mellom slides (`PageTransitionStage`, § 24.1 B). Den levende
+ * siden står alltid i sitt eget lag uten opasitet eller filter; en overgang
+ * legger en inert kopi av siden som forlates, og ved «ton via svart» et slør
+ * i presentasjonsflatens egen nøytrale farge, over den.
+ */
+.present__pages,
+.present__page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.present__page[data-role='leaving'],
+.present__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.present__page[data-role='leaving'] {
+  z-index: 1;
+}
+
+.present__pages[data-transition='crossfade'] > .present__page[data-role='leaving'] {
+  animation: present-crossfade-out var(--present-transition-ms, 250ms) ease-in-out forwards;
+}
+
+/* Kopien står til sløret dekker den helt, midtveis, og forsvinner da. */
+.present__pages[data-transition='fade-through'] > .present__page[data-role='leaving'] {
+  animation: present-through-hide var(--present-transition-ms, 400ms) step-end forwards;
+}
+
+.present__veil {
+  z-index: 2;
+  background: var(--present-ground);
+  opacity: 0;
+  animation: present-through-veil var(--present-transition-ms, 400ms) linear forwards;
+}
+
+@keyframes present-crossfade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes present-through-hide {
+  0% {
+    visibility: visible;
+  }
+  50%,
+  100% {
+    visibility: hidden;
+  }
+}
+
+@keyframes present-through-veil {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-in;
+  }
+  50% {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 0;
+  }
 }
