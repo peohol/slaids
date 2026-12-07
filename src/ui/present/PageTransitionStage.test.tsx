@@ -14,6 +14,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DeckPage } from '../../domain/pages'
 import { NO_TRANSITION, type PlayedTransition } from '../../domain/transitions'
+import { useInteractiveRuntime } from '../../state/interactiveRuntime'
 import { PageTransitionStage } from './PageTransitionStage'
 import type { CursorMotion } from './presentationCursor'
 
@@ -180,6 +181,21 @@ describe('PageTransitionStage', () => {
     // Det samme bytte med «neste» spilles.
     goTo(1, 0, CROSSFADE)
     expect(layers()).toEqual(['current:b:0', 'leaving:a:0'])
+  })
+
+  it('skifter momentant mens en miniapp kjører, og spiller overgangen igjen når den er avsluttet', () => {
+    draw()
+    const token = useInteractiveRuntime.getState().begin('slide-med-miniapp')
+    try {
+      goTo(1)
+      expect(layers()).toEqual(['current:b:0'])
+      expect(reported).toEqual([])
+    } finally {
+      useInteractiveRuntime.getState().end(token)
+    }
+    goTo(2)
+    expect(layers()).toEqual(['current:c:0', 'leaving:b:0'])
+    expect(reported).toEqual(['crossfade'])
   })
 
   it('skifter momentant med redusert bevegelse', () => {
