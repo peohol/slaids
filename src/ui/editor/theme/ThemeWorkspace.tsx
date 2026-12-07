@@ -396,6 +396,8 @@ function SurfaceSwitch({ active, onSelect }: { active: BottomSurface; onSelect: 
           type="button"
           className="bottom-switch__option"
           aria-pressed={surface.id === active}
+          aria-label={surface.label}
+          title={surface.label}
           data-testid={`bottom-surface-${surface.id}`}
           onClick={() => onSelect(surface.id)}
         >

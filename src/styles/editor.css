@@ -4650,7 +4650,8 @@ span.theme-shadow__color {
 @container theme-head (min-width: 720px) {
   .theme-workspace[data-shell='compact'] .theme-tabs {
     order: 0;
-    flex-basis: auto;
+    /* Fanene tar plassen som er igjen og ruller i den, så raden aldri brytes. */
+    flex: 1 1 0;
     border-top: none;
   }
 }
@@ -5791,9 +5792,40 @@ span.theme-shadow__color {
   margin: 6px 0;
 }
 
-/* Med et panel oppe på kompakt flate er temaflaten bare fanerekken; på trinnene er den bare valget. */
-.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed][data-surface='theme'] .bottom-switch {
+/* En finger trenger hele 44 px; valget mister rammen sin i stedet for å bli høyere enn raden. */
+:root[data-coarse='true'] .bottom-switch {
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+
+:root[data-coarse='true'] .bottom-switch__option {
+  min-width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+
+/*
+ * Med et panel oppe på kompakt flate er bunnflaten én rad: valget, som bare
+ * ikoner, og temafanene ved siden av – veien tilbake til begge, uten å ta
+ * panelets plass.
+ */
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .bottom-switch {
+  margin: 0;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .bottom-switch__option span {
   display: none;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .bottom-switch__option {
+  padding: 0 10px;
+}
+
+.editor--compact:not([data-panel='none']) .theme-workspace[data-collapsed] .theme-tabs {
+  order: 0;
+  flex-basis: auto;
+  flex: 1 1 0;
 }
 
 /* ------------------------------------------------------------------ *
