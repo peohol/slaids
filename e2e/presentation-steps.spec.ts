@@ -261,7 +261,10 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     const slide = presentView(page).locator('.present__stage')
     const area = await areaOf(slide)
     const leaving = await visible(page, area)
-    const brightest = (samples: number[]) => Math.max(...samples)
+    // Lysheten i hvert prøvepunkt: et mellombilde får aldri være lysere enn det
+    // samme punktet er på sidene på hver side av overgangen.
+    const lightness = (samples: number[]) =>
+      Array.from({ length: samples.length / 3 }, (_, i) => 0.2126 * samples[3 * i] + 0.7152 * samples[3 * i + 1] + 0.0722 * samples[3 * i + 2])
     await page.keyboard.press('ArrowRight')
     const frames: number[][] = []
     for (let i = 0; i < 8; i++) {
@@ -270,8 +273,11 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     }
     await playerSettled(page)
     const entering = await visible(page, area)
-    const ceiling = Math.max(brightest(leaving), brightest(entering)) + 8
-    for (const frame of frames) expect(brightest(frame)).toBeLessThanOrEqual(ceiling)
+    const [before, after] = [lightness(leaving), lightness(entering)]
+    for (const [f, frame] of frames.entries()) {
+      const brighter = lightness(frame).filter((value, i) => value > Math.max(before[i], after[i]) + 8)
+      expect(brighter, `bilde ${f}: punkter lysere enn begge sidene`).toEqual([])
+    }
   })
 
   test('videoen på en side med overgang i arv: momentant skifte og aldri to spillere', async ({ page }) => {
@@ -283,7 +289,9 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     const surface = presentView(page).getByTestId('video-page')
     await expect(surface.getByTestId('video-placeholder')).toContainText('Testvideo')
     await surface.getByTestId('video-play').click()
-    await expect(presentView(page).getByTestId('video-player-frame')).toHaveAttribute('data-state', 'playing')
+    const frame = presentView(page).getByTestId('video-player-frame')
+    await expect(frame).toHaveAttribute('data-state', 'playing')
+    await frame.evaluate((element) => ((element as unknown as { firstVisit: boolean }).firstVisit = true))
     const stop = await recordMotion(page)
     await page.getByTestId('present-next').click()
     await playerSettled(page)
@@ -292,8 +300,11 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     const record = await stop()
     expect(record.transitions, 'momentant til og fra en videoside').toEqual([])
     expect(record.maxVideoFrames).toBeLessThanOrEqual(1)
-    // Tilbake på videosiden er det et nytt besøk: plassholderen igjen, ingen spiller.
-    await expect(surface.getByTestId('video-placeholder')).toBeVisible()
+    // Tilbake på videosiden er det et nytt besøk: den gamle spilleren er revet ned,
+    // og med seerens tillatelse starter en ny automatisk (videoen er merket for det).
+    await expect(frame).toHaveAttribute('data-state', 'playing')
+    await expect(frame).toHaveCount(1)
+    expect(await frame.evaluate((element) => (element as unknown as { firstVisit?: boolean }).firstVisit ?? false), 'en ny spiller').toBe(false)
   })
 
   test('en kjørende miniapp eier fortsatt tastaturet og klikkene', async ({ page }) => {
