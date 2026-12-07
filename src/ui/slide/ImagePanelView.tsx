@@ -19,7 +19,7 @@ import {
 } from '../../domain/constants'
 import { CAPTION_PART } from '../../domain/fit'
 import { fillCss, type Fill } from '../../domain/fill'
-import { cardShadow, themeMetrics } from '../../domain/metrics'
+import { themeMetrics, zoneShadow } from '../../domain/metrics'
 import type { CaptionPosition, ImageCaption, ImagePanel } from '../../domain/types'
 import { useAssetUrl } from '../../state/assetSource'
 import { Icon } from '../components/Icon'
@@ -204,7 +204,7 @@ export function ImagePanelView({
       data-image-variant={variant}
       style={{
         borderRadius: radius,
-        ...(variant === 'card' ? { boxShadow: cardShadow(theme) } : {}),
+        ...(variant === 'card' ? { boxShadow: zoneShadow(theme) } : {}),
       }}
       {...rest}
     >
