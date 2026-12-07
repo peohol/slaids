@@ -8,22 +8,37 @@ import { strToU8, zipSync } from 'fflate'
 import { expect, type Page } from './fixtures'
 import type { Presentation } from '../src/domain/types'
 
-/** Dekket som arkivet importen godtar. */
-export function archiveOf(deck: Presentation): Buffer {
+/** Filinnholdet til en fil dekket viser, nøklet på filens id i `deck.assets`. */
+export type ArchiveFiles = Readonly<Record<string, Uint8Array | string>>
+
+/** Dekket som arkivet importen godtar, med filene det viser. */
+export function archiveOf(deck: Presentation, assetFiles: ArchiveFiles = {}): Buffer {
+  const index = deck.assets
+    .filter((ref) => ref.id in assetFiles)
+    .map((ref) => ({ ...ref, presentationId: deck.id, file: `assets/${ref.id}` }))
   const files: Record<string, Uint8Array> = {
     'manifest.json': strToU8(
       JSON.stringify({ format: 'slaids-backup', version: 1, exportedAt: new Date().toISOString(), presentationCount: 1 }),
     ),
-    'assets/index.json': strToU8('[]'),
+    'assets/index.json': strToU8(JSON.stringify(index)),
     [`presentations/${deck.id}.json`]: strToU8(JSON.stringify(deck)),
+  }
+  for (const entry of index) {
+    const bytes = assetFiles[entry.id]
+    files[entry.file] = typeof bytes === 'string' ? strToU8(bytes) : bytes
   }
   return Buffer.from(zipSync(files, { level: 0 }))
 }
 
 /** Importer dekket i et tomt bibliotek og åpne det. */
-export async function openImportedDeck(page: Page, deck: Presentation, name = 'dekk.slaids'): Promise<void> {
+export async function openImportedDeck(
+  page: Page,
+  deck: Presentation,
+  name = 'dekk.slaids',
+  assetFiles: ArchiveFiles = {},
+): Promise<void> {
   await page.goto('/')
-  await page.getByTestId('import-input').setInputFiles({ name, mimeType: 'application/zip', buffer: archiveOf(deck) })
+  await page.getByTestId('import-input').setInputFiles({ name, mimeType: 'application/zip', buffer: archiveOf(deck, assetFiles) })
   await expect(page.getByTestId('presentation-card')).toHaveCount(1)
   await page.getByTestId('open-presentation').first().click()
 }
