@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createImage, createTitledCard } from '../content'
 import { createLeaf, createSplit } from '../layout'
 import { createPresentation, createSlide } from '../presentation'
-import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../constants'
+import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../transitions'
 import { contentAt, sectionAt } from '../testDecks'
 import type { ContentSlide, Presentation, StepAction } from '../types'
 import {
@@ -107,6 +107,12 @@ describe('presentasjonstrinn', () => {
     expect(refused.ok ? null : refused.error).toMatchObject({ code: 'INVALID_STEPS', details: { slideId, stepIndex: 1, actionIndex: 1, targetId: a } })
     const section = setPresentationSteps(presentation, { slideId: sectionId, steps: [{ actions: [reveal(a)] }] })
     expect(section.ok ? null : section.error.code).toBe('NOT_A_CONTENT_SLIDE')
+  })
+
+  it.each([0.304, 0.096, 0.904])('avviser nedtoning %s utenfor stigen i stedet for å runde den', (dimOpacity) => {
+    const { presentation, slideId, a } = deck()
+    const result = setPresentationSteps(presentation, { slideId, steps: [{ actions: [{ kind: 'highlight', targets: [a], dimOpacity }] }] })
+    expect(result.ok ? null : result.error.code).toBe('INVALID_STEPS')
   })
 
   it('legger til, dupliserer, flytter, endrer og sletter enkelttrinn', () => {

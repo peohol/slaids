@@ -265,6 +265,17 @@ describe('strukturendringer gjennom en commit-vei (§ 24.1 D)', () => {
     })
   })
 
+  it('en forsvunnet gruppes overstyring overkjører aldri et elements egen', () => {
+    const { deck, ids } = fixture((ids) => ({
+      steps: [{ id: 's', actions: [reveal(ids.group)] }],
+      initialVisibility: { [ids.group]: 'visible', [ids.a]: 'hidden' },
+    }))
+    const before = contentAt(deck, 1)
+    const group = (before.root as { children: LayoutNode[] }).children[0] as { children: LayoutNode[] }
+    const flattened: ContentSlide = { ...before, root: createSplit('x', [1, 1], [group.children[0], group.children[1]]) }
+    expect(reconcileSlideSteps(before, flattened).presentationSteps?.initialVisibility).toEqual({ [ids.a]: 'hidden', [ids.b]: 'visible' })
+  })
+
   it('uten «før» (innlasting) fjernes en forsvunnet gruppe i stedet', () => {
     const { deck, ids } = fixture((ids) => ({ steps: [{ id: 's', actions: [reveal(ids.group), hide(ids.image)] }] }))
     const slide = contentAt(deck, 1)

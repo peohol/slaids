@@ -22,7 +22,7 @@ import {
   withPresentationSteps,
   type StepsRefusal,
 } from '../stepIntegrity'
-import { storedTransition, transitionRefusal } from '../transitionStorage'
+import { storedTransition, transitionRefusal } from '../transitions'
 import type {
   ContentSlide,
   Presentation,
@@ -167,14 +167,18 @@ export function setPresentationSteps(
     input.initialVisibility === undefined
       ? slide.presentationSteps?.initialVisibility
       : (input.initialVisibility ?? undefined)
-  const steps = storedPresentationSteps({
+  const requested: PresentationSteps = {
     steps: input.steps.map((step) => ({ id: step.id ?? newStepId(), actions: step.actions })),
     ...(initialVisibility ? { initialVisibility } : {}),
-  })
-  if (steps) {
-    const refusal = presentationStepsRefusal(slide, steps)
+  }
+  // Verdiene slik de ble oppgitt, før lagringsformen runder eller fjerner noe:
+  // en ugyldig nedtoning skal avvises, ikke stille bli standard (samme regel som
+  // ved innlasting).
+  if (requested.steps.length > 0) {
+    const refusal = presentationStepsRefusal(slide, requested)
     if (refusal) return stepsRefused(input.slideId, refusal)
   }
+  const steps = storedPresentationSteps(requested)
   if (sameSteps(slide.presentationSteps, steps)) return ok(presentation)
   return ok(withSlide(presentation, withPresentationSteps(slide, steps)))
 }
