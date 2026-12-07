@@ -136,7 +136,10 @@ export interface SetPresentationStepsInput {
   slideId: string
   /** Hele sekvensen i rekkefølge. Tom liste fjerner trinnene. */
   steps: PresentationStepInput[]
-  /** Utelatt beholder dagens overstyringer; `null` fjerner dem alle. */
+  /**
+   * Utelatt beholder dagens overstyringer; `null` fjerner dem alle. Kan bare
+   * oppgis sammen med minst ett trinn (ellers `INVALID_STEPS`).
+   */
   initialVisibility?: Record<StepTargetId, StepInitialVisibility> | null
 }
 
