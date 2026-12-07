@@ -417,13 +417,6 @@ export interface WithSlideTransition {
 }
 
 /**
- * An ordinary slide: a title zone that may be absent, and a tree of zones.
- *
- * `kind` is stored rather than inferred from which fields are present, so the
- * two slide kinds are told apart the same way everywhere — the schema, the
- * renderer, the commands — instead of each one guessing from a field.
- */
-/**
  * Et mål for et presentasjonstrinn (§ 24.1): id-en til et element – innholdet
  * i en endesone, aldri endesonens node-id – eller id-en til en delingsnode,
  * som da står for elementene under den.
@@ -464,6 +457,13 @@ export interface PresentationSteps {
   initialVisibility?: Record<StepTargetId, StepInitialVisibility>
 }
 
+/**
+ * An ordinary slide: a title zone that may be absent, and a tree of zones.
+ *
+ * `kind` is stored rather than inferred from which fields are present, so the
+ * two slide kinds are told apart the same way everywhere — the schema, the
+ * renderer, the commands — instead of each one guessing from a field.
+ */
 export interface ContentSlide extends WithSlideTransition {
   id: string
   kind: 'content'
