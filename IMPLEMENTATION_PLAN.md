@@ -5671,9 +5671,13 @@ Navnene er bindende for D og F; endringer avtales med F.
   `data-step` (0 = utgangstilstand), `data-step-count`, `data-animating`
   (bare mens en overgang eller trinnanimasjon pågår) og `data-transition`
   (`crossfade` eller `fade-through` mens en overgang spilles).
-- Under en overgang: `.present__page[data-role="current"]` og
-  `.present__page[data-role="leaving"]`; bare `current` har
-  avspillingskapabilitet og miniappflate, `leaving` er `inert`.
+- `.present__page[data-role="current"]` finnes alltid rundt siden som vises;
+  under en overgang finnes i tillegg `.present__page[data-role="leaving"]`.
+  Bare `current` har avspillingskapabilitet og miniappflate, `leaving` er
+  `inert`.
+- Effektiv opasitet for et element, målt som produktet av CSS-opasitet fra
+  teksten eller bildet og opp til roten, er i ro nøyaktig 1 eller
+  `dimOpacity`; et skjult element har i tillegg `visibility: hidden`.
 - Med trinntilstand: `.slide-zone[data-node-id]` får
   `data-step-state="visible|hidden|dimmed|focused"`. Uten trinntilstand
   finnes ikke attributtet. Grupper har ingen DOM.
