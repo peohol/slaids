@@ -12,7 +12,7 @@ import {
   remapPresentationSteps,
   storedPresentationSteps,
 } from './stepIntegrity'
-import { MAX_PRESENTATION_STEPS, eligibleElements, resolveStepTarget, stepTargetKind } from './presentationSteps'
+import { MAX_PRESENTATION_STEPS, eligibleElements, resolveStepTarget, stepStateAt, stepTargetKind } from './presentationSteps'
 import {
   clearLayoutNode,
   deleteLayoutNode,
@@ -23,7 +23,7 @@ import {
   restoreSandboxSlide,
   setContentKind,
 } from './commands'
-import type { ContentSlide, LayoutNode, Presentation, PresentationSteps, Slide, StepAction } from './types'
+import type { ContentSlide, LayoutNode, Presentation, PresentationSteps, Slide, StepAction, StepInitialVisibility } from './types'
 
 function unwrap<T>(result: { ok: boolean; value?: T; error?: unknown }): T {
   if (!result.ok || result.value === undefined) throw new Error(`Forventet ok, fikk ${JSON.stringify(result.error)}`)
@@ -50,6 +50,39 @@ function fixture(steps?: (ids: Ids) => PresentationSteps) {
   return { deck, ids, slideId: slide.id, otherId: other.id }
 }
 type Ids = ReturnType<typeof fixture>['ids']
+
+/**
+ * Grupper i grupper: outer(inner(A, B), C) ved siden av et bilde. Når C
+ * slettes, kollapser outer og inner står igjen.
+ */
+function nestedFixture(steps?: (ids: NestedIds) => PresentationSteps) {
+  const cardA = createTitledCard('A')
+  const cardB = containerWithDoc(paragraphDoc('B'))
+  const cardC = containerWithDoc(paragraphDoc('C'))
+  const image = createImage()
+  const inner = createSplit('x', [1, 1], [createLeaf(cardA), createLeaf(cardB)])
+  const leafC = createLeaf(cardC)
+  const outer = createSplit('y', [1, 1], [inner, leafC])
+  const root: LayoutNode = createSplit('x', [1, 1], [outer, createLeaf(image)])
+  const ids = { a: cardA.id, b: cardB.id, c: cardC.id, image: image.id, inner: inner.id, outer: outer.id, leafC: leafC.id }
+  const base = createPresentation({ title: 'Trinn' })
+  const slide: ContentSlide = { ...createSlide({ hasTitle: true, root }), ...(steps ? { presentationSteps: steps(ids) } : {}) }
+  const deck: Presentation = { ...base, slides: [base.slides[0], slide] }
+  return { deck, ids, slideId: slide.id }
+}
+type NestedIds = ReturnType<typeof nestedFixture>['ids']
+
+/** Treet uten outer, inner og C: A, B og bildet side om side. */
+function flattenedRoot(slide: ContentSlide, ids: NestedIds): LayoutNode {
+  const leaves: LayoutNode[] = []
+  const visit = (node: LayoutNode): void => {
+    if (node.kind === 'leaf') {
+      if (node.content && node.content.id !== ids.c) leaves.push(node)
+    } else node.children.forEach(visit)
+  }
+  visit(slide.root)
+  return createSplit('x', leaves.map(() => 1), leaves)
+}
 
 const reveal = (...targets: string[]): StepAction => ({ kind: 'reveal', targets })
 const hide = (...targets: string[]): StepAction => ({ kind: 'hide', targets })
@@ -294,6 +327,98 @@ describe('strukturendringer gjennom en commit-vei (§ 24.1 D)', () => {
       root: createSplit('x', [1, 1, 1], [group.children[0], group.children[1], (before.root as { children: LayoutNode[] }).children[1]]),
     }
     expect(reconcileSlideSteps(before, regrouped).presentationSteps?.steps[0].actions).toEqual([reveal(ids.b), hide(ids.a)])
+  })
+
+  it('en gruppe som forsvinner, erstattes av en undergruppe som står igjen – ikke av elementene', () => {
+    // outer(inner(A, B), C) med utgangstilstand {outer: skjult, inner: synlig}:
+    // A og B er synlige. Slettes C, forsvinner outer; inner står igjen og har
+    // sin egen overstyring, så A og B forblir synlige.
+    const { deck, ids, slideId } = nestedFixture((ids) => ({
+      steps: [{ id: 's', actions: [{ kind: 'clear-highlight' }] }],
+      initialVisibility: { [ids.outer]: 'hidden', [ids.inner]: 'visible' },
+    }))
+    const after = committed(deck, unwrap(deleteLayoutNode(deck, { slideId, nodeId: ids.leafC })).presentation)
+    expect(stepsOn(after, slideId)?.initialVisibility).toEqual({ [ids.inner]: 'visible' })
+    const state = stepStateAt(contentAt(after, 1), 0)
+    expect([state.get(ids.a)?.visible, state.get(ids.b)?.visible]).toEqual([true, true])
+  })
+
+  it('samtidige «skjul» på en forsvunnet gruppe og «avdekk» på undergruppen: nærmeste vinner fortsatt', () => {
+    const { deck, ids, slideId } = nestedFixture((ids) => ({
+      steps: [{ id: 's', actions: [reveal(ids.inner), hide(ids.outer)] }],
+    }))
+    const after = committed(deck, unwrap(deleteLayoutNode(deck, { slideId, nodeId: ids.leafC })).presentation)
+    expect(stepsOn(after, slideId)?.steps[0].actions).toEqual([reveal(ids.inner)])
+  })
+
+  it('flere forsvunne grupper over hverandre: den nærmeste overstyringen gjelder', () => {
+    const { deck, ids } = nestedFixture((ids) => ({
+      steps: [{ id: 's', actions: [hide(ids.outer), reveal(ids.inner)] }],
+      initialVisibility: { [ids.outer]: 'hidden', [ids.inner]: 'visible' },
+    }))
+    const before = contentAt(deck, 1)
+    const after: ContentSlide = { ...before, root: flattenedRoot(before, ids) }
+    expect(reconcileSlideSteps(before, after).presentationSteps).toEqual({
+      steps: [{ id: 's', actions: [reveal(ids.a, ids.b)] }],
+      initialVisibility: { [ids.a]: 'visible', [ids.b]: 'visible' },
+    })
+  })
+
+  it('elementene som står igjen, har samme synlighet i hvert trinn når grupper forsvinner (alle kombinasjoner)', () => {
+    const choices = [undefined, 'hidden', 'visible'] as const
+    const steps = (ids: NestedIds): StepAction[][] => [
+      [reveal(ids.outer)],
+      [hide(ids.outer)],
+      [reveal(ids.inner)],
+      [hide(ids.inner)],
+      [reveal(ids.inner), hide(ids.outer)],
+      [reveal(ids.outer), hide(ids.inner)],
+      [reveal(ids.outer), hide(ids.a)],
+      [hide(ids.outer), reveal(ids.a)],
+      [highlight(ids.outer)],
+      [{ kind: 'clear-highlight' }],
+    ]
+    const changes: Array<(deck: Presentation, slideId: string, ids: NestedIds) => Presentation> = [
+      // Kommandoen: C slettes, outer kollapser, inner står igjen.
+      (deck, slideId, ids) => unwrap(deleteLayoutNode(deck, { slideId, nodeId: ids.leafC })).presentation,
+      // Både outer og inner forsvinner; A og B står igjen.
+      (deck, _slideId, ids) => {
+        const before = contentAt(deck, 1)
+        const flattened: ContentSlide = { ...before, root: flattenedRoot(before, ids) }
+        return { ...deck, slides: [deck.slides[0], flattened] }
+      },
+    ]
+    let cases = 0
+    for (const change of changes) {
+      for (const outer of choices) for (const inner of choices) for (const a of choices) {
+        const count = steps(nestedFixture().ids).length
+        for (let first = 0; first < count; first += 1) for (let second = 0; second < count; second += 1) {
+          const { deck, ids, slideId } = nestedFixture((ids) => {
+            const initialVisibility: Record<string, StepInitialVisibility> = {}
+            for (const [target, value] of [[ids.outer, outer], [ids.inner, inner], [ids.a, a]] as const) {
+              if (value) initialVisibility[target] = value
+            }
+            const list = steps(ids)
+            return {
+              steps: [{ id: 's1', actions: list[first] }, { id: 's2', actions: list[second] }],
+              ...(Object.keys(initialVisibility).length > 0 ? { initialVisibility } : {}),
+            }
+          })
+          const after = committed(deck, change(deck, slideId, ids))
+          for (const step of [0, 1, 2]) {
+            const was = stepStateAt(contentAt(deck, 1), step)
+            const is = stepStateAt(contentAt(after, 1), step)
+            for (const element of [ids.a, ids.b, ids.image]) {
+              expect(is.get(element)?.visible, `${outer}/${inner}/${a}, trinn ${first}+${second}, i trinn ${step}`).toBe(
+                was.get(element)?.visible,
+              )
+            }
+          }
+          cases += 1
+        }
+      }
+    }
+    expect(cases).toBe(2 * 27 * 100)
   })
 
   it('en hel slide i sandkassen beholder trinnene og får dem tilbake', () => {

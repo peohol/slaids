@@ -177,6 +177,10 @@ export function setPresentationSteps(
   if (requested.steps.length > 0) {
     const refusal = presentationStepsRefusal(slide, requested)
     if (refusal) return stepsRefused(input.slideId, refusal)
+  } else if (input.initialVisibility && Object.keys(input.initialVisibility).length > 0) {
+    // Uten trinn lagres ingen sekvens, og dermed heller ingen utgangstilstand:
+    // en oppgitt overstyring ville ellers forsvinne uten at kalleren får vite det.
+    return stepsRefused(input.slideId, { message: 'Utgangstilstanden kan bare lagres sammen med minst ett trinn.' })
   }
   const steps = storedPresentationSteps(requested)
   if (sameSteps(slide.presentationSteps, steps)) return ok(presentation)
