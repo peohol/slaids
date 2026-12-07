@@ -70,23 +70,13 @@ import {
   type Navigation,
   type NavigationCommand,
 } from './presentationCursor'
+import { OWNS_ITS_PRESS, isPressOnOwner } from '../components/pressOwner'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
 
 /** How long the touch controls stay up before they get out of the way. */
 const CONTROLS_HIDE_MS = 4000
-
-/**
- * Things a press belongs to rather than to the deck.
- *
- * Links and buttons inside a page are the page's; the player's own controls
- * are the player's; and a running miniapp owns everything inside its frame.
- * Everything else is the slide, and a press on the slide is a page turn or a
- * request for the controls, depending on what is doing the pressing.
- */
-const OWNS_ITS_PRESS =
-  'a, button, [role="button"], .interactive-runtime, .present-controls, .video-surface, .video-large'
 
 /**
  * Whether the press that just ended was somebody selecting text inside `host`.
@@ -445,9 +435,7 @@ export function PresentationPlayer({
       // reaches here while the app runs is one pressed on Slaids' own exit
       // button, and Space or Enter there has to stay a press on that button.
       if (isInteractiveRuntimeActive()) return
-      // Mellomrom og Enter på en knapp eller lenke er et trykk på den, ikke et sidebytte.
-      const owner = event.target instanceof Element ? event.target.closest(OWNS_ITS_PRESS) : null
-      if (owner && (event.key === ' ' || event.key === 'Enter')) return
+      if (isPressOnOwner(event)) return
       if (largeOpen) {
         if (event.key === 'Escape') {
           event.preventDefault()

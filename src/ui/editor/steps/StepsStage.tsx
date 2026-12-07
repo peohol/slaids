@@ -22,6 +22,7 @@ import { collectLeaves } from '../../../domain/layout'
 import { eligibleElements, elementLabel, stepCount, stepStateAt, stepTiming } from '../../../domain/presentationSteps'
 import type { ContentSlide, Rect } from '../../../domain/types'
 import { Icon } from '../../components/Icon'
+import { isPressOnOwner } from '../../components/pressOwner'
 import { SlideProgressBar } from '../../slide/SlideProgressBar'
 import { PageStepProvider, useSlideGeometryOptions } from '../../slide/SlideRenderContext'
 import { SlideView, absoluteStyle } from '../../slide/SlideView'
@@ -79,6 +80,8 @@ export function StepsStage({
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target
       if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return
+      // Som i presentasjonsmodus: Enter og mellomrom på en knapp er et trykk på den.
+      if (isPressOnOwner(event)) return
       if (event.key === 'Escape') {
         event.preventDefault()
         setPlaying(false)
@@ -96,6 +99,12 @@ export function StepsStage({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [playing, count, selectRow, setPlaying])
+
+  // En slide uten trinn har ingenting å spille av: avspillingen stopper.
+  const storedPlaying = useStepsWorkspace((state) => state.playing)
+  useEffect(() => {
+    if (storedPlaying && count === 0) setPlaying(false)
+  }, [storedPlaying, count, setPlaying])
 
   const mark = (target: string, add: boolean): void => {
     if (add || multi) toggleTarget(target)

@@ -11,7 +11,7 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { nestedContentDeck, stage, themeWorkspace, watchForErrors } from './helpers'
+import { enterContentMode, nestedContentDeck, stage, themeWorkspace, watchForErrors } from './helpers'
 
 function steps(page: Page) {
   return page.getByTestId('steps-workspace')
@@ -27,6 +27,11 @@ async function openSteps(page: Page): Promise<void> {
   await expect(themeWorkspace(page)).toHaveAttribute('data-surface', 'steps')
   await expect(themeWorkspace(page)).not.toHaveAttribute('data-collapsed')
   await expect(steps(page)).toBeVisible()
+}
+
+/** Ingen knapp har fokus: tastene går til editoren, ikke til en knapp i flaten. */
+async function blur(page: Page): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 }
 
 /** Elementene som kan markeres på scenen, i lesefølge. */
@@ -164,6 +169,56 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
+  test('avspillingen gir tastaturet tilbake når scenen forsvinner, og Enter på en knapp trykker på knappen', { tag: '@pr' }, async ({ page }) => {
+    const watcher = watchForErrors(page)
+    await nestedContentDeck(page, 'Tastatur')
+    await openSteps(page)
+    const rows = steps(page).getByTestId('steps-row')
+    await targets(page).nth(0).click()
+    await page.getByTestId('steps-add').click()
+    await targets(page).nth(1).click()
+    await page.getByTestId('steps-add').click()
+    await expect(rows).toHaveCount(3)
+
+    // Enter på «Forrige trinn» går tilbake, ikke frem; Enter på «Stopp» stopper.
+    await page.getByTestId('steps-play').click()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(viewport(page)).toHaveAttribute('data-step-preview', '2')
+    await page.getByTestId('steps-play-prev').focus()
+    await page.keyboard.press('Enter')
+    await expect(viewport(page)).toHaveAttribute('data-step-preview', '1')
+    await page.getByTestId('steps-play-stop').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'false')
+
+    // «Tema» midt i avspillingen stopper den, og editoren får tastene igjen.
+    const thumbs = page.getByTestId('filmstrip-thumb')
+    await page.getByTestId('steps-play').click()
+    await expect(page.getByTestId('steps-stage-badge')).toContainText('avspilling')
+    await page.getByTestId('bottom-surface-theme').click()
+    await expect(viewport(page)).not.toHaveAttribute('data-step-preview')
+    // Dekket ble bygd i sonemodus; i innholdsmodus blar pil opp og ned i dekket.
+    await enterContentMode(page)
+    await blur(page)
+    await page.keyboard.press('ArrowUp')
+    await expect(thumbs.nth(0)).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('ArrowDown')
+    await expect(thumbs.nth(1)).toHaveAttribute('aria-current', 'true')
+
+    // Det samme når flaten foldes sammen.
+    await page.getByTestId('bottom-surface-steps').click()
+    await expect(page.getByTestId('steps-play')).toHaveAttribute('aria-pressed', 'false')
+    await page.getByTestId('steps-play').click()
+    await expect(page.getByTestId('steps-stage-badge')).toContainText('avspilling')
+    await page.getByTestId('theme-workspace-collapse').click()
+    await expect(viewport(page)).not.toHaveAttribute('data-step-preview')
+    await blur(page)
+    await page.keyboard.press('ArrowUp')
+    await expect(thumbs.nth(0)).toHaveAttribute('aria-current', 'true')
+    expect(watcher.errors).toEqual([])
+  })
+
   test('en inndeling har bare overgangen, og sier hvorfor den ikke har trinn', { tag: '@pr' }, async ({ page }) => {
     await nestedContentDeck(page, 'Inndeling')
     await openSteps(page)
@@ -179,7 +234,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
 test.describe('presentasjonstrinn på telefon', () => {
   test.use({ hasTouch: true })
 
-  test('et trinn kan lages og forhåndsvises med fingeren', async ({ page }) => {
+  test('et trinn kan lages og forhåndsvises med fingeren', { tag: '@pr' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     // Dekket bygges i sonemodus på stor skjerm; telefonen tar over etterpå.
     await nestedContentDeck(page, 'Telefon')

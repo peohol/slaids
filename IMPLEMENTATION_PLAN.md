@@ -5235,7 +5235,9 @@ Krav:
 ## 24.1\. Overganger og presentasjonstrinn (7.12.2026)
 
 **Status: spesifisert 7.12.2026, under implementering.** Datamodellen (A) er
-bygget, og det samme er trinntilstand, navigasjon og trinnrendring (C).
+bygget, og det samme er trinntilstand, navigasjon og trinnrendring (C),
+regler og gruppe for overganger (B1), agentflaten (E) og arbeidsflaten
+«Presentasjonstrinn» i editoren (D).
 Formulert på grunnlag av eierens bestilling «Overganger og presentasjonstrinn» (7.12.2026).
 Paragrafen er normativ for arbeidstrådene A–F og erstatter motstridende
 eldre krav i §§ 5, 23, 24, 25, 27, 33.1, 33.2, 43.5, 44 og 44.5.7. Øvrige

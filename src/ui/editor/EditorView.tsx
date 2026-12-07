@@ -665,6 +665,19 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       ? (derived.find((entry) => entry.id === derivedView.id) ?? null)
       : null
 
+  /**
+   * Scenen viser presentasjonstrinnene bare på en vanlig innholdsslide, aldri
+   * på en avledet side. Avspillingen eier tastaturet bare så lenge den scenen
+   * faktisk vises. Folder personen sammen flaten, bytter til «Tema» eller går
+   * til en avledet side, stopper avspillingen.
+   */
+  const showStepsStage = stepsStage && contentSlide !== null && viewedDerivedPage === null
+  const storedStepsPlaying = useStepsWorkspace((state) => state.playing)
+  const stepsPlaying = storedStepsPlaying && showStepsStage
+  useEffect(() => {
+    if (storedStepsPlaying && !showStepsStage) useStepsWorkspace.getState().setPlaying(false)
+  }, [storedStepsPlaying, showStepsStage])
+
   const citationLabels = useMemo(
     () => (presentation ? citationLabelsFor(presentation) : { numbering: new Map<string, number>() }),
     [presentation],
@@ -1741,7 +1754,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       if (isInteractiveRuntimeActive()) return
       // Avspilling av presentasjonstrinn på scenen eier piltastene, mellomrom
       // og Escape, som i presentasjonsmodus (`StepsStage`).
-      if (useStepsWorkspace.getState().playing && !(event.ctrlKey || event.metaKey)) return
+      if (stepsPlaying && !(event.ctrlKey || event.metaKey)) return
       const target = event.target as HTMLElement | null
       // The open context menu has the keyboard: its arrows walk its entries,
       // not the deck or the zones behind it.
@@ -1928,7 +1941,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     window.addEventListener('keydown', onKey, { capture: true })
     return () => window.removeEventListener('keydown', onKey, { capture: true })
   }, [
-    openKeyboardMenu, presenting, redo, setMode, setNewPage, splitTypedZone, stepDeck, textHandlers,
+    openKeyboardMenu, presenting, redo, setMode, setNewPage, splitTypedZone, stepDeck, stepsPlaying, textHandlers,
     toggleMode, toggleSandbox, undo, viewedDerivedPage, zoneHandlers,
   ])
 
@@ -2141,7 +2154,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     <InteractiveStage key={`stage:${interactive.id}`} slide={interactive} {...stageZoomProps} />
   ) : videoPage ? (
     <VideoStage key={`stage:${videoPage.id}`} slide={videoPage} {...stageZoomProps} />
-  ) : contentSlide && stepsStage ? (
+  ) : showStepsStage && contentSlide ? (
     <StepsStage slide={shownSlide?.kind === 'content' ? shownSlide : contentSlide} {...stageZoomProps} />
   ) : contentSlide ? (
     <LogoDragScope>

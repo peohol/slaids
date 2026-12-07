@@ -6281,9 +6281,15 @@ span.theme-shadow__color {
   min-height: 40px;
 }
 
-.theme-workspace[data-shell='compact'] .steps-chip__remove {
-  width: 32px;
-  height: 32px;
+/* Med finger er alt som trykkes på, minst 44 px høyt – også brikkene i «Markert». */
+:root[data-coarse='true'] :is(.steps-row, .step-action__toggle, .steps-segmented__option, .steps-chip__label) {
+  min-height: 44px;
+}
+
+:root[data-coarse='true'] .steps-chip__remove {
+  width: 44px;
+  height: 44px;
+  margin-right: 0;
 }
 
 /* ------------------------------------------------------------------ *
