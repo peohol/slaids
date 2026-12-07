@@ -36,7 +36,7 @@
  * trykk unna, utenfor rammen.
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { autoplayVideoKeys, deckCharacters, deckPages, deckProgress, deckSectionColors, pageVideos, type DeckPage, type PageVideo } from '../../domain/pages'
 import { citationLabelsFor } from '../../domain/references'
@@ -58,6 +58,18 @@ import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
 import { themeFontStacks } from '../../domain/fonts'
+import { stepStateAt, stepTiming } from '../../domain/presentationSteps'
+import { PageStepProvider, type PageStep as PageStepValue } from '../slide/SlideRenderContext'
+import {
+  canAdvance,
+  canRetreat,
+  clampCursor,
+  cursorAt,
+  navigate,
+  pageStepCount,
+  type Navigation,
+  type NavigationCommand,
+} from './presentationCursor'
 
 /** Shorter than this is a tap, not a swipe. */
 const SWIPE_THRESHOLD_PX = 48
@@ -102,7 +114,7 @@ function endedASelection(host: HTMLElement | null): boolean {
  * with it any app that was running, which is the only way a page turn can
  * happen while one runs: not from here, but from the deck changing underneath.
  */
-function PlayerPage({ page, scale }: { page: DeckPage; scale: number }) {
+function PlayerPage({ page, step, stepFrom, scale }: PlayerPageProps) {
   if (page.kind === 'authored-slide' && page.slide.kind === 'interactive') {
     return (
       <InteractiveSlideSurface key={page.id} slide={page.slide} scale={scale}>
@@ -110,7 +122,102 @@ function PlayerPage({ page, scale }: { page: DeckPage; scale: number }) {
       </InteractiveSlideSurface>
     )
   }
-  return <DeckPageView page={page} />
+  return (
+    <PageStep page={page} step={step} stepFrom={stepFrom}>
+      <DeckPageView page={page} />
+    </PageStep>
+  )
+}
+
+interface PlayerPageProps {
+  page: DeckPage
+  /**
+   * Trinnet siden vises i (§ 24.1 F). Det er en del av elementet, ikke noe
+   * siden leser fra spilleren, så en side som tegnes på nytt – også den som
+   * er på vei ut under en sideovergang – viser trinnet den ble tegnet med.
+   */
+  step: number
+  /** Trinnet siden kom fra når den nettopp tok ett trinn, ellers `null`: da er endringen momentan. */
+  stepFrom: number | null
+  scale: number
+}
+
+/**
+ * Gir én side sitt presentasjonstrinn gjennom `PageStepProvider`.
+ *
+ * Bare en side med trinn får det; alle andre tegnes nøyaktig som før.
+ * Tilstanden regnes ut av sliden og trinnummeret alene, så det publikum ser
+ * aldri avhenger av hvilke animasjoner som rakk å spilles. Et trinnskifte
+ * bytter bare stil på sonene – siden monteres ikke på nytt, så en mesh-
+ * gradient i den løper videre.
+ */
+function PageStep({ page, step, stepFrom, children }: Omit<PlayerPageProps, 'scale'> & { children: React.ReactNode }) {
+  const slide = page.kind === 'authored-slide' && pageStepCount(page) > 0 ? page.slide : null
+  const value = useMemo((): PageStepValue | null => {
+    if (!slide) return null
+    return {
+      state: stepStateAt(slide, step),
+      timing: stepFrom === null ? EMPTY_TIMING : stepTiming(slide, stepFrom, step),
+    }
+  }, [slide, step, stepFrom])
+  return <PageStepProvider value={value}>{children}</PageStepProvider>
+}
+
+const EMPTY_TIMING: ReadonlyMap<string, number> = new Map()
+
+/** Hvilken rolle en side har i scenen: den som vises, eller den som er på vei ut under en overgang. */
+export type PlayerPageRole = 'current' | 'leaving'
+
+/**
+ * Tegn én side i et gitt trinn. Sideovergangen tegner den utgående siden med
+ * `'leaving'`: bare tegningen og trinntilstanden, uten miniappflate og uten
+ * animasjon, så det aldri finnes to sider som kan starte noe (§ 24.1 B).
+ */
+export function renderPlayerPage(
+  page: DeckPage,
+  step: number,
+  role: PlayerPageRole,
+  options: { stepFrom?: number | null; scale: number },
+): React.ReactNode {
+  // Sidens beholder er felles for begge roller, så testkrokene i § 24.1 K finnes alltid.
+  return (
+    <div className="present__page" data-role={role} inert={role === 'leaving' ? true : undefined}>
+      {role === 'leaving' ? (
+        <PageStep page={page} step={step} stepFrom={null}>
+          <DeckPageView page={page} />
+        </PageStep>
+      ) : (
+        <PlayerPage page={page} step={step} stepFrom={options.stepFrom ?? null} scale={options.scale} />
+      )}
+    </div>
+  )
+}
+
+/**
+ * Redusert bevegelse gjør trinnskiftene momentane (stilarket setter varigheten
+ * til 0), og da er det heller ingen animasjon å melde.
+ */
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Den lengste trinnanimasjonen i et trinnskifte, i ms. */
+function longestStepMs(page: DeckPage | undefined, from: number, to: number): number {
+  if (page?.kind !== 'authored-slide') return 0
+  return Math.max(0, ...stepTiming(page.slide, from, to).values())
+}
+
+/**
+ * Markøren og siste bevegelse. Sidelisten følger med i hver kommando, så en
+ * kommando alltid regnes mot dekket slik det er når den kommer – også når
+ * mange kommer raskt etter hverandre.
+ */
+function navigationReducer(
+  state: Navigation,
+  action: { command: NavigationCommand; pages: readonly DeckPage[] },
+): Navigation {
+  const next = navigate(state.cursor, action.command, action.pages)
+  return next.motion.kind === 'none' && next.cursor === state.cursor ? state : next
 }
 
 export interface PresentationPlayerProps {
@@ -142,7 +249,10 @@ export function PresentationPlayer({
   )
   const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
   const citationLabels = useMemo(() => citationLabelsFor(deck), [deck])
-  const [index, setIndex] = useState(() => Math.min(Math.max(0, startIndex), pages.length - 1))
+  const [navigation, dispatch] = useReducer(navigationReducer, null, () => ({
+    cursor: cursorAt(startIndex, pages),
+    motion: { kind: 'none' } as const,
+  }))
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const scale = useFitScale(stageRef, 1)
@@ -177,8 +287,9 @@ export function PresentationPlayer({
 
   // A page can disappear under the viewer: the reference slides are recomputed
   // on every edit, and the QR page goes when sharing is turned off.
-  const lastIndex = Math.max(0, pages.length - 1)
-  const current = Math.min(index, lastIndex)
+  const cursor = clampCursor(navigation.cursor, pages)
+  const current = cursor.page
+  const stepCountHere = pageStepCount(pages[current])
   // Only authored slides exist in `presentation.slides` for the editor to
   // return to — a derived page (a reference slide, the QR page) has no slide
   // of its own, so leaving from one of those hands back the last authored
@@ -186,12 +297,34 @@ export function PresentationPlayer({
   // exactly the pages before the derived ones.
   const lastAuthoredSlideId = deck.slides[Math.min(current, deck.slides.length - 1)].id
 
-  const go = useCallback(
-    (delta: number) => {
-      setIndex((at) => Math.max(0, Math.min(lastIndex, Math.min(at, lastIndex) + delta)))
-    },
-    [lastIndex],
+  /** All navigasjon: én kommando, én ny markør (`navigate`). */
+  const go = useCallback((command: NavigationCommand) => dispatch({ command, pages }), [pages])
+  const motion = navigation.motion
+  // Trinnet siden kom fra, når den nettopp tok ett trinn: det er bare da noe animeres.
+  const stepFrom =
+    motion.kind === 'step' && motion.page === current && motion.to === cursor.step && Math.abs(motion.from - motion.to) === 1
+      ? motion.from
+      : null
+
+  /*
+   * Mens en trinnanimasjon pågår, sier `data-animating` det, så en test kan
+   * vente på ro i stedet for en fast pause. Selve animasjonen er CSS mot
+   * måltilstanden og trenger ingen klokke; dette er bare et flagg.
+   */
+  const stepMs = useMemo(
+    () => (stepFrom === null || prefersReducedMotion() ? 0 : longestStepMs(pages[current], stepFrom, cursor.step)),
+    [pages, current, cursor.step, stepFrom],
   )
+  const [settled, setSettled] = useState<Navigation | null>(null)
+  useEffect(() => {
+    if (stepMs <= 0) return
+    const timer = window.setTimeout(() => setSettled(navigation), stepMs)
+    return () => window.clearTimeout(timer)
+  }, [navigation, stepMs])
+  const stepAnimating = stepMs > 0 && settled !== navigation
+  /** Overgangen som spilles nå (§ 24.1 B), meldt av sideovergangen. */
+  const [transition, setTransition] = useState<'crossfade' | 'fade-through' | null>(null)
+  void setTransition // Kobles til sideovergangen (§ 24.1 B, B2), som melder overgangen som spilles.
 
   /** Put the controls up, and start the clock that takes them down again. */
   const showControls = useCallback(() => {
@@ -324,20 +457,20 @@ export function PresentationPlayer({
         case 'PageDown':
         case ' ':
           event.preventDefault()
-          go(1)
+          go('next')
           break
         case 'ArrowLeft':
         case 'PageUp':
           event.preventDefault()
-          go(-1)
+          go('prev')
           break
         case 'Home':
           event.preventDefault()
-          setIndex(0)
+          go('first')
           break
         case 'End':
           event.preventDefault()
-          setIndex(lastIndex)
+          go('last')
           break
         case 'Escape':
           if (!onExit) return
@@ -348,7 +481,7 @@ export function PresentationPlayer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, lastIndex, onExit, lastAuthoredSlideId, largeOpen])
+  }, [go, onExit, lastAuthoredSlideId, largeOpen])
 
   return (
     <div
@@ -359,6 +492,11 @@ export function PresentationPlayer({
       // still follow a page turn without a counter having to exist for it.
       data-page={current + 1}
       data-page-count={pages.length}
+      // Trinnet på siden (0 = utgangstilstanden) og hvor mange den har (§ 24.1 K).
+      data-step={cursor.step}
+      data-step-count={stepCountHere}
+      data-animating={stepAnimating || transition !== null ? '' : undefined}
+      data-transition={transition ?? undefined}
       data-docked={docked ? '' : undefined}
       ref={hostRef}
       onClick={(event) => {
@@ -381,7 +519,7 @@ export function PresentationPlayer({
           else showControls()
           return
         }
-        go(1)
+        go('next')
       }}
       onTouchStart={(event) => {
         if (isInteractiveRuntimeActive()) return
@@ -401,7 +539,7 @@ export function PresentationPlayer({
         // A mostly-vertical drag is a scroll gesture, not a page turn.
         if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return
         if (Math.abs(dx) < Math.abs(touch.clientY - start.y)) return
-        go(dx < 0 ? 1 : -1)
+        go(dx < 0 ? 'next' : 'prev')
       }}
     >
       <SlideRenderProvider
@@ -428,7 +566,7 @@ export function PresentationPlayer({
                   transformOrigin: 'top left',
                 }}
               >
-                {page && <PlayerPage page={page} scale={scale} />}
+                {page && renderPlayerPage(page, cursor.step, 'current', { stepFrom, scale })}
               </div>
             </div>
           </div>
@@ -450,9 +588,9 @@ export function PresentationPlayer({
             className="present-controls__btn"
             data-testid="present-prev"
             aria-label="Forrige side"
-            disabled={current === 0}
+            disabled={!canRetreat(cursor, pages)}
             onClick={() => {
-              go(-1)
+              go('prev')
               showControls()
             }}
           >
@@ -512,9 +650,9 @@ export function PresentationPlayer({
             className="present-controls__btn"
             data-testid="present-next"
             aria-label="Neste side"
-            disabled={current === lastIndex}
+            disabled={!canAdvance(cursor, pages)}
             onClick={() => {
-              go(1)
+              go('next')
               showControls()
             }}
           >

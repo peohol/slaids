@@ -34,6 +34,7 @@ import {
   PageColorsProvider,
   useSectionColorsFor,
   useSlideGeometryOptions,
+  usePageStep,
   useSlideRender,
 } from './SlideRenderContext'
 import { ThemeLogoImage } from './ThemeLogoImage'
@@ -41,6 +42,7 @@ import { RichDocView } from './RichDocView'
 import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
+import { zoneStepProps } from './stepEffect'
 import { themeFont } from '../../domain/fonts'
 
 /**
@@ -104,6 +106,7 @@ export function SlideView({
   className,
 }: SlideViewProps) {
   const { theme, logo } = useSlideRender()
+  const step = usePageStep()
   const colors = useSectionColorsFor(slide.id)
   const options = { ...useSlideGeometryOptions(), ...geometryOptions }
   const geometry = computeSlideGeometry(slide, options)
@@ -138,12 +141,15 @@ export function SlideView({
       {leaves.map((leaf) => {
         const rect = geometry.rects.get(leaf.id)
         if (!rect) return null
+        // Trinnet (§ 24.1 E) gir bare attributter og variabler, aldri et annet rektangel.
+        const { style: stepStyle, ...stepAttributes } = zoneStepProps(step, leaf.content?.id)
         return (
           <div
             key={leaf.id}
             className="slide-zone"
             data-node-id={leaf.id}
-            style={absoluteStyle(rect)}
+            {...stepAttributes}
+            style={stepStyle ? { ...absoluteStyle(rect), ...stepStyle } : absoluteStyle(rect)}
           >
             {renderLeaf
               ? renderLeaf(leaf, rect)

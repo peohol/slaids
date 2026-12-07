@@ -26,7 +26,6 @@ import {
   LOGO_SECTION_VISIBILITIES,
   LOGO_SLIDE_POSITIONS,
   SLIDE_HEIGHT,
-  TRANSITION_KINDS,
   type PlannedImageField,
 } from './constants'
 import { validateTree } from './layout'
@@ -48,7 +47,7 @@ import { boxShadowOrDefault, boxShadowRefusal, type BoxShadow } from './boxShado
 import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 import { CITATION_STYLES } from './citationStyle'
-import { transitionRefusal } from './transitionStorage'
+import { TRANSITION_KINDS, transitionRefusal } from './transitions'
 import { presentationStepsRefusal, type StepsRefusal } from './stepIntegrity'
 
 export const CURRENT_SCHEMA_VERSION = 31

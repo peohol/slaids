@@ -399,8 +399,8 @@ export type SlideTransitionKind = 'none' | 'crossfade' | 'fade-through'
 
 /**
  * Én lagret overgangsinnstilling. `durationMs` lagres bare når den avviker fra
- * typens standard (`TRANSITION_DEFAULT_MS`), og aldri på `none`. Hvordan
- * innstillingene arves, står i `domain/transitions.ts`.
+ * typens standard (`TRANSITION_DEFAULT_MS`), og aldri på `none`. Standarder,
+ * grenser og arv står i `domain/transitions.ts`.
  */
 export interface SlideTransition {
   kind: SlideTransitionKind
