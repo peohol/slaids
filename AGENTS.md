@@ -25,6 +25,14 @@ Slaids er en nettleserbasert presentasjonseditor med matematisk sonelayout. Diss
 - `src/agent/` er transportuavhengig Agent Core. `src/server/agent/` og `src/server/mcp/` er adaptere; klientkode skal ikke importere `src/server/`.
 - Tester skal verifisere den generelle regelen, ikke bare ett eksempel. Ikke svekk tester for å få grønt resultat. Fjern midlertidige filer før levering.
 
+## Overlevering og kontroll av PR-er
+
+- Koordinatoren fordeler arbeidet, avklarer avhengigheter og følger alle egne PR-er til de er slått sammen, avsluttet eller eksplisitt avventer en beslutning.
+- Arbeidstråden dokumenterer oppgave, akseptansekriterier (eventuelt med peker til planen), gjennomførte tester og kjente begrensninger i PR-en. Bruk utkast mens arbeidet pågår; meld PR-en klar til uavhengig kontroll når den er ferdig.
+- En separat kontrollør som ikke har skrevet endringen, følger [REVIEW.md](REVIEW.md). Arbeidstråden retter konkrete funn, svarer i PR-en og melder ny kodeversjon klar; den slår ikke sammen egen PR.
+- Koordinatoren bruker hendelsesstyrt overlevering der det er tilgjengelig og sørger for ny kontroll etter rettinger og oppfølging av tester. Peder skal ikke måtte videreformidle PR-numre eller be om ny kontroll. Inntil automatiseringen er verifisert, sikrer koordinatoren eller den eksisterende kontrolløren overleveringen.
+- Bare den uavhengige kontrolløren kan slå sammen ordinære agent-PR-er innenfor mandatet i `REVIEW.md`; Peder beholder sin fullmakt. Ved forhold som krever avklaring etter mandatet, stans den berørte PR-en og løft spørsmålet til koordinatoren.
+
 ## Viktige tekniske grenser
 
 - Sonegeometri beregnes sentralt i `src/domain/geometry.ts`. Bevar prinsippet om ett globalt gap; ikke lag parallelle geometri-, rendrings- eller innholdstilpasningssystemer.

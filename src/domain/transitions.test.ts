@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { TRANSITION_DEFAULT_MS } from './constants'
 import { deckPages } from './pages'
 import { createPresentation, createSection, createSlide, createVideoSlide } from './presentation'
 import {
+  TRANSITION_DEFAULT_MS,
   deckTransitions,
   playedTransition,
   resolveSlideTransition,
