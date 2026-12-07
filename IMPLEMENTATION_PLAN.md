@@ -5358,13 +5358,16 @@ navigasjon. Bakover brukes overgangen til siden med høyest indeks av de to,
 i motsatt retning. Overgang spilles bare mellom nabosider (indeksforskjell
 1). Home, End, direkte hopp og første visning er momentane.
 
-- `crossfade`: inngående side ligger over utgående og går fra opasitet 0 til
-  1; utgående side står helt dekkende under til overgangen er ferdig, så
-  bildet aldri blir mørkere midt i.
-- `fade-through`: utgående side toner ut til presentasjonsflatens nøytrale
-  bakgrunn (`.present`, den samme mørke flaten som i dag) i halve tiden,
-  inngående toner inn i den andre halvdelen. Ingen hvit eller lys ramme,
-  ingen bilder som popper inn under inntoningen.
+- `crossfade`: den inerte kopien av utgående side ligger over den levende
+  inngående og toner fra opasitet 1 til 0. Bildet er `(1−t)·A + t·B` uten
+  mørk dupp, og den levende siden får aldri opasitet på en forfader (se E),
+  så trinneffekter og bakgrunnsuskarphet på siden publikum skal se er
+  urørt. Kopien kan miste uskarpheten mens den toner ut; det er godtatt.
+- `fade-through`: et slør i presentasjonsflatens nøytrale farge (`.present`,
+  den samme mørke flaten som i dag) toner inn over kopien i første halvdel,
+  kopien fjernes midtveis, og sløret toner ut over den levende siden i andre
+  halvdel. Ingen av sidene får opasitet. Ingen hvit eller lys ramme, ingen
+  bilder som popper inn under inntoningen.
 - Momentant i stedet, uansett innstilling: `prefers-reduced-motion`, når en
   av de to sidene har video (`pageVideos(page).length > 0`), når en miniapp
   kjører, og når en ny navigasjon kommer mens en overgang pågår (den løpende
