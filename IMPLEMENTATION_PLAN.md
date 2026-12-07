@@ -5483,15 +5483,24 @@ avstemmer.
 
 - **Ugyldig mål** (finnes ikke på sliden, eller er ikke lenger et element):
   fjernes. Var det en gruppe som forsvant (en deling som kollapset eller ble
-  erstattet ved omorganisering), erstattes den av de elementene den hadde i
-  `before` som fortsatt finnes på sliden, i lesefølge. Uten `before`
+  erstattet ved omorganisering), erstattes den av de største målene under
+  den i `before` som fortsatt finnes på sliden, i lesefølge: en undergruppe
+  som fortsatt er en gruppe, ellers elementene (og under en undergruppe som
+  også forsvant, det samme ett nivå ned). Aldri elementene under en
+  undergruppe som står igjen: den kan ha sin egen handling eller
+  overstyring, og skal fortsatt være nærmest elementene sine. Uten `before`
   fjernes målet. Gir dette samme id i både `reveal` og `hide` i ett trinn,
-  beholdes den i handlingen hvis mål var nærmest elementet i `before`, og
-  fjernes fra den andre.
+  beholdes den i handlingen hvis mål var nærmest den i `before` (samme regel
+  som «nærmeste mål vinner» ved avspilling), og fjernes fra den andre; ved
+  lik avstand fjernes den fra begge.
 - En overstyring av utgangstilstanden på en gruppe som forsvant, erstattes
-  på samme måte av overstyringer på elementene den hadde i `before` som
-  fortsatt finnes, med mindre et element har sin egen. Utgangstilstanden for
-  elementene som er igjen, snur dermed ikke.
+  på samme måte av overstyringer på målene som erstatter gruppen, med mindre
+  et mål har sin egen. Forsvant flere grupper over hverandre, gjelder den
+  dypeste (nærmeste) gruppens overstyring. For elementene som er igjen, snur
+  dermed verken utgangstilstanden eller hvilken handling som vinner i et
+  trinn. Eksempel: `outer(inner(A, B), C)` med `{outer: hidden, inner:
+  visible}`; når C slettes, forsvinner `outer`, og `{inner: visible}` står
+  igjen – A og B er fortsatt synlige.
 - Så fjernes handlinger uten mål (ikke `clear-highlight`), trinn uten
   handlinger, overstyringer av utgangstilstanden for mål som er borte, og
   `presentationSteps` når ingen trinn står igjen. Resultatet er
@@ -5563,7 +5572,10 @@ avstemmer.
   Hver tegnet del får faktoren nøyaktig én gang, så nedtoning ganges aldri
   (`e2e/presentation-step-effects.spec.ts` måler det). Kortets egne verdier
   (opasitet, fyll, gradient, mesh, uskarphet, lysstyrke, skygge) endres
-  aldri, bare ganges med faktoren mens den er under 1.
+  aldri, bare ganges med faktoren mens den er under 1. En aksentpille med
+  effekt ligger i kortets fyll- og innholdsgruppe og har kortflaten som
+  bakgrunn (§ 14.4); mens kortet er nedtonet, får pillen opasitet på en
+  forfader og mister derfor sin egen uskarphet til nedtoningen er over.
 - Animasjonen er CSS-overganger mot måltilstanden, med varighet fra
   `timing`. En ny navigasjon midt i en animasjon setter et nytt mål fra der
   den står; det finnes ingen kø.
@@ -5670,7 +5682,9 @@ Tynne operasjoner over de samme domenekommandoene og funksjonene:
   inndeling og setter `sectionTransition`.
 - `set_presentation_steps` `{ presentationId, slideId, steps: [{ id?,
   actions }], initialVisibility? }`: erstatter hele sekvensen atomisk.
-  Oppgitte trinn-id-er beholdes, nye får id. Tom liste fjerner trinnene.
+  Oppgitte trinn-id-er beholdes, nye får id. Tom liste fjerner trinnene;
+  en tom liste med overstyringer av utgangstilstanden avvises
+  (`INVALID_STEPS`), fordi overstyringene ellers ville forsvinne stille.
   Avvisninger peker på trinn og handling.
 - `inspect_slide`: `transition { own, effective, source }`, og for
   innholdsslides `presentationSteps` med trinn (id, nummer, beskrivelse,

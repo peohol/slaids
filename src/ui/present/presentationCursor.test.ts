@@ -20,7 +20,10 @@ function pageWith(steps: number | null): DeckPage {
   return authoredPage({
     ...slide,
     presentationSteps: {
-      steps: Array.from({ length: steps }, (_, i) => ({ id: `st-${i}`, actions: [{ kind: 'clear-highlight' as const }] })),
+      steps: Array.from({ length: steps }, (_, i) => ({
+        id: `st-${i}`,
+        actions: [{ kind: 'clear-highlight' as const }],
+      })),
     },
   })
 }
@@ -36,7 +39,13 @@ function everyState(pages: readonly DeckPage[]): Array<[number, number]> {
   )
 }
 
-const DECKS: ReadonlyArray<ReadonlyArray<number | null>> = [[null], [null, 3], [null, 2, 0, 1], [null, 2, null, 4, 1], [null, 0, 0]]
+const DECKS: ReadonlyArray<ReadonlyArray<number | null>> = [
+  [null],
+  [null, 3],
+  [null, 2, 0, 1],
+  [null, 2, null, 4, 1],
+  [null, 0, 0],
+]
 
 describe('fremover og bakover gjennom sider og trinn', () => {
   it('besøker hver tilstand nøyaktig én gang fremover, og stopper på slutten', () => {
@@ -45,8 +54,10 @@ describe('fremover og bakover gjennom sider og trinn', () => {
       const seen: Array<[number, number]> = [[cursor.page, cursor.step]]
       while (canAdvance(cursor, pages)) {
         const { cursor: next, motion } = navigate(cursor, 'next', pages)
-        if (next.page === cursor.page) expect(motion).toEqual({ kind: 'step', page: cursor.page, from: cursor.step, to: cursor.step + 1 })
-        else expect(motion).toEqual({ kind: 'page', from: cursor.page, to: cursor.page + 1, direction: 1, adjacent: true })
+        if (next.page === cursor.page)
+          expect(motion).toEqual({ kind: 'step', page: cursor.page, from: cursor.step, to: cursor.step + 1 })
+        else
+          expect(motion).toEqual({ kind: 'page', from: cursor.page, to: cursor.page + 1, direction: 1, adjacent: true })
         expect(next.page !== cursor.page ? next.step : 0).toBe(0)
         cursor = next
         seen.push([cursor.page, cursor.step])
@@ -89,7 +100,7 @@ describe('direkte navigasjon', () => {
   const pages = deckOf([null, 2, 3, 0, 2])
   const middle: PresentationCursor = { page: 2, step: 2 }
 
-  it('Home og hopp gir utgangstilstanden; End gir siste side i siste trinn', () => {
+  it('Home og hopp gir utgangstilstanden; End gir siste side i siste trinn – alltid uten overgang', () => {
     expect(navigate(middle, 'first', pages)).toEqual({
       cursor: { page: 0, step: 0 },
       motion: { kind: 'page', from: 2, to: 0, direction: -1, adjacent: false },
@@ -97,8 +108,24 @@ describe('direkte navigasjon', () => {
     expect(navigate(middle, 'last', pages).cursor).toEqual({ page: 4, step: 2 })
     expect(navigate(middle, { goto: 1 }, pages)).toEqual({
       cursor: { page: 1, step: 0 },
-      motion: { kind: 'page', from: 2, to: 1, direction: -1, adjacent: true },
+      motion: { kind: 'page', from: 2, to: 1, direction: -1, adjacent: false },
     })
+    // Også når målet er nabosiden: Home fra side 2, End fra nest siste side.
+    expect(navigate({ page: 1, step: 0 }, 'first', pages).motion).toEqual({
+      kind: 'page',
+      from: 1,
+      to: 0,
+      direction: -1,
+      adjacent: false,
+    })
+    expect(navigate({ page: 3, step: 0 }, 'last', pages).motion).toEqual({
+      kind: 'page',
+      from: 3,
+      to: 4,
+      direction: 1,
+      adjacent: false,
+    })
+    expect(navigate({ page: 3, step: 0 }, { goto: 4 }, pages).motion).toMatchObject({ adjacent: false })
     // Samme side midt i trinnene: tilbake til utgangstilstanden.
     expect(navigate(middle, { goto: 2 }, pages)).toEqual({
       cursor: { page: 2, step: 0 },
@@ -128,7 +155,8 @@ describe('raske og vilkårlige kommandoer', () => {
       expect(next.step).toBeGreaterThanOrEqual(0)
       expect(next.step).toBeLessThanOrEqual(pageStepCount(pages[next.page]))
       if (motion.kind === 'none') expect(next).toEqual(cursor)
-      if (motion.kind === 'step') expect([motion.page, motion.from, motion.to]).toEqual([cursor.page, cursor.step, next.step])
+      if (motion.kind === 'step')
+        expect([motion.page, motion.from, motion.to]).toEqual([cursor.page, cursor.step, next.step])
       if (motion.kind === 'page') expect([motion.from, motion.to]).toEqual([cursor.page, next.page])
       cursor = next
     }

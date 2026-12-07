@@ -58,6 +58,8 @@ import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
 import { themeFontStacks } from '../../domain/fonts'
+import { deckTransitions, playedTransition } from '../../domain/transitions'
+import { PageTransitionStage } from './PageTransitionStage'
 import { stepStateAt, stepTiming } from '../../domain/presentationSteps'
 import { PageStepProvider, type PageStep as PageStepValue } from '../slide/SlideRenderContext'
 import {
@@ -327,7 +329,16 @@ export function PresentationPlayer({
   const stepAnimating = stepMs > 0 && settled !== navigation
   /** Overgangen som spilles nå (§ 24.1 B), meldt av sideovergangen. */
   const [transition, setTransition] = useState<'crossfade' | 'fade-through' | null>(null)
-  void setTransition // Kobles til sideovergangen (§ 24.1 B, B2), som melder overgangen som spilles.
+  const transitions = useMemo(() => deckTransitions(deck, pages), [deck, pages])
+  const transitionBetween = useCallback(
+    (from: number, to: number) => playedTransition(pages, transitions, from, to),
+    [pages, transitions],
+  )
+  const renderPage = useCallback(
+    (shownPage: DeckPage, shownStep: number, role: PlayerPageRole) =>
+      renderPlayerPage(shownPage, shownStep, role, { stepFrom: role === 'current' ? stepFrom : null, scale }),
+    [stepFrom, scale],
+  )
 
   /** Put the controls up, and start the clock that takes them down again. */
   const showControls = useCallback(() => {
@@ -569,7 +580,14 @@ export function PresentationPlayer({
                   transformOrigin: 'top left',
                 }}
               >
-                {page && renderPlayerPage(page, cursor.step, 'current', { stepFrom, scale })}
+                <PageTransitionStage
+                  page={page}
+                  step={cursor.step}
+                  motion={motion}
+                  renderPage={renderPage}
+                  transitionBetween={transitionBetween}
+                  onTransitionChange={setTransition}
+                />
               </div>
             </div>
           </div>

@@ -136,7 +136,10 @@ export interface SetPresentationStepsInput {
   slideId: string
   /** Hele sekvensen i rekkefølge. Tom liste fjerner trinnene. */
   steps: PresentationStepInput[]
-  /** Utelatt beholder dagens overstyringer; `null` fjerner dem alle. */
+  /**
+   * Utelatt beholder dagens overstyringer; `null` fjerner dem alle. Kan bare
+   * oppgis sammen med minst ett trinn (ellers `INVALID_STEPS`).
+   */
   initialVisibility?: Record<StepTargetId, StepInitialVisibility> | null
 }
 
@@ -177,6 +180,10 @@ export function setPresentationSteps(
   if (requested.steps.length > 0) {
     const refusal = presentationStepsRefusal(slide, requested)
     if (refusal) return stepsRefused(input.slideId, refusal)
+  } else if (input.initialVisibility && Object.keys(input.initialVisibility).length > 0) {
+    // Uten trinn lagres ingen sekvens, og dermed heller ingen utgangstilstand:
+    // en oppgitt overstyring ville ellers forsvinne uten at kalleren får vite det.
+    return stepsRefused(input.slideId, { message: 'Utgangstilstanden kan bare lagres sammen med minst ett trinn.' })
   }
   const steps = storedPresentationSteps(requested)
   if (sameSteps(slide.presentationSteps, steps)) return ok(presentation)

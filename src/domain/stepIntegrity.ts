@@ -38,6 +38,7 @@ import {
   STEP_DEFAULT_MS,
   STEP_MAX_MS,
   isDimOpacityStep,
+  isStepElement,
   stepTargetIndex,
   targetKindIn,
   type StepTargetIndex,
@@ -214,25 +215,42 @@ export function withPresentationSteps<S extends ContentSlide>(slide: S, steps: P
  * Avstemming
  * ------------------------------------------------------------------ */
 
-/** For hvert element: delingsnodene over det, fra roten og ned. */
-function elementAncestors(root: LayoutNode): Map<string, string[]> {
-  const result = new Map<string, string[]>()
-  const visit = (node: LayoutNode, above: string[]): void => {
-    if (node.kind === 'leaf') {
-      if (node.content) result.set(node.content.id, above)
-      return
-    }
-    const below = [...above, node.id]
-    for (const child of node.children) visit(child, below)
-  }
-  visit(root, [])
-  return result
+/**
+ * Målene på en slide som et tre: for hvert mål (element eller gruppe)
+ * gruppene over det, og for hver gruppe målene rett under den, i lesefølge.
+ */
+interface TargetTree {
+  ancestors: Map<StepTargetId, StepTargetId[]>
+  children: Map<StepTargetId, StepTargetId[]>
 }
 
-/** Hvor nær målet er elementet: 0 for elementet selv, ellers antall nivåer opp. Uendelig når det ikke dekker det. */
-function distance(ancestors: Map<string, string[]>, target: StepTargetId, element: string): number {
-  if (target === element) return 0
-  const above = ancestors.get(element)
+function targetTree(root: LayoutNode): TargetTree {
+  const tree: TargetTree = { ancestors: new Map(), children: new Map() }
+  const visit = (node: LayoutNode, above: StepTargetId[]): StepTargetId | null => {
+    if (node.kind === 'leaf') {
+      if (!isStepElement(node.content)) return null
+      tree.ancestors.set(node.content.id, above)
+      return node.content.id
+    }
+    tree.ancestors.set(node.id, above)
+    const below = [...above, node.id]
+    tree.children.set(
+      node.id,
+      node.children.flatMap((child) => visit(child, below) ?? []),
+    )
+    return node.id
+  }
+  visit(root, [])
+  return tree
+}
+
+/**
+ * Hvor nær målet er et annet mål i treet: 0 for det samme, ellers antall
+ * nivåer opp. Uendelig når det ikke dekker det.
+ */
+function distance(tree: TargetTree, target: StepTargetId, covered: StepTargetId): number {
+  if (target === covered) return 0
+  const above = tree.ancestors.get(covered)
   const at = above ? above.lastIndexOf(target) : -1
   return at < 0 || !above ? Number.POSITIVE_INFINITY : above.length - at
 }
@@ -243,25 +261,36 @@ function unique(ids: readonly string[]): string[] {
 
 interface ReconcileContext {
   now: StepTargetIndex
-  before: StepTargetIndex | null
-  beforeAncestors: Map<string, string[]> | null
+  /** Sliden før kommandoen, eller `null` ved innlasting. */
+  before: TargetTree | null
 }
 
 /**
- * Det et lagret mål blir: seg selv når det fortsatt er et mål, elementene en
- * forsvunnet gruppe hadde i `before` som fortsatt er elementer, ellers ingenting.
+ * Det et lagret mål blir: seg selv når det fortsatt er et mål. En gruppe som
+ * forsvant, blir de største målene under den i `before` som fortsatt finnes –
+ * en undergruppe som fortsatt er en gruppe, ellers elementene – i lesefølge.
+ * Ellers ingenting.
+ *
+ * Det største målet, ikke elementene: en undergruppe som står igjen, kan ha
+ * sin egen overstyring eller handling, og den skal fortsatt være nærmest
+ * elementene sine (§ 24.1 D).
  */
-function carried(context: ReconcileContext, target: StepTargetId): string[] {
+function carried(context: ReconcileContext, target: StepTargetId): StepTargetId[] {
   if (targetKindIn(context.now, target)) return [target]
-  const group = context.before?.groups.get(target)
-  if (!group) return []
-  return group.filter((element) => targetKindIn(context.now, element) === 'element')
+  const children = context.before?.children.get(target)
+  return children ? children.flatMap((child) => carried(context, child)) : []
 }
 
-/** Nærmeste avstand i `before` fra en handlings opprinnelige mål til elementet. */
-function closeness(context: ReconcileContext, original: readonly StepTargetId[], element: string): number {
-  if (!context.beforeAncestors) return Number.POSITIVE_INFINITY
-  return Math.min(...original.map((target) => distance(context.beforeAncestors!, target, element)))
+/** Nærmeste avstand i `before` fra en handlings opprinnelige mål til et mål. */
+function closeness(context: ReconcileContext, original: readonly StepTargetId[], covered: StepTargetId): number {
+  const before = context.before
+  if (!before) return Number.POSITIVE_INFINITY
+  return Math.min(...original.map((target) => distance(before, target, covered)))
+}
+
+/** Hvor dypt et mål sto i `before`; −1 når det ikke fantes der. */
+function depthBefore(context: ReconcileContext, target: StepTargetId): number {
+  return context.before?.ancestors.get(target)?.length ?? -1
 }
 
 function reconciledStep(context: ReconcileContext, step: PresentationStep): PresentationStep | null {
@@ -270,14 +299,15 @@ function reconciledStep(context: ReconcileContext, step: PresentationStep): Pres
     if (hasTargets(action)) targets.set(action.kind, unique(action.targets.flatMap((target) => carried(context, target))))
   }
   /* Samme id i både reveal og hide kan bare oppstå når en forsvunnet gruppe
-     ble erstattet av elementene sine. Den blir stående der målet var nærmest
-     elementet i `before`; uten svar (lik avstand) står den i ingen av dem. */
+     ble erstattet av målene under seg. Den blir stående der målet var nærmest
+     i `before` – samme regel som nærmeste mål vinner ved avspilling; uten svar
+     (lik avstand) står den i ingen av dem. */
   const reveal = targets.get('reveal')
   const hide = targets.get('hide')
   if (reveal && hide) {
     const hidden = new Set(hide)
     const original = (kind: 'reveal' | 'hide') => actionTargets(step.actions.find((action) => action.kind === kind)!)
-    for (const id of reveal.filter((element) => hidden.has(element))) {
+    for (const id of reveal.filter((target) => hidden.has(target))) {
       const toReveal = closeness(context, original('reveal'), id)
       const toHide = closeness(context, original('hide'), id)
       if (toReveal >= toHide) targets.set('reveal', targets.get('reveal')!.filter((element) => element !== id))
@@ -301,16 +331,20 @@ function reconciledInitial(
   initial: Record<StepTargetId, StepInitialVisibility>,
 ): Record<StepTargetId, StepInitialVisibility> {
   const result: Record<StepTargetId, StepInitialVisibility> = {}
-  // Først de som fortsatt er mål, så en forsvunnet gruppes overstyring på
-  // elementene den hadde – uten å overkjøre en overstyring et element har selv.
+  // Først de som fortsatt er mål. Så en forsvunnet gruppes overstyring på
+  // målene som erstatter den, uten å overkjøre en overstyring et mål har selv,
+  // og den dypeste forsvunne gruppen først: den var nærmest målene sine, så
+  // dens overstyring er den som gjaldt.
   const entries = Object.entries(initial)
   for (const [target, visibility] of entries) {
     if (targetKindIn(context.now, target)) result[target] = visibility
   }
-  for (const [target, visibility] of entries) {
-    if (targetKindIn(context.now, target)) continue
-    for (const element of carried(context, target)) {
-      if (!(element in result)) result[element] = visibility
+  const vanished = entries
+    .filter(([target]) => !targetKindIn(context.now, target))
+    .sort(([a], [b]) => depthBefore(context, b) - depthBefore(context, a))
+  for (const [target, visibility] of vanished) {
+    for (const replacement of carried(context, target)) {
+      if (!(replacement in result)) result[replacement] = visibility
     }
   }
   return result
@@ -320,8 +354,11 @@ function reconciledInitial(
  * Trinnene på `after` avstemt mot sliden slik den var før kommandoen
  * (`before`, eller `null` ved innlasting). Samme objekt når ingenting endres.
  *
- * Mål som ikke lenger er mål fjernes; en gruppe som forsvant, erstattes av
- * elementene den hadde i `before` som fortsatt finnes, i lesefølge. Deretter
+ * Mål som ikke lenger er mål fjernes; en gruppe som forsvant, erstattes av de
+ * største målene under den i `before` som fortsatt finnes (en undergruppe som
+ * fortsatt er en gruppe, ellers elementene), i lesefølge. Det samme gjelder
+ * overstyringer av utgangstilstanden. For elementene som står igjen, snur
+ * dermed verken utgangstilstanden eller hvilken handling som vinner. Deretter
  * fjernes handlinger uten mål (ikke `clear-highlight`), trinn uten handlinger
  * og overstyringer for mål som er borte, og hele sekvensen når ingen trinn står
  * igjen. Deterministisk og idempotent.
@@ -332,8 +369,7 @@ export function reconcileSlideSteps<S extends ContentSlide>(before: ContentSlide
   if (before && before.root === after.root && before.presentationSteps === steps) return after
   const context: ReconcileContext = {
     now: stepTargetIndex(after),
-    before: before ? stepTargetIndex(before) : null,
-    beforeAncestors: before ? elementAncestors(before.root) : null,
+    before: before ? targetTree(before.root) : null,
   }
   const kept = steps.steps.flatMap((step) => {
     const reconciled = reconciledStep(context, step)
