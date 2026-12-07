@@ -131,12 +131,76 @@ describe('TransitionGroup', () => {
     expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('250 ms')
   })
 
-  it('kaller forsidens del «Første del» og sier at forsidens egen overgang aldri spilles', () => {
+  it('kaller forsidens del «Første del», og lar ikke forsidens egen overgang endres fordi den aldri spilles', () => {
     mount(slideAt(0).id)
-    expect(inScope('transition-kind', 'section').id).toBeTruthy()
     expect(container!.textContent).toContain('Første del (forsiden)')
+    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('vises først')
     expect(inScope('transition-source', 'slide').textContent).toContain('spilles aldri')
+    expect((inScope('transition-kind', 'slide') as HTMLSelectElement).disabled).toBe(true)
+    expect((inScope('transition-inherit', 'slide') as HTMLButtonElement).disabled).toBe(true)
+    // Delens og presentasjonens rader gjelder slidene etter forsiden og kan endres.
+    expect((inScope('transition-kind', 'section') as HTMLSelectElement).disabled).toBe(false)
+    expect(governing()).toEqual([])
     expect(docToPlainText((slideAt(0) as Extract<Slide, { kind: 'section' }>).title)).toBe('Overganger')
+  })
+
+  it('gir knappene navn med raden, og knytter «Gjelder» og kilden til kontrollene', () => {
+    mount(slideAt(3).id)
+    choose('section', 'crossfade')
+    const names = (['slide', 'section', 'deck'] as const).map((scope) =>
+      inScope('transition-inherit', scope).getAttribute('aria-label'),
+    )
+    expect(names).toEqual([
+      'Denne sliden: arv overgangen',
+      'Inndelingen «Metode»: arv overgangen',
+      'Presentasjonen: ingen overgang',
+    ])
+    expect(new Set(names).size).toBe(3)
+    const described = (scope: 'slide' | 'section') =>
+      inScope('transition-kind', scope)
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)!.textContent)
+    expect(described('section')).toEqual([inScope('transition-source', 'section').textContent, 'Gjelder'])
+    expect(described('slide')).toEqual([inScope('transition-source', 'slide').textContent])
+  })
+
+  it('godtar en lovlig varighet mellom bryterens trinn uten å kalle den eldre, og lagrer et skrevet tall som det er', () => {
+    const id = slideAt(1).id
+    act(
+      () =>
+        void store().run('agent', (current) => setSlideTransition(current, id, { kind: 'crossfade', durationMs: 350 })),
+    )
+    mount(id)
+    const duration = inScope('transition-duration', 'slide')
+    expect(duration.textContent).not.toContain('Eldre verdi')
+    const number = duration.querySelector('input:not([type="range"])') as HTMLInputElement
+    expect(number.value).toBe('350')
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(number, '355')
+      number.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => void number.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(slideAt(1).transition).toEqual({ kind: 'crossfade', durationMs: 355 })
+  })
+
+  it('lagrer aldri et drag på en annen slide enn den det begynte på', () => {
+    const [first, second] = [slideAt(1).id, slideAt(3).id]
+    for (const id of [first, second]) {
+      act(() => void store().run('oppsett', (current) => setSlideTransition(current, id, { kind: 'crossfade' })))
+    }
+    mount(first)
+    const slider = () =>
+      inScope('transition-duration', 'slide').querySelector('input[type="range"]') as HTMLInputElement
+    act(() => void slider().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider(), '10')
+      slider().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => root!.render(<TransitionGroup slideId={second} />))
+    act(() => void slider().dispatchEvent(new PointerEvent('pointerup', { bubbles: true })))
+    expect(deck().slides.find((each) => each.id === first)!.transition).toEqual({ kind: 'crossfade' })
+    expect(deck().slides.find((each) => each.id === second)!.transition).toEqual({ kind: 'crossfade' })
   })
 
   it('tegner ingenting for en side som ikke er en forfattet slide', () => {
