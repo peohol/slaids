@@ -62,7 +62,7 @@ export function InitialStateEditor({ slide }: { slide: ContentSlide }) {
       <ul className="steps-initial" aria-label="Utgangstilstand per element">
         {rows.map((target) => {
           const group = isGroupTarget(slide, target)
-          const own = overrides[target]
+          const own: 'visible' | 'hidden' | undefined = overrides[target]
           const choice: Choice = own ?? 'auto'
           const state = resolved.get(target)
           const automatic =

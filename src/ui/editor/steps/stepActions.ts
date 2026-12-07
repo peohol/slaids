@@ -5,9 +5,9 @@
  * nedtoning lik standard fjernes der.
  */
 
-import type { StepAction } from '../../../domain/types'
+import type { StepAction, StepActionKind } from '../../../domain/types'
 
-export type StepActionKind = StepAction['kind']
+export type { StepActionKind }
 
 /** Handlingstypene i den rekkefølgen de vises og lagres. */
 export const STEP_ACTION_KINDS = ['reveal', 'hide', 'highlight', 'clear-highlight'] as const satisfies readonly StepActionKind[]
