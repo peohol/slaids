@@ -22,23 +22,31 @@
 # og stilarket i seg. Det er den ene kontrollen som ser på det Vercel deployer
 # og ikke på kildekoden.
 #
+# ## Hvor mye som kjøres
+#
+# `scripts/ci-plan.mjs` ser på hele PR-ens endring (flettecommiten mot
+# `main`) og gir den et risikonivå: ren dokumentasjon kjører bare
+# enhetstestene som leser dokumentene, en endring i bare tester kjører de
+# testene med typesjekk og lint av filene, et stilark kjører bygget, og all
+# appkode kjører alt. Jobbsammendraget sier nivået, hvilke filer som avgjorde
+# det, hva som ble kjørt og hvorfor resten ikke trengtes. Reglene står i
+# skriptet og i `docs/E2E_CI.md`.
+#
 # ## Det som ikke kjøres to ganger
 #
 # Et push til `main` er nesten alltid en PR som nettopp er slått sammen, og
 # PR-kjøringen testet allerede nøyaktig den koden: GitHub tester PR-en flettet
 # med `main`, og har ikke `main` flyttet seg siden, får den sammenslåtte
-# commiten det samme Git-treet. En vellykket PR-kjøring legger derfor igjen en
-# liten markør oppkalt etter treet den testet, og et push med samme tre viser
-# til den i stedet for å teste alt på nytt. Har `main` flyttet seg, er treet
-# nytt, og alt kjøres. Regelen og begrunnelsen står i `scripts/ci-plan.mjs`.
+# commiten det samme Git-treet. En *fullstendig* PR-kjøring legger derfor igjen
+# en liten markør oppkalt etter treet den testet, og et push med samme tre viser
+# til den i stedet for å teste alt på nytt. En begrenset kjøring legger aldri
+# igjen markøren. Uten markør får pushet sin egen plan ut fra commiten.
 # Jobben kjører uansett og gir et svar, så den påkrevde sjekken er alltid der.
 #
 # ## Nettlesertestene står i en egen workflow
 #
-# `npm run e2e` starter en ekte Chromium og klikker seg gjennom appen — rundt 400
-# kjøringer og 25 minutter. Det er for lenge til at hver PR skal vente på alt,
-# så `.github/workflows/e2e.yml` kjører et utvalg (`@pr`) på hver PR og hele
-# suiten hver natt. Hva som er med hvor, står i `docs/E2E_CI.md`.
+# `npm run e2e` starter en ekte Chromium og klikker seg gjennom appen. Hva som
+# kjøres når, står i `.github/workflows/e2e.yml` og `docs/E2E_CI.md`.
 name: Tester
 
 on:
@@ -64,48 +72,60 @@ jobs:
     name: Typesjekk, lint, enhetstester og bygg
     runs-on: ubuntu-latest
     steps:
+      # To commits: på en PR er HEAD flettecommiten, og forelderen er `main`,
+      # så forskjellen mellom dem er det PR-en endrer.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
-      # Avgjør om de tunge stegene trengs. Skriptet har ingen avhengigheter og
-      # kjører før installasjonen, så et push som allerede er testet, koster
-      # sekunder. Er noe uklart, kjøres alt.
-      - name: Er denne koden allerede testet?
+      # Avgjør hva som skal kjøres. Skriptet har ingen avhengigheter og kjører
+      # før installasjonen, så en kjøring som ikke trenger den, koster sekunder.
+      # Er noe uklart, kjøres alt.
+      - name: Hva skal kontrolleres?
         id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci-plan.mjs tester
 
       - name: Installer avhengigheter
-        if: steps.plan.outputs.kjor == 'true'
+        if: fromJSON(steps.plan.outputs.plan).tester.install
         uses: ./.github/actions/installer-avhengigheter
 
       - name: Typesjekk
-        if: steps.plan.outputs.kjor == 'true'
+        if: fromJSON(steps.plan.outputs.plan).tester.typecheck
         run: npm run typecheck
 
+      # Hele repoet eller bare de endrede filene, etter planen.
       - name: Lint
-        if: steps.plan.outputs.kjor == 'true'
-        run: npm run lint
+        if: fromJSON(steps.plan.outputs.plan).tester.runLint
+        env:
+          CI_PLAN: ${{ steps.plan.outputs.plan }}
+        run: node scripts/ci-plan.mjs utfør lint
 
+      # Alle enhetstestene, eller de som er endret eller leser endrede filer.
       - name: Enhetstester
-        if: steps.plan.outputs.kjor == 'true'
-        run: npm test
+        if: fromJSON(steps.plan.outputs.plan).tester.runUnit
+        env:
+          CI_PLAN: ${{ steps.plan.outputs.plan }}
+        run: node scripts/ci-plan.mjs utfør enhetstester
 
       - name: Bygg
-        if: steps.plan.outputs.kjor == 'true'
+        if: fromJSON(steps.plan.outputs.plan).tester.build
         run: npm run build:app
 
       # Markøren et push til `main` ser etter: navnet er Git-treet som nettopp
       # besto alt over. Treet til en PR-kjøring er flettecommiten med `main`,
       # som er det `main` får når PR-en slås sammen uten at `main` har flyttet
-      # seg. Innholdet er bare til den som åpner den.
-      - name: Merk koden som testet
+      # seg. Bare en fullstendig kjøring merkes, så en begrenset kontroll
+      # aldri senere kan vises til som full testing. Innholdet er bare til den
+      # som åpner den.
+      - name: Merk koden som fullstendig testet
         id: tree
-        if: github.event_name == 'pull_request' && steps.plan.outputs.kjor == 'true'
+        if: github.event_name == 'pull_request' && fromJSON(steps.plan.outputs.plan).tester.full
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          echo "Typesjekk, lint, enhetstester og bygg besto for treet $tree (commit $GITHUB_SHA)." > testet-tre.txt
+          echo "Fullstendig typesjekk, lint, alle enhetstester og bygg besto for treet $tree (commit $GITHUB_SHA)." > testet-tre.txt
 
       - if: steps.tree.outcome == 'success'
         uses: actions/upload-artifact@v4
