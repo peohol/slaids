@@ -85,7 +85,7 @@ async function offCentre(field: Locator): Promise<{ x: number; y: number }> {
 }
 
 test.describe('temaeditoren', () => {
-  test('et nytt dekk åpner temaeditoren med en forhåndsvisning fra den ekte rendreren', { tag: '@pr' }, async ({ page }) => {
+  test('et nytt dekk åpner temaeditoren med en forhåndsvisning fra den ekte rendreren', { tag: ['@pr', '@omr-tema'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
     await page.getByTestId('new-presentation').click()
@@ -132,7 +132,7 @@ test.describe('temaeditoren', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('forhåndsvisningen følger temaet, og menyen åpner den samme editoren', async ({ page }) => {
+  test('forhåndsvisningen følger temaet, og menyen åpner den samme editoren', { tag: '@omr-tema' }, async ({ page }) => {
     await page.goto('/')
     await createFromLibrary(page, 'Følger temaet')
     await openTheme(page, 'fonts')
@@ -161,7 +161,7 @@ test.describe('temaeditoren', () => {
       .toBeGreaterThan(before!.height)
   })
 
-  test('forsidens farger endrer forsiden og det den styrer, ikke senere inndelinger', async ({ page }) => {
+  test('forsidens farger endrer forsiden og det den styrer, ikke senere inndelinger', { tag: '@omr-tema' }, async ({ page }) => {
     const later = PALETTE[0][1]
     const background = PALETTE[2][0]
     const accent = PALETTE[4][2]
@@ -203,7 +203,7 @@ test.describe('temaeditoren', () => {
     expect(await backgroundOf(thumbPage(page, 2))).toBe(rgb(later))
   })
 
-  test('«Titler» i skriftvelgeren endrer titlene i et dekk der titlene har egen skrift, og ikke korttitlene', async ({ page }) => {
+  test('«Titler» i skriftvelgeren endrer titlene i et dekk der titlene har egen skrift, og ikke korttitlene', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     const deck = createPresentation({ title: 'Egne roller' })
     deck.theme = {

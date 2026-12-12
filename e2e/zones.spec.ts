@@ -357,7 +357,6 @@ test.describe('zone editing', () => {
 
   test(
     'takes a resize from every other zone in proportion, however long the drag',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Proporsjonal')

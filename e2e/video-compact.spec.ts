@@ -35,7 +35,7 @@ async function expectRoomyPlayer(page: Page): Promise<void> {
   expect(box!.height).toBeGreaterThanOrEqual(200)
 }
 
-test('videoslide og videosone spilles uten å miste veien videre', async ({ page, context }) => {
+test('videoslide og videosone spilles uten å miste veien videre', { tag: ['@omr-media', '@omr-mobil'] }, async ({ page, context }) => {
   await serveVideoHost(context)
   await createPresentation(page, 'Video på telefon')
 
@@ -110,7 +110,7 @@ test('videoslide og videosone spilles uten å miste veien videre', async ({ page
   await expect(page.locator('iframe')).toHaveCount(0)
 })
 
-test('Google Drive-video spilles inne i Slaids bare utenfor telefon', async ({ page, context }, testInfo) => {
+test('Google Drive-video spilles inne i Slaids bare utenfor telefon', { tag: ['@omr-media', '@omr-mobil'] }, async ({ page, context }, testInfo) => {
   const traffic = await serveVideoHost(context)
   await createPresentation(page, 'Drive på telefon')
   await openPanel(page, 'slides')

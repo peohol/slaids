@@ -12,7 +12,7 @@ import {
   zoneRects,
 } from './helpers'
 
-test('parkerer en hel slide og setter den tilbake med samme soner', async ({ page }) => {
+test('parkerer en hel slide og setter den tilbake med samme soner', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Parkerte slides')
   const title = stage(page).getByTestId('slide-title').locator('[contenteditable]')
   await title.click()

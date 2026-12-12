@@ -13,7 +13,7 @@ import {
   zoneRects,
 } from './helpers'
 
-test('scrolling reaches generated reference pages from the editor', async ({ page }) => {
+test('scrolling reaches generated reference pages from the editor', { tag: '@omr-presentasjon' }, async ({ page }) => {
   await createPresentation(page, 'Referanser med scroll')
   const zones = await zoneRects(page)
   await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -43,7 +43,7 @@ test('scrolling reaches generated reference pages from the editor', async ({ pag
   await expect(page.getByTestId('stage-slide')).not.toHaveAttribute('data-readonly', '')
 })
 
-test('bruker forfatter og år i eksisterende titler, referanseslides og visning', { tag: '@pr' }, async ({ page }) => {
+test('bruker forfatter og år i eksisterende titler, referanseslides og visning', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
   await createPresentation(page, 'Henvisningsformat')
   const title = stage(page).getByTestId('slide-title')
   const author = Array.from({ length: 12 }, () => 'Forfatter med langt navn').join(' ')
@@ -80,7 +80,7 @@ test('bruker forfatter og år i eksisterende titler, referanseslides og visning'
   await expect(player).toContainText(`${label} — En viktig kilde`)
 })
 
-test('tillater lengre referansefelter i en full sone og viser hele innholdet forminsket', { tag: '@pr' }, async ({ page }) => {
+test('tillater lengre referansefelter i en full sone og viser hele innholdet forminsket', { tag: '@omr-presentasjon' }, async ({ page }) => {
   await createPresentation(page, 'Rette henvisningen')
   const [zone] = await zoneRects(page)
   await addContentToZone(page, zone.id, 'untitled-card')
@@ -128,7 +128,7 @@ test('tillater lengre referansefelter i en full sone og viser hele innholdet for
   await expect(player.locator('.slide-zone .zone-fit[data-fit-scale]')).toHaveCount(1)
 })
 
-test('brukerinnstillingen «Referanser» er bare standardvalget for nye presentasjoner', async ({ page }) => {
+test('brukerinnstillingen «Referanser» er bare standardvalget for nye presentasjoner', { tag: '@omr-presentasjon' }, async ({ page }) => {
   await createPresentation(page, 'Laget før endringen')
   await backToLibrary(page)
   await page.getByRole('button', { name: 'Brukerinnstillinger' }).click()

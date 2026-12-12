@@ -81,7 +81,7 @@ async function citeCyrillicSource(page: Page): Promise<void> {
 }
 
 test.describe('skriftene og tegnene som tegnes', () => {
-  test('editoren er ikke klar før filen for nye tegn i en referanse er lastet', { tag: '@pr' }, async ({ page }) => {
+  test('editoren er ikke klar før filen for nye tegn i en referanse er lastet', { tag: '@omr-eksport' }, async ({ page }) => {
     const route = await routeSplitFonts(page, 'hold')
     await createPresentation(page, 'Kyrillisk kilde')
     const editor = page.getByTestId('editor')
@@ -96,7 +96,7 @@ test.describe('skriftene og tegnene som tegnes', () => {
     await expect(editor).toHaveAttribute('data-fonts', 'ready')
   })
 
-  test('editoren sier fra når filen for nye tegn ikke kan lastes', async ({ page }) => {
+  test('editoren sier fra når filen for nye tegn ikke kan lastes', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeSplitFonts(page, 'fail')
     await createPresentation(page, 'Kyrillisk uten fil')
     await expect(page.getByTestId('editor')).toHaveAttribute('data-fonts', 'ready')
@@ -106,7 +106,7 @@ test.describe('skriftene og tegnene som tegnes', () => {
     await expect(toast(page, 'kunne ikke lastes')).toBeVisible()
   })
 
-  test('PDF-en eksporteres med de kyrilliske tegnene i referansen', async ({ page }) => {
+  test('PDF-en eksporteres med de kyrilliske tegnene i referansen', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeSplitFonts(page, 'serve')
     await createPresentation(page, 'Kyrillisk PDF')
     await citeCyrillicSource(page)
@@ -117,7 +117,7 @@ test.describe('skriftene og tegnene som tegnes', () => {
     expect([...pdf.matchAll(/\/Type\s*\/Page\b/g)]).toHaveLength(3)
   })
 
-  test('PDF-en eksporteres ikke med reservefonten når filen for referansens tegn ikke virker', { tag: '@pr' }, async ({ page }) => {
+  test('PDF-en eksporteres ikke med reservefonten når filen for referansens tegn ikke virker', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeSplitFonts(page, 'corrupt')
     await createPresentation(page, 'Kyrillisk uten font')
     await citeCyrillicSource(page)

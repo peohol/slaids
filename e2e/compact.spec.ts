@@ -152,7 +152,7 @@ function expectSameBox(actual: { x: number; y: number; width: number; height: nu
 }
 
 test.describe('kompakt arbeidsflate', () => {
-  test('gir compact shell, biblioteket uten sidescroll og en slide som får plass', { tag: '@pr' }, async ({
+  test('gir compact shell, biblioteket uten sidescroll og en slide som får plass', { tag: ['@pr', '@omr-mobil'] }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
@@ -177,7 +177,7 @@ test.describe('kompakt arbeidsflate', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('lukket panel gir sliden hele skjermen', async ({ page }) => {
+  test('lukket panel gir sliden hele skjermen', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Fokus')
     // Upright the text panel is where the workspace starts; on its side the
     // slide is, so the panel is opened here rather than assumed.
@@ -205,7 +205,7 @@ test.describe('kompakt arbeidsflate', () => {
     )
   })
 
-  test('velger slide fra slideoversikten og flytter den uten å dra', async ({ page }) => {
+  test('velger slide fra slideoversikten og flytter den uten å dra', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Rekkefølge')
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
@@ -234,7 +234,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect.poll(() => slideOrder(page)).toEqual(before)
   })
 
-  test('trykk på sliden velger sonen, og soneoperasjoner går gjennom panelet', async ({ page }) => {
+  test('trykk på sliden velger sonen, og soneoperasjoner går gjennom panelet', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Sonevalg')
     await closePanel(page)
     // A press on the slide selects, in content mode as in zone mode: the
@@ -298,7 +298,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(focusedField(page)).toBeVisible()
   })
 
-  test('tekstlista åpner den samme skriveflaten på sliden, og fit måles der', { tag: '@pr' }, async ({
+  test('tekstlista åpner den samme skriveflaten på sliden, og fit måles der', { tag: ['@pr', '@omr-mobil'] }, async ({
     page,
   }) => {
     await createPresentation(page, 'Tekst')
@@ -336,7 +336,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(stage(page)).toContainText('Kort nok.')
   })
 
-  test('skjermtastatur skjuler ikke den primære handlingen', async ({ page }) => {
+  test('skjermtastatur skjuler ikke den primære handlingen', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Tastatur')
     await addCardToRootZone(page)
     await openPanel(page, 'content')
@@ -398,7 +398,7 @@ test.describe('kompakt arbeidsflate', () => {
     await closeKeyboard(page)
   })
 
-  test('rotasjon beholder valgt slide, valgt sone og angrehistorikk', async ({ page }) => {
+  test('rotasjon beholder valgt slide, valgt sone og angrehistorikk', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Rotasjon')
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
@@ -453,7 +453,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(page.getByTestId('compact-tool-sandbox')).toHaveText('Sandkassen')
   })
 
-  test('modaler holder seg innenfor en liten viewport og beholder knappene sine', async ({
+  test('modaler holder seg innenfor en liten viewport og beholder knappene sine', { tag: '@omr-mobil' }, async ({
     page,
   }) => {
     await createPresentation(page, 'Modal')
@@ -475,7 +475,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(dialog).toBeHidden()
   })
 
-  test('presentasjonsmodus styres og avsluttes uten tastatur', async ({ page }) => {
+  test('presentasjonsmodus styres og avsluttes uten tastatur', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Visning')
     await openPanel(page, 'slides')
     await page.getByTestId('add-slide').click()
@@ -533,7 +533,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(page.getByTestId('editor')).toBeVisible()
   })
 
-  test('starter og avslutter en miniapp med trykk', async ({ page }) => {
+  test('starter og avslutter en miniapp med trykk', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Miniapp')
     await openPanel(page, 'slides')
     await addPage(page, 'interactive')
@@ -767,7 +767,7 @@ test.describe('kompakt arbeidsflate', () => {
    * Swiping between slides
    * ----------------------------------------------------------------- */
 
-  test('sveip mot venstre er neste slide, mot høyre er forrige', async ({ page }) => {
+  test('sveip mot venstre er neste slide, mot høyre er forrige', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Sveip')
     await addSlides(page, 2)
 
@@ -1149,7 +1149,7 @@ test.describe('kompakt arbeidsflate', () => {
     expect(await zoneRects(page)).toHaveLength(2)
   })
 
-  test('langtrykk fyller stagen med sonen og gjør den skrivbar i samme gest', async ({
+  test('langtrykk fyller stagen med sonen og gjør den skrivbar i samme gest', { tag: '@omr-mobil' }, async ({
     page,
   }) => {
     await createPresentation(page, 'Skriv i sonen')
@@ -1373,7 +1373,7 @@ test.describe('kompakt arbeidsflate', () => {
    * formats the field that is the writing surface, shows what is now in force,
    * and leaves the caret — and the keyboard that comes with it — where it was.
    */
-  test('tekstlinja formaterer feltet som skrives i og viser hva som gjelder, også med finger', async ({ page }) => {
+  test('tekstlinja formaterer feltet som skrives i og viser hva som gjelder, også med finger', { tag: '@omr-mobil' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Formatering med finger')
     await openPanel(page, 'zone')
@@ -1413,7 +1413,7 @@ test.describe('kompakt arbeidsflate', () => {
    * same stage — which is what keeps the compact workspace to one text model
    * rather than a stage for zones and a sheet for everything else.
    */
-  test('slidetittel og seksjonslinjer redigeres på stagen som alt annet', async ({ page }) => {
+  test('slidetittel og seksjonslinjer redigeres på stagen som alt annet', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Tittel og seksjon')
     await closePanel(page)
 
@@ -1691,7 +1691,7 @@ test.describe('kompakt arbeidsflate', () => {
    * Tabs, modes and the tools panel (U6)
    * ----------------------------------------------------------------- */
 
-  test('sonefanen er sonemodus, uansett hvordan man kommer inn og ut', async ({ page }) => {
+  test('sonefanen er sonemodus, uansett hvordan man kommer inn og ut', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Modus')
     await addCardToRootZone(page)
     const editor = page.getByTestId('editor')
@@ -1834,7 +1834,7 @@ test.describe('kompakt arbeidsflate', () => {
     await expect(bar).not.toHaveAttribute('data-more-end', '')
   })
 
-  test('lagrer og henter tilbake etter reload', { tag: '@pr' }, async ({ page }) => {
+  test('lagrer og henter tilbake etter reload', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Varig')
     await addCardToRootZone(page)
     await writeInField(page, 'body', 'Skrevet på mobil')

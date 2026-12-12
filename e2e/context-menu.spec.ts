@@ -50,7 +50,7 @@ async function expectZoneMode(page: Page): Promise<void> {
 }
 
 test.describe('context menu in zone mode', () => {
-  test('splits the zone under the pointer, and stays in zone mode', async ({ page }) => {
+  test('splits the zone under the pointer, and stays in zone mode', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
@@ -70,7 +70,7 @@ test.describe('context menu in zone mode', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('acts on the zone under the pointer, not the one selected before', async ({ page }) => {
+  test('acts on the zone under the pointer, not the one selected before', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -89,7 +89,7 @@ test.describe('context menu in zone mode', () => {
     await expectZoneMode(page)
   })
 
-  test('moves a zone among its siblings with its ratio, from the menu and the keyboard', async ({ page }) => {
+  test('moves a zone among its siblings with its ratio, from the menu and the keyboard', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
@@ -122,7 +122,7 @@ test.describe('context menu in zone mode', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('sets a split’s ratio from the gap between its zones', async ({ page }) => {
+  test('sets a split’s ratio from the gap between its zones', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -145,7 +145,7 @@ test.describe('context menu in zone mode', () => {
     expect(a.w + b.w).toBeCloseTo(left.w + right.w, 0)
   })
 
-  test('sletter en sone med en gang, og angre henter den tilbake', async ({ page }) => {
+  test('sletter en sone med en gang, og angre henter den tilbake', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -159,7 +159,7 @@ test.describe('context menu in zone mode', () => {
     await zonesOnceThere(page, 2)
   })
 
-  test('opens from the keyboard on the selected zone and closes without leaving zone mode', async ({ page }) => {
+  test('opens from the keyboard on the selected zone and closes without leaving zone mode', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -178,7 +178,7 @@ test.describe('context menu in zone mode', () => {
     await expectZoneMode(page)
   })
 
-  test('stays inside the window when opened in its corner', async ({ page }) => {
+  test('stays inside the window when opened in its corner', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Hurtigmeny')
     await enterZoneMode(page)
     const [main] = await zoneRects(page)
@@ -212,7 +212,7 @@ async function writeInContainer(page: Page, text: string): Promise<void> {
 }
 
 test.describe('context menu in content mode', () => {
-  test('formats text marked in a field being typed in, and offers the same menu elsewhere', async ({ page }) => {
+  test('formats text marked in a field being typed in, and offers the same menu elsewhere', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Tekstmeny')
     await writeInContainer(page, 'Første punkt')
@@ -241,7 +241,7 @@ test.describe('context menu in content mode', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('formats the selection from the keyboard', async ({ page }) => {
+  test('formats the selection from the keyboard', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Tekstmeny')
     await writeInContainer(page, 'Fet tekst')
     await page.keyboard.press('Shift+Home')
@@ -255,7 +255,7 @@ test.describe('context menu in content mode', () => {
     await expect(stage(page).locator('.subfield strong')).toHaveText('Fet tekst')
   })
 
-  test('redigerer en tabell fra en celle, og sletter den', async ({ page }) => {
+  test('redigerer en tabell fra en celle, og sletter den', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Tabellmeny')
     await writeInContainer(page, 'Tabell')
     await leaveField(page)
@@ -277,7 +277,7 @@ test.describe('context menu in content mode', () => {
     await expect(stage(page).locator('.subfield table')).toHaveCount(0)
   })
 
-  test('acts on the cell right-clicked, not on cells marked elsewhere', async ({ page }) => {
+  test('acts on the cell right-clicked, not on cells marked elsewhere', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Tabellmeny')
     await writeInContainer(page, 'Tabell')
     await leaveField(page)
@@ -304,7 +304,7 @@ test.describe('context menu in content mode', () => {
     await expect(stage(page).locator('.subfield table')).not.toContainText('Siste')
   })
 
-  test('offers a picture, its crop and its caption their own menus', async ({ page }) => {
+  test('offers a picture, its crop and its caption their own menus', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Bildemeny')
     const [zone] = await zoneRects(page)
     await page.getByTestId('empty-zone-image').click()
@@ -337,7 +337,7 @@ test.describe('context menu in content mode', () => {
     await expect(stage(page).locator(`.slide-zone[data-node-id="${zone.id}"] .image-caption`)).toHaveCount(0)
   })
 
-  test('sizes and removes a picture in the text', async ({ page }) => {
+  test('sizes and removes a picture in the text', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Bilde i tekst')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
@@ -367,7 +367,7 @@ test.describe('context menu in content mode', () => {
     await expect(picture).toHaveCount(0)
   })
 
-  test('puts colours picked by hand back to the section’s', async ({ page }) => {
+  test('puts colours picked by hand back to the section’s', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Fargemeny')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
@@ -389,7 +389,7 @@ test.describe('context menu in content mode', () => {
 })
 
 test.describe('context menu on a section page', () => {
-  test('offers a line its text and the page its two colours', async ({ page }) => {
+  test('offers a line its text and the page its two colours', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Seksjonsmeny')
     await page.getByTestId('filmstrip-item').first().getByTestId('filmstrip-thumb').click()

@@ -50,7 +50,7 @@ async function deckWithLongCard(page: Page, title: string, lines: number): Promi
 test.describe('split dialog flow', () => {
   test(
     'removes zones with nested content to the sandbox in one undoable change',
-    { tag: '@pr' },
+    { tag: ['@pr', '@omr-redigering'] },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await nestedContentDeck(page, 'Fjerning')
@@ -89,7 +89,7 @@ test.describe('split dialog flow', () => {
     },
   )
 
-  test('sletter innhold når det er valgt, ved «Bruk», og angre henter det tilbake', async ({ page }) => {
+  test('sletter innhold når det er valgt, ved «Bruk», og angre henter det tilbake', { tag: '@omr-redigering' }, async ({ page }) => {
     await nestedContentDeck(page, 'Sletting')
     await openSplitDialog(page)
     await page.getByTestId('split-count').fill('2')
@@ -107,7 +107,7 @@ test.describe('split dialog flow', () => {
     await expect(cards(page)).toHaveCount(2)
   })
 
-  test('leaves the deck as it was on Avbryt and on Escape', async ({ page }) => {
+  test('leaves the deck as it was on Avbryt and on Escape', { tag: '@omr-redigering' }, async ({ page }) => {
     await nestedContentDeck(page, 'Avbryt')
     const before = await zoneRects(page)
     for (const close of ['Avbryt', 'Escape'] as const) {
@@ -124,7 +124,7 @@ test.describe('split dialog flow', () => {
     }
   })
 
-  test('marks a field and its zone together, and a click in the picture names the field', async ({ page }) => {
+  test('marks a field and its zone together, and a click in the picture names the field', { tag: '@omr-redigering' }, async ({ page }) => {
     await nestedContentDeck(page, 'Kobling')
     await openSplitDialog(page)
     const zone = (label: string) => page.getByTestId('split-preview').locator(`[data-preview-zone="${label}"]`)
@@ -154,7 +154,7 @@ test.describe('split dialog flow', () => {
     await expect(page.getByTestId('split-share-2')).toHaveText('33 %')
   })
 
-  test('names each unreadable field on the field, and keeps «Bruk» off', async ({ page }) => {
+  test('names each unreadable field on the field, and keeps «Bruk» off', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Feil')
     await enterZoneMode(page)
     await openSplitDialog(page)
@@ -188,7 +188,7 @@ test.describe('split dialog flow', () => {
     await expect(page.getByTestId('split-apply')).toBeEnabled()
   })
 
-  test('takes a new structure the content no longer fits, and draws the card smaller', async ({ page }) => {
+  test('takes a new structure the content no longer fits, and draws the card smaller', { tag: '@omr-redigering' }, async ({ page }) => {
     await deckWithLongCard(page, 'Ny struktur', 3)
     await splitSelected(page, [1, 1], 'x')
     await expect(cards(page)).toHaveCount(1)
@@ -208,7 +208,7 @@ test.describe('split dialog flow', () => {
     await expect(stage(page).getByTestId('zone-shrunk-marker')).toHaveCount(1)
   })
 
-  test('says before «Bruk» where the content goes, and keeps it there drawn smaller', async ({ page }) => {
+  test('says before «Bruk» where the content goes, and keeps it there drawn smaller', { tag: '@omr-redigering' }, async ({ page }) => {
     await deckWithLongCard(page, 'Innholdsmål', 6)
     await openSplitDialog(page)
     const line = page.getByTestId('split-content-line')

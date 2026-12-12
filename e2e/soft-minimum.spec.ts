@@ -175,7 +175,6 @@ async function rootRatios(page: Page): Promise<string> {
 test.describe('myk minstegrense', () => {
   test(
     'holder ved den myke grensen, slipper forbi, forminsker teksten og angres',
-    { tag: '@pr' },
     async ({ page }) => {
       const { errors } = watchForErrors(page)
       const left = await rowWithText(page, 'Myk grense')

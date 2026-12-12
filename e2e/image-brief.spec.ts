@@ -24,7 +24,7 @@ const CONTEXT =
   'Fotorealistiske rekonstruksjoner, naturlig dagslys, dempet jordfargepalett, ingen tekst i bildene.'
 
 test.describe('bildebrief', () => {
-  test('skriver den felles bildekonteksten, og den overlever en reload', async ({ page }) => {
+  test('skriver den felles bildekonteksten, og den overlever en reload', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Menneskets evolusjon')
 
@@ -49,7 +49,7 @@ test.describe('bildebrief', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('sier at det ikke er planlagt bilder ennå, i stedet for å tilby en tom brief', async ({
+  test('sier at det ikke er planlagt bilder ennå, i stedet for å tilby en tom brief', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)

@@ -87,7 +87,7 @@ function app(scope: Page | Locator) {
 }
 
 test.describe('ny interaktiv slide', () => {
-  test('dialogen tar én HTML-fil, foreslår navnet, forklarer vilkårene og oppretter sliden etter gjeldende', async ({
+  test('dialogen tar én HTML-fil, foreslår navnet, forklarer vilkårene og oppretter sliden etter gjeldende', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
@@ -182,7 +182,7 @@ test.describe('ny interaktiv slide', () => {
 })
 
 test.describe('presentasjon', () => {
-  test('forsiden er en side som alle andre, og appen kjører bare mellom Aktiver og Avslutt', { tag: '@pr' }, async ({
+  test('forsiden er en side som alle andre, og appen kjører bare mellom Aktiver og Avslutt', { tag: ['@pr', '@omr-presentasjon', '@omr-media'] }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
@@ -315,7 +315,7 @@ test.describe('presentasjon', () => {
     expect(relevant(guard.errors)).toEqual([])
   })
 
-  test('å forlate presentasjonen mens appen kjører tar appen med seg', async ({ page }) => {
+  test('å forlate presentasjonen mens appen kjører tar appen med seg', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Forlat')
     await listenForApp(page)
     await addCounterSlide(page)
@@ -354,7 +354,7 @@ test.describe('temaet i miniappen', () => {
     return { background }
   }
 
-  test('appen arver seksjonens farger, dekkets fonter og Slaids’ basisstilark', async ({ page }) => {
+  test('appen arver seksjonens farger, dekkets fonter og Slaids’ basisstilark', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Tema')
     await addCounterSlide(page)
@@ -393,7 +393,7 @@ test.describe('temaet i miniappen', () => {
     expect(relevant(guard.errors)).toEqual([])
   })
 
-  test('fontene ligger i dokumentet: rammen ber om ingenting', async ({ page }) => {
+  test('fontene ligger i dokumentet: rammen ber om ingenting', { tag: '@omr-media' }, async ({ page }) => {
     // Slaids' own font route serves the family from `fonts.gstatic.com`, as
     // Google's stylesheet does, so the inliner has something real to embed.
     await page.route('https://fonts.googleapis.com/**', (route) =>
@@ -429,7 +429,7 @@ test.describe('temaet i miniappen', () => {
     await page.getByRole('button', { name: 'Avslutt miniapp' }).click()
   })
 
-  test('en treg fontlast får play-knappen til å vente, ikke til å starte i feil font', async ({
+  test('en treg fontlast får play-knappen til å vente, ikke til å starte i feil font', { tag: '@omr-media' }, async ({
     page,
   }) => {
     // The race the font path exists to prevent: the cover appears, the fetch
@@ -463,7 +463,7 @@ test.describe('temaet i miniappen', () => {
     await page.getByRole('button', { name: 'Avslutt miniapp' }).click()
   })
 
-  test('en ny seksjonsfarge slår gjennom neste gang, uten å røre den lagrede filen', async ({
+  test('en ny seksjonsfarge slår gjennom neste gang, uten å røre den lagrede filen', { tag: '@omr-media' }, async ({
     page,
   }) => {
     await createPresentation(page, 'Farge')
@@ -499,7 +499,7 @@ test.describe('temaet i miniappen', () => {
 })
 
 test.describe('editoren', () => {
-  test('scenen kan prøve appen, og låser navigasjon og snarveier mens den kjører', async ({ page }) => {
+  test('scenen kan prøve appen, og låser navigasjon og snarveier mens den kjører', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Prøv på scenen')
     await listenForApp(page)
@@ -534,7 +534,7 @@ test.describe('editoren', () => {
     expect(relevant(guard.errors)).toEqual([])
   })
 
-  test('navn og fil endres i panelet, angres med Ctrl+Z, og overlever en omlasting', async ({ page }) => {
+  test('navn og fil endres i panelet, angres med Ctrl+Z, og overlever en omlasting', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Rediger miniapp')
     await listenForApp(page)
@@ -600,7 +600,7 @@ test.describe('editoren', () => {
     expect(relevant(guard.errors)).toEqual([])
   })
 
-  test('en fil som byttes ut mens appen kjører, avslutter den', async ({ page }) => {
+  test('en fil som byttes ut mens appen kjører, avslutter den', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Bytt under kjøring')
     await addCounterSlide(page)
     await stage(page).getByRole('button', { name: 'Aktiver miniapp' }).click()
@@ -624,7 +624,7 @@ test.describe('editoren', () => {
  * between the two visible to somebody aiming at it.
  */
 test.describe('avsluttkontrollen', () => {
-  test('er nesten usynlig i hvile, tydelig når den treffes, og avsluttes med tastatur og trykk', async ({
+  test('er nesten usynlig i hvile, tydelig når den treffes, og avsluttes med tastatur og trykk', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
@@ -708,7 +708,7 @@ test.describe('avsluttkontrollen', () => {
     expect(relevant(guard.errors)).toEqual([])
   })
 
-  test('scenen og spilleren bruker den samme kontrollen', async ({ page }) => {
+  test('scenen og spilleren bruker den samme kontrollen', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Samme vei ut')
     await addCounterSlide(page)
 

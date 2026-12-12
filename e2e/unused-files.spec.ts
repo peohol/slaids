@@ -155,7 +155,7 @@ async function deckWithUnusedLogo(page: Page, options: { large?: boolean } = {})
 }
 
 test.describe('ubrukte filer', () => {
-  test('filoversikten viser og sletter bare den fjernede logoen, og sliden er uendret', { tag: '@pr' }, async ({ page }) => {
+  test('filoversikten viser og sletter bare den fjernede logoen, og sliden er uendret', { tag: ['@omr-media', '@omr-bibliotek'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await deckWithUnusedLogo(page)
     expect(await storedFiles(page)).toHaveLength(3)
@@ -210,7 +210,7 @@ test.describe('ubrukte filer', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('bildeoptimaliseringen sletter ubrukte bilder bare når det er krysset av', async ({ page }) => {
+  test('bildeoptimaliseringen sletter ubrukte bilder bare når det er krysset av', { tag: '@omr-bibliotek' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await deckWithUnusedLogo(page)
 
@@ -238,7 +238,7 @@ test.describe('ubrukte filer', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('en gjennomført optimalisering uten avkrysset sletting beholder den ubrukte filen', async ({ page }) => {
+  test('en gjennomført optimalisering uten avkrysset sletting beholder den ubrukte filen', { tag: '@omr-bibliotek' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await deckWithUnusedLogo(page, { large: true })
     const before = await storedFiles(page)

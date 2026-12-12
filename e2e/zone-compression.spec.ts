@@ -152,7 +152,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'a zone with nowhere to slide is compressed across its split from inside, and keeps going',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Innenfra')
@@ -190,7 +189,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'a release stores what was shown just before it, small drags included',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Slipp')
@@ -238,7 +236,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'text close to filling its zone is never cut off by a step, and what is shown is stored',
-    { tag: '@pr' },
     async ({ page }) => {
       test.setTimeout(180_000)
       const guard = watchForErrors(page)
@@ -310,7 +307,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'a zone resized from inside between its air shows and stores the same steps, both ways',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Mellom luft')
@@ -355,7 +351,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'a group already compressed to air on both sides reuses that air when it is compressed again',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Gruppe med luft')
@@ -417,7 +412,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'a selected zone has a visible handle that a press reaches on every edge',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Alle kanter')
@@ -504,7 +498,6 @@ test.describe('compressing zones into air', () => {
 
   test(
     'Shift pressed or let go while the pointer is down switches between both sides and one',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Shift underveis')

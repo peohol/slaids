@@ -102,7 +102,7 @@ function thickDifferences(a: Bitmap, b: Bitmap): { count: number; within: string
 }
 
 test.describe('fanen over gjennomsiktig innhold', () => {
-  test('en heldekkende fane synes ikke gjennom gjennomsiktig innhold, i alle justeringer og bredder', { tag: '@pr' }, async ({ page }) => {
+  test('en heldekkende fane synes ikke gjennom gjennomsiktig innhold, i alle justeringer og bredder', { tag: '@omr-tema' }, async ({ page }) => {
     const r = RADIUS * SCALE
     for (const o of [0, 0.5])
       for (const b of [0, 20])
@@ -124,7 +124,7 @@ test.describe('fanen over gjennomsiktig innhold', () => {
         }
   })
 
-  test('fanens silhuett, høyde og tekstplass er de samme som for en heldekkende fane', { tag: '@pr' }, async ({ page }) => {
+  test('fanens silhuett, høyde og tekstplass er de samme som for en heldekkende fane', { tag: '@omr-tema' }, async ({ page }) => {
     for (const wide of [false, true]) {
       // Referansen: alt heldekkende, tegnet akkurat som før.
       await openLab(page, { o: 1, b: 0, wide })

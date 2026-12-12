@@ -82,7 +82,7 @@ async function dragDivider(
 }
 
 test.describe('delestreker mellom delfelt', () => {
-  test('dras i innholdsmodus, lagres i hele trinn og presenteres likt', { tag: '@pr' }, async ({ page }) => {
+  test('dras i innholdsmodus, lagres i hele trinn og presenteres likt', async ({ page }) => {
     const guard = watchForErrors(page)
     await cardWithColumns(page, 'Delestrek', 2)
     const before = shares(await fieldBoxes(page))

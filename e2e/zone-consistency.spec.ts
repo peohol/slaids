@@ -106,7 +106,6 @@ async function previewHolds(preview: Locator) {
 test.describe('soneredigering som ett verktøy', () => {
   test(
     'every way into the split dialog names the same zone and action, and gives the focus back',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await nestedDeck(page)
@@ -157,7 +156,6 @@ test.describe('soneredigering som ett verktøy', () => {
 
   test(
     'closing leaves the focus alone if it already moved on before the dialog was gone',
-    { tag: '@pr' },
     async ({ page }) => {
       // The focus goes back a task after the dialog is removed. Whatever takes
       // it in between — a click, the app, a script — keeps it; the opener does

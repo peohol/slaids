@@ -31,7 +31,7 @@ async function chooseInLibrary(page: Page, appearance: 'dark' | 'light' | 'syste
 }
 
 test.describe('utseende', () => {
-  test('følger systemet til noe er valgt, også når systemet bytter underveis', async ({ page }) => {
+  test('følger systemet til noe er valgt, også når systemet bytter underveis', { tag: '@omr-tema' }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await page.goto('/')
     expect(await isLight(body(page))).toBe(true)
@@ -39,7 +39,7 @@ test.describe('utseende', () => {
     expect(await isLight(body(page))).toBe(false)
   })
 
-  test('et valg i biblioteket går foran systemet og huskes etter omlasting', { tag: '@pr' }, async ({ page }) => {
+  test('et valg i biblioteket går foran systemet og huskes etter omlasting', { tag: '@omr-tema' }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto('/')
     await chooseInLibrary(page, 'light')
@@ -60,7 +60,7 @@ test.describe('utseende', () => {
     await expect.poll(() => isLight(body(page))).toBe(false)
   })
 
-  test('«Verktøy» i editoren har det samme valget, og det gjelder i biblioteket også', async ({ page }) => {
+  test('«Verktøy» i editoren har det samme valget, og det gjelder i biblioteket også', { tag: '@omr-tema' }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await createPresentation(page, 'Utseende')
     expect(await isLight(page.getByTestId('top-toolbar'))).toBe(true)
@@ -79,7 +79,7 @@ test.describe('utseende', () => {
     expect(await isLight(body(page))).toBe(false)
   })
 
-  test('slidens farger er presentasjonens, og visningen er mørk uansett utseende', async ({ page }) => {
+  test('slidens farger er presentasjonens, og visningen er mørk uansett utseende', { tag: '@omr-tema' }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await createPresentation(page, 'Samme slide')
     const slide = page.getByTestId('stage-slide')
@@ -108,7 +108,7 @@ test.describe('utseende', () => {
 test.describe('utseende på telefon', () => {
   test.use({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true })
 
-  test('verktøypanelet har valget som en egen gruppe, med det gjeldende avhaket', async ({ page }) => {
+  test('verktøypanelet har valget som en egen gruppe, med det gjeldende avhaket', { tag: '@omr-tema' }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await createPresentation(page, 'Utseende')
     await openPanel(page, 'tools')

@@ -160,7 +160,7 @@ async function fillZoneWithPhoto(page: Page, zoneId: string, photo: Buffer): Pro
 }
 
 test.describe('optimising pictures', () => {
-  test('crops and downscales a large photograph to what its frame shows, and the deck survives it', async ({
+  test('crops and downscales a large photograph to what its frame shows, and the deck survives it', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
@@ -236,7 +236,7 @@ test.describe('optimising pictures', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('stores one file for two identical uploads, downscales it for both, and forks it for the panel that is cropped', async ({
+  test('stores one file for two identical uploads, downscales it for both, and forks it for the panel that is cropped', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)

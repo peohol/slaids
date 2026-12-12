@@ -124,7 +124,7 @@ async function logoCentre(page: Page): Promise<{ x: number; y: number }> {
 test.describe('logo i temaet', () => {
   test(
     'lastes opp i temaeditoren og står på forsiden og slidene, klar av tittel og innhold',
-    { tag: '@pr' },
+    { tag: ['@pr', '@omr-tema'] },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await newDeckWithThemeOpen(page, 'Med logo')
@@ -165,7 +165,7 @@ test.describe('logo i temaet', () => {
     },
   )
 
-  test('følger med når presentasjonen kopieres, eksporteres og importeres igjen', async ({ page }) => {
+  test('følger med når presentasjonen kopieres, eksporteres og importeres igjen', { tag: '@omr-eksport' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await newDeckWithThemeOpen(page, 'Logoreise')
     await uploadLogo(page)
@@ -243,7 +243,7 @@ test.describe('logo i temaet', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('flyttes, slås av og fjernes fra temaeditoren, og hver endring kan angres', async ({ page }) => {
+  test('flyttes, slås av og fjernes fra temaeditoren, og hver endring kan angres', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeckWithThemeOpen(page, 'Logoplass')
     await uploadLogo(page)
     await expect(page.getByTestId('theme-logo-thumb').locator('img')).toBeVisible()
@@ -315,7 +315,7 @@ test.describe('logo i temaet', () => {
 
   test(
     'dras til nærmeste plass og endres i størrelse på stagen, og hvert dra er ett angresteg',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await newDeckWithThemeOpen(page, 'Dra logoen')
@@ -372,7 +372,7 @@ test.describe('logo i temaet', () => {
 
   test(
     'på tittelens rad følger håndtaket pekeren, også når logoen blir høyere enn tittelen og lavere igjen',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await newDeckWithThemeOpen(page, 'Logo på tittelens rad')
@@ -431,7 +431,7 @@ test.describe('logo i temaet', () => {
     await expect(page.getByTestId('theme-logo-placement-below')).toHaveClass(/btn--active/)
   })
 
-  test('et klikk rett etter et dra gjør det det skal', { tag: '@pr' }, async ({ page }) => {
+  test('et klikk rett etter et dra gjør det det skal', { tag: '@omr-tema' }, async ({ page }) => {
     // Draget beholder bare klikket det selv ender med. Et nytt trykk like etter
     // slippet – før editoren er ferdig med det slippet førte til – er personens.
     await newDeckWithThemeOpen(page, 'Klikk etter dra')
@@ -453,7 +453,7 @@ test.describe('logo i temaet', () => {
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true })
 
-    test('viser håndtakene etter et trykk, og dras med en finger', async ({ page }) => {
+    test('viser håndtakene etter et trykk, og dras med en finger', { tag: '@omr-mobil' }, async ({ page }) => {
       await newDeckWithThemeOpen(page, 'Logo på telefon')
       await uploadLogo(page)
       await expect(page.getByTestId('theme-logo-thumb').locator('img')).toBeVisible()
@@ -486,7 +486,7 @@ test.describe('logo i temaet', () => {
     })
   })
 
-  test('avviser en utrygg SVG uten å lagre noe', async ({ page }) => {
+  test('avviser en utrygg SVG uten å lagre noe', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeckWithThemeOpen(page, 'Utrygg logo')
     await uploadLogo(page, UNSAFE_SVG)
     await expect(toast(page, 'ikke tillatt')).toBeVisible()

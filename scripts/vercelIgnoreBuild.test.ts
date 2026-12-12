@@ -186,6 +186,54 @@ describe('Vercels grunne klone', () => {
     expect(result.log).toContain('kunne ikke hente historikk fra GitHub')
   })
 
+  it('henter hele historikken, også når forrige produksjonsbygg ligger over 200 commiter bak', () => {
+    // Egen lang historikk: første commit legger til kode, så 210 dokumentasjonscommiter
+    // (med Vercels vakt ville de vært hoppet over), og til sist en kodeendring.
+    const long = join(workspace, 'lang')
+    mkdirSync(long)
+    git(long, 'init', '-q', '-b', 'main')
+    const files = (n: number) => (n === 0 || n === 211 ? `src/app.ts` : `docs/NOTAT.md`)
+    const stream = Array.from({ length: 212 }, (_, n) => {
+      const content = `${files(n)} ${n}\n`
+      return [
+        'commit refs/heads/main',
+        `mark :${n + 1}`,
+        `committer Slaids <test@example.com> ${1_700_000_000 + n} +0000`,
+        'data 6',
+        `nr ${String(n).padStart(3, '0')}`,
+        `M 100644 inline ${files(n)}`,
+        `data ${Buffer.byteLength(content)}`,
+        content,
+      ].join('\n')
+    }).join('\n')
+    execFileSync('git', ['fast-import', '--quiet'], { cwd: long, input: stream })
+    const first = git(long, 'rev-list', '--max-parents=0', 'main')
+    const tip = git(long, 'rev-parse', 'main')
+    expect(git(long, 'rev-list', '--count', 'main')).toBe('212')
+
+    const clone = join(workspace, 'lang-grunn')
+    git(workspace, 'clone', '-q', '--no-tags', '--depth=1', `file://${long}`, clone)
+    expect(production(tip, first, {}, clone)).toBe(true)
+  })
+
+  it('hopper over når forrige produksjonsbygg ligger på en sidelinje, og sier hvorfor', () => {
+    git(repo, 'checkout', '-q', '-b', 'sidelinje', c[2])
+    const side = commit('Sidelinje', { 'src/side.ts': 'export const s = 1\n' })
+    git(repo, 'checkout', '-q', 'main')
+    const clone = shallowClone('grunn-sidelinje', c[4], 1)
+    const result = run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_SHA: c[4], VERCEL_GIT_PREVIOUS_SHA: side }, clone)
+    expect(result.build).toBe(false)
+    expect(result.log).toContain('er forfar til den andre')
+    expect(result.log).toContain('SLAIDS_ALLOW_OLDER_BUILD=1')
+  })
+
+  it('hopper over når forrige produksjonsbygg ikke finnes noe sted, og sier at hentingen virket', () => {
+    const clone = shallowClone('grunn-mangler', c[4], 1)
+    const result = run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_SHA: c[4], VERCEL_GIT_PREVIOUS_SHA: MISSING }, clone)
+    expect(result.build).toBe(false)
+    expect(result.log).toContain('heller ikke på GitHub')
+  })
+
   it('hopper over en sen, eldre commit selv når klonen er grunn', () => {
     const clone = shallowClone('grunn-eldre', c[4], 1)
     git(clone, 'fetch', '-q', '--depth=1', 'origin', c[1])

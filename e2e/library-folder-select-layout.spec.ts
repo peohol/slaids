@@ -13,7 +13,7 @@ async function expectEvenChevronSpacing(picker: Locator): Promise<void> {
   expect(Math.abs(right - top)).toBeLessThanOrEqual(1)
 }
 
-test('folder picker stays inside a narrow card and fades only clipped names', async ({ page }) => {
+test('folder picker stays inside a narrow card and fades only clipped names', { tag: '@omr-bibliotek' }, async ({ page }) => {
   // Stay just above the compact breakpoint while making the desktop card as
   // narrow as it gets. This is the width where the old fixed 200 px select
   // could protrude through the card's right edge.

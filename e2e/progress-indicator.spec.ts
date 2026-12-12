@@ -25,7 +25,7 @@ async function presentedFill(page: Page): Promise<number | null> {
 
 const SHOTS = process.env.PROGRESS_SHOTS
 
-test('fremdriftsindikatoren slås av og på i Utforming, og forsiden har den aldri', { tag: '@pr' }, async ({ page }) => {
+test('fremdriftsindikatoren slås av og på i Utforming, og forsiden har den aldri', { tag: ['@omr-tema', '@omr-presentasjon'] }, async ({ page }) => {
   const guard = watchForErrors(page)
   await createPresentation(page, 'Fremdrift')
   await page.getByTestId('add-slide').click()
@@ -85,7 +85,7 @@ async function stageLogoHeight(page: Page): Promise<number> {
   })
 }
 
-test('«Opprinnelig» tegner logo og referanseside med samme tema som stripen', { tag: '@pr' }, async ({ page }) => {
+test('«Opprinnelig» tegner logo og referanseside med samme tema som stripen', { tag: ['@omr-tema', '@omr-presentasjon'] }, async ({ page }) => {
   const guard = watchForErrors(page)
   await createPresentation(page, 'Logo og kilder')
   const [zone] = await zoneRects(page)
