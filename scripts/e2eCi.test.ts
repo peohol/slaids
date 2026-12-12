@@ -36,13 +36,17 @@ function specFiles(): string[] {
 /**
  * Every selection tag written in a spec, as a string literal. A tag can sit
  * on a test, on a describe, or in a variable a loop chooses from, so the
- * literals are read rather than the call sites.
+ * literals are read rather than the call sites: every `@…` literal on a line
+ * that names `tag`. That is broad on purpose, so a misspelt tag (`@omr_tema`,
+ * `@om-tema`) fails the test below instead of becoming a tag no run selects,
+ * and narrow enough to leave other `@` strings in a spec, like `@font-face`.
  */
 function tagsIn(file: string): string[] {
-  // Bredt nok til å fange skrivefeil som `@omr_tema` eller `@pr-kjerne`, så de
-  // feiler i testen under i stedet for å bli en tagg ingen kjøring velger.
-  const literals = read(`e2e/${file}`).matchAll(/['"`](@(?:pr|omr)[^'"`]*)['"`]/g)
-  return [...new Set([...literals].map((match) => match[1]))].sort()
+  const tagLines = read(`e2e/${file}`)
+    .split('\n')
+    .filter((line) => /\btag\b/.test(line))
+  const literals = tagLines.flatMap((line) => [...line.matchAll(/['"`](@[^'"`\s]+)['"`]/g)])
+  return [...new Set(literals.map((match) => match[1]))].sort()
 }
 
 function taggedSelection(file: string): Selection {

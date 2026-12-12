@@ -20,6 +20,7 @@ import {
   showThemeTab,
   stage,
   themeWorkspace,
+  themeWorkspaceSettled,
   watchForErrors,
 } from './helpers'
 
@@ -203,6 +204,11 @@ test.describe('temaflaten på stor skjerm', () => {
 
     // Slått av: pekeren gjør ingenting, og valget huskes.
     const hoverToggle = page.getByTestId('theme-hover-toggle')
+    // Pekeren på knappen folder flaten ut, og knappen glir opp med topplinjen.
+    // Trykket kommer når den står, slik en person trykker på det hen ser.
+    await hoverToggle.hover()
+    await expect(workspace).toHaveAttribute('data-peeking', '')
+    await themeWorkspaceSettled(page)
     await hoverToggle.click()
     await expect(hoverToggle).toHaveAttribute('aria-pressed', 'false')
     // Flaten pekeren hadde ute, blir stående til personen folder den sammen.
