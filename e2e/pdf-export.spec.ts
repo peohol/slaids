@@ -35,7 +35,7 @@ test.describe('PDF-eksport fra biblioteket', () => {
     await routeExportFonts(page)
   })
 
-  test('laster ned hele presentasjonen i 16:9 uten å åpne editoren', { tag: '@pr' }, async ({ page }) => {
+  test('laster ned hele presentasjonen i 16:9 uten å åpne editoren', { tag: ['@pr', '@omr-eksport'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'PDF-eksport')
     await enterZoneMode(page)
@@ -57,7 +57,7 @@ test.describe('PDF-eksport fra biblioteket', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('viser fontfeil og lar brukeren prøve eksporten igjen', async ({ page }) => {
+  test('viser fontfeil og lar brukeren prøve eksporten igjen', { tag: '@omr-eksport' }, async ({ page }) => {
     await createPresentation(page, 'Prøv igjen')
     await backToLibrary(page)
     await page.route('https://fonts.googleapis.com/**', (route) =>
@@ -77,7 +77,7 @@ test.describe('PDF-eksport fra biblioteket', () => {
     await expect(page.getByTestId('pdf-export-status')).toHaveCount(0)
   })
 
-  test('tar med genererte referanser og miniappens forside uten å starte appen', async ({ page }) => {
+  test('tar med genererte referanser og miniappens forside uten å starte appen', { tag: '@omr-eksport' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Med referanse og miniapp')
     const [zone] = await zoneRects(page)
@@ -110,7 +110,7 @@ test.describe('PDF-eksport fra biblioteket', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('viser videoenes plassholdere og kontakter verken YouTube, Vimeo eller Google Drive', async ({ page, context }) => {
+  test('viser videoenes plassholdere og kontakter verken YouTube, Vimeo eller Google Drive', { tag: '@omr-eksport' }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Med video')

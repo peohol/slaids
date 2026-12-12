@@ -91,7 +91,7 @@ test.describe('the toolbar on a touch screen with room for the desktop layout', 
 })
 
 test.describe('content kind', () => {
-  test('names the kind in force, and changes it from its menu', async ({ page }) => {
+  test('names the kind in force, and changes it from its menu', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await withSelectedCard(page, 'Innholdstype')
     await expect(kindShown(page)).toHaveAttribute('data-kind', 'untitled-card')
@@ -110,7 +110,7 @@ test.describe('content kind', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('works from the keyboard, and gives the focus back', async ({ page }) => {
+  test('works from the keyboard, and gives the focus back', { tag: '@omr-redigering' }, async ({ page }) => {
     await withSelectedCard(page, 'Tastatur')
     await kindButton(page).focus()
     await page.keyboard.press('Enter')
@@ -129,7 +129,7 @@ test.describe('content kind', () => {
     await expect(kindShown(page)).toHaveAttribute('data-kind', 'titled-card')
   })
 
-  test('a second press closes the menu it opened', async ({ page }) => {
+  test('a second press closes the menu it opened', { tag: '@omr-redigering' }, async ({ page }) => {
     await withSelectedCard(page, 'Av og på')
     await kindButton(page).click()
     await expect(menu(page)).toBeVisible()
@@ -138,7 +138,7 @@ test.describe('content kind', () => {
     await expect(kindButton(page)).toHaveAttribute('aria-expanded', 'false')
   })
 
-  test('the picture file is its own action, not a kind', async ({ page }) => {
+  test('the picture file is its own action, not a kind', { tag: '@omr-redigering' }, async ({ page }) => {
     await withSelectedCard(page, 'Bildefil')
     await page.getByTestId('open-image').click()
     await expect(page.getByTestId('image-modal')).toBeVisible()
@@ -149,7 +149,7 @@ test.describe('content kind', () => {
 })
 
 test.describe('presentation and tools menus', () => {
-  test('hold the presentation tools, and the helpers with their state', async ({ page }) => {
+  test('hold the presentation tools, and the helpers with their state', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Menyer')
 
     await page.getByTestId('toolbar-menu-presentation').click()
@@ -174,7 +174,7 @@ test.describe('presentation and tools menus', () => {
     await expect(page.getByRole('dialog', { name: 'Hurtigtaster' })).toBeVisible()
   })
 
-  test('keep the keyboard shortcuts working beside them', async ({ page }) => {
+  test('keep the keyboard shortcuts working beside them', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Snarveier')
     await page.keyboard.press('Control+e')
     await expect(page.getByTestId('mode-zone')).toHaveAttribute('aria-pressed', 'true')
@@ -186,7 +186,7 @@ test.describe('presentation and tools menus', () => {
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true })
 
-  test('a tap opens a menu and a tap chooses from it', async ({ page }) => {
+  test('a tap opens a menu and a tap chooses from it', { tag: '@omr-redigering' }, async ({ page }) => {
     await withSelectedCard(page, 'Berøring')
     await kindButton(page).tap()
     await expect(menu(page)).toBeVisible()

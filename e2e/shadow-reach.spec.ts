@@ -74,7 +74,7 @@ async function present(page: Page, deck: Presentation) {
 
 test.describe('skyggen på et forminsket kort', () => {
   for (const offsetX of [OFFSET, -OFFSET]) {
-    test(`tegnes helt, forskjøvet ${offsetX} px`, { tag: '@pr' }, async ({ page }) => {
+    test(`tegnes helt, forskjøvet ${offsetX} px`, { tag: '@omr-tema' }, async ({ page }) => {
       const watcher = watchForErrors(page)
       const slide = await present(page, shadowDeck(offsetX))
       const card = slide.locator('.zone-content--card')

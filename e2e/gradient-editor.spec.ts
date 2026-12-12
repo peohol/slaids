@@ -113,7 +113,7 @@ const valueOf = async (handle: Locator) => Number(await handle.getAttribute('ari
 const expectValue = (handle: Locator, value: number) => expect(handle).toHaveAttribute('aria-valuenow', String(value))
 
 test.describe('gradienteditoren', () => {
-  test('flytter farger, kanter og midtpunkter med musa, og hvert drag er ett angresteg', { tag: '@pr' }, async ({ page }) => {
+  test('flytter farger, kanter og midtpunkter med musa, og hvert drag er ett angresteg', { tag: '@omr-tema' }, async ({ page }) => {
     await openEditor(page)
 
     const middle = page.getByTestId('gradient-stop-1')
@@ -158,7 +158,7 @@ test.describe('gradienteditoren', () => {
     await expectValue(middle, before)
   })
 
-  test('legger til, fjerner, ordner og snur farger, og bytter type', { tag: '@pr' }, async ({ page }) => {
+  test('legger til, fjerner, ordner og snur farger, og bytter type', { tag: '@omr-tema' }, async ({ page }) => {
     await openEditor(page)
     const stops = page.locator('[data-testid^="gradient-stop-"][role="slider"]')
     await expect(stops).toHaveCount(3)
@@ -203,7 +203,7 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('gradient-aspect-ratio')).toHaveValue(/^1,77/)
   })
 
-  test('når alt med tastaturet', { tag: '@pr' }, async ({ page }) => {
+  test('når alt med tastaturet', async ({ page }) => {
     await openEditor(page)
     const middle = page.getByTestId('gradient-stop-1')
     await middle.focus()
@@ -236,7 +236,7 @@ test.describe('gradienteditoren', () => {
     await expect(page.locator('[data-testid^="gradient-stop-"][role="slider"]')).toHaveCount(2)
   })
 
-  test('et tall som er skrevet, lagres på sin farge før en annen velges', { tag: '@pr' }, async ({ page }) => {
+  test('et tall som er skrevet, lagres på sin farge før en annen velges', async ({ page }) => {
     await openEditor(page)
     await page.getByTestId('gradient-stop-0').focus()
     // Skrevet, ikke lagret – så trykkes en annen farge.
@@ -265,7 +265,7 @@ test.describe('gradienteditoren', () => {
     await expect(page.getByTestId('gradient-stop-end')).toHaveValue('55')
   })
 
-  test('et drag av en kant eller et midtpunkt regner fra tallet som nettopp ble skrevet', { tag: '@pr' }, async ({ page }) => {
+  test('et drag av en kant eller et midtpunkt regner fra tallet som nettopp ble skrevet', async ({ page }) => {
     await openEditor(page)
     await page.getByTestId('gradient-transition-0').click()
     const edge = page.getByTestId('gradient-edge-0-from')
@@ -291,7 +291,7 @@ test.describe('gradienteditoren', () => {
     expect((await valueOf(midpoint)) - before).toBeCloseTo(20, 0)
   })
 
-  test('angre midt i et drag avbryter draget', { tag: '@pr' }, async ({ page }) => {
+  test('angre midt i et drag avbryter draget', async ({ page }) => {
     await openEditor(page)
     const middle = page.getByTestId('gradient-stop-1')
     const start = await valueOf(middle)
@@ -311,7 +311,7 @@ test.describe('gradienteditoren', () => {
     await expectValue(middle, dragged)
   })
 
-  test('fyller forsiden fra biblioteket, og egne gradienter lagres, får nytt navn og slettes', { tag: '@pr' }, async ({ page }) => {
+  test('fyller forsiden fra biblioteket, og egne gradienter lagres, får nytt navn og slettes', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeck(page)
     await showThemeExample(page)
     const preview = page.getByTestId('theme-preview').locator('.slide').first()
@@ -376,7 +376,7 @@ test.describe('gradienteditoren', () => {
     await expect(own).toHaveCount(0)
   })
 
-  test('kontrastmerket vises i redigeringen, og aldri når presentasjonen vises', { tag: '@pr' }, async ({ page }) => {
+  test('kontrastmerket vises i redigeringen, og aldri når presentasjonen vises', async ({ page }) => {
     await openEditor(page)
     // Svart til hvitt: verken svart eller hvit tekst kan leses over hele flaten.
     for (const [index, color] of [[0, '#000000'], [2, '#ffffff']] as const) {
@@ -405,7 +405,7 @@ test.describe('gradienteditoren', () => {
     await expect(badge).toBeVisible()
   })
 
-  test('et dekk med gradient åpnes igjen med gradienten etter en omlasting', { tag: '@pr' }, async ({ page }) => {
+  test('et dekk med gradient åpnes igjen med gradienten etter en omlasting', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeck(page)
     await page.getByTestId('theme-front-background').click()
     await page.locator('.popover').getByTestId('fill-mode-gradient').click()
@@ -424,7 +424,7 @@ test.describe('gradienteditoren', () => {
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-    test('flytter en farge og sentrum med fingeren', { tag: '@pr' }, async ({ page }) => {
+    test('flytter en farge og sentrum med fingeren', { tag: '@omr-mobil' }, async ({ page }) => {
       await openEditor(page)
       const middle = page.getByTestId('gradient-stop-1')
       const before = await valueOf(middle)
@@ -441,7 +441,7 @@ test.describe('gradienteditoren', () => {
       if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/telefon.png`, fullPage: true })
     })
 
-    test('velger og flytter farger og overganger som ligger oppå hverandre', { tag: '@pr' }, async ({ page }) => {
+    test('velger og flytter farger og overganger som ligger oppå hverandre', { tag: '@omr-mobil' }, async ({ page }) => {
       await openEditor(page)
       // Farge 2 skyves helt bort til farge 3: håndtakene ligger oppå hverandre,
       // og overgangen mellom dem er skarp.
@@ -486,7 +486,7 @@ test.describe('gradienteditoren', () => {
       expect(await valueOf(page.getByTestId('gradient-stop-2'))).toBe(stopsBefore[1])
     })
 
-    test('et tall som er skrevet, lagres på sin farge når fingeren velger en annen', { tag: '@pr' }, async ({ page }) => {
+    test('et tall som er skrevet, lagres på sin farge når fingeren velger en annen', { tag: '@omr-mobil' }, async ({ page }) => {
       await openEditor(page)
       await page.getByTestId('gradient-stop-0').tap()
       await page.getByTestId('gradient-stop-end').fill('25')
@@ -544,7 +544,7 @@ async function holdDrag(page: Page, handle: Locator, dx: number): Promise<void> 
 }
 
 test.describe('gradienter der fargene velges', () => {
-  test('inndelingene: valget, fanen og opphavet følger aldri med til en annen inndeling', { tag: '@pr' }, async ({ page }) => {
+  test('inndelingene: valget, fanen og opphavet følger aldri med til en annen inndeling', { tag: '@omr-tema' }, async ({ page }) => {
     await freshDeck(page, 'Inndelinger')
     await addPage(page, 'section')
     await page.getByTestId('section-title-input').fill('Del to')
@@ -595,7 +595,7 @@ test.describe('gradienter der fargene velges', () => {
     )
   })
 
-  test('utkastet vises på sliden mens det dras, og lagres først når det slippes', { tag: '@pr' }, async ({ page }) => {
+  test('utkastet vises på sliden mens det dras, og lagres først når det slippes', async ({ page }) => {
     await freshDeck(page, 'Utkast')
     await selectPage(page, 0)
     const picker = inspectorPicker(page, 'Bakgrunnsfarge')
@@ -629,7 +629,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect.poll(backgroundImage(slide)).toBe('none')
   })
 
-  test('en korttittel: Standard, gradient, angre og kontekstmenyen', { tag: '@pr' }, async ({ page }) => {
+  test('en korttittel: Standard, gradient, angre og kontekstmenyen', async ({ page }) => {
     await freshDeck(page, 'Kort')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
@@ -660,7 +660,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect.poll(backgroundImage(header)).toBe('none')
   })
 
-  test('en bildetekst får gradient fra inspektøren', { tag: '@pr' }, async ({ page }) => {
+  test('en bildetekst får gradient fra inspektøren', async ({ page }) => {
     await freshDeck(page, 'Bildetekst')
     await page.getByTestId('empty-zone-image').click()
     await page.getByTestId('image-input').setInputFiles({
@@ -710,7 +710,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect(page.getByTestId('contrast-badge')).toHaveCount(0)
   })
 
-  test('en overskrift: hvert valg er ett angresteg, også rett etter skriving, og aldri på feil overskrift', { tag: '@pr' }, async ({ page }) => {
+  test('en overskrift: hvert valg er ett angresteg, også rett etter skriving, og aldri på feil overskrift', async ({ page }) => {
     await freshDeck(page, 'Overskrifter')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
@@ -787,7 +787,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect(second).toHaveText('Andre!')
   })
 
-  test('«Lagre i …» bare i gradienten fyllet kom fra: kontekstmenyen, lik verdi, angre og en annen korttype', { tag: '@pr' }, async ({ page }) => {
+  test('«Lagre i …» bare i gradienten fyllet kom fra: kontekstmenyen, lik verdi, angre og en annen korttype', { tag: '@omr-tema' }, async ({ page }) => {
     await freshDeck(page, 'Opphav')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
@@ -855,7 +855,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect(dialog.getByTestId('gradient-save-origin')).toHaveCount(0)
   })
 
-  test('et utvalg over to overskrifter: velgeren gjelder bare den markøren står i, også ved angre og gjør om', { tag: '@pr' }, async ({ page }) => {
+  test('et utvalg over to overskrifter: velgeren gjelder bare den markøren står i, også ved angre og gjør om', async ({ page }) => {
     await freshDeck(page, 'To overskrifter')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
@@ -908,7 +908,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect(second).not.toHaveAttribute('data-color')
   })
 
-  test('utkastet tegnes i miniatyren også, mens dokumentet og angreloggen er urørt', { tag: '@pr' }, async ({ page }) => {
+  test('utkastet tegnes i miniatyren også, mens dokumentet og angreloggen er urørt', async ({ page }) => {
     await freshDeck(page, 'Miniatyr')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
@@ -936,7 +936,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect.poll(thumb).not.toContain('linear-gradient')
   })
 
-  test('aksenten redigeres i tittelpillens egne proporsjoner, i inndelingen og i temaeditoren', { tag: '@pr' }, async ({ page }) => {
+  test('aksenten redigeres i tittelpillens egne proporsjoner, i inndelingen og i temaeditoren', async ({ page }) => {
     await freshDeck(page, 'Pillen')
     await addPage(page, 'section')
     await page.getByTestId('section-title-input').fill('En ganske lang overskrift')
@@ -975,7 +975,7 @@ test.describe('gradienter der fargene velges', () => {
     expect(await editorAspect()).toBeCloseTo(front, 1)
   })
 
-  test('kontekstmenyen holder mange egne gradienter innenfor menyen og skjermen, også på en smal skjerm', { tag: '@pr' }, async ({ page }) => {
+  test('kontekstmenyen holder mange egne gradienter innenfor menyen og skjermen, også på en smal skjerm', async ({ page }) => {
     await freshDeck(page, 'Mange')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
@@ -1063,7 +1063,7 @@ test.describe('gradienter der fargene velges', () => {
     await expect.poll(backgroundImage(header)).toContain('linear-gradient')
   })
 
-  test('kontekstmenyen viser egne gradienter også når den åpnes før biblioteket er hentet', { tag: '@pr' }, async ({ page }) => {
+  test('kontekstmenyen viser egne gradienter også når den åpnes før biblioteket er hentet', async ({ page }) => {
     await freshDeck(page, 'Meny')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')

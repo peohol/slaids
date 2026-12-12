@@ -97,7 +97,7 @@ async function drawn(page: Page, root = stage(page)) {
 }
 
 test.describe('bakgrunnslysstyrke og tekst med kontur', () => {
-  test('tegner lysstyrken i filterlaget og kontur der ingen tekstfarge holder', { tag: '@pr' }, async ({ page }) => {
+  test('tegner lysstyrken i filterlaget og kontur der ingen tekstfarge holder', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await page.setViewportSize({ width: 1600, height: 1000 })
     await openDeck(page, effectsDeck())
@@ -205,7 +205,7 @@ const colorAt = (bitmap: Bitmap, point: { x: number; y: number }) =>
   bitmap.at(Math.floor(point.x * bitmap.width), Math.floor(point.y * bitmap.height)).slice(0, 3)
 
 test.describe('bakgrunnslysstyrke i «Bilde-PDF»', () => {
-  test('et forminsket kort over en gradient har de samme fargene som i presentasjonen', async ({ page }) => {
+  test('et forminsket kort over en gradient har de samme fargene som i presentasjonen', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeExportFonts(page)
     await page.setViewportSize({ width: 1600, height: 1000 })
     await openImportedDeck(page, shrunkDeck(), 'forminsket.slaids')

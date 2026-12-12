@@ -164,7 +164,7 @@ async function canvasColors(page: Page): Promise<number> {
 }
 
 test.describe('mesh-editoren', () => {
-  test('drar punkter og håndtak, og hvert drag er ett angresteg', { tag: '@pr' }, async ({ page }) => {
+  test('drar punkter og håndtak, og hvert drag er ett angresteg', { tag: '@omr-tema' }, async ({ page }) => {
     const dialog = await openEditor(page)
     // Lerretet er tegnet: ikke en flat farge.
     await expect.poll(() => canvasColors(page)).toBeGreaterThan(20)
@@ -229,7 +229,7 @@ test.describe('mesh-editoren', () => {
     await expectAt(middle, start)
   })
 
-  test('endrer farger, rutenett, blanding og visning', { tag: '@pr' }, async ({ page }) => {
+  test('endrer farger, rutenett, blanding og visning', async ({ page }) => {
     const dialog = await openEditor(page)
     await page.getByTestId('mesh-node-select').selectOption('0')
     const hex = page.getByTestId('mesh-node-hex')
@@ -306,7 +306,7 @@ test.describe('mesh-editoren', () => {
     if (SCREENSHOTS) await dialog.screenshot({ path: `${SCREENSHOTS}/editor-endret.png` })
   })
 
-  test('eksporterer, importerer og lagrer i biblioteket', { tag: '@pr' }, async ({ page }) => {
+  test('eksporterer, importerer og lagrer i biblioteket', { tag: '@omr-tema' }, async ({ page }) => {
     const picker = await openPicker(page)
     await picker.locator('[data-gradient-id="builtin:mesh-aurora"]').click()
     await picker.getByTestId('fill-gradient-edit').click()
@@ -353,7 +353,7 @@ test.describe('mesh-editoren', () => {
     )
   })
 
-  test('en animert definisjon velges med tastaturet, lagres og er merket i «Mine» også etter omlasting, og i kontekstmenyen', { tag: '@pr' }, async ({ page }) => {
+  test('en animert definisjon velges med tastaturet, lagres og er merket i «Mine» også etter omlasting, og i kontekstmenyen', { tag: '@omr-tema' }, async ({ page }) => {
     const animated = normalizeMeshFill({
       type: 'mesh',
       mesh: createMesh(3, 3, (row, col) => ({ l: 0.4 + 0.15 * row, c: 0.12, h: 40 + 60 * col })),
@@ -415,7 +415,7 @@ test.describe('mesh-editoren', () => {
     await expect(menu.getByTestId('gradient-animated-mark')).toHaveCount(1)
   })
 
-  test('forhåndsvisningen viser det som faktisk synes når gradienten har egne proporsjoner', { tag: '@pr' }, async ({ page }) => {
+  test('forhåndsvisningen viser det som faktisk synes når gradienten har egne proporsjoner', async ({ page }) => {
     const dialog = await openEditor(page)
     // En skjev gradient: sterke farger i tre hjørner, så et feil utsnitt synes.
     for (const [index, color] of [['0', 'e02020'], ['2', '2040e0'], ['6', '20c040']] as const) {
@@ -479,7 +479,7 @@ test.describe('mesh-editoren', () => {
     test.use({ deviceScaleFactor: 3 })
 
     for (const webgl of [true, false]) {
-      test(`ved ytterproporsjonene er forhåndsvisningen av fyllet tegnet, avgrenset og lik fyllet på siden${webgl ? '' : ', uten WebGL'}`, { tag: '@pr' }, async ({ page }) => {
+      test(`ved ytterproporsjonene er forhåndsvisningen av fyllet tegnet, avgrenset og lik fyllet på siden${webgl ? '' : ', uten WebGL'}`, async ({ page }) => {
         if (!webgl) {
           await page.addInitScript(() => {
             const original = HTMLCanvasElement.prototype.getContext
@@ -542,7 +542,7 @@ test.describe('mesh-editoren', () => {
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-    test('ytterproporsjonene gir en arbeidsflate som kan brukes, og fyllet vises for seg', { tag: '@pr' }, async ({ page }) => {
+    test('ytterproporsjonene gir en arbeidsflate som kan brukes, og fyllet vises for seg', async ({ page }) => {
       const dialog = await openEditor(page)
       for (let i = 0; i < 3; i++) {
         await page.getByTestId('mesh-rows-more').click()
@@ -596,7 +596,7 @@ test.describe('mesh-editoren', () => {
       }
     })
 
-    test('flater, punkter og panel får plass, og et punkt dras med fingeren', { tag: '@pr' }, async ({ page }) => {
+    test('flater, punkter og panel får plass, og et punkt dras med fingeren', { tag: '@omr-mobil' }, async ({ page }) => {
       const dialog = await openEditor(page)
       const surface = page.getByTestId('mesh-surface')
       const box = (await surface.boundingBox())!

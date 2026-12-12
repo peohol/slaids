@@ -122,7 +122,8 @@ async function expectFooterReachable(page: Page, done: Locator, preview: Locator
 for (const size of SIZES) {
   test.describe(`faste forhåndsvisninger, ${size.name}`, () => {
     test.use({ viewport: size.viewport, isMobile: size.phone, hasTouch: size.phone })
-    const tag = size.name === 'telefon på siden' ? {} : { tag: '@pr' }
+    // Telefonen er med når mobilvisningen berøres; resten kjøres hver natt.
+    const tag = size.name === 'telefon' ? { tag: '@omr-mobil' } : {}
 
     test('gradienteditoren og mesh-editoren: bildet står fast og følger endringene', tag, async ({ page }) => {
       await newDeck(page)

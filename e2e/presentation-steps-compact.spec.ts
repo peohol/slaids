@@ -43,7 +43,7 @@ async function presentFromNested(page: Page): Promise<StepsDeck> {
   return built
 }
 
-test('trinnene styres med knappene, trykk og sveip uten tastatur', async ({ page }) => {
+test('trinnene styres med knappene, trykk og sveip uten tastatur', { tag: ['@omr-presentasjon', '@omr-mobil'] }, async ({ page }) => {
   const built = await presentFromNested(page)
   const positions = expectedPositions(built)
   const at = (step: number) => positions.find((position) => position.page === P.nested && position.step === step)!

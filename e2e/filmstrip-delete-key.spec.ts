@@ -16,7 +16,7 @@ async function stripOrder(page: Page): Promise<string[]> {
   )
 }
 
-test('Delete og Backspace på en valgt slide i stripen sletter den med en gang, og kan angres', async ({ page }) => {
+test('Delete og Backspace på en valgt slide i stripen sletter den med en gang, og kan angres', { tag: '@omr-redigering' }, async ({ page }) => {
   const guard = watchForErrors(page)
   await createPresentation(page, 'Slett med tasten')
   await addSlides(page, 2)
@@ -48,7 +48,7 @@ test('Delete og Backspace på en valgt slide i stripen sletter den med en gang, 
   expect(guard.errors).toEqual([])
 })
 
-test('tastene sletter ikke slides mens det skrives', async ({ page }) => {
+test('tastene sletter ikke slides mens det skrives', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Skriv uten å slette')
   await page.getByTestId('add-slide').click()
   const items = page.getByTestId('filmstrip-item')
@@ -65,7 +65,7 @@ test('tastene sletter ikke slides mens det skrives', async ({ page }) => {
   await expect(items).toHaveCount(3)
 })
 
-test('sliden slettes med en gang, og tastaturet går videre til neste', async ({ page }) => {
+test('sliden slettes med en gang, og tastaturet går videre til neste', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Slett flere')
   // «Ny slide» legger inn sliden uten å spørre.
   await page.getByTestId('add-slide').click()
@@ -85,7 +85,7 @@ test('sliden slettes med en gang, og tastaturet går videre til neste', async ({
   expect(await stripOrder(page)).toEqual(before.slice(0, 2))
 })
 
-test('en side som ikke kan slettes, blir stående, og grunnen vises', async ({ page }) => {
+test('en side som ikke kan slettes, blir stående, og grunnen vises', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Forsiden blir')
   const items = page.getByTestId('filmstrip-item')
   await expect(items).toHaveCount(2)

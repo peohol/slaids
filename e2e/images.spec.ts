@@ -115,7 +115,7 @@ async function captionWith(
 }
 
 test.describe('pictures', () => {
-  test('slipper en bildefil i en tom sone også i Soner-modus', async ({ page }) => {
+  test('slipper en bildefil i en tom sone også i Soner-modus', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Slipp bilde')
     await enterZoneMode(page)
     const [zone] = await zoneRects(page)
@@ -124,7 +124,7 @@ test.describe('pictures', () => {
     await expect(page.getByTestId('confirm-dialog')).toBeHidden()
   })
 
-  test('limer inn i den eneste sonen og beholder oppsettet ved bildebytte', async ({ page }) => {
+  test('limer inn i den eneste sonen og beholder oppsettet ved bildebytte', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Lim inn bilde')
     await copyPicture(page)
     await page.keyboard.press('Control+v')
@@ -139,7 +139,7 @@ test.describe('pictures', () => {
     await expect(page.getByTestId('confirm-dialog')).toBeHidden()
   })
 
-  test('velger en av flere soner før innliming og erstatter innholdet der', async ({ page }) => {
+  test('velger en av flere soner før innliming og erstatter innholdet der', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Velg bildesone')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -160,7 +160,7 @@ test.describe('pictures', () => {
     await expect(stage(page).locator('img.image-panel__img')).toHaveCount(1)
   })
 
-  test('bevarer tekstsonen ved bildepaste i tekstfelt', async ({ page }) => {
+  test('bevarer tekstsonen ved bildepaste i tekstfelt', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Bilde i tekstfelt')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
@@ -185,7 +185,7 @@ test.describe('pictures', () => {
     await expect(page.getByTestId('placement-bar')).toBeHidden()
   })
 
-  test('erstatter soneinnhold direkte ved slipp, og kan angres', async ({ page }) => {
+  test('erstatter soneinnhold direkte ved slipp, og kan angres', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Slipp bilde i fylt sone')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'untitled-card')
@@ -200,7 +200,7 @@ test.describe('pictures', () => {
     await expect(stage(page).locator('.subfield')).toContainText('Innhold som erstattes')
   })
 
-  test('offers a picture as a content type and fills the zone with it', async ({ page }) => {
+  test('offers a picture as a content type and fills the zone with it', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Bilde i sone')
 
@@ -239,7 +239,7 @@ test.describe('pictures', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('lets its shadow fall into the gap, but never off the slide', async ({ page }) => {
+  test('lets its shadow fall into the gap, but never off the slide', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Bildeskygge')
     await fillZoneWithPicture(page)
 
@@ -259,7 +259,7 @@ test.describe('pictures', () => {
     expect(clipped).toBeNull()
   })
 
-  test('drags the crop, and snaps back to the middle', async ({ page }) => {
+  test('drags the crop, and snaps back to the middle', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Utsnitt')
     await fillZoneWithPicture(page)
 
@@ -292,7 +292,7 @@ test.describe('pictures', () => {
     await expect.poll(position).toBe('50% 50%')
   })
 
-  test('hangs a caption from the top, the middle or the floor', async ({ page }) => {
+  test('hangs a caption from the top, the middle or the floor', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Bildetekst')
     await fillZoneWithPicture(page)
 
@@ -336,7 +336,7 @@ test.describe('pictures', () => {
     await expect(stage(page).locator('.image-caption')).toContainText('Fire bånd')
   })
 
-  test('throws away a caption that is left empty', async ({ page }) => {
+  test('throws away a caption that is left empty', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Tom bildetekst')
     await fillZoneWithPicture(page)
 
@@ -349,7 +349,7 @@ test.describe('pictures', () => {
     await expect(stage(page).locator('.image-caption')).toHaveCount(0)
   })
 
-  test('inspektøren fjerner en bildetekst med ord i med en gang, slik menyen gjør, og angre henter den tilbake', async ({ page }) => {
+  test('inspektøren fjerner en bildetekst med ord i med en gang, slik menyen gjør, og angre henter den tilbake', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fjern bildetekst')
     await fillZoneWithPicture(page)
@@ -366,7 +366,7 @@ test.describe('pictures', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('will not send a file into a caption, which has nowhere to put it', async ({ page }) => {
+  test('will not send a file into a caption, which has nowhere to put it', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Bilde i bildetekst')
     await fillZoneWithPicture(page)
@@ -399,7 +399,7 @@ test.describe('pictures', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('selects the zone it belongs to when a picture is pressed', async ({ page }) => {
+  test('selects the zone it belongs to when a picture is pressed', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Valg av bildesone')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -431,7 +431,7 @@ test.describe('pictures', () => {
    */
   test(
     'viser bildefeltets sideforhold, ikke sonens, i tom beholder og i egenskapspanelet',
-    { tag: '@pr' },
+    { tag: '@omr-media' },
     async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
         origin: 'http://127.0.0.1:4173',
@@ -478,7 +478,7 @@ test.describe('pictures', () => {
   },
   )
 
-  test('puts a title panel over a picture, with the caption below it', async ({ page }) => {
+  test('puts a title panel over a picture, with the caption below it', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Kort med bilde')
     await page.getByTestId('empty-zone-titled-image-card').click()

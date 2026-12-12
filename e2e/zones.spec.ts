@@ -286,7 +286,7 @@ test.describe('zone editing', () => {
    * not a second implementation: both roads end in `setSplitWeights`, which
    * quantises the ratios and refuses a layout that would hide content.
    */
-  test('changes ratios from the inspector without dragging', { tag: '@pr' }, async ({ page }) => {
+  test('changes ratios from the inspector without dragging', async ({ page }) => {
     await createPresentation(page, 'Forhold uten dra')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -357,7 +357,6 @@ test.describe('zone editing', () => {
 
   test(
     'takes a resize from every other zone in proportion, however long the drag',
-    { tag: '@pr' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Proporsjonal')

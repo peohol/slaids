@@ -13,7 +13,7 @@ import {
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect width="100" height="60" fill="#4d6680"/></svg>`
 
 test.describe('rich text', () => {
-  test('inserts and edits a table', async ({ page }) => {
+  test('inserts and edits a table', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Tabeller')
     const zones = await zoneRects(page)
@@ -39,7 +39,7 @@ test.describe('rich text', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('kaller den fremhevede tekstblokken en aksent, ikke en overskrift', async ({ page }) => {
+  test('kaller den fremhevede tekstblokken en aksent, ikke en overskrift', { tag: '@omr-redigering' }, async ({ page }) => {
     // The word is what was wrong. A button called «Overskrift» inside a text
     // field teaches an author to write one there instead of giving the card a
     // card title, which is the card's actual main heading. The stored node is
@@ -86,7 +86,7 @@ test.describe('rich text', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('normalises pasted HTML instead of importing foreign styling', async ({ page }) => {
+  test('normalises pasted HTML instead of importing foreign styling', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Innliming')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -119,7 +119,7 @@ test.describe('rich text', () => {
     expect(html).not.toContain('font-size:48px')
   })
 
-  test('resizes an inline image by percentage', async ({ page }) => {
+  test('resizes an inline image by percentage', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Bildebredde')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -164,7 +164,7 @@ test.describe('rich text', () => {
     await expect(page.getByTestId('toast')).toHaveCount(0)
   })
 
-  test('inserts a citation into a card title', async ({ page }) => {
+  test('inserts a citation into a card title', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Kilde i tittel')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'titled-card')

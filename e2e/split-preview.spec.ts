@@ -141,7 +141,7 @@ function union(zones: ZoneRect[]): { w: number; h: number } {
 }
 
 test.describe('split preview', () => {
-  test('shows two zones being edited and the three kept inside the second', { tag: '@pr' }, async ({ page }) => {
+  test('shows two zones being edited and the three kept inside the second', async ({ page }) => {
     const guard = watchForErrors(page)
     await nestedDeck(page)
     const target = union(await zoneRects(page))

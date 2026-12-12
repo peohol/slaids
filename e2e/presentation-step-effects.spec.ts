@@ -121,7 +121,7 @@ async function present(page: Page, look: TitledCardStyle = DEFAULT_TITLED_CARD_S
 
 test.describe('presentasjonstrinn i sonene', () => {
   for (const look of TITLED_CARD_STYLES) {
-    test(`nedtoning gir hver tegnet del faktoren nøyaktig én gang, også glass, fyll og skygger (${look})`, { tag: '@pr' }, async ({ page }) => {
+    test(`nedtoning gir hver tegnet del faktoren nøyaktig én gang, også glass, fyll og skygger (${look})`, { tag: '@omr-presentasjon' }, async ({ page }) => {
       const watcher = watchForErrors(page)
       const view = await present(page, look)
       const before = { glass: await painted(page, ZONES.glass), image: await painted(page, ZONES.image) }
@@ -164,7 +164,7 @@ test.describe('presentasjonstrinn i sonene', () => {
     })
   }
 
-  test('en skjult sone toner ut før den blir usynlig', { tag: '@pr' }, async ({ page }) => {
+  test('en skjult sone toner ut før den blir usynlig', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     const view = await present(page)
     const plain = view.locator(`.slide-zone[data-node-id="${ZONES.plain}"]`)

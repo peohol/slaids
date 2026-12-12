@@ -66,7 +66,7 @@ async function goToPage(page: Page, built: StepsDeck, target: number): Promise<v
 }
 
 test.describe('presentasjonstrinn i presentasjonsmodus', () => {
-  test('fremover og bakover gir riktig side, trinn og tilstand for hvert element', { tag: '@pr' }, async ({ page }) => {
+  test('fremover og bakover gir riktig side, trinn og tilstand for hvert element', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built)
@@ -92,7 +92,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('Home, End og direkte navigasjon går til utgangstilstand eller siste trinn, uten overgang', async ({ page }) => {
+  test('Home, End og direkte navigasjon går til utgangstilstand eller siste trinn, uten overgang', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built)
     const stop = await recordMotion(page)
@@ -111,7 +111,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     await expect(page.getByTestId('filmstrip-item').nth(P.nested - 1)).toHaveClass(/filmstrip__item--active/)
   })
 
-  test('raske, gjentatte trykk lander på riktig side og trinn, og ingen animasjon blir stående', async ({ page }) => {
+  test('raske, gjentatte trykk lander på riktig side og trinn, og ingen animasjon blir stående', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built)
     const target = positions.findIndex((position) => position.page === P.backdrop && position.step === 2)
@@ -128,7 +128,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     await expect(presentView(page).locator('.present__page[data-role="current"]')).toHaveCount(1)
   })
 
-  test('sonenes geometri er den samme i alle trinn, og et skjult kort tar plass uten å kunne treffes', { tag: '@pr' }, async ({ page }) => {
+  test('sonenes geometri er den samme i alle trinn, og et skjult kort tar plass uten å kunne treffes', async ({ page }) => {
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built).filter((position) => position.page === P.nested)
     await goToPage(page, built, P.nested)
@@ -160,7 +160,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     }
   })
 
-  test('nedtoningen ganges aldri gjennom treet, og bakgrunnsuskarpheten består i hvert trinn', { tag: '@pr' }, async ({ page }) => {
+  test('nedtoningen ganges aldri gjennom treet, og bakgrunnsuskarpheten består i hvert trinn', async ({ page }) => {
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built).filter((position) => position.page === P.backdrop)
     await goToPage(page, built, P.backdrop)
@@ -205,7 +205,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
     await expectMoving(page, layer)
   })
 
-  test('overgangene arves fra slide, inndeling og presentasjon, og spilles i begge retninger', { tag: '@pr' }, async ({ page }) => {
+  test('overgangene arves fra slide, inndeling og presentasjon, og spilles i begge retninger', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built)
@@ -337,7 +337,7 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
 })
 
 test.describe('arbeidsflaten «Presentasjonstrinn»', () => {
-  test('forhåndsvisningen på scenen viser de samme tilstandene som presentasjonen, uten å flytte noe', { tag: '@pr' }, async ({ page }) => {
+  test('forhåndsvisningen på scenen viser de samme tilstandene som presentasjonen, uten å flytte noe', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     const built = buildStepsDeck()
     await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
@@ -381,7 +381,7 @@ test.describe('arbeidsflaten «Presentasjonstrinn»', () => {
 })
 
 test.describe('redusert bevegelse', () => {
-  test('alle trinn og sideskifter er momentane, med de samme trinnene', { tag: '@pr' }, async ({ page }) => {
+  test('alle trinn og sideskifter er momentane, med de samme trinnene', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built)
@@ -397,7 +397,7 @@ test.describe('redusert bevegelse', () => {
 })
 
 test.describe('eldre presentasjoner', () => {
-  test('en presentasjon uten overganger og trinn blar momentant, side for side, som før', { tag: '@pr' }, async ({ page }) => {
+  test('en presentasjon uten overganger og trinn blar momentant, side for side, som før', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
     const base = createPresentation({ title: 'Eldre dekk' })
     const slide = () => createSlide({ title: 'Side', root: createSplit('x', [1, 1], [createLeaf(createUntitledCard()), createLeaf(createUntitledCard())]) })
     const deck = { ...base, slides: [base.slides[0], slide(), slide(), slide()] as typeof base.slides }
@@ -419,7 +419,7 @@ test.describe('eldre presentasjoner', () => {
 })
 
 test.describe('statisk tegning', () => {
-  test('editoren og miniatyrene viser alt innhold, uten trinntilstand', { tag: '@pr' }, async ({ page }) => {
+  test('editoren og miniatyrene viser alt innhold, uten trinntilstand', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = buildStepsDeck()
     await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
     await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
@@ -439,7 +439,7 @@ test.describe('statisk tegning', () => {
     expect(opacities).toEqual([1, 1, 1, 1])
   })
 
-  test('duplisering av en slide med trinn gir kopien den samme sekvensen', async ({ page }) => {
+  test('duplisering av en slide med trinn gir kopien den samme sekvensen', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = buildStepsDeck()
     await serveVideoHost(page.context())
     await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
@@ -473,7 +473,7 @@ test.describe('statisk tegning', () => {
     }
   })
 
-  test('PDF-en har én side per side, og alt faglig innhold i vanlig formatering', { tag: '@pr' }, async ({ page }) => {
+  test('PDF-en har én side per side, og alt faglig innhold i vanlig formatering', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeExportFonts(page)
     const built = buildStepsDeck()
     await serveVideoHost(page.context())

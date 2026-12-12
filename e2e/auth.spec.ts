@@ -66,7 +66,7 @@ async function reopenBrowser(
 }
 
 test.describe('innlogging med engangskode', () => {
-  test('logger inn med koden fra e-posten, uten passord', { tag: '@pr' }, async ({ page, supabase, peder }) => {
+  test('logger inn med koden fra e-posten, uten passord', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
 
@@ -84,7 +84,7 @@ test.describe('innlogging med engangskode', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('sier fra om en adresse uten konto, og oppretter ingen', async ({ page, supabase }) => {
+  test('sier fra om en adresse uten konto, og oppretter ingen', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase }) => {
     await page.goto('/')
     await page.getByTestId('sign-in-email').fill('ukjent@example.com')
     await page.getByTestId('sign-in-send').click()
@@ -96,7 +96,7 @@ test.describe('innlogging med engangskode', () => {
     expect(supabase.outbox).toHaveLength(0)
   })
 
-  test('avviser feil kode og lar brukeren prøve igjen', { tag: '@pr' }, async ({ page, supabase, peder }) => {
+  test('avviser feil kode og lar brukeren prøve igjen', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     await page.goto('/')
     await requestCode(page, peder.email)
     const code = supabase.latestCode(peder.email)
@@ -112,7 +112,7 @@ test.describe('innlogging med engangskode', () => {
     await expect(page.getByTestId('presentation-grid')).toBeVisible()
   })
 
-  test('tar imot en kode limt inn med mellomrom', async ({ page, supabase, peder }) => {
+  test('tar imot en kode limt inn med mellomrom', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     await page.goto('/')
     await requestCode(page, peder.email)
     const code = supabase.latestCode(peder.email)
@@ -122,7 +122,7 @@ test.describe('innlogging med engangskode', () => {
     await expect(page.getByTestId('presentation-grid')).toBeVisible()
   })
 
-  test('utløpt kode: venter, sender ny kode og logger inn med den', async ({ page, supabase, peder }) => {
+  test('utløpt kode: venter, sender ny kode og logger inn med den', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     await page.clock.install()
     await page.goto('/')
     await requestCode(page, peder.email)
@@ -152,7 +152,7 @@ test.describe('innlogging med engangskode', () => {
     await expect(page.getByTestId('presentation-grid')).toBeVisible()
   })
 
-  test('følger ventetiden Supabase oppgir, og lar en nylig sendt kode brukes', async ({ page, supabase, peder }) => {
+  test('følger ventetiden Supabase oppgir, og lar en nylig sendt kode brukes', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     await page.goto('/')
     await requestCode(page, peder.email)
     const code = supabase.latestCode(peder.email)
@@ -170,7 +170,7 @@ test.describe('innlogging med engangskode', () => {
     await expect(page.getByTestId('presentation-grid')).toBeVisible()
   })
 
-  test('kan gå tilbake og bruke en annen adresse', async ({ page, peder }) => {
+  test('kan gå tilbake og bruke en annen adresse', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, peder }) => {
     await page.goto('/')
     await requestCode(page, peder.email)
 
@@ -182,7 +182,7 @@ test.describe('innlogging med engangskode', () => {
 })
 
 test.describe('hold meg innlogget', () => {
-  test('husket innlogging overlever at nettleseren lukkes', { tag: '@pr' }, async ({ browser, context, page, supabase, peder }) => {
+  test('husket innlogging overlever at nettleseren lukkes', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ browser, context, page, supabase, peder }) => {
     await page.goto('/')
     await signIn(page, supabase, peder.email, { remember: true })
 
@@ -193,7 +193,7 @@ test.describe('hold meg innlogget', () => {
     await reopened.context().close()
   })
 
-  test('uten valget varer innloggingen bare nettleserøkten', { tag: '@pr' }, async ({ browser, context, page, supabase, peder }) => {
+  test('uten valget varer innloggingen bare nettleserøkten', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ browser, context, page, supabase, peder }) => {
     await page.goto('/')
     await signIn(page, supabase, peder.email)
     expect(await page.evaluate((key) => localStorage.getItem(key), SESSION_STORAGE_KEY)).toBeNull()
@@ -208,7 +208,7 @@ test.describe('hold meg innlogget', () => {
     await reopened.context().close()
   })
 
-  test('neste bruker i samme nettleser åpner ikke det forrige brukeren hadde åpent', async ({ browser, context, page, supabase, peder }) => {
+  test('neste bruker i samme nettleser åpner ikke det forrige brukeren hadde åpent', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ browser, context, page, supabase, peder }) => {
     const other = supabase.addUser('annen@example.com')
     await page.goto('/')
     await signIn(page, supabase, peder.email)
@@ -224,7 +224,7 @@ test.describe('hold meg innlogget', () => {
     await reopened.context().close()
   })
 
-  test('en ny innlogging uten valget fjerner en tidligere husket økt', async ({ browser, context, page, supabase, peder }) => {
+  test('en ny innlogging uten valget fjerner en tidligere husket økt', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ browser, context, page, supabase, peder }) => {
     const other = supabase.addUser('annen@example.com')
     await page.goto('/')
     await signIn(page, supabase, peder.email, { remember: true })
@@ -241,7 +241,7 @@ test.describe('hold meg innlogget', () => {
 })
 
 test.describe('ut og inn', () => {
-  test('logger ut og inn igjen uten at noe går tapt', { tag: '@pr' }, async ({ page, supabase, peder }) => {
+  test('logger ut og inn igjen uten at noe går tapt', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
     await signIn(page, supabase, peder.email)
@@ -262,7 +262,7 @@ test.describe('ut og inn', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('lager ingen presentasjon med feil henvisningsstil når standardvalget ikke kan hentes', async ({ page, supabase, peder }) => {
+  test('lager ingen presentasjon med feil henvisningsstil når standardvalget ikke kan hentes', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     // Innstillingene svarer ikke: verken ved innloggingen eller ved oppretting.
     const settings = `**/rest/v1/slaids_user_settings*`
     await page.route(settings, (route) => route.fulfill({ status: 503, body: '{"message":"utilgjengelig"}' }))
@@ -286,7 +286,7 @@ test.describe('ut og inn', () => {
 })
 
 test.describe('tilgangslisten', () => {
-  test('en Auth-bruker som ikke er Slaids-bruker kommer ikke inn', async ({ page, supabase }) => {
+  test('en Auth-bruker som ikke er Slaids-bruker kommer ikke inn', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase }) => {
     const outsider = supabase.addUser('annen-app@example.com', { member: false })
     await page.goto('/')
     await requestCode(page, outsider.email)
@@ -300,7 +300,7 @@ test.describe('tilgangslisten', () => {
     await expect(page.getByTestId('sign-in')).toBeVisible()
   })
 
-  test('en deaktivert konto kommer ikke inn', async ({ page, supabase }) => {
+  test('en deaktivert konto kommer ikke inn', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase }) => {
     const user = supabase.addUser('deaktivert@example.com', { active: false })
     await page.goto('/')
     await requestCode(page, user.email)
@@ -315,7 +315,7 @@ test.describe('tilgangslisten', () => {
     await expect(page.getByTestId('presentation-grid')).toBeVisible()
   })
 
-  test('deaktivering stenger en økt som allerede er åpen', { tag: '@pr' }, async ({ page, supabase, peder }) => {
+  test('deaktivering stenger en økt som allerede er åpen', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     await page.clock.install()
     await page.goto('/')
     await signIn(page, supabase, peder.email)
@@ -329,7 +329,7 @@ test.describe('tilgangslisten', () => {
     await expect(page.getByTestId('presentation-grid')).toHaveCount(0)
   })
 
-  test('en retur til fanen like etter forrige sjekk blir sjekket når ventetiden er over', async ({ page, supabase, peder }) => {
+  test('en retur til fanen like etter forrige sjekk blir sjekket når ventetiden er over', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     await page.clock.install()
     await page.goto('/')
     await signIn(page, supabase, peder.email)
@@ -348,7 +348,7 @@ test.describe('tilgangslisten', () => {
 
 test.describe('tilgjengelighet og små skjermer', () => {
   for (const [name, scheme] of SCHEMES) {
-    test(`innloggingsskjermene består WCAG-revisjonen i ${name} utseende`, async ({ page, supabase, peder }) => {
+    test(`innloggingsskjermene består WCAG-revisjonen i ${name} utseende`, { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
       const outsider = supabase.addUser('annen-app@example.com', { member: false })
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/')
@@ -368,7 +368,7 @@ test.describe('tilgjengelighet og små skjermer', () => {
     })
   }
 
-  test('får plass på en telefon uten sidelengs rulling', async ({ page, peder }) => {
+  test('får plass på en telefon uten sidelengs rulling', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, peder }) => {
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto('/')
     await requestCode(page, peder.email)
@@ -385,7 +385,7 @@ test.describe('tilgjengelighet og små skjermer', () => {
 })
 
 test.describe('OAuth-samtykke', () => {
-  test('logger inn på stedet og viser samtykket på samme adresse', async ({ page, supabase, peder }) => {
+  test('logger inn på stedet og viser samtykket på samme adresse', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     const address = '/oauth/consent?authorization_id=auth-123'
     await page.goto(address)
 
@@ -405,7 +405,7 @@ async function signInWithoutLibrary(page: Page, supabase: SupabaseStub, email: s
 }
 
 test.describe('administrasjon', () => {
-  test('en administrator legger til en bruker som får sitt eget, tomme bibliotek', { tag: '@pr' }, async ({ page, supabase, peder }) => {
+  test('en administrator legger til en bruker som får sitt eget, tomme bibliotek', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
     await signIn(page, supabase, peder.email)
@@ -434,7 +434,7 @@ test.describe('administrasjon', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('gir administratorrollen og deaktiverer etter bekreftelse', async ({ page, supabase, peder }) => {
+  test('gir administratorrollen og deaktiverer etter bekreftelse', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     const anna = supabase.addUser('anna@example.com')
     await page.goto('/')
     await signIn(page, supabase, peder.email)

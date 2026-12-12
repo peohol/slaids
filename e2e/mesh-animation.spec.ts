@@ -47,7 +47,7 @@ async function animatedFront(page: Page, field: 'background' | 'accent' = 'backg
 }
 
 test.describe('animerte mesh-gradienter', () => {
-  test('beveger seg på scenen og i presentasjonen, men ikke i miniatyrene', { tag: '@pr' }, async ({ page }) => {
+  test('beveger seg på scenen og i presentasjonen, men ikke i miniatyrene', { tag: '@omr-tema' }, async ({ page }) => {
     await animatedFront(page)
     const slide = stage(page).locator('.slide').first()
     const layer = slide.locator(`:scope > ${LAYER}`)
@@ -72,7 +72,7 @@ test.describe('animerte mesh-gradienter', () => {
     await page.keyboard.press('Escape')
   })
 
-  test('går videre i samme fase når neste slide arver bakgrunnen, også etter en annen bakgrunn, uten at stillbildet blinker fram', { tag: '@pr' }, async ({ page }) => {
+  test('går videre i samme fase når neste slide arver bakgrunnen, også etter en annen bakgrunn, uten at stillbildet blinker fram', async ({ page }) => {
     await page.clock.install()
     await animatedFront(page)
     // Forsiden, en slide som arver bakgrunnen, og en inndeling med sin egen.
@@ -132,7 +132,7 @@ test.describe('animerte mesh-gradienter', () => {
     await page.keyboard.press('Escape')
   })
 
-  test('en animert aksentfarge beveger seg også i overskriftene som arver den, i presentasjonen', { tag: '@pr' }, async ({ page }) => {
+  test('en animert aksentfarge beveger seg også i overskriftene som arver den, i presentasjonen', async ({ page }) => {
     await animatedFront(page, 'accent')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
@@ -201,7 +201,7 @@ test.describe('animerte mesh-gradienter', () => {
     await page.keyboard.press('Escape')
   })
 
-  test('står stille med «redusert bevegelse»', { tag: '@pr' }, async ({ page }) => {
+  test('står stille med «redusert bevegelse»', { tag: '@omr-tema' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await animatedFront(page)
     const slide = stage(page).locator('.slide').first()
@@ -212,7 +212,7 @@ test.describe('animerte mesh-gradienter', () => {
     await expect(slide.locator(`:scope > ${LAYER}`)).toHaveCount(1)
   })
 
-  test('står stille uten WebGL 2', { tag: '@pr' }, async ({ page }) => {
+  test('står stille uten WebGL 2', async ({ page }) => {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
@@ -225,7 +225,7 @@ test.describe('animerte mesh-gradienter', () => {
     await expect(page.locator(LAYER)).toHaveCount(0)
   })
 
-  test('editoren animerer, spiller av, gir en ny variasjon og fryser, ett angresteg hver', { tag: '@pr' }, async ({ page }) => {
+  test('editoren animerer, spiller av, gir en ny variasjon og fryser, ett angresteg hver', { tag: '@omr-tema' }, async ({ page }) => {
     const dialog = await openEditor(page)
     const panel = dialog.getByTestId('mesh-animation-panel')
     const time = panel.getByTestId('mesh-time')
