@@ -263,21 +263,31 @@ test.describe('keyboard shortcuts', () => {
     // Redigeringsfeltet leser markøren fra nettleseren på neste runde, ikke i tastetrykket.
     type WithEditor = HTMLElement & { editor: { state: { selection: { head: number } } } }
     const caret = () => body().evaluate((element) => (element as WithEditor).editor.state.selection.head)
-    await expect.poll(caret).toBe(2)
+    const expectCaretAt = async (head: number) => {
+      await expect(body()).toBeFocused()
+      await expect.poll(caret).toBe(head)
+    }
+    await expectCaretAt(2)
 
     // Delingen gjelder sonen markøren står i, og markøren blir stående i teksten.
     await page.keyboard.press('Control+Alt+v')
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(2)
     const [left, right] = await zoneRects(page)
     expect(left.x).toBeLessThan(right.x)
     expect(left.y).toBeCloseTo(right.y)
     await expect(page.getByTestId('zone-overlay')).toBeHidden()
+    // Feltet i den nye sonen får markøren når delingen er tegnet, ikke i
+    // tastetrykket; et tegn skrevet før det, ville ikke hatt noe felt å havne i.
+    await expectCaretAt(2)
     await page.keyboard.type('X')
     await expect(body()).toHaveText('AXB')
 
     await page.keyboard.press('Control+Alt+h')
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(3)
     const [top, bottom] = (await zoneRects(page)).filter((zone) => zone.x < right.x)
     expect(top.x).toBeCloseTo(bottom.x)
     expect(top.y).toBeLessThan(bottom.y)
+    await expectCaretAt(3)
     await page.keyboard.type('Y')
     await expect(body()).toHaveText('AXYB')
     expect(await zoneRects(page)).toHaveLength(3)
