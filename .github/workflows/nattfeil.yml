@@ -1,0 +1,47 @@
+# Melder en rød nattkjøring av nettlesertestene i én GitHub-sak.
+#
+# Når den nattlige kjøringen av «Nettlesertester» er ferdig, holder
+# `scripts/nattfeil-sak.mjs` saken med merket `nattfeil` i takt med den: en rød
+# natt oppretter saken (eller kommenterer den åpne), en grønn natt lukker den.
+# Saken sier hvilken commit og hvilke tester det gjaldt. Koordinatoren følger
+# opp åpne `nattfeil`-saker; rutinen står i saksteksten (se skriptet).
+#
+# Egen arbeidsflyt, ikke et steg i `e2e.yml`, så nettlesertestjobben ikke
+# trenger skrivetilgang til saker. Den sjekker ikke ut kode fra noen PR og
+# kjører bare etter nattlige kjøringer på `main`.
+#
+# `workflow_run` virker bare når denne filen ligger på standardgrenen.
+name: Meld nattfeil
+
+on:
+  workflow_run:
+    workflows: [Nettlesertester]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: nattfeil
+  cancel-in-progress: false
+
+jobs:
+  meld:
+    name: Oppdater nattfeil-saken
+    if: github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/nattfeil-sak.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Oppdater saken
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/nattfeil-sak.mjs
