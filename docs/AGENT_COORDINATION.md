@@ -195,7 +195,7 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 | Sammenslåingen gir 409 | Head-SHA-en er endret. Kontroller den nye versjonen. |
 | Konflikt med `main` | Be arbeidstråden flette `origin/main` inn (ikke rebase og ikke force-push), og kontroller deretter den nye SHA-en. |
 | CI feiler | Arbeidstråden finner årsaken og retter den. Én ny kjøring er lov. Tester svekkes aldri. Feiler det samme også på `main`, kan arbeidstråden vise det og rette i egen PR. |
-| CI har valgt for smalt omfang for en risikofylt PR | Kontrollagenten gir blokkerende funn med ønsket omfang. Arbeidstråden ber om bredere kjøring etter [E2E_CI.md](E2E_CI.md), eller retter klassifiseringen i egen PR om regelen er feil. |
+| CI har valgt for smalt omfang for en risikofylt PR | Kontrollagenten gir blokkerende funn med ønsket omfang. Arbeidstråden retter regelen i `RULES` i `scripts/ci-plan.mjs` i samme PR; en endring i CI-oppsettet gir selv nivå høy, så PR-en får hele suiten. Gjelder det bare denne PR-en, kjøres hele suiten for hånd på grenen (`suite: full`, se [E2E_CI.md](E2E_CI.md)). |
 | Nattkjøringen på `main` er rød | Se § 9 («Rød nattkjøring»). |
 | Kontrolltråden er borte eller avsluttet | Koordinatoren følger «Ny koordinatorsesjon» i § 3 og starter en ny kontrolltråd. |
 | Push avvist fordi grenen er slått sammen og slettet | Lag en ny gren fra `main` og en ny PR. |
@@ -236,7 +236,7 @@ Prinsippet er at testomfanget står i forhold til risiko, og at samme omfattende
 | Hvem | Tester |
 |---|---|
 | Arbeidstråden | Målrettet under utvikling og før levering, etter `AGENTS.md` («Verifikasjon»). Oppgir i PR-en hva som faktisk er kjørt. |
-| CI | De automatiske kontrollene før sammenslåing. `scripts/ci-plan.mjs` setter risikonivået ut fra hele PR-ens endring, og jobbsammendraget sier hva som ble kjørt og hvorfor resten ikke trengtes. Nivåene og reglene står i [E2E_CI.md](E2E_CI.md). |
+| CI | De automatiske kontrollene før sammenslåing. `scripts/ci-plan.mjs` setter risikonivået (ingen, lav, moderat eller høy) ut fra hele PR-ens endring; høy kjører hele suiten. Det som er uklart, gir bredere kontroll. Jobbsammendraget sier nivået, de avgjørende filene, hva som ble kjørt og hvorfor resten ikke trengtes. En begrenset kjøring regnes aldri som full testing når `main` gjenbruker resultatet. Nivåene og reglene står i [E2E_CI.md](E2E_CI.md). |
 | Kontrolløren | Vurderer selvstendig om testene og CI-omfanget er tilstrekkelige, og kjører egne tester når de gir reell trygghet (`REVIEW.md` § 2 punkt 3, § 6 punkt 4 her). |
 | Nattkjøringen | Hele regresjonspakken på `main` hver natt, for samspill som selektiv testing kan overse. |
 
