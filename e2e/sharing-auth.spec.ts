@@ -92,8 +92,10 @@ test('Del-bryteren gir en lenke som virker, og slår den av for godt', { tag: ['
   expect(second).not.toBe(first)
   await expectPublished(viewer, second)
   await expectDead(viewer, first)
+  await viewer.context().close()
 
-  // Delingen er ingen redigering, så eierens lagring står fortsatt som lagret.
-  await expect(page.getByTestId('save-status')).toHaveAttribute('data-state', 'saved')
+  // Delingen er ingen redigering: en endring etterpå lagres uten konflikt.
+  await page.getByTestId('add-slide').click()
+  await waitForSaved(page)
   expect(guard.errors).toEqual([])
 })

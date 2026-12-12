@@ -11,8 +11,8 @@ import { SupabaseStub, type StubUser } from './supabaseStub'
 const PEDER = 'peder@example.com'
 
 /**
- * The base test with a fresh stubbed Supabase per test, and Peder in it as an
- * active administrator (signed out until a test signs him in).
+ * Grunntesten med en ny stubbet Supabase per test, og Peder i den som aktiv
+ * administrator (utlogget til testen logger ham inn).
  */
 export const test = base.extend<{ supabase: SupabaseStub; peder: StubUser }>({
   supabase: async ({ context }, provide) => {
@@ -33,7 +33,7 @@ export async function requestCode(page: Page, email: string, { remember = false 
   await expect(page.getByTestId('sign-in-code')).toBeVisible()
 }
 
-/** The whole flow, from the email field to the library. */
+/** Hele flyten, fra e-postfeltet til biblioteket. */
 export async function signIn(
   page: Page,
   supabase: SupabaseStub,

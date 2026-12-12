@@ -127,14 +127,14 @@ function matches(row: Row, column: string, expression: string): boolean {
 }
 
 /**
- * What the presentations trigger (`slaids_presentations_touch`, in the
- * folder-sharing migration) does to a row on its way in. `before` is the row as
- * it was, or `null` for an insert.
+ * Det presentasjonstriggeren (`slaids_presentations_touch`, i migreringen for
+ * mappedeling) gjør med en rad på vei inn. `before` er raden slik den var, eller
+ * `null` ved innsetting.
  *
- * Modelled rather than skipped because sharing leans on it: publishing and
- * revoking are not edits, so they must leave `version` alone — otherwise the
- * next autosave after the Del switch would be refused as a conflict — and a row
- * that is not published keeps no public copy.
+ * Modellert i stedet for hoppet over fordi delingen hviler på den: å publisere
+ * og trekke tilbake er ikke redigeringer og skal la `version` stå – ellers ville
+ * neste autolagring etter Del-bryteren bli avvist som en konflikt – og en rad
+ * som ikke er publisert, beholder ingen offentlig kopi.
  */
 function touchPresentation(row: Row, before: Row | null, folders: Row[]): void {
   row.is_published =
@@ -293,13 +293,13 @@ export class SupabaseStub {
   }
 
   /**
-   * The public share endpoint (`supabase/functions/slaids-share`), for a
-   * presentation shared on its own: the published copy behind a live token, and
-   * the endpoint's one generic 404 for everything else — a revoked or unknown
-   * token, a trashed deck, an owner who is no longer an active member. It reads
-   * the rows the owner's writes left, so what the audience gets follows from
-   * what the Del switch actually stored. Files and shared folders are not
-   * modelled; a test that needs them routes the endpoint itself.
+   * Det offentlige delings-endepunktet (`supabase/functions/slaids-share`), for
+   * en presentasjon som er delt alene: den publiserte kopien bak en aktiv token,
+   * og endepunktets ene generelle 404 for alt annet – en tilbakekalt eller ukjent
+   * token, en presentasjon i papirkurven, en eier som ikke lenger er aktiv
+   * bruker. Svaret leses av radene eierens skrivinger etterlot, så det publikum
+   * får, følger av det Del-bryteren faktisk lagret. Filer og delte mapper er
+   * ikke modellert; en test som trenger dem, ruter endepunktet selv.
    */
   private async share(route: Route, url: URL): Promise<void> {
     const params = [...url.searchParams.keys()]
