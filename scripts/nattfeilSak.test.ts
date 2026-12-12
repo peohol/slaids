@@ -149,8 +149,10 @@ interface Call {
 
 interface World {
   run: NightRun
-  openIssues?: { number: number }[]
+  openIssues?: { number: number; body?: string }[]
   comments?: { body: string }[]
+  /** Kommentarene side for side; ellers er `comments` den eneste siden. */
+  commentPages?: { body: string }[][]
   labelExists?: boolean
 }
 
@@ -184,7 +186,10 @@ async function fakeGitHub(world: World) {
     }
     if (call.method === 'GET' && path === '/actions/jobs/9/logs') return send(200, LOG)
     if (call.method === 'GET' && path === '/issues') return send(200, world.openIssues ?? [])
-    if (call.method === 'GET' && /^\/issues\/\d+\/comments$/.test(path)) return send(200, world.comments ?? [])
+    if (call.method === 'GET' && /^\/issues\/\d+\/comments$/.test(path)) {
+      const pages = world.commentPages ?? [world.comments ?? []]
+      return send(200, pages[Number(url.searchParams.get('page') ?? '1') - 1] ?? [])
+    }
     if (call.method === 'GET' && path === `/labels/${LABEL}`) {
       return world.labelExists ? send(200, { name: LABEL }) : send(404, {})
     }
@@ -242,6 +247,27 @@ describe('skriptet ende til ende', () => {
     })
     expect(again.code).toBe(0)
     expect(again.writes).toEqual([])
+  })
+
+  it('en ny kjøring av varslingen rett etter at saken ble opprettet, melder ikke natten på nytt', async () => {
+    const { code, writes } = await runScript({
+      run: run(),
+      openIssues: [{ number: 7, body: issueBody(run(), []) }],
+      comments: [],
+    })
+    expect(code).toBe(0)
+    expect(writes).toEqual([])
+  })
+
+  it('merket finnes også når saken har mer enn én side med kommentarer', async () => {
+    const filler = Array.from({ length: 100 }, () => ({ body: 'annen kommentar' }))
+    const { writes, calls } = await runScript({
+      run: run(),
+      openIssues: [{ number: 7 }],
+      commentPages: [filler, [{ body: redEntry(run(), []) }]],
+    })
+    expect(calls.filter((call) => call.path === '/issues/7/comments' && call.method === 'GET')).toHaveLength(2)
+    expect(writes).toEqual([])
   })
 
   it('en grønn natt kommenterer og lukker den åpne saken', async () => {

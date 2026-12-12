@@ -153,10 +153,16 @@ async function main() {
   const result = verdict(run)
 
   const [openIssue] = await github(`/issues?labels=${LABEL}&state=open&per_page=1`)
+  // Merket kan stå i selve saken (natten som opprettet den) eller i en kommentar.
   let alreadyReported = false
   if (openIssue && result) {
-    const comments = await github(`/issues/${openIssue.number}/comments?per_page=100`)
-    alreadyReported = comments.some((comment) => comment.body?.includes(runMarker(run)))
+    const texts = [openIssue.body ?? '']
+    for (let page = 1; ; page += 1) {
+      const comments = await github(`/issues/${openIssue.number}/comments?per_page=100&page=${page}`)
+      texts.push(...comments.map((comment) => comment.body ?? ''))
+      if (comments.length < 100) break
+    }
+    alreadyReported = texts.some((text) => text.includes(runMarker(run)))
   }
 
   const action = plan({ verdict: result, openIssue, alreadyReported })
