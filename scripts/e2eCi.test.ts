@@ -11,6 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { CORE_TAG } from './ci-plan.mjs'
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 const read = (path: string) => readFileSync(root(path), 'utf8')
@@ -37,7 +38,7 @@ describe('PR-utvalget av nettlesertestene', () => {
     expect(documentedSpecs()).toEqual(taggedSpecs())
   })
 
-  it('arbeidsflyten kjører utvalget med samme tag', () => {
-    expect(read('.github/workflows/e2e.yml')).toContain(`--grep ${PR_TAG}`)
+  it('CI-planen kjører kjernen med samme tag', () => {
+    expect(CORE_TAG).toBe(PR_TAG)
   })
 })
