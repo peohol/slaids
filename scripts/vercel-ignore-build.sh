@@ -24,7 +24,8 @@
 # Derfor bygges aldri en commit som er eldre enn forrige produksjonsbygg:
 #   - forrige bygg er en forfar til denne commiten  -> nyere, se driftseffekt
 #   - denne commiten er en forfar til forrige bygg  -> eldre, hopp over
-#   - ellers (forrige bygg mangler, eller ingen felles historikk) -> slektskapet
+#   - ellers (forrige bygg mangler, eller ingen av dem er forfar til den
+#     andre: sidelinje eller omskrevet gren) -> slektskapet
 #     er ukjent; hopp over, så produksjonen aldri flyttes bakover
 #
 # Vercels klone er grunn (de siste 10 commitene). Når mange commiter uten
@@ -98,8 +99,9 @@ fetch_history() {
 }
 
 # Hvordan denne commiten forholder seg til forrige produksjonsbygg: newer,
-# older, missing (forrige finnes ikke her) eller unrelated (ingen felles
-# historikk innenfor det klonen rekker).
+# older, missing (forrige finnes ikke her) eller unrelated (ingen av dem er
+# forfar til den andre: sidelinje, omskrevet gren, eller historikken mellom
+# dem mangler i klonen).
 relation() {
   has_commit "$previous" || { echo missing; return; }
   if git merge-base --is-ancestor "$previous" "$head" 2>/dev/null; then echo newer; return; fi
@@ -151,4 +153,4 @@ fi
 if [ "$found" = missing ]; then
   skip "forrige produksjonsbygg (${previous}) finnes ikke i historikken, heller ikke på GitHub (omskrevet gren?), så det kan ikke avgjøres om ${head} er nyere. ${override}"
 fi
-skip "${head} og forrige produksjonsbygg (${previous}) har ingen felles historikk (omskrevet gren?), så det kan ikke avgjøres hvilken som er nyest. ${override}"
+skip "verken ${head} eller forrige produksjonsbygg (${previous}) er forfar til den andre (sidelinje eller omskrevet gren?), så det kan ikke avgjøres hvilken som er nyest. ${override}"
