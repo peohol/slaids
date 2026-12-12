@@ -14,15 +14,13 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CORE_TAG } from './ci-plan.mjs'
+import { AREAS, CORE_TAG, areaTag } from './ci-plan.mjs'
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 const read = (path: string) => readFileSync(root(path), 'utf8')
 
+/** Kjernen og områdegruppene kommer fra CI-planen, som velger testene etter dem. */
 const PR_TAG = '@pr'
-const AREA_PREFIX = '@omr-'
-/** Områdegruppene, i samme rekkefølge som i dokumentet og GitHub-sak #241. */
-const AREAS = ['redigering', 'tema', 'presentasjon', 'deling', 'eksport', 'media', 'mobil', 'bibliotek']
 
 interface Selection {
   core: boolean
@@ -49,7 +47,7 @@ function taggedSelection(file: string): Selection {
   const tags = tagsIn(file)
   return {
     core: tags.includes(PR_TAG),
-    areas: AREAS.filter((area) => tags.includes(`${AREA_PREFIX}${area}`)),
+    areas: AREAS.filter((area) => tags.includes(areaTag(area))),
   }
 }
 
@@ -82,7 +80,7 @@ describe('utvalget av nettlesertestene', () => {
   })
 
   it('ingen tagg er ukjent, og hver område- og kjernetagg brukes', () => {
-    const known = [PR_TAG, ...AREAS.map((area) => `${AREA_PREFIX}${area}`)]
+    const known = [CORE_TAG, ...AREAS.map(areaTag)]
     const used = new Set(specFiles().flatMap(tagsIn))
     expect([...used].filter((tag) => !known.includes(tag))).toEqual([])
     expect(known.filter((tag) => !used.has(tag))).toEqual([])

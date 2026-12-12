@@ -59,9 +59,9 @@ Nettlesertestene er merket i tre lag. Taggene i testfilene er sannhetskilden; `n
 
 Agent-API-et og MCP-verktøyene prøves av enhetstestene i «Tester»; ingen nettlesertest kaller dem. Det av agentflyten som møter nettleseren (bildebriefen og bildedeponeringen), er i `@omr-media`.
 
-Tid, målt som summen av testenes varighet på runneren i nattkjøringen 11. desember 2026 (to arbeidere deler den omtrent i to):
+Tid, målt som summen av testenes varighet på runneren i nattkjøringen 11. desember 2026 (to arbeidere på én runner deler den omtrent i to; når planen deler et stort utvalg på flere runnere, går det raskere):
 
-| Utvalg | Kjøringer | Summert testtid | Med kjernen, to arbeidere |
+| Utvalg | Kjøringer | Summert testtid | Med kjernen, én runner |
 | --- | --- | --- | --- |
 | `@pr` (kjernen) | 49 | 134 s | ca. 1,1 min |
 | `@omr-redigering` | 105 | 327 s | ca. 3,6 min |
@@ -72,7 +72,7 @@ Tid, målt som summen av testenes varighet på runneren i nattkjøringen 11. des
 | `@omr-media` | 79 | 229 s | ca. 2,9 min |
 | `@omr-mobil` | 82 | 270 s | ca. 3,2 min |
 | `@omr-bibliotek` | 40 | 99 s | ca. 1,8 min |
-| Hele suiten | 727 | 2 774 s | ca. 25 min |
+| Hele suiten | 727 | 2 774 s | ca. 25 min (før deling på fire runnere) |
 
 Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kjernen, «Områder» hvilke grupper testene i den hører til. `scripts/e2eCi.test.ts` feiler hvis en testfil mangler i tabellen, eller hvis tabellen og taggene kommer ut av takt.
 
