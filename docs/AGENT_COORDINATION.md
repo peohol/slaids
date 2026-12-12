@@ -50,9 +50,9 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 
 ### Ny koordinatorsesjon
 - Les prosjektminnet om kontrollflyten og oversikten i prosjektmappen. Kontroller med trådlisten at kontrolltråden finnes og er aktiv.
-- Sjekk om det står en åpen sak med merket `nattfeil`, og følg § 9 («Rød nattkjøring»).
 - Hvis den ikke finnes eller er avsluttet, start en ny tråd med oppdraget «Kontroller og slå sammen PR-er etter REVIEW.md og docs/AGENT_COORDINATION.md». Oppdater prosjektminnet med den nye tråden, og si fra til aktive arbeidstråder.
 - Finn åpne PR-er som er klare og ikke slått sammen, og sørg for at hver av dem har en kontroll på gang.
+- Sjekk om det står en åpen sak med merket `nattfeil`, og følg § 9 («Rød nattkjøring»).
 
 ### Ny kontrolltråd
 - Les `REVIEW.md` og dette dokumentet fra `main`.
