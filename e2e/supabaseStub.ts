@@ -20,6 +20,8 @@ import type { BrowserContext, Route } from '@playwright/test'
 import type { AdminUser, MemberChange } from '../src/persistence/adminUsers'
 import type { SlaidsRole } from '../src/persistence/slaidsUsers'
 import { ADMIN_USERS_PATH } from '../src/routing'
+import { SHARE_FUNCTION_NAME } from '../src/sharing/shareClient'
+import { NOT_FOUND_BODY, NOT_FOUND_STATUS } from '../supabase/functions/slaids-share/access'
 
 export const SUPABASE_E2E_URL = 'https://e2e-stub.supabase.invalid'
 export const SUPABASE_E2E_KEY = 'sb_publishable_e2e_stub'
@@ -122,6 +124,31 @@ function matches(row: Row, column: string, expression: string): boolean {
       throw new Error(`supabaseStub: filteret «${expression}» er ikke støttet`)
   }
   return negated ? !result : result
+}
+
+/**
+ * Det presentasjonstriggeren (`slaids_presentations_touch`, i migreringen for
+ * mappedeling) gjør med en rad på vei inn. `before` er raden slik den var, eller
+ * `null` ved innsetting.
+ *
+ * Modellert i stedet for hoppet over fordi delingen hviler på den: å publisere
+ * og trekke tilbake er ikke redigeringer og skal la `version` stå – ellers ville
+ * neste autolagring etter Del-bryteren bli avvist som en konflikt – og en rad
+ * som ikke er publisert, beholder ingen offentlig kopi.
+ */
+function touchPresentation(row: Row, before: Row | null, folders: Row[]): void {
+  row.is_published =
+    row.is_shared === true ||
+    folders.some((folder) => folder.id === row.folder_id && folder.owner_id === row.owner_id && folder.is_shared === true)
+  if (!row.is_published) row.shared_document = null
+  else if (before && row.shared_document == null) row.shared_document = before.shared_document
+
+  if (!before) return
+  const edited = ['document', 'title', 'folder_id', 'slide_count'].some(
+    (column) => JSON.stringify(row[column]) !== JSON.stringify(before[column]),
+  )
+  if (edited && typeof before.version === 'number') row.version = before.version + 1
+  else row.version = before.version
 }
 
 const RESERVED_PARAMS = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'])
@@ -261,7 +288,35 @@ export class SupabaseStub {
     if (url.pathname.startsWith('/auth/v1/')) return this.auth(route, url)
     if (url.pathname.startsWith('/rest/v1/')) return this.rest(route, url)
     if (url.pathname.startsWith('/storage/v1/object/list/')) return json(route, 200, [])
+    if (url.pathname === `/functions/v1/${SHARE_FUNCTION_NAME}`) return this.share(route, url)
     return json(route, 404, { message: `supabaseStub: ${request.method()} ${url.pathname}` })
+  }
+
+  /**
+   * Det offentlige delings-endepunktet (`supabase/functions/slaids-share`), for
+   * en presentasjon som er delt alene: den publiserte kopien bak en aktiv token,
+   * og endepunktets ene generelle 404 for alt annet – en tilbakekalt eller ukjent
+   * token, en presentasjon i papirkurven, en eier som ikke lenger er aktiv
+   * bruker. Svaret leses av radene eierens skrivinger etterlot, så det publikum
+   * får, følger av det Del-bryteren faktisk lagret. Filer og delte mapper er
+   * ikke modellert; en test som trenger dem, ruter endepunktet selv.
+   */
+  private async share(route: Route, url: URL): Promise<void> {
+    const params = [...url.searchParams.keys()]
+    const token = url.searchParams.get('token')
+    const row =
+      route.request().method() === 'GET' && params.length === 1 && token
+        ? this.rows('slaids_presentations').find(
+            (entry) =>
+              entry.share_token === token &&
+              entry.is_shared === true &&
+              entry.deleted_at == null &&
+              entry.shared_document != null &&
+              this.isActiveMember(String(entry.owner_id)),
+          )
+        : undefined
+    if (!row) return json(route, NOT_FOUND_STATUS, NOT_FOUND_BODY)
+    return json(route, 200, row.shared_document)
   }
 
   private async auth(route: Route, url: URL): Promise<void> {
@@ -428,6 +483,7 @@ export class SupabaseStub {
             })
           }
           const row = { ...(DEFAULTS[table]?.() ?? {}), ...values }
+          if (table === 'slaids_presentations') touchPresentation(row, null, this.rows('slaids_folders'))
           this.rows(table).push(row)
           inserted.push(row)
         }
@@ -438,9 +494,9 @@ export class SupabaseStub {
         if ('owner_id' in changes && changes.owner_id !== userId) return forbidden()
         const updated = filtered()
         for (const row of updated) {
+          const before = { ...row }
           Object.assign(row, changes)
-          // The version trigger on `slaids_presentations`.
-          if (typeof row.version === 'number' && table === 'slaids_presentations') row.version += 1
+          if (table === 'slaids_presentations') touchPresentation(row, before, this.rows('slaids_folders'))
         }
         return representation ? answer(updated) : json(route, 204, undefined)
       }

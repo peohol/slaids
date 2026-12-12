@@ -8,42 +8,10 @@
 
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { audit, SCHEMES } from './axe'
-import { expect, routeLocalFonts, test as base } from './fixtures'
+import { expect, routeLocalFonts } from './fixtures'
 import { createFromLibrary, toast, waitForSaved, watchForErrors } from './helpers'
-import { SESSION_STORAGE_KEY, SupabaseStub, type StubUser } from './supabaseStub'
-
-const PEDER = 'peder@example.com'
-
-const test = base.extend<{ supabase: SupabaseStub; peder: StubUser }>({
-  supabase: async ({ context }, provide) => {
-    const stub = new SupabaseStub()
-    await stub.install(context)
-    await provide(stub)
-  },
-  peder: async ({ supabase }, provide) => {
-    await provide(supabase.addUser(PEDER, { role: 'admin' }))
-  },
-})
-
-async function requestCode(page: Page, email: string, { remember = false } = {}): Promise<void> {
-  await expect(page.getByTestId('sign-in')).toBeVisible()
-  await page.getByTestId('sign-in-email').fill(email)
-  if (remember) await page.getByTestId('sign-in-remember').check()
-  await page.getByTestId('sign-in-send').click()
-  await expect(page.getByTestId('sign-in-code')).toBeVisible()
-}
-
-/** The whole flow, from the email field to the library. */
-async function signIn(
-  page: Page,
-  supabase: SupabaseStub,
-  email: string,
-  options: { remember?: boolean } = {},
-): Promise<void> {
-  await requestCode(page, email, options)
-  await page.getByTestId('sign-in-code').fill(supabase.latestCode(email))
-  await expect(page.getByTestId('presentation-grid')).toBeVisible()
-}
+import { requestCode, signIn, test } from './signIn'
+import { SESSION_STORAGE_KEY, type SupabaseStub } from './supabaseStub'
 
 /**
  * A browser opened again after being closed: what was kept on the device

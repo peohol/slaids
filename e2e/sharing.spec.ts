@@ -8,8 +8,8 @@ import { createPresentation, presentedPage, watchForErrors } from './helpers'
  * What is worth proving here is exactly that: the control is honest about it.
  * It is present, so nobody has to guess whether Slaids can share; it refuses to
  * be pressed, so no link is ever handed out that could not work; and no QR page
- * appears, because there is no address for it to point at. Sharing's happy path
- * needs a Supabase project and is verified against one.
+ * appears, because there is no address for it to point at. Sharing itself
+ * needs the Supabase build and is tested there, in `sharing-auth.spec.ts`.
  */
 test.describe('deling i lokal modus', () => {
   test('viser Del rett før Vis, men avslått', { tag: ['@pr', '@omr-deling'] }, async ({ page }) => {
