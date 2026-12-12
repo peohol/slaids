@@ -105,12 +105,6 @@ relation() {
 case "$VERCEL_ENV" in
   production) ;;
   preview)
-    echo "MIDLERTIDIG: owner=${VERCEL_GIT_REPO_OWNER:-mangler} slug=${VERCEL_GIT_REPO_SLUG:-mangler} provider=${VERCEL_GIT_PROVIDER:-mangler} previous=${VERCEL_GIT_PREVIOUS_SHA:-mangler} node=$(command -v node || echo mangler) $(node --version 2>/dev/null) remotes=$(git remote | tr '\n' ' ') depth=$(git rev-list --count HEAD 2>/dev/null) sh=$(readlink -f /bin/sh)"
-    echo "MIDLERTIDIG: melding=$(commit_message | head -1)"
-    head=$VERCEL_GIT_COMMIT_SHA; previous=d7d79a67e6215e17afd72c52398d602f2de57ded
-    has_commit "$previous" && echo "MIDLERTIDIG: d7d79a67e6215e17afd72c52398d602f2de57ded fantes fra før" || echo "MIDLERTIDIG: d7d79a67e6215e17afd72c52398d602f2de57ded mangler før henting"
-    started=$(date +%s); fetch_history; echo "MIDLERTIDIG: henting tok $(( $(date +%s) - started )) s, relasjon=$(relation)"
-    node "$(dirname "$0")/ci-plan.mjs" driftseffekt "$previous" "$head"; echo "MIDLERTIDIG: driftseffekt-kode=$?"
     if commit_message | grep -qiF "$MARKER"; then
       build "commiten er merket $MARKER, så et menneske skal vurdere den før sammenslåing."
     fi
