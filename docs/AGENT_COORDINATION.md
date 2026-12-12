@@ -252,7 +252,7 @@ Prinsippet er at testomfanget står i forhold til risiko, og at samme omfattende
 
 - Hele suiten kjøres hver natt på `main`. En rød kjøring betyr at noe på `main` er brukket eller ustabilt, og rettes som en vanlig feil i en egen PR. Testen fjernes ikke og dempes ikke.
 - En rød natt åpner eller oppdaterer automatisk én GitHub-sak, og en grønn natt lukker den. Detaljene står i [E2E_CI.md](E2E_CI.md).
-- Prosjektkoordinatoren sjekker ved oppstart av en sesjon og når nytt arbeid fordeles, om saken er åpen. Er den det, starter koordinatoren en arbeidstråd som finner årsaken (designregresjon, foreldet referansebilde eller ustabil test) og retter den. Et referansebilde oppdateres aldri bare for å få grønt.
+- Prosjektkoordinatoren har en daglig planlagt sjekk i Claude-prosjektet som ser etter den åpne saken. Koordinatoren sjekker også ved oppstart av en koordinatorsesjon. Er saken åpen og ingen arbeidstråd allerede retter den, starter koordinatoren en arbeidstråd som finner årsaken (designregresjon, foreldet referansebilde eller ustabil test) og retter den. Et referansebilde oppdateres aldri bare for å få grønt.
 
 ## 10. Oversikt
 
