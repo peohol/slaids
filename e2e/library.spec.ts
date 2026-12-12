@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 test.describe('presentation library', () => {
-  test('runs in local mode without a sign-in gate, and says so', async ({ page }) => {
+  test('runs in local mode without a sign-in gate, and says so', { tag: '@omr-bibliotek' }, async ({ page }) => {
     // No Supabase configuration in this build: the library is reachable straight
     // away, and the footer describes the browser storage it actually uses.
     await page.goto('/')
@@ -22,7 +22,7 @@ test.describe('presentation library', () => {
     await expect(page.getByTestId('library-footer')).toContainText(/lokalt|nettleseren/i)
   })
 
-  test('creates, opens and lists a presentation', { tag: '@pr' }, async ({ page }) => {
+  test('creates, opens and lists a presentation', { tag: ['@pr', '@omr-bibliotek'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
     await expect(page.getByTestId('presentation-grid')).toBeVisible()
@@ -52,7 +52,7 @@ test.describe('presentation library', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('takes a name too long for one line and sets it smaller on the forside', async ({ page }) => {
+  test('takes a name too long for one line and sets it smaller on the forside', { tag: '@omr-bibliotek' }, async ({ page }) => {
     // Navnet er også forsidens første linje. En person nektes aldri et navn
     // fordi det er langt: linjen settes i mindre skrift og merkes.
     await page.goto('/')
@@ -71,7 +71,7 @@ test.describe('presentation library', () => {
     expect(await worstOverflow(page)).toBeLessThan(1)
   })
 
-  test('renames, duplicates and deletes into the trash', async ({ page }) => {
+  test('renames, duplicates and deletes into the trash', { tag: '@omr-bibliotek' }, async ({ page }) => {
     await createPresentation(page, 'Original')
     await page.getByTestId('back-to-library').click()
 
@@ -97,7 +97,7 @@ test.describe('presentation library', () => {
     await expect(page.getByTestId('trash-view')).toHaveText(/Søppelkasse \(1\)/)
   })
 
-  test('copies the presentation id without opening the presentation', async ({ page, context }) => {
+  test('copies the presentation id without opening the presentation', { tag: '@omr-bibliotek' }, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
       origin: 'http://127.0.0.1:4173',
     })
@@ -139,7 +139,7 @@ test.describe('presentation library', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(presentationId)
   })
 
-  test('restores from the trash, deletes for good, and empties it', async ({ page }) => {
+  test('restores from the trash, deletes for good, and empties it', { tag: '@omr-bibliotek' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Angret')
     await page.getByTestId('back-to-library').click()
@@ -195,7 +195,7 @@ test.describe('presentation library', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('says how much room each presentation takes', async ({ page }) => {
+  test('says how much room each presentation takes', { tag: '@omr-bibliotek' }, async ({ page }) => {
     await createPresentation(page, 'Størrelse')
     await page.getByTestId('back-to-library').click()
 
@@ -208,14 +208,14 @@ test.describe('presentation library', () => {
     ).toHaveText(/slides · .* · \d+(\.\d+)? (B|kB)$/)
   })
 
-  test('remembers the open presentation across a reload', { tag: '@pr' }, async ({ page }) => {
+  test('remembers the open presentation across a reload', { tag: ['@pr', '@omr-bibliotek'] }, async ({ page }) => {
     await createPresentation(page, 'Husk meg')
     await page.reload()
     await expect(page.getByTestId('editor')).toBeVisible()
     await expect(page.getByTestId('presentation-title')).toHaveText('Husk meg')
   })
 
-  test('organises presentations in folders', async ({ page }) => {
+  test('organises presentations in folders', { tag: '@omr-bibliotek' }, async ({ page }) => {
     await createPresentation(page, 'I mappe')
     await page.getByTestId('back-to-library').click()
 
@@ -256,7 +256,7 @@ test.describe('presentation library', () => {
     await expect(page.getByTestId('folder-item')).toHaveCount(0)
   })
 
-  test('exports a presentation to a .slaids file', async ({ page }) => {
+  test('exports a presentation to a .slaids file', { tag: '@omr-bibliotek' }, async ({ page }) => {
     await createPresentation(page, 'Eksport')
     await page.getByTestId('back-to-library').click()
     const download = page.waitForEvent('download')

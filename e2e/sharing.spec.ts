@@ -12,7 +12,7 @@ import { createPresentation, presentedPage, watchForErrors } from './helpers'
  * needs a Supabase project and is verified against one.
  */
 test.describe('deling i lokal modus', () => {
-  test('viser Del rett før Vis, men avslått', { tag: '@pr' }, async ({ page }) => {
+  test('viser Del rett før Vis, men avslått', { tag: ['@pr', '@omr-deling'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Uten Supabase')
 
@@ -42,7 +42,7 @@ test.describe('deling i lokal modus', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('en delingsadresse som ikke finnes gir ingen presentasjon', { tag: '@pr' }, async ({ page }) => {
+  test('en delingsadresse som ikke finnes gir ingen presentasjon', { tag: ['@pr', '@omr-deling'] }, async ({ page }) => {
     // Direkte navigasjon til /s/<token>: SPA-ruten svarer, og svaret er at
     // lenken ikke er aktiv — aldri en presentasjon, og aldri editoren.
     await page.goto('/s/3f2a1b0c-1111-4222-8333-444455556666')
@@ -62,7 +62,7 @@ test.describe('deling i lokal modus', () => {
  */
 test.describe('ødelagte delingsadresser', () => {
   for (const path of ['/s/abc', '/s/3f2a1b0c-1111', '/s/', '/s']) {
-    test(`«${path}» blir på den offentlige siden`, async ({ page }) => {
+    test(`«${path}» blir på den offentlige siden`, { tag: '@omr-deling' }, async ({ page }) => {
       const shareCalls: string[] = []
       page.on('request', (request) => {
         if (request.url().includes('slaids-share')) shareCalls.push(request.url())
@@ -91,7 +91,7 @@ test.describe('ødelagte delingsadresser', () => {
  * en mappeadresse – også en ødelagt – blir på den offentlige siden.
  */
 test.describe('deling av mapper i lokal modus', () => {
-  test('knappen står synlig på mapperaden og er avslått med en forklaring', async ({ page }) => {
+  test('knappen står synlig på mapperaden og er avslått med en forklaring', { tag: '@omr-deling' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'I en mappe')
     await page.getByTestId('back-to-library').click()
@@ -121,7 +121,7 @@ test.describe('deling av mapper i lokal modus', () => {
   })
 
   for (const path of ['/s/f/abc', '/s/f/', '/s/f']) {
-    test(`«${path}» blir på den offentlige siden`, async ({ page }) => {
+    test(`«${path}» blir på den offentlige siden`, { tag: '@omr-deling' }, async ({ page }) => {
       const shareCalls: string[] = []
       page.on('request', (request) => {
         if (request.url().includes('slaids-share')) shareCalls.push(request.url())

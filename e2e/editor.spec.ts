@@ -23,7 +23,7 @@ import {
 } from './helpers'
 
 test.describe('slides and content', () => {
-  test('adds, duplicates, reorders and deletes slides', { tag: '@pr' }, async ({ page }) => {
+  test('adds, duplicates, reorders and deletes slides', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Slides')
     // The front section and the one slide a new deck opens onto.
@@ -52,7 +52,7 @@ test.describe('slides and content', () => {
    * slide tools were squeezed out of every item's clipped box, so there was no
    * way left to delete a slide at all.
    */
-  test('keeps every slide\'s menu reachable once the strip overflows', async ({ page }) => {
+  test('keeps every slide\'s menu reachable once the strip overflows', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Lang filmstripe')
     for (let i = 0; i < 7; i += 1) {
       await page.getByTestId('add-slide').click()
@@ -77,7 +77,7 @@ test.describe('slides and content', () => {
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(8)
   })
 
-  test('clicking a slide navigates, dragging anywhere above its tools reorders', async ({
+  test('clicking a slide navigates, dragging anywhere above its tools reorders', { tag: '@omr-redigering' }, async ({
     page,
   }) => {
     // Tall enough that the whole strip is on screen: every drag below aims at
@@ -155,7 +155,7 @@ test.describe('slides and content', () => {
    * What is checked is the style each entry is given at the moment it is moved:
    * every change of place has to arrive with a transition that takes time.
    */
-  test('every swap while dragging a slide is animated, there and back', async ({ page }) => {
+  test('every swap while dragging a slide is animated, there and back', { tag: '@omr-redigering' }, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 1200 })
     await createPresentation(page, 'Animerte bytter')
     for (let i = 0; i < 2; i += 1) {
@@ -226,7 +226,7 @@ test.describe('slides and content', () => {
    * the same way — so this is also the desktop's guarantee that the road a
    * phone takes leads to the same deck.
    */
-  test('reorders slides from the strip without dragging anything', async ({ page }) => {
+  test('reorders slides from the strip without dragging anything', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Flytt uten dra')
     for (let i = 0; i < 2; i += 1) {
       await page.getByTestId('add-slide').click()
@@ -271,7 +271,7 @@ test.describe('slides and content', () => {
    * thumbnail opens it with the first entry focused, an entry runs, and the
    * focus comes back to the strip rather than falling to the page.
    */
-  test('reorders a slide with the keyboard through its menu', async ({ page }) => {
+  test('reorders a slide with the keyboard through its menu', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Tastatur')
     for (let i = 0; i < 2; i += 1) {
       await page.getByTestId('add-slide').click()
@@ -307,7 +307,7 @@ test.describe('slides and content', () => {
     await expect(more).toBeFocused()
   })
 
-  test('switches between slides from the filmstrip', { tag: '@pr' }, async ({ page }) => {
+  test('switches between slides from the filmstrip', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Navigasjon')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Første slide')
@@ -326,7 +326,7 @@ test.describe('slides and content', () => {
     await expectCurrentPage(page, 'Slide 3 av 3')
   })
 
-  test('toggles the title zone and restores the main area', { tag: '@pr' }, async ({ page }) => {
+  test('toggles the title zone and restores the main area', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Overskrift')
     await expect(page.getByTestId('slide-title')).toBeVisible()
     const withTitle = (await zoneRects(page))[0]
@@ -344,7 +344,7 @@ test.describe('slides and content', () => {
     expect(again.h).toBeCloseTo(withTitle.h, 0)
   })
 
-  test('fjerner en tittel med tekst uten å spørre, og henter den tilbake', async ({ page }) => {
+  test('fjerner en tittel med tekst uten å spørre, og henter den tilbake', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Overskriftstekst')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Tekst som ikke skal forsvinne')
@@ -357,7 +357,7 @@ test.describe('slides and content', () => {
     await expect(stage(page)).toContainText('Tekst som ikke skal forsvinne')
   })
 
-  test('writes a slide title and body text that survive a reload', { tag: '@pr' }, async ({ page }) => {
+  test('writes a slide title and body text that survive a reload', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Tekst')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('En tittel som lagres')
@@ -383,7 +383,7 @@ test.describe('slides and content', () => {
    * where the pointer is, so a press held still is simply a press held still —
    * no view moves, no control appears, and the text stays where it was typed.
    */
-  test('a press held still on the desktop stage is not a mobile long press', async ({ page }) => {
+  test('a press held still on the desktop stage is not a mobile long press', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Musetrykk')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -407,7 +407,7 @@ test.describe('slides and content', () => {
     await expect(page.getByTestId('slide-title')).toContainText('Tittelen også')
   })
 
-  test('applies bold formatting through the text toolbar', { tag: '@pr' }, async ({ page }) => {
+  test('applies bold formatting through the text toolbar', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Formatering')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -422,7 +422,7 @@ test.describe('slides and content', () => {
     await expect(field.locator('ul li')).toHaveCount(1)
   })
 
-  test('converts a container into a titled card, keeping the text', { tag: '@pr' }, async ({ page }) => {
+  test('converts a container into a titled card, keeping the text', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Konvertering')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'container')
@@ -436,7 +436,7 @@ test.describe('slides and content', () => {
     await expect(page.locator('[data-testid="stage-slide"] .zone-content--titled')).toBeVisible()
   })
 
-  test('undoes and redoes a structural change', { tag: '@pr' }, async ({ page }) => {
+  test('undoes and redoes a structural change', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Angre')
     await enterZoneMode(page)
     await page.getByTestId('inspector-action-split').click()
@@ -449,7 +449,7 @@ test.describe('slides and content', () => {
     expect(await zoneRects(page)).toHaveLength(2)
   })
 
-  test('changes the presentation typography globally', async ({ page }) => {
+  test('changes the presentation typography globally', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Tema')
     await openTheme(page, 'fonts')
     await expect(page.getByTestId('theme-workspace')).toBeVisible()
@@ -471,7 +471,7 @@ test.describe('slides and content', () => {
    * two different zones, so the button follows the selection rather than
    * remembering the first ratio it was given.
    */
-  test('copies the selected zone\'s aspect ratio from the zone panel', async ({ page, context }) => {
+  test('copies the selected zone\'s aspect ratio from the zone panel', { tag: '@omr-redigering' }, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
       origin: 'http://127.0.0.1:4173',
     })

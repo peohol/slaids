@@ -15,7 +15,7 @@ import { decodePng, lightestBleed } from './png'
 test.use({ deviceScaleFactor: 2 })
 
 test.describe('card chrome', () => {
-  test('leaves no pale fringe along a coloured header', async ({ page }) => {
+  test('leaves no pale fringe along a coloured header', { tag: '@omr-tema' }, async ({ page }) => {
     await createPresentation(page, 'Kant')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'titled-card')
@@ -43,7 +43,7 @@ test.describe('card chrome', () => {
     expect(lightestBleed(bitmap, slide, headerColour)).toBeLessThanOrEqual(3)
   })
 
-  test('casts its shadow into the gap', async ({ page }) => {
+  test('casts its shadow into the gap', { tag: '@omr-tema' }, async ({ page }) => {
     await createPresentation(page, 'Skygge')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')

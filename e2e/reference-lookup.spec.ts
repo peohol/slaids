@@ -23,7 +23,7 @@ async function pasteIdentifier(dialog: Locator, value: string): Promise<void> {
 
 const cors = { 'access-control-allow-origin': '*' }
 
-test('innlimt DOI fyller redigerbare felter og lagres først ved bekreftelse', async ({ page }) => {
+test('innlimt DOI fyller redigerbare felter og lagres først ved bekreftelse', { tag: '@omr-redigering' }, async ({ page }) => {
   await page.route('https://api.crossref.org/works/**', (route) =>
     route.fulfill({
       headers: cors,
@@ -48,7 +48,7 @@ test('innlimt DOI fyller redigerbare felter og lagres først ved bekreftelse', a
   await expect(dialog.getByTestId('reference-row')).toContainText('Justerte opplysninger')
 })
 
-test('innlimt PubMed-ID bruker PubMed-posten med nøyaktig samme ID', async ({ page }) => {
+test('innlimt PubMed-ID bruker PubMed-posten med nøyaktig samme ID', { tag: '@omr-redigering' }, async ({ page }) => {
   await page.route('https://www.ebi.ac.uk/europepmc/webservices/rest/search?*', (route) => {
     const search = new URL(route.request().url())
     expect(search.searchParams.get('query')).toBe('EXT_ID:12345678 AND SRC:MED')
@@ -79,7 +79,7 @@ test('innlimt PubMed-ID bruker PubMed-posten med nøyaktig samme ID', async ({ p
   await expect(dialog.getByLabel('Hyperkobling')).toHaveValue('https://pubmed.ncbi.nlm.nih.gov/12345678/')
 })
 
-test('DOI som Crossref ikke kjenner slås opp i DataCite', async ({ page }) => {
+test('DOI som Crossref ikke kjenner slås opp i DataCite', { tag: '@omr-redigering' }, async ({ page }) => {
   await page.route('https://api.crossref.org/works/**', (route) =>
     route.fulfill({ headers: cors, status: 404 }),
   )
@@ -106,7 +106,7 @@ test('DOI som Crossref ikke kjenner slås opp i DataCite', async ({ page }) => {
   await expect(dialog.getByLabel('Hyperkobling')).toHaveValue('https://doi.org/10.1234/datasett')
 })
 
-test('innlimt DOI-lenke i teksten blir et nummer med en gang og fylles ut i bakgrunnen', { tag: '@pr' }, async ({ page }) => {
+test('innlimt DOI-lenke i teksten blir et nummer med en gang og fylles ut i bakgrunnen', { tag: '@omr-redigering' }, async ({ page }) => {
   let answer: (() => Promise<void>) | null = null
   await page.route('https://api.crossref.org/works/**', (route) => {
     answer = () =>
@@ -144,7 +144,7 @@ test('innlimt DOI-lenke i teksten blir et nummer med en gang og fylles ut i bakg
   await expect(dialog.getByTestId('reference-row')).toContainText('Søvn og læring')
 })
 
-test('skrevet PubMed-lenke blir et nummer når den avsluttes med mellomrom', async ({ page }) => {
+test('skrevet PubMed-lenke blir et nummer når den avsluttes med mellomrom', { tag: '@omr-redigering' }, async ({ page }) => {
   await page.route('https://www.ebi.ac.uk/europepmc/webservices/rest/search?*', (route) =>
     route.fulfill({
       headers: cors,
@@ -166,7 +166,7 @@ test('skrevet PubMed-lenke blir et nummer når den avsluttes med mellomrom', asy
   await expect(row).toContainText('doi.org/10.5555/artikkel')
 })
 
-test('samme artikkel limt inn som PubMed-lenke etter omlasting får samme nummer, og markøren blir der den var', async ({ page }) => {
+test('samme artikkel limt inn som PubMed-lenke etter omlasting får samme nummer, og markøren blir der den var', { tag: '@omr-redigering' }, async ({ page }) => {
   await page.route('https://api.crossref.org/works/**', (route) =>
     route.fulfill({ headers: cors, json: { message: { title: ['En artikkel'] } } }),
   )

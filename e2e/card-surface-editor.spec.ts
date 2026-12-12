@@ -75,7 +75,7 @@ async function openEffects(page: Page): Promise<Locator> {
 }
 
 test.describe('kortenes gjennomsiktighet i editoren', () => {
-  test('fellesverdiens glidebryter: utkast under draget, ett angresteg, Escape legger tilbake', { tag: '@pr' }, async ({ page }) => {
+  test('fellesverdiens glidebryter: utkast under draget, ett angresteg, Escape legger tilbake', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await deckWithCard(page)
     await expectOpacity(card(page), 1)
@@ -130,7 +130,7 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('en frikoblet gruppe står fast når fellesverdien endres, og kobles igjen', { tag: '@pr' }, async ({ page }) => {
+  test('en frikoblet gruppe står fast når fellesverdien endres, og kobles igjen', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await deckWithCard(page)
     const tab = await openEffects(page)
@@ -157,7 +157,7 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('kortets eget valg i egenskapspanelet, og koblingen gir temaets verdi tilbake', { tag: '@pr' }, async ({ page }) => {
+  test('kortets eget valg i egenskapspanelet, og koblingen gir temaets verdi tilbake', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await deckWithCard(page)
     await card(page).click()
@@ -209,7 +209,7 @@ test.describe('kortenes gjennomsiktighet i editoren', () => {
 })
 
 test.describe('kortenes gjennomsiktighet i «Bilde-PDF»', () => {
-  test('beholder dekkevnen, uskarpheten og den lesbare teksten', { tag: '@pr' }, async ({ page }) => {
+  test('beholder dekkevnen, uskarpheten og den lesbare teksten', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeExportFonts(page)
     await page.goto('/')
     await page.getByTestId('new-presentation').click()
@@ -273,7 +273,7 @@ test.describe('kortenes gjennomsiktighet på en telefon', () => {
   const { defaultBrowserType: _browser, ...phone } = devices['Pixel 7']
   test.use(phone)
 
-  test('tallfeltene stiller kortet uten å dra', async ({ page }) => {
+  test('tallfeltene stiller kortet uten å dra', { tag: '@omr-mobil' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await createPresentation(page, 'Gjennomsiktige kort')
     await openPanel(page, 'zone')

@@ -54,7 +54,7 @@ async function progressBar(page: Page): Promise<{
 }
 
 test.describe('presentation mode', () => {
-  test('navigates slides with the keyboard and exits with Escape', { tag: '@pr' }, async ({ page }) => {
+  test('navigates slides with the keyboard and exits with Escape', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Visning')
     await page.getByTestId('add-slide').click()
@@ -80,7 +80,7 @@ test.describe('presentation mode', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('returns to the last slide shown, not the one presenting started from', async ({ page }) => {
+  test('returns to the last slide shown, not the one presenting started from', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Tilbake til riktig slide')
     await page.getByTestId('add-slide').click()
     await page.getByTestId('add-slide').click()
@@ -100,7 +100,7 @@ test.describe('presentation mode', () => {
     await expect(page.getByTestId('filmstrip-item').last()).toHaveClass(/filmstrip__item--active/)
   })
 
-  test('renders the same content as the editor', { tag: '@pr' }, async ({ page }) => {
+  test('renders the same content as the editor', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
     await createPresentation(page, 'Samme innhold')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Tittel i visning')
@@ -123,7 +123,7 @@ test.describe('presentation mode', () => {
    * it, which is what § 44.5.7 means by «valgbar tekst tolkes aldri som
    * navigasjon».
    */
-  test('selecting text with the mouse does not turn the page', async ({ page }) => {
+  test('selecting text with the mouse does not turn the page', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Markering')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -156,7 +156,7 @@ test.describe('presentation mode', () => {
       .toBe(before.index + 1)
   })
 
-  test('viser referansesliden uten fremdriftsindikator', { tag: '@pr' }, async ({ page }) => {
+  test('viser referansesliden uten fremdriftsindikator', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Referanser')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -190,7 +190,7 @@ test.describe('presentation mode', () => {
     await expect.poll(async () => (await progressBar(page))?.present ?? false).toBe(false)
   })
 
-  test('leaves the derived slide when an authored slide is selected again', async ({ page }) => {
+  test('leaves the derived slide when an authored slide is selected again', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Tilbake til egen slide')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -217,7 +217,7 @@ test.describe('presentation mode', () => {
     await expect(page.getByTestId('stage-note')).toBeHidden()
   })
 
-  test('follows a link in a slide without advancing the deck', async ({ page }) => {
+  test('follows a link in a slide without advancing the deck', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Lenker i visning')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -250,7 +250,7 @@ test.describe('presentation mode', () => {
     await expect.poll(() => presentedPage(page)).toEqual({ index: 3, count: 3 })
   })
 
-  test('shows several sources cited together as one citation', async ({ page }) => {
+  test('shows several sources cited together as one citation', { tag: '@omr-presentasjon' }, async ({ page }) => {
     // The merge rewrites the whole document from inside a command, which is
     // exactly where a nested dispatch leaves ProseMirror holding a transaction
     // built on a state that no longer exists. That surfaces as a page error and
@@ -276,7 +276,7 @@ test.describe('presentation mode', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('opens the reference list from a citation', async ({ page }) => {
+  test('opens the reference list from a citation', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Klikkbar kilde')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -298,7 +298,7 @@ test.describe('presentation mode', () => {
     )
   })
 
-  test('removes the derived slide when the last citation goes away', async ({ page }) => {
+  test('removes the derived slide when the last citation goes away', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await createPresentation(page, 'Uten kilder')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -316,7 +316,7 @@ test.describe('presentation mode', () => {
     await expect(page.getByTestId('filmstrip-derived')).toHaveCount(0)
   })
 
-  test('draws a progress indicator on every ordinary page after the cover', async ({ page }) => {
+  test('draws a progress indicator on every ordinary page after the cover', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Fremdrift')
     await page.getByTestId('add-slide').click()

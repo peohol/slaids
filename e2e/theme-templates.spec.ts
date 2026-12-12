@@ -114,7 +114,7 @@ function templateNamed(page: Page, name: string): Locator {
 test.describe('temamaler', () => {
   test(
     'lagres med logo og farger, og brukes på et annet dekk i ett angrebart steg',
-    { tag: '@pr' },
+    { tag: ['@omr-tema', '@omr-bibliotek'] },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await page.goto('/')
@@ -181,7 +181,7 @@ test.describe('temamaler', () => {
       .toBeGreaterThan(0)
   })
 
-  test('en mal valgt som standard brukes av nye presentasjoner, og kan velges bort', async ({ page }) => {
+  test('en mal valgt som standard brukes av nye presentasjoner, og kan velges bort', { tag: ['@omr-tema', '@omr-bibliotek'] }, async ({ page }) => {
     await page.goto('/')
     await newDeck(page, 'Kilde')
     await styleDeck(page)
@@ -225,7 +225,7 @@ test.describe('temamaler', () => {
 
     test(
       'tar malen i bruk, og lagrer nytt navn, ny synlighet og nytt tema over den',
-      { tag: '@pr' },
+      { tag: '@omr-tema' },
       async ({ page }) => {
         const guard = watchForErrors(page)
         await templateAndFreshDeck(page)
@@ -275,7 +275,7 @@ test.describe('temamaler', () => {
       },
     )
 
-    test('«Avbryt» setter presentasjonen tilbake og lar malen være', async ({ page }) => {
+    test('«Avbryt» setter presentasjonen tilbake og lar malen være', { tag: '@omr-tema' }, async ({ page }) => {
       await templateAndFreshDeck(page)
       await templateNamed(page, 'Firma').getByTestId('theme-template-edit').click()
       await expectShadows(page, false)
@@ -418,7 +418,7 @@ test.describe('temamaler', () => {
   test.describe('på telefon', () => {
     test.use({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true })
 
-    test('lagres og brukes med fingeren', async ({ page }) => {
+    test('lagres og brukes med fingeren', { tag: '@omr-mobil' }, async ({ page }) => {
       await page.goto('/')
       await newDeck(page, 'Kilde')
       await styleDeck(page)

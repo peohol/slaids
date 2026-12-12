@@ -40,7 +40,7 @@ function targets(page: Page) {
 }
 
 test.describe('presentasjonstrinn på stor skjerm', () => {
-  test('tema og trinn deler bunnflaten, og sammenfoldet er det vanlig redigering igjen', { tag: '@pr' }, async ({ page }) => {
+  test('tema og trinn deler bunnflaten, og sammenfoldet er det vanlig redigering igjen', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await nestedContentDeck(page, 'Deling')
     await openSteps(page)
@@ -68,7 +68,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('et trinn lages fra markeringen, forhåndsvises, endres og kan angres', { tag: '@pr' }, async ({ page }) => {
+  test('et trinn lages fra markeringen, forhåndsvises, endres og kan angres', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await nestedContentDeck(page, 'Trinn')
     await openSteps(page)
@@ -126,7 +126,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('trinn dupliseres, flyttes og slettes, og avspillingen blar med tastene', { tag: '@pr' }, async ({ page }) => {
+  test('trinn dupliseres, flyttes og slettes, og avspillingen blar med tastene', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await nestedContentDeck(page, 'Rekkefølge')
     await openSteps(page)
@@ -176,7 +176,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('avspillingen gir tastaturet tilbake når scenen forsvinner, og Enter på en knapp trykker på knappen', { tag: '@pr' }, async ({ page }) => {
+  test('avspillingen gir tastaturet tilbake når scenen forsvinner, og Enter på en knapp trykker på knappen', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await nestedContentDeck(page, 'Tastatur')
     await openSteps(page)
@@ -247,7 +247,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('en inndeling har bare overgangen, og sier hvorfor den ikke har trinn', { tag: '@pr' }, async ({ page }) => {
+  test('en inndeling har bare overgangen, og sier hvorfor den ikke har trinn', { tag: '@omr-presentasjon' }, async ({ page }) => {
     await nestedContentDeck(page, 'Inndeling')
     await openSteps(page)
     // Forsiden er en inndeling.
@@ -262,7 +262,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
 test.describe('presentasjonstrinn på telefon', () => {
   test.use({ hasTouch: true })
 
-  test('et trinn kan lages og forhåndsvises med fingeren', { tag: '@pr' }, async ({ page }) => {
+  test('et trinn kan lages og forhåndsvises med fingeren', { tag: ['@omr-presentasjon', '@omr-mobil'] }, async ({ page }) => {
     const watcher = watchForErrors(page)
     // Dekket bygges i sonemodus på stor skjerm; telefonen tar over etterpå.
     await nestedContentDeck(page, 'Telefon')

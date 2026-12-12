@@ -71,7 +71,7 @@ async function stageBackground(page: Page): Promise<string> {
 }
 
 test.describe('forsiden', () => {
-  test('er dekkets første slide, og kan ikke byttes ut med en vanlig', async ({ page }) => {
+  test('er dekkets første slide, og kan ikke byttes ut med en vanlig', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Med forside')
 
@@ -96,7 +96,7 @@ test.describe('forsiden', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('viser dekkets navn, og tar imot overskrift og underoverskrift', async ({ page }) => {
+  test('viser dekkets navn, og tar imot overskrift og underoverskrift', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Kvartalsrapport')
 
@@ -124,7 +124,7 @@ test.describe('forsiden', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('klipper aldri en linje – for lang tekst settes i mindre skrift og merkes', async ({ page }) => {
+  test('klipper aldri en linje – for lang tekst settes i mindre skrift og merkes', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Lang forside')
 
@@ -156,7 +156,7 @@ test.describe('forsiden', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('merker bare en linje som faktisk er satt mindre, og merket står på pillen', { tag: '@pr' }, async ({ page }) => {
+  test('merker bare en linje som faktisk er satt mindre, og merket står på pillen', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Merke')
     await addPage(page, 'section')
@@ -201,7 +201,7 @@ test.describe('forsiden', () => {
 })
 
 test.describe('seksjonsfarger', () => {
-  test('gir aksentfargen sin til overskrifter som ikke har valgt en egen', async ({ page }) => {
+  test('gir aksentfargen sin til overskrifter som ikke har valgt en egen', { tag: '@omr-tema' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Farger')
 
@@ -250,7 +250,7 @@ test.describe('seksjonsfarger', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('ordner fargene etter fargetone, og tar imot en hvilken som helst farge fra systemets fargevelger', async ({ page }) => {
+  test('ordner fargene etter fargetone, og tar imot en hvilken som helst farge fra systemets fargevelger', { tag: '@omr-tema' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Egen farge')
     await selectPage(page, 0)
@@ -307,7 +307,7 @@ test.describe('seksjonsfarger', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('gjelder fram til neste seksjon, og ikke lenger', async ({ page }) => {
+  test('gjelder fram til neste seksjon, og ikke lenger', { tag: '@omr-tema' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'To deler')
 

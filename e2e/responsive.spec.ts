@@ -46,7 +46,7 @@ for (const { name, width, height, touch } of VIEWPORTS) {
   test.describe(`${name} ${width} × ${height}`, () => {
     test.use({ viewport: { width, height }, isMobile: touch, hasTouch: touch })
 
-    test('biblioteket og editoren i alle modi og paneler uten sideveis rulling', async ({ page }) => {
+    test('biblioteket og editoren i alle modi og paneler uten sideveis rulling', { tag: '@omr-mobil' }, async ({ page }) => {
       await createPresentation(page, 'Kvartalsrapport for tredje kvartal 2026')
       await expect(page.getByTestId('back-to-library')).toBeInViewport({ ratio: 1 })
 

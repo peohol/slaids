@@ -54,7 +54,7 @@ function noYouTubeContact(traffic: VideoTraffic): void {
 }
 
 test.describe('video i editoren', () => {
-  test('ny videoslide fra filmstripen, med feil ved feltet og uten kontakt med YouTube', { tag: '@pr' }, async ({ page, context }) => {
+  test('ny videoslide fra filmstripen, med feil ved feltet og uten kontakt med YouTube', { tag: '@omr-media' }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Videoslide')
@@ -101,7 +101,7 @@ test.describe('video i editoren', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('video i en sone: tom sone spør etter lenken, og plassholderen kan endres', async ({ page, context }) => {
+  test('video i en sone: tom sone spør etter lenken, og plassholderen kan endres', { tag: '@omr-media' }, async ({ page, context }) => {
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Videosone')
 
@@ -149,7 +149,7 @@ test.describe('video i editoren', () => {
 })
 
 test.describe('video i presentasjonen', () => {
-  test('spilles bare etter et trykk, i en ramme uten avsender, og stanses ved sidebytte', { tag: '@pr' }, async ({ page, context }) => {
+  test('spilles bare etter et trykk, i en ramme uten avsender, og stanses ved sidebytte', { tag: ['@pr', '@omr-media'] }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Avspilling')
@@ -246,7 +246,7 @@ test.describe('flere videoer på en side', () => {
   const surfaceOf = (page: Page, label: string) =>
     page.getByTestId('present-view').getByTestId('video-surface').nth(ORDER[label])
 
-  test('små soner betjenes utenfor sonen, og høyst én video starter av seg selv', async ({ page, context }) => {
+  test('små soner betjenes utenfor sonen, og høyst én video starter av seg selv', { tag: '@omr-media' }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     await serveVideoHost(context)
     await deckWithZones(page)
@@ -323,7 +323,7 @@ test.describe('flere videoer på en side', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('mange små videoer med lange navn: linja holder seg liten, og navigasjonen er alltid der', async ({
+  test('mange små videoer med lange navn: linja holder seg liten, og navigasjonen er alltid der', { tag: '@omr-media' }, async ({
     page,
     context,
   }) => {
@@ -400,7 +400,7 @@ test.describe('flere videoer på en side', () => {
 test.describe('Vimeo', () => {
   const vimeo = (id: string, extra = '') => `https://vimeo.com/${id}${extra}`
 
-  test('samme dialog og avspilling: leverandøren finnes fra lenken, og delingsnøkkelen følger med', { tag: '@pr' }, async ({ page, context }) => {
+  test('samme dialog og avspilling: leverandøren finnes fra lenken, og delingsnøkkelen følger med', { tag: '@omr-media' }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Vimeo')
@@ -502,7 +502,7 @@ test.describe('Google Drive', () => {
   const fileUrl = (action: 'view' | 'preview') =>
     `https://drive.google.com/file/d/${DRIVE_IDS.playable}/${action}?resourcekey=${DRIVE_IDS.resourceKey}`
 
-  test('Drives egen spiller: ingen valg Slaids ikke kan håndheve, ingen avsender, og borte når fanen skjules', { tag: '@pr' }, async ({ page, context }) => {
+  test('Drives egen spiller: ingen valg Slaids ikke kan håndheve, ingen avsender, og borte når fanen skjules', { tag: '@omr-media' }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Drive')
@@ -577,7 +577,7 @@ test.describe('Google Drive', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('en feilside fra Drive i rammen: reserveveien under spilleren virker uten sidebytte', { tag: '@pr' }, async ({ page, context }) => {
+  test('en feilside fra Drive i rammen: reserveveien under spilleren virker uten sidebytte', { tag: '@omr-media' }, async ({ page, context }) => {
     const guard = watchForErrors(page)
     const traffic = await serveVideoHost(context)
     await createPresentation(page, 'Drive med feil')

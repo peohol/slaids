@@ -85,7 +85,7 @@ function inkRows(png: Buffer): { top: number; bottom: number } {
 }
 
 test.describe('sitat', () => {
-  test('har ett stort innledende gåseøye til venstre, felles innrykk og ingen avsluttende gåseøyne', { tag: '@pr' }, async ({ page }) => {
+  test('har ett stort innledende gåseøye til venstre, felles innrykk og ingen avsluttende gåseøyne', async ({ page }) => {
     const guard = watchForErrors(page)
     const field = await quoteCard(page, 'Sitat')
 
@@ -120,7 +120,7 @@ test.describe('sitat', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('sitattegnet står i vater med bokstavene i første linje', { tag: '@pr' }, async ({ page }) => {
+  test('sitattegnet står i vater med bokstavene i første linje', async ({ page }) => {
     // «I vater»: midten av tegnet står på høyde med midten av de store
     // bokstavene ved siden av det. Tegnet er høyere enn en stor bokstav, så det
     // rekker like langt over dem som under. Det måles i presentasjonen, der

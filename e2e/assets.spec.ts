@@ -20,7 +20,7 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><rect 
 const UNSAFE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><script>window.__slaidsPwned = true</script><rect width="100" height="60" fill="#4d6680"/></svg>`
 
 test.describe('assets', () => {
-  test('uploads an SVG into a zone and keeps it after a reload', async ({ page }) => {
+  test('uploads an SVG into a zone and keeps it after a reload', { tag: ['@pr', '@omr-media'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Figurer')
     await enterZoneMode(page)
@@ -45,7 +45,7 @@ test.describe('assets', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('refuses an unsafe SVG without storing or placing anything', async ({ page }) => {
+  test('refuses an unsafe SVG without storing or placing anything', { tag: ['@pr', '@omr-media'] }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Utrygg figur')
     await enterZoneMode(page)
@@ -83,7 +83,7 @@ test.describe('assets', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('inserts an image inline in a card body', async ({ page }) => {
+  test('inserts an image inline in a card body', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Inline bilde')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -99,7 +99,7 @@ test.describe('assets', () => {
     await expect(stage(page).locator('.rd-image-wrapper img')).toBeVisible()
   })
 
-  test('fits a picture into a short field instead of refusing it', async ({ page }) => {
+  test('fits a picture into a short field instead of refusing it', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Bilde i lavt felt')
     await enterZoneMode(page)
@@ -131,7 +131,7 @@ test.describe('assets', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('resizes a picture by dragging, keeping its proportions', async ({ page }) => {
+  test('resizes a picture by dragging, keeping its proportions', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Dra bildet')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'untitled-card')
@@ -176,7 +176,7 @@ test.describe('assets', () => {
     expect((await shape()).aspect).toBeCloseTo(before.aspect, 1)
   })
 
-  test('never lets a dragged picture grow past the zone', async ({ page }) => {
+  test('never lets a dragged picture grow past the zone', { tag: '@omr-media' }, async ({ page }) => {
     await createPresentation(page, 'Bildet stopper')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'y')
@@ -209,7 +209,7 @@ test.describe('assets', () => {
     expect(await worstOverflow(page)).toBeLessThanOrEqual(1)
   })
 
-  test('exports and re-imports a presentation with its assets', async ({ page }) => {
+  test('exports and re-imports a presentation with its assets', { tag: ['@omr-media', '@omr-bibliotek'] }, async ({ page }) => {
     await createPresentation(page, 'Med figur')
     await enterZoneMode(page)
     await page.getByTestId('inspector-action-image').click()

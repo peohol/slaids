@@ -37,7 +37,7 @@ async function turn(
 }
 
 test.describe('workspace transitions', () => {
-  test('rotating across the threshold keeps the work and the choices', async ({ page }) => {
+  test('rotating across the threshold keeps the work and the choices', { tag: '@omr-mobil' }, async ({ page }) => {
     await page.setViewportSize(TABLET_LANDSCAPE)
     await createPresentation(page, 'Nettbrett')
     expect(await shell(page)).toBe('desktop')
@@ -93,7 +93,7 @@ test.describe('workspace transitions', () => {
     await expect(stage(page)).toContainText('Skrevet før rotasjon')
   })
 
-  test('the editing mode, an unsaved edit and the history cross with the window', { tag: '@pr' }, async ({
+  test('the editing mode, an unsaved edit and the history cross with the window', { tag: ['@pr', '@omr-mobil'] }, async ({
     page,
   }) => {
     await page.setViewportSize(TABLET_LANDSCAPE)

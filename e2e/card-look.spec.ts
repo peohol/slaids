@@ -161,7 +161,7 @@ async function fitScale(page: Page, nodeId: string): Promise<number> {
 }
 
 test.describe('kort med tittel og skygger', () => {
-  test('skrur skyggene av og på for hele presentasjonen, og husker det', { tag: '@pr' }, async ({ page }) => {
+  test('skrur skyggene av og på for hele presentasjonen, og husker det', { tag: '@omr-tema' }, async ({ page }) => {
     const { errors } = watchForErrors(page)
     const card = await titledCardDeck(page, 'Skygger', 'Tittel')
     expect((await cardParts(page, card)).cardShadow).not.toBe('none')
@@ -227,7 +227,7 @@ test.describe('kort med tittel og skygger', () => {
 
   test(
     'forminsker bare tittelen når den er for lang, med lik luft på begge sider, likt i presentasjon',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const { errors } = watchForErrors(page)
       const card = await titledCardDeck(page, 'Lang tittel', 'Tittel')
@@ -274,7 +274,7 @@ test.describe('kort med tittel og skygger', () => {
     },
   )
 
-  test('lar kortutseendet velges med tastaturet', { tag: '@pr' }, async ({ page }) => {
+  test('lar kortutseendet velges med tastaturet', async ({ page }) => {
     const { errors } = watchForErrors(page)
     const card = await titledCardDeck(page, 'Tastatur', 'Tittel')
     await openTheme(page, 'layout')
@@ -305,7 +305,7 @@ test.describe('kort med tittel og skygger', () => {
 
   test(
     'forminsker bare innholdet når det er for mye tekst, og merker bare det, likt i presentasjon',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const { errors } = watchForErrors(page)
       const card = await titledCardDeck(page, 'Fullt innhold', 'Tittel')
@@ -429,7 +429,7 @@ const ALIGNS = ['left', 'center', 'right'] as const
 test.describe('fanens plass over innholdet', () => {
   test(
     'holder fanen én hjørneradius fra innholdets kanter i alle justeringer, også med lang tittel',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const { errors } = watchForErrors(page)
       const card = await titledCardDeck(page, 'Fanemarg', 'Tittel')
@@ -499,7 +499,7 @@ test.describe('fanens plass over innholdet', () => {
     expect(errors).toEqual([])
   })
 
-  test('gjelder også gjennomsiktige flater, der fanen slutter ved innholdets overkant uten maske', { tag: '@pr' }, async ({ page }) => {
+  test('gjelder også gjennomsiktige flater, der fanen slutter ved innholdets overkant uten maske', async ({ page }) => {
     const { errors } = watchForErrors(page)
     const card = await titledCardDeck(page, 'Gjennomsiktig fane', 'Tittel')
     await chooseLook(page, 'tab')

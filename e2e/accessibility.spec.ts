@@ -38,7 +38,9 @@ async function deckWithCard(page: Page): Promise<void> {
 
 test.describe('tilgjengelighet på desktop', () => {
   for (const [appearance, colorScheme] of SCHEMES) {
-    test(`biblioteket og editorens tilstander har ingen WCAG-brudd, ${appearance} utseende`, { tag: '@pr' }, async ({ page }) => {
+    // Det mørke utseendet er med i den faste kjernen; det lyse kjøres med redigeringsgruppen.
+    const tag = colorScheme === 'dark' ? ['@pr', '@omr-redigering'] : ['@omr-redigering']
+    test(`biblioteket og editorens tilstander har ingen WCAG-brudd, ${appearance} utseende`, { tag }, async ({ page }) => {
       await page.emulateMedia({ colorScheme })
       await deckWithCard(page)
       const states: Array<[string, () => Promise<void>]> = [
@@ -329,7 +331,7 @@ test.describe('operativsystemets egne ønsker', () => {
 test.describe('tilgjengelighet på telefon', () => {
   test.use({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true })
 
-  test('verktøypanelet gir samme grunner som hovedlinjen på desktop', async ({ page }) => {
+  test('verktøypanelet gir samme grunner som hovedlinjen på desktop', { tag: '@omr-mobil' }, async ({ page }) => {
     await createPresentation(page, 'Grunner')
     await openPanel(page, 'slides')
     await page.getByTestId('filmstrip-thumb').first().click()
@@ -343,7 +345,7 @@ test.describe('tilgjengelighet på telefon', () => {
   })
 
   for (const [appearance, colorScheme] of SCHEMES) {
-    test(`scenen og hvert panel har ingen WCAG-brudd, ${appearance} utseende`, async ({ page }) => {
+    test(`scenen og hvert panel har ingen WCAG-brudd, ${appearance} utseende`, { tag: '@omr-mobil' }, async ({ page }) => {
       await page.emulateMedia({ colorScheme })
       await createPresentation(page, 'Tilgjengelighet')
       const found: string[] = []

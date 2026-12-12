@@ -154,7 +154,7 @@ async function expectStillAlive(frame: FrameLocator): Promise<void> {
 }
 
 test.describe('isolasjonen, målt', () => {
-  test('ingenting når ut av rammen, og ingenting av Slaids nås fra den — heller ikke med et klikk', async ({
+  test('ingenting når ut av rammen, og ingenting av Slaids nås fra den — heller ikke med et klikk', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const outside = await watchOutside(page)
@@ -278,7 +278,7 @@ test.describe('isolasjonen, målt', () => {
     await expect(page.getByTestId('editor')).toBeVisible()
   })
 
-  test('rammen kan ikke navigeres — ikke til nettet, og ikke til Slaids selv', async ({ page }) => {
+  test('rammen kan ikke navigeres — ikke til nettet, og ikke til Slaids selv', { tag: '@omr-media' }, async ({ page }) => {
     const outside = await watchOutside(page)
     await createPresentation(page, 'Navigasjon')
     await addEscapeSlide(page)
@@ -321,7 +321,7 @@ test.describe('isolasjonen, målt', () => {
     await expect(page.getByTestId('editor')).toBeVisible()
   })
 
-  test('rammen på scenen har nøyaktig sandkassen og policyen som er avtalt', { tag: '@pr' }, async ({ page }) => {
+  test('rammen på scenen har nøyaktig sandkassen og policyen som er avtalt', { tag: ['@pr', '@omr-media'] }, async ({ page }) => {
     await createPresentation(page, 'Attributter')
     await addEscapeSlide(page)
     await stage(page).getByRole('button', { name: 'Aktiver miniapp' }).click()

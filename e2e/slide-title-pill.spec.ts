@@ -151,7 +151,7 @@ function olderDeck(): Presentation {
 test.describe('slidetitler i pilleformat', () => {
   test(
     'en tittelpille er like bred som teksten pluss polstringen, følger justeringen og står i tittelsonen',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Tittelpille')
@@ -192,7 +192,7 @@ test.describe('slidetitler i pilleformat', () => {
 
   test(
     'en kantpille går ut til kanten tittelen er justert mot, og en midtstilt tittel får vanlig pille',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const guard = watchForErrors(page)
       await createPresentation(page, 'Kantpille')
@@ -225,7 +225,7 @@ test.describe('slidetitler i pilleformat', () => {
     },
   )
 
-  test('en lang tittel settes mindre i pillen, og pillen holder seg innenfor tittelsonen', async ({ page }) => {
+  test('en lang tittel settes mindre i pillen, og pillen holder seg innenfor tittelsonen', { tag: '@omr-tema' }, async ({ page }) => {
     await createPresentation(page, 'Lang tittelpille')
     await choosePill(page)
     await typeTitle(page, 'En svært lang tittel som ikke får plass på én linje i pillen '.repeat(2).trim())
@@ -243,7 +243,7 @@ test.describe('slidetitler i pilleformat', () => {
     expect(parts.text.x + parts.text.w).toBeLessThanOrEqual(parts.pill.x + parts.pill.w - PADDING_X + 1)
   })
 
-  test('et dekk lagret før valget fantes, viser fortsatt ren tekst', async ({ page }) => {
+  test('et dekk lagret før valget fantes, viser fortsatt ren tekst', { tag: '@omr-tema' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await openImportedDeck(page, olderDeck(), 'gammelt.slaids')
     await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()

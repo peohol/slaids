@@ -63,7 +63,7 @@ test.describe('tittellinjer klipper ikke bokstaver', () => {
     await routeDeepDescenders(page)
   })
 
-  test('slidetittelen, i redigeringen og i visningen', { tag: '@pr' }, async ({ page }) => {
+  test('slidetittelen, i redigeringen og i visningen', async ({ page }) => {
     await createPresentation(page, 'Nedstreker')
     const title = stage(page).getByTestId('slide-title')
     const field = title.locator('.tiptap')
@@ -82,7 +82,7 @@ test.describe('tittellinjer klipper ikke bokstaver', () => {
     expect((await stripBelow(page, presented)).equals(without)).toBe(false)
   })
 
-  test('linjene på en inndelingsside', { tag: '@pr' }, async ({ page }) => {
+  test('linjene på en inndelingsside', async ({ page }) => {
     await createPresentation(page, 'Nedstreker i pillen')
     await addPage(page, 'section')
     await page.getByTestId('section-title-input').fill('oooo')

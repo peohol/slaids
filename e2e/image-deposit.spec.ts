@@ -149,7 +149,7 @@ function picture(name: string) {
 }
 
 test.describe('bildedeponering', () => {
-  test('forklarer seg, gir briefen, og setter bildene inn på riktig plass', async ({ page }) => {
+  test('forklarer seg, gir briefen, og setter bildene inn på riktig plass', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
     await page.getByTestId('import-input').setInputFiles({
@@ -233,7 +233,7 @@ test.describe('bildedeponering', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('en strukturell endring avslutter deponeringen først når brukeren bekrefter', async ({
+  test('en strukturell endring avslutter deponeringen først når brukeren bekrefter', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
@@ -298,7 +298,7 @@ test.describe('bildedeponering', () => {
  * lands on the wrong slide.
  */
 test.describe('bildedeponering med vilkårlige filnavn', () => {
-  test('lar brukeren dra bildene i riktig rekkefølge, og setter dem inn slik', async ({ page }) => {
+  test('lar brukeren dra bildene i riktig rekkefølge, og setter dem inn slik', { tag: '@omr-media' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await page.goto('/')
     await page.getByTestId('import-input').setInputFiles({
@@ -373,7 +373,7 @@ test.describe('bildedeponering med vilkårlige filnavn', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('tolker aldri navn som bare ligner på tall, og stopper på for mange filer', async ({
+  test('tolker aldri navn som bare ligner på tall, og stopper på for mange filer', { tag: '@omr-media' }, async ({
     page,
   }) => {
     const guard = watchForErrors(page)
