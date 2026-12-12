@@ -888,7 +888,8 @@ const TEST_LIST_DELIMITERS = /[›>]/
  * `serial`, `beforeAll` eller delt tilstand mellom tester i en fil).
  *
  * `report` er JSON-rapporten fra `playwright test --list --reporter=json`.
- * Svarer `null` når en tittel ikke kan skrives i en testliste; da brukes `--shard`.
+ * Svarer `null` når en tittel ikke kan skrives i en testliste; da bruker alle
+ * runnerne `--shard`, siden alle lister de samme testene.
  */
 export function shardTestList(report, shard, total) {
   const tests = []
@@ -909,17 +910,20 @@ export function shardTestList(report, shard, total) {
 
 /**
  * Lager testlista for denne runneren, eller `null` når `--shard` skal brukes
- * (bare én runner, nye referansebilder, eller lista kunne ikke lages).
+ * (bare én runner, nye referansebilder, eller en tittel som ikke kan stå i en
+ * testliste, som alle runnerne ser likt). Feiler listingen, feiler steget.
  */
 function writeTestList(plan, env) {
   const { e2e } = plan
   if (e2e.update || e2e.shards.length < 2) return null
   const list = ['playwright', 'test', '--list', '--reporter=json', ...(e2e.mode === 'selection' ? ['--grep', e2e.grep] : [])]
   const listed = spawnSync('npx', list, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  // Ingen reserve her: bytter én runner fordelingsmåte, mens de andre ikke gjør
+  // det, dekker delene ikke lenger hele utvalget. En feil gjør runneren rød.
   if (listed.status !== 0) {
-    console.log('::warning::Kunne ikke liste testene; deler med --shard i stedet.')
-    return null
+    throw new Error(`Kunne ikke liste nettlesertestene (status ${listed.status}): ${listed.stderr}`)
   }
+  // Det samme gjelder hver runner, for alle lister den samme suiten: da bruker alle `--shard`.
   const lines = shardTestList(JSON.parse(listed.stdout), Number(env.SHARD ?? 1), e2e.shards.length)
   if (!lines) {
     console.log('::warning::En testtittel kan ikke stå i en testliste; deler med --shard i stedet.')
