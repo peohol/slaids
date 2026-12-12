@@ -60,7 +60,9 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // ---------------------------------------------------------------------------
@@ -863,10 +865,126 @@ export function commandFor(step, plan, env = {}) {
     const shard = Number(env.SHARD ?? 1)
     const args = ['npx', 'playwright', 'test']
     if (e2e.mode === 'selection') args.push('--grep', e2e.grep)
-    if (e2e.shards.length > 1) args.push(`--shard=${shard}/${e2e.shards.length}`, '--pass-with-no-tests')
+    if (e2e.shards.length > 1) {
+      args.push(...(env.TEST_LIST ? ['--test-list', env.TEST_LIST] : [`--shard=${shard}/${e2e.shards.length}`]))
+      args.push('--pass-with-no-tests')
+    }
     return args
   }
   throw new Error(`Ukjent steg: ${step}`)
+}
+
+/**
+ * En del av en linje i en testliste som Playwright ikke leser tilbake slik den
+ * står: tegnene den deler linja på, linjeskift (lista leses linje for linje), og
+ * mellomrom først eller sist (hver del trimmes før den sammenlignes).
+ */
+const UNLISTABLE_PART = /[›>\r\n]|^\s|\s$/
+
+/** Testene i JSON-rapporten fra `playwright test --list --reporter=json`, i rekkefølge. */
+function listedTests(report) {
+  const tests = []
+  const walk = (suite, titles) => {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests) tests.push({ project: test.projectName, file: spec.file, titles: [...titles, spec.title] })
+    }
+    // En anonym `test.describe(() => …)` har ingen tittel, og Playwright tar den
+    // ikke med i tittelstien en linje i testlista sammenlignes med.
+    for (const child of suite.suites ?? []) walk(child, child.title ? [...titles, child.title] : titles)
+  }
+  for (const fileSuite of report.suites ?? []) walk(fileSuite, [])
+  return tests
+}
+
+/** Linja for én test i en testliste. */
+function testListLine(test) {
+  return [`[${test.project}]`, test.file, ...test.titles].join(' › ')
+}
+
+/**
+ * Kan hver test stå som sin egen linje, slik at linja treffer den og bare den?
+ * Playwright lar en linje treffe alle tester hvis tittelsti begynner med den, så
+ * en test kan ikke ha samme sti som en annen, eller som begynnelsen på en annens
+ * (`test('x')` ved siden av `test.describe('x')`).
+ */
+function listable(tests) {
+  const paths = tests.map((test) => [test.project, test.file, ...test.titles])
+  const emptyTitle = ([, , ...titles]) => titles.some((title) => !title)
+  if (paths.some((path) => path.some((part) => UNLISTABLE_PART.test(part)) || emptyTitle(path))) return false
+  const keys = new Set()
+  for (const path of paths) {
+    const key = JSON.stringify(path)
+    if (keys.has(key)) return false
+    keys.add(key)
+  }
+  return paths.every((path) => path.slice(3).every((_, index) => !keys.has(JSON.stringify(path.slice(0, 3 + index)))))
+}
+
+/**
+ * Testene én runner skal kjøre når utvalget deles på flere: hver n-te test i
+ * rekkefølgen Playwright lister dem, som linjer i en testliste (`--test-list`).
+ *
+ * Playwrights egen `--shard` gir hver runner en sammenhengende bit av lista med
+ * like mange tester, og de tunge filene havnet da på samme runner (11 mot 6 min
+ * i samme kjøring). Når testene deles ut på omgang, fordeles hver fil, også de
+ * tunge, på alle runnerne. Testene er uavhengige av hverandre (ingen
+ * `serial`, `beforeAll` eller delt tilstand mellom tester i en fil).
+ *
+ * `report` er JSON-rapporten fra `playwright test --list --reporter=json`.
+ * Svarer `null` når en test ikke kan stå som sin egen linje i en testliste; da
+ * bruker alle runnerne `--shard`, siden alle lister de samme testene.
+ */
+export function shardTestList(report, shard, total) {
+  const tests = listedTests(report)
+  if (!listable(tests)) return null
+  return tests
+    .filter((_, index) => index % total === shard - 1)
+    .map(testListLine)
+}
+
+/** JSON-rapporten fra å liste nettlesertestene med disse argumentene; feiler listingen, feiler steget. */
+function listTests(extra) {
+  const listed = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...extra], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  if (listed.status !== 0) {
+    throw new Error(`Kunne ikke liste nettlesertestene (status ${listed.status}): ${listed.stderr}`)
+  }
+  return JSON.parse(listed.stdout)
+}
+
+/**
+ * Lager testlista for denne runneren, eller `null` når `--shard` skal brukes
+ * (bare én runner, nye referansebilder, eller en test som ikke kan stå i en
+ * testliste, som alle runnerne ser likt).
+ *
+ * Ingen reserve per runner: bytter én runner fordelingsmåte mens de andre ikke
+ * gjør det, dekker delene ikke lenger hele utvalget. Feiler listingen, eller
+ * treffer lista ikke nøyaktig de testene den skal, feiler steget og runneren blir rød.
+ */
+function writeTestList(plan, env) {
+  const { e2e } = plan
+  if (e2e.update || e2e.shards.length < 2) return null
+  const grep = e2e.mode === 'selection' ? ['--grep', e2e.grep] : []
+  const lines = shardTestList(listTests(grep), Number(env.SHARD ?? 1), e2e.shards.length)
+  if (!lines) {
+    console.log('::warning::En test kan ikke stå som sin egen linje i en testliste; deler med --shard i stedet.')
+    return null
+  }
+  const file = join(env.RUNNER_TEMP ?? tmpdir(), `nettlesertester-${env.SHARD ?? 1}.txt`)
+  writeFileSync(file, `${lines.join('\n')}\n`)
+  // Den siste kontrollen: lista skal gi akkurat de testene den er laget av, verken
+  // færre (en linje som ikke treffer) eller flere (en linje som treffer flere).
+  const selected = listedTests(listTests(['--test-list', file, ...grep])).map(testListLine).sort()
+  const expected = [...lines].sort()
+  if (selected.length !== expected.length || selected.some((line, index) => line !== expected[index])) {
+    throw new Error(
+      `Testlista for del ${env.SHARD ?? 1} treffer ${selected.length} tester, men skulle treffe ${lines.length}. Fordelingen ville mistet eller doblet tester.`,
+    )
+  }
+  console.log(`Denne runneren kjører ${lines.length} tester (hver ${e2e.shards.length}. test i lista).`)
+  return file
 }
 
 function plan(workflow, env) {
@@ -888,7 +1006,9 @@ async function makePlan(workflow, env) {
 }
 
 function run(step, env) {
-  const [command, ...args] = commandFor(step, JSON.parse(env.CI_PLAN), env)
+  const plan = JSON.parse(env.CI_PLAN)
+  const testList = step === 'nettlesertester' ? writeTestList(plan, env) : null
+  const [command, ...args] = commandFor(step, plan, { ...env, ...(testList ? { TEST_LIST: testList } : {}) })
   console.log(`$ ${[command, ...args].join(' ')}`)
   const result = spawnSync(command, args, { stdio: 'inherit' })
   process.exitCode = result.status ?? 1

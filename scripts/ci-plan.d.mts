@@ -96,4 +96,16 @@ export function lookUpRepo(changedFiles: string[]): Lookups
 export function planBetween(from: string, to: string): Plan
 export function testedTreeArtifact(tree: string): string
 export function trustedMarker(artifacts: MarkerArtifact[], repositoryId: number): MarkerArtifact | null
-export function commandFor(step: 'lint' | 'enhetstester' | 'nettlesertester', plan: Plan, env?: { SHARD?: string }): string[]
+export function commandFor(
+  step: 'lint' | 'enhetstester' | 'nettlesertester',
+  plan: Plan,
+  env?: { SHARD?: string; TEST_LIST?: string },
+): string[]
+
+/** Den delen av JSON-rapporten fra `playwright test --list --reporter=json` som trengs. */
+export interface ListedSuite {
+  title: string
+  specs?: { title: string; file: string; tests: { projectName: string }[] }[]
+  suites?: ListedSuite[]
+}
+export function shardTestList(report: { suites?: ListedSuite[] }, shard: number, total: number): string[] | null
