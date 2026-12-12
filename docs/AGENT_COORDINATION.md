@@ -50,7 +50,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 
 ### Ny koordinatorsesjon
 - Les prosjektminnet om kontrollflyten og oversikten i prosjektmappen. Kontroller med trådlisten at kontrolltråden finnes og er aktiv.
-- Sjekk om det står en åpen sak om rød nattkjøring, og følg § 9 («Rød nattkjøring»).
+- Sjekk om det står en åpen sak med merket `nattfeil`, og følg § 9 («Rød nattkjøring»).
 - Hvis den ikke finnes eller er avsluttet, start en ny tråd med oppdraget «Kontroller og slå sammen PR-er etter REVIEW.md og docs/AGENT_COORDINATION.md». Oppdater prosjektminnet med den nye tråden, og si fra til aktive arbeidstråder.
 - Finn åpne PR-er som er klare og ikke slått sammen, og sørg for at hver av dem har en kontroll på gang.
 
@@ -253,8 +253,9 @@ Prinsippet er at testomfanget står i forhold til risiko, og at samme omfattende
 ### Rød nattkjøring
 
 - Hele suiten kjøres hver natt på `main`. En rød kjøring betyr at noe på `main` er brukket eller ustabilt, og rettes som en vanlig feil i en egen PR. Testen fjernes ikke og dempes ikke.
-- En rød natt åpner eller oppdaterer automatisk én GitHub-sak, og en grønn natt lukker den. Detaljene står i [E2E_CI.md](E2E_CI.md).
-- Prosjektkoordinatoren har en daglig planlagt sjekk i Claude-prosjektet som ser etter den åpne saken. Koordinatoren sjekker også ved oppstart av en koordinatorsesjon. Er saken åpen og ingen arbeidstråd allerede retter den, starter koordinatoren en arbeidstråd som finner årsaken (designregresjon, foreldet referansebilde eller ustabil test) og retter den. Et referansebilde oppdateres aldri bare for å få grønt.
+- Røde nattkjøringer meldes automatisk i én GitHub-sak med merket `nattfeil` (`.github/workflows/nattfeil.yml`). Saken lukkes automatisk av første grønne natt.
+- Prosjektkoordinatoren har en daglig planlagt sjekk i Claude-prosjektet som ser etter åpen sak, og sjekker også ved oppstart av en koordinatorsesjon. Er saken åpen og ingen arbeidstråd allerede har den, gir koordinatoren den til en arbeidstråd.
+- Arbeidstråden avklarer om feilen er en designregresjon, et foreldet referansebilde etter en tilsiktet endring, eller en ustabil test, og retter årsaken i egen PR. Et referansebilde oppdateres aldri uten at forskjellen er gjennomgått og forklart i PR-en.
 
 ## 10. Oversikt
 
