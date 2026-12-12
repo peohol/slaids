@@ -44,8 +44,13 @@ Alle agent-PR-er kontrolleres uavhengig og slås sammen etter [REVIEW.md](REVIEW
 
 ## Verifikasjon
 
-- Kjør relevante smale tester underveis. Før en ferdig kodeendring leveres, kjør normalt `npm run typecheck`, `npm run lint` og `npm test`.
-- Kjør `npm run build` når bygg, avhengigheter, server eller Vercel berøres. Ved UI-endringer, kjør relevante `npm run e2e`-tester og kontroller i nettleseren.
+Testomfanget skal stå i forhold til endringens risiko. Arbeidsdelingen er:
+
+- **Arbeidstråden** kjører målrettede tester av berørt kode og brukerflyt underveis, ikke hele testpakken eller nytt bygg for hver liten endring. Før levering av en kodeendring: `npm run typecheck`, `npm run lint` og enhetstestene for det som er berørt; hele `npm test` ved felleskode, sentral geometri, rendring, datamodell, persistens, tilgang, deling, server eller avhengigheter. `npm run build` når bygg, avhengigheter, server eller Vercel berøres. Ved UI-endringer: relevante `npm run e2e`-tester og egen kontroll i nettleseren i aktuelle skjermstørrelser. Rene dokumentasjonsendringer trenger ingen apptester.
+- **CI** velger kontrollene før sammenslåing ut fra hele PR-ens endring og risiko, og jobbsammendraget sier hva som ble kjørt og hvorfor. Detaljer i [docs/E2E_CI.md](docs/E2E_CI.md). Ikke kjør lokalt det CI uansett kjører, bare for gjentakelsens skyld.
+- **Kontrolløren** vurderer om testene er tilstrekkelige og kjører egne tester når de gir reell trygghet ([REVIEW.md](REVIEW.md)).
+- Oppgi i PR-en hvilke tester du faktisk har kjørt. Ikke påstå at noe er testet uten at det er gjort.
+- Vercel-forhåndsvisning lages bare når et menneske må vurdere en UI-endring før sammenslåing ([docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md)).
 
 ## Operasjonelle sikkerhetsgrenser
 

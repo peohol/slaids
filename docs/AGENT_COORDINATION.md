@@ -26,15 +26,15 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 ## 2. Livsløpet til en PR
 
 1. Koordinatoren starter en arbeidstråd med oppgaven, en peker til planen, avhengigheter og en henvisning til dette dokumentet.
-2. Arbeidstråden lager en gren og åpner PR-en som **utkast**. Mens den jobber, kan den abonnere på PR-hendelser selv for å rette CI.
+2. Arbeidstråden lager en gren og åpner PR-en som **utkast**. Mens den jobber, tester den målrettet etter risiko (§ 9) og kan abonnere på PR-hendelser selv for å rette CI.
 3. Når arbeidet er ferdig, gjør arbeidstråden dette (se § 4):
    - markerer PR-en som klar
    - avslutter sitt eget abonnement
-   - sender kontrolltråden én melding med PR, head-SHA, planpeker, avhengigheter og testresultat
+   - sender kontrolltråden én melding med PR, head-SHA, planpeker, avhengigheter, risikonivået CI valgte og hvilke tester som faktisk er kjørt
 4. Kontrolltråden abonnerer på PR-en og starter en ny kontrollagent for den aktuelle SHA-en (se § 5 og § 6).
 5. Kontrollagenten skriver én PR-kommentar med beslutning og svarer kontrolltråden.
    - **Retting nødvendig:** kontrolltråden sender arbeidstråden en direkte melding med lenke til kommentaren og funnene i kort form. Arbeidstråden retter, pusher, svarer én gang i PR-en og melder den nye SHA-en. Så kontrolleres den nye versjonen av en ny kontrollagent.
-   - **Godkjent:** kontrolltråden sjekker vilkårene i `REVIEW.md` § 5 og slår sammen bundet til SHA-en. Deretter skriver den en kort bekreftelse i PR-en og gir beskjed til arbeidstråden og til tråder som venter på denne PR-en.
+   - **Godkjent:** kontrolltråden sjekker vilkårene i `REVIEW.md` § 5, også at PR-en ikke venter på menneskelig godkjenning (§ 9), og slår sammen bundet til SHA-en. Deretter skriver den en kort bekreftelse i PR-en og gir beskjed til arbeidstråden og til tråder som venter på denne PR-en.
 6. Koordinatoren melder ferdig resultat til Peder når hele oppdraget er slått sammen. At sammenslåingen publiserer `main` automatisk, krever ikke i seg selv Peders ja; vilkårene i `REVIEW.md` § 5 gjelder fortsatt. Trenger PR-en manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), ber koordinatoren om Peders ja og gjør steget **før** PR-en slås sammen.
 
 ## 3. Oppstart
@@ -50,6 +50,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 
 ### Ny koordinatorsesjon
 - Les prosjektminnet om kontrollflyten og oversikten i prosjektmappen. Kontroller med trådlisten at kontrolltråden finnes og er aktiv.
+- Sjekk om det står en åpen sak om rød nattkjøring, og følg § 9 («Rød nattkjøring»).
 - Hvis den ikke finnes eller er avsluttet, start en ny tråd med oppdraget «Kontroller og slå sammen PR-er etter REVIEW.md og docs/AGENT_COORDINATION.md». Oppdater prosjektminnet med den nye tråden, og si fra til aktive arbeidstråder.
 - Finn åpne PR-er som er klare og ikke slått sammen, og sørg for at hver av dem har en kontroll på gang.
 
@@ -62,6 +63,8 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 
 **Mens du jobber**
 - Åpne PR-en som utkast. Beskrivelsen skal følge PR-malen: hensikt, hva som er endret og hva som faktisk er kontrollert. Ta med en peker til planen og eventuelle avhengigheter.
+- Test målrettet etter endringens risiko, som beskrevet i `AGENTS.md` («Verifikasjon») og § 9. Ikke kjør hele testpakken eller bygg appen på nytt for hver liten endring.
+- Må et menneske vurdere en UI-endring før sammenslåing, følg § 9 («Forhåndsvisning i Vercel»).
 
 **Når PR-en er ferdig**
 1. Marker PR-en klar: `gh api -X POST repos/peohol/slaids/pulls/<n>/ccr/ready_for_review`.
@@ -71,7 +74,8 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
    - head-SHA
    - planpeker
    - avhengigheter
-   - testresultat
+   - risikonivået i CI-jobbsammendraget, og om du mener det er for lavt
+   - hvilke tester du faktisk har kjørt, og hva CI kjørte
 
 **Ved funn**
 - Rett funnene selv og push til samme gren.
@@ -110,6 +114,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
      - at de påkrevde sjekkene er grønne (`commits/<sha>/check-runs`)
      - at ingen tråder er uløste (`pulls/<n>/ccr/review_threads`)
      - at `mergeable_state` er `clean`
+     - at PR-en ikke er merket med krav om menneskelig godkjenning som ennå ikke er gitt (§ 9)
    - Har `main` flyttet seg siden kontrollen og PR-en berører de samme filene? Gjør da en lokal integrasjonskontroll: flett PR-en inn i `origin/main` i et eget arbeidstre, og kjør typesjekk og de berørte testene.
    - Slå sammen:
      `gh api -X PUT repos/peohol/slaids/pulls/<n>/merge -f sha=<kontrollert sha> -f merge_method=squash -f commit_title="<tittel> (#<n>)" -F commit_message=@<fil>`
@@ -139,8 +144,9 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
    - tilgrensende kode
    - testene
    - tidligere funn og Codex-tråder
-4. Kjør målrettede tester når det trengs og er mulig. Ikke kjør hele E2E-pakken lokalt, den kjører i CI.
-   - Prøv å ødelegge den nye regelen midlertidig for å se at testen feiler. Pushes aldri.
+4. Les jobbsammendragene til «Tester» og «Nettlesertester» for head-SHA-en: risikonivå, avgjørende filer, hva som ble kjørt og hva som ble hoppet over. Vurder om omfanget står i forhold til risikoen (`REVIEW.md` § 2 punkt 3). For smalt omfang for en risikofylt endring er et blokkerende funn.
+   - Kjør egne, målrettede tester bare når de gir reell trygghet utover det arbeidstråden og CI allerede har kjørt på samme SHA. Ikke kjør hele enhetstestpakken eller E2E-pakken lokalt på nytt; de kjører i CI.
+   - Midlertidig innført feil (ødelegg den nye regelen og se at testen feiler) brukes når det gir særlig verdi, typisk for en ny test som skal verne om en vesentlig regel. Det pushes aldri.
    - Ikke påstå at noe er testet uten at det er gjort.
 5. Skriv **én** vanlig PR-kommentar (`gh api repos/peohol/slaids/issues/<n>/comments -F body=@fil`). Ikke skriv innebygde tråder, fordi regelsettet krever at alle tråder er løst. Kommentaren skal være konsis:
 
@@ -189,6 +195,8 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 | Sammenslåingen gir 409 | Head-SHA-en er endret. Kontroller den nye versjonen. |
 | Konflikt med `main` | Be arbeidstråden flette `origin/main` inn (ikke rebase og ikke force-push), og kontroller deretter den nye SHA-en. |
 | CI feiler | Arbeidstråden finner årsaken og retter den. Én ny kjøring er lov. Tester svekkes aldri. Feiler det samme også på `main`, kan arbeidstråden vise det og rette i egen PR. |
+| CI har valgt for smalt omfang for en risikofylt PR | Kontrollagenten gir blokkerende funn med ønsket omfang. Arbeidstråden ber om bredere kjøring etter [E2E_CI.md](E2E_CI.md), eller retter klassifiseringen i egen PR om regelen er feil. |
+| Nattkjøringen på `main` er rød | Se § 9 («Rød nattkjøring»). |
 | Kontrolltråden er borte eller avsluttet | Koordinatoren følger «Ny koordinatorsesjon» i § 3 og starter en ny kontrolltråd. |
 | Push avvist fordi grenen er slått sammen og slettet | Lag en ny gren fra `main` og en ny PR. |
 
@@ -221,7 +229,32 @@ Disse forholdene er verifisert i praksis:
 - Playwright i Claude-containeren trenger `PLAYWRIGHT_CHROMIUM_EXECUTABLE` satt til den forhåndsinstallerte Chromium. Sjekk stien med `ls /opt/pw-browsers`.
 - Tester som trenger Supabase-modus (blant annet offentlig visning) heter `*-auth.spec.ts`, og telefontester heter `*compact.spec.ts`. Se [E2E_CI.md](E2E_CI.md).
 
-## 9. Oversikt
+## 9. Testing og utrulling
+
+Prinsippet er at testomfanget står i forhold til risiko, og at samme omfattende test ikke kjøres flere ganger på samme kodeversjon.
+
+| Hvem | Tester |
+|---|---|
+| Arbeidstråden | Målrettet under utvikling og før levering, etter `AGENTS.md` («Verifikasjon»). Oppgir i PR-en hva som faktisk er kjørt. |
+| CI | De automatiske kontrollene før sammenslåing. `scripts/ci-plan.mjs` setter risikonivået ut fra hele PR-ens endring, og jobbsammendraget sier hva som ble kjørt og hvorfor resten ikke trengtes. Nivåene og reglene står i [E2E_CI.md](E2E_CI.md). |
+| Kontrolløren | Vurderer selvstendig om testene og CI-omfanget er tilstrekkelige, og kjører egne tester når de gir reell trygghet (`REVIEW.md` § 2 punkt 3, § 6 punkt 4 her). |
+| Nattkjøringen | Hele regresjonspakken på `main` hver natt, for samspill som selektiv testing kan overse. |
+
+### Forhåndsvisning i Vercel
+
+- Det lages ingen forhåndsvisning for hver commit. Vanlige kode-, dokumentasjons- og bakgrunnsendringer verifiseres i CI og lokalt.
+- Når Peder må vurdere eller prøve en UI-endring før sammenslåing, merker arbeidstråden PR-en med krav om menneskelig godkjenning og ber om forhåndsvisning når endringen er klar til vurdering, ikke for hver mellomliggende commit. Mekanismen står i [E2E_CI.md](E2E_CI.md).
+- Arbeidstråden gir koordinatoren lenken og en kort beskrivelse av hva Peder skal vurdere. Koordinatoren videreformidler til Peder.
+- Kontrolltråden slår ikke sammen før Peder har godkjent. Kan forhåndsvisningen ikke lages, omgås ikke kravet.
+- Produksjonsbygg kjøres bare for endringer med driftseffekt, etter samme klassifisering som CI. Tip-of-branch-vakten i `scripts/vercel-ignore-build.sh` hindrer at et eldre bygg overskriver et nyere.
+
+### Rød nattkjøring
+
+- Hele suiten kjøres hver natt på `main`. En rød kjøring betyr at noe på `main` er brukket eller ustabilt, og rettes som en vanlig feil i en egen PR. Testen fjernes ikke og dempes ikke.
+- En rød natt åpner eller oppdaterer automatisk én GitHub-sak, og en grønn natt lukker den. Detaljene står i [E2E_CI.md](E2E_CI.md).
+- Prosjektkoordinatoren sjekker ved oppstart av en sesjon og når nytt arbeid fordeles, om saken er åpen. Er den det, starter koordinatoren en arbeidstråd som finner årsaken (designregresjon, foreldet referansebilde eller ustabil test) og retter den. Et referansebilde oppdateres aldri bare for å få grønt.
+
+## 10. Oversikt
 
 Kontrolltråden fører en enkel oversikt i prosjektmappen (`kontrollflyt/oversikt.md`) med disse kolonnene:
 
