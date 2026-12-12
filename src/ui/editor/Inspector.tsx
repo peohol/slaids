@@ -1,3 +1,4 @@
+// Målecommit for risikobasert CI (#241). Skal ikke slås sammen.
 /**
  * Properties panel for the selected zone.
  *
