@@ -114,7 +114,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
      - at de påkrevde sjekkene er grønne (`commits/<sha>/check-runs`)
      - at ingen tråder er uløste (`pulls/<n>/ccr/review_threads`)
      - at `mergeable_state` er `clean`
-     - at en PR som har eller har hatt etiketten `krever menneskelig godkjenning` (se `gh api 'repos/peohol/slaids/issues/<n>/events?per_page=100'`, hendelsene `labeled`), har Peders godkjenning for head-SHA-en, eller for en tidligere SHA der kontrollagenten har funnet at det Peder vurderte, ikke er endret siden (§ 9)
+     - at en PR som har eller har hatt etiketten `krever menneskelig godkjenning` (se `gh api --paginate 'repos/peohol/slaids/issues/<n>/events?per_page=100' --jq '.[] | select(.event == "labeled") | .label.name'`, alle sider), har Peders godkjenning for head-SHA-en, eller for en tidligere SHA der kontrollagenten har funnet at det Peder vurderte, ikke er endret siden (§ 9)
    - Har `main` flyttet seg siden kontrollen og PR-en berører de samme filene? Gjør da en lokal integrasjonskontroll: flett PR-en inn i `origin/main` i et eget arbeidstre, og kjør typesjekk og de berørte testene.
    - Slå sammen:
      `gh api -X PUT repos/peohol/slaids/pulls/<n>/merge -f sha=<kontrollert sha> -f merge_method=squash -f commit_title="<tittel> (#<n>)" -F commit_message=@<fil>`
