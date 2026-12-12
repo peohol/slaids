@@ -874,8 +874,51 @@ export function commandFor(step, plan, env = {}) {
   throw new Error(`Ukjent steg: ${step}`)
 }
 
-/** Tegnene Playwright deler en linje i en testliste på; en tittel med dem kan ikke stå i lista. */
-const TEST_LIST_DELIMITERS = /[›>]/
+/**
+ * En del av en linje i en testliste som Playwright ikke leser tilbake slik den
+ * står: tegnene den deler linja på, linjeskift (lista leses linje for linje), og
+ * mellomrom først eller sist (hver del trimmes før den sammenlignes).
+ */
+const UNLISTABLE_PART = /[›>\r\n]|^\s|\s$/
+
+/** Testene i JSON-rapporten fra `playwright test --list --reporter=json`, i rekkefølge. */
+function listedTests(report) {
+  const tests = []
+  const walk = (suite, titles) => {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests) tests.push({ project: test.projectName, file: spec.file, titles: [...titles, spec.title] })
+    }
+    // En anonym `test.describe(() => …)` har ingen tittel, og Playwright tar den
+    // ikke med i tittelstien en linje i testlista sammenlignes med.
+    for (const child of suite.suites ?? []) walk(child, child.title ? [...titles, child.title] : titles)
+  }
+  for (const fileSuite of report.suites ?? []) walk(fileSuite, [])
+  return tests
+}
+
+/** Linja for én test i en testliste. */
+function testListLine(test) {
+  return [`[${test.project}]`, test.file, ...test.titles].join(' › ')
+}
+
+/**
+ * Kan hver test stå som sin egen linje, slik at linja treffer den og bare den?
+ * Playwright lar en linje treffe alle tester hvis tittelsti begynner med den, så
+ * en test kan ikke ha samme sti som en annen, eller som begynnelsen på en annens
+ * (`test('x')` ved siden av `test.describe('x')`).
+ */
+function listable(tests) {
+  const paths = tests.map((test) => [test.project, test.file, ...test.titles])
+  const emptyTitle = ([, , ...titles]) => titles.some((title) => !title)
+  if (paths.some((path) => path.some((part) => UNLISTABLE_PART.test(part)) || emptyTitle(path))) return false
+  const keys = new Set()
+  for (const path of paths) {
+    const key = JSON.stringify(path)
+    if (keys.has(key)) return false
+    keys.add(key)
+  }
+  return paths.every((path) => path.slice(3).every((_, index) => !keys.has(JSON.stringify(path.slice(0, 3 + index)))))
+}
 
 /**
  * Testene én runner skal kjøre når utvalget deles på flere: hver n-te test i
@@ -888,49 +931,58 @@ const TEST_LIST_DELIMITERS = /[›>]/
  * `serial`, `beforeAll` eller delt tilstand mellom tester i en fil).
  *
  * `report` er JSON-rapporten fra `playwright test --list --reporter=json`.
- * Svarer `null` når en tittel ikke kan skrives i en testliste; da bruker alle
- * runnerne `--shard`, siden alle lister de samme testene.
+ * Svarer `null` når en test ikke kan stå som sin egen linje i en testliste; da
+ * bruker alle runnerne `--shard`, siden alle lister de samme testene.
  */
 export function shardTestList(report, shard, total) {
-  const tests = []
-  const walk = (suite, titles) => {
-    for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests) tests.push({ project: test.projectName, file: spec.file, titles: [...titles, spec.title] })
-    }
-    for (const child of suite.suites ?? []) walk(child, [...titles, child.title])
-  }
-  for (const fileSuite of report.suites ?? []) walk(fileSuite, [])
-  if (tests.some((test) => [test.project, test.file, ...test.titles].some((part) => TEST_LIST_DELIMITERS.test(part)))) {
-    return null
-  }
+  const tests = listedTests(report)
+  if (!listable(tests)) return null
   return tests
     .filter((_, index) => index % total === shard - 1)
-    .map((test) => [`[${test.project}]`, test.file, ...test.titles].join(' › '))
+    .map(testListLine)
+}
+
+/** JSON-rapporten fra å liste nettlesertestene med disse argumentene; feiler listingen, feiler steget. */
+function listTests(extra) {
+  const listed = spawnSync('npx', ['playwright', 'test', '--list', '--reporter=json', ...extra], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  if (listed.status !== 0) {
+    throw new Error(`Kunne ikke liste nettlesertestene (status ${listed.status}): ${listed.stderr}`)
+  }
+  return JSON.parse(listed.stdout)
 }
 
 /**
  * Lager testlista for denne runneren, eller `null` når `--shard` skal brukes
- * (bare én runner, nye referansebilder, eller en tittel som ikke kan stå i en
- * testliste, som alle runnerne ser likt). Feiler listingen, feiler steget.
+ * (bare én runner, nye referansebilder, eller en test som ikke kan stå i en
+ * testliste, som alle runnerne ser likt).
+ *
+ * Ingen reserve per runner: bytter én runner fordelingsmåte mens de andre ikke
+ * gjør det, dekker delene ikke lenger hele utvalget. Feiler listingen, eller
+ * treffer lista ikke nøyaktig de testene den skal, feiler steget og runneren blir rød.
  */
 function writeTestList(plan, env) {
   const { e2e } = plan
   if (e2e.update || e2e.shards.length < 2) return null
-  const list = ['playwright', 'test', '--list', '--reporter=json', ...(e2e.mode === 'selection' ? ['--grep', e2e.grep] : [])]
-  const listed = spawnSync('npx', list, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-  // Ingen reserve her: bytter én runner fordelingsmåte, mens de andre ikke gjør
-  // det, dekker delene ikke lenger hele utvalget. En feil gjør runneren rød.
-  if (listed.status !== 0) {
-    throw new Error(`Kunne ikke liste nettlesertestene (status ${listed.status}): ${listed.stderr}`)
-  }
-  // Det samme gjelder hver runner, for alle lister den samme suiten: da bruker alle `--shard`.
-  const lines = shardTestList(JSON.parse(listed.stdout), Number(env.SHARD ?? 1), e2e.shards.length)
+  const grep = e2e.mode === 'selection' ? ['--grep', e2e.grep] : []
+  const lines = shardTestList(listTests(grep), Number(env.SHARD ?? 1), e2e.shards.length)
   if (!lines) {
-    console.log('::warning::En testtittel kan ikke stå i en testliste; deler med --shard i stedet.')
+    console.log('::warning::En test kan ikke stå som sin egen linje i en testliste; deler med --shard i stedet.')
     return null
   }
   const file = join(env.RUNNER_TEMP ?? tmpdir(), `nettlesertester-${env.SHARD ?? 1}.txt`)
   writeFileSync(file, `${lines.join('\n')}\n`)
+  // Den siste kontrollen: lista skal gi akkurat de testene den er laget av, verken
+  // færre (en linje som ikke treffer) eller flere (en linje som treffer flere).
+  const selected = listedTests(listTests(['--test-list', file, ...grep])).map(testListLine).sort()
+  const expected = [...lines].sort()
+  if (selected.length !== expected.length || selected.some((line, index) => line !== expected[index])) {
+    throw new Error(
+      `Testlista for del ${env.SHARD ?? 1} treffer ${selected.length} tester, men skulle treffe ${lines.length}. Fordelingen ville mistet eller doblet tester.`,
+    )
+  }
   console.log(`Denne runneren kjører ${lines.length} tester (hver ${e2e.shards.length}. test i lista).`)
   return file
 }

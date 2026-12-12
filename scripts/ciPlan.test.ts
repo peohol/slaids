@@ -606,9 +606,42 @@ describe('shardTestList', () => {
     expect(shards[1]).toEqual(['[chromium] › a.spec.ts › to', '[phone-portrait] › b.spec.ts › fire'])
   })
 
-  it('gir opp når en tittel ikke kan stå i en testliste', () => {
-    const odd = { suites: [{ title: 'a.spec.ts', specs: [{ title: 'a > b', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] }] }] }
-    expect(shardTestList(odd, 1, 2)).toBeNull()
+  /** En fil med disse testene (tittel) og describe-blokkene (tittel og testene i den). */
+  const file = (specs: string[], groups: Array<[string, string[]]> = []) => ({
+    suites: [
+      {
+        title: 'a.spec.ts',
+        specs: specs.map((title) => ({ title, file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] })),
+        suites: groups.map(([title, inner]) => ({
+          title,
+          specs: inner.map((spec) => ({ title: spec, file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] })),
+        })),
+      },
+    ],
+  })
+
+  it('tar ikke med en anonym describe-blokk i linja, slik Playwright heller ikke gjør', () => {
+    expect(shardTestList(file(['én'], [['', ['to']]]), 1, 1)).toEqual(['[chromium] › a.spec.ts › én', '[chromium] › a.spec.ts › to'])
+  })
+
+  it.each([
+    ['tegnet Playwright deler på', 'a > b'],
+    ['det andre skilletegnet', 'a › b'],
+    ['mellomrom først', ' a'],
+    ['mellomrom sist', 'a '],
+    ['linjeskift', 'a\nb'],
+  ])('gir opp når en tittel har %s', (_, title) => {
+    expect(shardTestList(file([title]), 1, 2)).toBeNull()
+    expect(shardTestList(file([], [[title, ['x']]]), 1, 2)).toBeNull()
+  })
+
+  it('gir opp når en linje ville truffet mer enn én test', () => {
+    // test('x') og test.describe('x'): linja for testen treffer også testene i blokken.
+    expect(shardTestList(file(['x'], [['x', ['y']]]), 1, 2)).toBeNull()
+    // To anonyme blokker med samme testtittel gir to like linjer.
+    expect(shardTestList(file([], [['', ['x']], ['', ['x']]]), 1, 2)).toBeNull()
+    // En test uten tittel ville truffet hele blokken den står i.
+    expect(shardTestList(file([], [['gruppe', ['', 'x']]]), 1, 2)).toBeNull()
   })
 
   it('bruker testlista i stedet for --shard når den finnes', () => {
