@@ -114,7 +114,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
      - at de påkrevde sjekkene er grønne (`commits/<sha>/check-runs`)
      - at ingen tråder er uløste (`pulls/<n>/ccr/review_threads`)
      - at `mergeable_state` er `clean`
-     - at PR-en ikke er merket med krav om menneskelig godkjenning som ennå ikke er gitt (§ 9)
+     - at PR-en ikke har etiketten `krever menneskelig godkjenning` (§ 9)
    - Har `main` flyttet seg siden kontrollen og PR-en berører de samme filene? Gjør da en lokal integrasjonskontroll: flett PR-en inn i `origin/main` i et eget arbeidstre, og kjør typesjekk og de berørte testene.
    - Slå sammen:
      `gh api -X PUT repos/peohol/slaids/pulls/<n>/merge -f sha=<kontrollert sha> -f merge_method=squash -f commit_title="<tittel> (#<n>)" -F commit_message=@<fil>`
@@ -243,9 +243,11 @@ Prinsippet er at testomfanget står i forhold til risiko, og at samme omfattende
 ### Forhåndsvisning i Vercel
 
 - Det lages ingen forhåndsvisning for hver commit. Vanlige kode-, dokumentasjons- og bakgrunnsendringer verifiseres i CI og lokalt.
-- Når Peder må vurdere eller prøve en UI-endring før sammenslåing, merker arbeidstråden PR-en med krav om menneskelig godkjenning og ber om forhåndsvisning når endringen er klar til vurdering, ikke for hver mellomliggende commit. Mekanismen står i [E2E_CI.md](E2E_CI.md).
-- Arbeidstråden gir koordinatoren lenken og en kort beskrivelse av hva Peder skal vurdere. Koordinatoren videreformidler til Peder.
-- Kontrolltråden slår ikke sammen før Peder har godkjent. Kan forhåndsvisningen ikke lages, omgås ikke kravet.
+- Vercel bygger forhåndsvisning bare for en commit med `[forhåndsvisning]` i commitmeldingen. Andre commiter hoppes over og vises som vellykket («Canceled by Ignored Build Step»). Mekanismen står i `README.md` («Deploy til Vercel») og øverst i `scripts/vercel-ignore-build.sh`.
+- Når Peder må vurdere eller prøve en UI-endring før sammenslåing, setter arbeidstråden etiketten `krever menneskelig godkjenning` på PR-en, og merket `[forhåndsvisning]` bare på commiten som er klar til vurdering, ikke på hver mellomliggende commit.
+- Arbeidstråden gir koordinatoren lenken fra Vercel i PR-en, head-SHA-en og en kort beskrivelse av hva Peder skal vurdere. Koordinatoren videreformidler til Peder.
+- Peders godkjenning er hans egen melding i prosjektet. Koordinatoren sender den videre til kontrolltråden med Peders melding vedlagt. Kontrolltråden noterer godkjenningen og SHA-en i PR-en og fjerner etiketten. Endres UI-et vesentlig etter godkjenningen, trengs ny vurdering.
+- Kontrolltråden slår ikke sammen en PR med etiketten. Kan forhåndsvisningen ikke lages, omgås ikke kravet.
 - Produksjonsbygg kjøres bare for endringer med driftseffekt, etter samme klassifisering som CI. Tip-of-branch-vakten i `scripts/vercel-ignore-build.sh` hindrer at et eldre bygg overskriver et nyere.
 
 ### Rød nattkjøring
