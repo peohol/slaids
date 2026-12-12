@@ -87,7 +87,7 @@ export function issueBody(run, tests) {
     '',
     '**Rutine:** Koordinatoren i Slaids-prosjektet ser etter åpne saker med merket `nattfeil` og gir saken til en arbeidstråd. ' +
       'Arbeidstråden avklarer først om feilen er en designregresjon, en tilsiktet endring med foreldet referansebilde, ' +
-      'eller en ustabil test (diffbildene ligger i artefaktet `playwright-rapport-full`), og retter årsaken i en egen PR. ' +
+      'eller en ustabil test (diffbildene ligger i artefaktene `playwright-rapport-full…` i kjøringen), og retter årsaken i en egen PR. ' +
       'Et referansebilde oppdateres bare når endringen er tilsiktet, og bildet er sett over. Ingen test hoppes over eller prøves på nytt for å bli grønn.',
     '',
     redEntry(run, tests),
