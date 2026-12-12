@@ -60,7 +60,9 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // ---------------------------------------------------------------------------
@@ -863,10 +865,70 @@ export function commandFor(step, plan, env = {}) {
     const shard = Number(env.SHARD ?? 1)
     const args = ['npx', 'playwright', 'test']
     if (e2e.mode === 'selection') args.push('--grep', e2e.grep)
-    if (e2e.shards.length > 1) args.push(`--shard=${shard}/${e2e.shards.length}`, '--pass-with-no-tests')
+    if (e2e.shards.length > 1) {
+      args.push(...(env.TEST_LIST ? ['--test-list', env.TEST_LIST] : [`--shard=${shard}/${e2e.shards.length}`]))
+      args.push('--pass-with-no-tests')
+    }
     return args
   }
   throw new Error(`Ukjent steg: ${step}`)
+}
+
+/** Tegnene Playwright deler en linje i en testliste på; en tittel med dem kan ikke stå i lista. */
+const TEST_LIST_DELIMITERS = /[›>]/
+
+/**
+ * Testene én runner skal kjøre når utvalget deles på flere: hver n-te test i
+ * rekkefølgen Playwright lister dem, som linjer i en testliste (`--test-list`).
+ *
+ * Playwrights egen `--shard` gir hver runner en sammenhengende bit av lista med
+ * like mange tester, og de tunge filene havnet da på samme runner (11 mot 6 min
+ * i samme kjøring). Når testene deles ut på omgang, fordeles hver fil, også de
+ * tunge, på alle runnerne. Testene er uavhengige av hverandre (ingen
+ * `serial`, `beforeAll` eller delt tilstand mellom tester i en fil).
+ *
+ * `report` er JSON-rapporten fra `playwright test --list --reporter=json`.
+ * Svarer `null` når en tittel ikke kan skrives i en testliste; da brukes `--shard`.
+ */
+export function shardTestList(report, shard, total) {
+  const tests = []
+  const walk = (suite, titles) => {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests) tests.push({ project: test.projectName, file: spec.file, titles: [...titles, spec.title] })
+    }
+    for (const child of suite.suites ?? []) walk(child, [...titles, child.title])
+  }
+  for (const fileSuite of report.suites ?? []) walk(fileSuite, [])
+  if (tests.some((test) => [test.project, test.file, ...test.titles].some((part) => TEST_LIST_DELIMITERS.test(part)))) {
+    return null
+  }
+  return tests
+    .filter((_, index) => index % total === shard - 1)
+    .map((test) => [`[${test.project}]`, test.file, ...test.titles].join(' › '))
+}
+
+/**
+ * Lager testlista for denne runneren, eller `null` når `--shard` skal brukes
+ * (bare én runner, nye referansebilder, eller lista kunne ikke lages).
+ */
+function writeTestList(plan, env) {
+  const { e2e } = plan
+  if (e2e.update || e2e.shards.length < 2) return null
+  const list = ['playwright', 'test', '--list', '--reporter=json', ...(e2e.mode === 'selection' ? ['--grep', e2e.grep] : [])]
+  const listed = spawnSync('npx', list, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  if (listed.status !== 0) {
+    console.log('::warning::Kunne ikke liste testene; deler med --shard i stedet.')
+    return null
+  }
+  const lines = shardTestList(JSON.parse(listed.stdout), Number(env.SHARD ?? 1), e2e.shards.length)
+  if (!lines) {
+    console.log('::warning::En testtittel kan ikke stå i en testliste; deler med --shard i stedet.')
+    return null
+  }
+  const file = join(env.RUNNER_TEMP ?? tmpdir(), `nettlesertester-${env.SHARD ?? 1}.txt`)
+  writeFileSync(file, `${lines.join('\n')}\n`)
+  console.log(`Denne runneren kjører ${lines.length} tester (hver ${e2e.shards.length}. test i lista).`)
+  return file
 }
 
 function plan(workflow, env) {
@@ -888,7 +950,9 @@ async function makePlan(workflow, env) {
 }
 
 function run(step, env) {
-  const [command, ...args] = commandFor(step, JSON.parse(env.CI_PLAN), env)
+  const plan = JSON.parse(env.CI_PLAN)
+  const testList = step === 'nettlesertester' ? writeTestList(plan, env) : null
+  const [command, ...args] = commandFor(step, plan, { ...env, ...(testList ? { TEST_LIST: testList } : {}) })
   console.log(`$ ${[command, ...args].join(' ')}`)
   const result = spawnSync(command, args, { stdio: 'inherit' })
   process.exitCode = result.status ?? 1

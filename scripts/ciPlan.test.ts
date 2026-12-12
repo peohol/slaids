@@ -28,6 +28,7 @@ import {
   lookUpRepo,
   planChanges,
   runtimeEffect,
+  shardTestList,
   specPattern,
   summary,
   tagPattern,
@@ -572,5 +573,53 @@ describe('samlejobben i nettlesertestene', () => {
     expect(job).toContain('if [ "$PLAN" != success ]')
     expect(job).toContain('if [ "$KJOR" != success ]')
     expect(job.match(/exit 1/g)?.length).toBe(2)
+  })
+})
+
+describe('shardTestList', () => {
+  /** En rapport med to prosjekter og to filer, i den rekkefølgen Playwright lister dem. */
+  const report = {
+    suites: [
+      {
+        title: 'a.spec.ts',
+        specs: [
+          { title: 'én', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] },
+          { title: 'to', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] },
+        ],
+        suites: [
+          {
+            title: 'gruppe',
+            specs: [{ title: 'tre', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] }],
+          },
+        ],
+      },
+      {
+        title: 'b.spec.ts',
+        specs: [{ title: 'fire', file: 'b.spec.ts', tests: [{ projectName: 'phone-portrait' }, { projectName: 'phone-landscape' }] }],
+      },
+    ],
+  }
+
+  it('deler testene ut på omgang, så hver test kjøres av nøyaktig én runner', () => {
+    const shards = [1, 2].map((shard) => shardTestList(report, shard, 2)!)
+    expect(shards[0]).toEqual(['[chromium] › a.spec.ts › én', '[chromium] › a.spec.ts › gruppe › tre', '[phone-landscape] › b.spec.ts › fire'])
+    expect(shards[1]).toEqual(['[chromium] › a.spec.ts › to', '[phone-portrait] › b.spec.ts › fire'])
+  })
+
+  it('gir opp når en tittel ikke kan stå i en testliste', () => {
+    const odd = { suites: [{ title: 'a.spec.ts', specs: [{ title: 'a > b', file: 'a.spec.ts', tests: [{ projectName: 'chromium' }] }] }] }
+    expect(shardTestList(odd, 1, 2)).toBeNull()
+  })
+
+  it('bruker testlista i stedet for --shard når den finnes', () => {
+    const plan = planChanges(['src/domain/schema.ts'])
+    expect(commandFor('nettlesertester', plan, { SHARD: '2', TEST_LIST: '/tmp/liste.txt' })).toEqual([
+      'npx',
+      'playwright',
+      'test',
+      '--test-list',
+      '/tmp/liste.txt',
+      '--pass-with-no-tests',
+    ])
   })
 })
