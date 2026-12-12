@@ -821,6 +821,9 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
   const workspace = themeWorkspace(page)
   await expect(workspace).toBeVisible()
   if ((await workspace.getAttribute('data-collapsed')) !== null || (await workspace.getAttribute('data-peeking')) !== null) {
+    // Knappen sitter i flatens topplinje, som glir med flaten; et trykk mens den
+    // glir, lander der knappen var.
+    await themeWorkspaceSettled(page)
     await workspace.getByTestId('theme-workspace-collapse').click()
   }
   await expect(workspace).not.toHaveAttribute('data-collapsed')
@@ -831,9 +834,10 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
 
 /**
  * Vent til temaflaten har foldet seg ut eller sammen og scenen har fått sin nye
- * plass. Flaten glir, og et punkt målt underveis treffer der den var.
+ * plass. Flaten glir, og et punkt målt underveis treffer der den var – også
+ * knappene i flatens topplinje, som glir med den.
  */
-async function themeWorkspaceSettled(page: Page): Promise<void> {
+export async function themeWorkspaceSettled(page: Page): Promise<void> {
   await themeWorkspace(page).evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
   )
@@ -853,6 +857,7 @@ export async function showThemeExample(page: Page): Promise<Locator> {
 export async function closeTheme(page: Page): Promise<void> {
   const workspace = themeWorkspace(page)
   if ((await workspace.getAttribute('data-collapsed')) === null) {
+    await themeWorkspaceSettled(page)
     await workspace.getByTestId('theme-workspace-collapse').click()
   }
   await expect(workspace).toHaveAttribute('data-collapsed', '')
