@@ -110,7 +110,7 @@ layoutet er nestet.
   farger og logoen tilbake dit, som ett angrebart steg
 - «Eksempel» viser en slide tegnet av den ekte rendreren (slidetittel, begge
   korttyper, aksent, brødtekst, inndelingspille og logo) som en stor skjerm
-  til høyre over flaten, rett over knappen. Den er skjult når presentasjonen
+  til høyre over flaten, på samme side som knappen. Den er skjult når presentasjonen
   åpnes og når flaten foldes sammen
 - høyden dras eller stilles med piltastene, og flaten kan foldes sammen til
   fanerekken uten å lukkes. På telefon står gruppene under hverandre og kan

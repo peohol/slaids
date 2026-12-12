@@ -4397,7 +4397,8 @@ byttet ut uten angresteg (`assetReplacements`). Er logofilen slettet for godt,
 settes resten av temaet tilbake uten logo, og personen får beskjed. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
 meldes med `useThemeTask`, så «Lagre i malen» venter på det også om fanen
 byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i en skjerm til høyre
-over flaten, rett over Eksempel-knappen, fire filmstripebredder bred så langt
+over flaten, på samme side som Eksempel-knappen (på stor skjerm står knappen
+nederst i fanerekken, med valgene mellom), fire filmstripebredder bred så langt
 vinduet tillater, og lavere i lave vinduer.
 
 ### B. Skriftvelger og Google Fonts
