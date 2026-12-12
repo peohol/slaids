@@ -136,6 +136,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `sections.spec.ts` | – | redigering, tema | Forsiden og inndelingssidene i redigering, inndelingsfarger i tema |
 | `shadow-reach.spec.ts` | – | tema | Temaets skygge tegnes helt i presentasjonen |
 | `shadows.spec.ts` | – | tema | Justerbare skygger i temaflaten |
+| `sharing-auth.spec.ts` | ja | deling | Kjernen: Del-bryteren i Supabase-modus gir en lenke som virker, og når delingen slås av, forsvinner lenken, QR-siden og den offentlige visningen; den gamle lenken kommer ikke tilbake |
 | `sharing.spec.ts` | ja | deling | Kjernen: «Del» er avslått lokalt, og en delingsadresse går utenom innloggingen og viser ingen presentasjon. Deling: ødelagte adresser og mappedeling |
 | `shortcuts.spec.ts` | – | redigering | Hurtigtaster |
 | `slide-title-pill.spec.ts` | – | tema | Tittelpiller og kantpiller |
