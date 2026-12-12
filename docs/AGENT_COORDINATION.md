@@ -34,7 +34,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
 4. Kontrolltråden abonnerer på PR-en og starter en ny kontrollagent for den aktuelle SHA-en (se § 5 og § 6).
 5. Kontrollagenten skriver én PR-kommentar med beslutning og svarer kontrolltråden.
    - **Retting nødvendig:** kontrolltråden sender arbeidstråden en direkte melding med lenke til kommentaren og funnene i kort form. Arbeidstråden retter, pusher, svarer én gang i PR-en og melder den nye SHA-en. Så kontrolleres den nye versjonen av en ny kontrollagent.
-   - **Godkjent:** kontrolltråden sjekker vilkårene i `REVIEW.md` § 5, også at PR-en ikke venter på menneskelig godkjenning (§ 9), og slår sammen bundet til SHA-en. Deretter skriver den en kort bekreftelse i PR-en og gir beskjed til arbeidstråden og til tråder som venter på denne PR-en.
+   - **Godkjent:** kontrolltråden sjekker vilkårene i `REVIEW.md` § 5, også at et krav om menneskelig godkjenning er oppfylt for den aktuelle SHA-en (§ 9), og slår sammen bundet til SHA-en. Deretter skriver den en kort bekreftelse i PR-en og gir beskjed til arbeidstråden og til tråder som venter på denne PR-en.
 6. Koordinatoren melder ferdig resultat til Peder når hele oppdraget er slått sammen. At sammenslåingen publiserer `main` automatisk, krever ikke i seg selv Peders ja; vilkårene i `REVIEW.md` § 5 gjelder fortsatt. Trenger PR-en manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), ber koordinatoren om Peders ja og gjør steget **før** PR-en slås sammen.
 
 ## 3. Oppstart
@@ -114,7 +114,7 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
      - at de påkrevde sjekkene er grønne (`commits/<sha>/check-runs`)
      - at ingen tråder er uløste (`pulls/<n>/ccr/review_threads`)
      - at `mergeable_state` er `clean`
-     - at PR-en ikke har etiketten `krever menneskelig godkjenning` (§ 9)
+     - at en PR med etiketten `krever menneskelig godkjenning` har Peders godkjenning for head-SHA-en, eller for en tidligere SHA der kontrollagenten har funnet at UI-et ikke er endret siden (§ 9)
    - Har `main` flyttet seg siden kontrollen og PR-en berører de samme filene? Gjør da en lokal integrasjonskontroll: flett PR-en inn i `origin/main` i et eget arbeidstre, og kjør typesjekk og de berørte testene.
    - Slå sammen:
      `gh api -X PUT repos/peohol/slaids/pulls/<n>/merge -f sha=<kontrollert sha> -f merge_method=squash -f commit_title="<tittel> (#<n>)" -F commit_message=@<fil>`
@@ -145,7 +145,8 @@ Kontrolltrådens navn og id, og pekere til gjeldende oversikt, står i prosjektm
    - testene
    - tidligere funn og Codex-tråder
 4. Les jobbsammendragene til «Tester» og «Nettlesertester» for head-SHA-en: risikonivå, avgjørende filer, hva som ble kjørt og hva som ble hoppet over. Vurder om omfanget står i forhold til risikoen (`REVIEW.md` § 2 punkt 3). For smalt omfang for en risikofylt endring er et blokkerende funn.
-   - Kjør egne, målrettede tester bare når de gir reell trygghet utover det arbeidstråden og CI allerede har kjørt på samme SHA. Ikke kjør hele enhetstestpakken eller E2E-pakken lokalt på nytt; de kjører i CI.
+   - Kjør egne, målrettede tester bare når de gir reell trygghet utover det arbeidstråden og CI allerede har kjørt på samme SHA. Ikke kjør hele enhetstestpakken eller E2E-pakken lokalt på nytt når de allerede er kjørt på samme SHA.
+   - Vurder om en UI-endring bør vurderes av Peder før sammenslåing. Mangler PR-en etiketten `krever menneskelig godkjenning` da, er det et blokkerende funn. Har PR-en etiketten og en godkjent SHA som ikke er head, vurder endringene siden den godkjente SHA-en og skriv i kommentaren om UI-et er endret (§ 9).
    - Midlertidig innført feil (ødelegg den nye regelen og se at testen feiler) brukes når det gir særlig verdi, typisk for en ny test som skal verne om en vesentlig regel. Det pushes aldri.
    - Ikke påstå at noe er testet uten at det er gjort.
 5. Skriv **én** vanlig PR-kommentar (`gh api repos/peohol/slaids/issues/<n>/comments -F body=@fil`). Ikke skriv innebygde tråder, fordi regelsettet krever at alle tråder er løst. Kommentaren skal være konsis:
@@ -195,7 +196,7 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 | Sammenslåingen gir 409 | Head-SHA-en er endret. Kontroller den nye versjonen. |
 | Konflikt med `main` | Be arbeidstråden flette `origin/main` inn (ikke rebase og ikke force-push), og kontroller deretter den nye SHA-en. |
 | CI feiler | Arbeidstråden finner årsaken og retter den. Én ny kjøring er lov. Tester svekkes aldri. Feiler det samme også på `main`, kan arbeidstråden vise det og rette i egen PR. |
-| CI har valgt for smalt omfang for en risikofylt PR | Kontrollagenten gir blokkerende funn med ønsket omfang. Arbeidstråden retter regelen i `RULES` i `scripts/ci-plan.mjs` i samme PR; en endring i CI-oppsettet gir selv nivå høy, så PR-en får hele suiten. Gjelder det bare denne PR-en, kjøres hele suiten for hånd på grenen (`suite: full`, se [E2E_CI.md](E2E_CI.md)). |
+| CI har valgt for smalt omfang for en risikofylt PR | Kontrollagenten gir blokkerende funn med ønsket omfang. Arbeidstråden retter regelen i `RULES` eller `AREA_RULES` i `scripts/ci-plan.mjs` i samme PR; en endring i CI-oppsettet gir selv nivå høy, så PR-en får hele suiten. Gjelder det bare denne PR-en, kjøres hele suiten for hånd på grenen (`suite: full`, se [E2E_CI.md](E2E_CI.md)). |
 | Nattkjøringen på `main` er rød | Se § 9 («Rød nattkjøring»). |
 | Kontrolltråden er borte eller avsluttet | Koordinatoren følger «Ny koordinatorsesjon» i § 3 og starter en ny kontrolltråd. |
 | Push avvist fordi grenen er slått sammen og slettet | Lag en ny gren fra `main` og en ny PR. |
@@ -244,11 +245,12 @@ Prinsippet er at testomfanget står i forhold til risiko, og at samme omfattende
 
 - Det lages ingen forhåndsvisning for hver commit. Vanlige kode-, dokumentasjons- og bakgrunnsendringer verifiseres i CI og lokalt.
 - Vercel bygger forhåndsvisning bare for en commit med `[forhåndsvisning]` i commitmeldingen. Andre commiter hoppes over og vises som vellykket («Canceled by Ignored Build Step»). Mekanismen står i `README.md` («Deploy til Vercel») og øverst i `scripts/vercel-ignore-build.sh`.
-- Når Peder må vurdere eller prøve en UI-endring før sammenslåing, setter arbeidstråden etiketten `krever menneskelig godkjenning` på PR-en, og merket `[forhåndsvisning]` bare på commiten som er klar til vurdering, ikke på hver mellomliggende commit.
-- Arbeidstråden gir koordinatoren lenken fra Vercel i PR-en, head-SHA-en og en kort beskrivelse av hva Peder skal vurdere. Koordinatoren videreformidler til Peder.
-- Peders godkjenning er hans egen melding i prosjektet. Koordinatoren sender den videre til kontrolltråden med Peders melding vedlagt. Kontrolltråden noterer godkjenningen og SHA-en i PR-en og fjerner etiketten. Endres UI-et vesentlig etter godkjenningen, trengs ny vurdering.
-- Kontrolltråden slår ikke sammen en PR med etiketten. Kan forhåndsvisningen ikke lages, omgås ikke kravet.
-- Produksjonsbygg kjøres bare for endringer med driftseffekt, etter samme klassifisering som CI. Tip-of-branch-vakten i `scripts/vercel-ignore-build.sh` hindrer at et eldre bygg overskriver et nyere.
+- Når Peder må vurdere eller prøve en UI-endring før sammenslåing, setter arbeidstråden etiketten `krever menneskelig godkjenning` på PR-en, og merket `[forhåndsvisning]` bare på commiten som er klar til vurdering, ikke på hver mellomliggende commit. Kontrolløren kan også kreve etiketten (§ 6 punkt 4), så arbeidstrådens vurdering er ikke eneste grunnlag.
+- Arbeidstråden gir koordinatoren lenken fra Vercel i PR-en, SHA-en forhåndsvisningen er bygget fra og en kort beskrivelse av hva Peder skal vurdere. Koordinatoren videreformidler til Peder.
+- Peders godkjenning er hans egen melding i prosjektet, og den gjelder den SHA-en han vurderte. Koordinatoren sender den videre til kontrolltråden med Peders melding vedlagt. Kontrolltråden noterer godkjenningen med SHA-en i PR-en. Etiketten blir stående til PR-en er slått sammen.
+- Før sammenslåing av en PR med etiketten sjekker kontrolltråden at den godkjente SHA-en er head-SHA-en. Er den ikke det (for eksempel etter rettinger fra kontrollen), vurderer kontrollagenten endringene fra den godkjente SHA-en til head. Er UI-et endret, eller er det tvil, kreves ny forhåndsvisning og ny godkjenning fra Peder.
+- Kan forhåndsvisningen ikke lages, omgås ikke kravet.
+- Produksjonsbygg kjøres bare for endringer med driftseffekt, etter samme klassifisering som CI. Vakten mot eldre bygg i `scripts/vercel-ignore-build.sh` hindrer at et eldre bygg overskriver et nyere.
 
 ### Rød nattkjøring
 
