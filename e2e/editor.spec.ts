@@ -307,7 +307,7 @@ test.describe('slides and content', () => {
     await expect(more).toBeFocused()
   })
 
-  test('switches between slides from the filmstrip', { tag: '@omr-redigering' }, async ({ page }) => {
+  test('switches between slides from the filmstrip', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Navigasjon')
     await stage(page).locator('[data-testid="slide-title"] .tiptap').click()
     await page.keyboard.type('Første slide')
@@ -326,7 +326,7 @@ test.describe('slides and content', () => {
     await expectCurrentPage(page, 'Slide 3 av 3')
   })
 
-  test('toggles the title zone and restores the main area', { tag: '@omr-redigering' }, async ({ page }) => {
+  test('toggles the title zone and restores the main area', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Overskrift')
     await expect(page.getByTestId('slide-title')).toBeVisible()
     const withTitle = (await zoneRects(page))[0]
@@ -422,7 +422,7 @@ test.describe('slides and content', () => {
     await expect(field.locator('ul li')).toHaveCount(1)
   })
 
-  test('converts a container into a titled card, keeping the text', { tag: '@omr-redigering' }, async ({ page }) => {
+  test('converts a container into a titled card, keeping the text', { tag: ['@pr', '@omr-redigering'] }, async ({ page }) => {
     await createPresentation(page, 'Konvertering')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'container')

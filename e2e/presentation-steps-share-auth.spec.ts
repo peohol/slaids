@@ -20,7 +20,7 @@ import { buildSharedSnapshot } from '../src/domain/sharing'
 
 const TOKEN = '7d2e3b4c-5e6f-4071-9b8c-0d1e2f3a4b5c'
 
-test('en delt presentasjon spiller de samme trinnene og overgangene som lokal visning', { tag: '@omr-deling' }, async ({ page, context }) => {
+test('en delt presentasjon spiller de samme trinnene og overgangene som lokal visning', { tag: ['@pr', '@omr-deling'] }, async ({ page, context }) => {
   const guard = watchForErrors(page)
   await new SupabaseStub().install(context)
   await serveVideoHost(context, 'dist-e2e-supabase')

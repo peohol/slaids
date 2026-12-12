@@ -229,7 +229,7 @@ test.describe('mesh-editoren', () => {
     await expectAt(middle, start)
   })
 
-  test('endrer farger, rutenett, blanding og visning', async ({ page }) => {
+  test('endrer farger, rutenett, blanding og visning', { tag: '@omr-tema' }, async ({ page }) => {
     const dialog = await openEditor(page)
     await page.getByTestId('mesh-node-select').selectOption('0')
     const hex = page.getByTestId('mesh-node-hex')

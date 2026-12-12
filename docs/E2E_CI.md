@@ -53,7 +53,7 @@ En kjøring startet for hånd kjører alltid det som er valgt.
 
 Nettlesertestene er merket i tre lag. Taggene i testfilene er sannhetskilden; `npx playwright test --list --grep @pr` (eller `--grep @omr-tema` osv.) skriver ut nøyaktig hva som kjøres.
 
-- **Den faste kjernen, `@pr`**, kjøres på hver PR som endrer appen. Den er representative grunnflyter (bibliotek, slider og tekst, soner, tema, presentasjon, PDF, mobil) og kritiske sikkerhets- og integritetskontroller: innlogging og tilgang, delingsadresser og delingstoken, miniappens sandkasse, utrygg SVG, at det som vises er det som lagres og overlever omlasting, og at innhold ikke går tapt.
+- **Den faste kjernen, `@pr`**, kjøres på hver PR som endrer appen. Den er representative grunnflyter (bibliotek, slider og tekst, soner, tema, presentasjon, PDF, mobil) og kritiske sikkerhets- og integritetskontroller: innlogging og tilgang, delingsadresser og delingstoken, miniappens sandkasse, utrygg SVG, at det som vises er det som lagres og overlever omlasting, og at innhold ikke går tapt. Minstelisten for E2E i `IMPLEMENTATION_PLAN.md` § 40 er alltid med i kjernen.
 - **Områdegruppene, `@omr-…`**, kjøres i tillegg når PR-en berører området (hvilke kildefiler som hører til hvilket område, står i `scripts/ci-plan.mjs`). En gruppe er testene som dekker området godt fra brukerens side, ikke alle testene som berører det. En test kan høre til flere grupper, og samspillet mellom editor, presentasjon, deling, PDF-eksport og mobil dekkes av tester som står i flere grupper der flatene møtes.
 - **Hele suiten** kjøres hver natt, for hånd og på PR-er med høy risiko (geometri, rendring, datamodell, persistens, tilgang, deling, migrasjoner og annet i `scripts/ci-plan.mjs`). Derfor står de grundige geometri- og fit-testene (`zones`, `zone-compression`, `soft-minimum`, `fit` med flere) ikke i noen områdegruppe: en endring som kan brekke dem, får høy risiko og hele suiten.
 
@@ -63,15 +63,15 @@ Tid, målt som summen av testenes varighet på runneren i nattkjøringen 11. des
 
 | Utvalg | Kjøringer | Summert testtid | Med kjernen, én runner |
 | --- | --- | --- | --- |
-| `@pr` (kjernen) | 49 | 134 s | ca. 1,1 min |
-| `@omr-redigering` | 105 | 327 s | ca. 3,6 min |
-| `@omr-tema` | 73 | 297 s | ca. 3,5 min |
-| `@omr-presentasjon` | 41 | 240 s | ca. 3,0 min |
-| `@omr-deling` | 37 | 81 s | ca. 1,6 min |
-| `@omr-eksport` | 16 | 101 s | ca. 1,9 min |
-| `@omr-media` | 79 | 229 s | ca. 2,9 min |
-| `@omr-mobil` | 82 | 270 s | ca. 3,2 min |
-| `@omr-bibliotek` | 40 | 99 s | ca. 1,8 min |
+| `@pr` (kjernen) | 55 | 186 s | ca. 1,6 min |
+| `@omr-redigering` | 105 | 327 s | ca. 3,9 min |
+| `@omr-tema` | 81 | 340 s | ca. 4,3 min |
+| `@omr-presentasjon` | 41 | 240 s | ca. 3,4 min |
+| `@omr-deling` | 37 | 81 s | ca. 1,8 min |
+| `@omr-eksport` | 16 | 101 s | ca. 2,4 min |
+| `@omr-media` | 79 | 229 s | ca. 3,3 min |
+| `@omr-mobil` | 82 | 270 s | ca. 3,7 min |
+| `@omr-bibliotek` | 40 | 99 s | ca. 2,2 min |
 | Hele suiten | 727 | 2 774 s | ca. 25 min (før deling på fire runnere) |
 
 Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kjernen, «Områder» hvilke grupper testene i den hører til. `scripts/e2eCi.test.ts` feiler hvis en testfil mangler i tabellen, eller hvis tabellen og taggene kommer ut av takt.
@@ -95,7 +95,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `context-menu.spec.ts` | – | redigering | Kontekstmenyene i sone- og innholdsmodus og på inndelingssider |
 | `derived-navigation.spec.ts` | ja | presentasjon | Kjernen: forfatter og år i titler, referanseslides og visning |
 | `dialog-preview.spec.ts` | – | mobil | Faste forhåndsvisninger i gradient-, mesh- og delingsdialogen; telefonen i mobil |
-| `editor.spec.ts` | ja | redigering | Kjernen: legge til, duplisere, flytte og slette slider; tittel og brødtekst overlever omlasting; fet skrift fra tekstlinjen; angre og gjør om |
+| `editor.spec.ts` | ja | redigering | Kjernen: legge til, duplisere, flytte og slette slider; navigere mellom slider; slå tittel av og på; tittel og brødtekst overlever omlasting; fet skrift fra tekstlinjen; kort med tittel; angre og gjør om |
 | `filmstrip-delete-key.spec.ts` | – | redigering | Delete og Backspace i filmstripen |
 | `filmstrip-follow.spec.ts` | – | – | Filmstripen følger sliden som vises |
 | `filmstrip-insert.spec.ts` | – | redigering | Nye sider fra filmstripen, også mellom to slider |
@@ -103,18 +103,18 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `fit.spec.ts` | – | – | Innhold som ikke får plass, forminskes og tegnes innenfor sonen |
 | `font-characters.spec.ts` | – | eksport | Skriftene er klare først når tegnene som tegnes er lastet, også i PDF-en |
 | `golden-path.spec.ts` | ja | redigering | Kjernen: hele gullstien med nøyaktig ett mellomrom overalt |
-| `gradient-editor.spec.ts` | – | tema, mobil | Gradienteditoren og fargevelgeren med mus, tastatur og finger |
+| `gradient-editor.spec.ts` | – | tema, mobil | Gradienteditoren og fargevelgeren med mus, tastatur og finger, med angring og lagring (skrevne tall, drag, angre midt i et drag, utkast, overskrifter, miniatyren) |
 | `image-brief.spec.ts` | – | media | Bildebriefen for agenter |
 | `image-deposit.spec.ts` | – | media | Bildedeponeringen fra agentens brief |
 | `image-optimization.spec.ts` | – | media | Optimalisering og deduplisering av bilder |
 | `images.spec.ts` | – | media | Bilder i soner: lime inn, slippe, beskjære, bildetekst |
 | `interactive-authoring.spec.ts` | – | media | Miniappmalene tegnes i alle temavarianter |
 | `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
-| `interactive.spec.ts` | – | presentasjon, media | Miniapper i editoren og presentasjonen |
+| `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen huskes etter omlasting |
 | `mesh-animation.spec.ts` | – | tema | Animerte mesh-gradienter på scenen og i presentasjonen |
-| `mesh-editor.spec.ts` | – | tema, mobil | Mesh-editoren med mus, tastatur og finger |
+| `mesh-editor.spec.ts` | – | tema, mobil | Mesh-editoren med mus, tastatur og finger, også farger, rutenett og blanding |
 | `mesh-gradients.spec.ts` | ja | tema, eksport, mobil | Kjernen: en mesh-gradient fyller forsiden som stillbilde, også etter omlasting og i presentasjonen. Eksport: PDF-en har det samme stillbildet |
 | `modes.spec.ts` | – | presentasjon | Samme slide i innholdsmodus, sonemodus og presentasjon |
 | `negative-space.spec.ts` | – | – | Negativt rom (luft) i soner |
@@ -124,7 +124,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `present.spec.ts` | ja | presentasjon | Kjernen: presentasjonsmodus med tastatur og Escape; samme innhold som i editoren |
 | `presentation-step-effects.spec.ts` | – | presentasjon | Nedtoning og skjuling i presentasjonstrinn |
 | `presentation-steps-compact.spec.ts` | – | presentasjon, mobil | Presentasjonstrinn med knapper, trykk og sveip |
-| `presentation-steps-share-auth.spec.ts` | – | deling | En delt presentasjon spiller de samme trinnene og overgangene som lokal visning |
+| `presentation-steps-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon spiller de samme trinnene og overgangene som lokal visning, og slutter med QR-siden |
 | `presentation-steps.spec.ts` | ja | presentasjon, eksport | Kjernen: en eldre presentasjon uten trinn blar momentant som før. Presentasjon: trinn, overganger og navigasjon begge veier. Eksport: PDF-en har alt innhold |
 | `progress-indicator.spec.ts` | – | tema, presentasjon | Fremdriftsindikatoren i temaflaten og i presentasjonen |
 | `quote.spec.ts` | – | – | Sitatets gåseøye og innrykk |
@@ -164,7 +164,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `workspace.spec.ts` | ja | mobil | Kjernen: modus, ulagret redigering og angrehistorikk overlever bytte mellom desktop og kompakt |
 | `zone-compression.spec.ts` | ja | – | Kjernen: et skille dratt på tvers komprimerer raden, og angre tar det tilbake |
 | `zone-consistency.spec.ts` | – | – | Alle veier inn i delingsdialogen, zoom, berøring og tvungne farger |
-| `zones.spec.ts` | ja | – | Kjernen: dele en sone og nøste en deling uten ekstra mellomrom |
+| `zones.spec.ts` | ja | – | Kjernen: dele en sone, nøste en deling uten ekstra mellomrom, og endre forhold fra inspektøren |
 <!-- e2e-utvalg:end -->
 
 Filer og tester uten områdetagg (rundt 300 kjøringer, de fleste geometri-, fit- og typografitester og de visuelle referansebildene) kjøres hver natt, for hånd og ved høy risiko.
@@ -179,7 +179,7 @@ En rød nattlig kjøring betyr at noe på `main` er brukket eller ustabilt. Den 
 
 - **Ny testfil:** før den opp i tabellen over med samme kjerne og områder som taggene; `scripts/e2eCi.test.ts` feiler til den står der.
 - **Ny test:** gi den taggen til området den prøver fra brukerens side, som `{ tag: '@omr-tema' }` eller `{ tag: ['@omr-tema', '@omr-mobil'] }`, når den dekker området godt og gruppen fortsatt holder seg rundt to–tre minutter. Ellers står den uten tagg og kjøres om natten og ved høy risiko.
-- **Kjernen** utvides bare for en ny grunnflyt eller en kritisk sikkerhets- eller integritetskontroll, og bare så lenge den holder seg rundt halvannet minutt. En test som tas ut av kjernen eller en gruppe, kjøres fortsatt hver natt.
+- **Kjernen** utvides bare for en ny grunnflyt eller en kritisk sikkerhets- eller integritetskontroll, og bare så lenge den holder seg rundt to minutter på én runner. En test som tas ut av kjernen eller en gruppe, kjøres fortsatt hver natt.
 - Ukjente tagger (som en skrivefeil i `@omr-…`) får `scripts/e2eCi.test.ts` til å feile.
 
 ## Visuelle referansebilder

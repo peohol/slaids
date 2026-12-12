@@ -39,7 +39,9 @@ function specFiles(): string[] {
  * literals are read rather than the call sites.
  */
 function tagsIn(file: string): string[] {
-  const literals = read(`e2e/${file}`).matchAll(/['"`](@(?:pr|omr-)[^'"`]*)['"`]/g)
+  // Bredt nok til å fange skrivefeil som `@omr_tema` eller `@pr-kjerne`, så de
+  // feiler i testen under i stedet for å bli en tagg ingen kjøring velger.
+  const literals = read(`e2e/${file}`).matchAll(/['"`](@(?:pr|omr)[^'"`]*)['"`]/g)
   return [...new Set([...literals].map((match) => match[1]))].sort()
 }
 
