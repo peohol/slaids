@@ -1,28 +1,33 @@
-# Nettlesertestene (Playwright), i to størrelser — og verktøyet som lager
-# referansebildene de visuelle testene sammenligner mot.
+# Nettlesertestene (Playwright) – og verktøyet som lager referansebildene de
+# visuelle testene sammenligner mot.
 #
-# - **PR-kontrollen** kjører utvalget merket `@pr` på hver pull request: de
-#   flytene som brekker oftest og som en anmelder ellers måtte klikke seg
-#   gjennom for hånd. Den er rask nok til å vente på.
-# - **Den nattlige kjøringen** kjører hele suiten — alle fem prosjektene i
-#   `playwright.config.ts` og de visuelle referansebildene — hver natt mot
-#   `main`, og når noen starter den for hånd fra Actions-fanen.
-# - **Referansebilder** (bare for hånd) tar de visuelle bildene på nytt på denne
-#   runneren og laster dem opp som artefakt. Referansene hører til runneren, ikke
-#   til en utviklermaskin: appens grensesnitt tegnes med systemfonten, og den er
-#   ikke den samme to steder.
+# Hvor mye som kjøres, avgjør `scripts/ci-plan.mjs` ut fra hele PR-ens endring:
 #
-# Hvilke tester som er med hvor, og hvorfor, står i `docs/E2E_CI.md`. Selve
-# utvalget er taggene i testfilene; `npx playwright test --list --grep @pr`
-# skriver det ut.
+# - **ingen** (bare dokumentasjon): ingen nettlesertester; appen er den samme.
+# - **lav** (bare tester, referansebilder eller stilark): de endrede
+#   spesifikasjonene, de som bruker en endret hjelpefil, og de visuelle testene
+#   når utseendet kan være endret; ved stilark også den faste kjernen.
+# - **moderat** (ordinær appkode): den faste kjernen (`@pr`) og områdegruppene
+#   (`@omr-…`) filene hører til, og de visuelle testene ved endringer i
+#   grensesnittet.
+# - **høy** (geometri, tegning, datamodell, lagring, tilgang, deling, server,
+#   database, avhengigheter, CI-oppsettet): hele suiten med de visuelle testene,
+#   delt på flere runnere.
 #
-# Kjøringer som ikke har noe nytt å kontrollere, gjør ingenting og sier
-# hvorfor i jobbsammendraget (regelen står i `scripts/ci-plan.mjs`):
-# - natten hopper over en commit der hele suiten allerede har bestått en
-#   tidligere natt; en natt som feilet, kjøres alltid igjen;
-# - en PR som bare endrer Markdown, bygger ikke en annen app, så nettleser-
-#   testene hoppes over. Jobben `E2E (pr)` svarer likevel, så den påkrevde
-#   sjekken er der.
+# **Natten** kjører hele suiten mot `main`, og hopper over en commit der hele
+# suiten allerede har bestått en tidligere natt; en natt som feilet, kjøres
+# alltid igjen. **For hånd** fra Actions-fanen velges `full`, `pr` (kjernen)
+# eller `referansebilder`, som tar de visuelle bildene på nytt på runneren og
+# laster dem opp som artefakt. Referansene hører til runneren, ikke til en
+# utviklermaskin: grensesnittet tegnes med systemfonten, og den er ikke den
+# samme to steder.
+#
+# Oppbygningen: `plan` lager planen og skriver jobbsammendraget (nivå,
+# avgjørende filer, hva som kjøres og hvorfor resten ikke trengtes). `kjor`
+# kjører testene, på én eller flere runnere (`--shard`). Den påkrevde sjekken er
+# jobben `E2E (pr)`, som alltid svarer: grønn når planen ikke trengte
+# nettlesertester eller alle delene besto, rød ellers. Hva som er med hvor, står
+# i `docs/E2E_CI.md`; utvalget er taggene i testfilene.
 #
 # Ingen av kjøringene prøver en feilet test på nytt, og ingen test hoppes over
 # for at CI skal bli grønn: en test som bare består annenhver gang er en rød
@@ -31,8 +36,8 @@
 # Når noe feiler, finnes tre spor:
 # - feilmeldingen står som en merknad på linjen i testfilen, rett i PR-en;
 # - jobbsammendraget forklarer hvor sporet og skjermbildene ligger;
-# - artefaktet `playwright-rapport-…` har HTML-rapporten med skjermbilde, logg
-#   og et fullt Playwright-spor (trace) for hver feilet test.
+# - artefaktet `playwright-rapport-…` (ett per runner) har HTML-rapporten med
+#   skjermbilde, logg og et fullt Playwright-spor (trace) for hver feilet test.
 name: Nettlesertester
 
 on:
@@ -43,7 +48,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: 'full: hele suiten. pr: PR-utvalget. referansebilder: ta de visuelle referansebildene på nytt og last dem opp.'
+        description: 'full: hele suiten. pr: den faste kjernen. referansebilder: ta de visuelle referansebildene på nytt og last dem opp.'
         type: choice
         options: [full, pr, referansebilder]
         default: full
@@ -57,14 +62,16 @@ concurrency:
   group: nettlesertester-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # En PR kjører alltid etter planen, natten alltid hele suiten; for hånd velges det.
+  SUITE: ${{ github.event_name == 'pull_request' && 'pr' || inputs.suite || 'full' }}
+
 jobs:
-  e2e:
-    # En PR kjører alltid utvalget, natten alltid hele suiten; for hånd velges det.
-    name: E2E (${{ github.event_name == 'pull_request' && 'pr' || inputs.suite || 'full' }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      SUITE: ${{ github.event_name == 'pull_request' && 'pr' || inputs.suite || 'full' }}
+  plan:
+    name: Plan for nettlesertestene
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       # To commits: på en PR er HEAD flettecommiten, og forelderen er `main`,
       # så forskjellen mellom dem er det PR-en endrer.
@@ -72,14 +79,27 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Er det noe nytt å teste?
+      - name: Hva skal testes?
         id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci-plan.mjs nettlesertester
 
+  kjor:
+    name: Nettlesertester (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).e2e.mode != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      # Alle delene kjøres ferdig, så en feil i én del ikke skjuler feil i en annen.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.plan).e2e.shards }}
+    steps:
+      - uses: actions/checkout@v5
+
       - name: Installer avhengigheter
-        if: steps.plan.outputs.kjor == 'true'
         uses: ./.github/actions/installer-avhengigheter
 
       # Nettleseren hentes for den Playwright-versjonen låsefilen sier, så
@@ -88,39 +108,32 @@ jobs:
       # som lokal webfont) installeres hver gang; de ligger ikke i cachen.
       - name: Finn Playwright-versjonen
         id: playwright
-        if: steps.plan.outputs.kjor == 'true'
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v4
         id: browsers
-        if: steps.plan.outputs.kjor == 'true'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
       - name: Installer Chromium
-        if: steps.plan.outputs.kjor == 'true' && steps.browsers.outputs.cache-hit != 'true'
+        if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install chromium
 
       - name: Installer systembiblioteker for Chromium
-        if: steps.plan.outputs.kjor == 'true'
         run: npx playwright install-deps chromium
 
       # `playwright.config.ts` bygger appen og starter forhåndsvisningen selv.
-      - name: Kjør nettlesertestene (${{ env.SUITE }})
-        if: steps.plan.outputs.kjor == 'true'
+      # Utvalget og oppdelingen kommer fra planen; se `scripts/ci-plan.mjs`.
+      - name: Kjør nettlesertestene
         env:
-          SLAIDS_VISUAL: ${{ env.SUITE != 'pr' && '1' || '' }}
-        run: |
-          case "$SUITE" in
-            pr) npx playwright test --grep @pr ;;
-            full) npx playwright test ;;
-            referansebilder) npx playwright test visual --update-snapshots=all ;;
-            *) echo "Ukjent utvalg: $SUITE" >&2; exit 1 ;;
-          esac
+          CI_PLAN: ${{ needs.plan.outputs.plan }}
+          SHARD: ${{ matrix.shard }}
+          SLAIDS_VISUAL: ${{ fromJSON(needs.plan.outputs.plan).e2e.visual && '1' || '' }}
+        run: node scripts/ci-plan.mjs utfør nettlesertester
 
       - name: Last opp referansebildene
-        if: env.SUITE == 'referansebilder'
+        if: fromJSON(needs.plan.outputs.plan).e2e.update
         uses: actions/upload-artifact@v4
         with:
           name: referansebilder
@@ -129,13 +142,15 @@ jobs:
 
       - name: Forklar hvor sporene ligger
         if: failure()
+        env:
+          REPORT: playwright-rapport-${{ env.SUITE }}-${{ matrix.shard }}
         run: |
           {
             echo "## Nettlesertestene feilet"
             echo
             echo "Feilmeldingene står som merknader på testlinjene under **Files changed** i PR-en og i loggen over."
             echo
-            echo "For skjermbilder og fullt spor: last ned artefaktet **playwright-rapport-${SUITE}** nederst på denne siden, pakk det ut og åpne \`index.html\`."
+            echo "For skjermbilder og fullt spor: last ned artefaktet **${REPORT}** nederst på denne siden, pakk det ut og åpne \`index.html\`."
             echo "Hver feilet test har et skjermbilde og et spor (trace). Sporet kan også åpnes ved å slippe \`trace.zip\` på <https://trace.playwright.dev>, eller lokalt med \`npx playwright show-trace trace.zip\`."
             echo
             echo "En visuell test som feiler etter en *tilsiktet* endring i grensesnittet, trenger nye referansebilder: se «Visuelle referansebilder» i \`docs/E2E_CI.md\`."
@@ -145,8 +160,36 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-rapport-${{ env.SUITE }}
+          name: playwright-rapport-${{ env.SUITE }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 14
+
+  # Den påkrevde sjekken. Den svarer alltid, også når planen ikke trengte
+  # nettlesertester, og er bare grønn når planen ble laget og hver del besto.
+  e2e:
+    name: E2E (${{ github.event_name == 'pull_request' && 'pr' || inputs.suite || 'full' }})
+    needs: [plan, kjor]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Samlet resultat
+        env:
+          PLAN: ${{ needs.plan.result }}
+          KJOR: ${{ needs.kjor.result }}
+          MODE: ${{ needs.plan.outputs.plan && fromJSON(needs.plan.outputs.plan).e2e.mode || '' }}
+        run: |
+          if [ "$PLAN" != success ]; then
+            echo "Planen for nettlesertestene ble ikke laget ($PLAN)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "$MODE" = none ]; then
+            echo "Planen trengte ingen nettlesertester; begrunnelsen står i sammendraget fra planen." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$KJOR" != success ]; then
+            echo "Nettlesertestene besto ikke ($KJOR)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Alle delene av nettlesertestene besto." | tee -a "$GITHUB_STEP_SUMMARY"
