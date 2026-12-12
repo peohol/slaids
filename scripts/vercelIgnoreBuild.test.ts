@@ -70,20 +70,27 @@ beforeAll(() => {
 
 afterAll(() => rmSync(workspace, { recursive: true, force: true }))
 
-/** Kjører skriptet i `cwd`; true når bygget kjøres. */
-function builds(env: Record<string, string>, cwd = repo): boolean {
+/** Kjører skriptet i `cwd`: om bygget kjøres, og linjen det skrev i loggen. */
+function run(env: Record<string, string>, cwd = repo): { build: boolean; log: string } {
   const head = env.VERCEL_GIT_COMMIT_SHA
   if (head && head !== MISSING) git(cwd, 'checkout', '-q', head)
   try {
-    execFileSync('sh', [SCRIPT], {
+    const log = execFileSync('sh', [SCRIPT], {
       cwd,
       env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...GIT_ENV, ...env },
+      encoding: 'utf8',
       stdio: 'pipe',
     })
-    return false
+    return { build: false, log }
   } catch (error) {
-    return (error as { status: number }).status === 1
+    const { status, stdout } = error as { status: number; stdout: string }
+    return { build: status === 1, log: stdout }
   }
+}
+
+/** True når bygget kjøres. */
+function builds(env: Record<string, string>, cwd = repo): boolean {
+  return run(env, cwd).build
 }
 
 function production(head: string, previous: string, extra: Record<string, string> = {}, cwd = repo) {
@@ -116,8 +123,19 @@ describe('Vercels produksjonsbygg', () => {
     expect(production(c[0], c[1])).toBe(false)
   })
 
-  it('hopper over når forrige produksjonsbygg ikke finnes i historikken og ikke kan hentes', () => {
-    expect(production(c[4], MISSING)).toBe(false)
+  it('hopper over, og sier hvorfor, når forrige produksjonsbygg mangler og historikk ikke kan hentes', () => {
+    const result = run({ VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_SHA: c[4], VERCEL_GIT_PREVIOUS_SHA: MISSING })
+    expect(result.build).toBe(false)
+    expect(result.log).toContain('kunne ikke hente historikk fra GitHub')
+    expect(result.log).toContain('SLAIDS_ALLOW_OLDER_BUILD=1')
+  })
+
+  it('hopper over når commiten og forrige produksjonsbygg ikke har felles historikk', () => {
+    git(repo, 'checkout', '-q', '--orphan', 'omskrevet')
+    const orphan = commit('Omskrevet historikk', { 'src/app.ts': 'export const a = 9\n' })
+    git(repo, 'checkout', '-q', 'main')
+    expect(production(orphan, c[4])).toBe(false)
+    expect(production(c[4], orphan)).toBe(false)
   })
 
   it('bygger samme commit på nytt, og bygger første gang uten forrige bygg', () => {
@@ -155,6 +173,17 @@ describe('Vercels grunne klone', () => {
     git(clone, 'fetch', '-q', '--depth=1', 'origin', c[3])
     git(clone, 'checkout', '-q', c[3])
     expect(production(c[3], c[1], {}, clone)).toBe(false)
+  })
+
+  it('hopper over når hentingen feiler, og sier det i loggen', () => {
+    const clone = shallowClone('grunn-uten-nett', c[4], 1)
+    git(clone, 'remote', 'set-url', 'origin', `file://${join(workspace, 'finnes-ikke')}`)
+    const result = run(
+      { VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_SHA: c[4], VERCEL_GIT_PREVIOUS_SHA: c[0] },
+      clone,
+    )
+    expect(result.build).toBe(false)
+    expect(result.log).toContain('kunne ikke hente historikk fra GitHub')
   })
 
   it('hopper over en sen, eldre commit selv når klonen er grunn', () => {

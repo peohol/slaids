@@ -24,19 +24,19 @@
 # Derfor bygges aldri en commit som er eldre enn forrige produksjonsbygg:
 #   - forrige bygg er en forfar til denne commiten  -> nyere, se driftseffekt
 #   - denne commiten er en forfar til forrige bygg  -> eldre, hopp over
-#   - forrige bygg finnes ikke i historikken        -> nyere enn denne, eller
-#     eldre enn klonen rekker; hopp over
+#   - ellers (forrige bygg mangler, eller ingen felles historikk) -> slektskapet
+#     er ukjent; hopp over, så produksjonen aldri flyttes bakover
 #
 # Vercels klone er grunn (de siste 10 commitene). Når mange commiter uten
 # driftseffekt er hoppet over, kan forrige produksjonsbygg ligge lenger tilbake
-# enn klonen rekker. Repoet er offentlig, så skriptet henter da mer historikk
-# (bare commiter og trær, ingen filinnhold) fra GitHub før det avgjør. Lykkes
-# ikke det, er det trygge valget å la vakten hoppe over; da gjelder
-# overstyringen under.
+# enn klonen rekker. Skriptet henter da hele historikken (bare commiter og
+# trær, ingen filinnhold; under ett sekund) fra GitHub før det avgjør, så
+# slektskapet blir sikkert. Det FORUTSETTER AT REPOET ER OFFENTLIG: Vercels
+# bygg har ingen Git-tilgang. Feiler hentingen, står det i loggen, og bygget
+# hoppes over; da gjelder overstyringen under.
 #
-# Er noe annet uklart (driftseffekt kan ikke avgjøres, node mangler, historikken
-# er uten felles forfar), bygges det: et bygg for mye er billig, et manglende
-# bygg er det ikke.
+# Er driftseffekten uklar (kommandoen feiler, node mangler), bygges det: et
+# bygg for mye er billig, et manglende bygg er det ikke.
 #
 # Første bygg på en gren bygges alltid, og det samme gjør et nytt bygg av samme
 # commit. Tilbakerulling påvirkes ikke: Vercels Instant Rollback gjenbruker et
@@ -47,7 +47,6 @@
 # uansett.
 
 MARKER='[forhåndsvisning]'
-HISTORY_DEPTH=200
 
 build() {
   echo "Bygger: $1"
@@ -77,15 +76,21 @@ history_sources() {
   git remote get-url origin 2>/dev/null
 }
 
-# Henter inntil HISTORY_DEPTH commiter bak denne commiten og forrige
-# produksjonsbygg, uten filinnhold, fra første adresse som har forrige
-# produksjonsbygg. Hver henting er frittstående, så en forrige commit som ikke
-# lenger finnes (omskrevet gren) ikke stopper hentingen av denne commiten.
+# Henter hele historikken bak denne commiten og forrige produksjonsbygg, uten
+# filinnhold, fra første adresse som har forrige produksjonsbygg. Hver commit
+# hentes for seg, så en forrige commit som ikke lenger finnes (omskrevet gren)
+# ikke stopper hentingen av denne. Setter fetched=yes når noe ble hentet.
+fetched=no
 fetch_history() {
   for source in $(history_sources); do
     for sha in "$head" "$previous"; do
-      GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=20 \
-        git fetch --quiet --no-tags --filter=blob:none --depth="$HISTORY_DEPTH" "$source" "$sha" 2>/dev/null || true
+      unshallow=
+      [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] && unshallow=--unshallow
+      # shellcheck disable=SC2086 # $unshallow er tom eller ett ord.
+      if GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=20 \
+        git fetch --quiet --no-tags --filter=blob:none $unshallow "$source" "$sha" 2>/dev/null; then
+        fetched=yes
+      fi
     done
     has_commit "$previous" && return 0
   done
@@ -137,9 +142,13 @@ case "$found" in
   older)
     skip "${head} er eldre enn forrige produksjonsbygg (${previous})."
     ;;
-  missing)
-    skip "forrige produksjonsbygg (${previous}) finnes ikke i historikken til ${head}, så det er nyere. Skal den likevel bygges (omskrevet gren, eller produksjonen langt bak), sett SLAIDS_ALLOW_OLDER_BUILD=1 for ett bygg."
-    ;;
 esac
 
-build "${head} og forrige produksjonsbygg (${previous}) har ingen felles historikk her; bygger det som ble sendt."
+override="Skal den likevel bygges, sett SLAIDS_ALLOW_OLDER_BUILD=1 i Vercel-prosjektet for ett bygg."
+if [ "$fetched" != yes ]; then
+  skip "kunne ikke hente historikk fra GitHub (er repoet fortsatt offentlig?), så det kan ikke avgjøres om ${head} er nyere enn forrige produksjonsbygg (${previous}). Produksjonen flyttes aldri bakover på usikkert grunnlag. ${override}"
+fi
+if [ "$found" = missing ]; then
+  skip "forrige produksjonsbygg (${previous}) finnes ikke i historikken, heller ikke på GitHub (omskrevet gren?), så det kan ikke avgjøres om ${head} er nyere. ${override}"
+fi
+skip "${head} og forrige produksjonsbygg (${previous}) har ingen felles historikk (omskrevet gren?), så det kan ikke avgjøres hvilken som er nyest. ${override}"
