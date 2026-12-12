@@ -159,6 +159,27 @@ describe('classifyFile', () => {
     expect(classifyFile('src/agent/operations/theme.ts')).toMatchObject({ level: 'moderat', areas: [] })
   })
 
+  it('kjører alle områdegruppene for felles byggeklosser, som flere områder bruker', () => {
+    for (const file of [
+      'src/ui/components/Icon.tsx',
+      'src/ui/components/Modal.tsx',
+      'src/ui/components/ConfirmDialog.tsx',
+      'src/ui/components/MenuButton.tsx',
+      'src/ui/components/Tooltip.tsx',
+      'src/ui/components/ContextMenuHost.tsx',
+      'src/ui/components/controls/RangeControl.tsx',
+      'src/state/toast.ts',
+      'src/state/prefs.ts',
+    ]) {
+      expect(classifyFile(file)).toMatchObject({ level: 'moderat', areas: AREAS })
+    }
+    // Byggeklosser for ett område beholder sitt område, og det risikofylte er fortsatt høy.
+    expect(classifyFile('src/ui/components/gradient/GradientEditor.tsx').areas).toEqual(['tema'])
+    expect(classifyFile('src/state/libraryActions.ts').areas).toEqual(['bibliotek'])
+    expect(classifyFile('src/state/store.ts').level).toBe('høy')
+    expect(classifyFile('src/state/measure.tsx').level).toBe('høy')
+  })
+
   it('gir et stilark utenom slidetegningen nivået lav, med visuelle tester', () => {
     expect(classifyFile('src/styles/editor.css')).toMatchObject({ level: 'lav', kind: 'stil', visual: true, drift: true })
   })
