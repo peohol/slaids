@@ -38,7 +38,7 @@ Hvilke enhetstester som «leser» en fil, finnes uten liste: testene som nevner 
 
 **Jobbsammendraget** i hver kjøring sier nivået, hvilke filer som avgjorde det, hva som ble kjørt, og hvorfor resten ikke trengtes. En begrenset kjøring sier at den er begrenset.
 
-**Driftseffekt.** Samme regeltabell sier om en fil påvirker det Vercel bygger og serverer. `node scripts/ci-plan.mjs driftseffekt <fra> <til>` avslutter med 0 når endringen ikke har driftseffekt (bygget kan hoppes over), og med 1 når den har det, er usikker eller feiler. Vercels byggevakt (`scripts/vercel-ignore-build.sh`) bruker den.
+**Driftseffekt.** Samme regeltabell sier om en fil påvirker det Vercel bygger og serverer. `node scripts/ci-plan.mjs driftseffekt <fra> <til>` avslutter med 0 når endringen ikke har driftseffekt (bygget kan hoppes over), og med 1 når den har det, er usikker eller feiler. Den er laget for Vercels byggevakt (`scripts/vercel-ignore-build.sh`), som tar den i bruk i arbeidsstrøm E (#244).
 
 ## Det som allerede er kontrollert
 

@@ -168,10 +168,12 @@ jobs:
 
   # Den påkrevde sjekken. Den svarer alltid, også når planen ikke trengte
   # nettlesertester, og er bare grønn når planen ble laget og hver del besto.
+  # `always()`, ikke `!cancelled()`: en hoppet jobb regnes som bestått av
+  # grenbeskyttelsen, så en avbrutt kjøring må gi en rød sjekk, ikke ingen.
   e2e:
     name: E2E (${{ github.event_name == 'pull_request' && 'pr' || inputs.suite || 'full' }})
     needs: [plan, kjor]
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - name: Samlet resultat

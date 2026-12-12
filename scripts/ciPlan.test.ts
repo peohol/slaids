@@ -552,3 +552,25 @@ describe('skriptet på en PR', () => {
     expect(spawnSync('node', [SCRIPT, 'driftseffekt', 'finnes-ikke', 'HEAD'], { cwd: repo }).status).toBe(1)
   })
 })
+
+/**
+ * Den påkrevde sjekken «E2E (pr)» må alltid gi et svar. Grenbeskyttelsen
+ * regner en hoppet jobb som bestått, så samlejobben må kjøre også når en del
+ * er avbrutt eller feilet, og da selv bli rød.
+ */
+describe('samlejobben i nettlesertestene', () => {
+  const workflow = readFileSync(join(process.cwd(), '.github', 'workflows', 'e2e.yml'), 'utf8')
+  const job = /\n {2}e2e:\n([\s\S]*?)(?=\n {2}\S|$)/.exec(workflow)?.[1] ?? ''
+
+  it('heter det samme som den påkrevde sjekken, venter på planen og alle delene, og kjører alltid', () => {
+    expect(job).toContain("name: E2E (${{ github.event_name == 'pull_request' && 'pr'")
+    expect(job).toMatch(/^ {4}needs: \[plan, kjor\]$/m)
+    expect(job).toMatch(/^ {4}if: \$\{\{ always\(\) \}\}$/m)
+  })
+
+  it('blir rød når planen eller en del av kjøringen ikke besto', () => {
+    expect(job).toContain('if [ "$PLAN" != success ]')
+    expect(job).toContain('if [ "$KJOR" != success ]')
+    expect(job.match(/exit 1/g)?.length).toBe(2)
+  })
+})
