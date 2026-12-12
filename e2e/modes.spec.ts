@@ -60,7 +60,7 @@ const IN_EDITOR = '[data-testid="stage-slide"] .slide'
 const PRESENTED = '.present__slide .slide'
 
 test.describe('rendering modes', () => {
-  test('draws the same slide in content mode, zone mode and presentation', async ({ page }) => {
+  test('draws the same slide in content mode, zone mode and presentation', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Modusene')
 

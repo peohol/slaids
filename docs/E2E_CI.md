@@ -49,80 +49,138 @@ Jobbene kjører alltid og gir alltid et svar, så de påkrevde sjekkene står p�
 
 En kjøring startet for hånd kjører alltid det som er valgt.
 
-## Hva PR-utvalget dekker
+## Hva kjernen og områdegruppene dekker
 
-Utvalget er minstelisten for E2E i `IMPLEMENTATION_PLAN.md` § 40, pluss én kontroll av hver flate som ellers bare den nattlige kjøringen ville sett. Det er valgt fordi det er bredt, ikke fordi testene er stabile: hele suiten er grønn, og alle tester holdes til samme krav.
+Nettlesertestene er merket i tre lag. Taggene i testfilene er sannhetskilden; `npx playwright test --list --grep @pr` (eller `--grep @omr-tema` osv.) skriver ut nøyaktig hva som kjøres.
 
-Taggene i testfilene er sannhetskilden. `npx playwright test --list --grep @pr` skriver ut nøyaktig hva som kjøres. Tabellen under er en oversikt per fil; `scripts/e2eCi.test.ts` feiler hvis den og taggene kommer ut av takt.
+- **Den faste kjernen, `@pr`**, kjøres på hver PR som endrer appen. Den er representative grunnflyter (bibliotek, slider og tekst, soner, tema, presentasjon, PDF, mobil) og kritiske sikkerhets- og integritetskontroller: innlogging og tilgang, delingsadresser og delingstoken, miniappens sandkasse, utrygg SVG, at det som vises er det som lagres og overlever omlasting, og at innhold ikke går tapt. Minstelisten for E2E i `IMPLEMENTATION_PLAN.md` § 40 er alltid med i kjernen.
+- **Områdegruppene, `@omr-…`**, kjøres i tillegg når PR-en berører området (hvilke kildefiler som hører til hvilket område, står i `scripts/ci-plan.mjs`). En gruppe er testene som dekker området godt fra brukerens side, ikke alle testene som berører det. En test kan høre til flere grupper, og samspillet mellom editor, presentasjon, deling, PDF-eksport og mobil dekkes av tester som står i flere grupper der flatene møtes.
+- **Hele suiten** kjøres hver natt, for hånd og på PR-er med høy risiko (geometri, rendring, datamodell, persistens, tilgang, deling, migrasjoner og annet i `scripts/ci-plan.mjs`). Derfor står de grundige geometri- og fit-testene (`zones`, `zone-compression`, `soft-minimum`, `fit` med flere) ikke i noen områdegruppe: en endring som kan brekke dem, får høy risiko og hele suiten.
 
-<!-- e2e-pr-files:start -->
-| Fil | Hva PR-kontrollen sjekker |
-| --- | --- |
-| `library.spec.ts` | Opprette (bare tittel, så åpnes temaeditoren), åpne og liste en presentasjon; den åpne presentasjonen huskes etter omlasting |
-| `pdf-export.spec.ts` | Laste ned en ekte PDF med én 16:9-side per slide fra bibliotekets meny |
-| `editor.spec.ts` | Legge til, duplisere, flytte og slette slider; navigere mellom slider; slå tittel av og på; tittel og brødtekst overlever omlasting; fet skrift fra tekstlinjen; kort med tittel; angre og gjør om |
-| `golden-path.spec.ts` | Hele gullstien med nøyaktig ett mellomrom overalt |
-| `zones.spec.ts` | Dele en sone, nøstet deling uten ekstra mellomrom, endre forhold fra inspektøren |
-| `zone-compression.spec.ts` | Et skille dratt på tvers komprimerer hele raden inn i negativt rom i samme forhold, en ny komprimering gjenbruker det, og angre/gjør om tar både størrelser og struktur; en sone uten steder å forskyves komprimeres symmetrisk på tvers ved et drag inni den; det som lagres ved slipp er det som ble vist rett før, også for små drag (40–160 px, symmetrisk og ensidig) og for tekst nær fit-grensen, som aldri klippes av et trinn; en sone som endres innenfra mellom luft, viser og lagrer samme trinn begge veier; en gruppe som allerede er `n : a : n` gjenbruker sin egen luft når den komprimeres igjen fra begge sider, både under draget, etter slipp og gjennom angre/gjør om, og kan vokse tilbake til ingen luft; Shift trykket og sluppet midt i et drag bytter mellom komprimering fra begge sider og fra én, og for et skille mellom å skalere halvdelene og å flytte grensen, og det som lagres er det som vises |
-| `soft-minimum.spec.ts` | En sone med tekst holder ved den myke minstegrensen før den slipper, lagres mindre enn teksten trenger, tegner teksten forminsket og helt innenfor sonen med oransje markering og forklaring i inspektøren; angre, gjør om og omlasting gir samme geometri og samme tilstand |
-| `subfield-drag.spec.ts` | En delestrek mellom to delfelt dras i vanlig innholdsredigering til et helt trinn, og det som ble vist, er det som lagres, overlever omlasting og presenteres med nøyaktig samme inndeling |
-| `split-preview.spec.ts` | Delingsdialogens forhåndsvisning av den nøstede 2 + 3-inndelingen: to heltrukne soner, tre stiplede underinndelinger, hele sonen synlig uten rulling |
-| `split-flow.spec.ts` | Delingsdialogen fjerner soner med nøstet innhold: sier hvilke soner og hvor mye innhold, redder det til sandkassen, og angre/gjør om tar hele endringen i ett steg |
-| `shortcuts.spec.ts` | Ctrl + Alt + V / H deler sonen det skrives i, også i innholdsredigering, og markøren blir stående på samme sted i teksten; i slidetittelen deler de ingenting |
-| `zone-consistency.spec.ts` | Hver vei inn i delingsdialogen (inspektør, ikonrad, sonemeny, forholdstallmeny) viser samme sone, sti og handling, og fokus går tilbake til det som åpnet den, men tar ikke fokus fra noe som allerede har fått det |
-| `present.spec.ts` | Presentasjonsmodus med tastatur og Escape; samme innhold som i editoren |
-| `presentation-step-effects.spec.ts` | Presentasjonstrinn: nedtoning gir hver tegnet del (glass, fyll, skygge) faktoren én gang i alle tre kortutseender; skjult sone toner ut før den blir usynlig |
-| `progress-indicator.spec.ts` | Fremdriftsindikatoren slås av og på i temaflatens «Utforming» (§ 15.6 F): stripen forsvinner og hovedsonen får plassen, «Opprinnelig» og angre viser samme tema, og forsiden har ingen indikator i presentasjonsmodus, mens fremdriften begynner på sliden etter den; med en høy logo begrenset av slidehøyden og en referanseside følger logo, stripe og referanseside samme tema begge veier i «Opprinnelig» |
-| `derived-navigation.spec.ts` | Forfatter og år i eksisterende slideoverskrifter, referanseslides og visning; retting av referansefelter i en full sone bevarer teksten og viser den forminsket |
-| `reference-lookup.spec.ts` | En DOI-lenke limt inn i teksten blir straks et citation-nummer med indikator, skrivingen fortsetter mens referansen hentes, og referansen er fylt ut etterpå |
-| `sections.spec.ts` | En inndelingslinje merkes som forminsket bare når den faktisk er satt mindre, og merket står på pillen |
-| `title-ink.spec.ts` | Ingen bokstav i slidetittelen eller pillene på en inndelingsside klippes: nedstreker som rekker under linjen, tegnes under den, i redigering og i visning |
-| `quote.spec.ts` | Et sitat har ett stort innledende gåseøye til venstre for første linje og ingen avsluttende; alle linjene står mot samme innrykk, tegnet får plass i innrykket også med største skrift, og det står i vater med de store bokstavene i første linje |
-| `auth.spec.ts` | Innlogging med engangskode (sifrene sender inn selv), feil kode med nytt forsøk, «Hold meg innlogget» overlever at nettleseren lukkes og ellers ikke, ut og inn uten at en lagret presentasjon går tapt, deaktivering stenger en åpen økt |
-| `theme-editor.spec.ts` | Et nytt dekk folder ut temaflaten, og eksemplet er en ekte slide med slidetittel, kort med tittel, beholder og kort uten tittel og hele bildet synlig uten rulling |
-| `theme-logo.spec.ts` | En logo lastet opp i temaflaten står på forsiden og på slidene, aldri over tittel eller soner, i miniatyrbildene og etter omlasting; den dras og endres i størrelse på stagen, og på tittelens rad (§ 15.6 E) følger håndtaket pekeren også over grensen der logoen blir høyere enn tittelen, begge veier |
-| `theme-templates.spec.ts` | Et tema med logo og farger lagres som temamal og brukes på et annet dekk i ett steg som én angring tar tilbake |
-| `font-characters.spec.ts` | Skriftene er klare først når filen for tegnene som tegnes er lastet: et nytt kyrillisk tegn i en referanse holder editoren i «laster», og en PDF eksporteres ikke med reservefonten når filen for referansens tegn ikke virker |
-| `theme-workspace.spec.ts` | Temaflaten (§ 15.6 A): statuslinjen og Presentasjon → Tema er borte, alle seks faner nås med mus og piltaster, en endring vises straks på sliden og i eksemplet, «Opprinnelig» endrer verken dokument eller angrehistorikk, «Gjenopprett» setter temaet tilbake som ett angresteg, angre virker etter sammenfolding; pekeren folder flaten ut over sliden uten å flytte den og sammen igjen, og det kan slås av; på telefon åpner flaten seg etter «Opprett» uten eksempel og med sammenleggbare grupper, og står igjen sammenfoldet |
-| `steps-workspace.spec.ts` | Arbeidsflaten «Presentasjonstrinn» (§ 24.1 I): tema og trinn deler bunnflaten og valget huskes; et trinn lages fra det som er markert på sliden, forhåndsvises med merke og omriss av skjulte elementer, får samtidige handlinger (fremhev og opphev utelukker hverandre) og kan angres; utgangstilstanden kan overstyres; trinn dupliseres, flyttes og slettes; «Spill av» blar med piltastene og Escape stopper; en inndeling har bare overgangen og sier hvorfor; sammenfoldet flate gir vanlig redigering |
-| `images.spec.ts` | En tom bildebeholder ber om et bilde og viser sideforholdet til bildefeltet (ikke sonen) med kopiknapp, likt med egenskapspanelet, for alle tre utseender på kort med tittel; kopiknappen kopierer uten å åpne opplastingen |
-| `card-look.spec.ts` | Skygger slås av og på og huskes; tittel og innhold i et kort med tittel forminskes hver for seg og merkes hver for seg, likt i redigering og presentasjon; utseendet kan velges med tastaturet |
-| `shadows.spec.ts` | Justerbare skygger (§ 15.6 C) i Effekter-fanen: et nytt dekk har nøyaktig den gamle skyggen; uskarphet, spredning, forskyvning begge veier, opasitet og farge vises straks på kortet uten å flytte det og er ett angresteg hver; et drag er ett angresteg og Escape legger det tilbake; av beholder verdiene, de står etter omlasting, og tilbakestilling gir den gamle skyggen |
-| `slide-title-pill.spec.ts` | Tittelpille valgt i temaflaten: pillen er like bred som teksten pluss polstringen, står midt på, til venstre og til høyre etter tittelens justering, innenfor en tittelsone som er høy nok til den, og står også i miniatyren. En kantpille (§ 15.6 E) går ut til slidekanten tittelen er justert mot, med teksten på linje med innholdet, og er en vanlig pille når tittelen er midtstilt |
-| `unused-files.spec.ts` | «Filer …» merker en fjernet logo som ikke i bruk og kan vise bare den; bekreftelsen viser nøyaktig filen som slettes og at det ikke kan angres; etterpå er bare den borte, oversikten er oppdatert, slidene, temaet og sandkassen er uendret og bildene tegnes fortsatt, også etter omlasting |
-| `sharing.spec.ts` | «Del» står før «Vis» og er avslått lokalt; en delingsadresse går utenom innloggingen og viser ingen presentasjon |
-| `video.spec.ts` | Ny videoslide fra filmstripen med feil ved lenkefeltet, lokal forhåndsvisning og angre; i presentasjonen kontaktes YouTube først etter «Spill av», rammen sender ingen avsender og verten bare sin origin, spilleren rives ned ved sidebytte, automatisk start skjer bare etter seerens valg, og en video som ikke kan bygges inn, gir en norsk forklaring; en Vimeo-lenke går gjennom den samme dialogen og verten med delingsnøkkel, starttid og lyd av, og tillatelsen for én leverandør gjelder ikke den andre, heller ikke for en video merket for autoplay; den falske Vimeo-SDK-en går via oEmbed og en indre ramme, så vertens CSP og avsender prøves (falske API-er, ikke ekte YouTube eller Vimeo) |
-| `video-share-auth.spec.ts` | Et delt dekk med video spilles av, og delingstokenet når verken avspillingsverten eller YouTube; den offentlige visningen har ingen avslutt-knapp; en unotert Vimeo-video i et delt dekk beholder delingsnøkkelen, kontakter ingen før seerens valg og sender aldri delingstokenet |
-| `gradient-editor.spec.ts` | Gradienter i fargevelgeren: editoren med mus, finger og tastatur – ett drag er ett angresteg i presentasjonen, Escape og angre midt i et drag legger det tilbake, en handling som ikke endrer noe gir ikke angresteg, skrevne tall havner på riktig farge, håndtak oppå hverandre kan velges og dras, telefonen får ingen sidelengs rulling – og velgeren der fargene velges: inndelinger, korttittel, bildetekst, overskrift (ett angresteg per valg, også rett etter skriving), kontekstmenyen, Standard/Ensfarget/Gradient og angre, utkast på sliden under et drag, biblioteket (innebygd og eget: lagre, endre, nytt navn, slette, etter omlasting), kontrastmerket bare i redigeringen (også for en bildetekst), kontekstmenyen med egne gradienter etter omlasting og med mange på en smal skjerm, «Lagre i …» bare i gradienten fyllet kom fra (kontekstmenyen, angre, en annen korttype), en overskriftsfarge på bare én av to valgte overskrifter, utkastet i miniatyren, aksentens proporsjoner fra tittelpillen, og et dekk med gradient åpnes igjen med gradienten etter en omlasting |
-| `mesh-animation.spec.ts` | Animerte mesh-gradienter (§ 14.2, etappe 3): det som faktisk vises, beveger seg på scenen og i presentasjonsmodus (stillbildet skjult under laget), men ikke i miniatyrene; med tiden stoppet viser en slide som arver bakgrunnen, og den samme sliden etter en inndeling med egen bakgrunn, de samme synlige pikslene (felles fase), og ingen flate viser stillbildet før laget er tegnet; en animert aksentfarge beveger seg også i en overskrift som får den fra en CSS-variabel (i presentasjonen, ikke mens teksten redigeres), med teksten over laget, også etter en annen endring i scenen; byttes variabelen til en farge, vises fargen, og tilbake beveger den seg igjen; med «redusert bevegelse» vises stillbildet; med «redusert bevegelse» og uten WebGL 2 står stillbildet (og laget kommer når bevegelse slås på igjen); editorens «Animer», Pause, en glidebryter, punktets regler («Lås fargen», egen fargetone, «Felles»), «Ny variasjon» og «Frys» er ett angresteg hver |
-| `mesh-editor.spec.ts` | Mesh-editoren (§ 14.2, etappe 2): punkter og håndtak dras med mus og finger og piltaster – ett drag er ett angresteg, Escape midt i et drag legger det tilbake –, lerretet tegnes med den delte tegneren, en glidebryter er ett angresteg, heksfeltet, fargestyrke utenfor skjermens farger merkes og rettes, og fargeprøven og punktet har lerretets farge, rader og kolonner innenfor grensene, blanding, visningen av punkter/linjer/håndtak, egne proporsjoner, «Rett ut rutenettet», utsnittet som synes ved egne proporsjoner (smalere og bredere enn siden) har de samme fargene som fyllet på siden, eksport og import av JSON (også en ugyldig definisjon, og eksportnavnet etter import), «Velg fil …» med tastaturet, lagring i «Mine» med definisjonens navn, en animert gradient merket i «Mine» også etter omlasting og med ett merke i kontekstmenyen, og editoren på en telefon – også ved ytterproporsjonene 0,01 og 100 med et 6 × 6-rutenett, der arbeidsflaten strekkes, punkter og håndtak flyttes med fingeren og fyllet vises for seg; med tredobbel pikseltetthet, med og uten WebGL, at forhåndsvisningen av fyllet har et lerret i objektets størrelse og de samme fargene som fyllet på siden |
-| `mesh-gradients.spec.ts` | Mesh-gradienter (§ 14.2) finnes for alle i fargevelgeren (innebygde, «Ny» og «Importer …»); en innebygd mesh-gradient fyller forsiden som et ekte stillbilde fra den delte tegneren, også etter omlasting, i presentasjonsmodus og på telefon; den lokale PDF-eksporten har det samme stillbildet som skjermen, og stopper med en forklaring når et stillbilde ikke kan leses |
-| `dialog-preview.spec.ts` | Forhåndsvisningen står fast i temaeditoren, gradient- og mesh-editoren (også animert) og delingsdialogen: rullet til bunns er bildet helt på skjermen, udekket og i dialogens faste felt, det følger en endring gjort der nede, og knappene i bunnen nås med mus og tastatur – på skrivebord og telefon |
-| `card-surface-editor.spec.ts` | Gjennomsiktige og uskarpe kort (§ 14.3, etappe 2): temaets glidebryter viser utkastet på sliden og i forhåndsvisningen under draget, blir ett angresteg når det slippes, og Escape legger draget tilbake uten å lukke dialogen; tallfeltet lagrer uten drag; kortets eget valg i egenskapspanelet går foran temaet, piltastene gir ett angresteg per trykk, og «Standard» gir temaets verdi tilbake; «Bilde-PDF» beholder kortets dekkevne, lysstyrke og lesbare tekst |
-| `background-effects.spec.ts` | Bakgrunnslysstyrke og tekst med kontur (§ 14, § 14.4): filterlaget har uskarphet før lysstyrke og lysstyrke også uten uskarphet, et heldekkende kort har intet filter, og tekst der verken svart eller hvit holder er hvit med kontur i forhold til skriftstørrelsen, i editoren og presentasjonsmodus. «Bilde-PDF» av et forminsket kort over en gradient har de samme fargene som presentasjonen |
-| `pill-effects.spec.ts` | Bakgrunnseffekter på tittelpillene og aksentformateringen (§ 14.4): tittelpillen gjør bakgrunnen lysere, en aksentpille i et gjennomsiktig kort ganger sin lysstyrke med kortets (med klipping), og en i et heldekkende kort gjør kortets fyll lysere, i editoren og presentasjonsmodus; en animert mesh-gradient beveger seg i pillene med effekt; «Bilde-PDF» har de samme pillefargene, også i forminsket innhold under en korttittel over en gradient |
-| `shadow-reach.spec.ts` | Temaets skygge på et kort med forminsket innhold (§ 15.6 C) tegnes helt i presentasjonsmodus, også skarp og forskjøvet så langt det går til begge sider: skyggefargen i pikslene der skyggen skal være, bakgrunnen like utenfor |
-| `card-surface-effects.spec.ts` | Gjennomsiktige og uskarpe kort (§ 14.3, etappe 1): ingen forfader til et kort har opasitet, filter, maske eller annet som skjuler slidens bakgrunn for bakgrunnsuskarpheten, i editoren, filmstripen, temaforhåndsvisningen og presentasjonsmodus, også for nøstede soner |
-| `card-surface-lab.spec.ts` | Fanestilen over gjennomsiktig innhold, på prøvesiden for gjennomsiktige kort ved skala 0,73: en heldekkende fane synes ikke gjennom gjennomsiktig innhold (0 og 0,5, med og uten uskarphet, alle justeringer, kort og fullbredde tittel), og fanens kant, topp, tittelens plass og silhuett er de samme som for en heldekkende fane |
-| `presentation-steps.spec.ts` | Overganger og presentasjonstrinn (§ 24.1) på testpresentasjonen: fremover og bakover gir riktig side, trinn og tilstand for hvert element, også med mellomrom, PageDown og klikk; sonenes rektangler er de samme i alle trinn og som i editoren, og et skjult kort tar plass uten å kunne treffes; nedtoningen ganges aldri gjennom treet og bakgrunnsuskarpheten består; overgangene arves fra slide, inndeling og presentasjon og spilles begge veier, momentant inn til og ut fra en videoside; redusert bevegelse gir de samme trinnene uten animasjon; et eldre dekk blar momentant uten trinn; editoren viser alt innhold, og PDF-en har én side per side med alt innhold |
-| `presentation-steps-share-auth.spec.ts` | En delt presentasjon spiller de samme trinnene og overgangene som lokal visning, og slutter med QR-siden |
-| `workspace.spec.ts` | Modus, ulagret redigering og angrehistorikk overlever bytte mellom desktop og kompakt |
-| `accessibility.spec.ts` | axe-revisjonen (WCAG 2.2 A/AA) av bibliotek og editorens tilstander, i mørkt og lyst utseende |
-| `appearance.spec.ts` | Et valgt utseende (lyst) går foran systemets og huskes etter omlasting |
-| `interactive.spec.ts` | En miniapp kjører bare mellom Aktiver og Avslutt |
-| `interactive-security.spec.ts` | Miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt |
-| `compact.spec.ts` | Kompakt arbeidsflate, tekstlista til skriveflaten og lagring etter omlasting, i alle tre kompaktprosjektene (telefon stående, telefon liggende, smalt vindu med mus) |
-<!-- e2e-pr-files:end -->
+Agent-API-et og MCP-verktøyene prøves av enhetstestene i «Tester»; ingen nettlesertest kaller dem. Det av agentflyten som møter nettleseren (bildebriefen og bildedeponeringen), er i `@omr-media`.
+
+Tid, målt som summen av testenes varighet på runneren i nattkjøringen 11. desember 2026 (to arbeidere på én runner deler den omtrent i to; når planen deler et stort utvalg på flere runnere, går det raskere):
+
+| Utvalg | Kjøringer | Summert testtid | Med kjernen, én runner |
+| --- | --- | --- | --- |
+| `@pr` (kjernen) | 55 | 186 s | ca. 1,6 min |
+| `@omr-redigering` | 105 | 327 s | ca. 3,9 min |
+| `@omr-tema` | 81 | 340 s | ca. 4,3 min |
+| `@omr-presentasjon` | 41 | 240 s | ca. 3,4 min |
+| `@omr-deling` | 37 | 81 s | ca. 1,8 min |
+| `@omr-eksport` | 16 | 101 s | ca. 2,4 min |
+| `@omr-media` | 79 | 229 s | ca. 3,3 min |
+| `@omr-mobil` | 82 | 270 s | ca. 3,7 min |
+| `@omr-bibliotek` | 40 | 99 s | ca. 2,2 min |
+| Hele suiten | 727 | 2 774 s | ca. 25 min (før deling på fire runnere) |
+
+Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kjernen, «Områder» hvilke grupper testene i den hører til. `scripts/e2eCi.test.ts` feiler hvis en testfil mangler i tabellen, eller hvis tabellen og taggene kommer ut av takt.
+
+<!-- e2e-utvalg:start -->
+| Fil | Kjerne | Områder | Hva kjernen og gruppene prøver |
+| --- | --- | --- | --- |
+| `accessibility.spec.ts` | ja | redigering, mobil | Kjernen: axe-revisjonen (WCAG 2.2 A/AA) av bibliotek og editorens tilstander i mørkt utseende. Lyst utseende i redigering, telefonens paneler i mobil |
+| `align.spec.ts` | – | – | Justering av tekst, bilder og innhold i høyden |
+| `appearance.spec.ts` | – | tema | Lyst, mørkt og systemets utseende, valgt og husket |
+| `assets.spec.ts` | ja | media, bibliotek | Kjernen: en SVG lastes opp og står etter omlasting, og en utrygg SVG avvises uten at noe lagres. Eksport og import med filene i bibliotek |
+| `auth.spec.ts` | ja | deling, bibliotek | Kjernen: innlogging med engangskode, feil kode, «Hold meg innlogget», ut og inn uten tap, neste bruker ser ikke forriges presentasjon, bare aktive Slaids-brukere kommer inn, deaktivering stenger en åpen økt, administrator legger til en bruker med eget tomt bibliotek |
+| `background-effects.spec.ts` | – | tema, eksport | Bakgrunnslysstyrke og tekst med kontur, og de samme fargene i «Bilde-PDF» |
+| `card-chrome.spec.ts` | – | tema | Kortets overskrift og skygge |
+| `card-look.spec.ts` | – | tema | Skygger av og på, og forminsking av tittel og innhold i kort med tittel, likt i presentasjon |
+| `card-surface-editor.spec.ts` | – | tema, eksport, mobil | Gjennomsiktige og uskarpe kort i temaet og egenskapspanelet, i «Bilde-PDF» og på telefon |
+| `card-surface-effects.spec.ts` | – | tema | Ingen forfader skjuler slidens bakgrunn for et uskarpt kort, på alle flater |
+| `card-surface-lab.spec.ts` | – | tema | Fanestilen over gjennomsiktig innhold, på prøvesiden for gjennomsiktige kort |
+| `centring.spec.ts` | – | – | Luft over og under tekst og bilder |
+| `compact.spec.ts` | ja | mobil | Kjernen: kompakt arbeidsflate og tekstlista til skriveflaten i alle tre kompaktprosjektene. Mobil: de viktigste flytene med trykk, sveip, langtrykk, rotasjon, presentasjon og lagring |
+| `context-menu.spec.ts` | – | redigering | Kontekstmenyene i sone- og innholdsmodus og på inndelingssider |
+| `derived-navigation.spec.ts` | ja | presentasjon | Kjernen: forfatter og år i titler, referanseslides og visning |
+| `dialog-preview.spec.ts` | – | mobil | Faste forhåndsvisninger i gradient-, mesh- og delingsdialogen; telefonen i mobil |
+| `editor.spec.ts` | ja | redigering | Kjernen: legge til, duplisere, flytte og slette slider; navigere mellom slider; slå tittel av og på; tittel og brødtekst overlever omlasting; fet skrift fra tekstlinjen; kort med tittel; angre og gjør om |
+| `filmstrip-delete-key.spec.ts` | – | redigering | Delete og Backspace i filmstripen |
+| `filmstrip-follow.spec.ts` | – | – | Filmstripen følger sliden som vises |
+| `filmstrip-insert.spec.ts` | – | redigering | Nye sider fra filmstripen, også mellom to slider |
+| `fit-context.spec.ts` | – | – | Fit med nettfonter, gjenopprettede titler og kildehenvisninger |
+| `fit.spec.ts` | – | – | Innhold som ikke får plass, forminskes og tegnes innenfor sonen |
+| `font-characters.spec.ts` | – | eksport | Skriftene er klare først når tegnene som tegnes er lastet, også i PDF-en |
+| `golden-path.spec.ts` | ja | redigering | Kjernen: hele gullstien med nøyaktig ett mellomrom overalt |
+| `gradient-editor.spec.ts` | – | tema, mobil | Gradienteditoren og fargevelgeren med mus, tastatur og finger, med angring og lagring (skrevne tall, drag, angre midt i et drag, utkast, overskrifter, miniatyren) |
+| `image-brief.spec.ts` | – | media | Bildebriefen for agenter |
+| `image-deposit.spec.ts` | – | media | Bildedeponeringen fra agentens brief |
+| `image-optimization.spec.ts` | – | media | Optimalisering og deduplisering av bilder |
+| `images.spec.ts` | – | media | Bilder i soner: lime inn, slippe, beskjære, bildetekst |
+| `interactive-authoring.spec.ts` | – | media | Miniappmalene tegnes i alle temavarianter |
+| `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
+| `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
+| `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
+| `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen huskes etter omlasting |
+| `mesh-animation.spec.ts` | – | tema | Animerte mesh-gradienter på scenen og i presentasjonen |
+| `mesh-editor.spec.ts` | – | tema, mobil | Mesh-editoren med mus, tastatur og finger, også farger, rutenett og blanding |
+| `mesh-gradients.spec.ts` | ja | tema, eksport, mobil | Kjernen: en mesh-gradient fyller forsiden som stillbilde, også etter omlasting og i presentasjonen. Eksport: PDF-en har det samme stillbildet |
+| `modes.spec.ts` | – | presentasjon | Samme slide i innholdsmodus, sonemodus og presentasjon |
+| `negative-space.spec.ts` | – | – | Negativt rom (luft) i soner |
+| `no-dialogs.spec.ts` | – | – | Angrebare handlinger uten popuper |
+| `pdf-export.spec.ts` | ja | eksport | Kjernen: en ekte PDF med én 16:9-side per slide fra bibliotekets meny |
+| `pill-effects.spec.ts` | – | tema, eksport | Bakgrunnseffekter på tittel- og aksentpiller, og de samme fargene i «Bilde-PDF» |
+| `present.spec.ts` | ja | presentasjon | Kjernen: presentasjonsmodus med tastatur og Escape; samme innhold som i editoren |
+| `presentation-step-effects.spec.ts` | – | presentasjon | Nedtoning og skjuling i presentasjonstrinn |
+| `presentation-steps-compact.spec.ts` | – | presentasjon, mobil | Presentasjonstrinn med knapper, trykk og sveip |
+| `presentation-steps-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon spiller de samme trinnene og overgangene som lokal visning, og slutter med QR-siden |
+| `presentation-steps.spec.ts` | ja | presentasjon, eksport | Kjernen: en eldre presentasjon uten trinn blar momentant som før. Presentasjon: trinn, overganger og navigasjon begge veier. Eksport: PDF-en har alt innhold |
+| `progress-indicator.spec.ts` | – | tema, presentasjon | Fremdriftsindikatoren i temaflaten og i presentasjonen |
+| `quote.spec.ts` | – | – | Sitatets gåseøye og innrykk |
+| `reference-lookup.spec.ts` | – | redigering | DOI- og PubMed-lenker blir kildehenvisninger |
+| `responsive.spec.ts` | – | mobil | Ingen sideveis rulling i bibliotek og editor ved sju vindusstørrelser |
+| `richtext.spec.ts` | – | redigering | Tabeller, aksent, innlimt HTML og bilder i tekst |
+| `sandbox-slides.spec.ts` | – | redigering | En hel slide parkeres i sandkassen og settes tilbake |
+| `sections.spec.ts` | – | redigering, tema | Forsiden og inndelingssidene i redigering, inndelingsfarger i tema |
+| `shadow-reach.spec.ts` | – | tema | Temaets skygge tegnes helt i presentasjonen |
+| `shadows.spec.ts` | – | tema | Justerbare skygger i temaflaten |
+| `sharing.spec.ts` | ja | deling | Kjernen: «Del» er avslått lokalt, og en delingsadresse går utenom innloggingen og viser ingen presentasjon. Deling: ødelagte adresser og mappedeling |
+| `shortcuts.spec.ts` | – | redigering | Hurtigtaster |
+| `slide-title-pill.spec.ts` | – | tema | Tittelpiller og kantpiller |
+| `soft-minimum.spec.ts` | ja | – | Kjernen: en forminsket sone tegnes likt i redigering og presentasjon |
+| `split-flow.spec.ts` | ja | redigering | Kjernen: delingsdialogen redder nøstet innhold til sandkassen, og ett angresteg tar hele endringen |
+| `split-preview.spec.ts` | – | – | Forhåndsvisningen i delingsdialogen |
+| `steps-workspace.spec.ts` | ja | presentasjon, mobil | Kjernen: et presentasjonstrinn lages fra markeringen, forhåndsvises, endres og angres |
+| `subfield-drag.spec.ts` | – | – | Delestreker mellom delfelt |
+| `symbols.spec.ts` | – | – | Spesialtegn |
+| `task-matrix.spec.ts` | – | – | Antall trykk per oppgave holder seg |
+| `text-toolbar.spec.ts` | – | redigering | Tekstlinjen: hva som gjelder, hva som ikke kan gjøres, tastatur og plass |
+| `theme-editor.spec.ts` | ja | tema | Kjernen: et nytt dekk åpner temaeditoren med en forhåndsvisning fra den ekte rendreren |
+| `theme-logo.spec.ts` | ja | tema, eksport, mobil | Kjernen: en opplastet logo står på forsiden og slidene, klar av tittel og innhold |
+| `theme-scale.spec.ts` | – | – | Luft og skriftstørrelse i temaet |
+| `theme-templates.spec.ts` | – | tema, mobil, bibliotek | Temamaler lagres, brukes, endres og velges som standard |
+| `theme-workspace.spec.ts` | ja | tema, mobil | Kjernen: en endring i temaflaten vises straks, «Opprinnelig» endrer ingenting, «Gjenopprett» setter tilbake og angre virker |
+| `title-ink.spec.ts` | – | – | Ingen bokstav i titler og piller klippes |
+| `toolbar.spec.ts` | – | redigering | Hovedlinjens innholdstype og menyer |
+| `typography.spec.ts` | – | – | Autoerstatning |
+| `unused-files.spec.ts` | – | media, bibliotek | «Filer …» og sletting av ubrukte filer uten å røre det som er i bruk |
+| `video-compact.spec.ts` | – | media, mobil | Video på telefon og i smalt vindu |
+| `video-share-auth.spec.ts` | ja | deling, media | Kjernen: en video i et delt dekk spilles av uten at delingstokenet følger med (YouTube, Vimeo, Google Drive) |
+| `video.spec.ts` | ja | media | Kjernen: i presentasjonen spilles video bare etter et trykk, i en ramme uten avsender, og stanses ved sidebytte |
+| `visual-chrome.spec.ts` | – | – | Visuelle referansebilder av app-chromen (bare om natten) |
+| `visual.spec.ts` | – | – | Visuelle referansebilder av slidetilstander (bare om natten) |
+| `workflows.spec.ts` | – | redigering | Sandkassen, utklippstavlen og oppsettmaler |
+| `workspace.spec.ts` | ja | mobil | Kjernen: modus, ulagret redigering og angrehistorikk overlever bytte mellom desktop og kompakt |
+| `zone-compression.spec.ts` | ja | – | Kjernen: et skille dratt på tvers komprimerer raden, og angre tar det tilbake |
+| `zone-consistency.spec.ts` | – | – | Alle veier inn i delingsdialogen, zoom, berøring og tvungne farger |
+| `zones.spec.ts` | ja | – | Kjernen: dele en sone, nøste en deling uten ekstra mellomrom, og endre forhold fra inspektøren |
+<!-- e2e-utvalg:end -->
+
+Filer og tester uten områdetagg (rundt 300 kjøringer, de fleste geometri-, fit- og typografitester og de visuelle referansebildene) kjøres hver natt, for hånd og ved høy risiko.
 
 ## Hva bare den nattlige kjøringen dekker
 
-Alt annet, rundt 380 kjøringer: resten av sone-, fit-, tekst-, bilde-, miniapp- og kompakttestene, kontekstmenyer, hurtigtaster, justering, temaer, oppgavematrisen (`task-matrix.spec.ts`), responsivitet, og de 18 visuelle testene med 39 referansebilder (`visual.spec.ts`, `visual-chrome.spec.ts`).
+Den nattlige kjøringen er hele suiten: alt over, også de 18 visuelle testene med 39 referansebilder (`visual.spec.ts`, `visual-chrome.spec.ts`), som bare kjøres med `SLAIDS_VISUAL=1`.
 
 En rød nattlig kjøring betyr at noe på `main` er brukket eller ustabilt. Den rettes som en vanlig feil, i en egen PR; den skal ikke dempes ved å fjerne testen fra kjøringen.
 
 ## Endre utvalget
 
-Legg til `{ tag: '@pr' }` som andre argument til `test(...)`, og nevn filen i tabellen over hvis den er ny. Hold utvalget til flyter som en anmelder ellers måtte prøve for hånd, og hold kjøretiden rundt to–tre minutter. En test som tas ut av utvalget, kjøres fortsatt hver natt.
+- **Ny testfil:** før den opp i tabellen over med samme kjerne og områder som taggene; `scripts/e2eCi.test.ts` feiler til den står der.
+- **Ny test:** gi den taggen til området den prøver fra brukerens side, som `{ tag: '@omr-tema' }` eller `{ tag: ['@omr-tema', '@omr-mobil'] }`, når den dekker området godt og gruppen fortsatt holder seg rundt to–tre minutter. Ellers står den uten tagg og kjøres om natten og ved høy risiko.
+- **Kjernen** utvides bare for en ny grunnflyt eller en kritisk sikkerhets- eller integritetskontroll, og bare så lenge den holder seg rundt to minutter på én runner. En test som tas ut av kjernen eller en gruppe, kjøres fortsatt hver natt.
+- Ukjente tagger (som en skrivefeil i `@omr-…`) får `scripts/e2eCi.test.ts` til å feile.
 
 ## Visuelle referansebilder
 

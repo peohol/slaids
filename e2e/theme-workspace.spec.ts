@@ -45,7 +45,7 @@ async function workspaceHeight(page: Page): Promise<number> {
 }
 
 test.describe('temaflaten på stor skjerm', () => {
-  test('fanene nås med mus og tastatur, og statuslinjen og Presentasjon → Tema er borte', { tag: '@pr' }, async ({ page }) => {
+  test('fanene nås med mus og tastatur, og statuslinjen og Presentasjon → Tema er borte', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Faner')
     await expect(page.getByTestId('statusbar')).toHaveCount(0)
@@ -65,7 +65,7 @@ test.describe('temaflaten på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('en endring vises straks, «Opprinnelig» endrer ingenting, «Gjenopprett» setter tilbake, og angre virker', { tag: '@pr' }, async ({ page }) => {
+  test('en endring vises straks, «Opprinnelig» endrer ingenting, «Gjenopprett» setter tilbake, og angre virker', { tag: ['@pr', '@omr-tema'] }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Endringer')
     // Et nytt dekk har forsiden og én slide med overskrift; den vises.
@@ -112,7 +112,7 @@ test.describe('temaflaten på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('navigasjon virker med åpen flate, og sliden får plass over den', async ({ page }) => {
+  test('navigasjon virker med åpen flate, og sliden får plass over den', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Navigasjon')
     await page.getByTestId('add-slide').click()
@@ -131,7 +131,7 @@ test.describe('temaflaten på stor skjerm', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('høyden stilles med tastaturet, og sammenfolding er ikke lukking', async ({ page }) => {
+  test('høyden stilles med tastaturet, og sammenfolding er ikke lukking', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeck(page, 'Høyde')
     const handle = page.getByTestId('theme-workspace-resize')
     const start = await workspaceHeight(page)
@@ -151,7 +151,7 @@ test.describe('temaflaten på stor skjerm', () => {
     await expect(page.getByTestId('theme-tab-fonts')).toBeVisible()
   })
 
-  test('eksemplet er skjult til det vises, og står stort til høyre over Eksempel-knappen', async ({ page }) => {
+  test('eksemplet er skjult til det vises, og står stort til høyre over Eksempel-knappen', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeck(page, 'Eksempel')
     const example = page.getByTestId('theme-example')
     const toggle = page.getByTestId('theme-example-toggle')
@@ -180,7 +180,7 @@ test.describe('temaflaten på stor skjerm', () => {
     await expect(example).toHaveCount(0)
   })
 
-  test('pekeren folder flaten ut over sliden og sammen igjen, og det kan slås av', { tag: '@pr' }, async ({ page }) => {
+  test('pekeren folder flaten ut over sliden og sammen igjen, og det kan slås av', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Peker')
     await closeTheme(page)
@@ -222,7 +222,7 @@ test.describe('temaflaten på stor skjerm', () => {
 })
 
 test.describe('temaflaten over grensen til kompakt visning', () => {
-  test('et kikk folder seg sammen når vinduet blir kompakt, en fast utfoldet flate står', async ({ page }) => {
+  test('et kikk folder seg sammen når vinduet blir kompakt, en fast utfoldet flate står', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await page.setViewportSize({ width: 1180, height: 820 })
     await newDeck(page, 'Snus')
@@ -254,7 +254,7 @@ test.describe('temaflaten over grensen til kompakt visning', () => {
 test.describe('temaflaten på telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-  test('åpner seg etter «Opprett», uten eksempel, med sammenleggbare grupper', { tag: '@pr' }, async ({ page }) => {
+  test('åpner seg etter «Opprett», uten eksempel, med sammenleggbare grupper', { tag: '@omr-mobil' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Telefon')
     await expect(themeWorkspace(page)).toHaveAttribute('data-shell', 'compact')
@@ -291,7 +291,7 @@ test.describe('temaflaten på telefon', () => {
     expect(watcher.errors).toEqual([])
   })
 
-  test('et eksisterende dekk åpner med fanerekken synlig, også med tekstpanelet oppe', async ({ page }) => {
+  test('et eksisterende dekk åpner med fanerekken synlig, også med tekstpanelet oppe', { tag: '@omr-mobil' }, async ({ page }) => {
     await newDeck(page, 'Åpnes igjen')
     await page.reload()
     await expect(themeWorkspace(page)).toHaveAttribute('data-collapsed', '')

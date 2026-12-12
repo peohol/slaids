@@ -33,7 +33,7 @@ function sharedDeck(
   return buildSharedSnapshot({ ...deck, slides: [deck.slides[0], createVideoSlide(media.value)] })
 }
 
-test('et delt dekk spiller av uten at delingslenken følger med', { tag: '@pr' }, async ({ page, context }) => {
+test('et delt dekk spiller av uten at delingslenken følger med', { tag: ['@pr', '@omr-deling', '@omr-media'] }, async ({ page, context }) => {
   const guard = watchForErrors(page)
   await new SupabaseStub().install(context)
   const traffic = await serveVideoHost(context, 'dist-e2e-supabase')
@@ -75,7 +75,7 @@ test('et delt dekk spiller av uten at delingslenken følger med', { tag: '@pr' }
   expect(guard.errors).toEqual([])
 })
 
-test('en unotert Vimeo-video i et delt dekk: nøkkelen følger med, delingslenken gjør det ikke', { tag: '@pr' }, async ({ page, context }) => {
+test('en unotert Vimeo-video i et delt dekk: nøkkelen følger med, delingslenken gjør det ikke', { tag: ['@pr', '@omr-deling', '@omr-media'] }, async ({ page, context }) => {
   const guard = watchForErrors(page)
   await new SupabaseStub().install(context)
   const traffic = await serveVideoHost(context, 'dist-e2e-supabase')
@@ -117,7 +117,7 @@ test('en unotert Vimeo-video i et delt dekk: nøkkelen følger med, delingslenke
   expect(guard.errors).toEqual([])
 })
 
-test('en Google Drive-video i et delt dekk: Drives egen ramme med nøkkelen, uten delingslenken', { tag: '@pr' }, async ({ page, context }) => {
+test('en Google Drive-video i et delt dekk: Drives egen ramme med nøkkelen, uten delingslenken', { tag: ['@pr', '@omr-deling', '@omr-media'] }, async ({ page, context }) => {
   const guard = watchForErrors(page)
   await new SupabaseStub().install(context)
   const traffic = await serveVideoHost(context, 'dist-e2e-supabase')

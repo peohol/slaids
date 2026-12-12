@@ -60,7 +60,7 @@ async function cardBox(target: Locator) {
 }
 
 test.describe('justerbare skygger', () => {
-  test('standardskyggen er den gamle, og hver endring vises straks og er ett angresteg', { tag: '@pr' }, async ({ page }) => {
+  test('standardskyggen er den gamle, og hver endring vises straks og er ett angresteg', { tag: '@omr-tema' }, async ({ page }) => {
     const { errors } = watchForErrors(page)
     await deckWithCard(page)
     expect(await drawnShadow(card(page))).toBe(LEGACY_SHADOW)
@@ -97,7 +97,7 @@ test.describe('justerbare skygger', () => {
     expect(errors).toEqual([])
   })
 
-  test('glidebryteren viser utkastet under draget og blir ett angresteg; Escape legger tilbake', async ({ page }) => {
+  test('glidebryteren viser utkastet under draget og blir ett angresteg; Escape legger tilbake', { tag: '@omr-tema' }, async ({ page }) => {
     await deckWithCard(page)
     const group = await openShadows(page)
     const slider = group.getByTestId('theme-shadow-blur-slider')
@@ -126,7 +126,7 @@ test.describe('justerbare skygger', () => {
     await expect.poll(() => drawnShadow(card(page))).toBe(LEGACY_SHADOW)
   })
 
-  test('av beholder verdiene, og verdiene står etter ny innlasting', async ({ page }) => {
+  test('av beholder verdiene, og verdiene står etter ny innlasting', { tag: '@omr-tema' }, async ({ page }) => {
     await deckWithCard(page)
     const group = await openShadows(page)
     await setNumber(group, 'offsetY', '-8')

@@ -45,7 +45,7 @@ async function boxOf(locator: ReturnType<Page['locator']>) {
   return box
 }
 
-test('«Ny slide» is the strip\'s button, says where the page goes, and the other kinds are in the menu beside it', async ({
+test('«Ny slide» is the strip\'s button, says where the page goes, and the other kinds are in the menu beside it', { tag: '@omr-redigering' }, async ({
   page,
 }) => {
   await createPresentation(page, 'Tre dører')
@@ -76,7 +76,7 @@ test('«Ny slide» is the strip\'s button, says where the page goes, and the oth
   await expect(page.getByTestId('new-section-modal')).toContainText('Kommer etter slide 2.')
 })
 
-test('resting the pointer between two slides opens a place to put a new page there', async ({
+test('resting the pointer between two slides opens a place to put a new page there', { tag: '@omr-redigering' }, async ({
   page,
 }) => {
   const guard = watchForErrors(page)
@@ -132,7 +132,7 @@ test('resting the pointer between two slides opens a place to put a new page the
   expect(guard.errors).toEqual([])
 })
 
-test('a pointer only passing between two slides opens nothing', async ({ page }) => {
+test('a pointer only passing between two slides opens nothing', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Forbi')
   await addSlides(page, 1)
   const gap = gapAbove(page, 1)
@@ -142,7 +142,7 @@ test('a pointer only passing between two slides opens nothing', async ({ page })
   await expect(gap).not.toHaveAttribute('data-open')
 })
 
-test('a slide added from the gap goes between the two, not after the current slide', async ({
+test('a slide added from the gap goes between the two, not after the current slide', { tag: '@omr-redigering' }, async ({
   page,
 }) => {
   await createPresentation(page, 'Ny slide mellom')
@@ -156,7 +156,7 @@ test('a slide added from the gap goes between the two, not after the current sli
   await expectCurrentPage(page, 'Slide 2 av 5')
 })
 
-test('deleting the current slide goes to the one before it, not to the front page', async ({
+test('deleting the current slide goes to the one before it, not to the front page', { tag: '@omr-redigering' }, async ({
   page,
 }) => {
   await createPresentation(page, 'Slett og bli')
@@ -178,7 +178,7 @@ test('deleting the current slide goes to the one before it, not to the front pag
  * asks the slide's own menu, and the page goes right after that slide —
  * whichever slide is on screen.
  */
-test('a page put in from a slide\'s menu goes right after that slide', async ({ page }) => {
+test('a page put in from a slide\'s menu goes right after that slide', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Etter denne')
   await addSlides(page, 2)
   await expectCurrentPage(page, 'Slide 4 av 4')
@@ -201,7 +201,7 @@ test('a page put in from a slide\'s menu goes right after that slide', async ({ 
  * den første av dem er likevel plassen etter siste slide: det samme
  * mellomrommet tilbys der, og den nye siden havner foran alle avledede.
  */
-test('mellomrommet foran de avledede sidene setter inn en ny side etter siste slide', async ({ page }) => {
+test('mellomrommet foran de avledede sidene setter inn en ny side etter siste slide', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Før referansene')
   await addReference(page, 'En kilde')
   const derived = page.getByTestId('filmstrip-derived')

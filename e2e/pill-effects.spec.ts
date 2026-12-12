@@ -139,7 +139,7 @@ async function openPillDeck(page: Page): Promise<void> {
 test.describe('bakgrunnseffekter på pillene', () => {
   test(
     'tittelpillen og aksentpillene gjør det bak seg lysere, ganget gjennom kortet, i editoren og presentasjonen',
-    { tag: '@pr' },
+    { tag: '@omr-tema' },
     async ({ page }) => {
       const watcher = watchForErrors(page)
       await openPillDeck(page)
@@ -160,7 +160,7 @@ test.describe('bakgrunnseffekter på pillene', () => {
     },
   )
 
-  test('skriving, utvalg og angring i en overskrift med effekt virker som før', async ({ page }) => {
+  test('skriving, utvalg og angring i en overskrift med effekt virker som før', { tag: '@omr-tema' }, async ({ page }) => {
     await openPillDeck(page)
     const heading = stage(page).locator('.zone-content--card h1').first()
     // Midt på høyden: pillens avrundede hjørne tar ikke imot trykk, og hvor
@@ -188,7 +188,7 @@ test.describe('bakgrunnseffekter på pillene', () => {
     await expect(heading).toHaveText('Gjennomsiktig')
   })
 
-  test('«Bilde-PDF» har de samme pillefargene', async ({ page }) => {
+  test('«Bilde-PDF» har de samme pillefargene', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeExportFonts(page)
     await openPillDeck(page)
     const points = await pillPoints(stage(page))
@@ -198,7 +198,7 @@ test.describe('bakgrunnseffekter på pillene', () => {
     expectPillColors(content, points, 8, 'Bilde-PDF')
   })
 
-  test('en animert mesh-gradient beveger seg i aksentpillene med effekt, arvet og valgt', { tag: '@pr' }, async ({ page }) => {
+  test('en animert mesh-gradient beveger seg i aksentpillene med effekt, arvet og valgt', { tag: '@omr-tema' }, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 })
     await openImportedDeck(page, animatedPillDeck(), 'animert.slaids')
     await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
@@ -329,7 +329,7 @@ function shrunkTitledDeck(): Presentation {
 }
 
 test.describe('aksentpiller i «Bilde-PDF»', () => {
-  test('en pille i forminsket innhold under en korttittel har de samme fargene som i presentasjonen', async ({ page }) => {
+  test('en pille i forminsket innhold under en korttittel har de samme fargene som i presentasjonen', { tag: '@omr-eksport' }, async ({ page }) => {
     await routeExportFonts(page)
     await page.setViewportSize({ width: 1600, height: 1000 })
     await openImportedDeck(page, shrunkTitledDeck(), 'forminsket.slaids')

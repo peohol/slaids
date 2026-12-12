@@ -51,7 +51,7 @@ async function chooseAuroraForFront(page: Page): Promise<void> {
 }
 
 test.describe('mesh-gradienter', () => {
-  test('finnes for alle i fargevelgeren', { tag: '@pr' }, async ({ page }) => {
+  test('finnes for alle i fargevelgeren', { tag: '@omr-tema' }, async ({ page }) => {
     await newDeck(page, '/')
     await page.getByTestId('theme-front-background').click()
     const picker = page.locator('.popover').getByTestId('fill-picker')
@@ -62,7 +62,7 @@ test.describe('mesh-gradienter', () => {
     await expect(picker.getByTestId('fill-mesh-import')).toBeVisible()
   })
 
-  test('fyller forsiden med et stillbilde som står seg etter omlasting og i presentasjonsmodus', { tag: '@pr' }, async ({ page }) => {
+  test('fyller forsiden med et stillbilde som står seg etter omlasting og i presentasjonsmodus', { tag: ['@pr', '@omr-tema'] }, async ({ page }) => {
     await newDeck(page, '/')
     await showThemeExample(page)
     const preview = page.getByTestId('theme-preview').locator('.slide').first()
@@ -92,7 +92,7 @@ test.describe('mesh-gradienter', () => {
     await page.keyboard.press('Escape')
   })
 
-  test('den lokale PDF-eksporten har stillbildet, likt det som vises', { tag: '@pr' }, async ({ page }) => {
+  test('den lokale PDF-eksporten har stillbildet, likt det som vises', { tag: ['@omr-tema', '@omr-eksport'] }, async ({ page }) => {
     await routeExportFonts(page)
     await newDeck(page, '/')
     await chooseAuroraForFront(page)
@@ -121,7 +121,7 @@ test.describe('mesh-gradienter', () => {
     expect(spread).toBeGreaterThan(60)
   })
 
-  test('den lokale PDF-eksporten stopper med en forklaring når et stillbilde ikke kan leses', { tag: '@pr' }, async ({ page }) => {
+  test('den lokale PDF-eksporten stopper med en forklaring når et stillbilde ikke kan leses', { tag: ['@omr-tema', '@omr-eksport'] }, async ({ page }) => {
     await routeExportFonts(page)
     await newDeck(page, '/')
     await chooseAuroraForFront(page)
@@ -148,7 +148,7 @@ test.describe('mesh-gradienter', () => {
   test.describe('på en telefon', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-    test('tegnes også her', { tag: '@pr' }, async ({ page }) => {
+    test('tegnes også her', { tag: ['@omr-tema', '@omr-mobil'] }, async ({ page }) => {
       await newDeck(page, '/')
       await chooseAuroraForFront(page)
       await page.keyboard.press('Escape')

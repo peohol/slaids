@@ -39,7 +39,7 @@ async function typeInCard(page: Page, title: string, kind: 'untitled-card' | 'ti
 const marked = (page: Page) => page.evaluate(() => window.getSelection()?.toString() ?? '')
 
 test.describe('what is in force', () => {
-  test('names the field and marks the formatting and both alignments in force', async ({ page }) => {
+  test('names the field and marks the formatting and both alignments in force', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await typeInCard(page, 'Gjeldende')
     await expect(bar(page)).toHaveAttribute('role', 'toolbar')
@@ -78,7 +78,7 @@ test.describe('what is in force', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('names each kind of field by its own name, and offers a title only what a title can take', async ({ page }) => {
+  test('names each kind of field by its own name, and offers a title only what a title can take', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Felter')
     const [zone] = await zoneRects(page)
     await addContentToZone(page, zone.id, 'titled-card')
@@ -99,7 +99,7 @@ test.describe('what is in force', () => {
 })
 
 test.describe('what cannot be done', () => {
-  test('is disabled where the editor would refuse it, and still in its place', async ({ page }) => {
+  test('is disabled where the editor would refuse it, and still in its place', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await typeInCard(page, 'Utilgjengelig')
     await page.keyboard.type('kode')
@@ -125,7 +125,7 @@ test.describe('what cannot be done', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('opens the table menu a right-click opens, and gives the caret back to the cell', async ({ page }) => {
+  test('opens the table menu a right-click opens, and gives the caret back to the cell', { tag: '@omr-redigering' }, async ({ page }) => {
     await typeInCard(page, 'Tabellmeny')
     await page.getByTestId('format-table').click()
     const table = stage(page).locator('table')
@@ -143,7 +143,7 @@ test.describe('what cannot be done', () => {
 })
 
 test.describe('the text it acts on', () => {
-  test('formats what was marked and leaves the marking and the caret where they were', async ({ page }) => {
+  test('formats what was marked and leaves the marking and the caret where they were', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await typeInCard(page, 'Markering')
     await page.keyboard.type('Første andre tredje')
@@ -164,7 +164,7 @@ test.describe('the text it acts on', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('works from the keyboard: arrows along the bar, and the caret back in the text after a press', async ({ page }) => {
+  test('works from the keyboard: arrows along the bar, and the caret back in the text after a press', { tag: '@omr-redigering' }, async ({ page }) => {
     await typeInCard(page, 'Tastatur')
     await page.keyboard.type('Ord')
     await page.keyboard.press('Shift+Home')
@@ -185,7 +185,7 @@ test.describe('the text it acts on', () => {
     expect(await marked(page)).toBe('Ord')
   })
 
-  test('stops aiming at a field once another zone is selected', async ({ page }) => {
+  test('stops aiming at a field once another zone is selected', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'To soner')
     await splitSelected(page, [1, 1])
     const [first] = await zoneRects(page)
@@ -212,7 +212,7 @@ test.describe('colour of an accent', () => {
     ['untitled-card', 'fra gjeldende inndeling'],
     ['titled-card', 'fra korttittelen'],
   ] as const) {
-    test(`says where an accent's standard colour comes from in a ${kind}, and keeps the caret`, async ({ page }) => {
+    test(`says where an accent's standard colour comes from in a ${kind}, and keeps the caret`, { tag: '@omr-redigering' }, async ({ page }) => {
       const guard = watchForErrors(page)
       await typeInCard(page, `Aksent ${kind}`, kind)
       await page.keyboard.type('Aksent')
@@ -236,7 +236,7 @@ test.describe('colour of an accent', () => {
 
 test.describe('the bar fits the window', () => {
   for (const width of [1025, 1180, 1366]) {
-    test(`at ${width} px nothing leaves the window, with a table`, async ({ page }) => {
+    test(`at ${width} px nothing leaves the window, with a table`, { tag: '@omr-redigering' }, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await typeInCard(page, 'Bredde')
       await page.getByTestId('format-table').click()

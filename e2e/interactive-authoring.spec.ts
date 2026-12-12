@@ -66,7 +66,7 @@ async function layout(app: FrameLocator, fits: boolean) {
 }
 
 for (const variant of variants) {
-  for (const file of Object.keys(sources)) test(`${file}: ${variant.name}`, async ({ page }) => {
+  for (const file of Object.keys(sources)) test(`${file}: ${variant.name}`, { tag: '@omr-media' }, async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     const app = await mount(page, file, variant)
@@ -97,7 +97,7 @@ for (const variant of variants) {
   })
 }
 
-test('native controls keep their keyboard behavior; a fresh activation resets state', async ({ page }) => {
+test('native controls keep their keyboard behavior; a fresh activation resets state', { tag: '@omr-media' }, async ({ page }) => {
   let app = await mount(page, 'system-test.html')
   await app.locator('#plus').focus()
   await page.keyboard.press('Space')

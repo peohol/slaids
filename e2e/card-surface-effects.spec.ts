@@ -38,7 +38,7 @@ async function backdropRoots(page: Page): Promise<{ surfaces: number; roots: str
 }
 
 test.describe('kortflater og slidens bakgrunn', () => {
-  test('ingen forfader skjuler bakgrunnen for et kort, verken i editoren, filmstripen, temaet eller presentasjonen', { tag: '@pr' }, async ({ page }) => {
+  test('ingen forfader skjuler bakgrunnen for et kort, verken i editoren, filmstripen, temaet eller presentasjonen', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await nestedContentDeck(page, 'Gjennomsiktige kort')
     await expect(stage(page).locator('.zone-content--card')).toHaveCount(2)

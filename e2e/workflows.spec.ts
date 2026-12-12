@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 test.describe('sandbox drag and drop', () => {
-  test('viser tekst med seksjonsbakgrunn når et sandkasseelement får peker eller tastaturfokus', async ({ page }) => {
+  test('viser tekst med seksjonsbakgrunn når et sandkasseelement får peker eller tastaturfokus', { tag: '@omr-redigering' }, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await createPresentation(page, 'Kontrast i sandkassen')
     const [zone] = await zoneRects(page)
@@ -49,7 +49,7 @@ test.describe('sandbox drag and drop', () => {
     await expect(preview).toHaveCSS('background-color', restingBackground)
   })
 
-  test('drags an item from the sandbox into an empty zone', async ({ page }) => {
+  test('drags an item from the sandbox into an empty zone', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'DnD')
     await enterZoneMode(page)
@@ -91,7 +91,7 @@ test.describe('sandbox drag and drop', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('places an item in a new zone too small for its text, and draws it smaller', async ({ page }) => {
+  test('places an item in a new zone too small for its text, and draws it smaller', { tag: '@omr-redigering' }, async ({ page }) => {
     // En person nektes aldri å plassere innhold fordi sonen er for liten for
     // teksten: innholdet legges inn, tegnes mindre og merkes.
     const guard = watchForErrors(page)
@@ -122,7 +122,7 @@ test.describe('sandbox drag and drop', () => {
 })
 
 test.describe('structural clipboard', () => {
-  test('copies content from one zone and pastes it into another', async ({ page }) => {
+  test('copies content from one zone and pastes it into another', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Utklipp')
     await enterZoneMode(page)
     await splitSelected(page, [1, 1], 'x')
@@ -150,7 +150,7 @@ test.describe('structural clipboard', () => {
 })
 
 test.describe('layout templates', () => {
-  test('saves the current layout and creates a slide from it', async ({ page }) => {
+  test('saves the current layout and creates a slide from it', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Maler')
     await enterZoneMode(page)
     await splitSelected(page, [1, 2, 1], 'x')

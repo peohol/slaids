@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 test.describe('keyboard shortcuts', () => {
-  test('Ctrl+E toggles zone mode and F5 starts the presentation', async ({ page }) => {
+  test('Ctrl+E toggles zone mode and F5 starts the presentation', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Hurtigtaster')
     await expect(page.getByTestId('zone-overlay')).toBeHidden()
@@ -32,7 +32,7 @@ test.describe('keyboard shortcuts', () => {
     expect(guard.errors).toEqual([])
   })
 
-  test('Ctrl+Z undoes a structural change from the keyboard', async ({ page }) => {
+  test('Ctrl+Z undoes a structural change from the keyboard', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Angre med tast')
     await page.keyboard.press('Control+e')
     await splitSelected(page, [1, 1], 'x')
@@ -44,7 +44,7 @@ test.describe('keyboard shortcuts', () => {
     expect(await zoneRects(page)).toHaveLength(2)
   })
 
-  test('Ctrl+Z and Ctrl+Y show the page a change is on before making it', async ({ page }) => {
+  test('Ctrl+Z and Ctrl+Y show the page a change is on before making it', { tag: '@omr-redigering' }, async ({ page }) => {
     const guard = watchForErrors(page)
     await createPresentation(page, 'Angre på en annen side')
     await page.getByTestId('add-slide').click()
@@ -76,7 +76,7 @@ test.describe('keyboard shortcuts', () => {
    * that one *and* the deck's — and the toolbar button was the only thing that
    * reliably undid anything.
    */
-  test('Ctrl+Z undoes typing while the caret is still in the field', async ({ page }) => {
+  test('Ctrl+Z undoes typing while the caret is still in the field', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Angre mens man skriver')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'container')
@@ -96,7 +96,7 @@ test.describe('keyboard shortcuts', () => {
     await expect(field).toHaveText('Første andre')
   })
 
-  test('substitutes dashes, arrows and separators while typing', async ({ page }) => {
+  test('substitutes dashes, arrows and separators while typing', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Typografi')
     const zones = await zoneRects(page)
     await addContentToZone(page, zones[0].id, 'container')
@@ -112,7 +112,7 @@ test.describe('keyboard shortcuts', () => {
     await expect(field).toContainText('e-post 1-2')
   })
 
-  test('arrow keys page through the deck, but not while typing', async ({ page }) => {
+  test('arrow keys page through the deck, but not while typing', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Piltaster')
     await page.getByTestId('add-slide').click()
     await removeSlideTitle(page)
@@ -134,7 +134,7 @@ test.describe('keyboard shortcuts', () => {
     await expectCurrentPage(page, 'Slide 2 av 3')
   })
 
-  test('mouse wheel pages through the deck, even with a caret in a field', async ({ page }) => {
+  test('mouse wheel pages through the deck, even with a caret in a field', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Musehjul')
     await page.getByTestId('add-slide').click()
     await removeSlideTitle(page)
@@ -168,7 +168,7 @@ test.describe('keyboard shortcuts', () => {
     await expectCurrentPage(page, 'Slide 2 av 3')
   })
 
-  test('mouse wheel scrolls the filmstrip and inspector instead of paging the deck', async ({
+  test('mouse wheel scrolls the filmstrip and inspector instead of paging the deck', { tag: '@omr-redigering' }, async ({
     page,
   }) => {
     await createPresentation(page, 'Musehjul over paneler')
@@ -187,14 +187,14 @@ test.describe('keyboard shortcuts', () => {
     await expectCurrentPage(page, 'Slide 3 av 3')
   })
 
-  test('Escape leaves zone editing for content editing', async ({ page }) => {
+  test('Escape leaves zone editing for content editing', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Escape ut av soner')
     await enterZoneMode(page)
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('zone-overlay')).toBeHidden()
   })
 
-  test('åpner sandkassen, oppretter en slide og setter inn referanse med tastaturet', async ({ page }) => {
+  test('åpner sandkassen, oppretter en slide og setter inn referanse med tastaturet', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Snarveier for slides og referanser')
     await page.keyboard.press('Control+Alt+k')
     await expect(page.getByTestId('sandbox-window')).toBeVisible()
@@ -219,7 +219,7 @@ test.describe('keyboard shortcuts', () => {
     await expect(title.locator('.rd-citation')).toHaveText('1')
   })
 
-  test('deler, flytter innhold, tømmer og sletter med hurtigtaster i Soner', async ({ page }) => {
+  test('deler, flytter innhold, tømmer og sletter med hurtigtaster i Soner', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Hurtigtaster for soner')
     const [original] = await zoneRects(page)
     await addContentToZone(page, original.id, 'titled-card')
@@ -250,7 +250,7 @@ test.describe('keyboard shortcuts', () => {
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
   })
 
-  test('deler sonen det skrives i med hurtigtaster i innholdsredigering', { tag: '@pr' }, async ({ page }) => {
+  test('deler sonen det skrives i med hurtigtaster i innholdsredigering', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Del mens du skriver')
     const [original] = await zoneRects(page)
     await addContentToZone(page, original.id, 'untitled-card')
@@ -263,21 +263,31 @@ test.describe('keyboard shortcuts', () => {
     // Redigeringsfeltet leser markøren fra nettleseren på neste runde, ikke i tastetrykket.
     type WithEditor = HTMLElement & { editor: { state: { selection: { head: number } } } }
     const caret = () => body().evaluate((element) => (element as WithEditor).editor.state.selection.head)
-    await expect.poll(caret).toBe(2)
+    const expectCaretAt = async (head: number) => {
+      await expect(body()).toBeFocused()
+      await expect.poll(caret).toBe(head)
+    }
+    await expectCaretAt(2)
 
     // Delingen gjelder sonen markøren står i, og markøren blir stående i teksten.
     await page.keyboard.press('Control+Alt+v')
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(2)
     const [left, right] = await zoneRects(page)
     expect(left.x).toBeLessThan(right.x)
     expect(left.y).toBeCloseTo(right.y)
     await expect(page.getByTestId('zone-overlay')).toBeHidden()
+    // Feltet i den nye sonen får markøren når delingen er tegnet, ikke i
+    // tastetrykket; et tegn skrevet før det, ville ikke hatt noe felt å havne i.
+    await expectCaretAt(2)
     await page.keyboard.type('X')
     await expect(body()).toHaveText('AXB')
 
     await page.keyboard.press('Control+Alt+h')
+    await expect.poll(async () => (await zoneRects(page)).length).toBe(3)
     const [top, bottom] = (await zoneRects(page)).filter((zone) => zone.x < right.x)
     expect(top.x).toBeCloseTo(bottom.x)
     expect(top.y).toBeLessThan(bottom.y)
+    await expectCaretAt(3)
     await page.keyboard.type('Y')
     await expect(body()).toHaveText('AXYB')
     expect(await zoneRects(page)).toHaveLength(3)
@@ -289,7 +299,7 @@ test.describe('keyboard shortcuts', () => {
     expect(await zoneRects(page)).toHaveLength(3)
   })
 
-  test('shows the shortcut reference', async ({ page }) => {
+  test('shows the shortcut reference', { tag: '@omr-redigering' }, async ({ page }) => {
     await createPresentation(page, 'Referanse for taster')
     await chooseFromToolbarMenu(page, 'tools', 'menu-shortcuts')
     await expect(page.getByTestId('shortcuts-modal')).toBeVisible()
