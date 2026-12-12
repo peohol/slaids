@@ -1,28 +1,53 @@
 # Nettlesertester i CI
 
-Playwright-suiten (`e2e/`, `playwright.config.ts`) kjøres av GitHub Actions i to størrelser, fra `.github/workflows/e2e.yml`. Enhetstestene, typesjekken, linten og byggingen kjøres som før av `.github/workflows/test.yml`.
+Playwright-suiten (`e2e/`, `playwright.config.ts`) kjøres av GitHub Actions fra `.github/workflows/e2e.yml`. Typesjekken, linten, enhetstestene og byggingen kjøres av `.github/workflows/test.yml`. Hvor mye begge kjører på en PR, avgjøres av risikoen i endringen (se under).
 
-| Kjøring | Når | Hva | Tid (målt) |
-| --- | --- | --- | --- |
-| **PR-utvalget** | Hver pull request, og for hånd med `suite: pr` | Testene merket `@pr` (132 kjøringer i sju prosjekter) | ca. 2,5 min testtid, ca. 5 min med bygg og installasjon |
-| **Hele suiten** | Hver natt kl. 02:17 UTC mot `main`, og for hånd fra Actions-fanen (`suite: full`) | Alle tester i alle sju prosjekter, også de visuelle referansebildene (`SLAIDS_VISUAL=1`) | ca. 25 min testtid |
-| **Referansebilder** | Bare for hånd fra Actions-fanen (`suite: referansebilder`) | Tar de visuelle referansebildene på nytt og laster dem opp som artefaktet `referansebilder` | ca. 2 min |
+| Kjøring | Når | Hva |
+| --- | --- | --- |
+| **PR-kontrollen** | Hver pull request | Det risikonivået krever: ingenting, de endrede testene, den faste kjernen (`@pr`) med områdegruppene (`@omr-…`), eller hele suiten delt på fire runnere |
+| **Hele suiten** | Hver natt mot `main` (planlagt 02:17 UTC, men GitHub starter planlagte kjøringer ofte flere timer senere), og for hånd fra Actions-fanen (`suite: full`) | Alle tester i alle sju prosjekter, også de visuelle referansebildene (`SLAIDS_VISUAL=1`), delt på fire runnere |
+| **Kjernen** | Bare for hånd (`suite: pr`) | Testene merket `@pr` |
+| **Referansebilder** | Bare for hånd (`suite: referansebilder`) | Tar de visuelle referansebildene på nytt og laster dem opp som artefaktet `referansebilder` |
 
-## Regler som gjelder begge
+## Regler som gjelder alle kjøringer
 
-- **Ingen nye forsøk.** `retries: 0`. En test som bare består av og til, er rød og skal synes som rød. Det finnes ingen karantene, og ingen test hoppes over for å få grønn CI. De eneste `test.skip` i suiten er betingelser om miljøet testen gjelder (berøring mot mus, én kolonne mot flere) og de opt-in visuelle testene, som den nattlige kjøringen slår på.
+- **Ingen nye forsøk.** `retries: 0`. En test som bare består av og til, er rød og skal synes som rød. Det finnes ingen karantene, og ingen test hoppes over for å få grønn CI. De eneste `test.skip` i suiten er betingelser om miljøet testen gjelder (berøring mot mus, én kolonne mot flere) og de opt-in visuelle testene, som slås på når planen tar dem med.
 - **Samme konfigurasjon som lokalt.** CI bruker `playwright.config.ts` uendret, med nettleseren Playwright-versjonen i låsefilen hører til, og med to arbeidere (to testfiler om gangen, hver i sin egen nettleserkontekst). Appen bygges på nytt for hver kjøring (bare appbundelen; typesjekken og agent-API-bundelen kontrolleres av «Tester») – to ganger: i lokal modus for nesten hele suiten, og i Supabase-modus for innloggingstestene (`supabase-auth`), der en stubbet Supabase (`e2e/supabaseStub.ts`) svarer på alle kall. Ved siden av bygges prøvesiden for gjennomsiktige kort (`prototypes/card-effects`, prosjektet `card-effects-lab`), som tegner med appens egen slidetegner. Ingen kjøring når et ekte Supabase-prosjekt eller sender e-post.
-- **Lesbare feil.** Med `CI` satt rapporterer Playwright også som `github` (feilmeldingen står som merknad på linjen i testfilen) og som HTML. Ved feil lastes artefaktet `playwright-rapport-pr` eller `playwright-rapport-full` opp i 14 dager: HTML-rapporten (`index.html`) med skjermbilde, konsoll og Playwright-spor (trace) for hver feilet test, og `test-results/` med de rå filene, også bildeforskjellene fra en visuell test. Jobbsammendraget forklarer hvor de ligger. Et spor åpnes med `npx playwright show-trace trace.zip` eller på <https://trace.playwright.dev>.
+- **Delt på flere runnere.** Et stort utvalg deles med Playwrights `--shard` på opptil fire runnere (jobbene «Nettlesertester (n/4)»), hver med sin egen installasjon og sitt eget bygg. Den påkrevde sjekken er jobben `E2E (pr)`, som alltid svarer: grønn når planen ikke trengte nettlesertester eller alle delene besto, rød ellers.
+- **Lesbare feil.** Med `CI` satt rapporterer Playwright også som `github` (feilmeldingen står som merknad på linjen i testfilen) og som HTML. Ved feil laster hver runner opp artefaktet `playwright-rapport-<kjøring>-<del>` (for eksempel `playwright-rapport-full-3`) i 14 dager: HTML-rapporten (`index.html`) med skjermbilde, konsoll og Playwright-spor (trace) for hver feilet test, og `test-results/` med de rå filene, også bildeforskjellene fra en visuell test. Jobbsammendraget forklarer hvor de ligger. Et spor åpnes med `npx playwright show-trace trace.zip` eller på <https://trace.playwright.dev>.
 
-## Når en kjøring ikke har noe nytt å teste
+## Risikonivå: hvor mye en PR kjører
 
-Jobbene kjører alltid og gir alltid et svar, så de påkrevde sjekkene står på hver PR. Men de tunge stegene hoppes over når det som skulle kontrolleres, allerede er kontrollert, og jobbsammendraget sier hvorfor. Regelen står i `scripts/ci-plan.mjs` og testes i `scripts/ciPlan.test.ts`:
+`scripts/ci-plan.mjs` ser på hele PR-ens endring – flettecommiten mot `main`, aldri bare siste commit – og gir hver endret fil et nivå fra regeltabellen der (`RULES`). PR-en får det høyeste nivået blant filene, og unionen av det filene krever. Reglene testes i `scripts/ciPlan.test.ts`.
+
+| Nivå | Typisk | «Tester» | «Nettlesertester» |
+| --- | --- | --- | --- |
+| **ingen** | Dokumentasjon (`*.md`, `docs/`) | Bare enhetstestene som leser de endrede dokumentene | Ingenting |
+| **lav** | Bare tester, bare referansebilder, stilark utenom slidetegningen, lintoppsettet | Typesjekk og lint av endrede testfiler, de endrede enhetstestene og testene som leser endrede filer, bygg ved stilark | De endrede spesifikasjonene og de som bruker en endret hjelpefil i `e2e/`; de visuelle testene ved bilde- eller stilendring; ved stilark også kjernen |
+| **moderat** | Ordinær appkode, agent-API-ets operasjoner, prototyper og hjelpeskript | Alt | Kjernen (`@pr`) og områdegruppene filene hører til (`AREA_RULES`), de visuelle testene ved endringer i grensesnittet (`src/ui/`) |
+| **høy** | Sentral geometri og soneredigering, slidetegningen (også PDF og server), datamodell, lagring, innlogging, tilgang og deling, server og API, database, avhengigheter, bygg, CI-oppsettet | Alt | Hele suiten med de visuelle testene, delt på fire runnere |
+
+Det som er uklart, gir bredere kontroll, aldri smalere:
+
+- En fil ingen regel kjenner, er **høy**.
+- Appkode som ingen områdegruppe dekker, er **høy**: rekkevidden er ukjent.
+- En dokumentfil er appkode (**moderat**) hvis kode i appen eller agent-API-et importerer dokumentasjon. Det sjekkes hver gang; i dag gjør ingen kode det, og en import som bare står som tekst i en test, teller ikke.
+- Finnes ingen endrede filer, eller kan endringen ikke avgrenses (for eksempel et push til `main` med flere commiter), kjøres alt.
+
+Hvilke enhetstester som «leser» en fil, finnes uten liste: testene som nevner filen ved navn eller gjennom en eksportert konstant med stien (slik `src/server/mcp/instructions.test.ts` leser `docs/AGENT_PRESENTATION_DESIGN.md` gjennom `DESIGN_DOCS_PATH`), og testene som går gjennom alle filer med samme endelse (som `scripts/stylesheets.test.ts` for `.css` og `scripts/e2eCi.test.ts` for `.spec.ts`). Å ta med en test for mye koster sekunder.
+
+**Jobbsammendraget** i hver kjøring sier nivået, hvilke filer som avgjorde det, hva som ble kjørt, og hvorfor resten ikke trengtes. En begrenset kjøring sier at den er begrenset.
+
+**Driftseffekt.** Samme regeltabell sier om en fil påvirker det Vercel bygger og serverer. `node scripts/ci-plan.mjs driftseffekt <fra> <til>` avslutter med 0 når endringen ikke har driftseffekt (bygget kan hoppes over), og med 1 når den har det, er usikker eller feiler. Den er laget for Vercels byggevakt (`scripts/vercel-ignore-build.sh`), som tar den i bruk i arbeidsstrøm E (#244).
+
+## Det som allerede er kontrollert
+
+Jobbene kjører alltid og gir alltid et svar, så de påkrevde sjekkene står på hver PR. Men de tunge stegene hoppes over når nøyaktig det samme allerede er kontrollert, og jobbsammendraget sier hvorfor:
 
 - **Natten** hopper over en commit der hele suiten allerede har bestått en tidligere natt. En natt som feilet, kjøres alltid igjen.
-- **En PR som bare endrer Markdown** bygger ikke en annen app (ingen kode importerer Markdown; det sjekkes hver gang), så nettlesertestene hoppes over. Enhetstestene i «Tester» kjøres som vanlig, fordi noen av dem leser dokumentene.
-- **«Tester» ved push til `main`** hopper over et Git-tre som allerede besto i PR-kjøringen. Har `main` flyttet seg siden PR-kjøringen, er treet nytt og alt kjøres.
+- **«Tester» ved push til `main`** hopper over et Git-tre som allerede besto en *fullstendig* PR-kjøring (markøren `testet-tre-<tre>`). En begrenset kjøring legger aldri igjen markøren, så den kan ikke senere vises til som full testing. Uten markør får pushet sin egen plan ut fra commiten.
 
-En kjøring startet for hånd kjører alltid.
+En kjøring startet for hånd kjører alltid det som er valgt.
 
 ## Hva PR-utvalget dekker
 
@@ -101,7 +126,7 @@ Legg til `{ tag: '@pr' }` som andre argument til `test(...)`, og nevn filen i ta
 
 ## Visuelle referansebilder
 
-Referansebildene ligger i `e2e/*.spec.ts-snapshots/` og er **tatt på GitHub-runneren** (Ubuntu 24.04, Chromium fra Playwright-versjonen i låsefilen). Grensesnittet tegnes med systemfonten, som ikke er den samme på en utviklermaskin, så bildene sammenlignes bare der de ble tatt: i den nattlige kjøringen. Lokalt kan `SLAIDS_VISUAL=1 npx playwright test visual` derfor vise forskjeller i tekst som ikke er feil.
+Referansebildene ligger i `e2e/*.spec.ts-snapshots/` og er **tatt på GitHub-runneren** (Ubuntu 24.04, Chromium fra Playwright-versjonen i låsefilen). Grensesnittet tegnes med systemfonten, som ikke er den samme på en utviklermaskin, så bildene sammenlignes bare der de ble tatt: på runneren, i den nattlige kjøringen og på PR-er som endrer grensesnittet, stilark eller referansebilder. Lokalt kan `SLAIDS_VISUAL=1 npx playwright test visual` derfor vise forskjeller i tekst som ikke er feil.
 
 En tilsiktet endring i grensesnittet krever nye referansebilder:
 
