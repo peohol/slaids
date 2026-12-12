@@ -639,6 +639,26 @@ innloggingsside, uansett hva Slaids gjør. Skal du teste at lenken virker uten
 innlogging – i et InPrivate-vindu, eller fra telefonen – må det gjøres mot
 Production.
 
+**Når Vercel bygger** (PRINSIPPER.md § 8, regelen står i
+`scripts/vercel-ignore-build.sh`):
+
+- **Produksjon** bygges når `main` har fått endringer med driftseffekt siden
+  forrige produksjonsbygg. Hva som har driftseffekt, avgjør den samme
+  regeltabellen som styrer CI (`node scripts/ci-plan.mjs driftseffekt`); ren
+  dokumentasjon, tester og CI-oppsett gir ikke noe nytt bygg. Skriptet stopper
+  også en eldre commit fra å erstatte en nyere i produksjon.
+- **Vakten forutsetter at repoet er offentlig.** Vercel kloner bare de siste 10
+  commitene, og skriptet henter resten av historikken fra GitHub uten
+  innlogging. Blir repoet privat, feiler hentingen, og produksjonen oppdateres
+  ikke når forrige produksjonsbygg ligger mer enn 9 commiter bak (byggeloggen
+  sier «kunne ikke hente historikk fra GitHub»). Overstyr da ett bygg med
+  `SLAIDS_ALLOW_OLDER_BUILD=1` i Vercel-prosjektet, og fjern den etterpå.
+- **Forhåndsvisning** bygges bare for en commit som har `[forhåndsvisning]` i
+  commitmeldingen. Bruk det når et menneske må se eller prøve en UI-endring før
+  sammenslåing: sett merket på commiten som er klar til vurdering, ikke på hver
+  commit underveis, og merk PR-en med etiketten «krever menneskelig
+  godkjenning». Lenken til forhåndsvisningen kommer i PR-en fra Vercel.
+
 Service-role-nøkkelen hører **ikke** hjemme noe sted i Vercel. Den brukes bare av
 Edge Function-en, der Supabase selv injiserer den.
 
