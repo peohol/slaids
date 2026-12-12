@@ -249,13 +249,15 @@ export const AREA_RULES = [
   area(['eksport'], ['src/ui/export/**']),
   area(['deling', 'redigering'], ['src/ui/editor/ShareToggle.tsx']),
   area(['redigering', 'bibliotek'], ['src/{main,App}.tsx']),
+  // Felles byggeklosser (dialoger, menyer, ikoner, meldinger, innstillinger …)
+  // brukes av mange områder, og hvilke endrer seg stadig. Uklar rekkevidde gir
+  // bredere kontroll: alle områdegruppene, uten å kartlegge hvem som importerer hva.
+  area(AREAS, ['src/ui/components/**', 'src/state/**'], 'felles byggeklosser som flere områder bruker'),
   area(['redigering'], [
     'src/ui/editor/**',
-    'src/ui/components/**',
     'src/ui/format.ts',
     'src/domain/commands/**',
     'src/domain/{autocorrect,citationStyle,ideas,metrics,references,result,testDecks,testImages,userSettings}.ts',
-    'src/state/**',
   ]),
 ]
 

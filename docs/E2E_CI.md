@@ -31,6 +31,7 @@ Det som er uklart, gir bredere kontroll, aldri smalere:
 
 - En fil ingen regel kjenner, er **høy**.
 - Appkode som ingen områdegruppe dekker, er **høy**: rekkevidden er ukjent.
+- Felles byggeklosser – `src/ui/components/` og `src/state/` utenom det som har en egen regel (for eksempel `gradient/` for tema, eller lagring og mål, som er **høy**) – brukes av mange områder. De kjører alle områdegruppene, uten at noen trenger å holde oversikt over hvem som bruker hva.
 - En dokumentfil er appkode (**moderat**) hvis kode i appen eller agent-API-et importerer dokumentasjon. Det sjekkes hver gang; i dag gjør ingen kode det, og en import som bare står som tekst i en test, teller ikke.
 - Finnes ingen endrede filer, eller kan endringen ikke avgrenses (for eksempel et push til `main` med flere commiter), kjøres alt.
 
