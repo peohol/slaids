@@ -7738,19 +7738,11 @@ Agenten skal bare stoppe når:
 
 ## 39\. Self-verification
 
-For hvert større UI-steg skal agenten:
-
-- starte appen;
-- bruke browser/Playwright der tilgjengelig;
-- klikke gjennom sentrale workflows;
-- inspisere console;
-- ta representative screenshots;
-- sammenligne DOM/stage-geometri med geometry engine;
-- teste reload;
-- verifisere destruktive flows;
-- rette feil før neste større feature.
-
-En UI-feature er ikke ferdig bare fordi JSX/CSS ser plausibel ut.
+En UI-feature er ikke ferdig bare fordi JSX/CSS ser plausibel ut. Agenten
+prøver selv de berørte brukerflytene i nettleseren, i aktuelle skjermstørrelser,
+og sjekker at det som vises stemmer med faktisk resultat – også etter omlasting
+og i destruktive flyter når de berøres. Omfanget følger risikoen, som beskrevet
+i `AGENTS.md` («Verifikasjon»).
 
 ---
 
@@ -7828,48 +7820,18 @@ Bruk Playwright screenshots selektivt for representative states. Hold baselines 
 
 ## 41\. Før PR
 
-Kjør og bestå:
-
-```text
-typecheck
-lint
-unit tests
-production build
-Playwright E2E
-geometry checks
-representative screenshots
-console-error check
-```
-
-I tillegg:
-
-- søk etter TODO/FIXME/stubs;
-- review state corruption;
-- review stale IDs;
-- review destructive flows;
-- review overflow;
-- review persistence;
-- review race conditions rundt autosave;
-- review asset lifecycle/object URLs når assets finnes;
-- kjør gjerne separat review-subagent og rett reelle funn;
-- oppdater README med faktisk status og utviklingskommandoer.
+Hvilke kontroller som kjøres før en PR leveres og slås sammen, avgjøres av
+risikoen og står i `AGENTS.md` («Verifikasjon»), `REVIEW.md` og
+`docs/E2E_CI.md`. Ingen fast sjekkliste gjelder for hver PR. Oppdater README
+når endringen gjør den utdatert.
 
 ---
 
-## 42\. CLAUDE.md
+## 42\. Agentinstrukser
 
-`CLAUDE.md` skal være kort, repo-spesifikk og tokenøkonomisk.
-
-Den bør inneholde:
-
-- normative kilder (`IMPLEMENTATION_PLAN.md`);
-- kjerneinvariants;
-- viktige commands/tests;
-- «ikke muter domene direkte»;
-- krav om browser-verifikasjon;
-- ikke dupliser hele planen.
-
-Unngå en voksende «dagbok» i `CLAUDE.md`.
+De varige agentinstruksene står i `AGENTS.md`, som Claude Code leser
+automatisk. Repoet har ingen `CLAUDE.md`. Hvordan filen holdes kort og
+oppdatert, står i filen selv.
 
 ---
 
@@ -11299,6 +11261,25 @@ akkurat nå**, fremfor å vise flest mulig handlinger samtidig. Det betyr:
   nedskalert, i feltet, og arbeidsflaten står i det som rulles. Unntak:
   videodialogens forhåndsvisning, som trenger leverandørens minste
   spillerflate.
+- **Arbeidet er trygt:** det brukeren gjør, lagres automatisk og skal ikke gå
+  tapt ved navigasjon, nettbrudd, utløpt innlogging, lukking av fanen eller en
+  feilet lagring. Ulagrede endringer vises i lagringsstatusen, og nettleseren
+  spør før en fane med ulagrede endringer lukkes. En eldre kopi eller en
+  samtidig skriver (en annen fane, enhet eller agent) gir konflikt, aldri stille
+  overskriving. Angre og gjør om dekker redigeringen (§ 35).
+- **Vis faktisk tilstand:** lagret og ulagret, privat arbeidskopi og delt
+  presentasjon skal ikke kunne forveksles. En delt presentasjon publiseres på
+  nytt ved hver lagring, og delingskontrollene sier det. Et resultat vises ikke
+  som fullført eller gyldig før det er det, og «ukjent» (for eksempel en
+  delingsstatus som ikke er lest ennå) vises ikke som «av» eller «finnes ikke».
+  Det som ikke gjengis likt ved fremvisning eller eksport, sies der brukeren
+  velger det.
+- **Rask respons og kontinuitet:** handlinger gir straks synlig respons. Valg,
+  markeringer, åpne paneler og visningstilstand bevares når brukeren kommer
+  tilbake, tidligere innlastede data vises mens nye hentes når det er
+  forsvarlig, og resten av grensesnittet er tilgjengelig mens én del
+  oppdateres. Ingen unødvendig blinking eller omlasting. Tung behandling, som
+  bildeoptimalisering, skjer utenfor hovedtråden.
 
 Implementeringen skal starte med målbare arbeidsflyter og en visuell baseline,
 deretter et avgrenset designsystem og trinnvis forenkling av desktopeditor,

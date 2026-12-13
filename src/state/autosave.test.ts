@@ -325,6 +325,45 @@ describe('å forlate editoren', () => {
   })
 })
 
+describe('å lukke fanen', () => {
+  /** Det nettleseren sender når fanen lukkes eller siden lastes på nytt. */
+  function closeTab(): boolean {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('spør først så lenge en endring ikke er lagret, også etter en feilet lagring', async () => {
+    const fake = fakeRepository()
+    const controller = startAutosave(fake.repository, 50)
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'A' }))
+    expect(closeTab()).toBe(false)
+
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'B'))
+    expect(closeTab()).toBe(true)
+
+    fake.setFailure('nettverket er nede')
+    expect(await controller.flush()).toBe(false)
+    expect(closeTab()).toBe(true)
+
+    fake.setFailure(null)
+    expect(await controller.flush()).toBe(true)
+    expect(closeTab()).toBe(false)
+    controller.stop()
+  })
+
+  it('spør ikke når editoren er lukket', async () => {
+    const fake = fakeRepository()
+    fake.setFailure('nettverket er nede')
+    const controller = startAutosave(fake.repository, 1)
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'A' }))
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'B'))
+    await controller.flush()
+    controller.stop()
+    expect(closeTab()).toBe(false)
+  })
+})
+
 describe('autosave, forts.', () => {
   it('stops writing after stop()', async () => {
     const fake = fakeRepository()

@@ -162,8 +162,23 @@ export function startAutosave(
     void flush()
   }
 
+  /**
+   * Lukkes fanen eller lastes siden på nytt mens en endring ennå ikke er
+   * lagret, spør nettleseren først. Endringen finnes bare her i minnet:
+   * `pagehide` prøver å lagre den, men en skriving som er i gang når siden
+   * forsvinner, avbrytes, og ved nettbrudd eller en feilet lagring kommer den
+   * aldri fram. Nettleseren viser sin egen standardtekst.
+   */
+  const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    if (stopped || pending === null) return
+    event.preventDefault()
+    // Eldre nettlesere (blant annet Safari) spør bare når returverdien er satt.
+    event.returnValue = ''
+  }
+
   document.addEventListener('visibilitychange', onHide)
   window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('beforeunload', onBeforeUnload)
 
   return {
     stop: () => {
@@ -173,6 +188,7 @@ export function startAutosave(
       if (timer) clearTimeout(timer)
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('beforeunload', onBeforeUnload)
     },
     flush,
     afterSave: (task) => {

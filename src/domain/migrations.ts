@@ -1065,7 +1065,7 @@ export function migratePresentation(input: unknown, options: MigrationOptions = 
   if (version > CURRENT_SCHEMA_VERSION) {
     return err(
       'INVALID_CONTENT',
-      `Presentasjonen er lagret med et nyere format (v${version}) enn denne versjonen av Slaids støtter (v${CURRENT_SCHEMA_VERSION}).`,
+      `Presentasjonen er lagret med et nyere format (v${version}) enn denne versjonen av Slaids støtter (v${CURRENT_SCHEMA_VERSION}). Last inn siden på nytt for å hente den nyeste versjonen av Slaids.`,
     )
   }
 
