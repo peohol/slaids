@@ -55,6 +55,7 @@ import type { AssetRef, Presentation } from '../domain/types'
 import { bytesEqual } from '../persistence/assetDedupe'
 import { blobToBytes, bytesToBlob } from '../persistence/blob'
 import type { SlaidsRepository, StoredAsset } from '../persistence/repository'
+import { loadAppModule, moduleLoadError } from './appVersion'
 import { forgetCachedAsset, primeAssetCache } from './assets'
 import type { RasterJob, RasterResult } from './imagePipeline'
 
@@ -89,7 +90,7 @@ export function createRasterProcessor(): RasterProcessor {
 
 function inlineProcessor(): RasterProcessor {
   return {
-    process: async (job) => (await import('./imagePipeline')).processRaster(job),
+    process: async (job) => (await loadAppModule(() => import('./imagePipeline'))).processRaster(job),
     dispose: () => undefined,
   }
 }
@@ -110,14 +111,33 @@ function workerProcessor(worker: Worker): RasterProcessor {
     if (message.ok) waiting.resolve(message.result)
     else waiting.reject(new Error(message.message))
   }
-  worker.onerror = (event) => {
-    const error = new Error(event.message || 'Bildebehandlingen stoppet.')
+  /**
+   * Satt når arbeideren ikke kunne startes. Den er da borte for godt, og en
+   * jobb sendt dit ville aldri fått svar; den avvises med samme feil i stedet.
+   * Typisk etter en ny utrulling, når fanens gamle arbeiderfil ikke finnes
+   * lenger (sak #261).
+   */
+  let failedToStart: Promise<Error> | null = null
+  const rejectAll = (error: Error): void => {
     for (const waiting of pending.values()) waiting.reject(error)
     pending.clear()
+  }
+  worker.onerror = (event) => {
+    // En feil inne i arbeideren har en melding; en fil som ikke kunne hentes, har ingen.
+    if (event.message) {
+      rejectAll(new Error(event.message))
+      return
+    }
+    failedToStart ??= moduleLoadError()
+    void failedToStart.then(rejectAll)
   }
   return {
     process: (job) =>
       new Promise((resolve, reject) => {
+        if (failedToStart) {
+          void failedToStart.then(reject)
+          return
+        }
         const id = next++
         pending.set(id, { resolve, reject })
         // The file's bytes move to the worker rather than being copied; the

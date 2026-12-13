@@ -10,6 +10,7 @@ import { lastOpenPresentationKey, readPref, writePref } from './state/prefs'
 import { useSessionStore } from './state/session'
 import { loadAutocorrect } from './state/autocorrect'
 import { loadUserSettings } from './state/userSettings'
+import { watchAppVersion } from './state/appVersion'
 import { repository } from './persistence/activeRepository'
 
 function Workspace({ userId }: { userId: string | null }) {
@@ -62,6 +63,8 @@ function Workspace({ userId }: { userId: string | null }) {
  * library the moment it mounts.
  */
 export function PrivatePage({ children }: { children: ReactNode }) {
+  // En fane som står åpen over en ny utrulling, får vite det (sak #261).
+  useEffect(() => watchAppVersion(), [])
   return (
     <TooltipProvider>
       {/*
