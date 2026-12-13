@@ -525,12 +525,16 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
 
   /** Gjenopprett nødkopien: en vanlig endring, som autosave lagrer. */
   const restoreRecovery = useCallback(() => {
-    if (recovery) useEditorStore.getState().replaceDocument(recovery.copy.document)
+    if (recovery) {
+      // Kopiene slettes først når denne editoren har lagret endringene.
+      autosaveRef.current?.inheritRecoveryCopies(recovery.copies)
+      useEditorStore.getState().replaceDocument(recovery.copy.document)
+    }
     setRecovery(null)
   }, [recovery])
 
-  const discardRecovery = useCallback(() => {
-    if (recovery) void deleteRecoveryCopy(recovery.copy.owner, recovery.copy.presentationId)
+  const discardRecovery = useCallback(async () => {
+    if (recovery) await Promise.all(recovery.copies.map((copy) => deleteRecoveryCopy(copy)))
     setRecovery(null)
   }, [recovery])
 
@@ -543,11 +547,10 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
   const keepRecoveryAsCopy = useCallback(async () => {
     if (!recovery) return
     const copy = await keepAsCopy(recovery.copy.document)
-    await deleteRecoveryCopy(recovery.copy.owner, recovery.copy.presentationId)
-    setRecovery(null)
+    await discardRecovery()
     notify.success(`Endringene dine er lagret som «${copy.title}». Den andre versjonen er uendret.`)
     onOpen(copy.id)
-  }, [onOpen, recovery])
+  }, [discardRecovery, onOpen, recovery])
 
   /* -------------------------------------------------------------- *
    * Sharing
@@ -2690,13 +2693,17 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       </Modal>
 
       {recovery?.kind === 'restorable' && (
-        <RecoveryCopyDialog copy={recovery.copy} onRestore={restoreRecovery} onDiscard={discardRecovery} />
+        <RecoveryCopyDialog
+          copy={recovery.copy}
+          onRestore={restoreRecovery}
+          onDiscard={() => void discardRecovery()}
+        />
       )}
       <SaveConflictDialog
         open={recovery?.kind === 'conflict'}
         title={recovery?.copy.document.title ?? presentation.title}
         onKeepCopy={keepRecoveryAsCopy}
-        onOpenLatest={async () => discardRecovery()}
+        onOpenLatest={discardRecovery}
       />
 
       <ConfirmDialog

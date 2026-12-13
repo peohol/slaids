@@ -11,7 +11,7 @@ import { useEditorStore } from './store'
 import { useGradientLibrary } from './gradientLibrary'
 import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 import { gateView } from '../ui/auth/AuthGate'
-import { readRecoveryCopy, resetRecoveryCopies, writeRecoveryCopy } from '../persistence/recoveryCopy'
+import { readRecoveryCopies, resetRecoveryCopies, writeRecoveryCopy } from '../persistence/recoveryCopy'
 
 const URL_KEY = 'VITE_SUPABASE_URL'
 const KEY_KEY = 'VITE_SUPABASE_PUBLISHABLE_KEY'
@@ -635,6 +635,7 @@ describe('økt som går tapt mens arbeidet er åpent', () => {
     const copy = (owner: string) => ({
       owner,
       presentationId: 'p1',
+      writer: 'w',
       document: createPresentation({ title: owner }),
       baseRevision: 'r',
       writtenAt: new Date().toISOString(),
@@ -646,8 +647,8 @@ describe('økt som går tapt mens arbeidet er åpent', () => {
 
     await useSessionStore.getState().start()
 
-    await vi.waitFor(async () => expect(await readRecoveryCopy(OTHER.id, 'p1')).toBeNull())
-    expect(await readRecoveryCopy(USER.id, 'p1')).not.toBeNull()
+    await vi.waitFor(async () => expect(await readRecoveryCopies(OTHER.id, 'p1')).toEqual([]))
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
   })
 })
 

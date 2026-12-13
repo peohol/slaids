@@ -18,28 +18,51 @@
 import { migratePresentation } from '../domain/migrations'
 import { presentationRevision } from '../domain/revision'
 import type { Presentation } from '../domain/types'
-import { deleteRecoveryCopy, readRecoveryCopy, type RecoveryCopy } from '../persistence/recoveryCopy'
+import {
+  deleteRecoveryCopy,
+  liveRecoveryWriters,
+  readRecoveryCopies,
+  type RecoveryCopy,
+} from '../persistence/recoveryCopy'
 
-export type RecoveryFinding =
-  | { kind: 'restorable'; copy: RecoveryCopy }
-  | { kind: 'conflict'; copy: RecoveryCopy }
+export interface RecoveryFinding {
+  kind: 'restorable' | 'conflict'
+  /** Den nyeste etterlatte kopien: den som tilbys. */
+  copy: RecoveryCopy
+  /**
+   * Alle etterlatte kopier av presentasjonen, også `copy`. Valget brukeren tar,
+   * gjelder dem alle: de eldre er erstattet av den nyeste.
+   */
+  copies: RecoveryCopy[]
+}
 
+/**
+ * Kopier fra editorer som fortsatt er åpne i en annen fane, tas ikke med: den
+ * editoren lagrer dem selv.
+ */
 export async function findRecoveryCopy(
   owner: string,
   stored: Presentation,
 ): Promise<RecoveryFinding | null> {
-  const found = await readRecoveryCopy(owner, stored.id)
-  if (!found) return null
-  // Skrevet av en eldre versjon av appen, kanskje: i dagens format, som det
-  // lagrede. En kopi i et nyere format enn denne appen kan lese, blir liggende
-  // til en nyere app åpner den.
-  const migrated = migratePresentation(found.document)
-  if (!migrated.ok) return null
-  const copy = { ...found, document: migrated.value }
+  const [found, live] = await Promise.all([readRecoveryCopies(owner, stored.id), liveRecoveryWriters()])
   const storedRevision = presentationRevision(stored)
-  if (presentationRevision(copy.document) === storedRevision) {
-    await deleteRecoveryCopy(owner, stored.id)
-    return null
+  const copies: RecoveryCopy[] = []
+  for (const each of found) {
+    if (live.has(each.writer)) continue
+    // Skrevet av en eldre versjon av appen, kanskje: i dagens format, som det
+    // lagrede. En kopi i et nyere format enn denne appen kan lese, blir liggende
+    // til en nyere app åpner den.
+    const migrated = migratePresentation(each.document)
+    if (!migrated.ok) continue
+    const copy = { ...each, document: migrated.value }
+    if (presentationRevision(copy.document) === storedRevision) {
+      await deleteRecoveryCopy(copy)
+      continue
+    }
+    copies.push(copy)
   }
-  return { kind: copy.baseRevision === storedRevision ? 'restorable' : 'conflict', copy }
+  if (copies.length === 0) return null
+  copies.sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))
+  const [copy] = copies
+  return { kind: copy.baseRevision === storedRevision ? 'restorable' : 'conflict', copy, copies }
 }

@@ -7943,11 +7943,15 @@ veier, som ingen av dem skriver over den andre versjonen:
   endringene forkastes. Kan den ikke leses (slettet for godt), står valget igjen.
 
 Autosave skriver i tillegg en **nødkopi** av det ventende snapshotet til
-IndexedDB (egen database, aldri `localStorage`) før hvert lagringsforsøk, med
-revisjonen til det lagrede dokumentet endringene bygger på, og sletter den når
-lagringen har gått gjennom, når konflikten er løst, og når en annen bruker
-logger inn. Nødkopien er ingen lagringsvei: den leses bare når presentasjonen
-åpnes. Bygger den på den lagrede versjonen, tilbys den gjenopprettet, og
+IndexedDB (egen database, aldri `localStorage`) når en endring skal lagres, også
+mens et tidligere forsøk pågår. Hver editor har sin egen kopi og holder en Web
+Lock mens den lever, så en annen fane med samme presentasjon verken skriver
+over, sletter eller tilbyr den. Kopien lagres med revisjonen til det lagrede
+dokumentet endringene bygger på, og slettes når lagringen har gått gjennom, når
+konflikten er løst, og når en annen bruker logger inn. Nødkopien er ingen
+lagringsvei: den leses bare når presentasjonen åpnes, og bare kopier uten en
+levende editor regnes med (den nyeste tilbys). Bygger den på den lagrede
+versjonen, tilbys den gjenopprettet, og
 gjenopprettingen er en vanlig endring som autosave lagrer. Ellers er det en
 konflikt, med de samme to valgene som over.
 

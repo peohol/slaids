@@ -11,7 +11,13 @@
 import { RepositoryConflictError, type SlaidsRepository } from '../persistence/repository'
 import type { Presentation } from '../domain/types'
 import { presentationRevision } from '../domain/revision'
-import { deleteRecoveryCopy, writeRecoveryCopy } from '../persistence/recoveryCopy'
+import {
+  deleteRecoveryCopy,
+  holdRecoveryWriter,
+  newRecoveryWriter,
+  writeRecoveryCopy,
+  type RecoveryCopyKey,
+} from '../persistence/recoveryCopy'
 import { useEditorStore } from './store'
 import { notify } from './toast'
 
@@ -52,6 +58,12 @@ export interface AutosaveController {
    * den kan fortsatt peke på filene oppgavene ville slettet.
    */
   discard: () => void
+  /**
+   * Overta etterlatte nødkopier (fra en editor som ikke lenger lever) som
+   * brukeren har valgt å gjenopprette: de slettes sammen med denne editorens
+   * egen kopi når endringene er lagret eller forkastet, ikke før.
+   */
+  inheritRecoveryCopies: (copies: RecoveryCopyKey[]) => void
 }
 
 /**
@@ -104,10 +116,19 @@ export function startAutosave(
    * aldri kan komme før kopien den skal fjerne. Kopien beholdes når lagringen
    * feiler og når kontrolleren stoppes med noe ventende: da er den det eneste
    * som er igjen.
+   *
+   * Kopien er denne editorens egen (`writer`), og editoren holder en lås så
+   * lenge den lever, så en annen fane med samme presentasjon verken skriver
+   * over, sletter eller tilbyr den (`persistence/recoveryCopy.ts`).
    */
   let base: Presentation | null = useEditorStore.getState().presentation
   let baseRevision: string | null = null
   let recoveryQueue: Promise<unknown> = Promise.resolve()
+  const writer = recoveryOwner === null ? null : newRecoveryWriter()
+  const releaseWriter = writer === null ? () => undefined : holdRecoveryWriter(writer)
+  /** Det siste snapshotet som er skrevet som kopi, så det samme ikke skrives to ganger. */
+  let lastCopied: Presentation | null = null
+  let inherited: RecoveryCopyKey[] = []
 
   const setBase = (presentation: Presentation | null): void => {
     if (presentation === base) return
@@ -115,14 +136,15 @@ export function startAutosave(
     baseRevision = null
   }
 
-  const queueRecovery = (work: (owner: string) => Promise<unknown>): void => {
-    if (recoveryOwner === null) return
+  const queueRecovery = (work: (owner: string, writer: string) => Promise<unknown>): void => {
+    if (recoveryOwner === null || writer === null) return
     const owner = recoveryOwner
-    recoveryQueue = recoveryQueue.then(() => work(owner))
+    recoveryQueue = recoveryQueue.then(() => work(owner, writer))
   }
 
   const keepRecoveryCopy = (snapshot: Presentation): void => {
-    if (!base || base.id !== snapshot.id) return
+    if (!base || base.id !== snapshot.id || snapshot === lastCopied) return
+    lastCopied = snapshot
     baseRevision ??= presentationRevision(base)
     const copy = {
       presentationId: snapshot.id,
@@ -130,11 +152,17 @@ export function startAutosave(
       baseRevision,
       writtenAt: new Date().toISOString(),
     }
-    queueRecovery((owner) => writeRecoveryCopy({ owner, ...copy }))
+    queueRecovery((owner, writer) => writeRecoveryCopy({ owner, writer, ...copy }))
   }
 
   const dropRecoveryCopy = (presentationId: string): void => {
-    queueRecovery((owner) => deleteRecoveryCopy(owner, presentationId))
+    lastCopied = null
+    const others = inherited
+    inherited = []
+    queueRecovery(async (owner, writer) => {
+      await deleteRecoveryCopy({ owner, presentationId, writer })
+      for (const each of others) await deleteRecoveryCopy(each)
+    })
   }
 
   /**
@@ -213,6 +241,9 @@ export function startAutosave(
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
+      // Også når en lagring allerede pågår: den kan feile, og da skal det
+      // nyeste finnes i kopien, ikke bare det forsøket startet med.
+      if (pending) keepRecoveryCopy(pending)
       void pump()
     }, debounceMs)
   }
@@ -287,6 +318,9 @@ export function startAutosave(
       afterSaveTasks = []
       unsubscribe()
       if (timer) clearTimeout(timer)
+      // Kopien blir liggende (om noe venter), men ingen editor tar vare på den
+      // lenger: neste åpning av presentasjonen kan tilby den.
+      releaseWriter()
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('beforeunload', onBeforeUnload)
@@ -305,6 +339,9 @@ export function startAutosave(
       conflicted = false
       lastWriteFailed = false
       afterSaveTasks = []
+    },
+    inheritRecoveryCopies: (copies) => {
+      if (!stopped) inherited.push(...copies)
     },
   }
 }
