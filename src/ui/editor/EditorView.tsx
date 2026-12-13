@@ -81,8 +81,10 @@ import { deleteRecoveryCopy, recoveryOwner } from '../../persistence/recoveryCop
 import { findRecoveryCopy, type RecoveryFinding } from '../../state/recovery'
 import { useSessionStore } from '../../state/session'
 import { RecoveryCopyDialog } from './RecoveryCopyDialog'
+import { RepositoryNotFoundError } from '../../persistence/repository'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
 import { keepAsCopy } from '../../state/libraryActions'
+import { checkForNewVersion } from '../../state/appVersion'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { readPref, writePref } from '../../state/prefs'
 import { hasStructuralClipboard } from '../../state/clipboard'
@@ -475,6 +477,9 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         if (cancelled) return
         setLoadError(error instanceof Error ? error.message : 'Kunne ikke åpne presentasjonen.')
         setLoading(false)
+        // Typisk et nyere format enn fanen kjenner: da er en ny versjon ute, og
+        // varselet tilbyr å laste inn på nytt (sak #261).
+        void checkForNewVersion()
       })
     return () => {
       cancelled = true
@@ -649,7 +654,13 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     onOpen(copy.id)
   }, [onOpen])
   const openLatestAfterConflict = useCallback(async () => {
-    const latest = await repository.loadPresentation(presentationId)
+    const latest = await repository.loadPresentation(presentationId).catch((error: unknown) => {
+      if (!(error instanceof RepositoryNotFoundError)) throw error
+      throw new Error(
+        'Presentasjonen er slettet et annet sted og kan ikke åpnes. Behold endringene dine som en kopi i stedet.',
+        { cause: error },
+      )
+    })
     autosaveRef.current?.discard()
     openLoaded(latest, false)
     // Delingen kan også være endret et annet sted.

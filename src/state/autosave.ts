@@ -84,6 +84,18 @@ export async function leaveWhenSaved(
   return saved
 }
 
+/** Editorens autosave mens den kjører; `null` når ingen presentasjon er åpen. */
+let activeController: AutosaveController | null = null
+
+/**
+ * Autosaven til presentasjonen som er åpen, for den som må vente på at alt er
+ * lagret uten å eie editoren, som varselet om ny versjon før det laster inn
+ * siden på nytt (sak #261).
+ */
+export function activeAutosave(): AutosaveController | null {
+  return activeController
+}
+
 /**
  * @param recoveryOwner Hvem nødkopien (`persistence/recoveryCopy.ts`) skal
  *   skrives for, eller `null` for ingen nødkopi. Editoren gir alltid en eier.
@@ -312,9 +324,10 @@ export function startAutosave(
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('beforeunload', onBeforeUnload)
 
-  return {
+  const controller: AutosaveController = {
     stop: () => {
       stopped = true
+      if (activeController === controller) activeController = null
       afterSaveTasks = []
       unsubscribe()
       if (timer) clearTimeout(timer)
@@ -344,4 +357,6 @@ export function startAutosave(
       if (!stopped) inherited.push(...copies)
     },
   }
+  activeController = controller
+  return controller
 }

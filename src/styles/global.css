@@ -967,6 +967,22 @@ textarea {
   border-color: var(--chrome-success);
 }
 
+/* Varselet om ny versjon (sak #261) står til det legges bort. */
+.update-notice {
+  border-color: var(--chrome-accent);
+}
+
+.update-notice__body {
+  flex: 1;
+}
+
+.update-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* ----------------------------------------------------------------- *
  * Gradienteditoren (§ 14.1)
  *

@@ -113,9 +113,7 @@ export async function duplicatePresentation(
         // Named from the document, which is the only side that still has a
         // name for it: the store is the half that has nothing.
         const named = source.assets.find((asset) => asset.id === sourceId)?.name ?? sourceId
-        throw new RepositoryError(
-          `Kunne ikke kopiere presentasjonen: filen «${named}» står i dokumentet, men finnes ikke i lagringen. Fjern den fra presentasjonen og prøv igjen.`,
-        )
+        throw new MissingSourceFileError(named)
       }
       await repository.putAsset(copy.id, { ...stored.ref, id: targetId }, stored.blob)
     }
@@ -132,6 +130,24 @@ export async function duplicatePresentation(
   }
 
   return copy
+}
+
+/**
+ * En fil kopien skulle ta med, finnes ikke i lagringen. Egen type fordi
+ * kalleren kan ha et bedre råd enn standardteksten: ved en lagringskonflikt
+ * kan filen ha forsvunnet sammen med en original som er slettet for godt, og
+ * da kan brukeren ikke fjerne den og prøve igjen (`state/libraryActions.ts`).
+ */
+export class MissingSourceFileError extends RepositoryError {
+  readonly fileName: string
+
+  constructor(fileName: string) {
+    super(
+      `Kunne ikke kopiere presentasjonen: filen «${fileName}» står i dokumentet, men finnes ikke i lagringen. Fjern den fra presentasjonen og prøv igjen.`,
+    )
+    this.name = 'MissingSourceFileError'
+    this.fileName = fileName
+  }
 }
 
 /**

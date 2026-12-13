@@ -1,6 +1,7 @@
 import { defineConfig, type ViteUserConfig } from 'vitest/config'
 import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { appVersionPlugin } from './scripts/appVersionPlugin'
 import { fileURLToPath, URL } from 'node:url'
 
 /*
@@ -24,7 +25,8 @@ export default defineConfig(({ mode }) => {
 })
 
 const CONFIG: ViteUserConfig = {
-  plugins: [react()],
+  // Versjonsmerket lar en åpen fane oppdage en nyere utrulling (sak #261).
+  plugins: [react(), appVersionPlugin()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
