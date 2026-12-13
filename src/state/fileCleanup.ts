@@ -26,6 +26,7 @@ import { repository as activeRepository, detachedRepository, storageMode } from 
 import type { SlaidsRepository } from '../persistence/repository'
 import { FILE_CLEANUP_PATH } from '../routing'
 import { sessionAccessToken } from '../supabase/client'
+import { loadAppModule } from './appVersion'
 import { forgetCachedAsset } from './assets'
 
 export type { DeletedUnusedAssets }
@@ -179,7 +180,11 @@ export function serverCleanupRunner(
  */
 export function localCleanupRunner(repository: SlaidsRepository): CleanupRunner {
   return async ({ presentationId, assetIds }) => {
-    const { runOperation } = await import('../agent/registry')
+    // Kan ikke operasjonen hentes (typisk etter en ny utrulling, sak #261), er
+    // ingenting gjort: det er et avslag, ikke et ukjent utfall.
+    const { runOperation } = await loadAppModule(() => import('../agent/registry')).catch((error: unknown) => {
+      throw new FileCleanupError(error instanceof Error ? error.message : String(error), 'rejected')
+    })
     const result = await runOperation({ repository }, 'delete_unused_assets', { presentationId, assetIds })
     if (!result.ok) throw new FileCleanupError(result.error.message, 'rejected')
     return result.value as DeletedUnusedAssets

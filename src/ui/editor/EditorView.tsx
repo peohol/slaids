@@ -79,6 +79,7 @@ import {
 import { repository } from '../../persistence/activeRepository'
 import { RepositoryNotFoundError } from '../../persistence/repository'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
+import { checkForNewVersion } from '../../state/appVersion'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { readPref, writePref } from '../../state/prefs'
 import { hasStructuralClipboard } from '../../state/clipboard'
@@ -458,6 +459,9 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
           return
         }
         setLoadError(error instanceof Error ? error.message : 'Kunne ikke åpne presentasjonen.')
+        // Typisk et nyere format enn fanen kjenner: da er en ny versjon ute, og
+        // varselet tilbyr å laste inn på nytt (sak #261).
+        void checkForNewVersion()
       })
     return () => {
       cancelled = true

@@ -12,6 +12,7 @@ import { LIBRARY_POSITION } from './domain/workPosition'
 import { useSessionStore } from './state/session'
 import { loadAutocorrect } from './state/autocorrect'
 import { loadUserSettings } from './state/userSettings'
+import { watchAppVersion } from './state/appVersion'
 import { repository } from './persistence/activeRepository'
 
 /** Presentasjonen editoren har åpen, og hvordan den ble åpnet. */
@@ -98,6 +99,8 @@ function Workspace({ userId }: { userId: string | null }) {
  * library the moment it mounts.
  */
 export function PrivatePage({ children }: { children: ReactNode }) {
+  // En fane som står åpen over en ny utrulling, får vite det (sak #261).
+  useEffect(() => watchAppVersion(), [])
   return (
     <TooltipProvider>
       {/*

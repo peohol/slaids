@@ -45,6 +45,7 @@ import {
 import { useAppearance } from '../../state/appearance'
 import { readDefaultTheme } from '../../state/defaultTheme'
 import { currentUserSettings } from '../../state/userSettings'
+import { loadAppModule } from '../../state/appVersion'
 import type { CitationStyle } from '../../domain/citationStyle'
 import { defaultThemeTemplate, startInThemeTemplate } from '../editor/themeTemplates'
 import type { Folder, Presentation, PresentationSummary } from '../../domain/types'
@@ -347,8 +348,8 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
     const fileName = suggestedFileName(summary.title).replace(/\.slaids$/, '.pdf')
     try {
       const [{ exportPdfWithFallback, requestServerPdf }, { exportPresentationPdf }] = await Promise.all([
-        import('../export/serverPdf'),
-        import('../export/presentationPdf'),
+        loadAppModule(() => import('../export/serverPdf')),
+        loadAppModule(() => import('../export/presentationPdf')),
       ])
       const pdf = await exportPdfWithFallback({
         searchable,

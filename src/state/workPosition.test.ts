@@ -7,6 +7,7 @@ import { WORK_POSITION_TIMEOUT_MS, readWorkPosition, startWorkPositionWriter } f
 const databases: SlaidsDatabase[] = []
 
 afterEach(async () => {
+  vi.useRealTimers()
   for (const database of databases.splice(0)) await database.delete()
 })
 
@@ -67,25 +68,21 @@ describe('readWorkPosition', () => {
 
   it('gir biblioteket når svaret ikke kommer i tide, og bruker ikke et svar som kommer for sent', async () => {
     vi.useFakeTimers()
-    try {
-      let answer: (position: WorkPosition) => void = () => {}
-      const hanging = {
-        loadWorkPosition: () => new Promise<WorkPosition | null>((resolve) => { answer = resolve }),
-        saveWorkPosition: () => Promise.resolve(),
-      }
-      const read = readWorkPosition(hanging, null)
-      await vi.advanceTimersByTimeAsync(WORK_POSITION_TIMEOUT_MS - 1)
-      let settled = false
-      void read.then(() => { settled = true })
-      await Promise.resolve()
-      expect(settled).toBe(false)
-      await vi.advanceTimersByTimeAsync(1)
-      expect(await read).toEqual({ surface: 'library' })
-      answer(at('s1'))
-      expect(await read).toEqual({ surface: 'library' })
-    } finally {
-      vi.useRealTimers()
+    let answer: (position: WorkPosition) => void = () => {}
+    const hanging = {
+      loadWorkPosition: () => new Promise<WorkPosition | null>((resolve) => { answer = resolve }),
+      saveWorkPosition: () => Promise.resolve(),
     }
+    const read = readWorkPosition(hanging, null)
+    await vi.advanceTimersByTimeAsync(WORK_POSITION_TIMEOUT_MS - 1)
+    let settled = false
+    void read.then(() => { settled = true })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await read).toEqual({ surface: 'library' })
+    answer(at('s1'))
+    expect(await read).toEqual({ surface: 'library' })
   })
 
   it('leser tilbake det som ble lagret i nettleseren', async () => {
