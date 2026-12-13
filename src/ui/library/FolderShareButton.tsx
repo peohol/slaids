@@ -56,7 +56,7 @@ export function FolderShareButton({ folderName, status, state, busy, onSetShared
             ? 'Slår av delingen …'
             : 'Publiserer presentasjonene i mappen …'
           : shared
-            ? 'Alle med lenken kan se presentasjonene i mappen, bare i presentasjonsmodus. Endringer du gjør, vises for dem straks de er lagret. Ingen andre kan endre noe.'
+            ? 'Alle med lenken kan se presentasjonene i mappen, bare i presentasjonsmodus. Endringene dine publiseres når de lagres, og vises neste gang en presentasjon åpnes eller lastes på nytt. Ingen andre kan endre noe.'
             : 'Slå på for å få en hemmelig lenke til mappen. Bare du kan endre noe.'
 
   return (

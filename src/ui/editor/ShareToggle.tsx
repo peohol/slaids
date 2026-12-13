@@ -74,7 +74,7 @@ export function ShareToggle({ status, shared, busy, error, link, onToggle }: Sha
         : status === 'error'
           ? (error ?? 'Kunne ikke lese delingsstatusen.')
           : shared
-            ? 'Delt: alle med lenken kan se presentasjonen, og endringer du gjør, vises for dem straks de er lagret. Klikk for å slå av.'
+            ? 'Delt: alle med lenken kan se presentasjonen. Endringene dine publiseres når de lagres, og vises neste gang presentasjonen åpnes eller lastes på nytt. Klikk for å slå av.'
             : 'Del presentasjonen med en hemmelig lenke'
 
   const state = unsupported ? 'unsupported' : busy ? 'busy' : shared ? 'on' : 'off'
