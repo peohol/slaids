@@ -5065,8 +5065,11 @@ Krav:
 - å forlate editoren er et lagringspunkt. Det ventende snapshotet finnes bare i
   autosave-kontrolleren, og den slutter å prøve på nytt når editoren unmountes –
   så «Tilbake» flusher først og blir stående hvis skrivingen ikke gikk igjennom.
-  Dette gjelder Slaids' egen navigasjon, der vi faktisk kan garantere det; å
-  lukke fanen er fortsatt best effort via `pagehide`/`visibilitychange`.
+  Dette gjelder Slaids' egen navigasjon, der vi faktisk kan garantere det. Å
+  lukke fanen eller laste siden på nytt kan vi ikke stoppe: så lenge en endring
+  ikke er lagret, også etter en feilet lagring, ber nettleseren brukeren
+  bekrefte først (`beforeunload`), og `pagehide`/`visibilitychange` prøver å
+  lagre det som venter.
 
 ---
 
