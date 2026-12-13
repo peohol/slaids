@@ -17,7 +17,7 @@ import { setPresentationTitle } from '../domain/commands'
 import { presentationRevision } from '../domain/revision'
 import { CURRENT_SCHEMA_VERSION } from '../domain/schema'
 import type { Presentation } from '../domain/types'
-import type { SlaidsRepository } from '../persistence/repository'
+import { RepositoryConflictError, type SlaidsRepository } from '../persistence/repository'
 import {
   readRecoveryCopy,
   resetRecoveryCopies,
@@ -31,8 +31,10 @@ const OWNER = 'user-1'
 function memoryRepository() {
   const stored = new Map<string, Presentation>()
   let failure: string | null = null
+  let conflict = false
   const repository = {
     savePresentation: vi.fn(async (presentation: Presentation) => {
+      if (conflict) throw new RepositoryConflictError('Endret et annet sted')
       if (failure) throw new Error(failure)
       stored.set(presentation.id, JSON.parse(JSON.stringify(presentation)) as Presentation)
     }),
@@ -42,6 +44,9 @@ function memoryRepository() {
     stored,
     setFailure: (message: string | null) => {
       failure = message
+    },
+    setConflict: (value: boolean) => {
+      conflict = value
     },
   }
 }
@@ -130,6 +135,30 @@ describe('autosave og nødkopien', () => {
         expect(copy?.baseRevision).not.toBe(presentationRevision(opened))
       },
     )
+    controller.stop()
+  })
+
+  it('holder kopien oppdatert under en konflikt, og sletter den når brukeren har valgt', async () => {
+    const memory = memoryRepository()
+    const controller = startAutosave(memory.repository, 1, OWNER)
+    const opened = createPresentation({ title: 'A' })
+    useEditorStore.getState().setPresentation(opened)
+
+    memory.setConflict(true)
+    rename('B')
+    expect(await controller.flush()).toBe(false)
+    expect(useEditorStore.getState().saveStatus).toBe('conflict')
+    // Det lagres ikke mer, men det nyeste skal finnes om fanen lukkes nå.
+    rename('C')
+    await eventually(
+      () => readRecoveryCopy(OWNER, opened.id),
+      (copy) => expect(copy?.document.title).toBe('C'),
+    )
+    expect(memory.repository.savePresentation).toHaveBeenCalledTimes(1)
+
+    // Valget er tatt (kopi eller nyeste versjon): endringene er ikke lenger ventende.
+    controller.discard()
+    await eventually(() => readRecoveryCopy(OWNER, opened.id), (copy) => expect(copy).toBeNull())
     controller.stop()
   })
 

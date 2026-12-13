@@ -432,7 +432,9 @@ Skjemaet ligger i `supabase/migrations/`:
   håndhever eierskap og at brukeren er en aktiv Slaids-bruker;
 - en trigger som øker `version` og setter `updated_at` når selve dokumentet
   endres, slik at en gammel kopi fra en annen fane får en tydelig konfliktfeil i
-  stedet for å overskrive en nyere. Rene delingsendringer holdes utenfor: å
+  stedet for å overskrive en nyere. Editoren slutter da å lagre og lar brukeren
+  velge mellom å beholde sine endringer som en kopi og å åpne den nyeste
+  versjonen (`SaveConflictDialog`). Rene delingsendringer holdes utenfor: å
   publisere eller trekke tilbake en lenke er ikke en redigering, og skal ikke
   gjøre den åpne editorens versjon utdatert;
 - kolonnene `is_shared`, `share_token` og `shared_document` for deling, med en

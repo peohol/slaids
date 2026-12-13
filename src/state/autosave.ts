@@ -8,7 +8,7 @@
  * is what makes leaving the editor or hiding the tab safe.
  */
 
-import type { SlaidsRepository } from '../persistence/repository'
+import { RepositoryConflictError, type SlaidsRepository } from '../persistence/repository'
 import type { Presentation } from '../domain/types'
 import { presentationRevision } from '../domain/revision'
 import { deleteRecoveryCopy, writeRecoveryCopy } from '../persistence/recoveryCopy'
@@ -42,6 +42,16 @@ export interface AutosaveController {
    * doing the work would be exactly wrong.
    */
   afterSave: (task: () => Promise<void>) => void
+  /**
+   * Glem det som venter på å bli lagret, og en eventuell konflikt.
+   *
+   * Brukes når brukeren har løst en konflikt (`saveStatus` `conflict`): enten
+   * er endringene tatt vare på som en kopi, eller de er valgt bort til fordel
+   * for den nyeste versjonen. Oppgaver som ventet på en lagring (`afterSave`),
+   * slippes også – den lagrede presentasjonen er da den andre skriverens, og
+   * den kan fortsatt peke på filene oppgavene ville slettet.
+   */
+  discard: () => void
 }
 
 /**
@@ -76,6 +86,12 @@ export function startAutosave(
   let timer: ReturnType<typeof setTimeout> | null = null
   let stopped = false
   let lastWriteFailed = false
+  /**
+   * Presentasjonen er endret eller slettet et annet sted siden den ble lest.
+   * Et nytt forsøk vil avvises likt hver gang (versjonsvakten), så det skrives
+   * ikke mer før brukeren har valgt hva som skal skje (`discard`).
+   */
+  let conflicted = false
   let afterSaveTasks: (() => Promise<void>)[] = []
 
   /*
@@ -142,13 +158,20 @@ export function startAutosave(
   const pump = (): Promise<void> => {
     if (pumping) return pumping
     pumping = (async () => {
-      while (pending && !stopped) {
+      while (pending && !stopped && !conflicted) {
         const snapshot = pending
         useEditorStore.getState().setSaveStatus('saving')
         keepRecoveryCopy(snapshot)
         try {
           await repository.savePresentation(snapshot)
         } catch (error) {
+          if (error instanceof RepositoryConflictError) {
+            // Ikke en forbigående feil: snapshotet beholdes, men det prøves
+            // ikke igjen. Statusen er det editoren viser konfliktvalget fra.
+            conflicted = true
+            useEditorStore.getState().setSaveStatus('conflict')
+            return
+          }
           // Keep `pending` so the next change or flush retries this snapshot,
           // rather than spinning on a failure that is not going away.
           lastWriteFailed = true
@@ -177,6 +200,15 @@ export function startAutosave(
     return pumping
   }
 
+  /** Bare nødkopien, uten lagring: under en konflikt, der det ikke skrives. */
+  const scheduleRecoveryCopy = (): void => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = null
+      if (pending) keepRecoveryCopy(pending)
+    }, debounceMs)
+  }
+
   const schedule = (): void => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
@@ -196,6 +228,15 @@ export function startAutosave(
       return
     }
     pending = state.presentation
+    if (conflicted) {
+      // Endringen tas vare på sammen med resten, men lagres ikke: statusen
+      // skal fortsatt si at det er en konflikt, ikke «ulagrede endringer».
+      state.setSaveStatus('conflict')
+      // Nødkopien følger med, så det nyeste finnes også om fanen lukkes før
+      // brukeren har valgt.
+      scheduleRecoveryCopy()
+      return
+    }
     schedule()
   })
 
@@ -207,10 +248,12 @@ export function startAutosave(
       clearTimeout(timer)
       timer = null
     }
+    // Under en konflikt lagres ingenting, men nødkopien skal ha det nyeste.
+    if (conflicted && pending) keepRecoveryCopy(pending)
     await pump()
     // A change can land between the pump's last check and its teardown.
-    if (pending && !stopped && !lastWriteFailed) await pump()
-    return pending === null && !lastWriteFailed
+    if (pending && !stopped && !lastWriteFailed && !conflicted) await pump()
+    return pending === null && !lastWriteFailed && !conflicted
   }
 
   const onHide = (): void => {
@@ -251,6 +294,17 @@ export function startAutosave(
     flush,
     afterSave: (task) => {
       if (!stopped) afterSaveTasks.push(task)
+    },
+    discard: () => {
+      if (timer) clearTimeout(timer)
+      timer = null
+      // Endringene er tatt vare på som kopi eller valgt bort: nødkopien også.
+      const discarded = pending?.id ?? base?.id
+      if (discarded) dropRecoveryCopy(discarded)
+      pending = null
+      conflicted = false
+      lastWriteFailed = false
+      afterSaveTasks = []
     },
   }
 }

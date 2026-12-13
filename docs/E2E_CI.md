@@ -132,6 +132,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `reference-lookup.spec.ts` | – | redigering | DOI- og PubMed-lenker blir kildehenvisninger |
 | `responsive.spec.ts` | – | mobil | Ingen sideveis rulling i bibliotek og editor ved sju vindusstørrelser |
 | `richtext.spec.ts` | – | redigering | Tabeller, aksent, innlimt HTML og bilder i tekst |
+| `save-conflict.spec.ts` | ja | bibliotek | Kjernen: samme presentasjon endret i to faner gir et valg i stedet for overskriving, og egne endringer beholdes som kopi. Bibliotek: «Åpne nyeste versjon» og videre lagring |
 | `sandbox-slides.spec.ts` | – | redigering | En hel slide parkeres i sandkassen og settes tilbake |
 | `sections.spec.ts` | – | redigering, tema | Forsiden og inndelingssidene i redigering, inndelingsfarger i tema |
 | `shadow-reach.spec.ts` | – | tema | Temaets skygge tegnes helt i presentasjonen |

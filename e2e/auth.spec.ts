@@ -537,4 +537,31 @@ test.describe('ulagrede endringer når innloggingen eller nettet forsvinner', ()
     await expect(page.getByTestId('editor')).toBeVisible()
     await expect(offer).toHaveCount(0)
   })
+
+  test('behandler endringene som en konflikt når noen har lagret noe annet siden', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
+    await unsavedChange(page, supabase, peder.email)
+    // Mens fanen var uten nett, lagret en annen enhet en annen versjon.
+    const row = supabase.rows('slaids_presentations')[0]!
+    row.document = { ...(row.document as Record<string, unknown>), title: 'Endret et annet sted' }
+    row.title = 'Endret et annet sted'
+    row.version = Number(row.version) + 1
+
+    page.on('dialog', (dialog) => void dialog.accept())
+    await page.unroute(PRESENTATIONS)
+    await page.reload()
+
+    const conflict = page.getByTestId('save-conflict-dialog')
+    await expect(conflict).toBeVisible()
+    await expect(page.getByTestId('recovery-copy-dialog')).toHaveCount(0)
+    await conflict.getByTestId('save-conflict-keep-copy').click()
+    await expect(conflict).toHaveCount(0)
+
+    // Begge versjonene finnes: den andre urørt, og endringene som en kopi.
+    const rows = supabase.rows('slaids_presentations')
+    await expect.poll(() => rows.length).toBe(2)
+    const kept = rows.find((each) => each.id !== row.id)!
+    expect(row.title).toBe('Endret et annet sted')
+    expect(Number(kept.slide_count)).toBe(Number(row.slide_count) + 1)
+    await expect.poll(() => recoveryCopyCount(page)).toBe(0)
+  })
 })
