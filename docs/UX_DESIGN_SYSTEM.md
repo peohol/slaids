@@ -168,3 +168,4 @@ Regler for neste arbeidspakker:
 2. En handling får blekk bare hvis den tilhører en av de tre familiene. Er du i tvil: ufarget.
 3. Valgt tilstand settes alltid med `aria-pressed`/`aria-checked`, aldri bare med en klasse.
 4. Samme handling har samme ikon og blekk på alle flater; hent dem fra delt metadata (`contentKinds.ts`, `textActions.ts`).
+5. Systemet vokser etter faktiske behov: gjenbruk eksisterende tokens, komponenter og mønstre først, og legg til nye bare når en reell flate trenger dem. Ingen nesten like varianter. Et bevisst avvik dokumenteres bare når det er vesentlig, slik som unntakene i § 5.

@@ -13,7 +13,7 @@ Ordningen bruker bare innebygde funksjoner i Claude-prosjektet og GitHub. Det er
 | Rolle | Hvem | Gjør |
 |---|---|---|
 | Peder og ChatGPT | Mennesket og sparringspartneren | Produktutvikling, drøfting, arkitektur, planlegging. ChatGPT gjør stikkprøver og særskilte vurderinger når Peder ber om det. |
-| Prosjektkoordinator | Claude i prosjektchatten | Tar imot oppdrag fra Peder, deler dem i arbeidstråder, avklarer avhengigheter og følger fremdriften. |
+| Prosjektkoordinator | Claude i prosjektchatten | Tar imot oppdrag fra Peder, deler dem i arbeidstråder, avklarer avhengigheter og følger fremdriften. Følger opp arbeid som står i stå, og avgjør fastlåste uenigheter mellom arbeidstråd og kontrollør innenfor mandatet. |
 | Arbeidstråd | Én Claude-tråd per arbeidsstrøm | Implementerer, tester og retter. Eier sin egen gren og PR. |
 | Kontrolltråd | Én langlevende Claude-tråd | Følger PR-hendelser, starter en ny kontrollagent per PR-versjon, vekker arbeidstråden ved funn og slår sammen bundet til kontrollert SHA. |
 | Kontrollagent | Ny underagent per PR-versjon, startet av kontrolltråden | Gjør den selvstendige vurderingen etter `REVIEW.md` og skriver én PR-kommentar. Den pusher og slår ikke sammen. |
@@ -198,6 +198,7 @@ Hovedregelen er å handle ut fra den faktiske tilstanden i GitHub (`gh api`), ik
 | CI feiler | Arbeidstråden finner årsaken og retter den. Én ny kjøring er lov. Tester svekkes aldri. Feiler det samme også på `main`, kan arbeidstråden vise det og rette i egen PR. |
 | CI har valgt for smalt omfang for en risikofylt PR | Kontrollagenten gir blokkerende funn med ønsket omfang. Arbeidstråden retter regelen i `RULES` eller `AREA_RULES` i `scripts/ci-plan.mjs` i samme PR; en endring i CI-oppsettet gir selv nivå høy, så PR-en får hele suiten. Gjelder det bare denne PR-en, kjøres hele suiten for hånd på grenen (`suite: full`, se [E2E_CI.md](E2E_CI.md)). |
 | Nattkjøringen på `main` er rød | Se § 9 («Rød nattkjøring»). |
+| Arbeid står i stå: samme feil etter gjentatte forsøk, eller uenighet som ikke løses i PR-en | Arbeidstråden stopper, finner årsaken og endrer fremgangsmåte (`AGENTS.md`, «Arbeidsmåte»). Lykkes ikke det, løftes saken til koordinatoren, som avgjør innenfor mandatet. Bare reelle produkt-, prinsipp- eller sikkerhetsspørsmål går til Peder. |
 | Kontrolltråden er borte eller avsluttet | Koordinatoren følger «Ny koordinatorsesjon» i § 3 og starter en ny kontrolltråd. |
 | Push avvist fordi grenen er slått sammen og slettet | Lag en ny gren fra `main` og en ny PR. |
 
