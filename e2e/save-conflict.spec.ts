@@ -43,14 +43,21 @@ test.describe('lagringskonflikt', () => {
     await expect(dialog).toBeVisible()
     await expect(other.getByTestId('save-status')).toHaveAttribute('data-state', 'conflict')
     await expect(other.getByTestId('save-status')).toHaveText('Endret et annet sted')
-    // Dialogen kan ikke lukkes uten et valg.
-    await other.keyboard.press('Escape')
+    // «Ikke nå» utsetter valget: ingenting lagres i mellomtiden, statusen står,
+    // og «Tilbake» gir valget igjen i stedet for å gå ut.
+    await other.getByTestId('save-conflict-dismiss').click()
+    await expect(dialog).toHaveCount(0)
+    await rename(other, 'B, rettet')
+    await expect(other.getByTestId('save-status')).toHaveAttribute('data-state', 'conflict')
+    await other.getByTestId('back-to-library').click()
     await expect(dialog).toBeVisible()
+    await expect(other.getByTestId('editor')).toBeVisible()
 
     await other.getByTestId('save-conflict-keep-copy').click()
     await expect(dialog).toHaveCount(0)
-    // Kopien er åpen, med fane B sine endringer, og den lagres som vanlig.
-    await expect(other.getByTestId('presentation-title')).toHaveText('Fra fane B (kopi)')
+    // Kopien er åpen, med alle fane B sine endringer (også de etter «Ikke nå»),
+    // og den lagres som vanlig.
+    await expect(other.getByTestId('presentation-title')).toHaveText('B, rettet (kopi)')
     await expect(other.getByTestId('save-status')).toHaveAttribute('data-state', 'saved')
     await rename(other, 'Kopi videre')
     await expect(other.getByTestId('save-status')).toHaveAttribute('data-state', 'saved')

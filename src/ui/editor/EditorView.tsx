@@ -545,6 +545,13 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     run('share-qr-page', (current) => setShareQrPage(current, !showsShareQrPage(current)))
   }, [run])
 
+  const conflicted = useEditorStore((state) => state.saveStatus === 'conflict')
+  /**
+   * Brukeren har valgt «Ikke nå» for å rette opp først. «Tilbake» gir valget
+   * igjen (`handleBack`). Konflikten løses bare gjennom valget, og det står da
+   * framme, så utsettelsen varer aldri lenger enn konflikten.
+   */
+  const [conflictDeferred, setConflictDeferred] = useState(false)
   /**
    * Going back is a save point: the pending snapshot lives only in the autosave
    * controller, which stops retrying the moment this view unmounts. So the
@@ -553,6 +560,11 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    */
   const leaveTheme = useLeaveTheme()
   const handleBack = useCallback((): void => {
+    // Ved en lagringskonflikt er det valget som slipper ut; se nedenfor.
+    if (useEditorStore.getState().saveStatus === 'conflict') {
+      setConflictDeferred(false)
+      return
+    }
     // En malendring som pågår, avsluttes først (lagres i malen eller settes
     // tilbake), slik som når temaflaten lukkes; ellers går editoren rett ut.
     leaveTheme(() => {
@@ -575,7 +587,6 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * leser eller skriver først og glemmer endringene først når det har lyktes,
    * så en feil underveis lar brukeren velge på nytt uten at noe er tapt.
    */
-  const conflicted = useEditorStore((state) => state.saveStatus === 'conflict')
   const keepConflictAsCopy = useCallback(async () => {
     const store = useEditorStore.getState()
     // Et angre som venter på siden sin, er også en endring brukeren har gjort.
@@ -2583,10 +2594,12 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         />
       )}
       <SaveConflictDialog
-        open={conflicted}
+        open={conflicted && !conflictDeferred}
         title={presentation.title}
         onKeepCopy={keepConflictAsCopy}
         onOpenLatest={openLatestAfterConflict}
+        onDismiss={() => setConflictDeferred(true)}
+        dismissHint="Trykk «Tilbake» for å få valget igjen."
       />
       {filesOpen && (
         <FilesModal

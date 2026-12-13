@@ -4,8 +4,12 @@
  *
  * Det finnes bare to trygge veier ut, og ingen av dem skriver over den andre
  * versjonen: å ta vare på egne endringer som en ny presentasjon, eller å åpne
- * den som er lagret nå. Dialogen kan derfor ikke lukkes uten et valg – en
- * lukket dialog ville etterlatt en editor som ikke kan lagre.
+ * den som er lagret nå. Med `onDismiss` kan valget utsettes («Ikke nå»), så
+ * brukeren kan rette opp først – for eksempel fjerne et bilde som ikke finnes
+ * lenger fordi originalen er slettet for godt, slik at kopien kan lagres.
+ * Ingenting lagres mens valget er utsatt, og den som bruker dialogen, må gi
+ * brukeren valget tilbake. Uten `onDismiss` kan dialogen ikke lukkes uten et
+ * valg.
  *
  * Komponenten vet ingenting om hvor endringene kommer fra. Editoren bruker den
  * når autosave får en konflikt, og en nødkopi som ikke bygger på den lagrede
@@ -23,9 +27,20 @@ export interface SaveConflictDialogProps {
   onKeepCopy: () => Promise<void>
   /** Forkast endringene og åpne den lagrede versjonen. Kaster ved feil. */
   onOpenLatest: () => Promise<void>
+  /** Utsett valget. Teksten `dismissHint` sier hvordan det fås tilbake. */
+  onDismiss?: () => void
+  /** Hvordan brukeren får valget tilbake etter «Ikke nå». */
+  dismissHint?: string
 }
 
-export function SaveConflictDialog({ open, title, onKeepCopy, onOpenLatest }: SaveConflictDialogProps) {
+export function SaveConflictDialog({
+  open,
+  title,
+  onKeepCopy,
+  onOpenLatest,
+  onDismiss,
+  dismissHint,
+}: SaveConflictDialogProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,14 +58,27 @@ export function SaveConflictDialog({ open, title, onKeepCopy, onOpenLatest }: Sa
   return (
     <Modal
       open={open}
-      // Lukkes bare ved et av valgene; se kommentaren øverst.
-      onOpenChange={() => {}}
-      holdEscape
+      // Lukkes bare ved et av valgene, eller «Ikke nå»; se kommentaren øverst.
+      onOpenChange={(next) => {
+        if (!next && !busy) onDismiss?.()
+      }}
+      holdEscape={!onDismiss}
       title="Presentasjonen er endret et annet sted"
       testId="save-conflict-dialog"
       width={560}
       footer={
         <>
+          {onDismiss && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={onDismiss}
+              data-testid="save-conflict-dismiss"
+            >
+              Ikke nå
+            </button>
+          )}
           <button
             type="button"
             className="btn"
@@ -86,6 +114,12 @@ export function SaveConflictDialog({ open, title, onKeepCopy, onOpenLatest }: Sa
           <strong>Åpne nyeste versjon:</strong> viser versjonen som er lagret nå. Endringene du har gjort
           siden forrige lagring, forkastes.
         </li>
+        {onDismiss && (
+          <li>
+            <strong>Ikke nå:</strong> lukker valget, så du kan rette opp i presentasjonen først. Ingenting lagres
+            før du har valgt. {dismissHint}
+          </li>
+        )}
       </ul>
       {error && (
         <p className="error-text" role="alert" data-testid="save-conflict-error">
