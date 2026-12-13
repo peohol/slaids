@@ -125,6 +125,8 @@ export const RULES = [
       'index.html',
       'video-player.html',
       'scripts/check-agent-bundle.mjs',
+      // Versjonsmerket i appbygget (sak #261).
+      'scripts/appVersionPlugin.ts',
       'scripts/vercel-ignore-build.sh',
     ],
     { drift: true },

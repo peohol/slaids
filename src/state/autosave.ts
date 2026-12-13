@@ -70,6 +70,18 @@ export async function leaveWhenSaved(
   return saved
 }
 
+/** Editorens autosave mens den kjører; `null` når ingen presentasjon er åpen. */
+let activeController: AutosaveController | null = null
+
+/**
+ * Autosaven til presentasjonen som er åpen, for den som må vente på at alt er
+ * lagret uten å eie editoren, som varselet om ny versjon før det laster inn
+ * siden på nytt (sak #261).
+ */
+export function activeAutosave(): AutosaveController | null {
+  return activeController
+}
+
 export function startAutosave(
   repository: SlaidsRepository,
   debounceMs = AUTOSAVE_DEBOUNCE_MS,
@@ -209,9 +221,10 @@ export function startAutosave(
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('beforeunload', onBeforeUnload)
 
-  return {
+  const controller: AutosaveController = {
     stop: () => {
       stopped = true
+      if (activeController === controller) activeController = null
       afterSaveTasks = []
       unsubscribe()
       if (timer) clearTimeout(timer)
@@ -232,4 +245,6 @@ export function startAutosave(
       afterSaveTasks = []
     },
   }
+  activeController = controller
+  return controller
 }

@@ -82,6 +82,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | --- | --- | --- | --- |
 | `accessibility.spec.ts` | ja | redigering, mobil | Kjernen: axe-revisjonen (WCAG 2.2 A/AA) av bibliotek og editorens tilstander i mørkt utseende. Lyst utseende i redigering, telefonens paneler i mobil |
 | `align.spec.ts` | – | – | Justering av tekst, bilder og innhold i høyden |
+| `app-update.spec.ts` | ja | redigering, eksport, bibliotek | Kjernen: en fane som står åpen over en ny utrulling (sak #261) får varsel med «Last inn på nytt» når alt er lagret, dekket kommer tilbake etter omlasting, og en funksjon som ikke kan hentes, gir en forståelig melding |
 | `appearance.spec.ts` | – | tema | Lyst, mørkt og systemets utseende, valgt og husket |
 | `assets.spec.ts` | ja | media, bibliotek | Kjernen: en SVG lastes opp og står etter omlasting, og en utrygg SVG avvises uten at noe lagres. Eksport og import med filene i bibliotek |
 | `auth.spec.ts` | ja | deling, bibliotek | Kjernen: innlogging med engangskode, feil kode, «Hold meg innlogget», ut og inn uten tap, neste bruker ser ikke forriges presentasjon, bare aktive Slaids-brukere kommer inn, deaktivering stenger en åpen økt, administrator legger til en bruker med eget tomt bibliotek |

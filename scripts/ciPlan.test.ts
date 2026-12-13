@@ -129,6 +129,7 @@ describe('classifyFile', () => {
       'package-lock.json',
       'vercel.json',
       'vite.config.ts',
+      'scripts/appVersionPlugin.ts',
       '.github/workflows/test.yml',
       'scripts/ci-plan.mjs',
       'scripts/deploy-migrations.sh',
@@ -217,6 +218,9 @@ describe('runtimeEffect', () => {
       files: ['src/ui/editor/TextToolbar.tsx'],
     })
     expect(runtimeEffect(['package.json']).effect).toBe(true)
+    // Et byggetillegg under scripts/ er en del av appbygget, ikke et hjelpeskript.
+    expect(runtimeEffect(['scripts/appVersionPlugin.ts']).effect).toBe(true)
+    expect(runtimeEffect(['scripts/appVersionPlugin.test.ts']).effect).toBe(false)
     expect(runtimeEffect(['src/styles/editor.css']).effect).toBe(true)
   })
 

@@ -661,6 +661,22 @@ Production.
   commit underveis, og merk PR-en med etiketten «krever menneskelig
   godkjenning». Lenken til forhåndsvisningen kommer i PR-en fra Vercel.
 
+**Faner som står åpne over en ny utrulling** (sak #261). Etter en ny
+produksjonsutrulling svarer slaids.no 404 på filnavnene fra forrige bygg, så en
+åpen fane kan ikke lenger hente det den laster ved behov (bildebehandlingens
+arbeider, PDF-eksporten, lokal filopprydding). Derfor merker
+`scripts/appVersionPlugin.ts` hvert bygg med en versjon regnet ut fra alle
+filnavnene: som `<meta name="slaids-version">` i siden og i `/version.json`.
+Fanen sammenligner dem når den får fokus (høyst hvert femte minutt), når en
+modul ikke kan lastes, og når et dekk ikke kan åpnes
+(`src/state/appVersion.ts`). Er en nyere versjon ute, viser appen et varsel med
+«Last inn på nytt», som bare tilbys når alt er lagret. Trykket er et
+lagringspunkt som å gå ut av editoren: det som venter (også et angre-trinn som
+venter på sin side), lagres først, og siden lastes bare inn på nytt når det har
+lyktes. Appen laster aldri inn på nytt av seg selv. En funksjon som ikke kan hentes, sier at Slaids er
+oppdatert i stedet for å vise nettleserens tekniske feil. Vercels betalte Skew
+Protection brukes ikke.
+
 Service-role-nøkkelen hører **ikke** hjemme noe sted i Vercel. Den brukes bare av
 Edge Function-en, der Supabase selv injiserer den.
 
