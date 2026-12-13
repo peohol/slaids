@@ -55,7 +55,16 @@ async function dropPicture(page: Page, nodeId: string): Promise<void> {
   }, WIDE_SVG)
 }
 
+/**
+ * Sider som har lagt et bilde på utklippstavlen. Den deles av alle
+ * nettleserkontekster i samme arbeider, så bildet ville ellers ligge igjen til
+ * neste test – og en innliming der (for eksempel Ctrl+V av Slaids-innhold i
+ * en sone) ville blitt et bilde. Ryddes i `afterEach` nedenfor.
+ */
+const picturesOnClipboard = new Set<Page>()
+
 async function copyPicture(page: Page): Promise<void> {
+  picturesOnClipboard.add(page)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas')
@@ -113,6 +122,11 @@ async function captionWith(
   await page.keyboard.type(text)
   await expect(stage(page).locator('.image-caption')).toContainText(text)
 }
+
+test.afterEach(async ({ page }) => {
+  if (!picturesOnClipboard.delete(page)) return
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+})
 
 test.describe('pictures', () => {
   test('slipper en bildefil i en tom sone også i Soner-modus', { tag: '@omr-media' }, async ({ page }) => {
