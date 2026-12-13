@@ -5117,8 +5117,9 @@ autosave. Reglene:
 - Finnes presentasjonen ikke lenger (slettet eller i søppelkassen), går appen til
   biblioteket med en kort melding og lagrer `library`. En annen feil ved åpningen
   vises som før.
-- Kan posisjonen ikke leses eller lagres, starter appen i biblioteket. Det er
-  aldri en feil brukeren må forholde seg til.
+- Kan posisjonen ikke leses eller lagres, eller kommer svaret ikke innen 2,5
+  sekunder, starter appen i biblioteket. Det er aldri en feil brukeren må
+  forholde seg til.
 - En presentasjon som åpnes fra biblioteket, åpnes som før der arbeidet er (den
   første sliden med innhold). Posisjonen gjelder neste start.
 - En enhet som allerede er åpen, følger ikke posisjonen fra en annen. Den brukes

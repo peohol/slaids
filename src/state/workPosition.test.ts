@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SlaidsDatabase } from '../persistence/db'
 import { DexieSlaidsRepository } from '../persistence/dexieRepository'
 import { parseWorkPosition, type WorkPosition } from '../domain/workPosition'
-import { readWorkPosition, startWorkPositionWriter } from './workPosition'
+import { WORK_POSITION_TIMEOUT_MS, readWorkPosition, startWorkPositionWriter } from './workPosition'
 
 const databases: SlaidsDatabase[] = []
 
@@ -63,6 +63,29 @@ describe('readWorkPosition', () => {
       saveWorkPosition: () => Promise.resolve(),
     }
     expect(await readWorkPosition(failing, null)).toEqual({ surface: 'library' })
+  })
+
+  it('gir biblioteket når svaret ikke kommer i tide, og bruker ikke et svar som kommer for sent', async () => {
+    vi.useFakeTimers()
+    try {
+      let answer: (position: WorkPosition) => void = () => {}
+      const hanging = {
+        loadWorkPosition: () => new Promise<WorkPosition | null>((resolve) => { answer = resolve }),
+        saveWorkPosition: () => Promise.resolve(),
+      }
+      const read = readWorkPosition(hanging, null)
+      await vi.advanceTimersByTimeAsync(WORK_POSITION_TIMEOUT_MS - 1)
+      let settled = false
+      void read.then(() => { settled = true })
+      await Promise.resolve()
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await read).toEqual({ surface: 'library' })
+      answer(at('s1'))
+      expect(await read).toEqual({ surface: 'library' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('leser tilbake det som ble lagret i nettleseren', async () => {

@@ -18,12 +18,28 @@ import type { SlaidsRepository } from '../persistence/repository'
 
 type PositionStore = Pick<SlaidsRepository, 'loadWorkPosition' | 'saveWorkPosition'>
 
-/** Hvor appen skal starte for denne brukeren. Biblioteket når ingenting kan leses. */
-export async function readWorkPosition(store: PositionStore, owner: string | null): Promise<WorkPosition> {
+/**
+ * Hvor lenge oppstarten venter på posisjonen. Et svar som ikke er kommet da,
+ * gir biblioteket: en hengende forbindelse skal ikke holde appen på «Laster …».
+ */
+export const WORK_POSITION_TIMEOUT_MS = 2500
+
+/** Hvor appen skal starte for denne brukeren. Biblioteket når ingenting kan leses i tide. */
+export async function readWorkPosition(
+  store: PositionStore,
+  owner: string | null,
+  timeoutMs = WORK_POSITION_TIMEOUT_MS,
+): Promise<WorkPosition> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timedOut = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs)
+  })
   try {
-    return (await store.loadWorkPosition(owner)) ?? LIBRARY_POSITION
+    return (await Promise.race([store.loadWorkPosition(owner), timedOut])) ?? LIBRARY_POSITION
   } catch {
     return LIBRARY_POSITION
+  } finally {
+    clearTimeout(timer)
   }
 }
 
