@@ -10,6 +10,8 @@ import { useToasts } from './toast'
 import { useEditorStore } from './store'
 import { useGradientLibrary } from './gradientLibrary'
 import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
+import { gateView } from '../ui/auth/AuthGate'
+import { readRecoveryCopy, resetRecoveryCopies, writeRecoveryCopy } from '../persistence/recoveryCopy'
 
 const URL_KEY = 'VITE_SUPABASE_URL'
 const KEY_KEY = 'VITE_SUPABASE_PUBLISHABLE_KEY'
@@ -541,6 +543,111 @@ describe('utlogging', () => {
     expect(state.email).toBeNull()
     expect(useEditorStore.getState().presentation).toBeNull()
     expect(readPref<string | null>(lastOpenPresentationKey(USER.id), null)).toBeNull()
+  })
+})
+
+describe('økt som går tapt mens arbeidet er åpent', () => {
+  const OTHER = { id: 'user-2', email: 'annen@example.com' }
+
+  /** Logget inn med et dekk åpent, og så forsvinner økten uten utlogging her. */
+  async function loseSession(): Promise<void> {
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+    await useSessionStore.getState().start()
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'Uferdig' }))
+    // Oppfriskingen ble avvist, eller brukeren logget ut i en annen fane: SDK-en
+    // har fjernet økten og sier fra.
+    setSupabaseClient(fakeClient({ session: null }))
+    emitAuthEvent?.('SIGNED_OUT', null)
+    await vi.runAllTimersAsync()
+  }
+
+  beforeEach(async () => {
+    await resetRecoveryCopies()
+    // Bare `setTimeout`: IndexedDB-erstatningen bruker `setImmediate` og skal gå som vanlig.
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('beholder brukeren og det som er åpent, og ber om ny innlogging over det', async () => {
+    await loseSession()
+
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('expired')
+    expect(state.userId).toBe(USER.id)
+    expect(state.email).toBe(USER.email)
+    expect(state.access).toBe('member')
+    expect(useEditorStore.getState().presentation?.title).toBe('Uferdig')
+    expect(gateView(state.status, state.access)).toBe('resume')
+  })
+
+  it('lar samme bruker fortsette der hen var etter ny innlogging', async () => {
+    await loseSession()
+    const open = useEditorStore.getState().presentation
+    expect(open?.title).toBe('Uferdig')
+    setSupabaseClient(fakeClient({ session: null, verifyResult: { data: { session: { user: USER } }, error: null } }))
+
+    const outcome = await useSessionStore.getState().verifyCode(USER.email, '123456', false)
+
+    expect(outcome.ok).toBe(true)
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('signed-in')
+    expect(state.access).toBe('member')
+    expect(gateView(state.status, state.access)).toBe('app')
+    // Det samme dokumentet, ikke et nytt: editoren ble aldri avmontert.
+    expect(useEditorStore.getState().presentation).toBe(open)
+  })
+
+  it('tømmer alt fra forrige bruker når en annen logger inn', async () => {
+    await loseSession()
+    setSupabaseClient(fakeClient({ session: { user: OTHER } }))
+    emitAuthEvent?.('SIGNED_IN', { user: OTHER })
+    await vi.runAllTimersAsync()
+
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('signed-in')
+    expect(state.userId).toBe(OTHER.id)
+    expect(useEditorStore.getState().presentation).toBeNull()
+  })
+
+  it('logger helt ut når brukeren velger en annen konto', async () => {
+    await loseSession()
+
+    await useSessionStore.getState().signOut()
+
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('signed-out')
+    expect(state.userId).toBeNull()
+    expect(useEditorStore.getState().presentation).toBeNull()
+    expect(gateView(state.status, state.access)).toBe('sign-in')
+  })
+
+  it('ber ikke om ny innlogging over noe som aldri slapp inn', () => {
+    expect(gateView('expired', 'checking')).toBe('sign-in')
+    expect(gateView('expired', 'deactivated')).toBe('sign-in')
+    expect(gateView('expired', null)).toBe('sign-in')
+  })
+
+  it('sletter andres nødkopier når en bruker logger inn, og beholder brukerens egne', async () => {
+    vi.useRealTimers()
+    const copy = (owner: string) => ({
+      owner,
+      presentationId: 'p1',
+      document: createPresentation({ title: owner }),
+      baseRevision: 'r',
+      writtenAt: new Date().toISOString(),
+    })
+    await writeRecoveryCopy(copy(USER.id))
+    await writeRecoveryCopy(copy(OTHER.id))
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+
+    await useSessionStore.getState().start()
+
+    await vi.waitFor(async () => expect(await readRecoveryCopy(OTHER.id, 'p1')).toBeNull())
+    expect(await readRecoveryCopy(USER.id, 'p1')).not.toBeNull()
   })
 })
 

@@ -77,6 +77,10 @@ import {
   findSplit,
 } from '../../domain/layout'
 import { repository } from '../../persistence/activeRepository'
+import { deleteRecoveryCopy, recoveryOwner } from '../../persistence/recoveryCopy'
+import { findRecoveryCopy, type RecoveryFinding } from '../../state/recovery'
+import { useSessionStore } from '../../state/session'
+import { RecoveryCopyDialog } from './RecoveryCopyDialog'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { readPref, writePref } from '../../state/prefs'
@@ -319,6 +323,8 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
    * a state with no meaning; `null` is the ordinary editor.
    */
   const [imageStep, setImageStep] = useState<ImageStep>(null)
+  /** En nødkopi fra sist presentasjonen var åpen, som venter på brukerens valg. */
+  const [recovery, setRecovery] = useState<RecoveryFinding | null>(null)
   /**
    * The image dialog, and whether it still has a question to ask.
    *
@@ -422,11 +428,16 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
     let cancelled = false
     setLoading(true)
     setLoadError(null)
+    // Nødkopien leses før dokumentet vises, så ingen endring rekker å erstatte
+    // den før brukeren har valgt hva som skal skje med den.
+    const owner = recoveryOwner(useSessionStore.getState().userId)
     repository
       .loadPresentation(presentationId)
-      .then((loaded) => {
+      .then(async (loaded) => ({ loaded, finding: await findRecoveryCopy(owner, loaded) }))
+      .then(({ loaded, finding }) => {
         if (cancelled) return
         setPresentation(loaded)
+        setRecovery(finding)
         setLoading(false)
         // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
         // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
@@ -471,18 +482,39 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
   )
 
   useEffect(() => {
-    const controller = startAutosave(repository)
+    const controller = startAutosave(
+      repository,
+      undefined,
+      recoveryOwner(useSessionStore.getState().userId),
+    )
     autosaveRef.current = controller
+    // Når samme bruker har logget inn igjen over editoren (`AuthGate`), lagres
+    // det som ventet mens innloggingen var borte.
+    const unsubscribeSession = useSessionStore.subscribe((state, previous) => {
+      if (previous.status === 'expired' && state.status === 'signed-in') void controller.flush()
+    })
     return () => {
       // No flush here. Leaving through the toolbar is what guarantees the last
       // change is stored, and a second flush from unmount could only race it —
       // by the time this runs the editor is gone and a failure would have
       // nowhere to report to. Closing the tab is still covered by the
       // controller's own pagehide and visibility handlers.
+      unsubscribeSession()
       controller.stop()
       autosaveRef.current = null
     }
   }, [])
+
+  /** Gjenopprett nødkopien: en vanlig endring, som autosave lagrer. */
+  const restoreRecovery = useCallback(() => {
+    if (recovery) useEditorStore.getState().replaceDocument(recovery.copy.document)
+    setRecovery(null)
+  }, [recovery])
+
+  const discardRecovery = useCallback(() => {
+    if (recovery) void deleteRecoveryCopy(recovery.copy.owner, recovery.copy.presentationId)
+    setRecovery(null)
+  }, [recovery])
 
   /* -------------------------------------------------------------- *
    * Sharing
@@ -2579,6 +2611,9 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
         />
       </Modal>
 
+      {recovery?.kind === 'restorable' && (
+        <RecoveryCopyDialog copy={recovery.copy} onRestore={restoreRecovery} onDiscard={discardRecovery} />
+      )}
 
       <ConfirmDialog
         open={depositBreak !== null}

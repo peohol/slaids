@@ -10,6 +10,8 @@
 
 import type { SlaidsRepository } from '../persistence/repository'
 import type { Presentation } from '../domain/types'
+import { presentationRevision } from '../domain/revision'
+import { deleteRecoveryCopy, writeRecoveryCopy } from '../persistence/recoveryCopy'
 import { useEditorStore } from './store'
 import { notify } from './toast'
 
@@ -60,9 +62,14 @@ export async function leaveWhenSaved(
   return saved
 }
 
+/**
+ * @param recoveryOwner Hvem nødkopien (`persistence/recoveryCopy.ts`) skal
+ *   skrives for, eller `null` for ingen nødkopi. Editoren gir alltid en eier.
+ */
 export function startAutosave(
   repository: SlaidsRepository,
   debounceMs = AUTOSAVE_DEBOUNCE_MS,
+  recoveryOwner: string | null = null,
 ): AutosaveController {
   let pending: Presentation | null = null
   let pumping: Promise<void> | null = null
@@ -70,6 +77,49 @@ export function startAutosave(
   let stopped = false
   let lastWriteFailed = false
   let afterSaveTasks: (() => Promise<void>)[] = []
+
+  /*
+   * Nødkopien av det ventende snapshotet.
+   *
+   * Det ventende finnes ellers bare her i minnet. Før hvert lagringsforsøk
+   * skrives det derfor også til IndexedDB, sammen med revisjonen til det lagrede
+   * dokumentet det bygger på (`base`: det som sist ble lest eller lagret), og
+   * kopien slettes når alt er lagret. Skrivingene går i kø, så en sletting
+   * aldri kan komme før kopien den skal fjerne. Kopien beholdes når lagringen
+   * feiler og når kontrolleren stoppes med noe ventende: da er den det eneste
+   * som er igjen.
+   */
+  let base: Presentation | null = useEditorStore.getState().presentation
+  let baseRevision: string | null = null
+  let recoveryQueue: Promise<unknown> = Promise.resolve()
+
+  const setBase = (presentation: Presentation | null): void => {
+    if (presentation === base) return
+    base = presentation
+    baseRevision = null
+  }
+
+  const queueRecovery = (work: (owner: string) => Promise<unknown>): void => {
+    if (recoveryOwner === null) return
+    const owner = recoveryOwner
+    recoveryQueue = recoveryQueue.then(() => work(owner))
+  }
+
+  const keepRecoveryCopy = (snapshot: Presentation): void => {
+    if (!base || base.id !== snapshot.id) return
+    baseRevision ??= presentationRevision(base)
+    const copy = {
+      presentationId: snapshot.id,
+      document: snapshot,
+      baseRevision,
+      writtenAt: new Date().toISOString(),
+    }
+    queueRecovery((owner) => writeRecoveryCopy({ owner, ...copy }))
+  }
+
+  const dropRecoveryCopy = (presentationId: string): void => {
+    queueRecovery((owner) => deleteRecoveryCopy(owner, presentationId))
+  }
 
   /**
    * Best effort, and deliberately so: the write has landed, the stored document
@@ -95,6 +145,7 @@ export function startAutosave(
       while (pending && !stopped) {
         const snapshot = pending
         useEditorStore.getState().setSaveStatus('saving')
+        keepRecoveryCopy(snapshot)
         try {
           await repository.savePresentation(snapshot)
         } catch (error) {
@@ -110,8 +161,10 @@ export function startAutosave(
           return
         }
         lastWriteFailed = false
+        setBase(snapshot)
         if (pending === snapshot) {
           pending = null
+          dropRecoveryCopy(snapshot.id)
           useEditorStore.getState().setSaveStatus('saved', new Date().toISOString())
         }
         // After the status, so the editor says «lagret» the moment it is true
@@ -136,7 +189,12 @@ export function startAutosave(
     if (stopped) return
     if (!state.presentation) return
     if (state.presentation === previous.presentation) return
-    if (state.saveStatus !== 'dirty') return
+    // Et dokument som byttes inn uten å være en endring, er nettopp lest:
+    // det er det lagrede, og det neste ventende bygger på det.
+    if (state.saveStatus !== 'dirty') {
+      if (pending === null) setBase(state.presentation)
+      return
+    }
     pending = state.presentation
     schedule()
   })

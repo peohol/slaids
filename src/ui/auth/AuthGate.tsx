@@ -10,12 +10,15 @@
  */
 
 import { useEffect, type ReactNode } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { useSessionStore, type AccessStatus, type SessionStatus } from '../../state/session'
 import { SignInView } from './SignInView'
 import { throttleWithTrailing } from './throttle'
 
 export type GateView =
   | 'app'
+  /** Arbeidet blir stående, og ny innlogging skjer over det. */
+  | 'resume'
   | 'loading'
   | 'sign-in'
   | 'no-access'
@@ -54,6 +57,9 @@ export function gateView(status: SessionStatus, access: AccessStatus | null): Ga
       return 'loading'
     case 'signed-out':
       return 'sign-in'
+    case 'expired':
+      // Bare en bruker som var sluppet inn, har arbeid å bevare.
+      return access === 'member' ? 'resume' : 'sign-in'
   }
 }
 
@@ -79,6 +85,41 @@ function useAccessRecheck(active: boolean): void {
       document.removeEventListener('visibilitychange', recheck)
     }
   }, [active, refreshAccess])
+}
+
+/**
+ * Ny innlogging over arbeidet, når økten gikk ut uten at brukeren logget ut.
+ *
+ * En modal dialog over alt annet: appen bak blir verken synlig gjennom den eller
+ * nåbar med tastatur eller peker, og den kan ikke lukkes uten å logge inn eller
+ * velge en annen konto. Editoren og det som venter på å bli lagret, står urørt
+ * bak den.
+ */
+function ResumeSignInDialog() {
+  const email = useSessionStore((state) => state.email)
+  const signOut = useSessionStore((state) => state.signOut)
+  const stop = (event: Event): void => event.preventDefault()
+  return (
+    <Dialog.Root open>
+      <Dialog.Portal>
+        <Dialog.Overlay className="auth-resume__overlay" />
+        <Dialog.Content
+          className="auth-resume"
+          data-testid="auth-resume"
+          aria-describedby={undefined}
+          onEscapeKeyDown={stop}
+          onInteractOutside={stop}
+        >
+          <Dialog.Title className="visually-hidden">Logg inn igjen</Dialog.Title>
+          {email ? (
+            <SignInView resume={{ email, onSwitchAccount: () => void signOut() }} />
+          ) : (
+            <SignInView />
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
 }
 
 /** Signed in, but not let in: who, why, and the two ways out. */
@@ -133,7 +174,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const view = gateView(status, access)
 
-  if (view === 'app') return <>{children}</>
+  // Samme tre for begge, så arbeidet ikke avmonteres når innloggingen går ut.
+  if (view === 'app' || view === 'resume') {
+    return (
+      <>
+        {children}
+        {view === 'resume' && <ResumeSignInDialog />}
+      </>
+    )
+  }
 
   if (view === 'no-access' || view === 'deactivated') return <AccessRefused kind={view} />
 

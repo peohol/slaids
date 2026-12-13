@@ -9,9 +9,10 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test'
 import { audit, SCHEMES } from './axe'
 import { expect, routeLocalFonts } from './fixtures'
-import { createFromLibrary, toast, waitForSaved, watchForErrors } from './helpers'
+import { addPage, createFromLibrary, toast, waitForSaved, watchForErrors } from './helpers'
 import { requestCode, signIn, test } from './signIn'
-import { SESSION_STORAGE_KEY, type SupabaseStub } from './supabaseStub'
+import { lastOpenPresentationKey } from '../src/state/prefs'
+import { SESSION_STORAGE_KEY, SUPABASE_E2E_URL, type SupabaseStub } from './supabaseStub'
 
 /**
  * A browser opened again after being closed: what was kept on the device
@@ -418,5 +419,122 @@ test.describe('administrasjon', () => {
     await page.getByTestId('confirm-dialog').getByTestId('confirm-accept').click()
     await expect(row).toContainText('Deaktivert')
     expect(supabase.access.get(anna.id)?.active).toBe(false)
+  })
+})
+
+test.describe('ulagrede endringer når innloggingen eller nettet forsvinner', () => {
+  const PRESENTATIONS = `${SUPABASE_E2E_URL}/rest/v1/slaids_presentations**`
+
+  /** Hvor mange nødkopier nettleseren har, lest rett fra IndexedDB. */
+  function recoveryCopyCount(page: Page): Promise<number> {
+    return page.evaluate(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          const open = indexedDB.open('slaids-recovery')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const db = open.result
+            if (!db.objectStoreNames.contains('copies')) {
+              db.close()
+              resolve(0)
+              return
+            }
+            const count = db.transaction('copies').objectStore('copies').count()
+            count.onsuccess = () => {
+              db.close()
+              resolve(count.result)
+            }
+            count.onerror = () => reject(count.error)
+          }
+        }),
+    )
+  }
+
+  /**
+   * Brukeren logger ut i en annen fane. Den fanen åpnes i biblioteket: et dekk
+   * som åpnes der, ville selv tilbudt nødkopien fra denne fanen.
+   */
+  async function signOutElsewhere(context: BrowserContext, userId: string): Promise<void> {
+    const other = await context.newPage()
+    await other.addInitScript((key) => localStorage.removeItem(key), `slaids.ui.${lastOpenPresentationKey(userId)}`)
+    await other.goto('/')
+    await other.getByTestId('sign-out').click()
+    await expect(other.getByTestId('sign-in')).toBeVisible()
+    await other.close()
+  }
+
+  /** Et nytt dekk med én endring som ikke kom fram, fordi nettet falt ut. */
+  async function unsavedChange(page: Page, supabase: SupabaseStub, email: string): Promise<number> {
+    await page.goto('/')
+    await signIn(page, supabase, email, { remember: true })
+    await createFromLibrary(page, 'Uferdig')
+    await waitForSaved(page)
+    const stored = Number(supabase.rows('slaids_presentations')[0]?.slide_count)
+
+    await page.route(PRESENTATIONS, (route) => route.abort('internetdisconnected'))
+    await addPage(page, 'slide')
+    await expect(page.getByTestId('save-status')).toHaveAttribute('data-state', 'error')
+    return stored
+  }
+
+  test('logger inn igjen over editoren og lagrer det som ventet', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ context, page, supabase, peder }) => {
+    const stored = await unsavedChange(page, supabase, peder.email)
+
+    // Brukeren logger ut i en annen fane, og økten forsvinner også her.
+    await signOutElsewhere(context, peder.id)
+
+    const resume = page.getByTestId('auth-resume')
+    await expect(resume).toBeVisible()
+    // Editoren står fortsatt bak innloggingen, med endringen.
+    await expect(page.getByTestId('editor')).toBeAttached()
+    await expect(resume.getByTestId('sign-in-email')).toHaveValue(peder.email)
+    await expect(resume.getByTestId('sign-in-email')).not.toBeEditable()
+
+    await page.unroute(PRESENTATIONS)
+    supabase.cooldownSeconds = 0
+    await resume.getByTestId('sign-in-send').click()
+    await resume.getByTestId('sign-in-code').fill(supabase.latestCode(peder.email))
+
+    await expect(resume).toHaveCount(0)
+    await waitForSaved(page)
+    expect(Number(supabase.rows('slaids_presentations')[0]?.slide_count)).toBe(stored + 1)
+  })
+
+  test('en annen konto forkaster det som venter, og ser ingenting av det', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ context, page, supabase, peder }) => {
+    const other = supabase.addUser('annen@example.com')
+    await unsavedChange(page, supabase, peder.email)
+    await signOutElsewhere(context, peder.id)
+
+    await page.getByTestId('auth-resume').getByTestId('sign-in-switch-account').click()
+    await expect(page.getByTestId('auth-resume')).toHaveCount(0)
+    await expect(page.getByTestId('editor')).toHaveCount(0)
+
+    supabase.cooldownSeconds = 0
+    await page.unroute(PRESENTATIONS)
+    await signIn(page, supabase, other.email)
+    await expect(page.getByTestId('presentation-card')).toHaveCount(0)
+  })
+
+  test('tilbyr endringene igjen når fanen ble lastet på nytt før de ble lagret', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
+    const stored = await unsavedChange(page, supabase, peder.email)
+
+    // Fanen lastes på nytt (eller krasjer) mens nettet fortsatt er borte.
+    page.on('dialog', (dialog) => void dialog.accept())
+    await page.unroute(PRESENTATIONS)
+    await page.reload()
+
+    const offer = page.getByTestId('recovery-copy-dialog')
+    await expect(offer).toBeVisible()
+    await expect(offer.getByTestId('recovery-copy-restore')).toBeFocused()
+    await offer.getByTestId('recovery-copy-restore').click()
+    await expect(offer).toHaveCount(0)
+    await waitForSaved(page)
+    expect(Number(supabase.rows('slaids_presentations')[0]?.slide_count)).toBe(stored + 1)
+
+    // Når det er lagret, er nødkopien borte: neste åpning spør ikke igjen.
+    await expect.poll(() => recoveryCopyCount(page)).toBe(0)
+    await page.reload()
+    await expect(page.getByTestId('editor')).toBeVisible()
+    await expect(offer).toHaveCount(0)
   })
 })
