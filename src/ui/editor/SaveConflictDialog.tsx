@@ -5,11 +5,11 @@
  * Det finnes bare to trygge veier ut, og ingen av dem skriver over den andre
  * versjonen: å ta vare på egne endringer som en ny presentasjon, eller å åpne
  * den som er lagret nå. Med `onDismiss` kan valget utsettes («Ikke nå»), så
- * brukeren kan rette opp først – for eksempel fjerne et bilde som ikke finnes
- * lenger fordi originalen er slettet for godt, slik at kopien kan lagres.
- * Ingenting lagres mens valget er utsatt, og den som bruker dialogen, må gi
- * brukeren valget tilbake. Uten `onDismiss` kan dialogen ikke lukkes uten et
- * valg.
+ * brukeren kan se over og kopiere ut innholdet sitt først. Det er eneste vei
+ * når ingen av valgene lykkes, for eksempel når originalen er slettet for godt
+ * sammen med filene kopien skulle ta med. Ingenting lagres mens valget er
+ * utsatt, og den som bruker dialogen, må gi brukeren valget tilbake. Uten
+ * `onDismiss` kan dialogen ikke lukkes uten et valg.
  *
  * Komponenten vet ingenting om hvor endringene kommer fra. Editoren bruker den
  * når autosave får en konflikt, og en nødkopi som ikke bygger på den lagrede
@@ -116,8 +116,8 @@ export function SaveConflictDialog({
         </li>
         {onDismiss && (
           <li>
-            <strong>Ikke nå:</strong> lukker valget, så du kan rette opp i presentasjonen først. Ingenting lagres
-            før du har valgt. {dismissHint}
+            <strong>Ikke nå:</strong> lukker valget, så du kan se over presentasjonen og kopiere ut det du vil ta
+            vare på. Ingenting lagres før du har valgt. {dismissHint}
           </li>
         )}
       </ul>

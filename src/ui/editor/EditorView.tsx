@@ -77,6 +77,7 @@ import {
   findSplit,
 } from '../../domain/layout'
 import { repository } from '../../persistence/activeRepository'
+import { RepositoryNotFoundError } from '../../persistence/repository'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
 import { keepAsCopy } from '../../state/libraryActions'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
@@ -599,7 +600,13 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     onOpen(copy.id)
   }, [onOpen])
   const openLatestAfterConflict = useCallback(async () => {
-    const latest = await repository.loadPresentation(presentationId)
+    const latest = await repository.loadPresentation(presentationId).catch((error: unknown) => {
+      if (!(error instanceof RepositoryNotFoundError)) throw error
+      throw new Error(
+        'Presentasjonen er slettet et annet sted og kan ikke åpnes. Behold endringene dine som en kopi i stedet.',
+        { cause: error },
+      )
+    })
     autosaveRef.current?.discard()
     openLoaded(latest, false)
     // Delingen kan også være endret et annet sted.

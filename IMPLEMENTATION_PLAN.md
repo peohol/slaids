@@ -7941,6 +7941,9 @@ veier, som ingen av dem skriver over den andre versjonen:
   kopien åpnes. Den lagrede versjonen blir stående uendret.
 - **Åpne nyeste versjon:** den lagrede versjonen leses og åpnes, og de ulagrede
   endringene forkastes. Kan den ikke leses (slettet for godt), står valget igjen.
+- **Ikke nå:** valget lukkes, så brukeren kan se over og kopiere ut innhold.
+  Ingenting lagres i mellomtiden, statusen står som konflikt, og «Tilbake» gir
+  valget igjen i stedet for å gå ut.
 
 Endringene glemmes først når det valgte steget har lyktes. Varsel om en nyere
 versjon før editoren selv prøver å lagre, hører til del B i
