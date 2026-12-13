@@ -27,9 +27,11 @@ test.describe('ny versjon av Slaids mens fanen er åpen', () => {
     const deployed = await page.evaluate(async () => (await fetch('/version.json', { cache: 'no-store' })).json())
     expect(deployed).toEqual({ version: meta })
 
-    const checked = page.waitForRequest('**/version.json')
+    const checked = page.waitForResponse('**/version.json')
     await focusTab(page)
-    await checked
+    await (await checked).finished()
+    // Svaret er lest; vent til appen har behandlet det og tegnet en gang til.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))))
     await expect(page.getByTestId('update-notice')).toHaveCount(0)
   })
 

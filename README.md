@@ -668,8 +668,10 @@ filnavnene: som `<meta name="slaids-version">` i siden og i `/version.json`.
 Fanen sammenligner dem når den får fokus (høyst hvert femte minutt), når en
 modul ikke kan lastes, og når et dekk ikke kan åpnes
 (`src/state/appVersion.ts`). Er en nyere versjon ute, viser appen et varsel med
-«Last inn på nytt», som bare tilbys når alt er lagret; appen laster aldri inn
-på nytt av seg selv. En funksjon som ikke kan hentes, sier at Slaids er
+«Last inn på nytt», som bare tilbys når alt er lagret. Trykket er et
+lagringspunkt som å gå ut av editoren: det som venter (også et angre-trinn som
+venter på sin side), lagres først, og siden lastes bare inn på nytt når det har
+lyktes. Appen laster aldri inn på nytt av seg selv. En funksjon som ikke kan hentes, sier at Slaids er
 oppdatert i stedet for å vise nettleserens tekniske feil. Vercels betalte Skew
 Protection brukes ikke.
 

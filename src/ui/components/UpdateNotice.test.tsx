@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Toaster } from './Toaster'
 import { appPage, useAppVersion } from '../../state/appVersion'
 import { useEditorStore, type SaveStatus } from '../../state/store'
+import { startAutosave } from '../../state/autosave'
+import { addSlide, setPresentationTitle } from '../../domain/commands'
+import { createPresentation } from '../../domain/presentation'
+import type { Presentation } from '../../domain/types'
+import type { SlaidsRepository } from '../../persistence/repository'
+import { useToasts } from '../../state/toast'
 
 let host: HTMLDivElement | null = null
 let root: Root | null = null
@@ -11,7 +17,8 @@ const reload = vi.spyOn(appPage, 'reload').mockImplementation(() => undefined)
 
 beforeEach(() => {
   useAppVersion.setState({ outdated: false, dismissed: false })
-  useEditorStore.getState().setSaveStatus('saved')
+  useEditorStore.setState({ presentation: null, past: [], future: [], saveStatus: 'saved' })
+  useToasts.setState({ toasts: [] })
   reload.mockClear()
 })
 afterEach(() => {
@@ -60,14 +67,51 @@ describe('varselet om ny versjon', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('laster ikke inn på nytt hvis en endring kom etter at varselet ble tegnet', () => {
+  it('lagrer et angre-trinn som venter på sin side, før siden lastes inn på nytt', async () => {
+    const saved: Presentation[] = []
+    const repository = {
+      savePresentation: vi.fn(async (presentation: Presentation) => {
+        saved.push(presentation)
+      }),
+    } as unknown as SlaidsRepository
+    const controller = startAutosave(repository, 5)
+    const deck = createPresentation({ title: 'A' })
+    useEditorStore.getState().setPresentation(deck)
+    useEditorStore.getState().run('add', (current) => addSlide(current, { index: 1 }))
+    useEditorStore.getState().selectSlide(deck.slides[1]!.id)
+    expect(await controller.flush()).toBe(true)
+
     useAppVersion.setState({ outdated: true })
     renderToaster()
-    const reloadButton = button('Last inn på nytt')!
-    // Endringen er i lageret, men React har ikke tegnet på nytt ennå.
-    useEditorStore.setState({ saveStatus: 'dirty' })
-    reloadButton.click()
+    // Den tilføyde siden er ikke den som vises, så angringen venter på den, og
+    // så lenge står dokumentet som lagret.
+    useEditorStore.getState().undo()
+    expect(useEditorStore.getState().saveStatus).toBe('saved')
+    await act(async () => button('Last inn på nytt')!.click())
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(saved.at(-1)?.slides.map((slide) => slide.id)).toEqual(deck.slides.map((slide) => slide.id))
+    controller.stop()
+  })
+
+  it('laster ikke inn på nytt når lagringen feiler', async () => {
+    const repository = {
+      savePresentation: vi.fn(async () => {
+        throw new Error('Ingen forbindelse')
+      }),
+    } as unknown as SlaidsRepository
+    const controller = startAutosave(repository, 5)
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'A' }))
+    useAppVersion.setState({ outdated: true })
+    renderToaster()
+    // En endring rett før trykket: varselet er ennå ikke tegnet på nytt.
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'B'))
+    await act(async () => button('Last inn på nytt')!.click())
+
+    await vi.waitFor(() => expect(useEditorStore.getState().saveStatus).toBe('error'))
     expect(reload).not.toHaveBeenCalled()
+    expect(notice()?.textContent).toContain('når endringene dine er lagret')
+    controller.stop()
   })
 
   it('kan legges bort', () => {
