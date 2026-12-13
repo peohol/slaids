@@ -23,6 +23,20 @@ export async function duplicatePresentation(sourceId: string): Promise<Presentat
 }
 
 /**
+ * Ta vare på et dokument som ikke kan lagres der det hører hjemme, som en ny
+ * presentasjon med egne filer.
+ *
+ * Brukes når presentasjonen er endret eller slettet et annet sted mens
+ * brukeren arbeidet i den (en lagringskonflikt): kopien tas av brukerens egen
+ * versjon, ikke av den som er lagret, og den lagrede blir liggende uendret.
+ * Samme duplisering som i biblioteket, så filene kopieres og en halvferdig
+ * kopi tas bort igjen ved feil.
+ */
+export async function keepAsCopy(document: Presentation): Promise<Presentation> {
+  return duplicateIn(repository, document)
+}
+
+/**
  * Make a folder from a name somebody typed.
  *
  * The `Result` is passed through rather than flattened to `Folder | null`,

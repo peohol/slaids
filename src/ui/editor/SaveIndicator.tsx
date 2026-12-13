@@ -1,12 +1,13 @@
 /** Om arbeidet er lagret, vist der presentasjonens tittel står. */
 
-import { useEditorStore } from '../../state/store'
+import { useEditorStore, type SaveStatus } from '../../state/store'
 
-const SAVE_LABELS: Record<string, string> = {
+const SAVE_LABELS: Record<SaveStatus, string> = {
   saved: 'Lagret',
   saving: 'Lagrer …',
   dirty: 'Ulagrede endringer',
   error: 'Lagring feilet',
+  conflict: 'Endret et annet sted',
 }
 
 /**
@@ -18,18 +19,19 @@ const SAVE_LABELS: Record<string, string> = {
  */
 export function SaveIndicator({ short = false }: { short?: boolean }) {
   const saveStatus = useEditorStore((state) => state.saveStatus)
-  const label = SAVE_LABELS[saveStatus] ?? saveStatus
+  const label = SAVE_LABELS[saveStatus]
   return (
     <span data-testid="save-status" data-state={saveStatus} title={label}>
-      {short ? SHORT_SAVE_LABELS[saveStatus] ?? label : label}
+      {short ? SHORT_SAVE_LABELS[saveStatus] : label}
     </span>
   )
 }
 
-/** The same four states where there is only room for a word. */
-const SHORT_SAVE_LABELS: Record<string, string> = {
+/** The same states where there is only room for a word. */
+const SHORT_SAVE_LABELS: Record<SaveStatus, string> = {
   saved: 'Lagret',
   saving: 'Lagrer …',
   dirty: 'Ulagret',
   error: 'Feil',
+  conflict: 'Konflikt',
 }

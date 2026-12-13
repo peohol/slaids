@@ -45,7 +45,9 @@ function Workspace({ userId }: { userId: string | null }) {
   }, [lastOpenKey])
 
   return openId ? (
-    <EditorView presentationId={openId} onClose={close} openThemeOnLoad={themeOnOpen} />
+    // Nøkkelen gir en ny editor per presentasjon, så ingenting fra den forrige
+    // (dialoger, valg, autosave) følger med når editoren bytter til en kopi.
+    <EditorView key={openId} presentationId={openId} onClose={close} onOpen={open} openThemeOnLoad={themeOnOpen} />
   ) : (
     <LibraryView onOpen={open} />
   )

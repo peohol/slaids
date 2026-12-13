@@ -2567,7 +2567,8 @@
   color: var(--chrome-text-dim);
 }
 
-.toolbar__save [data-state='error'] {
+.toolbar__save [data-state='error'],
+.toolbar__save [data-state='conflict'] {
   color: var(--chrome-danger-text);
 }
 

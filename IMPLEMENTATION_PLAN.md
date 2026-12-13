@@ -7931,6 +7931,21 @@ en annen fane nettopp slettet, med referanser til filer slettingen tok med seg.
 Etter at en rad én gang er sett som eksisterende, er det bare en ny lesing av
 dokumentet som løser konflikten, og bare en sletting herfra som gjør den ny igjen.
 
+I editoren er en konflikt en egen lagringsstatus («Endret et annet sted»), ikke
+en lagringsfeil. Autosave prøver ikke igjen, heller ikke ved nye endringer eller
+når fanen skjules, og «Tilbake» slipper ikke ut før brukeren har valgt mellom to
+veier, som ingen av dem skriver over den andre versjonen:
+
+- **Behold mine endringer som kopi:** editorens dokument lagres som en ny
+  presentasjon med samme duplisering som i biblioteket (filene kopieres), og
+  kopien åpnes. Den lagrede versjonen blir stående uendret.
+- **Åpne nyeste versjon:** den lagrede versjonen leses og åpnes, og de ulagrede
+  endringene forkastes. Kan den ikke leses (slettet for godt), står valget igjen.
+
+Endringene glemmes først når det valgte steget har lyktes. Varsel om en nyere
+versjon før editoren selv prøver å lagre, hører til del B i
+`docs/NEXT_MULTI_DEVICE_REALTIME.md` og skal bygge på den samme konfliktvisningen.
+
 ### Migrasjoner
 
 SQL-en for skjemaet ligger i `supabase/migrations/`, slik at en tom Supabase kan

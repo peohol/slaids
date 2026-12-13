@@ -6,7 +6,10 @@ import { useToasts } from './toast'
 import { createPresentation } from '../domain/presentation'
 import { addSlide, setPresentationTitle } from '../domain/commands'
 import type { Presentation } from '../domain/types'
-import type { SlaidsRepository } from '../persistence/repository'
+import { RepositoryConflictError, type SlaidsRepository } from '../persistence/repository'
+import { SlaidsDatabase } from '../persistence/db'
+import { DexieSlaidsRepository } from '../persistence/dexieRepository'
+import { duplicatePresentation } from '../persistence/library'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -325,13 +328,14 @@ describe('å forlate editoren', () => {
   })
 })
 
+/** Det nettleseren sender når fanen lukkes eller siden lastes på nytt. */
+function closeTab(): boolean {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
 describe('å lukke fanen', () => {
-  /** Det nettleseren sender når fanen lukkes eller siden lastes på nytt. */
-  function closeTab(): boolean {
-    const event = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(event)
-    return event.defaultPrevented
-  }
 
   it('spør først så lenge en endring ikke er lagret, også etter en feilet lagring', async () => {
     const fake = fakeRepository()
@@ -373,5 +377,125 @@ describe('autosave, forts.', () => {
     useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'B'))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(fake.saved).toHaveLength(0)
+  })
+})
+
+describe('autosave ved konflikt', () => {
+  /** Et repository der presentasjonen er endret et annet sted: hver lagring avvises. */
+  function conflictingRepository() {
+    const savePresentation = vi.fn(async (presentation: Presentation) => {
+      throw new RepositoryConflictError(`«${presentation.title}» er endret et annet sted.`)
+    })
+    return { repository: { savePresentation } as unknown as SlaidsRepository, savePresentation }
+  }
+
+  it('slutter å prøve, viser konflikt og slipper ikke ut før brukeren har valgt', async () => {
+    const fake = conflictingRepository()
+    const controller = startAutosave(fake.repository, 1)
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'A' }))
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'B'))
+
+    expect(await controller.flush()).toBe(false)
+    expect(useEditorStore.getState().saveStatus).toBe('conflict')
+    expect(fake.savePresentation).toHaveBeenCalledTimes(1)
+    // Ingen feilmelding om at lagringen feilet: konfliktvalget sier hva som skjer.
+    expect(useToasts.getState().toasts).toEqual([])
+
+    // En ny endring, et nytt forsøk på å lagre og et forsøk på å gå tilbake:
+    // ingen av dem skriver, og statusen sier fortsatt at det er en konflikt.
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'C'))
+    expect(useEditorStore.getState().saveStatus).toBe('conflict')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const onLeave = vi.fn()
+    expect(await leaveWhenSaved(controller, onLeave)).toBe(false)
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(fake.savePresentation).toHaveBeenCalledTimes(1)
+    // Endringene er ikke borte: editoren har dem fortsatt, og fanen spør før den lukkes.
+    expect(useEditorStore.getState().presentation?.title).toBe('C')
+    expect(closeTab()).toBe(true)
+    controller.stop()
+  })
+
+  it('glemmer det ventende ved discard og lagrer som vanlig etterpå', async () => {
+    let conflict = true
+    const saved: Presentation[] = []
+    const repository = {
+      savePresentation: vi.fn(async (presentation: Presentation) => {
+        if (conflict) throw new RepositoryConflictError('endret et annet sted')
+        saved.push(presentation)
+      }),
+    } as unknown as SlaidsRepository
+    const controller = startAutosave(repository, 1)
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'A' }))
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'B'))
+    const removeOldFiles = vi.fn(async () => {})
+    controller.afterSave(removeOldFiles)
+    expect(await controller.flush()).toBe(false)
+
+    // Brukeren åpner den nyeste versjonen.
+    conflict = false
+    controller.discard()
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'Nyeste' }))
+    expect(closeTab()).toBe(false)
+    expect(await controller.flush()).toBe(true)
+    expect(saved).toEqual([])
+
+    useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'Videre'))
+    expect(await controller.flush()).toBe(true)
+    expect(saved.map((presentation) => presentation.title)).toEqual(['Videre'])
+    expect(useEditorStore.getState().saveStatus).toBe('saved')
+    // Oppgaven hørte til lagringen som aldri skjedde, og den lagrede versjonen
+    // er nå en annen skrivers: den skal ikke kjøres.
+    expect(removeOldFiles).not.toHaveBeenCalled()
+    controller.stop()
+  })
+})
+
+describe('to lesinger av samme presentasjon', () => {
+  it('gir den andre lagringen et valg, og ingen av versjonene går tapt', async () => {
+    // To repositoryer på samme database, slik to faner (eller editoren og en
+    // agent) er.
+    const database = new SlaidsDatabase(`slaids-autosave-conflict-${Date.now()}`)
+    const tabA = new DexieSlaidsRepository(database)
+    const tabB = new DexieSlaidsRepository(database)
+    try {
+      const original = createPresentation({ title: 'Original' })
+      await tabA.savePresentation(original)
+      const readByA = await tabA.loadPresentation(original.id)
+      const readByB = await tabB.loadPresentation(original.id)
+
+      // A lagrer først.
+      const fromA = setPresentationTitle(readByA, 'Endret i fane A')
+      if (!fromA.ok) throw new Error('forventet nytt navn')
+      await tabA.savePresentation(fromA.value)
+
+      // B har editoren åpen og gjør sin egen endring.
+      const controller = startAutosave(tabB, 1)
+      useEditorStore.getState().setPresentation(readByB)
+      useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'Endret i fane B'))
+      expect(await controller.flush()).toBe(false)
+      expect(useEditorStore.getState().saveStatus).toBe('conflict')
+      // Ingen stille overskriving: A sin versjon står.
+      expect((await tabB.loadPresentation(original.id)).title).toBe('Endret i fane A')
+
+      // «Behold mine endringer som kopi»: B sin versjon blir en ny presentasjon.
+      const mine = useEditorStore.getState().presentation
+      if (!mine) throw new Error('forventet et dokument')
+      const copy = await duplicatePresentation(tabB, mine)
+      controller.discard()
+      const titles = (await tabA.listPresentations()).map((summary) => summary.title).sort()
+      expect(titles).toEqual(['Endret i fane A', 'Endret i fane B (kopi)'])
+      expect(copy.id).not.toBe(original.id)
+
+      // «Åpne nyeste versjon» gir A sin, og B kan lagre videre på den.
+      const latest = await tabB.loadPresentation(original.id)
+      useEditorStore.getState().setPresentation(latest)
+      useEditorStore.getState().run('rename', (current) => setPresentationTitle(current, 'Videre i fane B'))
+      expect(await controller.flush()).toBe(true)
+      expect((await tabA.loadPresentation(original.id)).title).toBe('Videre i fane B')
+      controller.stop()
+    } finally {
+      await database.delete()
+    }
   })
 })
