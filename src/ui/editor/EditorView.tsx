@@ -77,6 +77,7 @@ import {
   findSplit,
 } from '../../domain/layout'
 import { repository } from '../../persistence/activeRepository'
+import { RepositoryNotFoundError } from '../../persistence/repository'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { readPref, writePref } from '../../state/prefs'
@@ -249,6 +250,12 @@ interface EditorViewProps {
   onClose: () => void
   /** Åpne temaflaten straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
   openThemeOnLoad?: boolean
+  /**
+   * Appen fortsetter der brukeren sist var (§ 21, «Arbeidsposisjon»): åpne på
+   * denne sliden, og gå stille til biblioteket hvis presentasjonen ikke lenger
+   * finnes, i stedet for å vise en feil for noe brukeren ikke ba om nå.
+   */
+  resumeAt?: { slideId: string | null }
 }
 
 /**
@@ -265,7 +272,7 @@ export function EditorView(props: EditorViewProps) {
   )
 }
 
-function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: EditorViewProps) {
+function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resumeAt }: EditorViewProps) {
   const presentation = useEditorStore((state) => state.presentation)
   /**
    * Dokumentet slik lerretet tegner det: med et utkast, om et er i gang (en
@@ -426,7 +433,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       .loadPresentation(presentationId)
       .then((loaded) => {
         if (cancelled) return
-        setPresentation(loaded)
+        setPresentation(loaded, resumeAt?.slideId)
         setLoading(false)
         // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
         // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
@@ -444,13 +451,18 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false }: Edi
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setLoadError(error instanceof Error ? error.message : 'Kunne ikke åpne presentasjonen.')
         setLoading(false)
+        if (resumeAt && error instanceof RepositoryNotFoundError) {
+          notify.info('Presentasjonen du sist hadde åpen, finnes ikke lenger.')
+          onClose()
+          return
+        }
+        setLoadError(error instanceof Error ? error.message : 'Kunne ikke åpne presentasjonen.')
       })
     return () => {
       cancelled = true
     }
-  }, [presentationId, openThemeOnLoad, setLoadError, setLoading, setPresentation])
+  }, [presentationId, openThemeOnLoad, resumeAt, onClose, setLoadError, setLoading, setPresentation])
 
   // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
   useEffect(() => () => useThemeWorkspace.getState().detach(), [])

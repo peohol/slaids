@@ -46,6 +46,7 @@ const OWNED_TABLES = [
   'slaids_agent_tokens',
   'slaids_agent_audit',
   'slaids_user_settings',
+  'slaids_work_positions',
 ] as const
 
 function libraryFor(owner: string, tag: string): string {
@@ -61,6 +62,8 @@ function libraryFor(owner: string, tag: string): string {
       values ('${owner}', 'Token ${tag}', '${hash}', array['presentations:read']);
     insert into public.slaids_agent_audit (owner_id, operation, success) values ('${owner}', 'list_presentations', true);
     insert into public.slaids_user_settings (owner_id, autocorrect) values ('${owner}', '[]'::jsonb);
+    insert into public.slaids_work_positions (owner_id, surface, presentation_id, slide_id)
+      values ('${owner}', 'presentation', 'pr_${tag}', 'sl_${tag}');
     insert into public.slaids_theme_templates (id, owner_id, name, template) values ('tt_${tag}', '${owner}', 'Temamal ${tag}', '{}'::jsonb);
     insert into storage.objects (bucket_id, name) values ('slaids-assets', '${owner}/pr_${tag}/as_${tag}');
   `
@@ -175,6 +178,7 @@ describe('hver bruker sitt eget bibliotek', () => {
     'slaids_presentations',
     'slaids_templates',
     'slaids_user_settings',
+    'slaids_work_positions',
     'slaids_theme_templates',
   ] as const)(
     '%s: kan ikke flytte en egen rad over til en annen eier',
@@ -192,6 +196,24 @@ describe('hver bruker sitt eget bibliotek', () => {
     await expect(
       affectedAs(db, anna, `insert into public.slaids_agent_tokens (owner_id, name, token_hash, scopes) values ($1, 'x', $2, array['presentations:read'])`, [PEDER, 'e'.repeat(64)]),
     ).rejects.toThrow(/row-level security/)
+  })
+
+  it('arbeidsposisjonen er enten biblioteket eller en presentasjon', async () => {
+    await expect(
+      affectedAs(db, anna, `update public.slaids_work_positions set surface = 'library' where owner_id = $1`, [ANNA]),
+    ).rejects.toThrow(/surface_target/)
+    await expect(
+      affectedAs(db, anna, `update public.slaids_work_positions set surface = 'presentation', presentation_id = null where owner_id = $1`, [ANNA]),
+    ).rejects.toThrow(/surface_target/)
+    await expect(
+      affectedAs(db, anna, `update public.slaids_work_positions set surface = 'editor' where owner_id = $1`, [ANNA]),
+    ).rejects.toThrow(/check constraint/)
+    expect(
+      await affectedAs(db, anna, `update public.slaids_work_positions set surface = 'library', presentation_id = null, slide_id = null where owner_id = $1`, [ANNA]),
+    ).toBe(1)
+    expect(
+      await affectedAs(db, anna, `update public.slaids_work_positions set surface = 'presentation', presentation_id = 'pr_a', slide_id = 'sl_a' where owner_id = $1`, [ANNA]),
+    ).toBe(1)
   })
 
   it('kan ikke arkivere sin presentasjon i en annens mappe', async () => {

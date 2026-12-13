@@ -238,6 +238,9 @@ layoutet er nestet.
 - idévindu (én linje per idé, ett kategorinivå, dra for å sortere) og layout-maler
 - angre/gjør om, autosave med eksplisitt status, oversikt over hurtigtaster
 - lagringsbruk vises i biblioteket, og forlatte filer ryddes bort automatisk
+- appen åpner der brukeren sist var, også på en annen enhet: i biblioteket eller
+  i presentasjonen, på sliden man sist så på (arbeidsposisjonen, `slaids_work_positions`).
+  Biblioteket beholder mappe, rulleposisjon og liste når man kommer tilbake fra editoren
 
 **Minstemål og negativt rom**
 

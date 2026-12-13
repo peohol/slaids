@@ -1,6 +1,11 @@
 import { expect, test } from './fixtures'
 import {
+  addPage,
+  backToLibrary,
   chooseFolderAction,
+  createFromLibrary,
+  expectCurrentPage,
+  waitForSaved,
   choosePresentationAction,
   createPresentation,
   stage,
@@ -103,10 +108,22 @@ test.describe('presentation library', () => {
     })
     await createPresentation(page, 'ID-kopi')
 
-    const presentationId = await page.evaluate(() => {
-      const raw = localStorage.getItem('slaids.ui.lastOpenPresentation')
-      return raw ? (JSON.parse(raw) as string | null) : null
-    })
+    // Id-en til dekket som er åpent, slik appen selv husker den (arbeidsposisjonen).
+    await waitForSaved(page)
+    const presentationId = await page.evaluate(
+      () =>
+        new Promise<string | null>((resolve, reject) => {
+          const request = indexedDB.open('slaids')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const read = request.result.transaction('settings').objectStore('settings').get('workPosition')
+            read.onsuccess = () => {
+              request.result.close()
+              resolve((read.result?.value as { presentationId?: string } | undefined)?.presentationId ?? null)
+            }
+          }
+        }),
+    )
     expect(presentationId).not.toBeNull()
 
     await page.getByTestId('back-to-library').click()
@@ -208,11 +225,119 @@ test.describe('presentation library', () => {
     ).toHaveText(/slides · .* · \d+(\.\d+)? (B|kB)$/)
   })
 
-  test('remembers the open presentation across a reload', { tag: ['@pr', '@omr-bibliotek'] }, async ({ page }) => {
+  test('remembers the open presentation and slide across a reload', { tag: ['@pr', '@omr-bibliotek'] }, async ({ page }) => {
     await createPresentation(page, 'Husk meg')
+    await expectCurrentPage(page, 'Slide 2 av 2')
+    await addPage(page, 'slide')
+    await expectCurrentPage(page, 'Slide 3 av 3')
+    await waitForSaved(page)
     await page.reload()
     await expect(page.getByTestId('editor')).toBeVisible()
     await expect(page.getByTestId('presentation-title')).toHaveText('Husk meg')
+    await expectCurrentPage(page, 'Slide 3 av 3')
+
+    // Forsiden er ikke der et dekk ellers åpnes, så den viser at det er brukerens
+    // sist viste side som huskes.
+    await page.locator('[data-testid="filmstrip-item"] [data-testid="filmstrip-thumb"]').first().click()
+    await expectCurrentPage(page, 'Forside 1 av 3')
+    await page.reload()
+    await expectCurrentPage(page, 'Forside 1 av 3')
+
+    // Den som gikk tilbake til biblioteket, kommer tilbake dit.
+    await backToLibrary(page)
+    await page.reload()
+    await expect(page.getByTestId('presentation-grid')).toBeVisible()
+    await expect(page.getByTestId('editor')).toHaveCount(0)
+
+    // Et dekk som åpnes fra biblioteket, åpnes som før på den første sliden.
+    await page.getByTestId('open-presentation').click()
+    await expectCurrentPage(page, 'Slide 2 av 3')
+  })
+
+  test('goes to the library when the presentation it was on is gone', { tag: '@omr-bibliotek' }, async ({ page }) => {
+    await createPresentation(page, 'Forsvinner')
+    await waitForSaved(page)
+
+    // Arbeidsposisjonen peker på et dekk som ikke finnes (slettet på en annen
+    // enhet, eller tømt fra søppelkassen).
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open('slaids')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const transaction = request.result.transaction('settings', 'readwrite')
+            transaction.objectStore('settings').put({
+              key: 'workPosition',
+              value: { surface: 'presentation', presentationId: 'finnes-ikke', slideId: null },
+            })
+            transaction.oncomplete = () => {
+              request.result.close()
+              resolve()
+            }
+          }
+        }),
+    )
+
+    await page.reload()
+    await expect(page.getByTestId('presentation-grid')).toBeVisible()
+    await expect(toast(page, 'Presentasjonen du sist hadde åpen, finnes ikke lenger.')).toHaveCount(1)
+    await expect(page.getByTestId('library-error')).toHaveCount(0)
+
+    // Og det er rettet: neste start er også biblioteket.
+    await page.reload()
+    await expect(page.getByTestId('presentation-grid')).toBeVisible()
+    await expect(page.getByTestId('editor')).toHaveCount(0)
+  })
+
+  test('keeps the folder, scroll position and list when coming back from the editor', { tag: ['@pr', '@omr-bibliotek'] }, async ({ page }) => {
+    // Lav høyde, så fem kort må rulles.
+    await page.setViewportSize({ width: 1100, height: 480 })
+    await page.goto('/')
+    for (const title of ['Første', 'Andre', 'Tredje', 'Fjerde', 'Femte']) {
+      await createFromLibrary(page, title)
+      await backToLibrary(page)
+    }
+    page.once('dialog', (dialog) => void dialog.accept('Kurs'))
+    await page.getByTestId('new-folder').click()
+    const cards = page.getByTestId('presentation-card')
+    for (let index = 0; index < 5; index += 1) {
+      await cards.nth(index).getByTestId('folder-select').selectOption({ label: 'Kurs' })
+    }
+    await expect(page.getByTestId('folder-item')).toHaveText(/Kurs \(5\)/)
+    await page.getByTestId('folder-item').click()
+    await expect(page.getByTestId('folder-item')).toHaveClass(/folder-item--active/)
+
+    const grid = page.getByTestId('presentation-grid')
+    await grid.evaluate((element) => element.scrollTo({ top: element.scrollHeight }))
+    const scrolled = await grid.evaluate((element) => element.scrollTop)
+    expect(scrolled).toBeGreaterThan(0)
+    // Kortene er like høye som innholdet sitt: listen ruller i stedet for å
+    // klemme dem sammen.
+    for (const card of await cards.all()) {
+      expect(await card.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+    }
+
+    await cards.last().getByTestId('open-presentation').click()
+    await expect(page.getByTestId('editor')).toBeVisible()
+    await page.getByTestId('back-to-library').click()
+
+    // Forrige liste står der straks, i samme mappe og på samme sted, uten
+    // «Laster …» i mellomtiden.
+    await expect(grid).toBeVisible()
+    await expect(grid.getByText('Laster …')).toHaveCount(0)
+    await expect(cards).toHaveCount(5)
+    await expect(page.getByTestId('folder-item')).toHaveClass(/folder-item--active/)
+    expect(await grid.evaluate((element) => element.scrollTop)).toBe(scrolled)
+
+    // En mappe som slettes, gir «Alle».
+    await chooseFolderAction(page, 'Kurs', 'delete-folder')
+    await page.getByTestId('confirm-accept').click()
+    await expect(page.getByTestId('folder-item')).toHaveCount(0)
+    await cards.first().getByTestId('open-presentation').click()
+    await page.getByTestId('back-to-library').click()
+    await expect(page.getByRole('button', { name: /^Alle \(/ })).toHaveClass(/folder-item--active/)
+    await expect(cards).toHaveCount(5)
   })
 
   test('organises presentations in folders', { tag: '@omr-bibliotek' }, async ({ page }) => {

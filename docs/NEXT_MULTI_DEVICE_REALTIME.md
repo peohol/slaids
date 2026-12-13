@@ -1,6 +1,6 @@
 # Neste leveranse etter mobil-PR: multi-device kontinuitet og realtime
 
-> **Status:** Planlagt, ikke implementert.
+> **Status:** Planlagt. Del A (arbeidsposisjon) er bygget; resten er ikke implementert.
 >
 > **Rekkefølge:** Dette er neste større leveranse etter mobil-PR-en som innfører sveiping, fullhøyde slideoversikt, lokal pinch-zoom i slideområdet og direkte tekstredigering i fokusert sone.
 >
@@ -21,7 +21,9 @@ Dette er primært en same-user/multi-device-leveranse, ikke et generelt Google-D
 
 ## 2. Del A — serverlagret arbeidsposisjon
 
-Dagens `LAST_OPEN_PRESENTATION_KEY` i `localStorage` er lokal for én browser og er derfor ikke tilstrekkelig.
+> **Status:** Bygget (sak #262). De varige reglene står i `IMPLEMENTATION_PLAN.md` § 21, «Arbeidsposisjon». Teksten under er den opprinnelige arbeidsplanen.
+
+Den tidligere `lastOpenPresentation`-preferansen i `localStorage` var lokal for én browser og derfor ikke tilstrekkelig.
 
 Innfør en liten serverlagret brukerstatus, separat fra presentasjonsdokumentet. Den bør minst kunne uttrykke:
 

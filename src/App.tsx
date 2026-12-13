@@ -6,46 +6,82 @@ import { Toaster } from './ui/components/Toaster'
 import { TooltipProvider } from './ui/components/Tooltip'
 import { AssetSourceProvider } from './state/assetSource'
 import { repositoryAssetSource } from './state/assetSources'
-import { lastOpenPresentationKey, readPref, writePref } from './state/prefs'
+import { useEditorStore } from './state/store'
+import { readWorkPosition, startWorkPositionWriter } from './state/workPosition'
+import { LIBRARY_POSITION } from './domain/workPosition'
 import { useSessionStore } from './state/session'
 import { loadAutocorrect } from './state/autocorrect'
 import { loadUserSettings } from './state/userSettings'
 import { repository } from './persistence/activeRepository'
 
-function Workspace({ userId }: { userId: string | null }) {
-  const lastOpenKey = lastOpenPresentationKey(userId)
-  // The rules are the signed-in user's; the workspace is remounted per user.
-  useEffect(() => {
-    void loadAutocorrect()
-    void loadUserSettings(repository, userId)
-  }, [userId])
-  const [openId, setOpenId] = useState<string | null>(() =>
-    readPref<string | null>(lastOpenKey, null),
-  )
+/** Presentasjonen editoren har åpen, og hvordan den ble åpnet. */
+interface OpenTarget {
+  id: string
   /**
    * Om temaeditoren skal åpnes straks dekket er lastet. Bare et nettopp
    * opprettet dekk ber om det, og bare for denne åpningen: valget lagres ikke,
    * så en omlasting åpner dekket slik det ellers åpnes.
    */
-  const [themeOnOpen, setThemeOnOpen] = useState(false)
+  openTheme: boolean
+  /** Satt når appen fortsetter der brukeren sist var (§ 21, «Arbeidsposisjon»). */
+  resumeAt?: { slideId: string | null }
+}
 
-  const open = useCallback(
-    (id: string, options: OpenOptions = {}) => {
-      writePref(lastOpenKey, id)
-      setThemeOnOpen(options.openTheme ?? false)
-      setOpenId(id)
-    },
-    [lastOpenKey],
-  )
+function Workspace({ userId }: { userId: string | null }) {
+  // The rules are the signed-in user's; the workspace is remounted per user.
+  useEffect(() => {
+    void loadAutocorrect()
+    void loadUserSettings(repository, userId)
+  }, [userId])
+
+  const [writer] = useState(() => startWorkPositionWriter(repository, userId))
+  useEffect(() => () => writer.cancel(), [writer])
+
+  /** `undefined` til arbeidsposisjonen er lest; `null` er biblioteket. */
+  const [target, setTarget] = useState<OpenTarget | null | undefined>(undefined)
+  useEffect(() => {
+    let cancelled = false
+    void readWorkPosition(repository, userId).then((position) => {
+      if (cancelled) return
+      setTarget(
+        position.surface === 'presentation'
+          ? { id: position.presentationId, openTheme: false, resumeAt: { slideId: position.slideId } }
+          : null,
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
+  // Mens en presentasjon er åpen, følger posisjonen sliden editoren viser – også
+  // den første, så å åpne er å lagre hvor man er.
+  const openId = target?.id ?? null
+  useEffect(() => {
+    if (!openId) return
+    return useEditorStore.subscribe(({ presentation, currentSlideId }) => {
+      if (presentation?.id !== openId) return
+      writer.remember({ surface: 'presentation', presentationId: openId, slideId: currentSlideId })
+    })
+  }, [openId, writer])
+
+  const open = useCallback((id: string, options: OpenOptions = {}) => {
+    setTarget({ id, openTheme: options.openTheme ?? false })
+  }, [])
 
   const close = useCallback(() => {
-    writePref<string | null>(lastOpenKey, null)
-    setThemeOnOpen(false)
-    setOpenId(null)
-  }, [lastOpenKey])
+    writer.remember(LIBRARY_POSITION)
+    setTarget(null)
+  }, [writer])
 
-  return openId ? (
-    <EditorView presentationId={openId} onClose={close} openThemeOnLoad={themeOnOpen} />
+  if (target === undefined) return <div className="editor-loading">Laster …</div>
+  return target ? (
+    <EditorView
+      presentationId={target.id}
+      onClose={close}
+      openThemeOnLoad={target.openTheme}
+      resumeAt={target.resumeAt}
+    />
   ) : (
     <LibraryView onOpen={open} />
   )
