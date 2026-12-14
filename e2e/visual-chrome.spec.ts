@@ -36,10 +36,16 @@ import { openPanel, type CompactPanel } from './compactHelpers'
 
 const SHOT = { maxDiffPixelRatio: 0.01 } as const
 
-/** Park the pointer where nothing reacts to it, so no hover state is in the picture. */
+/**
+ * Park the pointer where nothing reacts to it, so no hover state is in the picture.
+ *
+ * Øverst i venstre hjørne, i kanten av verktøylinjen (eller bibliotekets
+ * topplinje). Ikke nederst: der står temaflaten, som folder seg ut over sliden
+ * når pekeren kommer over den, og om den gjør det, avhenger av hvor pekeren
+ * stod før – bildet skal ikke gjøre det.
+ */
 async function rest(page: Page): Promise<void> {
-  const size = page.viewportSize()
-  if (size) await page.mouse.move(size.width - 2, size.height - 2)
+  await page.mouse.move(1, 1)
 }
 
 async function shoot(page: Page, target: Locator, name: string, mask: Locator[] = []) {

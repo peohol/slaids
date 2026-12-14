@@ -94,7 +94,9 @@ layoutet er nestet.
   opprettet. Et trykk på en fane eller pilknappen folder den ut og lar den
   stå; da krymper sliden over til plassen som er igjen, beskjæres aldri, og
   navigasjon mellom slides virker mens flaten er åpen
-- på stor skjerm folder flaten seg ut, animert og over sliden, når pekeren
+- på stor skjerm står fanerekken med knappene nederst, og valgene folder seg
+  ut over den, så ingenting i rekken flytter seg under pekeren når flaten
+  folder seg ut eller sammen. Flaten folder seg ut, animert og over sliden, når pekeren
   kommer over den, og sammen igjen når pekeren går ut. Knappen med siktet
   slår dette av, så flaten bare åpnes og lukkes for hånd; valget huskes
 - seks faner: Maler, Logo, Utforming, Skrift, Farger og Effekter, med små
@@ -108,7 +110,7 @@ layoutet er nestet.
   farger og logoen tilbake dit, som ett angrebart steg
 - «Eksempel» viser en slide tegnet av den ekte rendreren (slidetittel, begge
   korttyper, aksent, brødtekst, inndelingspille og logo) som en stor skjerm
-  til høyre over flaten, rett over knappen. Den er skjult når presentasjonen
+  til høyre over flaten, på samme side som knappen. Den er skjult når presentasjonen
   åpnes og når flaten foldes sammen
 - høyden dras eller stilles med piltastene, og flaten kan foldes sammen til
   fanerekken uten å lukkes. På telefon står gruppene under hverandre og kan

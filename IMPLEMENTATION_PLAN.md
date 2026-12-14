@@ -4379,7 +4379,10 @@ pekervalg huskes med `prefs.ts`; eksemplet skjules når et dekk åpnes og når
 flaten foldes sammen. Et kikk (pekeren over en sammenfoldet flate) legger
 flaten over sliden med negativ toppmarg, så sliden står stille; et trykk på
 en fane eller pilknappen folder den fast ut, og da tar den plass fra sliden.
-Pekeren som går ut, folder den sammen etter et kort opphold. Høyden begrenses
+Pekeren som går ut, folder den sammen etter et kort opphold. På stor skjerm
+står fanerekken nederst i flaten og valgene over den (`column-reverse`, samme
+rekkefølge i dokumentet), så flaten vokser oppover fra rekken og knappene står
+stille under pekeren mens den glir (sak #252). Høyden begrenses
 så sliden alltid beholder minst 30 % av plassen. Fanene er en liste (`themeTabs.ts` +
 `tabs/`) av små grupper (`ThemeGroup`, med tilbakestilling per gruppe via
 `themeChange.ts`), så en ny gruppe er én komponent og én linje i sin fane.
@@ -4394,7 +4397,8 @@ byttet ut uten angresteg (`assetReplacements`). Er logofilen slettet for godt,
 settes resten av temaet tilbake uten logo, og personen får beskjed. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
 meldes med `useThemeTask`, så «Lagre i malen» venter på det også om fanen
 byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i en skjerm til høyre
-over flaten, rett over Eksempel-knappen, fire filmstripebredder bred så langt
+over flaten, på samme side som Eksempel-knappen (på stor skjerm står knappen
+nederst i fanerekken, med valgene mellom), fire filmstripebredder bred så langt
 vinduet tillater, og lavere i lave vinduer.
 
 ### B. Skriftvelger og Google Fonts
