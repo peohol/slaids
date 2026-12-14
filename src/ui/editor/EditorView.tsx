@@ -623,7 +623,9 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       )
     })
     autosaveRef.current?.discard()
-    openLoaded(latest, false)
+    // Samme side som brukeren sto på, så lenge den finnes i den nyeste
+    // versjonen; ellers åpner den der en presentasjon ellers åpner.
+    openLoaded(latest, false, useEditorStore.getState().currentSlideId)
     // Delingen kan også være endret et annet sted.
     void loadShareState(presentationId)
   }, [loadShareState, openLoaded, presentationId])

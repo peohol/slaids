@@ -9,7 +9,7 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { backToLibrary, createPresentation, watchForErrors } from './helpers'
+import { backToLibrary, createPresentation, expectCurrentPage, watchForErrors } from './helpers'
 
 async function rename(page: Page, title: string): Promise<void> {
   await page.getByTestId('presentation-title').click()
@@ -18,7 +18,7 @@ async function rename(page: Page, title: string): Promise<void> {
 }
 
 /** To faner med samme presentasjon åpen; den første har lagret en endring etter at den andre leste. */
-async function twoTabsWithConflict(page: Page): Promise<Page> {
+async function twoTabsWithConflict(page: Page, beforeConflict?: (other: Page) => Promise<void>): Promise<Page> {
   await createPresentation(page, 'Felles')
   await expect(page.getByTestId('save-status')).toHaveAttribute('data-state', 'saved')
   // Biblioteket husker presentasjonen som sist var åpen, så den andre fanen
@@ -30,6 +30,7 @@ async function twoTabsWithConflict(page: Page): Promise<Page> {
   await rename(page, 'Fra fane A')
   await expect(page.getByTestId('save-status')).toHaveAttribute('data-state', 'saved')
 
+  await beforeConflict?.(other)
   await rename(other, 'Fra fane B')
   return other
 }
@@ -71,13 +72,19 @@ test.describe('lagringskonflikt', () => {
   })
 
   test('åpner den nyeste versjonen og lagrer videre på den', { tag: '@omr-bibliotek' }, async ({ page }) => {
-    const other = await twoTabsWithConflict(page)
+    // Fane B står på forsiden, ikke på siden en presentasjon åpner på.
+    const other = await twoTabsWithConflict(page, async (tab) => {
+      await tab.getByTestId('filmstrip-thumb').first().click()
+      await expectCurrentPage(tab, 'Forside 1 av 2')
+    })
 
     await expect(other.getByTestId('save-conflict-dialog')).toBeVisible()
     await other.getByTestId('save-conflict-open-latest').click()
     await expect(other.getByTestId('save-conflict-dialog')).toHaveCount(0)
     await expect(other.getByTestId('presentation-title')).toHaveText('Fra fane A')
     await expect(other.getByTestId('save-status')).toHaveAttribute('data-state', 'saved')
+    // Den nyeste versjonen åpnes på samme side som fane B sto på.
+    await expectCurrentPage(other, 'Forside 1 av 2')
 
     // Videre arbeid lagres på den nyeste versjonen, og «Tilbake» slipper ut.
     await rename(other, 'Videre fra B')
