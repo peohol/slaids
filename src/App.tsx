@@ -78,8 +78,12 @@ function Workspace({ userId }: { userId: string | null }) {
   if (target === undefined) return <div className="editor-loading">Laster …</div>
   return target ? (
     <EditorView
+      // Nøkkelen gir en ny editor per presentasjon, så ingenting fra den forrige
+      // (dialoger, valg, autosave) følger med når editoren bytter til en kopi.
+      key={target.id}
       presentationId={target.id}
       onClose={close}
+      onOpen={open}
       openThemeOnLoad={target.openTheme}
       resumeAt={target.resumeAt}
     />

@@ -79,6 +79,7 @@ import {
 import { repository } from '../../persistence/activeRepository'
 import { RepositoryNotFoundError } from '../../persistence/repository'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
+import { keepAsCopy } from '../../state/libraryActions'
 import { checkForNewVersion } from '../../state/appVersion'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { readPref, writePref } from '../../state/prefs'
@@ -104,6 +105,7 @@ import { deckLogoLayout, geometryForDeck } from '../../domain/logo'
 import { ZoneContentView } from '../slide/ZoneContentView'
 import { pillTokenStyle } from '../slide/SlideView'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { SaveConflictDialog } from './SaveConflictDialog'
 import { ContextMenuHost } from '../components/ContextMenuHost'
 import {
   anchorBelow,
@@ -249,6 +251,11 @@ type ImageStep = null | 'intro' | 'brief' | 'deposit'
 interface EditorViewProps {
   presentationId: string
   onClose: () => void
+  /**
+   * Bytt til en annen presentasjon i editoren: kopien brukerens endringer ble
+   * lagret som, da presentasjonen var endret et annet sted (`SaveConflictDialog`).
+   */
+  onOpen: (id: string) => void
   /** Åpne temaflaten straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
   openThemeOnLoad?: boolean
   /**
@@ -273,7 +280,7 @@ export function EditorView(props: EditorViewProps) {
   )
 }
 
-function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resumeAt }: EditorViewProps) {
+function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = false, resumeAt }: EditorViewProps) {
   const presentation = useEditorStore((state) => state.presentation)
   /**
    * Dokumentet slik lerretet tegner det: med et utkast, om et er i gang (en
@@ -426,6 +433,31 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
    * Loading and autosave
    * -------------------------------------------------------------- */
 
+  /**
+   * Et dokument som nettopp er lest, tatt i bruk: ved åpning, og når brukeren
+   * etter en lagringskonflikt velger den nyeste versjonen.
+   */
+  const openLoaded = useCallback(
+    (loaded: Presentation, openTheme: boolean, slideId?: string | null) => {
+      setPresentation(loaded, slideId)
+      setLoading(false)
+      // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
+      // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
+      useThemeWorkspace.getState().attach(loaded, openTheme)
+      /*
+       * A deck that is waiting for its pictures says so as it opens.
+       *
+       * Here rather than in an effect on the document, because this is the
+       * act of opening — the one moment the question belongs to. Declining is
+       * not a decision, so the deck asks again next time it is opened, and it
+       * stops asking the moment the pictures are in, which is the only thing
+       * that actually settles it.
+       */
+      if (depositIsWaiting(loaded)) setImageStep('intro')
+    },
+    [setLoading, setPresentation],
+  )
+
   useEffect(() => {
     let cancelled = false
     setLoading(true)
@@ -434,21 +466,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
       .loadPresentation(presentationId)
       .then((loaded) => {
         if (cancelled) return
-        setPresentation(loaded, resumeAt?.slideId)
-        setLoading(false)
-        // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
-        // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
-        useThemeWorkspace.getState().attach(loaded, openThemeOnLoad)
-        /*
-         * A deck that is waiting for its pictures says so as it opens.
-         *
-         * Here rather than in an effect on the document, because this is the
-         * act of opening — the one moment the question belongs to. Declining is
-         * not a decision, so the deck asks again next time it is opened, and it
-         * stops asking the moment the pictures are in, which is the only thing
-         * that actually settles it.
-         */
-        if (depositIsWaiting(loaded)) setImageStep('intro')
+        openLoaded(loaded, openThemeOnLoad, resumeAt?.slideId)
       })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -466,7 +484,7 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
     return () => {
       cancelled = true
     }
-  }, [presentationId, openThemeOnLoad, resumeAt, onClose, setLoadError, setLoading, setPresentation])
+  }, [presentationId, openThemeOnLoad, resumeAt, onClose, openLoaded, setLoadError, setLoading])
 
   // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
   useEffect(() => () => useThemeWorkspace.getState().detach(), [])
@@ -543,6 +561,13 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
     run('share-qr-page', (current) => setShareQrPage(current, !showsShareQrPage(current)))
   }, [run])
 
+  const conflicted = useEditorStore((state) => state.saveStatus === 'conflict')
+  /**
+   * Brukeren har valgt «Ikke nå» for å rette opp først. «Tilbake» gir valget
+   * igjen (`handleBack`). Konflikten løses bare gjennom valget, og det står da
+   * framme, så utsettelsen varer aldri lenger enn konflikten.
+   */
+  const [conflictDeferred, setConflictDeferred] = useState(false)
   /**
    * Going back is a save point: the pending snapshot lives only in the autosave
    * controller, which stops retrying the moment this view unmounts. So the
@@ -551,6 +576,11 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
    */
   const leaveTheme = useLeaveTheme()
   const handleBack = useCallback((): void => {
+    // Ved en lagringskonflikt er det valget som slipper ut; se nedenfor.
+    if (useEditorStore.getState().saveStatus === 'conflict') {
+      setConflictDeferred(false)
+      return
+    }
     // En malendring som pågår, avsluttes først (lagres i malen eller settes
     // tilbake), slik som når temaflaten lukkes; ellers går editoren rett ut.
     leaveTheme(() => {
@@ -566,6 +596,37 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
       useEditorStore.getState().setPresentation(null)
     }
   }, [])
+
+  /*
+   * Lagringskonflikt: presentasjonen er endret eller slettet et annet sted, og
+   * autosave har sluttet å skrive (`saveStatus` `conflict`). Begge valgene
+   * leser eller skriver først og glemmer endringene først når det har lyktes,
+   * så en feil underveis lar brukeren velge på nytt uten at noe er tapt.
+   */
+  const keepConflictAsCopy = useCallback(async () => {
+    const store = useEditorStore.getState()
+    // Et angre som venter på siden sin, er også en endring brukeren har gjort.
+    store.settleHistory()
+    const mine = useEditorStore.getState().presentation
+    if (!mine) return
+    const copy = await keepAsCopy(mine)
+    autosaveRef.current?.discard()
+    notify.success(`Endringene dine er lagret som «${copy.title}». Den andre versjonen er uendret.`)
+    onOpen(copy.id)
+  }, [onOpen])
+  const openLatestAfterConflict = useCallback(async () => {
+    const latest = await repository.loadPresentation(presentationId).catch((error: unknown) => {
+      if (!(error instanceof RepositoryNotFoundError)) throw error
+      throw new Error(
+        'Presentasjonen er slettet et annet sted og kan ikke åpnes. Behold endringene dine som en kopi i stedet.',
+        { cause: error },
+      )
+    })
+    autosaveRef.current?.discard()
+    openLoaded(latest, false)
+    // Delingen kan også være endret et annet sted.
+    void loadShareState(presentationId)
+  }, [loadShareState, openLoaded, presentationId])
 
   useEffect(() => {
     writePref('ideasOpen', ideasOpen)
@@ -2554,6 +2615,14 @@ function EditorSurface({ presentationId, onClose, openThemeOnLoad = false, resum
           onceSaved={(task) => autosaveRef.current?.afterSave(task)}
         />
       )}
+      <SaveConflictDialog
+        open={conflicted && !conflictDeferred}
+        title={presentation.title}
+        onKeepCopy={keepConflictAsCopy}
+        onOpenLatest={openLatestAfterConflict}
+        onDismiss={() => setConflictDeferred(true)}
+        dismissHint="Trykk «Tilbake» for å få valget igjen."
+      />
       {filesOpen && (
         <FilesModal
           onOpenChange={setFilesOpen}

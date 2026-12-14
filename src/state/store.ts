@@ -24,7 +24,13 @@ import type { ContentSlide, NodeId, Presentation, Slide } from '../domain/types'
 import { notify } from './toast'
 
 export type EditorMode = 'content' | 'zone'
-export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error'
+/**
+ * Om arbeidet er lagret. `conflict` betyr at presentasjonen er endret eller
+ * slettet et annet sted (en annen fane, enhet eller en agent) siden editoren
+ * leste den: autosave skriver da ikke mer, og brukeren må velge mellom å
+ * beholde sine endringer som en kopi og å åpne den nyeste versjonen.
+ */
+export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error' | 'conflict'
 
 export interface ActiveField {
   nodeId: NodeId

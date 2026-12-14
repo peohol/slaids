@@ -12,14 +12,44 @@ import type { Result } from '../domain/result'
 import {
   createFolder as createFolderIn,
   duplicatePresentation as duplicateIn,
+  MissingSourceFileError,
   renameFolder as renameFolderIn,
 } from '../persistence/library'
 import { repository } from '../persistence/activeRepository'
+import { RepositoryError } from '../persistence/repository'
 import type { Folder, Presentation } from '../domain/types'
 
 /** Deep-copy a presentation, including its files. */
 export async function duplicatePresentation(sourceId: string): Promise<Presentation> {
   return duplicateIn(repository, await repository.loadPresentation(sourceId))
+}
+
+/**
+ * Ta vare på et dokument som ikke kan lagres der det hører hjemme, som en ny
+ * presentasjon med egne filer.
+ *
+ * Brukes når presentasjonen er endret eller slettet et annet sted mens
+ * brukeren arbeidet i den (en lagringskonflikt): kopien tas av brukerens egen
+ * versjon, ikke av den som er lagret, og den lagrede blir liggende uendret.
+ * Samme duplisering som i biblioteket, så filene kopieres og en halvferdig
+ * kopi tas bort igjen ved feil.
+ *
+ * En fil som mangler, er her nesten alltid slettet sammen med en original som
+ * er slettet for godt. Bibliotekets råd – fjern filen og prøv igjen – kan ikke
+ * følges i en editor som ikke kan lagre, så feilen sier hva som faktisk går.
+ */
+export async function keepAsCopy(document: Presentation): Promise<Presentation> {
+  try {
+    return await duplicateIn(repository, document)
+  } catch (error) {
+    if (error instanceof MissingSourceFileError) {
+      throw new RepositoryError(
+        `Kopien kan ikke lagres fordi filen «${error.fileName}» er slettet sammen med originalen. Velg «Ikke nå» og kopier ut det du vil ta vare på.`,
+        error,
+      )
+    }
+    throw error
+  }
 }
 
 /**
