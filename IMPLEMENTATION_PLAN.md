@@ -7984,7 +7984,8 @@ veier, som ingen av dem skriver over den andre versjonen:
 - **Behold mine endringer som kopi:** editorens dokument lagres som en ny
   presentasjon med samme duplisering som i biblioteket (filene kopieres), og
   kopien åpnes. Den lagrede versjonen blir stående uendret.
-- **Åpne nyeste versjon:** den lagrede versjonen leses og åpnes, og de ulagrede
+- **Åpne nyeste versjon:** den lagrede versjonen leses og åpnes på samme side
+  (når den finnes der), og de ulagrede
   endringene forkastes. Kan den ikke leses (slettet for godt), står valget igjen.
 - **Ikke nå:** valget lukkes, så brukeren kan se over og kopiere ut innhold.
   Ingenting lagres i mellomtiden, statusen står som konflikt, og «Tilbake» gir
