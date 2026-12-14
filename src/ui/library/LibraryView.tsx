@@ -10,7 +10,7 @@
  * repository has.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createDeck } from '../../domain/commands'
 import { describeError } from '../../domain/result'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
@@ -24,6 +24,14 @@ import {
   trashExpiry,
 } from '../../persistence/library'
 import { useFolderSharing } from '../../state/folderSharing'
+import {
+  ALL_PRESENTATIONS,
+  recallLibrary,
+  rememberLibrary,
+  rememberLibraryScroll,
+  visibleScope,
+  type LibraryScope,
+} from '../../state/libraryMemory'
 import { notify } from '../../state/toast'
 import { useSessionStore } from '../../state/session'
 import {
@@ -74,9 +82,6 @@ async function startInDefaultTemplate(presentation: Presentation): Promise<void>
   }
 }
 
-/** Which of the store's listings the grid is showing. */
-type LibraryScope = { kind: 'all' } | { kind: 'folder'; id: string } | { kind: 'trash' }
-
 /** What the rename dialog is open for: one presentation, or one folder. */
 type RenameTarget =
   | { kind: 'presentation'; summary: PresentationSummary }
@@ -102,11 +107,20 @@ export const CITATION_DEFAULT_UNAVAILABLE =
   'Kunne ikke hente standardvalget ditt for referanser, så presentasjonen ble ikke laget. Prøv igjen.'
 
 export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOptions) => void }) {
-  const [summaries, setSummaries] = useState<PresentationSummary[]>([])
-  const [trashed, setTrashed] = useState<PresentationSummary[]>([])
-  const [folders, setFolders] = useState<Folder[]>([])
-  const [scope, setScope] = useState<LibraryScope>({ kind: 'all' })
-  const [loading, setLoading] = useState(true)
+  // Biblioteket monteres på nytt for hver bruker; minnet hører til den som
+  // var innlogget da det ble vist.
+  const [owner] = useState(() => useSessionStore.getState().userId)
+  // Det biblioteket viste da brukeren gikk inn i editoren: vist igjen straks,
+  // med samme utvalg og rulleposisjon, mens listen hentes på nytt (§ 21).
+  const [recalled] = useState(() => recallLibrary(owner))
+  const [summaries, setSummaries] = useState<PresentationSummary[]>(recalled?.summaries ?? [])
+  const [trashed, setTrashed] = useState<PresentationSummary[]>(recalled?.trashed ?? [])
+  const [folders, setFolders] = useState<Folder[]>(recalled?.folders ?? [])
+  const [chosenScope, setScope] = useState<LibraryScope>(recalled?.scope ?? ALL_PRESENTATIONS)
+  const scope = visibleScope(chosenScope, folders)
+  const [loading, setLoading] = useState(recalled === null)
+  const grid = useRef<HTMLElement>(null)
+  const scrollTop = useRef(recalled?.scrollTop ?? 0)
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<RenameTarget | null>(null)
   const [renameValue, setRenameValue] = useState('')
@@ -137,6 +151,16 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
   const refresh = useCallback(() => setReloadToken((token) => token + 1), [])
 
   const activeFolder = scope.kind === 'folder' ? scope.id : null
+
+  // Rulleposisjonen fra forrige besøk settes før første bilde tegnes, så
+  // listen ikke hopper.
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = scrollTop.current
+  }, [])
+
+  useEffect(() => {
+    rememberLibrary(owner, { summaries, folders, trashed, scope, scrollTop: scrollTop.current })
+  }, [owner, summaries, folders, trashed, scope])
   const folderShares = useFolderSharing(reloadToken)
 
   useEffect(() => {
@@ -615,7 +639,15 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
           </button>
         </aside>
 
-        <main className="library__grid" data-testid="presentation-grid">
+        <main
+          ref={grid}
+          className="library__grid"
+          data-testid="presentation-grid"
+          onScroll={(event) => {
+            scrollTop.current = event.currentTarget.scrollTop
+            rememberLibraryScroll(owner, scrollTop.current)
+          }}
+        >
           {loading && <p className="hint">Laster …</p>}
           {!loading && loadError && (
             <div className="library__empty" data-testid="library-error">

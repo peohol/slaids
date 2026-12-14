@@ -11,7 +11,6 @@ import { audit, SCHEMES } from './axe'
 import { expect, routeLocalFonts } from './fixtures'
 import { addPage, createFromLibrary, toast, waitForSaved, watchForErrors } from './helpers'
 import { requestCode, signIn, test } from './signIn'
-import { lastOpenPresentationKey } from '../src/state/prefs'
 import { SESSION_STORAGE_KEY, SUPABASE_E2E_URL, type SupabaseStub } from './supabaseStub'
 
 /**
@@ -206,6 +205,46 @@ test.describe('hold meg innlogget', () => {
     const reopened = await reopenBrowser(browser, context, supabase)
     await expect(reopened.getByTestId('sign-in')).toBeVisible()
     await reopened.context().close()
+  })
+})
+
+test.describe('arbeidsposisjon', () => {
+  test('en annen enhet åpner der brukeren sist var', { tag: ['@pr', '@omr-bibliotek'] }, async ({ browser, page, supabase, peder }) => {
+    await page.goto('/')
+    await signIn(page, supabase, peder.email)
+    await createFromLibrary(page, 'Fra PC-en')
+    const stored = () => supabase.rows('slaids_work_positions')
+    await expect.poll(stored).toEqual([
+      expect.objectContaining({ owner_id: peder.id, surface: 'presentation', slide_id: expect.any(String) }),
+    ])
+    const opening = stored()[0].slide_id
+    // Forsiden er ikke der et dekk ellers åpnes, så den viser at det er sliden
+    // brukeren sist så på, som følger med.
+    await page.locator('[data-testid="filmstrip-item"] [data-testid="filmstrip-thumb"]').first().click()
+    await expect(page.locator('[data-testid="filmstrip-thumb"][aria-current="true"]')).toHaveAccessibleName('Forside')
+    await waitForSaved(page)
+    await expect.poll(() => stored()[0].slide_id).not.toBe(opening)
+
+    // En annen enhet: ingen felles lagring, bare samme konto.
+    const device = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    await routeLocalFonts(device)
+    await supabase.install(device)
+    const other = await device.newPage()
+    await other.goto('/')
+    supabase.cooldownSeconds = 0
+    await requestCode(other, peder.email)
+    await other.getByTestId('sign-in-code').fill(supabase.latestCode(peder.email))
+    await expect(other.getByTestId('editor')).toBeVisible()
+    await expect(other.getByTestId('presentation-title')).toHaveText('Fra PC-en')
+    await expect(other.locator('[data-testid="filmstrip-thumb"][aria-current="true"]')).toHaveAccessibleName('Forside')
+
+    // Å gå tilbake til biblioteket der, gjør biblioteket til stedet neste start åpner.
+    await other.getByTestId('back-to-library').click()
+    await expect(other.getByTestId('presentation-grid')).toBeVisible()
+    await expect.poll(stored).toEqual([
+      expect.objectContaining({ owner_id: peder.id, surface: 'library', presentation_id: null, slide_id: null }),
+    ])
+    await device.close()
   })
 })
 
@@ -451,13 +490,18 @@ test.describe('ulagrede endringer når innloggingen eller nettet forsvinner', ()
   }
 
   /**
-   * Brukeren logger ut i en annen fane. Den fanen åpnes i biblioteket: et dekk
-   * som åpnes der, ville selv tilbudt nødkopien fra denne fanen.
+   * Brukeren logger ut i en annen fane. Den fanen kan åpne det samme dekket der
+   * brukeren var; den tilbyr ikke denne fanens nødkopi, fordi editoren her lever.
    */
-  async function signOutElsewhere(context: BrowserContext, userId: string): Promise<void> {
+  async function signOutElsewhere(context: BrowserContext): Promise<void> {
     const other = await context.newPage()
-    await other.addInitScript((key) => localStorage.removeItem(key), `slaids.ui.${lastOpenPresentationKey(userId)}`)
     await other.goto('/')
+    const editor = other.getByTestId('editor')
+    await expect(other.getByTestId('presentation-grid').or(editor)).toBeVisible()
+    if (await editor.isVisible()) {
+      await expect(other.getByTestId('recovery-copy-dialog')).toHaveCount(0)
+      await other.getByTestId('back-to-library').click()
+    }
     await other.getByTestId('sign-out').click()
     await expect(other.getByTestId('sign-in')).toBeVisible()
     await other.close()
@@ -481,7 +525,7 @@ test.describe('ulagrede endringer når innloggingen eller nettet forsvinner', ()
     const stored = await unsavedChange(page, supabase, peder.email)
 
     // Brukeren logger ut i en annen fane, og økten forsvinner også her.
-    await signOutElsewhere(context, peder.id)
+    await signOutElsewhere(context)
 
     const resume = page.getByTestId('auth-resume')
     await expect(resume).toBeVisible()
@@ -503,7 +547,7 @@ test.describe('ulagrede endringer når innloggingen eller nettet forsvinner', ()
   test('en annen konto forkaster det som venter, og ser ingenting av det', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ context, page, supabase, peder }) => {
     const other = supabase.addUser('annen@example.com')
     await unsavedChange(page, supabase, peder.email)
-    await signOutElsewhere(context, peder.id)
+    await signOutElsewhere(context)
 
     await page.getByTestId('auth-resume').getByTestId('sign-in-switch-account').click()
     await expect(page.getByTestId('auth-resume')).toHaveCount(0)

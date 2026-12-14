@@ -27,7 +27,7 @@ import { resetAutocorrect } from './autocorrect'
 import { setGradientLibraryOwner } from './gradientLibrary'
 import { resetUserSettings } from './userSettings'
 import { clearAssetCache } from './assets'
-import { lastOpenPresentationKey, writePref } from './prefs'
+import { forgetLibrary } from './libraryMemory'
 import { useEditorStore } from './store'
 import { notify } from './toast'
 
@@ -98,7 +98,7 @@ export function normalizeEmail(email: string): string {
  * editor are unmounted by the auth gate; this clears what lives outside React
  * so nothing from the previous session is still on screen or in a cache.
  */
-function clearUserScopedState(userId: string): void {
+function clearUserScopedState(): void {
   resetRepositoryCaches()
   clearAssetCache()
   resetAutocorrect()
@@ -107,7 +107,7 @@ function clearUserScopedState(userId: string): void {
   editor.setPresentation(null)
   editor.setLoadError(null)
   editor.setLoading(false)
-  writePref<string | null>(lastOpenPresentationKey(userId), null)
+  forgetLibrary()
 }
 
 function messageOf(error: unknown, fallback: string): string {
@@ -141,9 +141,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
       return false
     }
     // Only when we are *leaving* a user. The first sign-in of a session has no
-    // predecessor to clear after, and clearing there would throw away the
-    // "reopen what was last open" preference on every reload.
-    if (previous !== null && previous !== userId) clearUserScopedState(previous)
+    // predecessor to clear after.
+    if (previous !== null && previous !== userId) clearUserScopedState()
     const changed = previous !== userId
     // En annens nødkopier skal ikke bli liggende hos den som nå er logget inn.
     if (changed && userId !== null) void deleteRecoveryCopiesNotOwnedBy(userId)

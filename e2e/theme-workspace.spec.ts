@@ -181,6 +181,64 @@ test.describe('temaflaten på stor skjerm', () => {
     await expect(example).toHaveCount(0)
   })
 
+  test('topplinjen står stille under pekeren når flaten folder seg ut og sammen', { tag: '@omr-tema' }, async ({ page }) => {
+    const watcher = watchForErrors(page)
+    await newDeck(page, 'Stille')
+    await closeTheme(page)
+    await page.mouse.move(10, 10)
+    const workspace = themeWorkspace(page)
+    const still = (await workspace.locator('.theme-workspace__head').boundingBox())!
+
+    /**
+     * Gjør noe som folder flaten, og mål topplinjen i hvert bilde til flaten
+     * står igjen. Topplinjen skal stå der den stod hele veien, mens flaten
+     * faktisk glir (høyden går gjennom mellomverdier).
+     */
+    const expectHeadStill = async (fold: () => Promise<void>): Promise<void> => {
+      await workspace.evaluate((element) => {
+        const head = element.querySelector('.theme-workspace__head')!
+        const frames: { head: number[]; height: number }[] = []
+        let running = true
+        const tick = (): void => {
+          const box = head.getBoundingClientRect()
+          frames.push({ head: [box.x, box.y, box.width, box.height], height: element.getBoundingClientRect().height })
+          if (running) requestAnimationFrame(tick)
+        }
+        tick()
+        Object.assign(window, { stopHeadWatch: () => ((running = false), frames) })
+      })
+      await fold()
+      await themeWorkspaceSettled(page)
+      const frames = await page.evaluate(() =>
+        (window as unknown as { stopHeadWatch: () => { head: number[]; height: number }[] }).stopHeadWatch(),
+      )
+      const heights = new Set(frames.map((frame) => Math.round(frame.height)))
+      expect(heights.size).toBeGreaterThan(2)
+      for (const frame of frames) expect(frame.head).toEqual([still.x, still.y, still.width, still.height])
+    }
+
+    // Pekeren over fanerekken folder flaten ut over sliden.
+    await expectHeadStill(async () => {
+      await page.getByTestId('theme-tab-button-colors').hover()
+      await expect(workspace).toHaveAttribute('data-peeking', '')
+    })
+    expect(await workspaceHeight(page)).toBeGreaterThan(150)
+
+    // Pilknappen der pekeren står, lar flaten stå åpen; sliden gir plass, topplinjen står.
+    await page.getByTestId('theme-workspace-collapse').click()
+    await expect(workspace).not.toHaveAttribute('data-peeking')
+    await expect(workspace).not.toHaveAttribute('data-collapsed')
+    await themeWorkspaceSettled(page)
+    expect(await workspace.locator('.theme-workspace__head').boundingBox()).toEqual(still)
+
+    // Neste trykk på samme sted folder den sammen.
+    await expectHeadStill(async () => {
+      await page.getByTestId('theme-workspace-collapse').click()
+      await expect(workspace).toHaveAttribute('data-collapsed', '')
+    })
+    expect(watcher.errors).toEqual([])
+  })
+
   test('pekeren folder flaten ut over sliden og sammen igjen, og det kan slås av', { tag: '@omr-tema' }, async ({ page }) => {
     const watcher = watchForErrors(page)
     await newDeck(page, 'Peker')
@@ -204,11 +262,10 @@ test.describe('temaflaten på stor skjerm', () => {
 
     // Slått av: pekeren gjør ingenting, og valget huskes.
     const hoverToggle = page.getByTestId('theme-hover-toggle')
-    // Pekeren på knappen folder flaten ut, og knappen glir opp med topplinjen.
-    // Trykket kommer når den står, slik en person trykker på det hen ser.
+    // Pekeren på knappen folder flaten ut, og knappen står stille under den:
+    // trykket treffer mens flaten fortsatt glir.
     await hoverToggle.hover()
     await expect(workspace).toHaveAttribute('data-peeking', '')
-    await themeWorkspaceSettled(page)
     await hoverToggle.click()
     await expect(hoverToggle).toHaveAttribute('aria-pressed', 'false')
     // Flaten pekeren hadde ute, blir stående til personen folder den sammen.
@@ -235,8 +292,10 @@ test.describe('temaflaten over grensen til kompakt visning', () => {
     await closeTheme(page)
     const workspace = themeWorkspace(page)
 
-    // Kikk: pekeren over fanerekken, så blir vinduet smalt mens pekeren
-    // fortsatt står over flaten nederst.
+    // Kikk: pekeren kommer inn over fanerekken, så blir vinduet smalt mens
+    // pekeren fortsatt står over flaten nederst. Den starter utenfor: etter
+    // «Fold sammen» står den fortsatt over rekken, som ikke flyttet seg.
+    await page.mouse.move(10, 10)
     const tab = (await page.getByTestId('theme-tab-button-templates').boundingBox())!
     await page.mouse.move(tab.x + tab.width / 2, 815)
     await expect(workspace).toHaveAttribute('data-peeking', '')

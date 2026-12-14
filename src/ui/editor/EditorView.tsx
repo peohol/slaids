@@ -262,6 +262,12 @@ interface EditorViewProps {
   onOpen: (id: string) => void
   /** Åpne temaflaten straks dekket er lastet: et nettopp opprettet dekk (§ 15.1). */
   openThemeOnLoad?: boolean
+  /**
+   * Appen fortsetter der brukeren sist var (§ 21, «Arbeidsposisjon»): åpne på
+   * denne sliden, og gå stille til biblioteket hvis presentasjonen ikke lenger
+   * finnes, i stedet for å vise en feil for noe brukeren ikke ba om nå.
+   */
+  resumeAt?: { slideId: string | null }
 }
 
 /**
@@ -278,7 +284,7 @@ export function EditorView(props: EditorViewProps) {
   )
 }
 
-function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = false }: EditorViewProps) {
+function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = false, resumeAt }: EditorViewProps) {
   const presentation = useEditorStore((state) => state.presentation)
   /**
    * Dokumentet slik lerretet tegner det: med et utkast, om et er i gang (en
@@ -438,8 +444,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * etter en lagringskonflikt velger den nyeste versjonen.
    */
   const openLoaded = useCallback(
-    (loaded: Presentation, openTheme: boolean) => {
-      setPresentation(loaded)
+    (loaded: Presentation, openTheme: boolean, slideId?: string | null) => {
+      setPresentation(loaded, slideId)
       setLoading(false)
       // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
       // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
@@ -470,13 +476,18 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       .then(async (loaded) => ({ loaded, finding: await findRecoveryCopy(owner, loaded) }))
       .then(({ loaded, finding }) => {
         if (cancelled) return
-        openLoaded(loaded, openThemeOnLoad)
+        openLoaded(loaded, openThemeOnLoad, resumeAt?.slideId)
         setRecovery(finding)
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setLoadError(error instanceof Error ? error.message : 'Kunne ikke åpne presentasjonen.')
         setLoading(false)
+        if (resumeAt && error instanceof RepositoryNotFoundError) {
+          notify.info('Presentasjonen du sist hadde åpen, finnes ikke lenger.')
+          onClose()
+          return
+        }
+        setLoadError(error instanceof Error ? error.message : 'Kunne ikke åpne presentasjonen.')
         // Typisk et nyere format enn fanen kjenner: da er en ny versjon ute, og
         // varselet tilbyr å laste inn på nytt (sak #261).
         void checkForNewVersion()
@@ -484,7 +495,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     return () => {
       cancelled = true
     }
-  }, [presentationId, openThemeOnLoad, openLoaded, setLoadError, setLoading])
+  }, [presentationId, openThemeOnLoad, resumeAt, onClose, openLoaded, setLoadError, setLoading])
 
   // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
   useEffect(() => () => useThemeWorkspace.getState().detach(), [])

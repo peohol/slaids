@@ -242,6 +242,9 @@ export const repository: SlaidsRepository = {
   getUserSettings: (ownerId) => on((repo) => repo.getUserSettings(ownerId)),
   updateUserSettings: (ownerId, patch) => on((repo) => repo.updateUserSettings(ownerId, patch)),
 
+  loadWorkPosition: (ownerId) => on((repo) => repo.loadWorkPosition(ownerId)),
+  saveWorkPosition: (ownerId, position) => on((repo) => repo.saveWorkPosition(ownerId, position)),
+
   loadAutocorrectRules: (): Promise<AutocorrectRule[]> => on((repo) => repo.loadAutocorrectRules()),
   saveAutocorrectRules: (rules: readonly AutocorrectRule[]): Promise<void> =>
     on((repo) => repo.saveAutocorrectRules(rules)),

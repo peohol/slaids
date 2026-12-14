@@ -212,6 +212,12 @@
   overflow: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  /*
+   * Hvert kort så høyt som innholdet. Kortene klipper (`overflow: hidden`), og
+   * da kan en rad ellers krympes under innholdet når listen er høyere enn
+   * vinduet: kortene ble klemt sammen i stedet for at listen ruller.
+   */
+  grid-auto-rows: max-content;
   gap: 14px;
   align-content: start;
 }

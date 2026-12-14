@@ -13,6 +13,7 @@ import {
   normalizeFontIdList,
   type UserSettings,
 } from '../domain/userSettings'
+import { parseWorkPosition, type WorkPosition } from '../domain/workPosition'
 import {
   defaultAutocorrectRules,
   normalizeAutocorrectRules,
@@ -54,6 +55,9 @@ import {
 
 /** The `settings` key the autoerstatt list is stored under. */
 const AUTOCORRECT_SETTING = 'autocorrect'
+
+/** Hvor brukeren sist var (`domain/workPosition.ts`): navigasjon, ikke en innstilling brukeren velger. */
+const WORK_POSITION_SETTING = 'workPosition'
 
 /** Innstillingen som peker ut standardmalen, med samme navn som i `UserSettings`. */
 const DEFAULT_THEME_TEMPLATE_SETTING = 'defaultThemeTemplateId' satisfies keyof UserSettings
@@ -395,6 +399,15 @@ export class DexieSlaidsRepository implements SlaidsRepository, ThemeTemplateRep
     await this.database.settings.bulkPut(
       Object.entries(patch).map(([key, value]) => ({ key, value })),
     )
+  }
+
+  async loadWorkPosition(_ownerId: string | null): Promise<WorkPosition | null> {
+    const record = await this.database.settings.get(WORK_POSITION_SETTING)
+    return record ? parseWorkPosition(record.value) : null
+  }
+
+  async saveWorkPosition(_ownerId: string | null, position: WorkPosition): Promise<void> {
+    await this.database.settings.put({ key: WORK_POSITION_SETTING, value: position })
   }
 
   async loadAutocorrectRules(): Promise<AutocorrectRule[]> {
