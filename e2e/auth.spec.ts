@@ -547,11 +547,14 @@ test.describe('ulagrede endringer når innloggingen eller nettet forsvinner', ()
   test('en annen konto forkaster det som venter, og ser ingenting av det', { tag: ['@omr-deling', '@omr-bibliotek'] }, async ({ context, page, supabase, peder }) => {
     const other = supabase.addUser('annen@example.com')
     await unsavedChange(page, supabase, peder.email)
+    await expect.poll(() => recoveryCopyCount(page)).toBeGreaterThan(0)
     await signOutElsewhere(context)
 
     await page.getByTestId('auth-resume').getByTestId('sign-in-switch-account').click()
     await expect(page.getByTestId('auth-resume')).toHaveCount(0)
     await expect(page.getByTestId('editor')).toHaveCount(0)
+    // Brukeren forkastet endringene selv: kopien av dem blir ikke liggende igjen.
+    await expect.poll(() => recoveryCopyCount(page)).toBe(0)
 
     supabase.cooldownSeconds = 0
     await page.unroute(PRESENTATIONS)

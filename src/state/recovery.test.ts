@@ -19,6 +19,8 @@ import { CURRENT_SCHEMA_VERSION } from '../domain/schema'
 import type { Presentation } from '../domain/types'
 import { RepositoryConflictError, type SlaidsRepository } from '../persistence/repository'
 import {
+  deleteRecoveryCopiesOnSignOut,
+  holdRecoveryWriter,
   readRecoveryCopies,
   resetRecoveryCopies,
   writeRecoveryCopy,
@@ -26,6 +28,23 @@ import {
 } from '../persistence/recoveryCopy'
 
 const OWNER = 'user-1'
+
+/**
+ * Web Locks slik nettleseren har dem, i minnet. Svarer med låsene som holdes nå;
+ * `query` ser dem i det øyeblikket den kalles, som i nettleseren.
+ */
+function installFakeLocks(): Set<string> {
+  const held = new Set<string>()
+  const locks = {
+    request: (name: string, callback: () => Promise<void>) => {
+      held.add(name)
+      return callback().finally(() => held.delete(name))
+    },
+    query: async () => ({ held: [...held].map((name) => ({ name })) }),
+  }
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true })
+  return held
+}
 
 /** Et repository som lagrer i minnet, eller feiler slik et nettbrudd gjør. */
 function memoryRepository() {
@@ -324,15 +343,7 @@ describe('nødkopien når dekket åpnes', () => {
   })
 
   it('tilbyr ikke en kopi fra en editor som fortsatt er åpen i en annen fane', async () => {
-    const held = new Set<string>()
-    const locks = {
-      request: (name: string, callback: () => Promise<void>) => {
-        held.add(name)
-        return callback().finally(() => held.delete(name))
-      },
-      query: async () => ({ held: [...held].map((name) => ({ name })) }),
-    }
-    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true })
+    const held = installFakeLocks()
     try {
       const memory = memoryRepository()
       memory.setFailure('Nettverket er nede')
@@ -359,5 +370,39 @@ describe('nødkopien når dekket åpnes', () => {
 
     expect(await findRecoveryCopy(OWNER, stored)).toBeNull()
     expect(await readRecoveryCopies(OWNER, stored.id)).toHaveLength(1)
+  })
+})
+
+describe('nødkopiene når brukeren logger ut', () => {
+  const copy = (writer: string): RecoveryCopy => ({
+    owner: OWNER,
+    presentationId: 'p1',
+    writer,
+    document: createPresentation({ title: writer }),
+    baseRevision: 'r',
+    writtenAt: '2026-12-14T12:00:00.000Z',
+  })
+
+  it('sletter fanens egne og etterlatte kopier, men ikke en annen fanes levende', async () => {
+    const held = installFakeLocks()
+    try {
+      const release = holdRecoveryWriter('egen')
+      held.add('slaids-recovery-writer:annen-fane')
+      await writeRecoveryCopy(copy('egen'))
+      await writeRecoveryCopy(copy('annen-fane'))
+      await writeRecoveryCopy(copy('etterlatt'))
+
+      const deleting = deleteRecoveryCopiesOnSignOut(OWNER)
+      // Editoren avmonteres straks utloggingen er kjent, mens låsene ennå leses.
+      release()
+      await deleting
+
+      const left = await readRecoveryCopies(OWNER, 'p1')
+      expect(left.map((kept) => kept.writer)).toEqual(['annen-fane'])
+      // En skriving som står i kø hos editoren på vei ned, legger ingenting tilbake.
+      expect(await writeRecoveryCopy(copy('egen'))).toBe(false)
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks')
+    }
   })
 })

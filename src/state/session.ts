@@ -22,7 +22,11 @@ import { classifyAuthError, describeAuthError, type AuthFailure } from '../supab
 import { describeIncompleteConfig, readSupabaseConfigState } from '../supabase/config'
 import { resetRepositoryCaches } from '../persistence/activeRepository'
 import { readUserAccess, type SlaidsRole } from '../persistence/slaidsUsers'
-import { deleteRecoveryCopiesNotOwnedBy } from '../persistence/recoveryCopy'
+import {
+  deleteRecoveryCopiesOnSignOut,
+  LOCAL_RECOVERY_OWNER,
+  tidyRecoveryCopies,
+} from '../persistence/recoveryCopy'
 import { resetAutocorrect } from './autocorrect'
 import { setGradientLibraryOwner } from './gradientLibrary'
 import { resetUserSettings } from './userSettings'
@@ -145,7 +149,10 @@ export const useSessionStore = create<SessionState>((set, get) => {
     if (previous !== null && previous !== userId) clearUserScopedState()
     const changed = previous !== userId
     // En annens nødkopier skal ikke bli liggende hos den som nå er logget inn.
-    if (changed && userId !== null) void deleteRecoveryCopiesNotOwnedBy(userId)
+    if (changed && userId !== null) void tidyRecoveryCopies(userId)
+    // Logget ut her: det ulagrede er forkastet, og kopien av det skal ikke bli
+    // liggende i nettleseren etter at brukeren har gått.
+    if (signingOut && previous !== null && userId === null) void deleteRecoveryCopiesOnSignOut(previous)
     // Det private biblioteket følger innloggingen selv, ikke brukerinnstillingene
     // som lastes senere: det er tømt før noe for den nye brukeren vises.
     setGradientLibraryOwner(userId)
@@ -209,6 +216,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const configState = readSupabaseConfigState()
       if (configState.kind === 'absent') {
         set({ status: 'disabled' })
+        // Lokal modus har ingen innlogging; gamle kopier ryddes når appen starter.
+        void tidyRecoveryCopies(LOCAL_RECOVERY_OWNER)
         return
       }
       if (configState.kind === 'incomplete') {

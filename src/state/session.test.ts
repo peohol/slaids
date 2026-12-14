@@ -11,7 +11,12 @@ import { useEditorStore } from './store'
 import { useGradientLibrary } from './gradientLibrary'
 import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 import { gateView } from '../ui/auth/AuthGate'
-import { readRecoveryCopies, resetRecoveryCopies, writeRecoveryCopy } from '../persistence/recoveryCopy'
+import {
+  readRecoveryCopies,
+  RECOVERY_COPY_MAX_AGE_MS,
+  resetRecoveryCopies,
+  writeRecoveryCopy,
+} from '../persistence/recoveryCopy'
 
 const URL_KEY = 'VITE_SUPABASE_URL'
 const KEY_KEY = 'VITE_SUPABASE_PUBLISHABLE_KEY'
@@ -639,24 +644,66 @@ describe('økt som går tapt mens arbeidet er åpent', () => {
     expect(gateView('expired', null)).toBe('sign-in')
   })
 
-  it('sletter andres nødkopier når en bruker logger inn, og beholder brukerens egne', async () => {
+  const recoveryCopy = (owner: string, writtenAt = new Date().toISOString()) => ({
+    owner,
+    presentationId: 'p1',
+    writer: `w-${owner}`,
+    document: createPresentation({ title: owner }),
+    baseRevision: 'r',
+    writtenAt,
+  })
+
+  it('rydder nødkopiene når en bruker logger inn: andres og de som er for gamle', async () => {
     vi.useRealTimers()
-    const copy = (owner: string) => ({
-      owner,
-      presentationId: 'p1',
-      writer: 'w',
-      document: createPresentation({ title: owner }),
-      baseRevision: 'r',
-      writtenAt: new Date().toISOString(),
-    })
-    await writeRecoveryCopy(copy(USER.id))
-    await writeRecoveryCopy(copy(OTHER.id))
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    await writeRecoveryCopy(recoveryCopy(OTHER.id))
+    const old = new Date(Date.now() - RECOVERY_COPY_MAX_AGE_MS - 60_000).toISOString()
+    await writeRecoveryCopy({ ...recoveryCopy(USER.id, old), presentationId: 'gammel' })
     configure()
     setSupabaseClient(fakeClient({ session: { user: USER } }))
 
     await useSessionStore.getState().start()
 
     await vi.waitFor(async () => expect(await readRecoveryCopies(OTHER.id, 'p1')).toEqual([]))
+    await vi.waitFor(async () => expect(await readRecoveryCopies(USER.id, 'gammel')).toEqual([]))
     expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
   })
+
+  it('sletter brukerens nødkopier når brukeren selv logger ut', async () => {
+    vi.useRealTimers()
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+    await useSessionStore.getState().start()
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+
+    await useSessionStore.getState().signOut()
+
+    await vi.waitFor(async () => expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([]))
+    // En editor som er på vei ned, legger ikke kopien tilbake etterpå.
+    expect(await writeRecoveryCopy(recoveryCopy(USER.id))).toBe(false)
+    expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([])
+  })
+
+  it('sletter nødkopiene også når brukeren velger en annen konto over arbeidet', async () => {
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    await loseSession()
+    vi.useRealTimers()
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+
+    await useSessionStore.getState().signOut()
+
+    await vi.waitFor(async () => expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([]))
+  })
+
+  it('tar vare på nødkopiene når økten bare går tapt', async () => {
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    await loseSession()
+    vi.useRealTimers()
+    // Ble den slettet ved en feil, ville det ha skjedd nå.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+  })
+
 })

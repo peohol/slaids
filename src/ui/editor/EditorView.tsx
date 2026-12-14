@@ -525,7 +525,11 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     // Når samme bruker har logget inn igjen over editoren (`AuthGate`), lagres
     // det som ventet mens innloggingen var borte.
     const unsubscribeSession = useSessionStore.subscribe((state, previous) => {
-      if (previous.status === 'expired' && state.status === 'signed-in') void controller.flush()
+      // Bare for samme bruker: en annen som logger inn, skal aldri få lagret den
+      // forriges dokument med sin økt (porten tømmer da alt fra den forrige).
+      if (previous.status === 'expired' && state.status === 'signed-in' && state.userId === previous.userId) {
+        void controller.flush()
+      }
     })
     return () => {
       // No flush here. Leaving through the toolbar is what guarantees the last
