@@ -1,6 +1,7 @@
 /**
  * Eksempelskjermen: en skjerm som stikker opp til høyre over temaarbeidsflaten,
- * over Eksempel-knappen som viser den (§ 15.6 A).
+ * på samme side som Eksempel-knappen som viser den (§ 15.6 A). På stor skjerm
+ * står knappen nederst i fanerekken, og valgene ligger mellom den og eksemplet.
  *
  * Den viser en standardisert slide som aldri lagres – slidetittel, begge
  * korttyper, aksent, brødtekst, en inndelingspille og logoen – tegnet av den

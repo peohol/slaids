@@ -75,6 +75,22 @@ describe('store initialisation', () => {
     expect(state.selectedNodeId).toBe(contentAt(presentation, 1).root.id)
     expect(state.saveStatus).toBe('saved')
   })
+
+  it('opens on the slide the user last viewed, as long as it still exists', () => {
+    const presentation = seed()
+    const front = presentation.slides[0]
+    useEditorStore.getState().setPresentation(presentation, front.id)
+    expect(useEditorStore.getState().currentSlideId).toBe(front.id)
+    // A front page has no zone tree to select.
+    expect(useEditorStore.getState().selectedNodeId).toBeNull()
+
+    useEditorStore.getState().setPresentation(presentation, 'slettet-slide')
+    expect(useEditorStore.getState().currentSlideId).toBe(presentation.slides[1].id)
+    expect(useEditorStore.getState().selectedNodeId).toBe(contentAt(presentation, 1).root.id)
+
+    useEditorStore.getState().setPresentation(presentation, null)
+    expect(useEditorStore.getState().currentSlideId).toBe(presentation.slides[1].id)
+  })
 })
 
 describe('run', () => {

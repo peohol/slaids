@@ -85,7 +85,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `app-update.spec.ts` | ja | redigering, eksport, bibliotek | Kjernen: en fane som står åpen over en ny utrulling (sak #261) får varsel med «Last inn på nytt» når alt er lagret, dekket kommer tilbake etter omlasting, og en funksjon som ikke kan hentes, gir en forståelig melding |
 | `appearance.spec.ts` | – | tema | Lyst, mørkt og systemets utseende, valgt og husket |
 | `assets.spec.ts` | ja | media, bibliotek | Kjernen: en SVG lastes opp og står etter omlasting, og en utrygg SVG avvises uten at noe lagres. Eksport og import med filene i bibliotek |
-| `auth.spec.ts` | ja | deling, bibliotek | Kjernen: innlogging med engangskode, feil kode, «Hold meg innlogget», ut og inn uten tap, neste bruker ser ikke forriges presentasjon, bare aktive Slaids-brukere kommer inn, deaktivering stenger en åpen økt, administrator legger til en bruker med eget tomt bibliotek |
+| `auth.spec.ts` | ja | deling, bibliotek | Kjernen: innlogging med engangskode, feil kode, «Hold meg innlogget», ut og inn uten tap, neste bruker ser ikke forriges presentasjon, bare aktive Slaids-brukere kommer inn, deaktivering stenger en åpen økt, administrator legger til en bruker med eget tomt bibliotek, en annen enhet åpner der brukeren sist var |
 | `background-effects.spec.ts` | – | tema, eksport | Bakgrunnslysstyrke og tekst med kontur, og de samme fargene i «Bilde-PDF» |
 | `card-chrome.spec.ts` | – | tema | Kortets overskrift og skygge |
 | `card-look.spec.ts` | – | tema | Skygger av og på, og forminsking av tittel og innhold i kort med tittel, likt i presentasjon |
@@ -114,7 +114,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
 | `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
-| `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen huskes etter omlasting |
+| `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |
 | `mesh-animation.spec.ts` | – | tema | Animerte mesh-gradienter på scenen og i presentasjonen |
 | `mesh-editor.spec.ts` | – | tema, mobil | Mesh-editoren med mus, tastatur og finger, også farger, rutenett og blanding |
 | `mesh-gradients.spec.ts` | ja | tema, eksport, mobil | Kjernen: en mesh-gradient fyller forsiden som stillbilde, også etter omlasting og i presentasjonen. Eksport: PDF-en har det samme stillbildet |

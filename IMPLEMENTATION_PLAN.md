@@ -4379,7 +4379,10 @@ pekervalg huskes med `prefs.ts`; eksemplet skjules når et dekk åpnes og når
 flaten foldes sammen. Et kikk (pekeren over en sammenfoldet flate) legger
 flaten over sliden med negativ toppmarg, så sliden står stille; et trykk på
 en fane eller pilknappen folder den fast ut, og da tar den plass fra sliden.
-Pekeren som går ut, folder den sammen etter et kort opphold. Høyden begrenses
+Pekeren som går ut, folder den sammen etter et kort opphold. På stor skjerm
+står fanerekken nederst i flaten og valgene over den (`column-reverse`, samme
+rekkefølge i dokumentet), så flaten vokser oppover fra rekken og knappene står
+stille under pekeren mens den glir (sak #252). Høyden begrenses
 så sliden alltid beholder minst 30 % av plassen. Fanene er en liste (`themeTabs.ts` +
 `tabs/`) av små grupper (`ThemeGroup`, med tilbakestilling per gruppe via
 `themeChange.ts`), så en ny gruppe er én komponent og én linje i sin fane.
@@ -4394,7 +4397,8 @@ byttet ut uten angresteg (`assetReplacements`). Er logofilen slettet for godt,
 settes resten av temaet tilbake uten logo, og personen får beskjed. Arbeid som fortsatt endrer temaet (skrift eller logo som lastes),
 meldes med `useThemeTask`, så «Lagre i malen» venter på det også om fanen
 byttes. Eksemplet (`ThemeExample`) er `ThemePreview` i en skjerm til høyre
-over flaten, rett over Eksempel-knappen, fire filmstripebredder bred så langt
+over flaten, på samme side som Eksempel-knappen (på stor skjerm står knappen
+nederst i fanerekken, med valgene mellom), fire filmstripebredder bred så langt
 vinduet tillater, og lavere i lave vinduer.
 
 ### B. Skriftvelger og Google Fonts
@@ -5086,6 +5090,46 @@ Første UI må ha en enkel startside med:
 - eventuelt duplicate.
 
 Mappeorganisering kan komme senere.
+
+### Arbeidsposisjon: appen åpner der brukeren sist var
+
+Appen husker hvor brukeren var, på to nivåer (sak #262, del A i
+`docs/NEXT_MULTI_DEVICE_REALTIME.md`):
+
+**Biblioteket i samme fane.** Biblioteket monteres på nytt hver gang editoren
+lukkes. Det viser straks det det viste sist – samme liste, samme utvalg (alle,
+en mappe eller søppelkassen) og samme rulleposisjon – og henter listen på nytt i
+bakgrunnen (`state/libraryMemory.ts`). En mappe som ikke lenger finnes, gir
+«Alle». Minnet er visningstilstand i fanen, ikke data: det hører til brukeren
+det ble laget for og tømmes ved utlogging. Kortene i listen er alltid så høye
+som innholdet; er listen høyere enn vinduet, ruller den.
+
+**Arbeidsposisjonen mellom økter og enheter.** Én liten, serverlagret status per
+bruker, ved siden av dokumentene: `surface` (`library` eller `presentation`),
+presentasjonens id og sliden (`domain/workPosition.ts`, tabellen
+`slaids_work_positions` i Supabase, innstillingen `workPosition` i Dexie). Det er
+navigasjonstilstand – ikke presentasjonsdata, ikke angrebar, ikke en del av
+autosave. Reglene:
+
+- Å åpne en presentasjon lagrer `presentation` med sliden den åpnes på, og hvert
+  slidebytte oppdaterer sliden. Skrivingene slås sammen: høyst én om gangen, og
+  bare den nyeste posisjonen venter (`state/workPosition.ts`).
+- Å gå tilbake til biblioteket lagrer `library`.
+- Når appen starter (etter innloggingen), leses posisjonen før startflaten
+  velges. En presentasjon åpnes på den lagrede sliden; finnes sliden ikke lenger,
+  åpnes presentasjonen der den ellers åpnes, og posisjonen rettes av seg selv.
+- Finnes presentasjonen ikke lenger (slettet eller i søppelkassen), går appen til
+  biblioteket med en kort melding og lagrer `library`. En annen feil ved åpningen
+  vises som før.
+- Kan posisjonen ikke leses eller lagres, eller kommer svaret ikke innen 2,5
+  sekunder, starter appen i biblioteket. Det er aldri en feil brukeren må
+  forholde seg til.
+- En presentasjon som åpnes fra biblioteket, åpnes som før der arbeidet er (den
+  første sliden med innhold). Posisjonen gjelder neste start.
+- En enhet som allerede er åpen, følger ikke posisjonen fra en annen. Den brukes
+  bare ved neste start.
+- Lageret avviser et kall for en annen bruker enn den som er innlogget, uten å
+  sende noe, som for brukerinnstillingene.
 
 ### Søppelkasse
 
@@ -7888,6 +7932,7 @@ eller slettes) av alle aktive brukere:
 | `slaids_user_settings`  | én rad per bruker (`owner_id` er nøkkelen): brukerens egne innstillinger, nå `autocorrect jsonb` (§ «Autoerstatning mens man skriver») og `default_theme_template_id` (§ 15.4) |
 | `slaids_theme_templates` | temamaler (§ 15.4): innholdet som `template jsonb`, `visibility` (`private`/`shared`) og `logo_path` i Storage. Den eneste tabellen der andre aktive brukere kan lese rader: de delte malene |
 | `slaids_gradients`      | brukerens egne gradienter (§ 14.1, biblioteket): `name` og definisjonen som `gradient jsonb`. Bare eieren; migrasjonen er `20261202120000_slaids_gradients.sql` |
+| `slaids_work_positions` | én rad per bruker (`owner_id` er nøkkelen): arbeidsposisjonen (§ 21) – `surface` (`library`/`presentation`), `presentation_id` og `slide_id`. Ingen fremmednøkkel til presentasjonen: en som er borte, gir biblioteket. Migrasjonen er `20261213200000_slaids_work_positions.sql` |
 
 Slides, soner og referanser normaliseres **ikke** ut i egne tabeller. Dokumentet
 er domenemodellen Slaids allerede validerer og migrerer; en oppsplitting ville

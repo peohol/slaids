@@ -834,8 +834,8 @@ export async function openTheme(page: Page, tab?: ThemeTab): Promise<Locator> {
 
 /**
  * Vent til temaflaten har foldet seg ut eller sammen og scenen har fått sin nye
- * plass. Flaten glir, og et punkt målt underveis treffer der den var – også
- * knappene i flatens topplinje, som glir med den.
+ * plass. Flaten glir, og et punkt på sliden målt underveis treffer der den var.
+ * Fanerekken og knappene står stille på stor skjerm, men ikke på telefon.
  */
 export async function themeWorkspaceSettled(page: Page): Promise<void> {
   await themeWorkspace(page).evaluate((element) =>

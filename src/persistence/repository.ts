@@ -8,6 +8,7 @@
  */
 
 import type { UserSettings } from '../domain/userSettings'
+import type { WorkPosition } from '../domain/workPosition'
 import type { AutocorrectRule } from '../domain/autocorrect'
 import type { SharedPresentationSnapshot } from '../domain/sharing'
 import type { ThemeTemplate } from '../domain/themeTemplate'
@@ -210,6 +211,15 @@ export interface SlaidsRepository {
 
   getUserSettings(ownerId: string | null): Promise<UserSettings>
   updateUserSettings(ownerId: string | null, patch: Partial<UserSettings>): Promise<void>
+
+  /**
+   * Hvor brukeren sist var (`domain/workPosition.ts`), eller `null` når ingenting
+   * er lagret. Navigasjonstilstand ved siden av dokumentene, ikke i dem. Som
+   * for brukerinnstillingene avvises et kall for en annen bruker enn den som er
+   * innlogget, uten at noe sendes.
+   */
+  loadWorkPosition(ownerId: string | null): Promise<WorkPosition | null>
+  saveWorkPosition(ownerId: string | null, position: WorkPosition): Promise<void>
 
   /**
    * This user's autoerstatt rules (`domain/autocorrect.ts`), repaired. A user

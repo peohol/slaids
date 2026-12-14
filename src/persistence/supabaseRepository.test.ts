@@ -19,6 +19,7 @@ import {
   THEME_TEMPLATES_BUCKET,
   THEME_TEMPLATES_TABLE,
   USER_SETTINGS_TABLE,
+  WORK_POSITIONS_TABLE,
 } from './supabaseRepository'
 import { themeTemplateContent } from '../domain/themeTemplate'
 import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
@@ -894,6 +895,58 @@ describe('SupabaseSlaidsRepository – temamaler', () => {
     expect(upsert.table).toBe(USER_SETTINGS_TABLE)
     expect(upsert.values).toMatchObject({ owner_id: TEST_OWNER_ID, default_theme_template_id: null })
     expect(upsert.values).not.toHaveProperty('citation_style')
+  })
+})
+
+describe('SupabaseSlaidsRepository – arbeidsposisjon', () => {
+  it('leser brukerens egen rad og gjør den om til en posisjon', async () => {
+    const { repository, fake } = repositoryFor({
+      resolve: () => ({ data: { surface: 'presentation', presentation_id: 'p1', slide_id: 's3' } }),
+    })
+    expect(await repository.loadWorkPosition(TEST_OWNER_ID)).toEqual({
+      surface: 'presentation',
+      presentationId: 'p1',
+      slideId: 's3',
+    })
+    const read = fake.queries.at(-1)!
+    expect(read.table).toBe(WORK_POSITIONS_TABLE)
+    expect(filterValue(read, 'owner_id')).toBe(TEST_OWNER_ID)
+  })
+
+  it('gir null uten rad, og biblioteket for en rad det ikke er noen presentasjon i', async () => {
+    const none = repositoryFor({ resolve: () => ({ data: null }) })
+    expect(await none.repository.loadWorkPosition(null)).toBeNull()
+    const library = repositoryFor({
+      resolve: () => ({ data: { surface: 'library', presentation_id: null, slide_id: null } }),
+    })
+    expect(await library.repository.loadWorkPosition(null)).toEqual({ surface: 'library' })
+  })
+
+  it('lagrer på brukerens egen rad, og bare de feltene flaten har', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: null }) })
+    await repository.saveWorkPosition(TEST_OWNER_ID, { surface: 'presentation', presentationId: 'p1', slideId: null })
+    await repository.saveWorkPosition(null, { surface: 'library' })
+    const [presentation, library] = fake.queries.filter((query) => query.op === 'upsert')
+    expect(presentation.table).toBe(WORK_POSITIONS_TABLE)
+    expect(presentation.values).toMatchObject({
+      owner_id: TEST_OWNER_ID,
+      surface: 'presentation',
+      presentation_id: 'p1',
+      slide_id: null,
+    })
+    expect(library.values).toMatchObject({
+      owner_id: TEST_OWNER_ID,
+      surface: 'library',
+      presentation_id: null,
+      slide_id: null,
+    })
+  })
+
+  it('avviser et kall for en annen bruker enn den som er innlogget, uten å sende noe', async () => {
+    const { repository, fake } = repositoryFor({ resolve: () => ({ data: null }) })
+    await expect(repository.loadWorkPosition('en-annen')).rejects.toBeInstanceOf(RepositoryError)
+    await expect(repository.saveWorkPosition('en-annen', { surface: 'library' })).rejects.toBeInstanceOf(RepositoryError)
+    expect(fake.queries).toHaveLength(0)
   })
 })
 
