@@ -136,7 +136,12 @@ interface EditorStore {
   /** Vis et utkast (kommandoen brukt på dokumentet slik det står), eller ta det bort (`null`). */
   showPreview: (command: ((presentation: Presentation) => Result<Presentation>) | null) => void
 
-  setPresentation: (presentation: Presentation | null) => void
+  /**
+   * Bytt dokumentet editoren holder. `slideId` er siden det skal åpnes på
+   * (arbeidsposisjonen, § 21); finnes den ikke lenger, åpnes det der et dekk
+   * ellers åpnes.
+   */
+  setPresentation: (presentation: Presentation | null, slideId?: string | null) => void
   setLoading: (loading: boolean) => void
   setLoadError: (message: string | null) => void
   setSaveStatus: (status: SaveStatus, savedAt?: string) => void
@@ -283,10 +288,13 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     set({ preview: base && result?.ok ? { base, presentation: result.value } : null })
   },
 
-  setPresentation: (presentation) => {
+  setPresentation: (presentation, slideId) => {
     // A deck opens where the work is. The front page is page one and sits first
     // in the filmstrip, but it is two lines of text, not the thing being built.
-    const opening = presentation ? openingSlide(presentation) : null
+    // Siden brukeren sist så på, går foran, så lenge den finnes.
+    const opening = presentation
+      ? ((slideId ? findSlide(presentation, slideId) : null) ?? openingSlide(presentation))
+      : null
     dropSteps()
     set({
       presentation,

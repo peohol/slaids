@@ -177,6 +177,16 @@ const DEFAULTS: Record<string, () => Row> = {
   }),
 }
 
+/**
+ * Primærnøkkelen der den ikke er `id`: tabellene med én rad per bruker. En
+ * upsert (`resolution=merge-duplicates`) oppdaterer raden med samme nøkkel, som
+ * PostgREST gjør, i stedet for å avvise den som en dublett.
+ */
+const PRIMARY_KEYS: Record<string, string> = {
+  slaids_user_settings: 'owner_id',
+  slaids_work_positions: 'owner_id',
+}
+
 export class SupabaseStub {
   readonly users: StubUser[] = []
   /** Every code «emailed», oldest first. */
@@ -472,9 +482,17 @@ export class SupabaseStub {
       case 'POST': {
         const payload = request.postDataJSON() as Row | Row[]
         const inserted: Row[] = []
+        const key = PRIMARY_KEYS[table] ?? 'id'
+        const merge = (request.headers().prefer ?? '').includes('resolution=merge-duplicates')
         for (const values of Array.isArray(payload) ? payload : [payload]) {
           if (!this.isActiveMember(userId) || values.owner_id !== userId) return forbidden()
-          if (this.rows(table).some((row) => row.id === values.id)) {
+          const existing = this.rows(table).find((row) => row[key] === values[key])
+          if (existing && merge) {
+            Object.assign(existing, values)
+            inserted.push(existing)
+            continue
+          }
+          if (existing) {
             return json(route, 409, {
               code: '23505',
               message: 'duplicate key value violates unique constraint',

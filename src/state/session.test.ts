@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { setSupabaseClient } from '../supabase/client'
 import { createPresentation } from '../domain/presentation'
-import { lastOpenPresentationKey, readPref, writePref } from './prefs'
+import { ALL_PRESENTATIONS, recallLibrary, rememberLibrary, type LibrarySnapshot } from './libraryMemory'
 import { authSessionStorage } from '../supabase/authStorage'
 import { stopSessionWatcher, useSessionStore } from './session'
 import { useToasts } from './toast'
@@ -14,6 +14,15 @@ import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
 const URL_KEY = 'VITE_SUPABASE_URL'
 const KEY_KEY = 'VITE_SUPABASE_PUBLISHABLE_KEY'
 const USER = { id: 'user-1', email: 'peder@example.com' }
+
+/** Et bibliotek brukeren har sett på: noe som ikke må overleve en utlogging. */
+const SEEN_LIBRARY: LibrarySnapshot = {
+  summaries: [],
+  folders: [{ id: 'f1', name: 'Privat', createdAt: 'a' }],
+  trashed: [],
+  scope: ALL_PRESENTATIONS,
+  scrollTop: 120,
+}
 
 type StubSession = { user: { id: string; email?: string } } | null
 
@@ -172,16 +181,16 @@ describe('auth-gating', () => {
     expect(state.email).toBe(USER.email)
   })
 
-  it('lar en reload beholde hvilken presentasjon som var åpen', async () => {
+  it('lar en reload beholde det biblioteket som ble vist', async () => {
     configure()
     setSupabaseClient(fakeClient({ session: { user: USER } }))
-    writePref(lastOpenPresentationKey(USER.id), 'p1')
+    rememberLibrary(USER.id, SEEN_LIBRARY)
 
     await useSessionStore.getState().start()
 
-    // Opening a session is not leaving one: there is no previous user whose
-    // traces need clearing, and the preference must survive.
-    expect(readPref<string | null>(lastOpenPresentationKey(USER.id), null)).toBe('p1')
+    // Å åpne en sesjon er ikke å forlate en: det finnes ingen forrige bruker å
+    // rydde etter.
+    expect(recallLibrary(USER.id)).toEqual(SEEN_LIBRARY)
   })
 
   it('viser en forståelig feil når Supabase er konfigurert men utilgjengelig', async () => {
@@ -467,7 +476,7 @@ describe('utlogging', () => {
     )
     await useSessionStore.getState().start()
     useEditorStore.getState().setPresentation(createPresentation({ title: 'Hemmelig' }))
-    writePref(lastOpenPresentationKey(USER.id), 'p1')
+    rememberLibrary(USER.id, SEEN_LIBRARY)
     // Biblioteket hører til den innloggede brukeren, fra innloggingen av.
     expect(useGradientLibrary.getState().owner).toBe(USER.id)
     useGradientLibrary.setState({
@@ -486,7 +495,7 @@ describe('utlogging', () => {
     expect(state.userId).toBeNull()
     // Og da må brukerens data være borte fra skjermen, akkurat som ellers.
     expect(useEditorStore.getState().presentation).toBeNull()
-    expect(readPref<string | null>(lastOpenPresentationKey(USER.id), null)).toBeNull()
+    expect(recallLibrary(USER.id)).toBeNull()
   })
 
   it('tåler at SIGNED_OUT kommer før signOut-løftet er ferdig', async () => {
@@ -531,7 +540,7 @@ describe('utlogging', () => {
     await useSessionStore.getState().start()
 
     useEditorStore.getState().setPresentation(createPresentation({ title: 'Hemmelig' }))
-    writePref(lastOpenPresentationKey(USER.id), 'p1')
+    rememberLibrary(USER.id, SEEN_LIBRARY)
 
     await useSessionStore.getState().signOut()
 
@@ -540,13 +549,6 @@ describe('utlogging', () => {
     expect(state.userId).toBeNull()
     expect(state.email).toBeNull()
     expect(useEditorStore.getState().presentation).toBeNull()
-    expect(readPref<string | null>(lastOpenPresentationKey(USER.id), null)).toBeNull()
-  })
-})
-
-describe('sist åpne presentasjon', () => {
-  it('huskes per bruker, så neste bruker i samme nettleser ikke får den', () => {
-    expect(lastOpenPresentationKey('a')).not.toBe(lastOpenPresentationKey('b'))
-    expect(lastOpenPresentationKey(null)).not.toBe(lastOpenPresentationKey('a'))
+    expect(recallLibrary(USER.id)).toBeNull()
   })
 })

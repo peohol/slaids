@@ -24,6 +24,7 @@ import {
   normalizeFontIdList,
   type UserSettings,
 } from '../domain/userSettings'
+import { parseWorkPosition, type WorkPosition } from '../domain/workPosition'
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import {
   defaultAutocorrectRules,
@@ -81,6 +82,7 @@ export const FOLDERS_TABLE = 'slaids_folders'
 export const TEMPLATES_TABLE = 'slaids_templates'
 export const ASSETS_TABLE = 'slaids_assets'
 export const USER_SETTINGS_TABLE = 'slaids_user_settings'
+export const WORK_POSITIONS_TABLE = 'slaids_work_positions'
 export const ASSETS_BUCKET = 'slaids-assets'
 export const THEME_TEMPLATES_TABLE = 'slaids_theme_templates'
 export const THEME_TEMPLATES_BUCKET = 'slaids-theme-templates'
@@ -1566,6 +1568,45 @@ export class SupabaseSlaidsRepository
     }
     const { error } = await this.client.from(USER_SETTINGS_TABLE).upsert(row, { defaultToNull: false })
     if (error) fail('Kunne ikke lagre brukerinnstillingene', error)
+  }
+
+  /** Innloggingen kallet er bestilt for, eller en feil hvis den er byttet i mellomtiden. */
+  private async activeOwner(ownerId: string | null): Promise<string> {
+    const active = await this.ownerId()
+    if (ownerId !== null && ownerId !== active) {
+      throw new RepositoryError('Innloggingen er endret. Åpne Slaids på nytt.')
+    }
+    return active
+  }
+
+  async loadWorkPosition(ownerId: string | null): Promise<WorkPosition | null> {
+    const owner = await this.activeOwner(ownerId)
+    const { data, error } = await this.client
+      .from(WORK_POSITIONS_TABLE)
+      .select('surface, presentation_id, slide_id')
+      .eq('owner_id', owner)
+      .maybeSingle()
+    if (error) fail('Kunne ikke hente hvor du sist var', error)
+    if (!data) return null
+    const row = data as { surface: unknown; presentation_id: unknown; slide_id: unknown }
+    return parseWorkPosition({
+      surface: row.surface,
+      presentationId: row.presentation_id,
+      slideId: row.slide_id,
+    })
+  }
+
+  async saveWorkPosition(ownerId: string | null, position: WorkPosition): Promise<void> {
+    // Nøkkelen er eieren selv, så en upsert kan bare treffe brukerens egen rad.
+    const owner = await this.activeOwner(ownerId)
+    const { error } = await this.client.from(WORK_POSITIONS_TABLE).upsert({
+      owner_id: owner,
+      surface: position.surface,
+      presentation_id: position.surface === 'presentation' ? position.presentationId : null,
+      slide_id: position.surface === 'presentation' ? position.slideId : null,
+      updated_at: new Date().toISOString(),
+    })
+    if (error) fail('Kunne ikke lagre hvor du er', error)
   }
 
   async loadAutocorrectRules(): Promise<AutocorrectRule[]> {

@@ -208,6 +208,46 @@ test.describe('hold meg innlogget', () => {
   })
 })
 
+test.describe('arbeidsposisjon', () => {
+  test('en annen enhet åpner der brukeren sist var', { tag: ['@pr', '@omr-bibliotek'] }, async ({ browser, page, supabase, peder }) => {
+    await page.goto('/')
+    await signIn(page, supabase, peder.email)
+    await createFromLibrary(page, 'Fra PC-en')
+    const stored = () => supabase.rows('slaids_work_positions')
+    await expect.poll(stored).toEqual([
+      expect.objectContaining({ owner_id: peder.id, surface: 'presentation', slide_id: expect.any(String) }),
+    ])
+    const opening = stored()[0].slide_id
+    // Forsiden er ikke der et dekk ellers åpnes, så den viser at det er sliden
+    // brukeren sist så på, som følger med.
+    await page.locator('[data-testid="filmstrip-item"] [data-testid="filmstrip-thumb"]').first().click()
+    await expect(page.locator('[data-testid="filmstrip-thumb"][aria-current="true"]')).toHaveAccessibleName('Forside')
+    await waitForSaved(page)
+    await expect.poll(() => stored()[0].slide_id).not.toBe(opening)
+
+    // En annen enhet: ingen felles lagring, bare samme konto.
+    const device = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    await routeLocalFonts(device)
+    await supabase.install(device)
+    const other = await device.newPage()
+    await other.goto('/')
+    supabase.cooldownSeconds = 0
+    await requestCode(other, peder.email)
+    await other.getByTestId('sign-in-code').fill(supabase.latestCode(peder.email))
+    await expect(other.getByTestId('editor')).toBeVisible()
+    await expect(other.getByTestId('presentation-title')).toHaveText('Fra PC-en')
+    await expect(other.locator('[data-testid="filmstrip-thumb"][aria-current="true"]')).toHaveAccessibleName('Forside')
+
+    // Å gå tilbake til biblioteket der, gjør biblioteket til stedet neste start åpner.
+    await other.getByTestId('back-to-library').click()
+    await expect(other.getByTestId('presentation-grid')).toBeVisible()
+    await expect.poll(stored).toEqual([
+      expect.objectContaining({ owner_id: peder.id, surface: 'library', presentation_id: null, slide_id: null }),
+    ])
+    await device.close()
+  })
+})
+
 test.describe('ut og inn', () => {
   test('logger ut og inn igjen uten at noe går tapt', { tag: ['@pr', '@omr-deling', '@omr-bibliotek'] }, async ({ page, supabase, peder }) => {
     const guard = watchForErrors(page)
