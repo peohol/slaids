@@ -685,6 +685,23 @@ describe('økt som går tapt mens arbeidet er åpent', () => {
     expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([])
   })
 
+  it('tar vare på nye nødkopier igjen når brukeren logger inn etter å ha logget ut', async () => {
+    vi.useRealTimers()
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+    await useSessionStore.getState().start()
+    await useSessionStore.getState().signOut()
+    expect(await writeRecoveryCopy(recoveryCopy(USER.id))).toBe(false)
+    setSupabaseClient(fakeClient({ session: null, verifyResult: { data: { session: { user: USER } }, error: null } }))
+
+    const outcome = await useSessionStore.getState().verifyCode(USER.email, '123456', false)
+
+    expect(outcome.ok).toBe(true)
+    expect(useSessionStore.getState().userId).toBe(USER.id)
+    expect(await writeRecoveryCopy(recoveryCopy(USER.id))).toBe(true)
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+  })
+
   it('sletter nødkopiene også når brukeren velger en annen konto over arbeidet', async () => {
     await writeRecoveryCopy(recoveryCopy(USER.id))
     await loseSession()
