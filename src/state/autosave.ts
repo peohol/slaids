@@ -10,6 +10,14 @@
 
 import { RepositoryConflictError, type SlaidsRepository } from '../persistence/repository'
 import type { Presentation } from '../domain/types'
+import { presentationRevision } from '../domain/revision'
+import {
+  deleteRecoveryCopy,
+  holdRecoveryWriter,
+  newRecoveryWriter,
+  writeRecoveryCopy,
+  type RecoveryCopyKey,
+} from '../persistence/recoveryCopy'
 import { useEditorStore } from './store'
 import { notify } from './toast'
 
@@ -50,6 +58,12 @@ export interface AutosaveController {
    * den kan fortsatt peke på filene oppgavene ville slettet.
    */
   discard: () => void
+  /**
+   * Overta etterlatte nødkopier (fra en editor som ikke lenger lever) som
+   * brukeren har valgt å gjenopprette: de slettes sammen med denne editorens
+   * egen kopi når endringene er lagret eller forkastet, ikke før.
+   */
+  inheritRecoveryCopies: (copies: RecoveryCopyKey[]) => void
 }
 
 /**
@@ -82,9 +96,14 @@ export function activeAutosave(): AutosaveController | null {
   return activeController
 }
 
+/**
+ * @param recoveryOwner Hvem nødkopien (`persistence/recoveryCopy.ts`) skal
+ *   skrives for, eller `null` for ingen nødkopi. Editoren gir alltid en eier.
+ */
 export function startAutosave(
   repository: SlaidsRepository,
   debounceMs = AUTOSAVE_DEBOUNCE_MS,
+  recoveryOwner: string | null = null,
 ): AutosaveController {
   let pending: Presentation | null = null
   let pumping: Promise<void> | null = null
@@ -98,6 +117,65 @@ export function startAutosave(
    */
   let conflicted = false
   let afterSaveTasks: (() => Promise<void>)[] = []
+
+  /*
+   * Nødkopien av det ventende snapshotet.
+   *
+   * Det ventende finnes ellers bare her i minnet. Før hvert lagringsforsøk
+   * skrives det derfor også til IndexedDB, sammen med revisjonen til det lagrede
+   * dokumentet det bygger på (`base`: det som sist ble lest eller lagret), og
+   * kopien slettes når alt er lagret. Skrivingene går i kø, så en sletting
+   * aldri kan komme før kopien den skal fjerne. Kopien beholdes når lagringen
+   * feiler og når kontrolleren stoppes med noe ventende: da er den det eneste
+   * som er igjen.
+   *
+   * Kopien er denne editorens egen (`writer`), og editoren holder en lås så
+   * lenge den lever, så en annen fane med samme presentasjon verken skriver
+   * over, sletter eller tilbyr den (`persistence/recoveryCopy.ts`).
+   */
+  let base: Presentation | null = useEditorStore.getState().presentation
+  let baseRevision: string | null = null
+  let recoveryQueue: Promise<unknown> = Promise.resolve()
+  const writer = recoveryOwner === null ? null : newRecoveryWriter()
+  const releaseWriter = writer === null ? () => undefined : holdRecoveryWriter(writer)
+  /** Det siste snapshotet som er skrevet som kopi, så det samme ikke skrives to ganger. */
+  let lastCopied: Presentation | null = null
+  let inherited: RecoveryCopyKey[] = []
+
+  const setBase = (presentation: Presentation | null): void => {
+    if (presentation === base) return
+    base = presentation
+    baseRevision = null
+  }
+
+  const queueRecovery = (work: (owner: string, writer: string) => Promise<unknown>): void => {
+    if (recoveryOwner === null || writer === null) return
+    const owner = recoveryOwner
+    recoveryQueue = recoveryQueue.then(() => work(owner, writer))
+  }
+
+  const keepRecoveryCopy = (snapshot: Presentation): void => {
+    if (!base || base.id !== snapshot.id || snapshot === lastCopied) return
+    lastCopied = snapshot
+    baseRevision ??= presentationRevision(base)
+    const copy = {
+      presentationId: snapshot.id,
+      document: snapshot,
+      baseRevision,
+      writtenAt: new Date().toISOString(),
+    }
+    queueRecovery((owner, writer) => writeRecoveryCopy({ owner, writer, ...copy }))
+  }
+
+  const dropRecoveryCopy = (presentationId: string): void => {
+    lastCopied = null
+    const others = inherited
+    inherited = []
+    queueRecovery(async (owner, writer) => {
+      await deleteRecoveryCopy({ owner, presentationId, writer })
+      for (const each of others) await deleteRecoveryCopy(each)
+    })
+  }
 
   /**
    * Best effort, and deliberately so: the write has landed, the stored document
@@ -123,6 +201,7 @@ export function startAutosave(
       while (pending && !stopped && !conflicted) {
         const snapshot = pending
         useEditorStore.getState().setSaveStatus('saving')
+        keepRecoveryCopy(snapshot)
         try {
           await repository.savePresentation(snapshot)
         } catch (error) {
@@ -145,8 +224,10 @@ export function startAutosave(
           return
         }
         lastWriteFailed = false
+        setBase(snapshot)
         if (pending === snapshot) {
           pending = null
+          dropRecoveryCopy(snapshot.id)
           useEditorStore.getState().setSaveStatus('saved', new Date().toISOString())
         }
         // After the status, so the editor says «lagret» the moment it is true
@@ -159,10 +240,22 @@ export function startAutosave(
     return pumping
   }
 
+  /** Bare nødkopien, uten lagring: under en konflikt, der det ikke skrives. */
+  const scheduleRecoveryCopy = (): void => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = null
+      if (pending) keepRecoveryCopy(pending)
+    }, debounceMs)
+  }
+
   const schedule = (): void => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
+      // Også når en lagring allerede pågår: den kan feile, og da skal det
+      // nyeste finnes i kopien, ikke bare det forsøket startet med.
+      if (pending) keepRecoveryCopy(pending)
       void pump()
     }, debounceMs)
   }
@@ -171,12 +264,20 @@ export function startAutosave(
     if (stopped) return
     if (!state.presentation) return
     if (state.presentation === previous.presentation) return
-    if (state.saveStatus !== 'dirty') return
+    // Et dokument som byttes inn uten å være en endring, er nettopp lest:
+    // det er det lagrede, og det neste ventende bygger på det.
+    if (state.saveStatus !== 'dirty') {
+      if (pending === null) setBase(state.presentation)
+      return
+    }
     pending = state.presentation
     if (conflicted) {
       // Endringen tas vare på sammen med resten, men lagres ikke: statusen
       // skal fortsatt si at det er en konflikt, ikke «ulagrede endringer».
       state.setSaveStatus('conflict')
+      // Nødkopien følger med, så det nyeste finnes også om fanen lukkes før
+      // brukeren har valgt.
+      scheduleRecoveryCopy()
       return
     }
     schedule()
@@ -190,6 +291,8 @@ export function startAutosave(
       clearTimeout(timer)
       timer = null
     }
+    // Under en konflikt lagres ingenting, men nødkopien skal ha det nyeste.
+    if (conflicted && pending) keepRecoveryCopy(pending)
     await pump()
     // A change can land between the pump's last check and its teardown.
     if (pending && !stopped && !lastWriteFailed && !conflicted) await pump()
@@ -228,6 +331,9 @@ export function startAutosave(
       afterSaveTasks = []
       unsubscribe()
       if (timer) clearTimeout(timer)
+      // Kopien blir liggende (om noe venter), men ingen editor tar vare på den
+      // lenger: neste åpning av presentasjonen kan tilby den.
+      releaseWriter()
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('beforeunload', onBeforeUnload)
@@ -239,10 +345,16 @@ export function startAutosave(
     discard: () => {
       if (timer) clearTimeout(timer)
       timer = null
+      // Endringene er tatt vare på som kopi eller valgt bort: nødkopien også.
+      const discarded = pending?.id ?? base?.id
+      if (discarded) dropRecoveryCopy(discarded)
       pending = null
       conflicted = false
       lastWriteFailed = false
       afterSaveTasks = []
+    },
+    inheritRecoveryCopies: (copies) => {
+      if (!stopped) inherited.push(...copies)
     },
   }
   activeController = controller

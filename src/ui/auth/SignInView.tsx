@@ -17,6 +17,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSessionStore } from '../../state/session'
+import { authSessionStorage } from '../../supabase/authStorage'
 import type { AuthFailure } from '../../supabase/authErrors'
 import {
   RESEND_COOLDOWN_SECONDS,
@@ -52,13 +53,27 @@ function useCountdown(): [number, (seconds: number) => void] {
   return [Math.max(0, Math.ceil((deadline - now) / 1000)), begin]
 }
 
-export function SignInView() {
+/**
+ * Ny innlogging for den som allerede har arbeid åpent (`AuthGate`, økten gikk
+ * ut). Adressen ligger fast: bare samme bruker kan fortsette der arbeidet står.
+ * Den som vil bruke en annen konto, logger ut først, og da forkastes det som
+ * ikke er lagret.
+ */
+export interface ResumeSignIn {
+  email: string
+  onSwitchAccount: () => void
+}
+
+export function SignInView({ resume }: { resume?: ResumeSignIn } = {}) {
   const requestCode = useSessionStore((state) => state.requestCode)
   const verifyCode = useSessionStore((state) => state.verifyCode)
 
   const [step, setStep] = useState<Step>({ kind: 'email' })
-  const [email, setEmail] = useState('')
-  const [remember, setRemember] = useState(false)
+  const [email, setEmail] = useState(resume?.email ?? '')
+  // Samme valg som sist når samme bruker logger inn igjen.
+  const [remember, setRemember] = useState(
+    () => resume !== undefined && authSessionStorage.persistence() === 'device',
+  )
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<'sending' | 'verifying' | null>(null)
   const [failure, setFailure] = useState<AuthFailure | null>(null)
@@ -127,6 +142,23 @@ export function SignInView() {
     if (isCompleteCode(digits)) void verify(address, digits)
   }
 
+  const Root = resume ? 'div' : 'main'
+
+  const switchAccount = resume && (
+    <div className="auth__links auth__switch">
+      <button
+        type="button"
+        className="btn btn--ghost"
+        disabled={busy !== null}
+        data-testid="sign-in-switch-account"
+        onClick={resume.onSwitchAccount}
+      >
+        Logg inn som en annen bruker
+      </button>
+      <p className="hint">Endringer som ikke er lagret, blir da forkastet.</p>
+    </div>
+  )
+
   const error = failure && (
     <p className="error-text auth__message" role="alert" data-testid="sign-in-error">
       {failure.message}
@@ -135,11 +167,13 @@ export function SignInView() {
 
   if (step.kind === 'email') {
     return (
-      <main className="auth" data-testid="sign-in">
+      <Root className="auth" data-testid="sign-in">
         <form className="auth__card" onSubmit={submitEmail} noValidate>
-          <h1 className="auth__title">Slaids</h1>
+          <h1 className="auth__title">{resume ? 'Logg inn igjen' : 'Slaids'}</h1>
           <p className="auth__subtitle">
-            Logg inn med e-postadressen din. Vi sender deg en kode – du trenger ikke passord.
+            {resume
+              ? 'Innloggingen din er utløpt eller avsluttet. Endringene dine er tatt vare på, og lagres så snart du er logget inn igjen.'
+              : 'Logg inn med e-postadressen din. Vi sender deg en kode – du trenger ikke passord.'}
           </p>
 
           <div className="field">
@@ -154,6 +188,7 @@ export function SignInView() {
               spellCheck={false}
               autoFocus
               required
+              readOnly={resume !== undefined}
               value={email}
               aria-invalid={failure?.kind === 'invalid-email' || failure?.kind === 'unknown-email'}
               data-testid="sign-in-email"
@@ -187,14 +222,15 @@ export function SignInView() {
           >
             {busy === 'sending' ? 'Sender kode …' : 'Send kode'}
           </button>
+          {switchAccount}
         </form>
-      </main>
+      </Root>
     )
   }
 
   const address = step.email
   return (
-    <main className="auth" data-testid="sign-in">
+    <Root className="auth" data-testid="sign-in">
       <form
         className="auth__card"
         onSubmit={(event) => {
@@ -262,22 +298,25 @@ export function SignInView() {
           >
             {secondsToResend > 0 ? `Send ny kode om ${secondsToResend} s` : 'Send ny kode'}
           </button>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            disabled={busy !== null}
-            data-testid="sign-in-change-email"
-            onClick={() => {
-              setStep({ kind: 'email' })
-              setCode('')
-              setFailure(null)
-              setNotice(null)
-            }}
-          >
-            Bruk en annen adresse
-          </button>
+          {!resume && (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              disabled={busy !== null}
+              data-testid="sign-in-change-email"
+              onClick={() => {
+                setStep({ kind: 'email' })
+                setCode('')
+                setFailure(null)
+                setNotice(null)
+              }}
+            >
+              Bruk en annen adresse
+            </button>
+          )}
         </div>
+        {switchAccount}
       </form>
-    </main>
+    </Root>
   )
 }

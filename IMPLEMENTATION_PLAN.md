@@ -7991,6 +7991,21 @@ veier, som ingen av dem skriver over den andre versjonen:
   Ingenting lagres i mellomtiden, statusen står som konflikt, og «Tilbake» gir
   valget igjen i stedet for å gå ut.
 
+Autosave skriver i tillegg en **nødkopi** av det ventende snapshotet til
+IndexedDB (egen database, aldri `localStorage`) når en endring skal lagres, også
+mens et tidligere forsøk pågår. Hver editor har sin egen kopi og holder en Web
+Lock mens den lever, så en annen fane med samme presentasjon verken skriver
+over, sletter eller tilbyr den. Kopien lagres med revisjonen til det lagrede
+dokumentet endringene bygger på, og slettes når lagringen har gått gjennom, når
+konflikten er løst, når brukeren selv logger ut (også via «Logg inn som en annen
+bruker», som forkaster det ulagrede), når en annen bruker logger inn, og når den
+er eldre enn 30 dager. Nødkopien er ingen
+lagringsvei: den leses bare når presentasjonen åpnes, og bare kopier uten en
+levende editor regnes med (den nyeste tilbys). Bygger den på den lagrede
+versjonen, tilbys den gjenopprettet, og
+gjenopprettingen er en vanlig endring som autosave lagrer. Ellers er det en
+konflikt, med de samme to valgene som over.
+
 Endringene glemmes først når det valgte steget har lyktes. Varsel om en nyere
 versjon før editoren selv prøver å lagre, hører til del B i
 `docs/NEXT_MULTI_DEVICE_REALTIME.md` og skal bygge på den samme konfliktvisningen.
@@ -8132,6 +8147,15 @@ Innlogging tømmer den andre lagringen, og utlogging tømmer begge, så en ny
 innlogging aldri arver en tidligere brukers økt. Utlogging gjelder denne
 enheten (`scope: 'local'`), ikke brukerens andre enheter. Det finnes én
 Supabase-klient i nettleseren, ikke én per lagringsvalg.
+
+Forsvinner økten uten at brukeren logget ut i denne fanen (oppfriskingen
+avvises, innloggingen utløper, eller brukeren logger ut i en annen fane), blir
+det som er åpent stående: øktstatusen er `expired`, og ny innlogging skjer i en
+heldekkende dialog over editoren med adressen låst til samme bruker. Etter ny
+innlogging som samme bruker lagres det som ventet, med den vanlige
+versjonsvakten. «Logg inn som en annen bruker» er en vanlig utlogging, som
+forkaster det ulagrede i fanen, sletter brukerens nødkopier og tømmer alt fra
+forrige bruker før noe vises for den neste.
 
 ### Administrasjon
 

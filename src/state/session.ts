@@ -22,6 +22,11 @@ import { classifyAuthError, describeAuthError, type AuthFailure } from '../supab
 import { describeIncompleteConfig, readSupabaseConfigState } from '../supabase/config'
 import { resetRepositoryCaches } from '../persistence/activeRepository'
 import { readUserAccess, type SlaidsRole } from '../persistence/slaidsUsers'
+import {
+  deleteRecoveryCopiesOnSignOut,
+  LOCAL_RECOVERY_OWNER,
+  tidyRecoveryCopies,
+} from '../persistence/recoveryCopy'
 import { resetAutocorrect } from './autocorrect'
 import { setGradientLibraryOwner } from './gradientLibrary'
 import { resetUserSettings } from './userSettings'
@@ -37,6 +42,14 @@ export type SessionStatus =
   | 'disabled'
   | 'signed-in'
   | 'signed-out'
+  /**
+   * Økten forsvant uten at denne fanen logget ut: oppfriskingen ble avvist,
+   * innloggingen gikk ut, eller brukeren logget ut i en annen fane. Brukeren og
+   * det som er åpent beholdes (`userId`, `access`), så arbeidet ikke avmonteres;
+   * porten ber om ny innlogging over det. Samme bruker fortsetter der hen var,
+   * en annen bruker gjør at alt fra den forrige tømmes som ved utlogging.
+   */
+  | 'expired'
   /** Configured, but Supabase could not be reached or answered with an error. */
   | 'unavailable'
   /** The build got one Supabase variable but not the other. */
@@ -110,6 +123,12 @@ let unsubscribe: (() => void) | null = null
 /** The access read in flight, so focus, sign-in and start share one request. */
 let accessCheck: { userId: string; promise: Promise<void> } | null = null
 
+/**
+ * Om fanen selv er i ferd med å logge ut. Bare da betyr en manglende økt
+ * «logget ut»; ellers har økten gått tapt, og arbeidet skal bli stående.
+ */
+let signingOut = false
+
 export const useSessionStore = create<SessionState>((set, get) => {
   /**
    * Reflect a session (or the lack of one), clearing caches when the user
@@ -117,11 +136,23 @@ export const useSessionStore = create<SessionState>((set, get) => {
    */
   const apply = (session: Session | null): boolean => {
     const userId = session?.user?.id ?? null
-    const { userId: previous, access } = get()
+    const { userId: previous, access, status } = get()
+    // Økten er borte, men ingen har logget ut her. Behold brukeren og det som er
+    // åpent: tømmingen nedenfor ville avmontert editoren og kastet det som ennå
+    // ikke er lagret. Brukeren logger inn igjen over arbeidet (`AuthGate`).
+    if (userId === null && previous !== null && !signingOut) {
+      if (status !== 'expired') set({ status: 'expired', error: null })
+      return false
+    }
     // Only when we are *leaving* a user. The first sign-in of a session has no
     // predecessor to clear after.
     if (previous !== null && previous !== userId) clearUserScopedState()
     const changed = previous !== userId
+    // En annens nødkopier skal ikke bli liggende hos den som nå er logget inn.
+    if (changed && userId !== null) void tidyRecoveryCopies(userId)
+    // Logget ut her: det ulagrede er forkastet, og kopien av det skal ikke bli
+    // liggende i nettleseren etter at brukeren har gått.
+    if (signingOut && previous !== null && userId === null) void deleteRecoveryCopiesOnSignOut(previous)
     // Det private biblioteket følger innloggingen selv, ikke brukerinnstillingene
     // som lastes senere: det er tømt før noe for den nye brukeren vises.
     setGradientLibraryOwner(userId)
@@ -185,6 +216,8 @@ export const useSessionStore = create<SessionState>((set, get) => {
       const configState = readSupabaseConfigState()
       if (configState.kind === 'absent') {
         set({ status: 'disabled' })
+        // Lokal modus har ingen innlogging; gamle kopier ryddes når appen starter.
+        void tidyRecoveryCopies(LOCAL_RECOVERY_OWNER)
         return
       }
       if (configState.kind === 'incomplete') {
@@ -283,19 +316,24 @@ export const useSessionStore = create<SessionState>((set, get) => {
       // because they closed Slaids in this tab. Signing out here means this
       // browser, and nothing else.
       let error: AuthError | null
+      signingOut = true
       try {
-        ;({ error } = await getSupabaseClient().auth.signOut({ scope: 'local' }))
-      } catch (thrown) {
-        error = (thrown ?? null) as AuthError | null
-      }
+        try {
+          ;({ error } = await getSupabaseClient().auth.signOut({ scope: 'local' }))
+        } catch (thrown) {
+          error = (thrown ?? null) as AuthError | null
+        }
 
-      // Follow the SDK, not the error. Since auth-js 2.110.2 it drops the
-      // stored session for every scope but `others` even when the revoke call
-      // fails, and it may already have emitted SIGNED_OUT before this line. So
-      // the question is never "did the call succeed" but "what session is
-      // left" — guessing would leave this store and the SDK disagreeing about
-      // who is logged in, and the next reload would settle it against us.
-      await adoptStoredSession()
+        // Follow the SDK, not the error. Since auth-js 2.110.2 it drops the
+        // stored session for every scope but `others` even when the revoke call
+        // fails, and it may already have emitted SIGNED_OUT before this line. So
+        // the question is never "did the call succeed" but "what session is
+        // left" — guessing would leave this store and the SDK disagreeing about
+        // who is logged in, and the next reload would settle it against us.
+        await adoptStoredSession()
+      } finally {
+        signingOut = false
+      }
       // The next sign-in chooses its own storage.
       if (get().status !== 'signed-in') authSessionStorage.reset()
 
@@ -316,4 +354,5 @@ export function stopSessionWatcher(): void {
   unsubscribe?.()
   unsubscribe = null
   accessCheck = null
+  signingOut = false
 }

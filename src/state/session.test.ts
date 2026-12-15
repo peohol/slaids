@@ -10,6 +10,13 @@ import { useToasts } from './toast'
 import { useEditorStore } from './store'
 import { useGradientLibrary } from './gradientLibrary'
 import { BUILT_IN_GRADIENTS } from '../domain/gradientLibrary'
+import { gateView } from '../ui/auth/AuthGate'
+import {
+  readRecoveryCopies,
+  RECOVERY_COPY_MAX_AGE_MS,
+  resetRecoveryCopies,
+  writeRecoveryCopy,
+} from '../persistence/recoveryCopy'
 
 const URL_KEY = 'VITE_SUPABASE_URL'
 const KEY_KEY = 'VITE_SUPABASE_PUBLISHABLE_KEY'
@@ -551,4 +558,152 @@ describe('utlogging', () => {
     expect(useEditorStore.getState().presentation).toBeNull()
     expect(recallLibrary(USER.id)).toBeNull()
   })
+})
+
+describe('økt som går tapt mens arbeidet er åpent', () => {
+  const OTHER = { id: 'user-2', email: 'annen@example.com' }
+
+  /** Logget inn med et dekk åpent, og så forsvinner økten uten utlogging her. */
+  async function loseSession(): Promise<void> {
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+    await useSessionStore.getState().start()
+    useEditorStore.getState().setPresentation(createPresentation({ title: 'Uferdig' }))
+    // Oppfriskingen ble avvist, eller brukeren logget ut i en annen fane: SDK-en
+    // har fjernet økten og sier fra.
+    setSupabaseClient(fakeClient({ session: null }))
+    emitAuthEvent?.('SIGNED_OUT', null)
+    await vi.runAllTimersAsync()
+  }
+
+  beforeEach(async () => {
+    await resetRecoveryCopies()
+    // Bare `setTimeout`: IndexedDB-erstatningen bruker `setImmediate` og skal gå som vanlig.
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('beholder brukeren og det som er åpent, og ber om ny innlogging over det', async () => {
+    await loseSession()
+
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('expired')
+    expect(state.userId).toBe(USER.id)
+    expect(state.email).toBe(USER.email)
+    expect(state.access).toBe('member')
+    expect(useEditorStore.getState().presentation?.title).toBe('Uferdig')
+    expect(gateView(state.status, state.access)).toBe('resume')
+  })
+
+  it('lar samme bruker fortsette der hen var etter ny innlogging', async () => {
+    await loseSession()
+    const open = useEditorStore.getState().presentation
+    expect(open?.title).toBe('Uferdig')
+    setSupabaseClient(fakeClient({ session: null, verifyResult: { data: { session: { user: USER } }, error: null } }))
+
+    const outcome = await useSessionStore.getState().verifyCode(USER.email, '123456', false)
+
+    expect(outcome.ok).toBe(true)
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('signed-in')
+    expect(state.access).toBe('member')
+    expect(gateView(state.status, state.access)).toBe('app')
+    // Det samme dokumentet, ikke et nytt: editoren ble aldri avmontert.
+    expect(useEditorStore.getState().presentation).toBe(open)
+  })
+
+  it('tømmer alt fra forrige bruker når en annen logger inn', async () => {
+    await loseSession()
+    setSupabaseClient(fakeClient({ session: { user: OTHER } }))
+    emitAuthEvent?.('SIGNED_IN', { user: OTHER })
+    await vi.runAllTimersAsync()
+
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('signed-in')
+    expect(state.userId).toBe(OTHER.id)
+    expect(useEditorStore.getState().presentation).toBeNull()
+  })
+
+  it('logger helt ut når brukeren velger en annen konto', async () => {
+    await loseSession()
+
+    await useSessionStore.getState().signOut()
+
+    const state = useSessionStore.getState()
+    expect(state.status).toBe('signed-out')
+    expect(state.userId).toBeNull()
+    expect(useEditorStore.getState().presentation).toBeNull()
+    expect(gateView(state.status, state.access)).toBe('sign-in')
+  })
+
+  it('ber ikke om ny innlogging over noe som aldri slapp inn', () => {
+    expect(gateView('expired', 'checking')).toBe('sign-in')
+    expect(gateView('expired', 'deactivated')).toBe('sign-in')
+    expect(gateView('expired', null)).toBe('sign-in')
+  })
+
+  const recoveryCopy = (owner: string, writtenAt = new Date().toISOString()) => ({
+    owner,
+    presentationId: 'p1',
+    writer: `w-${owner}`,
+    document: createPresentation({ title: owner }),
+    baseRevision: 'r',
+    writtenAt,
+  })
+
+  it('rydder nødkopiene når en bruker logger inn: andres og de som er for gamle', async () => {
+    vi.useRealTimers()
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    await writeRecoveryCopy(recoveryCopy(OTHER.id))
+    const old = new Date(Date.now() - RECOVERY_COPY_MAX_AGE_MS - 60_000).toISOString()
+    await writeRecoveryCopy({ ...recoveryCopy(USER.id, old), presentationId: 'gammel' })
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+
+    await useSessionStore.getState().start()
+
+    await vi.waitFor(async () => expect(await readRecoveryCopies(OTHER.id, 'p1')).toEqual([]))
+    await vi.waitFor(async () => expect(await readRecoveryCopies(USER.id, 'gammel')).toEqual([]))
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+  })
+
+  it('sletter brukerens nødkopier når brukeren selv logger ut', async () => {
+    vi.useRealTimers()
+    configure()
+    setSupabaseClient(fakeClient({ session: { user: USER } }))
+    await useSessionStore.getState().start()
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+
+    await useSessionStore.getState().signOut()
+
+    await vi.waitFor(async () => expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([]))
+    // En editor som er på vei ned, legger ikke kopien tilbake etterpå.
+    expect(await writeRecoveryCopy(recoveryCopy(USER.id))).toBe(false)
+    expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([])
+  })
+
+  it('sletter nødkopiene også når brukeren velger en annen konto over arbeidet', async () => {
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    await loseSession()
+    vi.useRealTimers()
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+
+    await useSessionStore.getState().signOut()
+
+    await vi.waitFor(async () => expect(await readRecoveryCopies(USER.id, 'p1')).toEqual([]))
+  })
+
+  it('tar vare på nødkopiene når økten bare går tapt', async () => {
+    await writeRecoveryCopy(recoveryCopy(USER.id))
+    await loseSession()
+    vi.useRealTimers()
+    // Ble den slettet ved en feil, ville det ha skjedd nå.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(await readRecoveryCopies(USER.id, 'p1')).toHaveLength(1)
+  })
+
 })

@@ -77,6 +77,10 @@ import {
   findSplit,
 } from '../../domain/layout'
 import { repository } from '../../persistence/activeRepository'
+import { deleteRecoveryCopy, recoveryOwner } from '../../persistence/recoveryCopy'
+import { findRecoveryCopy, type RecoveryFinding } from '../../state/recovery'
+import { useSessionStore } from '../../state/session'
+import { RecoveryCopyDialog } from './RecoveryCopyDialog'
 import { RepositoryNotFoundError } from '../../persistence/repository'
 import { leaveWhenSaved, startAutosave } from '../../state/autosave'
 import { keepAsCopy } from '../../state/libraryActions'
@@ -334,6 +338,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * a state with no meaning; `null` is the ordinary editor.
    */
   const [imageStep, setImageStep] = useState<ImageStep>(null)
+  /** En nødkopi fra sist presentasjonen var åpen, som venter på brukerens valg. */
+  const [recovery, setRecovery] = useState<RecoveryFinding | null>(null)
   /**
    * The image dialog, and whether it still has a question to ask.
    *
@@ -462,11 +468,16 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     let cancelled = false
     setLoading(true)
     setLoadError(null)
+    // Nødkopien leses før dokumentet vises, så ingen endring rekker å erstatte
+    // den før brukeren har valgt hva som skal skje med den.
+    const owner = recoveryOwner(useSessionStore.getState().userId)
     repository
       .loadPresentation(presentationId)
-      .then((loaded) => {
+      .then(async (loaded) => ({ loaded, finding: await findRecoveryCopy(owner, loaded) }))
+      .then(({ loaded, finding }) => {
         if (cancelled) return
         openLoaded(loaded, openThemeOnLoad, resumeAt?.slideId)
+        setRecovery(finding)
       })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -505,18 +516,61 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
   )
 
   useEffect(() => {
-    const controller = startAutosave(repository)
+    const controller = startAutosave(
+      repository,
+      undefined,
+      recoveryOwner(useSessionStore.getState().userId),
+    )
     autosaveRef.current = controller
+    // Når samme bruker har logget inn igjen over editoren (`AuthGate`), lagres
+    // det som ventet mens innloggingen var borte.
+    const unsubscribeSession = useSessionStore.subscribe((state, previous) => {
+      // Bare for samme bruker: en annen som logger inn, skal aldri få lagret den
+      // forriges dokument med sin økt (porten tømmer da alt fra den forrige).
+      if (previous.status === 'expired' && state.status === 'signed-in' && state.userId === previous.userId) {
+        void controller.flush()
+      }
+    })
     return () => {
       // No flush here. Leaving through the toolbar is what guarantees the last
       // change is stored, and a second flush from unmount could only race it —
       // by the time this runs the editor is gone and a failure would have
       // nowhere to report to. Closing the tab is still covered by the
       // controller's own pagehide and visibility handlers.
+      unsubscribeSession()
       controller.stop()
       autosaveRef.current = null
     }
   }, [])
+
+  /** Gjenopprett nødkopien: en vanlig endring, som autosave lagrer. */
+  const restoreRecovery = useCallback(() => {
+    if (recovery) {
+      // Kopiene slettes først når denne editoren har lagret endringene.
+      autosaveRef.current?.inheritRecoveryCopies(recovery.copies)
+      useEditorStore.getState().replaceDocument(recovery.copy.document)
+    }
+    setRecovery(null)
+  }, [recovery])
+
+  const discardRecovery = useCallback(async () => {
+    if (recovery) await Promise.all(recovery.copies.map((copy) => deleteRecoveryCopy(copy)))
+    setRecovery(null)
+  }, [recovery])
+
+  /*
+   * En nødkopi som ikke bygger på det som er lagret nå, er en lagringskonflikt
+   * som ble oppdaget ved åpning: samme valg som når autosave får en. Den
+   * lagrede versjonen er allerede den som vises, så «Åpne nyeste versjon»
+   * bare forkaster kopien.
+   */
+  const keepRecoveryAsCopy = useCallback(async () => {
+    if (!recovery) return
+    const copy = await keepAsCopy(recovery.copy.document)
+    await discardRecovery()
+    notify.success(`Endringene dine er lagret som «${copy.title}». Den andre versjonen er uendret.`)
+    onOpen(copy.id)
+  }, [discardRecovery, onOpen, recovery])
 
   /* -------------------------------------------------------------- *
    * Sharing
@@ -2666,6 +2720,19 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         />
       </Modal>
 
+      {recovery?.kind === 'restorable' && (
+        <RecoveryCopyDialog
+          copy={recovery.copy}
+          onRestore={restoreRecovery}
+          onDiscard={() => void discardRecovery()}
+        />
+      )}
+      <SaveConflictDialog
+        open={recovery?.kind === 'conflict'}
+        title={recovery?.copy.document.title ?? presentation.title}
+        onKeepCopy={keepRecoveryAsCopy}
+        onOpenLatest={discardRecovery}
+      />
 
       <ConfirmDialog
         open={depositBreak !== null}
