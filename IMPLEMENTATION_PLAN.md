@@ -7998,8 +7998,10 @@ Lock mens den lever, så en annen fane med samme presentasjon verken skriver
 over, sletter eller tilbyr den. Kopien lagres med revisjonen til det lagrede
 dokumentet endringene bygger på, og slettes når lagringen har gått gjennom, når
 konflikten er løst, når brukeren selv logger ut (også via «Logg inn som en annen
-bruker», som forkaster det ulagrede), når en annen bruker logger inn, og når den
-er eldre enn 30 dager. Nødkopien er ingen
+bruker», som forkaster det ulagrede; kopier som en levende editor i en annen fane
+eier, står, fordi den fanen selv lagrer dem eller tilbyr dem på nytt), når en
+annen bruker logger inn, og når den er eldre enn 30 dager. Etter utlogging
+skriver ingen editor i fanen nye kopier for brukeren før hen logger inn igjen. Nødkopien er ingen
 lagringsvei: den leses bare når presentasjonen åpnes, og bare kopier uten en
 levende editor regnes med (den nyeste tilbys). Bygger den på den lagrede
 versjonen, tilbys den gjenopprettet, og
