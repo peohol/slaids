@@ -665,10 +665,11 @@ Production.
   sier «kunne ikke hente historikk fra GitHub»). Overstyr da ett bygg med
   `SLAIDS_ALLOW_OLDER_BUILD=1` i Vercel-prosjektet, og fjern den etterpå.
 - **Forhåndsvisning** bygges bare for en commit som har `[forhåndsvisning]` i
-  commitmeldingen. Bruk det når et menneske må se eller prøve en UI-endring før
-  sammenslåing: sett merket på commiten som er klar til vurdering, ikke på hver
-  commit underveis, og merk PR-en med etiketten «krever menneskelig
-  godkjenning». Lenken til forhåndsvisningen kommer i PR-en fra Vercel.
+  commitmeldingen. Bruk det bare når `REVIEW.md` § 6 krever at Peder ser eller
+  prøver en UI-endring før sammenslåing: sett merket på commiten som er klar til
+  vurdering, ikke på hver commit underveis, og merk PR-en med etiketten
+  «krever menneskelig godkjenning». Lenken til forhåndsvisningen kommer i PR-en
+  fra Vercel.
 
 **Faner som står åpne over en ny utrulling** (sak #261). Etter en ny
 produksjonsutrulling svarer slaids.no 404 på filnavnene fra forrige bygg, så en

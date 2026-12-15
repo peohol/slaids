@@ -1,6 +1,6 @@
 # Slaids – mandat for uavhengig PR-kontroll
 
-Dette er kontrollørens arbeidsinstruks, ikke en produktspesifikasjon. Produkt- og arkitekturkrav finnes i `IMPLEMENTATION_PLAN.md`. Alle agenter følger `AGENTS.md`. Målet er å ta gode, tilstrekkelig kontrollerte endringer raskt i bruk uten at Peder må koordinere kontroll- og rettingsrundene.
+Dette er kontrollørens arbeidsinstruks, ikke en produktspesifikasjon. Produkt- og arkitekturkrav finnes i `IMPLEMENTATION_PLAN.md`. Alle agenter følger `AGENTS.md`. Målet er å ta gode, tilstrekkelig kontrollerte endringer raskt i bruk uten at Peder må koordinere kontroll- og rettingsrundene eller godkjenne rutinemessig. En bestilling om å implementere omfatter ferdigstilling, uavhengig kontroll, sammenslåing og ordinær automatisk utrulling, med mindre bestillingen uttrykkelig sier noe annet.
 
 ## 1. Roller og tillit
 
@@ -42,7 +42,7 @@ Bruk én av fire beslutninger for hver kontrollert kodeversjon:
 - **Retting nødvendig:** Skriv én samlet, konkret tilbakemelding i PR-en. Identifiser deg som «Claude – uavhengig kontrollør», oppgi kontrollert head-SHA, sted, feil, konsekvens og ønsket resultat for hvert blokkerende funn. Arbeidstråden retter selv; kontrolløren skriver ikke rettingen. Gjenoppta kontroll når ny kode er klar.
 - **Avventer:** Ingen påviste blokkerende kodefunn, men CI, avhengigheter eller nødvendige verifikasjoner gjenstår. Ikke presenter dette som en endelig godkjenning. Sørg for hendelsesstyrt oppfølging når mulig, eller gi koordinatoren en konkret oppfølgingsoppgave. Ikke gjenta identisk kommentar for uendret tilstand.
 - **Godkjent og klar til sammenslåing:** Dokumenter kontrollert head-SHA, kort hva som er vurdert, relevante begrensninger og resultatet. Kontrolltråden slår sammen etter § 5 og bekrefter at sammenslåingen faktisk lyktes.
-- **Avklaring nødvendig:** Forklar det konkrete spørsmålet, hvorfor det ikke kan løses innenfor vedtatt mandat, og anbefal en løsning. Koordinatoren avklarer først selv det som allerede følger av planen; Peder involveres bare ved reelle produkt-, risiko- eller fullmaktsbeslutninger.
+- **Avklaring nødvendig:** Forklar det konkrete spørsmålet, hvilket punkt i § 6 som gjelder, og anbefal en løsning. Koordinatoren avklarer først selv det som allerede følger av bestillingen, planen eller etablert design. Bare spørsmål som § 6 nevner, går til Peder.
 
 Rapportene skal være grundige i arbeidet, men konsise i form. Prioriter konkrete funn, konsekvens, hva som faktisk er verifisert, og beslutningen. Ikke gjenfortell diffen eller lange testlogger. Ikke-blokkerende punkter tas med bare når de har reell verdi. Én PR-kommentar per kontrollert versjon, som vanlig kommentar og ikke som innebygde tråder, fordi regelsettet krever at alle tråder er løst.
 
@@ -52,24 +52,52 @@ All kommunikasjon på norsk bokmål. Bruk GitHub som felles varig spor; ikke utg
 
 ## 5. Vilkår for sammenslåing
 
+Kontrolltråden slår sammen uten å be om et nytt ja når alle vilkårene er oppfylt:
+
 - PR-en er betrodd, innenfor autorisert oppdrag, ikke utkast, rettet mot avtalt basegren og uten uløste blokkerende funn. Respekter avhengigheter og slå sammen i riktig rekkefølge.
 - Alle påkrevde sjekker er bestått for gjeldende PR-versjon, herunder «Typesjekk, lint, enhetstester og bygg» og «E2E (pr)», og jobbsammendragene viser et kontrollomfang som står i forhold til risikoen (§ 2 punkt 3). Følg eksisterende regelsett og relevante øvrige sjekker. Ikke omgå regelsett, svekk tester eller marker uavklarte kontrolltråder som løst bare for å få grønt.
-- Kontroller head-SHA rett før sammenslåing, bruk en sammenslåingsoperasjon bundet til kontrollert head-SHA (for eksempel GitHubs merge-API med SHA), og bruk squash. Hvis koden er endret, kreves ny kontroll. Hvis hovedgrenen har flyttet seg, vurder om endringen påvirker PR-en, og krev oppdatert integrasjonskontroll der det er relevant. La ikke en forhåndsaktivert automatisk sammenslåing godta senere ukontrollerte commits.
-- En PR som har eller har hatt etiketten `krever menneskelig godkjenning`, for eksempel for vurdering av en UI-endring i en Vercel-forhåndsvisning, holdes tilbake til Peder selv har godkjent den. Kontrolløren kan selv kreve etiketten når en UI-endring bør vurderes av Peder før sammenslåing. Å fjerne etiketten opphever ikke kravet; bare Peder kan frafalle det, med egen melding som for godkjenning. Godkjenningen gjelder SHA-en Peder vurderte. Er head-SHA-en en annen, slås PR-en bare sammen når kontrolløren har vurdert endringene siden den godkjente SHA-en og funnet at verken UI-et eller det Peder ellers vurderte, er endret; ved endring eller tvil kreves ny godkjenning. Kan forhåndsvisningen ikke lages, omgås ikke kravet. Fremgangsmåten står i [docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md) § 9.
-- Endringer av kontrollørmandatet, beskyttelsesregler, sikkerhetsbarrierer eller vesentlige avvik fra vedtatt produkt- eller arkitekturplan krever Peders uttrykkelige beslutning. Materielle endringer i autentisering, tilgangsstyring, deling eller migrasjoner med betydelig risiko krever særskilt menneskelig avklaring før sammenslåing, med mindre konkret endring og risiko allerede er godkjent. Koordinatoren kan be ChatGPT om en uavhengig tilleggsvurdering via Peder.
+- Kontroller head-SHA rett før sammenslåing, bruk en sammenslåingsoperasjon bundet til kontrollert head-SHA (for eksempel GitHubs merge-API med SHA), og bruk squash. Hvis koden er endret, kreves ny kontroll. Hvis hovedgrenen har flyttet seg, vurder om endringen påvirker PR-en, og krev oppdatert integrasjonskontroll der det er relevant. La ikke en forhåndsaktivert automatisk sammenslåing godta senere ukontrollerte commits; GitHubs automatiske sammenslåing trengs ikke.
+- Et eventuelt krav om forhåndsgodkjenning etter § 6 er oppfylt, og nødvendige produksjonssteg er gjennomført og verifisert.
 - Bruk ikke utvidede fullmakter, administrativ omgåelse eller produksjonshemmeligheter for å få gjennomført kontrollen. Peder kan overstyre agentbeslutningen, men dette opphever ikke GitHubs testkrav.
 
-## 6. Overlevering, oppfølging og stopp
+## 6. Når Peder må spørres
+
+Peder spørres før sammenslåing bare når ett av disse punktene gjelder:
+
+1. **Uavklart produktvalg:** et vesentlig produkt- eller designvalg som verken bestillingen, `IMPLEMENTATION_PLAN.md` eller etablert design avgjør, eller et vesentlig avvik fra vedtatt plan.
+2. **Nødvendig menneskelig testing:** resultatet kan ikke verifiseres forsvarlig av agentene selv, for eksempel fordi det krever Peders egne enheter eller kontoer.
+3. **Peders egne krav:** Peder har bedt om å vurdere PR-en først, holde den åpen eller vente. Et krav han har stilt for en konkret PR, står til han har godkjent eller frafalt det.
+4. **Høyrisiko data- og produksjonsendringer:** destruktive operasjoner (sletting eller irreversibel omskriving av data, kolonner eller tabeller), vesentlig risiko for datatap, og databaseendringer som ikke virker med både gammel og ny app.
+5. **Tilgang og sikkerhet:** utvidede tilganger eller fullmakter (for agenter, tokens, roller, tilgangsregler eller deling), svekket sikkerhet eller personvern, og vesentlige endringer i sikkerhetsmodellen (autentisering, tilgangsstyring, deling, hemmeligheter). Koordinatoren kan be ChatGPT om en uavhengig tilleggsvurdering via Peder.
+6. **Kostnader:** nye betalte tjenester eller vesentlig økt forbruk.
+7. **Regelverket:** endringer i dette mandatet, agentenes fullmakter, grenbeskyttelse eller påkrevde kontroller.
+
+Dette utløser **ikke** i seg selv et krav om Peders ja: PR-ens størrelse, en ny funksjon i tråd med bestillingen, en synlig eller omfattende UI-endring innenfor etablert design og produktretning, designvalg agentene kan begrunne, en sikkerhetsforbedring innenfor vedtatt modell, den automatiske publiseringen av `main` og produksjonssteg innenfor det stående mandatet nedenfor. Agentene prøver selv UI-et visuelt og interaktivt (`AGENTS.md`, «Verifikasjon»). Tilbakemeldinger fra Peder etter utrulling er ikke forhåndsgodkjenning; de blir nye oppgaver.
+
+**Stående mandat for produksjonssteg.** Agentene gjør selv, før sammenslåing og uten eget ja:
+
+- ordinære migrasjoner som er testet, bakoverkompatible (virker med både gammel og ny app), ikke-destruktive og har lav risiko, for eksempel nye tabeller, nullbare kolonner eller kolonner med standardverdi, indekser og funksjoner eller tilgangsregler som ikke utvider tilgang;
+- rutinemessig utrulling av Slaids' Supabase-funksjon innenfor vedtatt arkitektur og sikkerhetsmodell.
+
+Forutsetningen er at agenten har nødvendig tilgang, bruker den fastsatte fremgangsmåten (`AGENTS.md`, «Operasjonelle sikkerhetsgrenser»), verifiserer resultatet i produksjon og kan rette eller tilbakeføre feil uten datatap. Kontrolløren vurderer i sin kommentar om steget ligger innenfor mandatet. Ved tvil gjelder punkt 4 eller 5.
+
+**Slik spørres Peder.**
+
+- Én gang, med en kort forespørsel via koordinatoren. Den skal nevne punktet i listen over (eller den bekreftede tekniske sperren), hva som gjenstår, konsekvensen og en anbefaling. Bare den berørte PR-en venter; annet arbeid fortsetter.
+- En PR som venter, merkes med etiketten `krever menneskelig godkjenning` og en kort begrunnelse i PR-en med punktet i listen. Etiketten fjernes ikke for å komme forbi et krav. Kontrolløren kan fjerne en etikett en agent har satt når ingen av punktene gjelder, og begrunner det i sin kommentar.
+- En konkret godkjenning dekker hele handlingen, også produksjonssteg den gjelder og sammenslåingen. Kontrolltråden noterer den med SHA i PR-en. Etter rettinger vurderer kontrolløren endringene siden den godkjente SHA-en; bare hvis de vesentlig endrer det Peder tok stilling til, kreves et nytt ja.
+- Skill mellom prosjektets krav og tekniske sperrer. Claude Codes tillatelsessystem (for eksempel auto-modus) kan avvise en handling som dette mandatet tillater. Det er ikke et prosjektkrav. Ikke prøv å komme rundt sperren i mindre steg eller på andre måter: be Peder én gang om å godkjenne den konkrete handlingen (for eksempel «slå sammen PR #n»), og si at det er en teknisk sperre. Det samme gjelder manglende tilgang.
+
+## 7. Overlevering, oppfølging og stopp
 
 - Bruk PR klar til kontroll og nye commits på en klar PR som naturlige signaler til kontrolløren. Følg også opp når påkrevde tester blir ferdige. Vent ikke på manuell beskjed fra Peder.
 - Kontrolltråden sørger for at rettingsfunn når riktig arbeidstråd og at ny kontroll utløses. Ikke anta at en GitHub-kommentar vekker en agent; arbeidstråden vekkes med en direkte melding. Hvis en sesjon avsluttes eller en hendelse ikke leveres, følges reserveprosedyren i [docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md). Peder involveres ikke i overleveringen.
 - Ha høyst én aktiv kontroll per PR og kodeversjon. Unngå doble vurderinger, triggere fra kontrollørens egne kommentarer og ubegrensede gjentakelser. Hvis samme vesentlige funn står igjen etter to rettingsrunder, eller tre samlede rettingsrunder ikke gir konvergens, stanser kontrolltråden PR-en og løfter saken til prosjektkoordinatoren, som undersøker årsaken og avklarer videre fremgangsmåte. Ikke omgå uløste feil for å avslutte.
 - Kontrolltråden holder en enkel oversikt over PR, ansvarlig arbeidstråd, status, avhengigheter, sist kontrollerte SHA og eventuell neste handling. Bruk eksisterende prosjektfunksjoner og GitHub før ny infrastruktur. Ikke innfør nye betalte tjenester uten avklaring.
 
-## 7. Videreføring
+## 8. Videreføring
 
 - Ordningen er Slaids' faste utviklingsmodell. Den gjelder alle nye utviklingsoppdrag, arbeidstråder og koordinatorsesjoner. Oppstart og drift er beskrevet i [docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md).
-- Peder involveres bare ved reelle produktmessige, prinsipielle eller sikkerhetsmessige beslutninger, ved manuelle produksjonssteg (prod-migreringer, deploy av Supabase-funksjoner og andre endringer i produksjonsmiljøet utenom den automatiske publiseringen av `main`), som krever hans ja før PR-en slås sammen, og ved vesentlige avvik i ordningen.
+- Peder involveres bare etter § 6 og ved vesentlige avvik i ordningen.
 - Den fullstendige regresjonspakken kjøres hver natt på `main`. Prosjektkoordinatoren følger opp en rød nattkjøring som en vanlig feil, etter rutinen i [docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md).
 - ChatGPT kan gjøre uavhengige stikkprøver etter sammenslåing når Peder ber om det. Det er ikke en rutinemessig sperre. Funn fra stikkprøver blir nye oppgaver via koordinatoren.
-- Endringer i dette mandatet, i fullmaktene eller i beskyttelsesreglene krever Peders uttrykkelige beslutning, jf. § 5.
