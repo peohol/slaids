@@ -58,19 +58,19 @@ Kontrolltråden slår sammen uten å be om et nytt ja når alle vilkårene er op
 - Alle påkrevde sjekker er bestått for gjeldende PR-versjon, herunder «Typesjekk, lint, enhetstester og bygg» og «E2E (pr)», og jobbsammendragene viser et kontrollomfang som står i forhold til risikoen (§ 2 punkt 3). Følg eksisterende regelsett og relevante øvrige sjekker. Ikke omgå regelsett, svekk tester eller marker uavklarte kontrolltråder som løst bare for å få grønt.
 - Kontroller head-SHA rett før sammenslåing, bruk en sammenslåingsoperasjon bundet til kontrollert head-SHA (for eksempel GitHubs merge-API med SHA), og bruk squash. Hvis koden er endret, kreves ny kontroll. Hvis hovedgrenen har flyttet seg, vurder om endringen påvirker PR-en, og krev oppdatert integrasjonskontroll der det er relevant. La ikke en forhåndsaktivert automatisk sammenslåing godta senere ukontrollerte commits; GitHubs automatiske sammenslåing trengs ikke.
 - Et eventuelt krav om forhåndsgodkjenning etter § 6 er oppfylt, og nødvendige produksjonssteg er gjennomført og verifisert.
-- Bruk ikke utvidede fullmakter, administrativ omgåelse eller produksjonshemmeligheter for å få gjennomført kontrollen. Peder kan overstyre agentbeslutningen, men dette opphever ikke GitHubs testkrav.
+- Bruk ikke utvidede fullmakter, administrativ omgåelse eller produksjonshemmeligheter for å få gjennomført kontrollen. Tilgang til produksjonen brukes bare til produksjonssteg innenfor det stående mandatet i § 6 eller som Peder har godkjent. Peder kan overstyre agentbeslutningen, men dette opphever ikke GitHubs testkrav.
 
 ## 6. Når Peder må spørres
 
-Peder spørres før sammenslåing bare når ett av disse punktene gjelder:
+Peder spørres før sammenslåing bare når ett av disse punktene gjelder, eller når en bekreftet teknisk sperre hindrer en handling mandatet tillater (se «Slik spørres Peder»):
 
 1. **Uavklart produktvalg:** et vesentlig produkt- eller designvalg som verken bestillingen, `IMPLEMENTATION_PLAN.md` eller etablert design avgjør, eller et vesentlig avvik fra vedtatt plan.
 2. **Nødvendig menneskelig testing:** resultatet kan ikke verifiseres forsvarlig av agentene selv, for eksempel fordi det krever Peders egne enheter eller kontoer.
 3. **Peders egne krav:** Peder har bedt om å vurdere PR-en først, holde den åpen eller vente. Et krav han har stilt for en konkret PR, står til han har godkjent eller frafalt det.
-4. **Høyrisiko data- og produksjonsendringer:** destruktive operasjoner (sletting eller irreversibel omskriving av data, kolonner eller tabeller), vesentlig risiko for datatap, og databaseendringer som ikke virker med både gammel og ny app.
+4. **Høyrisiko data- og produksjonsendringer:** destruktive operasjoner (sletting eller irreversibel omskriving av data, kolonner eller tabeller), vesentlig risiko for datatap, databaseendringer som ikke virker med både gammel og ny app, og andre produksjonssteg utenfor det stående mandatet nedenfor (for eksempel migrasjoner som ikke har lav risiko, innstillinger i Supabase eller Vercel, miljøvariabler og Auth-oppsett).
 5. **Tilgang og sikkerhet:** utvidede tilganger eller fullmakter (for agenter, tokens, roller, tilgangsregler eller deling), svekket sikkerhet eller personvern, og vesentlige endringer i sikkerhetsmodellen (autentisering, tilgangsstyring, deling, hemmeligheter). Koordinatoren kan be ChatGPT om en uavhengig tilleggsvurdering via Peder.
 6. **Kostnader:** nye betalte tjenester eller vesentlig økt forbruk.
-7. **Regelverket:** endringer i dette mandatet, agentenes fullmakter, grenbeskyttelse eller påkrevde kontroller.
+7. **Regelverket:** endringer i dette mandatet, agentenes fullmakter, grenbeskyttelse, påkrevde kontroller eller de operasjonelle sikkerhetsgrensene i `AGENTS.md`.
 
 Dette utløser **ikke** i seg selv et krav om Peders ja: PR-ens størrelse, en ny funksjon i tråd med bestillingen, en synlig eller omfattende UI-endring innenfor etablert design og produktretning, designvalg agentene kan begrunne, en sikkerhetsforbedring innenfor vedtatt modell, den automatiske publiseringen av `main` og produksjonssteg innenfor det stående mandatet nedenfor. Agentene prøver selv UI-et visuelt og interaktivt (`AGENTS.md`, «Verifikasjon»). Tilbakemeldinger fra Peder etter utrulling er ikke forhåndsgodkjenning; de blir nye oppgaver.
 
