@@ -32,8 +32,9 @@ Alle agent-PR-er kontrolleres uavhengig og slås sammen etter [REVIEW.md](REVIEW
 
 - Koordinatoren fordeler arbeidet, avklarer avhengigheter og følger fremdriften til PR-ene er slått sammen, avsluttet eller eksplisitt avventer en beslutning.
 - Arbeidstråden dokumenterer oppgave, akseptansekriterier (eventuelt med peker til planen), gjennomførte tester og kjente begrensninger i PR-en. Bruk utkast mens arbeidet pågår, og meld PR-en klar til kontroll når den er ferdig. Arbeidstråden retter funn fra kontrolløren og Codex, svarer i PR-en og melder den nye versjonen klar. Den slår ikke sammen egen PR.
-- Den uavhengige kontrolløren har ikke skrevet endringen. Den kontrollerer hver PR-versjon, gir tilbakemelding og slår sammen innenfor mandatet i `REVIEW.md`. Peder beholder sin fullmakt.
-- Peder skal ikke måtte videreformidle PR-numre, be om ny kontroll eller slå sammen. Han involveres bare ved reelle produktmessige, prinsipielle eller sikkerhetsmessige beslutninger. Prod-migreringer, deploy av Supabase-funksjoner og andre manuelle produksjonssteg krever fortsatt hans ja, og gjøres før PR-en slås sammen. At sammenslåingen publiserer `main` automatisk, krever ikke i seg selv hans ja; vilkårene i `REVIEW.md` § 5 gjelder fortsatt. Ved forhold som krever avklaring etter mandatet, stans den berørte PR-en og løft spørsmålet til koordinatoren.
+- Den uavhengige kontrolløren har ikke skrevet endringen. Den kontrollerer hver PR-versjon, gir tilbakemelding og slår sammen innenfor mandatet i `REVIEW.md` uten å be om et nytt ja. Peder beholder sin fullmakt og kan be om at en PR holdes åpen.
+- **En bestilling om å implementere omfatter ferdigstilling, uavhengig kontroll, sammenslåing og ordinær automatisk utrulling**, også produksjonssteg innenfor det stående mandatet i `REVIEW.md` § 6. Unntak er uttrykkelige avgrensninger i bestillingen, for eksempel bare å utrede, lage en prototype eller holde en PR åpen.
+- Peder skal ikke måtte videreformidle PR-numre, be om ny kontroll eller slå sammen. Agentene velger selv forsvarlige løsninger innenfor etablert design og produktretning. Tilfellene der Peder må spørres før sammenslåing, står uttømmende i `REVIEW.md` § 6. Stans i så fall bare den berørte PR-en, still spørsmålet én gang via koordinatoren og fortsett annet arbeid.
 
 ## Viktige tekniske grenser
 
@@ -54,17 +55,17 @@ Testomfanget skal stå i forhold til endringens risiko. Arbeidsdelingen er:
 - **CI** velger kontrollene før sammenslåing ut fra hele PR-ens endring, med nivåene ingen, lav, moderat og høy fra `scripts/ci-plan.mjs`. Jobbsammendraget sier nivået, hva som ble kjørt og hvorfor resten ikke trengtes. Detaljer i [docs/E2E_CI.md](docs/E2E_CI.md). Ikke kjør lokalt det CI uansett kjører, bare for gjentakelsens skyld.
 - **Kontrolløren** vurderer om testene er tilstrekkelige og kjører egne tester når de gir reell trygghet ([REVIEW.md](REVIEW.md)).
 - Oppgi i PR-en hvilke tester du faktisk har kjørt. Ikke påstå at noe er testet uten at det er gjort.
-- Vercel-forhåndsvisning lages bare når et menneske må vurdere en UI-endring før sammenslåing ([docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md)).
+- Vercel-forhåndsvisning lages bare når `REVIEW.md` § 6 krever at Peder vurderer eller prøver en UI-endring før sammenslåing ([docs/AGENT_COORDINATION.md](docs/AGENT_COORDINATION.md) § 9).
 
 ## Operasjonelle sikkerhetsgrenser
 
 - Supabase deles med mdeditz. **Bruk aldri `supabase db push`, `migration repair` eller `db pull` til Slaids-migrasjoner.** Bruk `scripts/deploy-migrations.sh` og Slaids' egen historikk i `public.slaids_migrations`.
 - Deploy aldri Supabase-funksjoner med `--prune`. Slaids eier bare egne `slaids_`-objekter og egen Edge Function.
-- Utrulling må tåle eldre appversjoner: åpne faner kjører gammel kode en stund, og prod-migreringer kjøres før fletting. Databaseendringer må derfor virke med både gammel og ny app, og inkompatible endringer innføres trinnvis. Endringer i presentasjonsformatet går via `schemaVersion` og `src/domain/migrations.ts`.
+- Utrulling må tåle eldre appversjoner: åpne faner kjører gammel kode en stund, og prod-migreringer kjøres før sammenslåing (fullmakt i `REVIEW.md` § 6, fremgangsmåte i `docs/AGENT_COORDINATION.md` § 5). Databaseendringer må derfor virke med både gammel og ny app, og inkompatible endringer innføres trinnvis. Endringer i presentasjonsformatet går via `schemaVersion` og `src/domain/migrations.ts`.
 - Hemmeligheter og service-role-nøkler skal aldri til frontend eller variabler med `VITE_`-prefiks. Ikke legg nye `.ts`-filer under `api/` uten å verifisere Vercel-rutingen.
 
 ## Vedlikehold av AGENTS.md
 
-- Reglene bygger på de felles prinsippene i [peohol/app-prinsipper](https://github.com/peohol/app-prinsipper) (`PRINSIPPER.md`), innarbeidet til og med commit `f706b2c` (13.12.2026). Denne filen, `REVIEW.md` og `docs/AGENT_COORDINATION.md` gjør dem operative for Slaids. Vesentlige avvik: ingen. Kjente mangler følges opp som GitHub-saker. Nye versjoner av prinsippene gjelder først når de er innarbeidet her etter uttrykkelig oppdatering; oppdater da commit-referansen.
+- Reglene bygger på de felles prinsippene i [peohol/app-prinsipper](https://github.com/peohol/app-prinsipper) (`PRINSIPPER.md`), innarbeidet til og med commit `f887958` (15.12.2026). Denne filen, `REVIEW.md` og `docs/AGENT_COORDINATION.md` gjør dem operative for Slaids. Vesentlige avvik: ingen. Kjente mangler følges opp som GitHub-saker. Nye versjoner av prinsippene gjelder først når de er innarbeidet her etter uttrykkelig oppdatering; oppdater da commit-referansen.
 - Endre bare filen etter uttrykkelig ønske om nye prosjektinstruksjoner, eller ved reell endring av varige, tverrgående regler. Før en regel legges til, vurder om en eksisterende bør endres, slås sammen eller slettes.
 - Hold denne filen kort (helst langt under 200 linjer). Detaljer hører hjemme i normativ plan, kode, tester eller oppgavespesifikk dokumentasjon. Ikke kopier historikk, løste feil eller subsystemdetaljer hit. Ikke importer hele `README.md` med `@README.md`: det ville laste hele den lange filen inn i hver sesjon.
