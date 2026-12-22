@@ -255,7 +255,7 @@ describe('VideoSurface', () => {
     const reportCramped = vi.fn()
     const shown = (hidden: boolean) => (
       <PoseDrawingProvider
-        value={{ resolved: new Map([['a', { opacity: hidden ? 0 : 1, x: 0, y: 0, hidden }]]), box: () => null, part: () => ({}) }}
+        value={{ pose: new Map(), titleRealigned: false, resolved: new Map([['a', { opacity: hidden ? 0 : 1, x: 0, y: 0, hidden }]]), box: () => null, part: () => ({}) }}
       >
         <VideoPlaybackProvider
           value={capability({ allowedProviders: ['youtube'], autoplayChoice: 'a', reportAutoplayReady, claimAutoplay, reportCramped })}
@@ -286,7 +286,7 @@ describe('VideoSurface', () => {
     const closeLarge = vi.fn()
     const shown = (hidden: boolean) => (
       <PoseDrawingProvider
-        value={{ resolved: new Map([['a', { opacity: hidden ? 0 : 1, x: 0, y: 0, hidden }]]), box: () => null, part: () => ({}) }}
+        value={{ pose: new Map(), titleRealigned: false, resolved: new Map([['a', { opacity: hidden ? 0 : 1, x: 0, y: 0, hidden }]]), box: () => null, part: () => ({}) }}
       >
         <VideoPlaybackProvider value={capability({ largeOpen: true, closeLarge })}>
           <VideoSurface video={media()} variant="zone" playKey="a" />

@@ -117,6 +117,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `keyframes-compact.spec.ts` | – | presentasjon, mobil | Redigeringsflaten for nøkkelbilder på liten skjerm: velge, skjule, bruke hurtigvalg, angre og spille av uten tastatur |
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |
 | `keyframes-shortcuts.spec.ts` | ja | presentasjon | Kjernen: tre kort avdekkes med tre valg og tre trykk, og en hurtiginnstilling brukes, lagres, endres og slettes. Presentasjon: fremheving, og hvilke innstillinger som passer det valgte |
+| `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
 | `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, og en slide uten nøkkelbilder |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |

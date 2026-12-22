@@ -9,7 +9,7 @@ import type { Slide } from '../types'
 import { canHaveKeyframes, slideElements, type KeyframedSlide, type SlideElement } from './elements'
 import { stepsToKeyframes } from './fromSteps'
 import { isOutsideSlide, offsetInPixels, offsetLimits, type ElementFrames, type Offset } from './offsets'
-import type { ElementPose, ElementState, Keyframe, ResolvedElement, ResolvedPose, SlidePose } from './types'
+import type { ElementId, ElementPose, ElementState, Keyframe, ResolvedElement, ResolvedPose, SlidePose } from './types'
 
 const NO_KEYFRAMES: readonly Keyframe[] = Object.freeze([])
 
@@ -67,16 +67,28 @@ export function slidePoseAt(slide: Slide, index: number): SlidePose | null {
 const TOP: Offset & { opacity: number } = Object.freeze({ x: 0, y: 0, opacity: 1 })
 
 /**
+ * Det som er skjult også når det står inne på sliden: samlet opasitet er 0,
+ * eller elementet er et tittelpanel som er nede, eller teksten i det.
+ */
+export function hiddenInPlace(slide: KeyframedSlide, pose: SlidePose): ReadonlySet<ElementId> {
+  const hidden = new Set<ElementId>()
+  for (const { id, parentId } of slideElements(slide)) {
+    const own = pose.get(id)
+    if (own?.opacity === 0 || own?.panel === 'down' || (parentId !== null && hidden.has(parentId))) hidden.add(id)
+  }
+  return hidden
+}
+
+/**
  * Det som tegnes: opasiteten ganget og forskyvningen lagt sammen nedover i
  * hierarkiet, og kantnavn og tall gjort om til hele px innenfor grensene.
  *
- * Den ene definisjonen av `hidden`: samlet opasitet er 0, rammen ligger helt
- * utenfor sliden, eller elementet er et tittelpanel som er nede, eller teksten
- * i det. `frames` er `elementFrames` for samme slide og tilstand.
+ * Den ene definisjonen av `hidden`: elementet er skjult der det står
+ * (`hiddenInPlace`), eller rammen ligger helt utenfor sliden. `frames` er `elementFrames` for samme slide og tilstand.
  */
 export function resolvePose(slide: KeyframedSlide, pose: SlidePose, frames: ElementFrames): ResolvedPose {
   const resolved = new Map<string, ResolvedElement>()
-  const closed = new Set<string>()
+  const inPlace = hiddenInPlace(slide, pose)
   for (const { id, parentId } of slideElements(slide)) {
     const own = pose.get(id)
     const frame = frames.get(id)
@@ -86,8 +98,7 @@ export function resolvePose(slide: KeyframedSlide, pose: SlidePose, frames: Elem
     const x = above.x + offsetInPixels(own.x, limits.x)
     const y = above.y + offsetInPixels(own.y, limits.y)
     const opacity = above.opacity * own.opacity
-    if (own.panel === 'down' || (parentId !== null && closed.has(parentId))) closed.add(id)
-    resolved.set(id, { opacity, x, y, hidden: opacity === 0 || closed.has(id) || isOutsideSlide(frame, { x, y }) })
+    resolved.set(id, { opacity, x, y, hidden: inPlace.has(id) || isOutsideSlide(frame, { x, y }) })
   }
   return resolved
 }

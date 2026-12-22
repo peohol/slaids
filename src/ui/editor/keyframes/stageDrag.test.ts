@@ -6,7 +6,7 @@ import { frameGeometry, type MeasuredBoxes } from '../../../domain/keyframes/off
 import { slidePoseAt } from '../../../domain/keyframes/pose'
 import { keyframeTestDeck, testSlideOf } from '../../../domain/keyframes/testSlide'
 import type { ElementState } from '../../../domain/keyframes/types'
-import { draggedTo, movableElement, movableSelection, moveStageDrag, startStageDrag } from './stageDrag'
+import { draggedTo, movableElement, movableSelection, moveStageDrag, startStageDrag, steppedOffsets } from './stageDrag'
 
 /** Kort A er 728 × 679 på x 48, y 163, med skygge 16 px ut på sidene, 11 opp og 21 ned. */
 const { deck, a, b, c, group } = keyframeTestDeck()
@@ -97,5 +97,28 @@ describe('et drag', () => {
     const [to] = draggedTo(start({ [group.id]: { x: 40, y: -20 } }, [b.id]))
     const [still] = draggedTo(start({}, [b.id]))
     expect(to.zone).toEqual({ ...still.zone, x: still.zone.x + 40, y: still.zone.y - 20 })
+  })
+})
+
+describe('piltastene i tallfeltene', () => {
+  const step = (states: Record<string, ElementState>, axis: 'x' | 'y', delta: number, measured?: MeasuredBoxes) => {
+    const slide = { ...testSlideOf(deck), keyframes: [{ id: 'k', elements: states }] }
+    return steppedOffsets({ slide, geometry: frameGeometry(deck.theme), pose: slidePoseAt(slide, 0)!, measured }, Object.keys(states), axis, delta)
+  }
+
+  it('flytter hvert element fra sin egen kant', () => {
+    // A går til 776 med luft, og 16 px skygge til: grensen er 792. B står 776 lenger til høyre: 1568.
+    expect(step({ [a.id]: { x: 'left' }, [b.id]: { x: 'left' } }, 'x', 1)).toEqual({ [a.id]: { x: -791 }, [b.id]: { x: -1567 } })
+    expect(step({ [a.id]: { x: 5 }, [b.id]: { x: -20 } }, 'x', 10)).toEqual({ [a.id]: { x: 15 }, [b.id]: { x: -10 } })
+  })
+
+  it('gjør ingenting utover fra en kant, og lagrer kanten når den er nådd', () => {
+    expect(step({ [a.id]: { x: 'left' } }, 'x', -1)).toEqual({})
+    expect(step({ [a.id]: { x: -791 } }, 'x', -1)).toEqual({ [a.id]: { x: 'left' } })
+  })
+
+  it('regner kanten til en tittel fra bredden den er tegnet med', () => {
+    const drawn = new Map([[TITLE_NODE_ID, { x: 600, y: 40, width: 400, height: 60 }]])
+    expect(step({ [TITLE_NODE_ID]: { x: 'left' } }, 'x', 1, drawn)).toEqual({ [TITLE_NODE_ID]: { x: -999 } })
   })
 })

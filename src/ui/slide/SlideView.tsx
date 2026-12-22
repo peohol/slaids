@@ -135,6 +135,7 @@ export function SlideView({
           <SlideTitle
             rect={geometry.titleRect}
             align={slide.title ? titleAlign(slide.title) : 'center'}
+            logoSide={geometry.titleRow?.side}
             hidePill={!slide.title || isDocEmpty(slide.title)}
           >
             {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" elementId={titleTextElementId(TITLE_NODE_ID)} />}

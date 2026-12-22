@@ -24,7 +24,6 @@ import {
   levelMotion,
   motionCommand,
   motionElements,
-  ownOffset,
   ownValues,
   ownersOf,
   valuesCommand,
@@ -33,6 +32,7 @@ import {
 import { useKeyframeWorkspace } from './keyframeWorkspaceStore'
 import { CommandsGroup } from './shortcuts/CommandsGroup'
 import { PresetsGroup } from './shortcuts/PresetsGroup'
+import { movableSelection, steppedOffsets } from './stageDrag'
 import type { KeyframeEditing } from './useKeyframeEditing'
 
 export function ElementGroups({ editing, levels }: { editing: KeyframeEditing; levels: readonly Level[] }) {
@@ -183,7 +183,11 @@ function OffsetGroup(props: GroupProps) {
   if (!property) return null
   const { owners, set, run } = property
   const { editing } = props
-  const from = ownOffset(editing, measured, owners[0])
+  const step = (axis: 'x' | 'y', delta: number): void => {
+    const ids = movableSelection(editing.elements, owners.map(({ id }) => id))
+    const values = steppedOffsets({ ...editing, measured }, ids, axis, delta)
+    if (Object.keys(values).length > 0) run('Forskyvning', valuesCommand(editing.target, values))
+  }
   const at = { x: common(ownValues(owners, editing.pose, 'x')), y: common(ownValues(owners, editing.pose, 'y')) }
   const edge = EDGES.find(({ axis, edge: side }) => at[axis] === side)
   const number = (axis: 'x' | 'y') => {
@@ -193,7 +197,7 @@ function OffsetGroup(props: GroupProps) {
         label={axis.toUpperCase()}
         value={typeof value === 'number' ? value : null}
         placeholder={value === undefined ? 'ulik' : 'kant'}
-        stepFrom={from[axis]}
+        onStep={(delta) => step(axis, delta)}
         unit="px"
         testId={`keyframe-${axis}`}
         onCommit={(next) => set('Forskyvning', { [axis]: Math.round(next) })}

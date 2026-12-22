@@ -203,11 +203,64 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     // Det første trykket er nok til at den ikke lenger er helt utenfor …
     await x.press('ArrowUp')
     await expect(title).toHaveAttribute('data-element-state', 'visible')
-    const first = Number(await x.inputValue())
-    // … og ett tilbake er nøyaktig på grensen.
+    await expect(x).not.toHaveValue('')
+    // … og ett tilbake er på kanten igjen. Lenger ut går den ikke.
     await x.press('ArrowDown')
-    await expect(x).toHaveValue(String(first - 1))
+    await expect(x).toHaveValue('')
     await expect(title).toHaveAttribute('data-element-state', 'hidden')
+    await page.getByTestId('undo').click()
+    await page.getByTestId('undo').click()
+    await expect(page.getByTestId('undo')).toBeDisabled()
+    await x.press('ArrowDown')
+    await expect(page.getByTestId('undo')).toBeDisabled()
+  })
+
+  test('en justert tittel har rammen og kanten der den er tegnet', { tag: '@omr-presentasjon' }, async ({ page }) => {
+    const { titlePill } = await openKeyframes(page, 'titlePill')
+    const x = page.getByTestId('keyframe-x')
+    const title = element(page, titlePill.title)
+    await row(page, titlePill.title).click()
+    for (const align of ['Midten', 'Høyre', 'Venstre']) {
+      await page.getByTestId('keyframe-align').getByLabel(align).click()
+      // Omrisset ligger rundt tittelen man ser.
+      await expect(async () => {
+        const drawn = (await title.locator('.title-pill').boundingBox())!
+        const frame = (await selected(page).boundingBox())!
+        expect(Math.abs(frame.x + frame.width / 2 - (drawn.x + drawn.width / 2))).toBeLessThan(3)
+        expect(Math.abs(frame.width - drawn.width)).toBeLessThan(8)
+      }).toPass({ timeout: 5000 })
+      for (const [edge, inwards] of [['right', 'ArrowDown'], ['left', 'ArrowUp']] as const) {
+        await page.getByTestId(`keyframe-edge-${edge}`).click()
+        await expect(title).toHaveAttribute('data-element-state', 'hidden')
+        await x.press(inwards)
+        await expect(title).toHaveAttribute('data-element-state', 'visible')
+      }
+      await page.getByTestId('theme-group-keyframe-offset-reset').click()
+      await expect(x).toHaveValue('0')
+    }
+  })
+
+  test('piltastene i X flytter flere valgte fra hver sin grense, som ett angresteg', { tag: '@omr-presentasjon' }, async ({ page }) => {
+    const { edges } = await openKeyframes(page, 'edges')
+    const x = page.getByTestId('keyframe-x')
+    const cards = [edges.left, edges.right]
+    await row(page, edges.left).click()
+    await row(page, edges.right).click({ modifiers: ['Shift'] })
+    await page.getByTestId('keyframe-edge-left').click()
+    for (const id of cards) await expect(element(page, id)).toHaveAttribute('data-element-state', 'hidden')
+
+    // Begge kommer én piksel inn: feltet har ikke lenger ett tall for dem.
+    await x.press('ArrowUp')
+    for (const id of cards) await expect(element(page, id)).toHaveAttribute('data-element-state', 'visible')
+    await expect(x).toHaveAttribute('placeholder', 'ulik')
+    // Skyggen kommer først inn, så selve kortene ender like ved kanten.
+    for (const id of cards) {
+      const box = (await element(page, id).boundingBox())!
+      const edge = (await slidePoint(page, 0, 0)).x
+      expect(Math.abs(box.x + box.width - edge)).toBeLessThan(20)
+    }
+    await page.getByTestId('undo').click()
+    for (const id of cards) await expect(element(page, id)).toHaveAttribute('data-element-state', 'hidden')
   })
 
   test('tittelpanel, justering, skrevet tekst og egen bevegelse', { tag: '@omr-presentasjon' }, async ({ page }) => {

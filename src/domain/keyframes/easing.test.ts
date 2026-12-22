@@ -56,7 +56,7 @@ describe('forløpet i et spor', () => {
   })
 
   it('skriver den speilede kurven som rette stykker som følger den tett', () => {
-    const css = trackEasingCss(panel)
+    const css = trackEasingCss(panel, true)
     const stops = css.slice('linear('.length, -1).split(', ').map(Number)
     expect(css.startsWith('linear(')).toBe(true)
     expect([stops[0], stops.at(-1), Math.max(...stops)]).toEqual([0, 1, 1])
@@ -74,8 +74,8 @@ describe('forløpet i et spor', () => {
   })
 
   it('er ellers kurven selv', () => {
-    expect(trackEasingCss({ property: 'y', easing: 'spring' })).toBe(MEASURED.spring.css)
+    expect(trackEasingCss({ property: 'y', easing: 'spring' }, true)).toBe(MEASURED.spring.css)
     expect(trackProgress({ property: 'y', easing: 'spring' }, 0.5)).toBeCloseTo(1.0874, 4)
-    expect(trackEasingCss({ property: 'panel', easing: 'ease-out' })).toBe(MEASURED['ease-out'].css)
+    expect(trackEasingCss({ property: 'panel', easing: 'ease-out' }, true)).toBe(MEASURED['ease-out'].css)
   })
 })
