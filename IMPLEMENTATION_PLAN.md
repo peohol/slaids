@@ -6070,8 +6070,10 @@ strukturendring på grunn av nøkkelbilder.
 - **Tekstbrede rammer** – tittel- og inndelingspiller, og tittelpanelet i kort
   med fane eller svevende tittel – kjenner bare rendreren nøyaktig. Den (C) gir
   dem i `measured`. Uten måling er rammen den største boksen geometrien gir
-  elementet, aldri et tekstestimat. **En umålt ramme omslutter derfor alltid den
-  tegnede**, og grensene den gir, er aldri trangere. Følgen er:
+  elementet, aldri et tekstestimat. På en inndeling er den hele tekstområdet i
+  høyden, fordi en linje som står alene, plasseres ulikt i avspilleren og i
+  editoren. **En umålt ramme omslutter derfor alltid den tegnede**, og grensene
+  den gir, er aldri trangere. Følgen er:
   - et tall som setter elementet helt utenfor i flaten, begrenses aldri av
     kommandoen, så ingen stripe blir stående igjen;
   - et tall som går lenger enn den tegnede rammen tilsier, begrenses når sliden
@@ -6111,12 +6113,15 @@ interface PropertyTrack {
 
 - Bare egenskaper som endrer seg, får et spor. Elementets `motion` i
   målnøkkelbildet går foran nøkkelbildets standard, felt for felt. Alle starter
-  samtidig, med mindre de har egen forsinkelse. `totalMs` er slutten på det
+  samtidig, med mindre de har egen forsinkelse. `motion` gjelder bare elementets
+  egne egenskaper og arves ikke av delene inni det. `totalMs` er slutten på det
   siste sporet.
 - **Kurver** (`src/domain/keyframes/easing.ts`): én tabell gir både CSS-verdien
   og den samplede funksjonen. `spring` går omtrent 10 % over målet én gang og
   legger seg til ro. For opasitet og skriving brukes `ease-out` i stedet, så
-  verdiene aldri går over grensen eller baklengs.
+  verdiene aldri går over grensen eller baklengs. For `panel` speiles den delen
+  som går over målet, så tittelpanelet spretter tilbake fra endestillingen og
+  aldri forbi den; ellers ville det åpnet seg en glipe mot innholdspanelet.
 - **Bakover** spilles overgangen til nøkkelbildet man forlater, baklengs: samme
   spor, uten forsinkelser, høyst 300 ms, `ease-in-out`. En lang skriveeffekt
   skal ikke holde foredragsholderen igjen.
@@ -6174,7 +6179,11 @@ nextDeadline(state): number | null
   nettleserens egne animasjoner (Web Animations) over den. Å fullføre eller
   avbryte er å fjerne laget. React tegner én gang per nøkkelbilde, aldri per
   bilde i animasjonen, og stilattributtene som innholdstilpasningen lytter på,
-  endres ikke underveis.
+  endres ikke underveis. CSS-egenskapene som bærer opasiteten, settes på sonens
+  ytterste boks, også for delene inni; ellers måler innholdstilpasningen på
+  nytt.
+- Slidetittelens pille må få opasiteten med i skyggen, slik kortene alt har
+  (`--slaids-step-shadow-opacity`).
 - **Uskarphet bak flater må overleve.** Målt i Chromium 159 (22.12.2026):
   `opacity`, `filter`, `clip-path` og `will-change: opacity` på en forfader
   fjerner `backdrop-filter`. `transform`, `overflow: hidden`/`clip`,
@@ -6280,15 +6289,18 @@ i flaten i første omgang (modellen har den uansett).
   elementet ved angring, velges nærmeste som finnes.
 - Trefftesting og hierarkisk valg som ren funksjon av rammer og hierarki.
 - **Akselåsen** (`axisLock.ts`) som ren funksjon av pekerpunkter med tid:
-  retningen avgjøres av bevegelsen de siste ca. 100 ms, aldri av avstanden fra
-  startpunktet. Låsen skifter først når vinduet har minst 6 slide-px bevegelse
-  og den andre aksen er minst 1,5 ganger så stor. Posisjonen langs aksen man
+  retningen avgjøres av bevegelsen de siste ca. 110 ms, aldri av avstanden fra
+  startpunktet. Låsen skifter først når vinduet har minst 5 slide-px bevegelse
+  og den andre aksen er minst 1,8 ganger så stor. Posisjonen langs aksen man
   forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
-  Tallene kan justeres etter utprøving.
+  Tallene er de prototypen er prøvd med, og kan justeres når eieren har kjent på
+  dem.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
 - **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
-  én kommando når det slippes. Escape avbryter.
+  én kommando når det slippes. Når draget står på grensen for å være helt
+  utenfor sliden, lagres kantnavnet i stedet for tallet, så elementet også er
+  `hidden` uten måling. Escape avbryter.
 
 ### K. Hurtigkommandoer og hurtiginnstillinger
 
@@ -6297,16 +6309,20 @@ vanlige nøkkelbilder og lagrer ingenting om seg selv:
 
 | Kommando på nøkkelbilde *k* | Resultat |
 |---|---|
-| **Avdekk** | Elementene skjules i *k* og i de sammenhengende nøkkelbildene før der de vises. Et nytt nøkkelbilde etter *k* viser dem og blir valgt |
-| **Skjul** | Nytt nøkkelbilde etter *k* der de er skjult |
+| **Avdekk** | Elementene skjules i *k* og i de sammenhengende nøkkelbildene før der de vises. Et nytt nøkkelbilde etter *k* viser dem og blir valgt. De sammenhengende etter det, der de er skjult, viser dem også |
+| **Skjul** | Nytt nøkkelbilde etter *k* der de er skjult. De sammenhengende etter det, der de vises, skjuler dem også |
 | **Fremhev** | Nytt nøkkelbilde etter *k* der målet har 100 %, og alt annet synlig innhold har høyst 30 %. En tidligere fremheving erstattes dermed |
 | **Opphev fremheving** | Nytt nøkkelbilde etter *k* der alt synlig innhold har 100 % |
 
+Avdekk og Skjul gjelder altså til elementet uansett skifter mellom skjult og
+synlig, så det ikke dukker opp igjen eller forsvinner i neste nøkkelbilde.
+Fremhev og Opphev endrer bare det nye nøkkelbildet.
+
 Fremhev og Opphev skriver bare opasiteten på **innholdsnivået** (kort, bilde,
-beholder, video, og tittel og undertittel på en inndeling), aldri på grupper, deler eller slidetittelen, så faktoren
-ganges aldri to ganger. Er målet en gruppe, unntas alt innhold under den; er det
-en del, unntas innholdet den hører til; er det slidetittelen, dempes alt
-innhold. Er målet skjult, vises det, etter samme regel som Avdekk. Innhold som
+beholder, video, og tittel og undertittel på en inndeling), aldri på grupper,
+deler eller slidetittelen, så faktoren ganges aldri to ganger. Er målet en
+gruppe, unntas alt innhold under den; er det en del, unntas innholdet den hører
+til; er det slidetittelen, dempes alt innhold. Er målet skjult, vises det, etter samme regel som Avdekk. Innhold som
 alt har lavere egen opasitet enn 30 %, beholder den.
 
 Kommandoene husker ikke hvem som satte en verdi. Opphev overstyrer derfor også
