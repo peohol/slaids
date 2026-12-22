@@ -36,7 +36,7 @@ Det som er uklart, gir bredere kontroll, aldri smalere:
 - En dokumentfil er appkode (**moderat**) hvis kode i appen eller agent-API-et importerer dokumentasjon. Det sjekkes hver gang; i dag gjør ingen kode det, og en import som bare står som tekst i en test, teller ikke.
 - Finnes ingen endrede filer, eller kan endringen ikke avgrenses (for eksempel et push til `main` med flere commiter), kjøres alt.
 
-Hvilke enhetstester som «leser» en fil, finnes uten liste: testene som nevner filen ved navn eller gjennom en eksportert konstant med stien (slik `src/server/mcp/instructions.test.ts` leser `docs/AGENT_PRESENTATION_DESIGN.md` gjennom `DESIGN_DOCS_PATH`), og testene som går gjennom alle filer med samme endelse (som `scripts/stylesheets.test.ts` for `.css` og `scripts/e2eCi.test.ts` for `.spec.ts`). Å ta med en test for mye koster sekunder.
+Hvilke enhetstester som «leser» en fil, finnes uten liste: testene som nevner filen ved navn eller gjennom en eksportert konstant med stien (slik `src/server/mcp/instructions.test.ts` leser `docs/AGENT_PRESENTATION_DESIGN.md` gjennom `DESIGN_DOCS_PATH`), og testene som går gjennom alle filer med samme endelse (som `scripts/stylesheets.test.ts` for `.css` og `scripts/e2eCi.test.ts` for `.spec.ts`). For en hjelpefil i `e2e/` kommer i tillegg enhetstestene som importerer den, også gjennom en annen hjelpefil. Å ta med en test for mye koster sekunder.
 
 **Jobbsammendraget** i hver kjøring sier nivået, hvilke filer som avgjorde det, hva som ble kjørt, og hvorfor resten ikke trengtes. En begrenset kjøring sier at den er begrenset.
 
