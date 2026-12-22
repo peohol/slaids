@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { deleteLayoutNode, duplicateLayoutNode, duplicateSlide, moveZoneContent, setContentKind, splitLeaf } from '../commands'
 import { cardBodyElementId, cardTitleElementId } from './elementIds'
-import { keyframesRefusal, reconcileKeyframes, reconcileSlideKeyframes, remapKeyframes } from './integrity'
+import { keyframesRefusal, reconcileKeyframes, reconcileSlideKeyframes, remapKeyframes, type SlideBefore } from './integrity'
 import { createTitledCard } from '../content'
 import { collectLeaves, createLeaf, createSplit } from '../layout'
-import { createPresentation, createSection, createSlide } from '../presentation'
+import { createPresentation, createSection, createSlide, defaultTheme } from '../presentation'
 import type { Result } from '../result'
-import type { ContentSlide, Presentation } from '../types'
+import type { ContentSlide, Presentation, TitledCardContent } from '../types'
+import { elementFrames, frameGeometry } from './offsets'
+import { poseOf, resolvePose } from './pose'
 import { keyframeTestDeck, testSlideOf } from './testSlide'
 import type { ElementState, Keyframe } from './types'
 
@@ -22,6 +24,9 @@ function deckWith(build: (deck: ReturnType<typeof keyframeTestDeck>) => Record<s
   const deck: Presentation = { ...made.deck, slides: [made.deck.slides[0], slide] }
   return { ...made, deck, slide }
 }
+
+/** Sliden slik den ble tegnet før kommandoen, i standardtemaet. */
+const drawn = (slide: ContentSlide): SlideBefore => ({ slide, geometry: frameGeometry(defaultTheme()) })
 
 /** Tilstandene i det første nøkkelbildet etter én hel kommando. */
 function statesAfter(before: Presentation, after: Presentation) {
@@ -78,6 +83,21 @@ describe('reconcileKeyframes', () => {
     expect(statesAfter(deck, deleted)).toEqual({ [b.id]: { x: 'right', y: 'bottom' } })
   })
 
+  it('beholder plasseringen når gruppen er forankret til en kant og kortet er forskjøvet i den', () => {
+    const { deck, slide, b, leafC } = deckWith(({ b, group }) => ({ [group.id]: { x: 'left', y: 'bottom' }, [b.id]: { x: 100 } }))
+    const drawnAt = (at: ContentSlide) => {
+      const pose = poseOf(at, at.keyframes![0])
+      return resolvePose(at, pose, elementFrames(at, frameGeometry(defaultTheme()), pose)).get(b.id)
+    }
+    // Gruppen er 808–1568 med skyggen, så venstre kant er −1568, og kortet står på −1468.
+    expect(drawnAt(slide)).toMatchObject({ x: -1468 })
+    const deleted = unwrap(deleteLayoutNode(deck, { slideId: slide.id, nodeId: leafC.id, contentDisposition: 'delete' })).presentation
+    const after = testSlideOf(reconcileKeyframes(deck, deleted))
+    // Loddrett er kortet ikke forskjøvet i gruppen, så kanten består.
+    expect(after.keyframes![0].elements).toEqual({ [b.id]: { x: -1468, y: 'bottom' } })
+    expect(drawnAt(after)).toMatchObject({ x: -1468 })
+  })
+
   it('fører verdiene gjennom flere grupper som forsvinner samtidig', () => {
     const card = createTitledCard('Kort')
     const inner = createSplit('x', [1, 1], [createLeaf(card), createLeaf()])
@@ -86,7 +106,7 @@ describe('reconcileKeyframes', () => {
       ...createSlide({ root: outer }),
       keyframes: [{ id: 'k1', elements: { [outer.id]: { opacity: 0.5, x: 1 }, [inner.id]: { opacity: 0.5, x: 2 }, [card.id]: { opacity: 0.5, x: 4 } } }],
     }
-    const after = reconcileSlideKeyframes(before, { ...before, root: createLeaf(card) })
+    const after = reconcileSlideKeyframes(drawn(before), { ...before, root: createLeaf(card) })
     expect(after.keyframes).toEqual([{ id: 'k1', elements: { [card.id]: { opacity: 0.125, x: 7 } } }])
   })
 
@@ -94,10 +114,10 @@ describe('reconcileKeyframes', () => {
     const { slide, a, b, c, leafA, leafB, leafC, group, root } = deckWith(({ group }) => ({ [group.id]: { opacity: 0.5 } }))
     // Kort B flyttes ut til venstre; gruppen står igjen med C.
     const moved = { ...slide, root: { ...root, children: [{ ...leafA, content: b }, { ...group, children: [{ ...leafB, content: a }, leafC] }] } }
-    expect(reconcileSlideKeyframes(slide, moved).keyframes![0].elements).toEqual({ [group.id]: { opacity: 0.5 } })
+    expect(reconcileSlideKeyframes(drawn(slide), moved).keyframes![0].elements).toEqual({ [group.id]: { opacity: 0.5 } })
     // Mister gruppen alt innholdet, men står der fortsatt, forsvinner bare tilstanden dens.
     const emptied = { ...slide, root: { ...root, children: [{ ...leafA, content: c }, { ...group, children: [{ ...leafB, content: null }, { ...leafC, content: null }] }] } }
-    expect(reconcileSlideKeyframes(slide, emptied).keyframes).toEqual([{ id: 'k1' }])
+    expect(reconcileSlideKeyframes(drawn(slide), emptied).keyframes).toEqual([{ id: 'k1' }])
   })
 
   it('fjerner tilstanden til det som slettes, også tittelen og et delfelt', () => {
@@ -107,20 +127,24 @@ describe('reconcileKeyframes', () => {
       [`${a.id}#field:${a.body.subfields[0].id}`]: { written: false },
       [a.id]: { opacity: 0.5 },
     }))
-    expect(reconcileSlideKeyframes(slide, { ...slide, title: null }).keyframes![0].elements).toEqual({
+    expect(reconcileSlideKeyframes(drawn(slide), { ...slide, title: null }).keyframes![0].elements).toEqual({
       [`${a.id}#field:${a.body.subfields[0].id}`]: { written: false },
       [a.id]: { opacity: 0.5 },
     })
   })
 
   it('beholder tilstanden for delene som fortsatt finnes etter en konvertering', () => {
+    const field = (card: TitledCardContent) => `${card.id}#field:${card.body.subfields[0].id}`
     const { deck, slide, a, leafA } = deckWith(({ a }) => ({
       [a.id]: { opacity: 0.5 },
+      [field(a)]: { written: false },
       [cardTitleElementId(a.id)]: { panel: 'down' },
       [cardBodyElementId(a.id)]: { opacity: 0.4 },
     }))
-    const converted = unwrap(setContentKind(deck, { slideId: slide.id, nodeId: leafA.id, kind: 'untitled-card' }))
-    expect(statesAfter(deck, converted)).toEqual({ [a.id]: { opacity: 0.5 } })
+    for (const kind of ['untitled-card', 'container'] as const) {
+      const converted = unwrap(setContentKind(deck, { slideId: slide.id, nodeId: leafA.id, kind }))
+      expect(statesAfter(deck, converted)).toEqual({ [a.id]: { opacity: 0.5 }, [field(a)]: { written: false } })
+    }
   })
 
   it('er idempotent, og gir samme objekt når ingenting endres', () => {
@@ -184,7 +208,7 @@ describe('kopiering', () => {
     expect(states[b.id]).toEqual({ x: 'left' })
     const added = Object.entries(states).filter(([id]) => ![group.id, b.id, c.id].includes(id))
     expect(added.map(([, state]) => state)).toEqual([{ opacity: 0.5 }, { x: 'left' }])
-    expect(reconcileSlideKeyframes(slide, copied)).toBe(copied)
+    expect(reconcileSlideKeyframes(drawn(slide), copied)).toBe(copied)
   })
 
   it('skiller kopier som deler delfelt-id i eldre dekk', () => {

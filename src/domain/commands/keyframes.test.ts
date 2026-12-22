@@ -236,6 +236,37 @@ describe('setKeyframes', () => {
   })
 })
 
+describe('verdier av feil type, som et kall med JSON kan ha', () => {
+  it('avvises av kommandoene, så dokumentet alltid kan åpnes igjen', () => {
+    const { deck, slideId, a } = sequence()
+    const keyframe = { id: 'k1' }
+    const sequences: unknown[] = [
+      ...['0.5', null, true, [0.5], Number.NaN].map((opacity) => [{ ...keyframe, elements: { [a.id]: { opacity } } }]),
+      ...['5', null, [5], 1.5].map((x) => [{ ...keyframe, elements: { [a.id]: { x } } }]),
+      ...[null, 'x', 5, []].map((state) => [{ ...keyframe, elements: { [a.id]: state } }]),
+      ...[null, 'x', []].map((motion) => [{ ...keyframe, elements: { [a.id]: { motion } } }]),
+      ...[null, 'x', [], { durationMs: '300' }, { easing: null }, { start: null }].map((entry) => [{ ...keyframe, entry }]),
+      ...[null, 'x', []].map((elements) => [{ ...keyframe, elements }]),
+      ...[5, '', true].map((id) => [{ id }]),
+      ...[null, 'x', 5].map((entry) => [entry]),
+    ]
+    for (const keyframes of sequences) {
+      expect({ keyframes, code: codeOf(setKeyframes(deck, { slideId, keyframes: keyframes as Keyframe[] })) }).toEqual({ keyframes, code: 'INVALID_KEYFRAMES' })
+    }
+    const at = { slideId, keyframeId: 'k1' }
+    const loose = <T>(value: unknown) => value as T
+    for (const changes of ['0.5', [], null]) {
+      expect(codeOf(setElementValues(deck, { ...at, elements: { [a.id]: loose(changes) } }))).toBe('INVALID_KEYFRAMES')
+      expect(codeOf(setKeyframeEntry(deck, { ...at, entry: loose(changes) }))).toBe('INVALID_KEYFRAMES')
+    }
+    expect(codeOf(setElementValues(deck, { ...at, elements: { [a.id]: { opacity: loose('0.5') } } }))).toBe('INVALID_KEYFRAMES')
+    expect(codeOf(setElementMotion(deck, { ...at, elementIds: [a.id], motion: loose('x') }))).toBe('INVALID_KEYFRAMES')
+    expect(codeOf(setElementMotion(deck, { ...at, elementIds: [a.id], motion: null, scope: loose('alt') }))).toBe('INVALID_ARGUMENT')
+    expect(codeOf(insertKeyframe(deck, { slideId, id: loose(5) }))).toBe('INVALID_KEYFRAMES')
+    expect(codeOf(insertKeyframe(deck, { slideId, after: loose(5) }))).toBe('KEYFRAME_NOT_FOUND')
+  })
+})
+
 describe('en slide med presentasjonstrinn', () => {
   function stepped() {
     const made = keyframeTestDeck()
