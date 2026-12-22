@@ -274,7 +274,7 @@ export function cardShadowReach(theme?: Partial<PresentationTheme>): number {
   return theme?.boxShadows === false ? 0 : boxShadowReach(themeBoxShadow(theme))
 }
 
-const NO_SHADOW: ShadowExtents = Object.freeze({ left: 0, right: 0, top: 0, bottom: 0 })
+export const NO_SHADOW: ShadowExtents = Object.freeze({ left: 0, right: 0, top: 0, bottom: 0 })
 
 /** Som `cardShadowReach`, per side av flaten. */
 export function cardShadowExtents(theme?: Partial<PresentationTheme>): ShadowExtents {

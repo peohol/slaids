@@ -14,6 +14,11 @@
  */
 
 import { create } from 'zustand'
+import { canHaveKeyframes, slideElements, type SlideElement } from '../../../domain/keyframes/elements'
+import { slideKeyframes } from '../../../domain/keyframes/pose'
+import type { ElementId } from '../../../domain/keyframes/types'
+import type { PresentationTheme, Slide } from '../../../domain/types'
+import { shownElement } from './hitTest'
 
 /**
  * Forhåndsvisningene: overgangen inn til valgt nøkkelbilde, sekvensen fra
@@ -26,7 +31,17 @@ export interface KeyframeSnapshot {
   slideId: string
   /** Nøkkelbildenes id-er i rekkefølge; tom uten nøkkelbilder. */
   keyframes: readonly string[]
-  elements: readonly { id: string; parentId: string | null }[]
+  elements: readonly Pick<SlideElement, 'id' | 'parentId' | 'sameAs'>[]
+}
+
+/** Sliden slik `sync` trenger den, eller `null` for en slide som ikke kan ha nøkkelbilder. */
+export function keyframeSnapshot(slide: Slide, theme: PresentationTheme): KeyframeSnapshot | null {
+  if (!canHaveKeyframes(slide)) return null
+  return {
+    slideId: slide.id,
+    keyframes: slideKeyframes(slide).map((keyframe) => keyframe.id),
+    elements: slideElements(slide, theme),
+  }
 }
 
 export interface KeyframeWorkspaceState {
@@ -34,7 +49,7 @@ export interface KeyframeWorkspaceState {
   /** Valgt nøkkelbilde; `null` når sliden ikke har noen. */
   keyframeId: string | null
   /** Valgte elementer, i den rekkefølgen de ble valgt. */
-  selection: readonly string[]
+  selection: readonly ElementId[]
   /** Scenen viser nøyaktig det publikum ser, uten omriss og markeringer. */
   audience: boolean
   /** Forhåndsvisningen som pågår. Hvor langt den er kommet, eier avspilleren. */
@@ -53,13 +68,13 @@ export interface KeyframeWorkspaceState {
    * forrige slidens siste nøkkelbilde.
    */
   selectKeyframe: (keyframeId: string, slideId?: string) => void
-  select: (elements: readonly string[]) => void
+  select: (elements: readonly ElementId[]) => void
   setAudience: (audience: boolean) => void
   play: (preview: KeyframePreview) => void
   stop: () => void
 }
 
-const FRESH = { keyframeId: null, selection: [] as readonly string[], preview: null, known: null }
+const FRESH = { keyframeId: null, selection: [] as readonly ElementId[], preview: null, known: null }
 
 export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) => ({
   slideId: null,
@@ -113,19 +128,22 @@ export function nearestKeyframe(selected: string | null, before: readonly string
   return after[Math.min(at, after.length - 1)]
 }
 
-/** De valgte elementene som fortsatt finnes. Er ett borte, trer det nærmeste nivået rundt det inn. */
+/**
+ * De valgte elementene slik flaten viser dem nå. Er ett borte, trer det
+ * nærmeste nivået rundt det inn, og er ett blitt samme objekt som et annet
+ * (det siste delfeltet i en beholder), er det det andre som er valgt.
+ */
 export function survivingSelection(
-  selection: readonly string[],
+  selection: readonly ElementId[],
   before: KeyframeSnapshot['elements'],
   after: KeyframeSnapshot['elements'],
-): readonly string[] {
-  const exists = new Set(after.map((element) => element.id))
-  if (selection.every((id) => exists.has(id))) return selection
+): readonly ElementId[] {
+  const now = new Map(after.map((element) => [element.id, element]))
   const parents = new Map(before.map((element) => [element.id, element.parentId]))
   const kept = selection.flatMap((id) => {
-    let current: string | null = id
-    while (current !== null && !exists.has(current)) current = parents.get(current) ?? null
-    return current === null ? [] : [current]
+    let current: ElementId | null = id
+    while (current !== null && !now.has(current)) current = parents.get(current) ?? null
+    return current === null ? [] : [shownElement(now, current)]
   })
   return [...new Set(kept)]
 }

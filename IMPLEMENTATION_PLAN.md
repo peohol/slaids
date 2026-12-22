@@ -6287,15 +6287,24 @@ i flaten i første omgang (modellen har den uansett).
   nøkkelbilde (id), valgte elementer, «som publikum» og avspilling. D, E og F
   deler den og har ingen egne kopier av valget. Forsvinner nøkkelbildet eller
   elementet ved angring, velges nærmeste som finnes.
-- Trefftesting og hierarkisk valg som ren funksjon av rammer og hierarki.
+- Trefftesting og hierarkisk valg (`hitTest.ts`) som ren funksjon av rammer og
+  hierarki. Skyggen er ikke noe å trykke på, og et trykk velger aldri en gruppe;
+  den nås fra stien.
 - **Akselåsen** (`axisLock.ts`) som ren funksjon av pekerpunkter med tid:
   retningen avgjøres av bevegelsen de siste ca. 110 ms, aldri av avstanden fra
-  startpunktet. Låsen skifter først når vinduet har minst 5 slide-px bevegelse
-  og den andre aksen er minst 1,8 ganger så stor. Posisjonen langs aksen man
-  forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
+  startpunktet. Går hånden så sakte at det ikke er blitt 5 slide-px på den
+  tiden, leses den lenger tilbake, høyst ett sekund; ellers ville et langsomt
+  drag ikke fått valgt akse. Låsen skifter først når vinduet har minst 5
+  slide-px bevegelse og den andre aksen er minst 1,8 ganger så stor. Posisjonen
+  langs aksen man forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
   Tallene er de prototypen er prøvd med, og kan justeres når eieren har kjent på
   dem.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
+- **Magnetisk feste** (`dragOffset.ts`, eierens ønske etter prototypen): et drag
+  fester seg til den loddrette og den vannrette midtlinjen i sonen innholdet
+  hører til, og til den ordinære plassen når den er en annen, innenfor 8
+  skjermpiksler. Midtlinjen vises mens draget er festet. Hver akse fester seg
+  for seg, og en akse draget ikke rører, står.
 - **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
   én kommando når det slippes. Når draget står på grensen for å være helt

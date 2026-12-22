@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useKeyframeWorkspace, type KeyframeSnapshot } from './keyframeWorkspaceStore'
+import { createContainer } from '../../../domain/content'
+import { createLeaf } from '../../../domain/layout'
+import { createInteractiveSlide, createSection, createSlide, defaultTheme } from '../../../domain/presentation'
+import { keyframeSnapshot, useKeyframeWorkspace, type KeyframeSnapshot } from './keyframeWorkspaceStore'
 
 const ELEMENTS = [
-  { id: 'group', parentId: null },
-  { id: 'image', parentId: 'group' },
-  { id: 'card', parentId: 'group' },
-  { id: 'card#title', parentId: 'card' },
-  { id: 'card#title-text', parentId: 'card#title' },
+  { id: 'group', parentId: null, sameAs: null },
+  { id: 'image', parentId: 'group', sameAs: null },
+  { id: 'card', parentId: 'group', sameAs: null },
+  { id: 'card#title', parentId: 'card', sameAs: null },
+  { id: 'card#title-text', parentId: 'card#title', sameAs: null },
 ]
-const slide = (keyframes: string[], elements = ELEMENTS, slideId = 's1'): KeyframeSnapshot => ({ slideId, keyframes, elements })
+const slide = (keyframes: string[], elements: KeyframeSnapshot['elements'] = ELEMENTS, slideId = 's1'): KeyframeSnapshot => ({ slideId, keyframes, elements })
 const without = (...ids: string[]) => ELEMENTS.filter((element) => !ids.includes(element.id))
 const state = () => useKeyframeWorkspace.getState()
 
@@ -71,10 +74,22 @@ describe('valgte elementer', () => {
     expect(state().selection).toEqual(['card', 'image'])
   })
 
+  it('går til det som vises når elementet er blitt samme objekt som et annet', () => {
+    state().sync(slide(['a']))
+    state().select(['group', 'image'])
+    // Kortet er borte, så gruppen har bare bildet igjen.
+    const alone = [
+      { id: 'group', parentId: null, sameAs: 'image' },
+      { id: 'image', parentId: 'group', sameAs: null },
+    ]
+    state().sync(slide(['a'], alone))
+    expect(state().selection).toEqual(['image'])
+  })
+
   it('tømmes når verken elementet eller noe rundt det finnes', () => {
     state().sync(slide(['a']))
     state().select(['image'])
-    state().sync(slide(['a'], [{ id: 'other', parentId: null }]))
+    state().sync(slide(['a'], [{ id: 'other', parentId: null, sameAs: null }]))
     expect(state().selection).toEqual([])
   })
 })
@@ -99,5 +114,24 @@ describe('forhåndsvisningen', () => {
     state().setAudience(true)
     state().sync(slide(['b'], ELEMENTS, 's2'))
     expect(state().audience).toBe(true)
+  })
+})
+
+describe('sliden slik valget ser den', () => {
+  it('har nøkkelbildene i rekkefølge og hierarkiet, med ett nivå for en beholder med ett felt', () => {
+    const container = createContainer()
+    const slide = { ...createSlide({ root: createLeaf(container) }), keyframes: [{ id: 'k1' }, { id: 'k2' }] }
+    state().sync(keyframeSnapshot(slide, defaultTheme()))
+    expect(state()).toMatchObject({ slideId: slide.id, keyframeId: 'k1' })
+    // Delfeltet er samme objekt som beholderen, så et valg av det blir beholderen.
+    state().select([`${container.id}#field:${container.body.subfields[0].id}`])
+    state().sync(keyframeSnapshot({ ...slide }, defaultTheme()))
+    expect(state().selection).toEqual([container.id])
+  })
+
+  it('finnes for slides uten nøkkelbilder og for inndelinger, men ikke for miniapper', () => {
+    expect(keyframeSnapshot(createSlide(), defaultTheme())?.keyframes).toEqual([])
+    expect(keyframeSnapshot(createSection(), defaultTheme())?.elements.length).toBeGreaterThan(0)
+    expect(keyframeSnapshot(createInteractiveSlide({ name: 'Miniapp', fileName: 'app.html', html: '<p>Hei</p>' }), defaultTheme())).toBeNull()
   })
 })

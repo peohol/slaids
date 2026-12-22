@@ -1,65 +1,90 @@
 import { describe, expect, it } from 'vitest'
-import type { Rect } from '../../../domain/types'
-import { levelsAt, pressSelection, shiftPressSelection, type HitElement, type HitScene } from './hitTest'
+import { createTitledCard, createUntitledCard } from '../../../domain/content'
+import { computeSlideGeometry } from '../../../domain/geometry'
+import { frameGeometry } from '../../../domain/keyframes/offsets'
+import { poseOf } from '../../../domain/keyframes/pose'
+import type { ElementState } from '../../../domain/keyframes/types'
+import { createLeaf, createSplit } from '../../../domain/layout'
+import { createSlide, defaultTheme } from '../../../domain/presentation'
+import { hitTargets, levelsAt, pressSelection, shiftPressSelection, type HitTarget } from './hitTest'
 
-const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height })
+const target = (
+  id: string,
+  kind: HitTarget['kind'],
+  parentId: string | null,
+  [x, y, width, height]: [number, number, number, number],
+  rest: Partial<HitTarget> = {},
+): HitTarget => ({ id, kind, parentId, sameAs: null, box: { x, y, width, height }, hidden: false, ...rest })
 
 /** Tittel øverst, et bilde til venstre og et kort med tittel til høyre, de to siste i en gruppe. */
-const elements: HitElement[] = [
-  { id: 'title', parentId: null, group: false },
-  { id: 'title#text', parentId: 'title', group: false, sameAs: 'title' },
-  { id: 'group', parentId: null, group: true },
-  { id: 'image', parentId: 'group', group: false },
-  { id: 'card', parentId: 'group', group: false },
-  { id: 'card#title', parentId: 'card', group: false },
-  { id: 'card#title-text', parentId: 'card#title', group: false },
-  { id: 'card#body', parentId: 'card', group: false },
+const TARGETS: HitTarget[] = [
+  target('title', 'title', null, [50, 30, 1500, 80]),
+  target('title#text', 'title-text', 'title', [60, 40, 600, 60], { sameAs: 'title' }),
+  target('group', 'group', null, [50, 150, 1500, 700]),
+  target('image', 'content', 'group', [50, 150, 700, 700]),
+  target('card', 'content', 'group', [800, 150, 750, 700]),
+  target('card#title', 'card-title', 'card', [800, 150, 750, 90]),
+  target('card#title-text', 'card-title-text', 'card#title', [820, 160, 400, 60]),
+  target('card#body', 'card-body', 'card', [800, 240, 750, 610]),
 ]
-const frames = new Map<string, Rect>([
-  ['title', rect(50, 30, 1500, 80)],
-  ['title#text', rect(60, 40, 600, 60)],
-  ['group', rect(50, 150, 1500, 700)],
-  ['image', rect(50, 150, 700, 700)],
-  ['card', rect(800, 150, 750, 700)],
-  ['card#title', rect(800, 150, 750, 90)],
-  ['card#title-text', rect(820, 160, 400, 60)],
-  ['card#body', rect(800, 240, 750, 610)],
-])
-const scene = (change: Partial<HitScene> = {}): HitScene => ({ elements, frames, hidden: () => false, ...change })
+const changed = (change: (target: HitTarget) => Partial<HitTarget>): HitTarget[] =>
+  TARGETS.map((entry) => ({ ...entry, ...change(entry) }))
 
 describe('nivåene under pekeren', () => {
   it('går fra kortet til tittelpanelet til teksten, uten gruppen rundt', () => {
-    expect(levelsAt(scene(), 900, 190)).toEqual(['card', 'card#title', 'card#title-text'])
-    expect(levelsAt(scene(), 1400, 190)).toEqual(['card', 'card#title'])
-    expect(levelsAt(scene(), 900, 500)).toEqual(['card', 'card#body'])
+    expect(levelsAt(TARGETS, 900, 190)).toEqual(['card', 'card#title', 'card#title-text'])
+    expect(levelsAt(TARGETS, 1400, 190)).toEqual(['card', 'card#title'])
+    expect(levelsAt(TARGETS, 900, 500)).toEqual(['card', 'card#body'])
   })
 
   it('gir ett nivå når to er samme visuelle objekt', () => {
-    expect(levelsAt(scene(), 100, 60)).toEqual(['title'])
+    expect(levelsAt(TARGETS, 100, 60)).toEqual(['title'])
   })
 
-  it('gir gruppen når den og det ene innholdet under den er samme objekt', () => {
-    const alone: HitElement[] = [
-      { id: 'group', parentId: null, group: true },
-      { id: 'image', parentId: 'group', group: false, sameAs: 'group' },
-    ]
-    expect(levelsAt(scene({ elements: alone }), 100, 300)).toEqual(['group'])
-  })
-
-  it('er tomt i mellomrommet mellom sonene og der ingen ramme er kjent', () => {
-    expect(levelsAt(scene(), 775, 400)).toEqual([])
-    expect(levelsAt(scene({ frames: new Map() }), 100, 300)).toEqual([])
+  it('er tomt i mellomrommet mellom sonene', () => {
+    expect(levelsAt(TARGETS, 775, 400)).toEqual([])
   })
 
   it('velger det øverste ved overlapp, men det synlige foran det skjulte', () => {
     // Bildet er forskjøvet inn over kortet; kortet tegnes sist og ligger øverst.
-    const moved = new Map(frames).set('image', rect(600, 150, 700, 700))
-    expect(levelsAt(scene({ frames: moved }), 900, 500)[0]).toBe('card')
-    expect(levelsAt(scene({ frames: moved, hidden: (id) => id.startsWith('card') }), 900, 500)).toEqual(['image'])
+    const box = { x: 600, y: 150, width: 700, height: 700 }
+    expect(levelsAt(changed(({ id }) => (id === 'image' ? { box } : {})), 900, 500)[0]).toBe('card')
+    const cardHidden = changed(({ id }) => (id === 'image' ? { box } : { hidden: id.startsWith('card') }))
+    expect(levelsAt(cardHidden, 900, 500)).toEqual(['image'])
   })
 
   it('treffer et skjult element når ingenting synlig ligger der', () => {
-    expect(levelsAt(scene({ hidden: () => true }), 100, 300)).toEqual(['image'])
+    expect(levelsAt(changed(() => ({ hidden: true })), 100, 300)).toEqual(['image'])
+  })
+})
+
+describe('det som kan treffes på en ekte slide', () => {
+  const theme = defaultTheme()
+  const left = createLeaf(createUntitledCard())
+  const right = createLeaf(createTitledCard())
+  const slide = { ...createSlide(), title: null, root: createSplit('x', [1, 1], [left, right]) }
+  const cards = { left: left.content!.id, right: right.content!.id }
+  const zones = computeSlideGeometry(slide, frameGeometry(theme).options).rects
+  const zone = zones.get(left.id)!
+  const at = (elements: Record<string, ElementState>, x: number, y: number) =>
+    levelsAt(hitTargets(slide, theme, frameGeometry(theme), poseOf(slide, { elements })), x, y)
+
+  it('er flaten på hvert kort, ikke skyggen: ytterkanten hører til kortet selv, og mellomrommet til ingen', () => {
+    const middle = zone.y + zone.height / 2
+    expect(at({}, zone.x + zone.width - 1, middle)[0]).toBe(cards.left)
+    expect(at({}, zones.get(right.id)!.x + 1, middle)[0]).toBe(cards.right)
+    expect(at({}, (zone.x + zone.width + zones.get(right.id)!.x) / 2, middle)).toEqual([])
+  })
+
+  it('følger forskyvningen, også for delene inni', () => {
+    const inside = { x: zone.x + 10, y: zone.y + 10 }
+    const moved = { [cards.left]: { y: 200 } }
+    expect(at(moved, inside.x, inside.y)).toEqual([])
+    expect(at(moved, inside.x, inside.y + 200)[0]).toBe(cards.left)
+    // Midt i kortet ligger delfeltet under kortet, der det er flyttet til.
+    const deep = at(moved, zone.x + zone.width / 2, zone.y + zone.height / 2 + 200)
+    expect(deep).toHaveLength(2)
+    expect(deep[1]).toContain(`${cards.left}#field:`)
   })
 })
 

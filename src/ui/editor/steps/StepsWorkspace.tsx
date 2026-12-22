@@ -12,8 +12,8 @@
  *   målene. Alt som endrer dokumentet, går gjennom domenekommandoene med ett
  *   angresteg per endring.
  *
- * Andre sider (inndelinger, miniapper, videoer og avledede sider) har ingen
- * trinn; flaten sier hvorfor.
+ * Andre sider (inndelinger, miniapper, videoer og avledede sider) og slides
+ * med nøkkelbilder (§ 24.2) har ingen trinn; flaten sier hvorfor.
  */
 
 import { useEffect, useRef, type KeyboardEvent } from 'react'
@@ -74,6 +74,19 @@ export function StepsWorkspace({ presentation, derivedPage }: StepsWorkspaceProp
     )
   }
 
+  if (slide.keyframes) {
+    return (
+      <div className="steps-workspace theme-workspace__groups" data-testid="steps-workspace" data-kind="keyframes">
+        <TransitionGroup slideId={slide.id} />
+        <ThemeGroup id="steps-none" title="Presentasjonstrinn">
+          <p className="hint steps-workspace__why">
+            Denne sliden har nøkkelbilder i stedet for presentasjonstrinn. De vises når du presenterer.
+          </p>
+        </ThemeGroup>
+      </div>
+    )
+  }
+
   return (
     <div className="steps-workspace theme-workspace__groups" data-testid="steps-workspace" data-kind="content">
       <TransitionGroup slideId={slide.id} />
@@ -102,8 +115,8 @@ export function StepsWorkspaceTools({ derivedPage = false }: { derivedPage?: boo
   const setAudience = useStepsWorkspace((state) => state.setAudience)
   const expand = useThemeWorkspace((state) => state.expand)
   const count = slide ? stepCount(slide) : 0
-  // En avledet side har ingen trinn å spille av.
-  if (!slide || derivedPage) return null
+  // En avledet side og en slide med nøkkelbilder har ingen trinn å spille av.
+  if (!slide || slide.keyframes || derivedPage) return null
 
   return (
     <>

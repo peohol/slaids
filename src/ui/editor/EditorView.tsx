@@ -800,11 +800,11 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
 
   /**
    * Scenen viser presentasjonstrinnene bare på en vanlig innholdsslide, aldri
-   * på en avledet side. Avspillingen eier tastaturet bare så lenge den scenen
+   * på en avledet side eller en slide med nøkkelbilder. Avspillingen eier tastaturet bare så lenge den scenen
    * faktisk vises. Folder personen sammen flaten, bytter til «Tema» eller går
    * til en avledet side, stopper avspillingen.
    */
-  const showStepsStage = stepsStage && contentSlide !== null && viewedDerivedPage === null
+  const showStepsStage = stepsStage && contentSlide !== null && !contentSlide.keyframes && viewedDerivedPage === null
   const storedStepsPlaying = useStepsWorkspace((state) => state.playing)
   const stepsPlaying = storedStepsPlaying && showStepsStage
   useEffect(() => {
