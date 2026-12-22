@@ -5868,6 +5868,7 @@ hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
 med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
 forskyvning, bevegelse og skjult video (H). C2 er bygget (22.12.2026):
 justeringen av slidetittel og tittelpanel, og tittelpanelet oppe og nede (H).
+C3 er bygget (22.12.2026): skriveeffekten (H).
 B1 og B2 er bygget (22.12.2026): kurvene, bevegelsesplanen, tilstandsmaskinen og
 spilleren (F og G). D1 og E1 er bygget (22.12.2026):
 redigeringsflaten og filmstripen, bak adressebryteren (J). Formulert på grunnlag av
@@ -6286,10 +6287,12 @@ nextDeadline(state): number | null
 - **Skriving** avdekker ferdig lagt ut tekst i leserekkefølge, ett
   brukeropplevd tegn om gangen (`Intl.Segmenter`). Et bilde, et punktmerke eller
   en henvisning i teksten er ett steg. Teksten måles én gang før start, og
-  verken DOM, linjebrytning eller skriftstørrelse endres underveis. Anbefalt
-  løsning er å beskjære tekstboksen langs målte tegnkanter; en aksentpille med
-  uskarphet mister den da mens teksten skrives, og det er godtatt.
-  Skjermlesere får hele teksten.
+  verken DOM, linjebrytning eller skriftstørrelse endres underveis.
+  Tekstboksen beskjæres langs målte tegnkanter, ett bilde i animasjonen per steg
+  (`textWriting.ts`); en aksentpille med uskarphet mister den da mens teksten
+  skrives, og det er godtatt. En tabell skrives celle for celle. Skjermlesere
+  får hele teksten fra første tegn. Mens den er uskrevet, kan den verken leses
+  opp eller få fokus, som annet publikum ikke ser.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
   som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
   mens den spiller, stoppes den idet overgangen begynner. Er den åpen i den store

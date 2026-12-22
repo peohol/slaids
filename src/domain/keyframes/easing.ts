@@ -66,17 +66,23 @@ function bounces({ property, easing }: TrackEasing): boolean {
   return easing === 'spring' && (property === 'panel' || property === 'align')
 }
 
-/** Fremdriften i et spor når andelen `time` av varigheten er gått. */
-export function trackProgress(track: TrackEasing, time: number): number {
-  const progress = easingProgress(track.easing, time)
-  return bounces(track) ? 1 - Math.abs(1 - progress) : progress
+/** Kurven for det som ville sprettet tilbake, i en nettleser som ikke kan tegne den speilede. */
+const WITHOUT_BOUNCE: KeyframeEasing = 'ease-out'
+
+/**
+ * Fremdriften i et spor når andelen `time` av varigheten er gått, slik
+ * `trackEasingCss` tegner det. `linearStops`: se der.
+ */
+export function trackProgress(track: TrackEasing, time: number, linearStops: boolean): number {
+  if (!bounces(track)) return easingProgress(track.easing, time)
+  return linearStops ? 1 - Math.abs(1 - easingProgress(track.easing, time)) : easingProgress(WITHOUT_BOUNCE, time)
 }
 
 /** Rette stykker en speilet kurve deles i; avviket fra kurven er under 1 % av bevegelsen. */
 const BOUNCE_STEPS = 60
 
 function bounceCss(track: TrackEasing): string {
-  const stops = Array.from({ length: BOUNCE_STEPS + 1 }, (_, i) => trackProgress(track, i / BOUNCE_STEPS))
+  const stops = Array.from({ length: BOUNCE_STEPS + 1 }, (_, i) => trackProgress(track, i / BOUNCE_STEPS, true))
   return `linear(${stops.map((stop) => Number(stop.toFixed(4))).join(', ')})`
 }
 
@@ -89,5 +95,5 @@ function bounceCss(track: TrackEasing): string {
  */
 export function trackEasingCss(track: TrackEasing, linearStops: boolean): string {
   if (!bounces(track)) return easingCss(track.easing)
-  return linearStops ? bounceCss(track) : easingCss('ease-out')
+  return linearStops ? bounceCss(track) : easingCss(WITHOUT_BOUNCE)
 }
