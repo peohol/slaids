@@ -24,13 +24,14 @@
 import type { CSSProperties } from 'react'
 import { SECTION_PILL_PADDING_X_EM, SECTION_PILL_PADDING_Y_EM, TITLE_LINE_HEIGHT } from '../../domain/constants'
 import type { Fill } from '../../domain/fill'
-import { cardShadow } from '../../domain/metrics'
+import { cardShadow, zoneShadow } from '../../domain/metrics'
 import { surfaceText } from '../../domain/surfaceContrast'
 import { drawnSurfaceEffect, titlePillEffect } from '../../domain/surfaceEffect'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { surfaceBackground } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 import { TitleFitLine, type TitleFitLineProps } from './TitleFitLine'
+import { usePoseContext } from './usePoseDrawing'
 import { themeFont } from '../../domain/fonts'
 
 /** Siden en kantforankret pille går ut til, og hvor langt utenfor boksen kanten er. */
@@ -52,7 +53,9 @@ export function TitlePill({ fill, edge, fontSize, className, style, children, ..
   const { theme } = useSlideRender()
   const { background } = usePageColors()
   const effect = drawnSurfaceEffect(titlePillEffect(theme), background)
-  const surface = surfaceBackground(fill, effect, { shadow: cardShadow(theme) })
+  // I et nøkkelbilde tones skyggen med pillen (§ 24.2 H).
+  const posed = usePoseContext() !== null
+  const surface = surfaceBackground(fill, effect, { shadow: posed ? zoneShadow(theme) : cardShadow(theme) })
   // Teksten leses mot pillen slik den tegnes: heldekkende er det pillens fyll,
   // gjennomsiktig er det fyllet over bakgrunnen etter uskarphet og lysstyrke.
   const text = surfaceText(fill, effect, background)

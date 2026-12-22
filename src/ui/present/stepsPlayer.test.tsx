@@ -108,24 +108,22 @@ describe('presentasjonstrinn i spilleren', () => {
   it('gir hver sone trinnets tilstand, og et skjult kort er utenfor rekkevidde uten å flytte seg', () => {
     const host = mount(1)
     const before = zone(host, 'Svar').getAttribute('style')
-    expect(zone(host, 'Svar').dataset.stepState).toBe('hidden')
+    expect(zone(host, 'Svar').dataset.elementState).toBe('hidden')
     expect(zone(host, 'Svar').hasAttribute('inert')).toBe(true)
     expect(zone(host, 'Svar').getAttribute('aria-hidden')).toBe('true')
-    expect(zone(host, 'Spørsmål').dataset.stepState).toBe('visible')
+    expect(zone(host, 'Spørsmål').dataset.elementState).toBe('visible')
 
     press('ArrowRight')
-    expect(zone(host, 'Svar').dataset.stepState).toBe('visible')
+    expect(zone(host, 'Svar').dataset.elementState).toBe('visible')
     expect(zone(host, 'Svar').hasAttribute('inert')).toBe(false)
-    // Animasjonen inn i trinnet bruker avdekkingens standardvarighet.
-    expect(zone(host, 'Svar').style.getPropertyValue('--slaids-step-ms')).toBe('150ms')
 
     press('ArrowRight')
-    expect(zone(host, 'Svar').dataset.stepState).toBe('focused')
-    expect(zone(host, 'Spørsmål').dataset.stepState).toBe('dimmed')
-    expect(zone(host, 'Spørsmål').style.getPropertyValue('--slaids-step-opacity')).toBe('0.3')
+    expect(zone(host, 'Svar').dataset.elementState).toBe('visible')
+    expect(zone(host, 'Spørsmål').dataset.elementState).toBe('partial')
+    expect(zone(host, 'Spørsmål').style.getPropertyValue('--slaids-level-1')).toBe('0.3')
 
     // Rektangelet er det samme i alle trinn: bare variablene skiller seg.
-    const rect = (style: string | null) => style?.replace(/--slaids-step-[a-z]+:[^;]*;?/g, '').trim()
+    const rect = (style: string | null) => style?.replace(/--slaids-[a-z0-9-]+:[^;]*;?/g, '').trim()
     expect(rect(zone(host, 'Svar').getAttribute('style'))).toBe(rect(before))
   })
 
@@ -133,8 +131,8 @@ describe('presentasjonstrinn i spilleren', () => {
     const host = mount(2)
     expect(position(host)).toBe('3:0/0')
     for (const each of host.querySelectorAll('.slide-zone')) {
-      expect(each.hasAttribute('data-step-state')).toBe(false)
-      expect(each.getAttribute('style')).not.toContain('--slaids-step')
+      expect(each.hasAttribute('data-element-state')).toBe(false)
+      expect(each.getAttribute('style')).not.toContain('--slaids-')
     }
   })
 

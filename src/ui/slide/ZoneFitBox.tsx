@@ -45,6 +45,7 @@ import {
 import { FIT_TOLERANCE } from '../../domain/constants'
 import { CARD_TITLE_PART } from '../../domain/fit'
 import { fitScale } from '../../domain/softSize'
+import { isPoseChange } from './elementPose'
 import { measureOverflowParts } from './overflowParts'
 import { useSlideRender } from './SlideRenderContext'
 import { fitTitleLines } from './titleFit'
@@ -306,7 +307,7 @@ export function ZoneFitBox({ width, height, onScale, marker, children }: ZoneFit
     // The box's own size and transform are this component's doing, not the
     // content's.
     const observer = new MutationObserver((records) => {
-      if (records.some((record) => record.target !== element && !isFitDrawing(record))) schedule()
+      if (records.some((record) => record.target !== element && !isFitDrawing(record) && !isPoseChange(record))) schedule()
     })
     observer.observe(element, { subtree: true, childList: true, characterData: true, attributes: true })
     element.addEventListener('load', schedule, true)

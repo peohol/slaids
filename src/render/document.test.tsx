@@ -29,7 +29,7 @@ import { collectLeaves } from '../domain/layout'
 import { geometryForTheme } from '../domain/metrics'
 import { deckPages, type DeckPage } from '../domain/pages'
 import { findContentSlide } from '../domain/presentation'
-import { stepStateAt } from '../domain/presentationSteps'
+import { slidePoseAt } from '../domain/keyframes/pose'
 import { sectionAt } from '../domain/testDecks'
 import { realImageBase64 } from '../domain/testImages'
 import type { AgentContext } from '../agent/types'
@@ -558,17 +558,17 @@ describe('presentasjonstrinn i forhåndsbildet (§ 24.1 E, H)', () => {
         presentation,
         page,
         assets: dataUrlAssetSource(new Map()),
-        ...(step === undefined ? {} : { step: stepStateAt(slide, step) }),
+        ...(step === undefined ? {} : { pose: slidePoseAt(slide, step)! }),
       }).html
     const stateOf = (html: string, nodeId: string) =>
-      new RegExp(`data-node-id="${nodeId}"[^>]*data-step-state="([a-z]+)"|data-step-state="([a-z]+)"[^>]*data-node-id="${nodeId}"`).exec(html)?.slice(1).find(Boolean)
+      new RegExp(`data-node-id="${nodeId}"[^>]*data-element-state="([a-z]+)"|data-element-state="([a-z]+)"[^>]*data-node-id="${nodeId}"`).exec(html)?.slice(1).find(Boolean)
 
     // Uten trinn: alt innhold, og ingen trinnmarkering i det hele tatt.
-    expect(at()).not.toMatch(/data-step-state="/)
+    expect(at()).not.toMatch(/data-element-state="/)
     expect(stateOf(at(0), split.childNodeIds[1])).toBe('hidden')
     expect(stateOf(at(0), split.childNodeIds[0])).toBe('visible')
-    expect(stateOf(at(2), split.childNodeIds[0])).toBe('dimmed')
-    expect(stateOf(at(2), split.childNodeIds[1])).toBe('focused')
+    expect(stateOf(at(2), split.childNodeIds[0])).toBe('partial')
+    expect(stateOf(at(2), split.childNodeIds[1])).toBe('visible')
     // Geometrien er den samme i alle trinn.
     const rects = (html: string) => html.match(/left:[\d.]+px;top:[\d.]+px;width:[\d.]+px;height:[\d.]+px/g)
     expect(rects(at(0))).toEqual(rects(at()))

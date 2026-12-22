@@ -20,11 +20,13 @@ import {
 import { CAPTION_PART } from '../../domain/fit'
 import { fillCss, type Fill } from '../../domain/fill'
 import { themeMetrics, zoneShadow } from '../../domain/metrics'
+import type { ElementId } from '../../domain/keyframes/types'
 import type { CaptionPosition, ImageCaption, ImagePanel } from '../../domain/types'
 import { useAssetUrl } from '../../state/assetSource'
 import { Icon } from '../components/Icon'
 import { RichDocView } from './RichDocView'
 import { useSlideRender } from './SlideRenderContext'
+import { usePoseContext } from './usePoseDrawing'
 
 /**
  * Which corners a caption rounds, by where it hangs.
@@ -87,12 +89,16 @@ export function focusPosition(focus: { x: number; y: number }): string {
 
 export function CaptionBox({
   caption,
+  elementId,
   children,
 }: {
   caption: ImageCaption
+  /** Bildeteksten som element i et nøkkelbilde (§ 24.2 B). Uten virkning ellers. */
+  elementId?: ElementId
   children: ReactNode
 }) {
   const { theme } = useSlideRender()
+  const drawing = usePoseContext()
   const tokens = themeMetrics(theme)
   return (
     <div
@@ -107,6 +113,7 @@ export function CaptionBox({
       <div
         className="image-caption"
         data-caption-position={caption.position}
+        {...(elementId && drawing?.part(elementId))}
         style={{
           backdropFilter: `blur(${CAPTION_BLUR_PX}px)`,
           WebkitBackdropFilter: `blur(${CAPTION_BLUR_PX}px)`,
@@ -178,6 +185,7 @@ export function PanelImage({
 export function ImagePanelView({
   panel,
   variant,
+  captionId,
   renderCaption,
   overlay,
   empty,
@@ -188,6 +196,8 @@ export function ImagePanelView({
   panel: ImagePanel
   /** `card` is a picture that is the whole card; `body` sits under a header. */
   variant: 'card' | 'body'
+  /** Bildetekstens element-id, der bildet kan vises i et nøkkelbilde. */
+  captionId?: ElementId
   renderCaption?: (caption: ImageCaption) => ReactNode
   /** Editing chrome drawn outside the clipped frame (the crop ghost). */
   overlay?: ReactNode
@@ -215,7 +225,7 @@ export function ImagePanelView({
           (renderCaption ? (
             renderCaption(panel.caption)
           ) : (
-            <CaptionBox caption={panel.caption}>
+            <CaptionBox caption={panel.caption} elementId={captionId}>
               <RichDocView doc={panel.caption.doc} className="rich-doc--caption" field="title" />
             </CaptionBox>
           ))}

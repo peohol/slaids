@@ -21,10 +21,10 @@
  * like every other colour pair in Slaids.
  */
 
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { fillCss, type Fill } from '../../domain/fill'
-import { computeSectionGeometry } from '../../domain/geometry'
+import { SECTION_SUBTITLE_NODE_ID, SECTION_TITLE_NODE_ID, computeSectionGeometry } from '../../domain/geometry'
 import { sectionGeometryForTheme, themeMetrics } from '../../domain/metrics'
 import { sectionColorsOf } from '../../domain/pages'
 import { isDocEmpty } from '../../domain/richdoc'
@@ -36,10 +36,15 @@ import type { TitleFitBox } from './titleFit'
 import { slideTokenStyle } from './SlideView'
 import { ThemeLogoImage } from './ThemeLogoImage'
 import { sectionLogoRect } from '../../domain/logo'
+import { titleTextElementId } from '../../domain/keyframes/elementIds'
+import { PoseDrawingProvider, usePoseDrawing } from './usePoseDrawing'
 
 export type SectionLine = 'title' | 'subtitle'
 
 export const SECTION_LINES: readonly SectionLine[] = ['title', 'subtitle']
+
+/** Linjen som element i et nøkkelbilde (§ 24.2 B). */
+const LINE_ELEMENT = { title: SECTION_TITLE_NODE_ID, subtitle: SECTION_SUBTITLE_NODE_ID } as const satisfies Record<SectionLine, string>
 
 /** The document a line draws. */
 export function sectionLineDoc(section: SectionSlide, line: SectionLine) {
@@ -86,13 +91,17 @@ export function SectionFrame({
   children?: ReactNode
 }) {
   const { theme, logo } = useSlideRender()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const drawing = usePoseDrawing(section, rootRef)
   const options = sectionGeometryForTheme(theme)
   const geometry = computeSectionGeometry(options)
   const fontSizes = sectionFontSizes(theme)
 
   return (
     <PageColorsProvider colors={{ accent: accentColor, background: backgroundColor }}>
+      <PoseDrawingProvider value={drawing}>
       <div
+        ref={rootRef}
         className={className ? `slide section-page ${className}` : 'slide section-page'}
         data-testid={testId}
         style={{
@@ -110,12 +119,15 @@ export function SectionFrame({
           ...slideTokenStyle(theme, accentColor),
         }}
       >
-        {lines.map((line) => (
+        {lines.map((line) => {
+          const box = drawing?.box(LINE_ELEMENT[line])
+          return (
           <TitlePill
             key={line}
+            {...box?.attributes}
             fill={accentColor}
             boxRef={(element) => pillRef?.(line, element)}
-            className={`section-pill section-pill--${line}`}
+            className={['section-pill', `section-pill--${line}`, box?.className].filter(Boolean).join(' ')}
             data-section-line={line}
             data-fit-scroll=""
             data-fit-axis="x"
@@ -125,14 +137,17 @@ export function SectionFrame({
               // Border-box, so this less the pill's own padding is exactly the
               // width `computeSectionGeometry` hands the fit checker.
               maxWidth: geometry.areaRect.width,
+              ...box?.style,
             }}
           >
             {renderLine(line)}
           </TitlePill>
-        ))}
+          )
+        })}
         {logo && <ThemeLogoImage assetId={logo.assetId} rect={sectionLogoRect(logo, section, theme)} />}
         {children}
       </div>
+      </PoseDrawingProvider>
     </PageColorsProvider>
   )
 }
@@ -150,7 +165,12 @@ export function SectionPageView({ section }: { section: SectionSlide }) {
       backgroundColor={colors.background}
       lines={lines}
       renderLine={(line) => (
-        <RichDocView doc={sectionLineDoc(section, line)} className="rich-doc--title" field="title" />
+        <RichDocView
+          doc={sectionLineDoc(section, line)}
+          className="rich-doc--title"
+          field="title"
+          elementId={titleTextElementId(LINE_ELEMENT[line])}
+        />
       )}
     />
   )

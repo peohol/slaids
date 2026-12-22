@@ -7,7 +7,10 @@
 
 import { expect, type Locator, type Page } from './fixtures'
 import { motionSettled } from './helpers'
-import type { ElementShown, StepsDeck, StepsPosition } from './stepsDeck'
+import { drawnStates, type DrawnState, type StepsDeck, type StepsPosition } from './stepsDeck'
+
+/** Det som er lest av en slide: som i forventningen, men med tilstandene slik sliden sier dem. */
+type DrawnPosition = Omit<StepsPosition, 'shown'> & { shown: Record<string, DrawnState> }
 
 export const presentView = (page: Page): Locator => page.getByTestId('present-view')
 
@@ -31,7 +34,7 @@ type ZoneReader = (root: Element, top: Element | null) => ZoneSeen[]
 /**
  * Legg målingen inn i siden, én gang, så spilleren, editorens scene og
  * opptaket av den utgående siden måles med nøyaktig samme regel:
- * tilstanden fra `data-step-state`, og opasiteten som produktet fra teksten
+ * tilstanden fra `data-element-state`, og opasiteten som produktet fra teksten
  * eller bildet og opp til, men ikke med, `top` (`null`: hele dokumentet).
  * Skjult (`visibility: hidden`) er 0. Avrundet til to desimaler.
  */
@@ -40,14 +43,14 @@ async function installZoneReader(page: Page): Promise<void> {
     const host = window as unknown as { stepZones?: ZoneReader }
     if (host.stepZones) return
     host.stepZones = (root, top) =>
-      [...root.querySelectorAll<HTMLElement>('.slide-zone[data-step-state]')]
+      [...root.querySelectorAll<HTMLElement>('.slide-zone[data-element-state]')]
         .filter((zone) => top !== null || !zone.closest('[data-role="leaving"]'))
         .map((zone) => {
           // Teksten eller bildet: det som har en farge publikum ser, under alle lagene.
           const ink = zone.querySelector('img.image-panel__img, .tiptap p, p') ?? zone
           let opacity = getComputedStyle(ink).visibility === 'hidden' ? 0 : 1
           for (let at: Element | null = ink; at && at !== top; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity)
-          return { node: zone.dataset.nodeId!, state: zone.dataset.stepState!, opacity: Math.round(opacity * 100) / 100 }
+          return { node: zone.dataset.nodeId!, state: zone.dataset.elementState!, opacity: Math.round(opacity * 100) / 100 }
         })
   })
 }
@@ -59,22 +62,22 @@ async function installZoneReader(page: Page): Promise<void> {
 export async function readStepStates(
   root: Locator,
   built: StepsDeck,
-): Promise<Pick<StepsPosition, 'shown' | 'opacity'>> {
+): Promise<Pick<DrawnPosition, 'shown' | 'opacity'>> {
   await installZoneReader(root.page())
   const zones = await root.evaluate((element) => (window as unknown as { stepZones: ZoneReader }).stepZones(element, null))
   const contentOf = Object.fromEntries(Object.entries(built.zoneOf).map(([content, node]) => [node, content]))
-  const shown: Record<string, ElementShown> = {}
+  const shown: Record<string, DrawnState> = {}
   const opacity: Record<string, number> = {}
   for (const zone of zones) {
     const id = contentOf[zone.node] ?? `ukjent sone ${zone.node}`
-    shown[id] = zone.state as ElementShown
+    shown[id] = zone.state as DrawnState
     opacity[id] = zone.opacity
   }
   return { shown, opacity }
 }
 
 /** Det som faktisk vises: side, trinn og hvert elements tilstand og effektive opasitet. */
-export async function readPosition(page: Page, built: StepsDeck): Promise<StepsPosition> {
+export async function readPosition(page: Page, built: StepsDeck): Promise<DrawnPosition> {
   const view = presentView(page)
   const attribute = async (name: string) => Number(await view.getAttribute(name))
   return {
@@ -89,7 +92,7 @@ export async function readPosition(page: Page, built: StepsDeck): Promise<StepsP
 export async function expectPosition(page: Page, built: StepsDeck, expected: StepsPosition, where: string): Promise<void> {
   await playerSettled(page)
   const actual = await readPosition(page, built)
-  expect(actual, `${where}: side ${expected.page}, trinn ${expected.step}`).toEqual(expected)
+  expect(actual, `${where}: side ${expected.page}, trinn ${expected.step}`).toEqual({ ...expected, shown: drawnStates(expected.shown) })
 }
 
 /** Det spilleren gjorde mens en handling pågikk, sett av en observatør i siden. */
@@ -109,7 +112,7 @@ export interface MotionRecord {
  * `node=tilstand@opasitet` sortert, slik `recordMotion` skriver den.
  */
 export function leavingSnapshot(built: StepsDeck, position: Pick<StepsPosition, 'shown' | 'opacity'>): string {
-  return Object.entries(position.shown)
+  return Object.entries(drawnStates(position.shown))
     .map(([content, state]) => `${built.zoneOf[content]}=${state}@${position.opacity[content]}`)
     .sort()
     .join(',')

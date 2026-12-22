@@ -9,7 +9,7 @@ import { renderThemeFonts } from '../../domain/fonts'
 import type { DeckProgress, DeckSectionColors, SectionColors } from '../../domain/pages'
 import type { CitationLabelContext } from '../../domain/references'
 import type { PresentationTheme } from '../../domain/types'
-import type { StepState } from '../../domain/presentationSteps'
+import type { MotionPlan, SlidePose } from '../../domain/keyframes/types'
 import { defaultTheme } from '../../domain/presentation'
 
 export interface SlideRenderValue extends CitationLabelContext {
@@ -133,29 +133,30 @@ export function useSectionColorsFor(pageId: string): SectionColors {
 }
 
 /**
- * Presentasjonstrinnet én side vises i (§ 24.1 E): tilstanden per element
- * (`stepStateAt`) og hvor lenge hvert element bruker på å komme dit
- * (`stepTiming`; et element som mangler, endres momentant).
+ * Nøkkelbildet én side vises i (§ 24.2 H): de egne verdiene til hvert element
+ * (`slidePoseAt`), og bevegelsen inn dit når den skal spilles (`motionPlan`).
  *
- * Som sidens farger hører trinnet til ett sideundertre, ikke til dekket: en
- * scene kan tegne flere sider samtidig – filmstripen alle, spilleren den som
- * kommer inn og den som går ut – og hver av dem har sitt eget trinn eller
- * ingen. Bare spilleren og editorens trinnforhåndsvisning gir det. Uten det
- * – editoren, miniatyrene, PDF og forhåndsbildene – tegnes sliden nøyaktig som
- * før, med alt innhold.
+ * Som sidens farger hører det til ett sideundertre, ikke til dekket: en scene
+ * kan tegne flere sider samtidig – filmstripen alle, spilleren den som kommer
+ * inn og den som går ut – og hver av dem har sitt eget nøkkelbilde eller ingen.
+ * Uten det – editoren, vanlige miniatyrer, PDF og forhåndsbildene – tegnes
+ * sliden nøyaktig som før, med alt innhold.
+ *
+ * Et nytt `motion`-objekt starter en bevegelse, og det samme objektet lar den
+ * gå videre. `null` legger alt på plass med en gang.
  */
-export interface PageStep {
-  state: StepState
-  timing?: ReadonlyMap<string, number>
+export interface PagePose {
+  pose: SlidePose
+  motion: MotionPlan | null
 }
 
-const PageStepContext = createContext<PageStep | null>(null)
+const PagePoseContext = createContext<PagePose | null>(null)
 
-export function PageStepProvider({ value, children }: { value: PageStep | null; children: React.ReactNode }) {
-  return <PageStepContext.Provider value={value}>{children}</PageStepContext.Provider>
+export function PagePoseProvider({ value, children }: { value: PagePose | null; children: React.ReactNode }) {
+  return <PagePoseContext.Provider value={value}>{children}</PagePoseContext.Provider>
 }
 
-/** Trinnet siden som tegnes nå vises i, eller `null` når den vises som vanlig. */
-export function usePageStep(): PageStep | null {
-  return useContext(PageStepContext)
+/** Nøkkelbildet siden som tegnes nå vises i, eller `null` når den vises som vanlig. */
+export function usePagePose(): PagePose | null {
+  return useContext(PagePoseContext)
 }

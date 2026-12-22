@@ -61,7 +61,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     await expect(targets(page)).toHaveCount(0)
     await expect(viewport(page)).not.toHaveAttribute('data-step-preview')
     // Vanlig redigering viser alt, uten trinntilstand.
-    await expect(stage(page).locator('.slide-zone[data-step-state]')).toHaveCount(0)
+    await expect(stage(page).locator('.slide-zone[data-element-state]')).toHaveCount(0)
     // Valget huskes: en ny økt åpner på det som sist ble valgt.
     await page.reload()
     await expect(themeWorkspace(page)).toHaveAttribute('data-surface', 'steps')
@@ -97,7 +97,7 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     await expect(second).not.toHaveAttribute('data-hidden')
     await expect(page.getByTestId('steps-stage-badge')).toContainText('Utgangstilstand')
     // Den ekte rendereren skjuler sonen, og bare den.
-    await expect(stage(page).locator('.slide-zone[data-step-state="hidden"]')).toHaveCount(1)
+    await expect(stage(page).locator('.slide-zone[data-element-state="hidden"]')).toHaveCount(1)
 
     // Fremhev det andre i samme trinn: to samtidige handlinger.
     await rows.nth(1).click()
@@ -106,8 +106,8 @@ test.describe('presentasjonstrinn på stor skjerm', () => {
     await expect(page.getByTestId('steps-action-highlight')).toHaveAttribute('aria-pressed', 'true')
     await expect(rows.nth(1)).toContainText('Fremhev')
     await expect(steps(page).getByTestId('steps-dim')).toBeVisible()
-    await expect(stage(page).locator('.slide-zone[data-step-state="focused"]')).toHaveCount(1)
-    await expect(stage(page).locator('.slide-zone[data-step-state="dimmed"]')).toHaveCount(1)
+    await expect(stage(page).locator('.slide-zone[data-element-state="visible"]')).toHaveCount(1)
+    await expect(stage(page).locator('.slide-zone[data-element-state="partial"]')).toHaveCount(1)
 
     // Opphev utelukker fremhev.
     await page.getByTestId('steps-action-clear-highlight').click()

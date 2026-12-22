@@ -2339,7 +2339,9 @@ Regler som gjelder overalt:
 - Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) skal erstatte trinnene. De
   lagrer bare avvik fra slidens ordinære utforming, avstemmes på de samme
   stedene (`reconcileKeyframes`) og har ingen flate ennå. En slide har aldri
-  både trinn og nøkkelbilder.
+  både trinn og nøkkelbilder. Begge tegnes likt: `PagePoseProvider` gir sliden
+  tilstanden, DOM-en står i den med en gang, og bevegelsen dit er nettleserens
+  animasjoner oppå (`src/ui/slide/poseMotion.ts`).
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte
   visningen, filmstripen, den offscreen fit-målingen og agentens rendrede
   preview tegner alle `DeckPageView` under `src/styles/slide.css`. Previewet er

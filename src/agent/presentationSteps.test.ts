@@ -9,6 +9,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { setPresentationSteps, setSlideTransition } from '../domain/commands'
+import { slidePoseAt } from '../domain/keyframes/pose'
 import { describeStep, stepStateAt, stepWarnings } from '../domain/presentationSteps'
 import { agentImage } from './image'
 import type { SlidePreviewRequest } from './preview'
@@ -423,12 +424,12 @@ describe('trinn i inspect_slide, validate_slide og render_slide_preview', () => 
 
     const plain = await agentOperation<SlidePreviewView>(context, 'render_slide_preview', base)
     expect(plain.step).toBeUndefined()
-    expect(calls[0].step).toBeUndefined()
+    expect(calls[0].pose).toBeUndefined()
 
     const initial = await agentOperation<SlidePreviewView>(context, 'render_slide_preview', { ...base, step: 0 })
     expect(initial.step).toBe(0)
     const stored = await storedPresentation(context, deck.presentationId)
-    expect(calls[1].step).toEqual(stepStateAt(stored.slides[1], 0))
+    expect(calls[1].pose).toEqual(slidePoseAt(stored.slides[1], 0))
 
     expect((await agentRefusal(context, 'render_slide_preview', { ...base, step: 5 })).code).toBe('STEP_NOT_FOUND')
     expect(calls).toHaveLength(2)

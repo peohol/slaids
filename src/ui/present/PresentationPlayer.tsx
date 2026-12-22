@@ -56,12 +56,14 @@ import { VideoLargeView } from '../video/VideoLargeView'
 import { VideoPlaybackProvider } from '../video/VideoPlayback'
 import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
+import { prefersReducedMotion } from '../slide/poseMotion'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
 import { themeFontStacks } from '../../domain/fonts'
 import { deckTransitions, playedTransition } from '../../domain/transitions'
 import { PageTransitionStage } from './PageTransitionStage'
-import { stepStateAt, stepTiming } from '../../domain/presentationSteps'
-import { PageStepProvider, type PageStep as PageStepValue } from '../slide/SlideRenderContext'
+import { motionPlan } from '../../domain/keyframes/motion'
+import { slidePoseAt } from '../../domain/keyframes/pose'
+import { PagePoseProvider, type PagePose as PagePoseValue } from '../slide/SlideRenderContext'
 import {
   canAdvance,
   canRetreat,
@@ -115,16 +117,16 @@ function PlayerPage({ page, step, stepFrom, scale }: PlayerPageProps) {
     )
   }
   return (
-    <PageStep page={page} step={step} stepFrom={stepFrom}>
+    <PagePose page={page} step={step} stepFrom={stepFrom}>
       <DeckPageView page={page} />
-    </PageStep>
+    </PagePose>
   )
 }
 
 interface PlayerPageProps {
   page: DeckPage
   /**
-   * Trinnet siden vises i (§ 24.1 F). Det er en del av elementet, ikke noe
+   * Nøkkelbildet siden vises i (§ 24.2 G). Det er en del av elementet, ikke noe
    * siden leser fra spilleren, så en side som tegnes på nytt – også den som
    * er på vei ut under en sideovergang – viser trinnet den ble tegnet med.
    */
@@ -135,34 +137,30 @@ interface PlayerPageProps {
 }
 
 /**
- * Gir én side sitt presentasjonstrinn gjennom `PageStepProvider`.
+ * Gir én side nøkkelbildet sitt gjennom `PagePoseProvider` (§ 24.2 H).
  *
- * Bare en side med trinn får det; alle andre tegnes nøyaktig som før.
- * Tilstanden regnes ut av sliden og trinnummeret alene, så det publikum ser
- * aldri avhenger av hvilke animasjoner som rakk å spilles. Et trinnskifte
- * bytter bare stil på sonene – siden monteres ikke på nytt, så en mesh-
- * gradient i den løper videre.
+ * Bare en side med nøkkelbilder får det; alle andre tegnes nøyaktig som før.
+ * Tilstanden regnes ut av sliden og indeksen alene, så det publikum ser aldri
+ * avhenger av hvilke animasjoner som rakk å spilles. Et nytt nøkkelbilde bytter
+ * bare stil på elementene – siden monteres ikke på nytt, så en mesh-gradient i
+ * den løper videre.
  */
-function PageStep({ page, step, stepFrom, children }: Omit<PlayerPageProps, 'scale'> & { children: React.ReactNode }) {
-  const slide = page.kind === 'authored-slide' && pageStepCount(page) > 0 ? page.slide : null
-  const value = useMemo((): PageStepValue | null => {
-    if (!slide) return null
-    return {
-      state: stepStateAt(slide, step),
-      timing: stepFrom === null ? EMPTY_TIMING : stepTiming(slide, stepFrom, step),
-    }
+function PagePose({ page, step, stepFrom, children }: Omit<PlayerPageProps, 'scale'> & { children: React.ReactNode }) {
+  const slide = page.kind === 'authored-slide' ? page.slide : null
+  const value = useMemo((): PagePoseValue | null => {
+    const pose = slide && slidePoseAt(slide, step)
+    if (!slide || !pose) return null
+    return { pose, motion: stepFrom === null ? null : motionPlan(slide, stepFrom, step) }
   }, [slide, step, stepFrom])
-  return <PageStepProvider value={value}>{children}</PageStepProvider>
+  return <PagePoseProvider value={value}>{children}</PagePoseProvider>
 }
-
-const EMPTY_TIMING: ReadonlyMap<string, number> = new Map()
 
 /** Hvilken rolle en side har i scenen: den som vises, eller den som er på vei ut under en overgang. */
 export type PlayerPageRole = 'current' | 'leaving'
 
 /**
- * Tegn én side i et gitt trinn. Sideovergangen tegner den utgående siden med
- * `'leaving'`: bare tegningen og trinntilstanden, uten miniappflate og uten
+ * Tegn én side i et gitt nøkkelbilde. Sideovergangen tegner den utgående siden med
+ * `'leaving'`: bare tegningen i det nøkkelbildet, uten miniappflate og uten
  * animasjon, så det aldri finnes to sider som kan starte noe (§ 24.1 B).
  */
 export function renderPlayerPage(
@@ -177,9 +175,9 @@ export function renderPlayerPage(
       {role === 'leaving' ? (
         // Uten avspillingskapabilitet: den utgående siden kan aldri starte en spiller.
         <VideoPlaybackProvider value={null}>
-          <PageStep page={page} step={step} stepFrom={null}>
+          <PagePose page={page} step={step} stepFrom={null}>
             <DeckPageView page={page} />
-          </PageStep>
+          </PagePose>
         </VideoPlaybackProvider>
       ) : (
         <PlayerPage page={page} step={step} stepFrom={options.stepFrom ?? null} scale={options.scale} />
@@ -188,18 +186,9 @@ export function renderPlayerPage(
   )
 }
 
-/**
- * Redusert bevegelse gjør trinnskiftene momentane (stilarket setter varigheten
- * til 0), og da er det heller ingen animasjon å melde.
- */
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-/** Den lengste trinnanimasjonen i et trinnskifte, i ms. */
-function longestStepMs(page: DeckPage | undefined, from: number, to: number): number {
-  if (page?.kind !== 'authored-slide') return 0
-  return Math.max(0, ...stepTiming(page.slide, from, to).values())
+/** Hvor lenge bevegelsen mellom to nøkkelbilder varer, i ms. */
+function motionMs(page: DeckPage | undefined, from: number, to: number): number {
+  return page?.kind === 'authored-slide' ? motionPlan(page.slide, from, to).totalMs : 0
 }
 
 /**
@@ -303,11 +292,11 @@ export function PresentationPlayer({
 
   /*
    * Mens en trinnanimasjon pågår, sier `data-animating` det, så en test kan
-   * vente på ro i stedet for en fast pause. Selve animasjonen er CSS mot
+   * vente på ro i stedet for en fast pause. Selve bevegelsen er et lag over
    * måltilstanden og trenger ingen klokke; dette er bare et flagg.
    */
   const stepMs = useMemo(
-    () => (stepFrom === null || prefersReducedMotion() ? 0 : longestStepMs(pages[current], stepFrom, cursor.step)),
+    () => (stepFrom === null || prefersReducedMotion() ? 0 : motionMs(pages[current], stepFrom, cursor.step)),
     [pages, current, cursor.step, stepFrom],
   )
   const [settled, setSettled] = useState<Navigation | null>(null)
