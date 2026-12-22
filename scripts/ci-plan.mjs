@@ -236,7 +236,6 @@ export const AREA_RULES = [
   area(['presentasjon'], [
     'src/ui/present/**',
     'src/ui/editor/steps/**',
-    'src/ui/editor/keyframes/**',
     'src/ui/editor/TransitionGroup.tsx',
     'src/domain/keyframes/**',
     'src/domain/commands/keyframes.ts',

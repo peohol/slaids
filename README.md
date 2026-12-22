@@ -2336,6 +2336,10 @@ Regler som gjelder overalt:
   posisjon. Ingen kommando rydder dem selv: `reconcilePresentationSteps`
   (`src/domain/stepIntegrity.ts`) kjøres én gang per kommando i editorens
   `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved innlasting.
+- Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) skal erstatte trinnene. De
+  lagrer bare avvik fra slidens ordinære utforming, avstemmes på de samme
+  stedene (`reconcileKeyframes`) og har ingen flate ennå. En slide har aldri
+  både trinn og nøkkelbilder.
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte
   visningen, filmstripen, den offscreen fit-målingen og agentens rendrede
   preview tegner alle `DeckPageView` under `src/styles/slide.css`. Previewet er

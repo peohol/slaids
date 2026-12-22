@@ -27,7 +27,8 @@
  *     `before`.
  *
  * Nye veier som skriver et dokument etter en kommando, skal gå gjennom en av
- * disse. `src/agent/stepCommitPaths.test.ts` prøver begge commit-veiene.
+ * disse. Nøkkelbildene (`keyframes/integrity.ts`) avstemmes på de samme stedene.
+ * `src/agent/stepCommitPaths.test.ts` prøver begge commit-veiene.
  */
 
 import {
