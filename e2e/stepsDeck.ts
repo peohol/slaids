@@ -303,8 +303,17 @@ export function buildStepsDeck(): StepsDeck {
 /** Filene dekket viser, til `openImportedDeck`. */
 export const STEPS_DECK_FILES = { [STEPS_IMAGE_ASSET.id]: STEPS_IMAGE_SVG }
 
-/** Det et element viser i et trinn (`data-step-state`, § 24.1 K). */
+/** Det et element viser i et trinn (§ 24.1 C). */
 export type ElementShown = 'visible' | 'hidden' | 'dimmed' | 'focused'
+
+/** Trinnets tilstand slik sliden sier den som nøkkelbilde (`data-element-state`, § 24.2 N). */
+export const DRAWN_STATE = { visible: 'visible', focused: 'visible', dimmed: 'partial', hidden: 'hidden' } as const satisfies Record<ElementShown, string>
+export type DrawnState = (typeof DRAWN_STATE)[ElementShown]
+
+/** Tilstanden hvert element skal tegnes med. */
+export function drawnStates(shown: Readonly<Record<string, ElementShown>>): Record<string, DrawnState> {
+  return Object.fromEntries(Object.entries(shown).map(([id, state]) => [id, DRAWN_STATE[state]]))
+}
 
 /** Én posisjon i presentasjonen: side (1-basert), trinn og hva hvert element viser. */
 export interface StepsPosition {

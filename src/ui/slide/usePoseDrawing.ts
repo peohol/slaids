@@ -111,13 +111,13 @@ export function usePoseDrawing(slide: Slide, rootRef: RefObject<HTMLElement | nu
 
   const layer = useRef<PoseMotionLayer | null>(null)
   useLayoutEffect(() => {
-    if (!keyframed || !motion || !from || !to || !rootRef.current) {
+    if (!keyframed || !pose || !motion || !from || !to || !rootRef.current) {
       layer.current?.stop()
       return
     }
     layer.current ??= new PoseMotionLayer(rootRef.current)
-    layer.current.play({ slide: keyframed, motion, from, to })
-  }, [keyframed, motion, from, to, rootRef])
+    layer.current.play({ slide: keyframed, pose, motion, from, to })
+  }, [keyframed, pose, motion, from, to, rootRef])
   useLayoutEffect(
     () => () => {
       layer.current?.stop()

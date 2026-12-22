@@ -22,7 +22,7 @@ import { trackEasingCss, trackProgress } from '../../domain/keyframes/easing'
 import { slideElements, type KeyframedSlide } from '../../domain/keyframes/elements'
 import type { Offset } from '../../domain/keyframes/offsets'
 import type { ElementId, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
-import { levelProperty, poseBoxes, type PoseBoxes } from './elementPose'
+import { levelProperty, poseBoxes, type PoseBox } from './elementPose'
 
 /** Egenskapene laget beveger. */
 type MovedProperty = 'opacity' | 'x' | 'y'
@@ -63,9 +63,21 @@ function elementsById(root: ParentNode): Map<ElementId, HTMLElement> {
   return new Map([...root.querySelectorAll<HTMLElement>('[data-element-id]')].map((element) => [element.dataset.elementId!, element]))
 }
 
+/**
+ * Det ytterste nivået som flytter boksen langs aksen. Et element som er
+ * forankret til en slidekant, blir stående der når en gruppe over det flyttes.
+ * `ownMove` er elementene som har en egen bevegelse, og derfor følger den.
+ */
+function outermostMover(box: PoseBox, pose: SlidePose, axis: 'x' | 'y', ownMove: (id: ElementId) => boolean): number {
+  const anchored = (id: ElementId): boolean => typeof pose.get(id)?.[axis] === 'string' && !ownMove(id)
+  return Math.max(0, box.levels.findLastIndex(anchored))
+}
+
 /** Alt en bevegelse på sliden regnes ut av. `from` og `to` er samlede verdier i hver ende. */
 export interface MotionScene {
   slide: KeyframedSlide
+  /** Nøkkelbildet det beveges til. */
+  pose: SlidePose
   motion: MotionPlan
   from: ResolvedPose
   to: ResolvedPose
@@ -126,7 +138,7 @@ export class PoseMotionLayer {
         to: own(scene.to, track.elementId, track.property),
       }
     })
-    const animations = [...this.moves(poseBoxes(scene.slide), segments), ...this.holds(scene, parents)]
+    const animations = [...this.moves(scene, segments), ...this.holds(scene, parents)]
     // Alle er laget i samme bilde og får derfor samme starttid.
     if (elapsed > 0) for (const animation of animations) animation.currentTime = elapsed
     this.playing = { slideId: scene.slide.id, motion: scene.motion, segments, animations, start }
@@ -155,15 +167,19 @@ export class PoseMotionLayer {
   }
 
   /** Én animasjon per spor og boks det gjelder. En gruppe gjelder alle boksene i den. */
-  private moves(boxes: PoseBoxes, segments: readonly Segment[]): Animation[] {
+  private moves({ slide, pose }: MotionScene, segments: readonly Segment[]): Animation[] {
     const elements = elementsById(this.root)
+    const boxes = poseBoxes(slide)
+    const moving = new Set(segments.map(({ track }) => segmentKey(track)))
     return segments.flatMap(({ track, from, to }) =>
       [...boxes.values()].flatMap((box) => {
         const element = elements.get(box.id)
         const level = box.levels.indexOf(track.elementId)
         const opacity = level >= 0 ? levelProperty(level) : box.parts.get(track.elementId)
         if (!element || opacity === undefined) return []
-        if (track.property === 'opacity') registerFactor(opacity)
+        const { property } = track
+        if (property === 'opacity') registerFactor(opacity)
+        else if (level < outermostMover(box, pose, property, (id) => moving.has(`${property} ${id}`))) return []
         const remaining = track.property === 'x' ? `${from - to}px 0px` : `0px ${from - to}px`
         const keyframes: Keyframe[] =
           track.property === 'opacity' ? [{ [opacity]: from }, { [opacity]: to }] : [{ translate: remaining }, { translate: '0px 0px' }]
@@ -198,25 +214,34 @@ const live = new WeakMap<HTMLElement, Animation>()
 
 /**
  * Flytt et element på den tegnede sliden mens det dras: `offset` er avstanden
- * fra der nøkkelbildet setter det, i slidens px. En gruppe flytter alt i den.
+ * fra der nøkkelbildet `pose` setter det, i slidens px. En gruppe flytter alt i
+ * den, utenom det som er forankret til en slidekant.
  *
  * Verken React, dokumentet eller innholdstilpasningen merker noe. `null` setter
  * elementet tilbake; kall den etter at kommandoen med den nye forskyvningen er
  * utført, i samme hendelse, så ingenting blinker.
  */
-export function setLiveOffset(root: HTMLElement, slide: KeyframedSlide, id: ElementId, offset: Offset | null): void {
+export function setLiveOffset(
+  root: HTMLElement,
+  slide: KeyframedSlide,
+  pose: SlidePose,
+  id: ElementId,
+  offset: Offset | null,
+): void {
   const elements = elementsById(root)
   for (const box of poseBoxes(slide).values()) {
     const element = elements.get(box.id)
-    if (!element || !box.levels.includes(id)) continue
+    const level = box.levels.indexOf(id)
+    if (!element || level < 0) continue
     const current = live.get(element)
     if (!offset) {
       current?.cancel()
       live.delete(element)
       continue
     }
+    const along = (axis: 'x' | 'y'): number => (level < outermostMover(box, pose, axis, (other) => other === id) ? 0 : offset[axis])
     // Et element som dras inn fra utsiden, må synes underveis.
-    const keyframes = [{ translate: `${offset.x}px ${offset.y}px`, visibility: 'visible' }]
+    const keyframes = [{ translate: `${along('x')}px ${along('y')}px`, visibility: 'visible' }]
     if (current) {
       ;(current.effect as KeyframeEffect).setKeyframes(keyframes.map((frame) => ({ ...frame, offset: 0 })))
       continue
