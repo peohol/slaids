@@ -13,7 +13,9 @@ import { headingFillStyle } from './pillTokens'
 import { useAccentSurface } from './accentSurface'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
+import type { ElementId } from '../../domain/keyframes/types'
 import { useSlideRender } from './SlideRenderContext'
+import { usePoseContext } from './usePoseDrawing'
 import { InlineAssetImage } from './AssetImage'
 
 function applyMarks(node: RichNode, children: ReactNode): ReactNode {
@@ -204,13 +206,17 @@ export function RichDocView({
   doc,
   className,
   field = 'body',
+  elementId,
 }: {
   doc: RichDoc
   className?: string
   field?: DocField
+  /** Teksten som et eget element i et nøkkelbilde (§ 24.2 B). Uten virkning ellers. */
+  elementId?: ElementId
 }) {
+  const drawing = usePoseContext()
   return (
-    <div className={className ? `rich-doc ${className}` : 'rich-doc'}>
+    <div className={className ? `rich-doc ${className}` : 'rich-doc'} {...(elementId && drawing?.part(elementId))}>
       {renderNodes(doc.content, field)}
     </div>
   )

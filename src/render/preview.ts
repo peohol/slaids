@@ -79,7 +79,7 @@ export function slidePreviewRenderer(
         page: request.page,
         assets: assets.source,
         fonts,
-        ...(request.step ? { step: request.step } : {}),
+        ...(request.pose ? { pose: request.pose } : {}),
       })
 
       const raster = await rasterize({

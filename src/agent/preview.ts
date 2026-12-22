@@ -20,7 +20,7 @@
  */
 
 import type { DeckPage } from '../domain/pages'
-import type { StepState } from '../domain/presentationSteps'
+import type { SlidePose } from '../domain/keyframes/types'
 import type { Presentation } from '../domain/types'
 import type { StoredAsset } from '../persistence/repository'
 import type { AgentImage } from './image'
@@ -51,11 +51,11 @@ export interface SlidePreviewRequest {
   scale: number
   assets: PreviewAssetReader
   /**
-   * Tilstanden i et presentasjonstrinn (§ 24.1 E), når agenten ba om ett.
+   * Tilstanden i et nøkkelbilde (§ 24.2 H), når agenten ba om ett.
    * Utelatt tegnes siden med alt innhold, slik den alltid har vært tegnet.
    * Tegnes statisk: ingen animasjon, bare tilstanden.
    */
-  step?: StepState
+  pose?: SlidePose
 }
 
 export interface SlidePreview {

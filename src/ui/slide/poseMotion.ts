@@ -1,0 +1,228 @@
+/**
+ * Bevegelsen inn til et nøkkelbilde, som et lag over den ferdige tilstanden
+ * (§ 24.2 H).
+ *
+ * DOM-en står i måltilstanden hele tiden. Hvert spor i planen er én av
+ * nettleserens egne animasjoner (Web Animations) på boksen til elementet, fra
+ * den gamle verdien til den som alt står der. Å fullføre eller avbryte er å
+ * fjerne animasjonene. React tegner ingenting mens den går.
+ *
+ *  - **Opasitet** animeres i egenskapen til nivået sitt (`elementPose.ts`), så
+ *    nivåer med ulik varighet ganges riktig i hvert øyeblikk. Egenskapene må
+ *    være registrert som tall for at nettleseren skal kunne interpolere dem.
+ *  - **Forskyvning** legges til boksens egen `translate` som avstanden som
+ *    gjenstår. Avstandene fra en gruppe og fra elementet selv legges sammen av
+ *    nettleseren, også når de har ulik varighet.
+ *
+ * Kommer det en ny plan mens en spiller – «forrige» midt i en overgang –
+ * begynner den der elementene faktisk er, så ingenting hopper.
+ */
+
+import { trackEasingCss, trackProgress } from '../../domain/keyframes/easing'
+import { slideElements, type KeyframedSlide } from '../../domain/keyframes/elements'
+import type { Offset } from '../../domain/keyframes/offsets'
+import type { ElementId, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
+import { levelProperty, poseBoxes, type PoseBoxes } from './elementPose'
+
+/** Egenskapene laget beveger. */
+type MovedProperty = 'opacity' | 'x' | 'y'
+type MovedTrack = Extract<PropertyTrack, { property: MovedProperty }>
+
+function isMoved(track: PropertyTrack): track is MovedTrack {
+  return track.property === 'opacity' || track.property === 'x' || track.property === 'y'
+}
+
+/** Tilstanden bevegelsen begynner i: `pose` med startverdien i hvert spor. */
+export function poseBefore(pose: SlidePose, motion: MotionPlan): SlidePose {
+  const before = new Map(pose)
+  for (const { elementId, property, from } of motion.tracks) {
+    const own = before.get(elementId)
+    if (own) before.set(elementId, { ...own, [property]: from })
+  }
+  return before
+}
+
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+
+const registered = new Set<string>()
+
+/** Gjør egenskapen til et tall nettleseren kan interpolere. Én gang per navn og side. */
+function registerFactor(name: string): void {
+  if (registered.has(name)) return
+  registered.add(name)
+  try {
+    CSS.registerProperty({ name, syntax: '<number>', inherits: true, initialValue: '1' })
+  } catch {
+    // Alt registrert, eller en nettleser uten støtte: da skifter opasiteten uten å tones.
+  }
+}
+
+function elementsById(root: ParentNode): Map<ElementId, HTMLElement> {
+  return new Map([...root.querySelectorAll<HTMLElement>('[data-element-id]')].map((element) => [element.dataset.elementId!, element]))
+}
+
+/** Alt en bevegelse på sliden regnes ut av. `from` og `to` er samlede verdier i hver ende. */
+export interface MotionScene {
+  slide: KeyframedSlide
+  motion: MotionPlan
+  from: ResolvedPose
+  to: ResolvedPose
+}
+
+/** Et spor med endene som tall. */
+interface Segment {
+  track: MovedTrack
+  from: number
+  to: number
+}
+
+const segmentKey = ({ elementId, property }: MovedTrack): string => `${property} ${elementId}`
+
+interface Playing {
+  slideId: string
+  motion: MotionPlan
+  segments: Segment[]
+  animations: Animation[]
+  /** Verdiene en avbrutt bevegelse stod i da denne tok over. */
+  start: ReadonlyMap<string, number>
+}
+
+const AT_REST: ReadonlyMap<string, number> = new Map()
+
+/** Bevegelsen på én tegnet slide. Høyst én spiller om gangen. */
+export class PoseMotionLayer {
+  private playing: Playing | null = null
+  private readonly root: HTMLElement
+
+  constructor(root: HTMLElement) {
+    this.root = root
+  }
+
+  /**
+   * Spill `scene.motion`. Den samme planen igjen – fordi en tittel er målt på
+   * nytt – fortsetter der den var.
+   */
+  play(scene: MotionScene): void {
+    const before = this.playing
+    const continues = before?.motion === scene.motion
+    const elapsed = continues ? this.elapsed() : 0
+    const start = continues ? before.start : before?.slideId === scene.slide.id ? this.shown() : AT_REST
+    this.stop()
+    if (typeof this.root.animate !== 'function' || prefersReducedMotion()) return
+
+    const parents = new Map(slideElements(scene.slide).map(({ id, parentId }) => [id, parentId]))
+    const own = (pose: ResolvedPose, id: ElementId, axis: 'x' | 'y'): number => {
+      const parent = parents.get(id) ?? null
+      return (pose.get(id)?.[axis] ?? 0) - ((parent !== null && pose.get(parent)?.[axis]) || 0)
+    }
+    const segments = scene.motion.tracks.filter(isMoved).map((track): Segment => {
+      const interrupted = start.get(segmentKey(track))
+      if (track.property === 'opacity') return { track, from: interrupted ?? track.from, to: track.to }
+      return {
+        track,
+        from: interrupted ?? own(scene.from, track.elementId, track.property),
+        to: own(scene.to, track.elementId, track.property),
+      }
+    })
+    const animations = [...this.moves(poseBoxes(scene.slide), segments), ...this.holds(scene, parents)]
+    // Alle er laget i samme bilde og får derfor samme starttid.
+    if (elapsed > 0) for (const animation of animations) animation.currentTime = elapsed
+    this.playing = { slideId: scene.slide.id, motion: scene.motion, segments, animations, start }
+  }
+
+  /** Legg alt på plass i måltilstanden. */
+  stop(): void {
+    for (const animation of this.playing?.animations ?? []) animation.cancel()
+    this.playing = null
+  }
+
+  private elapsed(): number {
+    return Number(this.playing?.animations[0]?.currentTime ?? 0)
+  }
+
+  /** Verdien hver egenskap som er i bevegelse, tegnes med akkurat nå. */
+  private shown(): ReadonlyMap<string, number> {
+    const elapsed = this.elapsed()
+    return new Map(
+      (this.playing?.segments ?? []).map(({ track, from, to }) => {
+        const time = elapsed - track.delayMs
+        const progress = track.durationMs > 0 ? trackProgress(track, time / track.durationMs) : time >= 0 ? 1 : 0
+        return [segmentKey(track), from + (to - from) * progress]
+      }),
+    )
+  }
+
+  /** Én animasjon per spor og boks det gjelder. En gruppe gjelder alle boksene i den. */
+  private moves(boxes: PoseBoxes, segments: readonly Segment[]): Animation[] {
+    const elements = elementsById(this.root)
+    return segments.flatMap(({ track, from, to }) =>
+      [...boxes.values()].flatMap((box) => {
+        const element = elements.get(box.id)
+        const level = box.levels.indexOf(track.elementId)
+        const opacity = level >= 0 ? levelProperty(level) : box.parts.get(track.elementId)
+        if (!element || opacity === undefined) return []
+        if (track.property === 'opacity') registerFactor(opacity)
+        const remaining = track.property === 'x' ? `${from - to}px 0px` : `0px ${from - to}px`
+        const keyframes: Keyframe[] =
+          track.property === 'opacity' ? [{ [opacity]: from }, { [opacity]: to }] : [{ translate: remaining }, { translate: '0px 0px' }]
+        return [
+          element.animate(keyframes, {
+            delay: track.delayMs,
+            duration: track.durationMs,
+            easing: trackEasingCss(track),
+            fill: 'backwards',
+            composite: track.property === 'opacity' ? 'replace' : 'add',
+          }),
+        ]
+      }),
+    )
+  }
+
+  /** Det som er skjult i målet, tegnes til bevegelsen er ferdig. */
+  private holds({ motion, to }: MotionScene, parents: ReadonlyMap<ElementId, ElementId | null>): Animation[] {
+    const moved = new Set(motion.tracks.filter(isMoved).map((track) => track.elementId))
+    const moves = (id: ElementId | null): boolean => id !== null && (moved.has(id) || moves(parents.get(id) ?? null))
+    return [...elementsById(this.root)]
+      .filter(([id]) => to.get(id)?.hidden && moves(id))
+      .map(([, element]) => element.animate({ visibility: ['visible', 'visible'] }, { duration: motion.totalMs, fill: 'backwards' }))
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Direkte flytting
+ * ------------------------------------------------------------------ */
+
+const live = new WeakMap<HTMLElement, Animation>()
+
+/**
+ * Flytt et element på den tegnede sliden mens det dras: `offset` er avstanden
+ * fra der nøkkelbildet setter det, i slidens px. En gruppe flytter alt i den.
+ *
+ * Verken React, dokumentet eller innholdstilpasningen merker noe. `null` setter
+ * elementet tilbake; kall den etter at kommandoen med den nye forskyvningen er
+ * utført, i samme hendelse, så ingenting blinker.
+ */
+export function setLiveOffset(root: HTMLElement, slide: KeyframedSlide, id: ElementId, offset: Offset | null): void {
+  const elements = elementsById(root)
+  for (const box of poseBoxes(slide).values()) {
+    const element = elements.get(box.id)
+    if (!element || !box.levels.includes(id)) continue
+    const current = live.get(element)
+    if (!offset) {
+      current?.cancel()
+      live.delete(element)
+      continue
+    }
+    // Et element som dras inn fra utsiden, må synes underveis.
+    const keyframes = [{ translate: `${offset.x}px ${offset.y}px`, visibility: 'visible' }]
+    if (current) {
+      ;(current.effect as KeyframeEffect).setKeyframes(keyframes.map((frame) => ({ ...frame, offset: 0 })))
+      continue
+    }
+    const animation = element.animate(keyframes.map((frame) => ({ ...frame, offset: 0 })), { duration: 1, composite: 'add', fill: 'both' })
+    animation.pause()
+    live.set(element, animation)
+  }
+}

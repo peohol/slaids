@@ -20,6 +20,10 @@
  * …» – utenfor sonen når flaten rundt har plass til det
  * (`reportCramped`), så knappene aldri blir for små til å treffe.
  *
+ * En video som er skjult i nøkkelbildet sliden vises i (§ 24.2 H), kan verken
+ * starte eller spille: en spiller avsluttes idet overgangen dit begynner, og
+ * den automatiske starten venter til videoen blir synlig.
+ *
  * Spilleren og knappene får sin naturlige størrelse på skjermen også inne i en
  * nedskalert slide: rammen legges ut i skjermstørrelse og skaleres opp igjen,
  * så leverandørens egne kontroller ikke krymper med sliden.
@@ -47,6 +51,7 @@ import { VideoPlaceholder } from './VideoPlaceholder'
 import { DriveVideoFrame } from './DriveVideoFrame'
 import { VideoPlayerFrame, type PlayerFailure } from './VideoPlayerFrame'
 import { useVisibleSize, type VisibleSize } from './useVisibleSize'
+import { useElementHidden } from '../slide/usePoseDrawing'
 import { holdsPlayer, isPhoneDevice, notPlayableNote, notPlayableReason } from './videoPlayers'
 
 /**
@@ -139,6 +144,7 @@ function PlayableVideo({
 }: SurfaceProps & { capability: VideoPlaybackCapability }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const size = useVisibleSize(boxRef)
+  const hidden = useElementHidden(playKey)
   const [session, setSession] = useState<Session | null>(null)
   /** Øker for hver start, så en ny start alltid er en ny spiller. */
   const [starts, setStarts] = useState(0)
@@ -157,10 +163,10 @@ function PlayableVideo({
     setSession({ play: true })
   }, [])
 
-  // En spiller som ikke lenger har plass, eller som en stor visning har tatt
-  // over for, avsluttes. Seeren kan starte den igjen.
+  // En spiller som ikke lenger har plass, som en stor visning har tatt over
+  // for, eller som er skjult for publikum, avsluttes. Seeren kan starte den igjen.
   const running = session !== null && playable
-  const blocked = running && (!roomy || capability.largeOpen)
+  const blocked = running && (!roomy || capability.largeOpen || hidden)
   // Justert under tegningen, ikke i en effekt: spilleren skal aldri tegnes
   // én gang til i en flate som ikke lenger har plass til den.
   if (blocked) {
@@ -171,7 +177,7 @@ function PlayableVideo({
   const shownMessage = message === TOO_SMALL_MESSAGE && roomy ? null : message
 
   // For liten til å betjenes her: knappene og beskjedene står utenfor sonen.
-  const cramped = reportCramped !== null && video !== null && size !== null && !roomy
+  const cramped = reportCramped !== null && !hidden && video !== null && size !== null && !roomy
   useEffect(() => {
     if (!reportCramped) return
     reportCramped(playKey, cramped ? video : null)
@@ -195,6 +201,7 @@ function PlayableVideo({
   // aktivering, og den starter bare om fanen vises akkurat da.
   const eligible =
     playable &&
+    !hidden &&
     video !== null &&
     video.playback.autoplay &&
     capability.allowedProviders.includes(video.source.provider) &&

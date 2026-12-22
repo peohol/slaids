@@ -33,7 +33,8 @@
 import { z } from 'zod'
 import { deckPages, type DeckPage } from '../../domain/pages'
 import { presentationRevision } from '../../domain/revision'
-import { stepStateAt, type StepState } from '../../domain/presentationSteps'
+import { slidePoseAt } from '../../domain/keyframes/pose'
+import type { SlidePose } from '../../domain/keyframes/types'
 import { defineOperation, presentationIdSchema, slideIdSchema } from '../operation'
 import { checkedStep, presentationStepSchema } from './stepsView'
 import { loadPresentation } from '../presentation'
@@ -140,7 +141,7 @@ export const renderSlidePreviewOperation = defineOperation({
       })
     }
 
-    let step: StepState | undefined
+    let pose: SlidePose | null = null
     if (input.step !== undefined) {
       // Bare en forfattet innholdsslide har trinn; en avledet side har ingen.
       if (page.kind !== 'authored-slide') {
@@ -153,14 +154,14 @@ export const renderSlidePreviewOperation = defineOperation({
       }
       const checked = checkedStep(presentation, page.slide, input.step)
       if (!checked.ok) return checked
-      step = stepStateAt(page.slide, checked.value)
+      pose = slidePoseAt(page.slide, checked.value)
     }
 
     const rendered = await renderer({
       presentation,
       page,
       scale: input.scale,
-      ...(step ? { step } : {}),
+      ...(pose ? { pose } : {}),
       // The store the deck was just read from, so a preview can never show a
       // file from somewhere this presentation is not.
       assets: context.repository,

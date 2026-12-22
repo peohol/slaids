@@ -10,7 +10,7 @@
  * thumbnail alike, since all of them draw a slide through this component.
  */
 
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import {
   BODY_LINE_HEIGHT,
   CARD_RADIUS,
@@ -18,7 +18,7 @@ import {
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
 } from '../../domain/constants'
-import { computeSlideGeometry, titlePlacementOf, type GeometryOptions } from '../../domain/geometry'
+import { TITLE_NODE_ID, computeSlideGeometry, titlePlacementOf, type GeometryOptions } from '../../domain/geometry'
 import { scaledZoneClipMargin, themeMetrics } from '../../domain/metrics'
 import { slideLogoRect } from '../../domain/logo'
 import { collectLeaves } from '../../domain/layout'
@@ -34,7 +34,6 @@ import {
   PageColorsProvider,
   useSectionColorsFor,
   useSlideGeometryOptions,
-  usePageStep,
   useSlideRender,
 } from './SlideRenderContext'
 import { ThemeLogoImage } from './ThemeLogoImage'
@@ -42,7 +41,8 @@ import { RichDocView } from './RichDocView'
 import { SlideTitle } from './SlideTitle'
 import { ZoneContentView } from './ZoneContentView'
 import { ZoneFitBox } from './ZoneFitBox'
-import { zoneStepProps } from './stepEffect'
+import { PoseDrawingProvider, usePoseDrawing } from './usePoseDrawing'
+import { titleTextElementId } from '../../domain/keyframes/elementIds'
 import { themeFont } from '../../domain/fonts'
 
 /**
@@ -106,7 +106,8 @@ export function SlideView({
   className,
 }: SlideViewProps) {
   const { theme, logo } = useSlideRender()
-  const step = usePageStep()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const drawing = usePoseDrawing(slide, rootRef)
   const colors = useSectionColorsFor(slide.id)
   const options = { ...useSlideGeometryOptions(), ...geometryOptions }
   const geometry = computeSlideGeometry(slide, options)
@@ -114,7 +115,9 @@ export function SlideView({
 
   return (
     <PageColorsProvider colors={colors}>
+    <PoseDrawingProvider value={drawing}>
     <div
+      ref={rootRef}
       className={className ? `slide ${className}` : 'slide'}
       data-slide-id={slide.id}
       {...accentSurfaceAttributes(accentEffect(theme))}
@@ -134,22 +137,22 @@ export function SlideView({
             align={slide.title ? titleAlign(slide.title) : 'center'}
             hidePill={!slide.title || isDocEmpty(slide.title)}
           >
-            {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" />}
+            {slide.title && <RichDocView doc={slide.title} className="rich-doc--title" field="title" elementId={titleTextElementId(TITLE_NODE_ID)} />}
           </SlideTitle>
         ))}
 
       {leaves.map((leaf) => {
         const rect = geometry.rects.get(leaf.id)
         if (!rect) return null
-        // Trinnet (§ 24.1 E) gir bare attributter og variabler, aldri et annet rektangel.
-        const { style: stepStyle, ...stepAttributes } = zoneStepProps(step, leaf.content?.id)
+        // Et nøkkelbilde (§ 24.2 H) flytter og toner bare tegningen; rektangelet er det samme.
+        const box = drawing?.box(leaf.content?.id)
         return (
           <div
             key={leaf.id}
-            className="slide-zone"
+            className={box ? `slide-zone ${box.className}` : 'slide-zone'}
             data-node-id={leaf.id}
-            {...stepAttributes}
-            style={stepStyle ? { ...absoluteStyle(rect), ...stepStyle } : absoluteStyle(rect)}
+            {...box?.attributes}
+            style={box ? { ...absoluteStyle(rect), ...box.style } : absoluteStyle(rect)}
           >
             {renderLeaf
               ? renderLeaf(leaf, rect)
@@ -168,6 +171,7 @@ export function SlideView({
 
       {children}
     </div>
+    </PoseDrawingProvider>
     </PageColorsProvider>
   )
 }
