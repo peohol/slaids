@@ -48,11 +48,11 @@ describe('forløpet i et spor', () => {
   it('speiler spretten for et tittelpanel og en justering, så de aldri går forbi endestillingen', () => {
     // Målt for sprett over: 1,0874, 1,05965 og 1,01262, speilet om 1.
     const expected = [0.40393, 0.81629, 0.9126, 0.94035, 0.98738]
-    TIMES.forEach((time, i) => expect(trackProgress(panel, time)).toBeCloseTo(expected[i], 4))
-    expect(SAMPLES.every((time) => trackProgress(panel, time) <= 1)).toBe(true)
-    expect([trackProgress(panel, 0), trackProgress(panel, 1)]).toEqual([0, 1])
+    TIMES.forEach((time, i) => expect(trackProgress(panel, time, true)).toBeCloseTo(expected[i], 4))
+    expect(SAMPLES.every((time) => trackProgress(panel, time, true) <= 1)).toBe(true)
+    expect([trackProgress(panel, 0, true), trackProgress(panel, 1, true)]).toEqual([0, 1])
     const align = { property: 'align', easing: 'spring' } as const
-    TIMES.forEach((time, i) => expect(trackProgress(align, time)).toBeCloseTo(expected[i], 4))
+    TIMES.forEach((time, i) => expect(trackProgress(align, time, true)).toBeCloseTo(expected[i], 4))
   })
 
   it('skriver den speilede kurven som rette stykker som følger den tett', () => {
@@ -65,17 +65,19 @@ describe('forløpet i et spor', () => {
       const i = Math.min(stops.length - 2, Math.floor(at))
       return stops[i] + (stops[i + 1] - stops[i]) * (at - i)
     }
-    for (const time of SAMPLES) expect(Math.abs(between(time) - trackProgress(panel, time))).toBeLessThan(0.01)
+    for (const time of SAMPLES) expect(Math.abs(between(time) - trackProgress(panel, time, true))).toBeLessThan(0.01)
   })
 
   it('lander mykt i en nettleser som ikke kjenner linear()', () => {
     expect(trackEasingCss(panel, false)).toBe(MEASURED['ease-out'].css)
     expect(trackEasingCss({ property: 'y', easing: 'spring' }, false)).toBe(MEASURED.spring.css)
+    // En avbrutt bevegelse regnes ut av den samme kurven som tegnes.
+    TIMES.forEach((time, i) => expect(trackProgress(panel, time, false)).toBeCloseTo(MEASURED['ease-out'].progress[i], 4))
   })
 
   it('er ellers kurven selv', () => {
     expect(trackEasingCss({ property: 'y', easing: 'spring' }, true)).toBe(MEASURED.spring.css)
-    expect(trackProgress({ property: 'y', easing: 'spring' }, 0.5)).toBeCloseTo(1.0874, 4)
+    expect(trackProgress({ property: 'y', easing: 'spring' }, 0.5, true)).toBeCloseTo(1.0874, 4)
     expect(trackEasingCss({ property: 'panel', easing: 'ease-out' }, true)).toBe(MEASURED['ease-out'].css)
   })
 })
