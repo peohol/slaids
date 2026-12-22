@@ -107,7 +107,8 @@ export function StageMarks({
     if (paused || selection.length === 0) return
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented || press.current?.drag || hasOpenDialog()) return
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      // I et felt, og på knappene i et skjema, tilhører Escape feltet eller skjemaet.
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, form, [contenteditable="true"]')) return
       event.preventDefault()
       const outer = selection.length === 1 ? pathTo(elements, selection[0]).at(-2) : undefined
       select(outer ? [outer.id] : [])
