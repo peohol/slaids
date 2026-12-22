@@ -6335,11 +6335,28 @@ viktigste:
   vises. Egne kan lagres fra gjeldende verdier, med valg av hvilke egenskaper de
   omfatter, og navngis, endres og slettes i flaten.
 
-**Åpent til prototypen er vurdert:** plassering og gruppering av kontrollene,
-hva som ligger bak «mer», ordlyd og ikoner, utseendet på markeringer og omriss,
-hvor tidskontrollen står (filmstrip, flate eller begge), hvordan «Alle
-elementer» vises, dra-og-slipp i filmstripen, og om egen startforsinkelse vises
-i flaten i første omgang (modellen har den uansett).
+**Valgt etter at eieren har vurdert prototypen** (D1, bak `?nokkelbilder`):
+
+- Prototypen (`prototypes/keyframes`) er fasit for plassering, ordlyd og
+  utseende. Kontrollene står som grupper side om side, slik temaflaten gjør det.
+  Uten valgt element gjelder de overgangen til nøkkelbildet, med element gjelder
+  de elementet, så flaten aldri viser begge deler samtidig.
+- Det sekundære valget «Bruk på» står som en meny i hver gruppe.
+- «Alle elementer» står i inspektørens plass på stor skjerm og som en gruppe i
+  flaten på liten.
+- Egen timing på et element, med startforsinkelse, er en egen gruppe.
+- Festet til midtlinjen kan ikke slås av med en tast. Når det først er våkent på
+  en akse, er det våkent resten av draget. Et element som står ved en kant,
+  holdes der til draget har gått mer enn 10 skjermpiksler.
+- Escape avbryter et drag, stopper avspillingen, og går ellers ett nivå ut til
+  ingenting er valgt.
+- «Spill alt uten klikk» venter 800 ms der publikum ville ventet på et klikk.
+- Overgangen inn til sliden (§ 24.1 I) står ved det første nøkkelbildet, og på
+  slider som ikke har eller ikke kan ha nøkkelbilder.
+- En slide uten nøkkelbilder viser alt innhold. Den første endringen lager det
+  første nøkkelbildet i samme angresteg.
+
+Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
 
 **Kan bygges før vurderingen**, fordi det ikke avhenger av utformingen:
 

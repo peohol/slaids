@@ -145,6 +145,21 @@ layoutet er nestet.
   flaten sier hvorfor; filmstripen merker sider med egen overgang og antall
   trinn
 
+**Nøkkelbilder** (§ 24.2, bak `?nokkelbilder` til de erstatter trinnene)
+
+- «Nøkkelbilder» står da på plassen til «Presentasjonstrinn» i den nederste
+  flaten. Scenen viser sliden slik den er i det valgte nøkkelbildet, og verken
+  tekst eller soner kan endres der
+- et trykk velger kortet, og et trykk til på samme sted går et nivå dypere;
+  stien og «Alle elementer» når resten. Et drag flytter det valgte, fester seg
+  til midten av sonen og låses til én akse med Shift
+- opasitet, forskyvning, tittelpanel, justering og skrevet tekst gjelder dette
+  nøkkelbildet, eller også de etterfølgende eller alle. Et element kan ha egen
+  varighet, bevegelse og startforsinkelse
+- uten valgt element viser flaten overgangen til nøkkelbildet. «Vis overgang»,
+  «Spill fra start», «Spill herfra» og «Spill alt uten klikk» bruker den samme
+  avspillingen som presentasjonsmodus
+
 **Seksjoner**
 
 - `+ Ny seksjon` ved siden av `+ Ny slide`: en side med en stor overskrift og en
