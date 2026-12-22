@@ -4,7 +4,7 @@
  * Lenker og knapper på en side er sidens; spillerens egne kontroller er
  * spillerens; og en miniapp som kjører, eier alt i rammen sin. Alt annet er
  * sliden, og et trykk på sliden blar. Brukes av presentasjonsmodus og av
- * avspillingen av presentasjonstrinn i editoren, så regelen er den samme.
+ * avspillingen av nøkkelbilder i editoren, så regelen er den samme.
  */
 export const OWNS_ITS_PRESS =
   'a, button, [role="button"], .interactive-runtime, .present-controls, .video-surface, .video-large'

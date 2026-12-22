@@ -34,12 +34,12 @@ export function Segmented<T extends string>({
   testId?: string
 }) {
   return (
-    <div className="steps-segmented" role="group" aria-label={label} data-testid={testId}>
+    <div className="kf-segmented" role="group" aria-label={label} data-testid={testId}>
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
-          className="steps-segmented__option"
+          className="kf-segmented__option"
           aria-pressed={value === option.value}
           aria-label={option.icon ? option.label : undefined}
           title={option.icon ? option.label : undefined}

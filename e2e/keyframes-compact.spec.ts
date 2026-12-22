@@ -13,7 +13,7 @@ import { KEYFRAMES_DECK_PAGES, buildKeyframesDeck } from './keyframesDeck'
 test('et element velges, endres og spilles av uten tastatur', { tag: ['@omr-presentasjon', '@omr-mobil'] }, async ({ page }) => {
   const watcher = watchForErrors(page)
   const { deck, elements } = buildKeyframesDeck()
-  await openImportedDeck(page, deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
+  await openImportedDeck(page, deck, 'nokkelbilder.slaids')
   await openPanel(page, 'slides')
   await page.getByTestId('filmstrip-item').nth(KEYFRAMES_DECK_PAGES.opacity - 1).getByTestId('filmstrip-thumb').click()
   await closePanel(page)

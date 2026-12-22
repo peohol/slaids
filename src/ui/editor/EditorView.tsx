@@ -180,8 +180,6 @@ import { KeyframesStage } from './keyframes/KeyframesStage'
 import { arrivalKeyframe, neighbouringKeyframe } from './keyframes/filmstrip/keyframeNavigation'
 import { useKeyframeWorkspace } from './keyframes/keyframeWorkspaceStore'
 import { useKeyframeSync } from './keyframes/useKeyframeEditing'
-import { StepsStage } from './steps/StepsStage'
-import { useStepsWorkspace } from './steps/stepsWorkspaceStore'
 import { PresentView } from '../present/PresentView'
 import { useSurfacePointerSensor } from './dragActivation'
 import type { ZoneAction } from './ZoneOverlay'
@@ -292,7 +290,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId)
   const currentSlideId = useEditorStore((state) => state.currentSlideId)
   /*
-   * Scenen viser nøkkelbildet eller presentasjonstrinnet mens bunnflaten står
+   * Scenen viser nøkkelbildet mens bunnflaten står
    * utfoldet på dem (§ 24.1 I, § 24.2 J). Sammenfoldet, eller bare kikket fram
    * av pekeren, er det vanlig redigering med alt innhold.
    */
@@ -790,19 +788,6 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     derivedView && derivedView.from === currentSlideId
       ? (derived.find((entry) => entry.id === derivedView.id) ?? null)
       : null
-
-  /**
-   * Scenen viser presentasjonstrinnene bare på en vanlig innholdsslide, aldri
-   * på en avledet side eller en slide med nøkkelbilder. Avspillingen eier tastaturet bare så lenge den scenen
-   * faktisk vises. Folder personen sammen flaten, bytter til «Tema» eller går
-   * til en avledet side, stopper avspillingen.
-   */
-  const showStepsStage = unfoldedSurface === 'steps' && contentSlide !== null && !contentSlide.keyframes && viewedDerivedPage === null
-  const storedStepsPlaying = useStepsWorkspace((state) => state.playing)
-  const stepsPlaying = storedStepsPlaying && showStepsStage
-  useEffect(() => {
-    if (storedStepsPlaying && !showStepsStage) useStepsWorkspace.getState().setPlaying(false)
-  }, [storedStepsPlaying, showStepsStage])
 
   /**
    * Scenen viser det valgte nøkkelbildet. Skal noe plasseres i en sone, viser
@@ -1913,8 +1898,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       // button is still a press on that button.
       if (isInteractiveRuntimeActive()) return
       // Avspilling på scenen eier piltastene, mellomrom og Escape, som i
-      // presentasjonsmodus (`KeyframesStage`, `StepsStage`).
-      if ((stepsPlaying || keyframesPlaying) && !(event.ctrlKey || event.metaKey)) return
+      // presentasjonsmodus (`KeyframesStage`).
+      if (keyframesPlaying && !(event.ctrlKey || event.metaKey)) return
       const target = event.target as HTMLElement | null
       // The open context menu has the keyboard: its arrows walk its entries,
       // not the deck or the zones behind it.
@@ -2107,7 +2092,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     return () => window.removeEventListener('keydown', onKey, { capture: true })
   }, [
     keyframesPlaying, openKeyboardMenu, presenting, redo, setMode, setNewPage, showKeyframesStage, splitTypedZone,
-    stepDeck, stepsPlaying, textHandlers, toggleMode, toggleSandbox, undo, zoneHandlers, zonesOnStage,
+    stepDeck, textHandlers, toggleMode, toggleSandbox, undo, zoneHandlers, zonesOnStage,
   ])
 
   /* -------------------------------------------------------------- *
@@ -2321,8 +2306,6 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     <InteractiveStage key={`stage:${interactive.id}`} slide={interactive} {...stageZoomProps} />
   ) : videoPage ? (
     <VideoStage key={`stage:${videoPage.id}`} slide={videoPage} {...stageZoomProps} />
-  ) : showStepsStage && contentSlide ? (
-    <StepsStage slide={shownSlide?.kind === 'content' ? shownSlide : contentSlide} {...stageZoomProps} />
   ) : contentSlide ? (
     <LogoDragScope>
       <EditorStage

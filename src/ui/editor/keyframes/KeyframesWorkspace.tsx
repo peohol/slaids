@@ -35,7 +35,7 @@ export function KeyframesWorkspace({ derivedPage }: { derivedPage: boolean }) {
   if (derivedPage || !slideId) {
     return (
       <div className="kf-workspace" data-testid="keyframes-workspace" data-kind="derived">
-        <p className="hint steps-workspace__why">
+        <p className="hint kf-workspace__why">
           Denne siden lages automatisk av Slaids. Den har ingen nøkkelbilder og ingen egen overgang; den arver
           overgangen fra inndelingen den hører til og fra presentasjonen.
         </p>
@@ -47,7 +47,7 @@ export function KeyframesWorkspace({ derivedPage }: { derivedPage: boolean }) {
       <div className="theme-workspace__groups" data-testid="keyframes-workspace" data-kind="none">
         <TransitionGroup slideId={slideId} />
         <ThemeGroup id="keyframes-none" title="Nøkkelbilder">
-          <p className="hint steps-workspace__why">
+          <p className="hint kf-workspace__why">
             Miniapper og videoslider styrer selv hva som skjer på dem, så de har ingen nøkkelbilder. Overgangen inn til
             siden kan likevel velges.
           </p>

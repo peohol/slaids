@@ -91,8 +91,6 @@ export interface StageSurfaceProps {
   note?: ReactNode
   /** Et merke i hjørnet av scenen om siden som redigeres: kontrastmerket. */
   badge?: ReactNode
-  /** Presentasjonstrinnet scenen forhåndsviser (§ 24.1 I), 0 = utgangstilstanden. Fraværende i vanlig redigering. */
-  stepPreview?: number
   /** Nummeret på nøkkelbildet scenen viser (§ 24.2 J), 0 = sliden slik den er. Fraværende i vanlig redigering. */
   keyframePreview?: number
   /** The page itself, at 1600 × 900. The scale is passed for the few that need it. */
@@ -140,7 +138,6 @@ export function StageSurface({
   onContextMenu,
   note,
   badge,
-  stepPreview,
   keyframePreview,
   children,
 }: StageSurfaceProps) {
@@ -249,7 +246,6 @@ export function StageSurface({
       /* This stage answers a pinch itself, so the stylesheet takes the
          browser's out of the way here and only here. */
       data-pinch={onZoomChange ? '' : undefined}
-      data-step-preview={stepPreview}
       data-keyframe-preview={keyframePreview}
       onPointerDown={(event) => {
         onPointerDown?.(event)

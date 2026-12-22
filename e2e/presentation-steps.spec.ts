@@ -33,6 +33,7 @@ import {
   playerSettled,
   presentView,
   readPosition,
+  readStepStates,
   recordMotion,
   slideZoneRects,
 } from './stepsPlayer'
@@ -349,6 +350,41 @@ test.describe('eldre trinn i presentasjonsmodus', () => {
     await page.getByRole('button', { name: 'Avslutt miniapp' }).click()
     await page.keyboard.press('ArrowRight')
     await expectPosition(page, built, expectedPositions(built).find((position) => position.page === P.cited)!, 'etter miniappen')
+  })
+})
+
+test.describe('redigeringsflaten', () => {
+  test('scenen viser de samme tilstandene som presentasjonen, uten å flytte noe', { tag: '@omr-presentasjon' }, async ({ page }) => {
+    const guard = watchForErrors(page)
+    const built = buildStepsDeck()
+    await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
+    const viewport = page.getByTestId('stage-viewport')
+
+    for (const target of [P.nested, P.backdrop, P.overrides]) {
+      await page.getByTestId('filmstrip-item').nth(target - 1).getByTestId('filmstrip-thumb').click()
+      await motionSettled(stage(page))
+      // Vanlig redigering først: geometrien nøkkelbildene ikke skal endre.
+      const editing = await slideZoneRects(stage(page))
+      await page.getByTestId('bottom-surface-keyframes').click()
+      const positions = expectedPositions(built).filter((position) => position.page === target)
+      const thumbs = page.getByTestId('keyframe-thumb')
+      await expect(thumbs, `side ${target}`).toHaveCount(positions.length)
+
+      for (const position of positions) {
+        await thumbs.nth(position.step).click()
+        await expect(viewport).toHaveAttribute('data-keyframe-preview', String(position.step + 1))
+        await motionSettled(stage(page))
+        const where = `side ${target}, nøkkelbilde ${position.step + 1}`
+        expect(await readStepStates(stage(page), built), where).toEqual({ shown: drawnStates(position.shown), opacity: position.opacity })
+        expect(await slideZoneRects(stage(page)), where).toEqual(editing)
+      }
+
+      // Sammenfoldet er det vanlig redigering igjen, med alt innhold.
+      await page.getByTestId('theme-workspace-collapse').click()
+      await expect(viewport).not.toHaveAttribute('data-keyframe-preview')
+      await expect(stage(page).locator('[data-element-state]')).toHaveCount(0)
+    }
+    expect(guard.errors).toEqual([])
   })
 })
 
