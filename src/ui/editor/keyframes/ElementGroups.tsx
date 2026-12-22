@@ -30,6 +30,7 @@ import {
   valuesCommand,
   type Level,
 } from './keyframeEdits'
+import { useKeyframeWorkspace } from './keyframeWorkspaceStore'
 import type { KeyframeEditing } from './useKeyframeEditing'
 
 export function ElementGroups({ editing, levels }: { editing: KeyframeEditing; levels: readonly Level[] }) {
@@ -174,9 +175,11 @@ const EDGES: readonly { axis: 'x' | 'y'; edge: HorizontalEdge | VerticalEdge; la
 
 function OffsetGroup(props: GroupProps) {
   const property = useProperty(props, 'x')
+  const measured = useKeyframeWorkspace((state) => state.measured)
   if (!property) return null
   const { owners, set, run } = property
   const { editing } = props
+  const from = ownOffset(editing, measured, owners[0])
   const at = { x: common(ownValues(owners, editing.pose, 'x')), y: common(ownValues(owners, editing.pose, 'y')) }
   const edge = EDGES.find(({ axis, edge: side }) => at[axis] === side)
   const number = (axis: 'x' | 'y') => {
@@ -186,7 +189,7 @@ function OffsetGroup(props: GroupProps) {
         label={axis.toUpperCase()}
         value={typeof value === 'number' ? value : null}
         placeholder={value === undefined ? 'ulik' : 'kant'}
-        stepFrom={ownOffset(editing, owners[0])[axis]}
+        stepFrom={from[axis]}
         unit="px"
         testId={`keyframe-${axis}`}
         onCommit={(next) => set('Forskyvning', { [axis]: Math.round(next) })}
