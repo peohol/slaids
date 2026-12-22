@@ -5,7 +5,7 @@
 
 import { expect, type Locator, type Page } from './fixtures'
 import { EXPECTED_ENTRIES, EXPECTED_KEYFRAMES, KEYFRAMES_DECK_PAGES, type ExpectedElement, type KeyframedPage, type KeyframesDeck } from './keyframesDeck'
-import { presentView } from './stepsPlayer'
+import { presentView, slideZoneRects } from './stepsPlayer'
 
 export type DrawnState = 'visible' | 'partial' | 'hidden'
 
@@ -31,6 +31,14 @@ export function drawnStates(slide: Locator): Promise<Record<string, DrawnState>>
       [...root.querySelectorAll<HTMLElement>('[data-element-id]')].map((element) => [element.dataset.elementId!, element.dataset.elementState as DrawnState]),
     ),
   )
+}
+
+/** Soneboksene på sliden i `root` slik de er lagt ut, uten forskyvningen nøkkelbildet gir. */
+export async function layoutOf(root: Locator): Promise<Record<string, number[]>> {
+  const style = await root.page().addStyleTag({ content: '.slide-zone { translate: none !important }' })
+  const rects = await slideZoneRects(root)
+  await style.evaluate((node) => (node as Element).remove())
+  return rects
 }
 
 /** Siden publikum ser. */
@@ -100,11 +108,16 @@ export async function playDeckForward(page: Page, built: KeyframesDeck): Promise
 /** Gå hele veien tilbake, ett nøkkelbilde om gangen. */
 export async function playDeckBack(page: Page, built: KeyframesDeck): Promise<void> {
   for (const name of [...PAGES].reverse()) {
-    for (let index = EXPECTED_ENTRIES[name].length; index >= 0; index -= 1) {
+    const last = EXPECTED_ENTRIES[name].length
+    for (let index = last; index >= 0; index -= 1) {
+      const at = `${KEYFRAMES_DECK_PAGES[name]}:${index + 1}`
+      const where = `${name}, tilbake i nøkkelbilde ${index + 1}`
       await press(page, 'ArrowLeft')
       await expectKeyframe(page, built, name, index)
-      // Bakover varer høyst 300 ms, også fra skrivingen, og blir stående.
-      expect(await after(page, 300 + MARGIN_MS), `${name}, tilbake i nøkkelbilde ${index + 1}`).toBe(`${KEYFRAMES_DECK_PAGES[name]}:${index + 1} rest stanset`)
+      // Det siste nøkkelbildet på en side man kommer bakfra til, vises straks. Ellers
+      // spilles overgangen tilbake på 300 ms, også skrivingen, og blir stående.
+      expect(await after(page, 300 - MARGIN_MS), where).toBe(index === last ? `${at} rest stanset` : `${at} moving stanset`)
+      expect(await after(page, 2 * MARGIN_MS), where).toBe(`${at} rest stanset`)
     }
   }
 }

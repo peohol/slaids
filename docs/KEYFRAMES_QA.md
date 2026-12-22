@@ -184,13 +184,14 @@ samme andel.
 
 Filnavnene er forslag til de er skrevet. Skrevet av H til nå:
 `keyframes-player.spec.ts`, der radene om hopp, soner, avspilling, foreldede
-hendelser og redusert bevegelse er dekket, og `keyframes-share-auth.spec.ts`.
+hendelser og redusert bevegelse er dekket, `keyframes-share-auth.spec.ts`,
+og `keyframes-reference.spec.ts`, som bygger referansesekvensen i flaten.
 
 | Krav (§ 24.2) | Kontroll |
 | --- | --- |
 | Hver tilstand kan leses alene (A, C) | `src/domain/keyframesTestDeck.test.ts`: hver side og hvert nøkkelbilde mot fasiten, i tilfeldig rekkefølge. Endring av ett nøkkelbilde lar de andre være like, felt for felt |
 | Direkte hopp gir samme bilde som å spille seg dit (O) | `keyframes-player.spec.ts`: skjermbildet av hvert nøkkelbilde i referansesekvensen er likt etter avspilling, tilbakespoling og med redusert bevegelse, i alle tre kortutforminger. Høyst 12 av 255 i én fargekanal kan skille, for noen få piksler i en bokstav kan tegnes et hakk annerledes |
-| Sonene er de samme i alle nøkkelbilder (O) | `keyframes-player.spec.ts`: soneboksene, uten forskyvningen, er like i hvert nøkkelbilde, og ingen elementer monteres på nytt. Uten nøkkelbilder og i editoren gjenstår (høyst 0,5 px) |
+| Sonene er de samme i alle nøkkelbilder (O) | `keyframes-player.spec.ts`: soneboksene, uten forskyvningen, er like i hvert nøkkelbilde, og ingen elementer monteres på nytt. `keyframes-reference.spec.ts`: de er også de samme som uten nøkkelbilder, på scenen og i presentasjonen (høyst 0,5 px) |
 | Skjult innhold (C) | `keyframes-player.spec.ts`: skjulte elementer kan ikke trykkes, få fokus eller leses opp, og det er måltilstanden som avgjør under en overgang |
 | Avspillingstabellen (G) | `keyframes-player.spec.ts` med styrt klokke: hele testpresentasjonen, der ventetid og varighet (`EXPECTED_ENTRIES`) holdes på 5 ms nær, og `data-playback` og `data-held` leses etter hver hendelse |
 | Ingen foreldede hendelser (G, O) | `keyframes-player.spec.ts`: rask blanding av neste og forrige, bytte av slide og Escape midt i en serie. Klokken spoles så 60 s, og ingenting endrer seg |
@@ -199,14 +200,14 @@ hendelser og redusert bevegelse er dekket, og `keyframes-share-auth.spec.ts`.
 | Bevegelsen (F, H) | `keyframes-motion.spec.ts`: tabellen «Målinger midt i bevegelsen» |
 | Video (H) | `keyframes-video.spec.ts`: en skjult video har ingen aktiv spiller, starter ikke og stopper når den skjules; aldri to aktive |
 | Mesh (H) | `keyframes-motion.spec.ts`: samme lag i DOM-en gjennom alle nøkkelbilder, og den beveger seg videre |
-| Sekvensen bygges i grensesnittet (O) | `keyframes-workspace.spec.ts`: alle sju nøkkelbildene laget med mus og tastatur, og det lagrede dokumentet holdt mot fasiten |
+| Sekvensen bygges i grensesnittet (O) | `keyframes-reference.spec.ts`: alle sju nøkkelbildene laget med mus og tastatur, og det lagrede dokumentet holdt mot fasiten |
 | Avdekk tre kort (K) | `keyframes-shortcuts.spec.ts`: tre valg og tre trykk gir fire nøkkelbilder; antall trykk telles |
-| Redigering og avspilling er like (J, O) | `keyframes-workspace.spec.ts`: scenen, forhåndsvisningen og presentasjonen gir samme tilstand og samme bilde |
+| Redigering og avspilling er like (J, O) | `keyframes-reference.spec.ts`: scenen, forhåndsvisningen og presentasjonen har tilstanden i fasiten (synlig, delvis synlig eller skjult) i hvert nøkkelbilde de stopper i |
 | Tekst og soner kan ikke endres i flaten (J) | `keyframes-workspace.spec.ts`: skriving, drag og Delete på scenen endrer verken tekst eller soner |
 | Et drag er ett angresteg (J) | `keyframes-workspace.spec.ts`: 60 pekerbevegelser gir én ny versjon og én lagring; Escape gir ingen |
 | Filmstripen (J) | `keyframes-filmstrip.spec.ts`: utfolding, operasjoner, piltaster til neste slide, og at tallfelt og menyer beholder piltastene |
 | Strukturendringer (D) | Tabellen under |
-| Eldre presentasjoner (L) | `src/domain/keyframesTestDeck.test.ts`: trinndekket omregnet mot `expectedPositions`. `presentation-steps.spec.ts`: samme sluttbilder før og etter v33 |
+| Eldre presentasjoner (L) | `src/domain/keyframesTestDeck.test.ts`: trinndekket omregnet mot `expectedPositions`. `presentation-steps.spec.ts`: samme sluttbilder før og etter v33; med dekket migrert til v33 bekreftes det i S |
 | Eldre faner (L) | A tester hver vei. H prøver to faner: en på gammel versjon får konflikt og overskriver ikke |
 | Delt visning (I) | `keyframes-share-auth.spec.ts`: samme avspilling som lokalt. `src/domain/sharing.test.ts`: hurtiginnstillingene finnes ikke i øyeblikksbildet |
 | PDF og vanlige miniatyrer (I) | `keyframes-player.spec.ts`: én side per slide i begge PDF-formatene med alt innhold, også det som er skjult eller utenfor i nøkkelbilde 1 |
@@ -339,6 +340,10 @@ S slås ikke sammen før H har bekreftet dette i PR-en til S, med
 2. Den spilles riktig i flaten, i forhåndsvisningen, i presentasjonsmodus og delt.
 3. Bare y i nøkkelbilde 4 er endret, og alt annet er uendret.
 4. Trinndekket omregnet med `stepsToKeyframes` har samme sluttbilder som før.
+
+Punkt 1–3 dekkes av `keyframes-reference.spec.ts` og `keyframes-share-auth.spec.ts`.
+Punkt 4 dekkes av `presentation-steps*.spec.ts`, og med dekket migrert til v33
+bekreftes det i S.
 
 ## Sluttkontroll (H2)
 
