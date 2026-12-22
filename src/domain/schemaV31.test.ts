@@ -43,14 +43,10 @@ function deckWithEverything() {
 }
 
 describe('skjema v31', () => {
-  it('er gjeldende versjon', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(31)
-  })
-
   it('leser et v30-dokument uendret: ingen overganger og ingen trinn', () => {
     const old = { ...stored(createPresentation({ title: 'Gammel' })), schemaVersion: 30 }
     const read = unwrap(migratePresentation(old))
-    expect(read.schemaVersion).toBe(31)
+    expect(read.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
     expect('transition' in read).toBe(false)
     for (const slide of read.slides) {
       expect('transition' in slide).toBe(false)
