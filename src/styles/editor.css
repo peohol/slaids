@@ -6663,6 +6663,21 @@ span.theme-shadow__color {
   gap: 8px;
 }
 
+/* Er gruppene bredere enn flaten, blir stien stående når de rulles sidelengs. */
+.theme-workspace[data-shell='desktop'] .theme-workspace__body:has(> .kf-workspace) {
+  container-type: inline-size;
+}
+
+.theme-workspace[data-shell='desktop'] .kf-workspace {
+  width: max-content;
+  min-width: 100%;
+}
+
+.theme-workspace[data-shell='desktop'] .kf-path {
+  width: fit-content;
+  max-width: 100cqi;
+}
+
 /* Tallfeltene står på linje med det de hører til. */
 .kf-workspace .gradient-number {
   flex-direction: row;
@@ -6724,6 +6739,52 @@ span.theme-shadow__color {
   font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
+}
+
+.kf-chip--new {
+  border-style: dashed;
+  background: none;
+}
+
+/* Hurtigvalgene brytes på flere linjer, så de andre gruppene får plass ved siden av. */
+.theme-workspace[data-shell='desktop'] .kf-commands {
+  max-width: 215px;
+}
+
+.theme-workspace[data-shell='desktop'] .kf-presets {
+  max-width: 290px;
+}
+
+.kf-preset {
+  display: inline-flex;
+  align-items: center;
+}
+
+:root:not([data-coarse='true']) .kf-preset .btn {
+  width: 22px;
+  height: 25px;
+}
+
+.kf-preset-name {
+  width: 260px;
+}
+
+.kf-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 260px;
+  font-size: var(--text-xs);
+}
+
+.kf-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kf-checks label[data-blocked] {
+  color: var(--chrome-text-dim);
 }
 
 .kf-link {
