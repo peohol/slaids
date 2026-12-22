@@ -30,12 +30,14 @@ export interface ElementAttributes {
   'data-element-state'?: ShownState
   /** Justeringen nøkkelbildet gir en tittel, når den er en annen enn den ordinære. */
   'data-pose-align'?: TextAlign
+  /** `false` når teksten ikke er skrevet ennå. Plassen den tar, er den samme. */
+  'data-element-written'?: false
   inert?: boolean
   'aria-hidden'?: boolean
 }
 
 /** Attributtene som skifter med nøkkelbildet uten at noe skal måles på nytt. */
-const STATE_ATTRIBUTES = new Set(['data-element-state', 'data-pose-align', 'inert', 'aria-hidden'])
+const STATE_ATTRIBUTES = new Set(['data-element-state', 'data-pose-align', 'data-element-written', 'inert', 'aria-hidden'])
 
 /** Om en endring i DOM-en bare er et nytt nøkkelbilde, og ikke nytt innhold. */
 export function isPoseChange(record: MutationRecord): boolean {
@@ -111,16 +113,25 @@ function shownState({ hidden, opacity }: ResolvedElement): ShownState {
 
 /**
  * Et skjult element beholder plassen, men kan verken trykkes, få fokus eller
- * leses opp – fra det øyeblikket overgangen begynner.
+ * leses opp – fra det øyeblikket overgangen begynner. Det samme gjelder en tekst
+ * som ikke er skrevet. Skrives den, er hele teksten der fra første tegn.
  */
-export function elementAttributes(id: ElementId, resolved: ResolvedPose): ElementAttributes {
+export function elementAttributes(id: ElementId, pose: SlidePose, resolved: ResolvedPose): ElementAttributes {
   const element = resolved.get(id)
   if (!element) return {}
+  const unwritten = pose.get(id)?.written === false
   return {
     'data-element-id': id,
     'data-element-state': shownState(element),
-    ...(element.hidden ? { inert: true, 'aria-hidden': true } : {}),
+    ...(unwritten && { 'data-element-written': false as const }),
+    ...((element.hidden || unwritten) && { inert: true, 'aria-hidden': true }),
   }
+}
+
+/** Selve teksten i et element som kan skrives: elementet selv, eller teksten i delfeltet eller bildeteksten. */
+export function writtenText(element: HTMLElement | undefined): HTMLElement | null {
+  if (!element) return null
+  return element.matches('.rich-doc') ? element : element.querySelector<HTMLElement>('.rich-doc')
 }
 
 /** Boksens stil i nøkkelbildet. Ordinære verdier skrives ikke. */

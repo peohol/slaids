@@ -1907,6 +1907,15 @@ button.interactive-page__activate:focus-visible {
   z-index: 1;
 }
 
+/*
+ * Tekst som ikke er skrevet ennå. Beskåret, ikke `visibility`, så skrivingen
+ * (`textWriting.ts`) bare erstatter beskjæringen.
+ */
+.pose-box .rich-doc[data-element-written='false'],
+.pose-box [data-element-written='false'] .rich-doc {
+  clip-path: inset(50%);
+}
+
 /* Justeringen et nøkkelbilde gir en tittel, går foran tittelens egen. */
 .pose-box[data-pose-align='left'] > .rich-doc :is(p, .rd-p),
 .pose-box [data-pose-align='left'] > .rich-doc :is(p, .rd-p) {
