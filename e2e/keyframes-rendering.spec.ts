@@ -66,16 +66,18 @@ async function present(page: Page, deck: Presentation) {
 /** Trykk en tast og stopp bevegelsen før den er kommet noe sted. */
 async function pressAndFreeze(page: Page, key: string): Promise<void> {
   await page.evaluate((pressed) => {
+    const poseAnimations = () =>
+      document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
+    const earlier = new Set(poseAnimations())
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true }))
     return new Promise<void>((done) => {
       const freeze = (): void => {
+        // Bevegelsen trykket avbryter, står til den nye er tegnet.
         const animations = poseAnimations()
-        if (animations.length === 0) return void requestAnimationFrame(freeze)
+        if (animations.length === 0 || animations.some((animation) => earlier.has(animation))) return void requestAnimationFrame(freeze)
         animations.forEach((animation) => animation.pause())
         done()
       }
-      const poseAnimations = () =>
-        document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
       freeze()
     })
   }, key)
@@ -352,6 +354,70 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     expect((await drawn(page, { kort: '[data-element-id="kortet"]' })).kort.opacity, 'uten blink').toBeCloseTo(0.4, 2)
     await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
     expect((await x()) - start).toBeCloseTo(0, 0)
+  })
+
+  test('en bevegelse som avbrytes, hopper ikke, heller ikke i det den nye ikke rører', async ({ page }) => {
+    // Bakover fra 3 til 2 flyttes bare kortet, og fra 2 til 1 tones bare naboen. Begge tar 300 ms.
+    const slide: ContentSlide = {
+      ...createSlide({
+        root: createSplit('x', [1, 1], [
+          createLeaf({ ...createUntitledCard(RED), id: 'kortet' }),
+          createLeaf({ ...createUntitledCard(), id: 'naboen' }),
+        ]),
+      }),
+      keyframes: [
+        frame('1', { naboen: { opacity: 0.5 } }),
+        frame('2', { naboen: { motion: linear(300) } }),
+        frame('3', { kortet: { x: -200, motion: linear(300) } }),
+      ],
+    }
+    await present(page, deckOf(slide))
+    const x = async () => (await drawnAt(page, '[data-element-id="kortet"]')).x
+    const start = await x()
+    for (let step = 0; step < 2; step += 1) {
+      await pressAndFreeze(page, 'ArrowRight')
+      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+    }
+    expect((await x()) - start).toBeCloseTo(-200, 0)
+    await pressAndFreeze(page, 'ArrowLeft')
+    await seek(page, 150)
+    expect((await x()) - start, 'halvveis').toBeCloseTo(-100, 0)
+    await pressAndFreeze(page, 'ArrowLeft')
+    await seek(page, 0)
+    expect((await x()) - start, 'uten hopp').toBeCloseTo(-100, 0)
+    await seek(page, 299)
+    expect((await x()) - start, 'framme når den nye er ferdig').toBeCloseTo(0, 0)
+  })
+
+  test('tiden regnes av den lengste bevegelsen, også når andre er ferdige', async ({ page }) => {
+    const slide: ContentSlide = {
+      ...createSlide({
+        root: createSplit('x', [1, 1], [
+          createLeaf({ ...createUntitledCard(RED), id: 'kortet' }),
+          createLeaf({ ...createUntitledCard(), id: 'naboen' }),
+        ]),
+      }),
+      keyframes: [
+        frame('1', { kortet: { opacity: 0.2 }, naboen: { x: 200 } }),
+        frame('2', { kortet: { motion: linear(2000) }, naboen: { motion: linear(8000) } }),
+      ],
+    }
+    await present(page, deckOf(slide))
+    const x = async () => (await drawnAt(page, '[data-element-id="naboen"]')).x
+    const start = await x()
+    await pressAndFreeze(page, 'ArrowRight')
+    // Den korte er ferdig og står på sluttiden sin, som når den spilles av seg selv.
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        if (!(animation.effect as KeyframeEffect).target?.closest('.pose-box')) continue
+        const end = Number(animation.effect!.getComputedTiming().endTime)
+        animation.currentTime = Math.min(6000, end)
+      }
+    })
+    expect(start - (await x())).toBeCloseTo(150, 0)
+    await pressAndFreeze(page, 'ArrowLeft')
+    await seek(page, 0)
+    expect(start - (await x()), 'uten hopp').toBeCloseTo(150, 0)
   })
 
   test('tittel og undertittel på en inndeling har hver sin tilstand', async ({ page }) => {

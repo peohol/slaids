@@ -6224,7 +6224,8 @@ nextDeadline(state): number | null
   en gruppe og et kort i den hver sin varighet. Et element som er forankret til
   en slidekant i begge nøkkelbildene, blir stående der når gruppen flyttes.
 - **En ny plan midt i en bevegelse** begynner i verdiene som vises, så ingenting
-  hopper. Samme plan tegnet på nytt fortsetter der den var.
+  hopper. Det den ikke har spor for, går resten av veien samtidig, og er framme
+  senest når den er ferdig. Samme plan tegnet på nytt fortsetter der den var.
 - **Skyggen følger det som vises.** Et sammenhengende kort kaster én skygge for
   det tittelpanelet og innholdet har felles; er den ene tydeligst, kaster den
   resten selv. Piller toner skyggen med seg.

@@ -15,7 +15,8 @@
  *    nettleseren, også når de har ulik varighet.
  *
  * Kommer det en ny plan mens en spiller – «forrige» midt i en overgang –
- * begynner den der elementene faktisk er, så ingenting hopper.
+ * begynner den der elementene faktisk er, så ingenting hopper. Det den nye ikke
+ * rører, går den siste biten til målet sitt samtidig.
  */
 
 import { trackEasingCss, trackProgress } from '../../domain/keyframes/easing'
@@ -92,16 +93,23 @@ interface Segment {
 
 const segmentKey = ({ elementId, property }: MovedTrack): string => `${property} ${elementId}`
 
+/** Et spor som ble avbrutt: verdien det stod i, og hvor lenge det skulle vart til. */
+interface Interrupted {
+  track: MovedTrack
+  value: number
+  remainingMs: number
+}
+
 interface Playing {
   slideId: string
   motion: MotionPlan
   segments: Segment[]
   animations: Animation[]
-  /** Verdiene en avbrutt bevegelse stod i da denne tok over. */
-  start: ReadonlyMap<string, number>
+  /** Det en avbrutt bevegelse holdt på med da denne tok over. */
+  start: ReadonlyMap<string, Interrupted>
 }
 
-const AT_REST: ReadonlyMap<string, number> = new Map()
+const AT_REST: ReadonlyMap<string, Interrupted> = new Map()
 
 /** Bevegelsen på én tegnet slide. Høyst én spiller om gangen. */
 export class PoseMotionLayer {
@@ -129,8 +137,8 @@ export class PoseMotionLayer {
       const parent = parents.get(id) ?? null
       return (pose.get(id)?.[axis] ?? 0) - ((parent !== null && pose.get(parent)?.[axis]) || 0)
     }
-    const segments = scene.motion.tracks.filter(isMoved).map((track): Segment => {
-      const interrupted = start.get(segmentKey(track))
+    const planned = scene.motion.tracks.filter(isMoved).map((track): Segment => {
+      const interrupted = start.get(segmentKey(track))?.value
       if (track.property === 'opacity') return { track, from: interrupted ?? track.from, to: track.to }
       return {
         track,
@@ -138,7 +146,8 @@ export class PoseMotionLayer {
         to: own(scene.to, track.elementId, track.property),
       }
     })
-    const animations = [...this.moves(scene, segments), ...this.holds(scene, parents)]
+    const segments = [...planned, ...this.leftovers(scene, start, own)]
+    const animations = [...this.moves(scene, segments), ...this.holds(scene, segments, parents)]
     // Alle er laget i samme bilde og får derfor samme starttid.
     if (elapsed > 0) for (const animation of animations) animation.currentTime = elapsed
     this.playing = { slideId: scene.slide.id, motion: scene.motion, segments, animations, start }
@@ -151,19 +160,40 @@ export class PoseMotionLayer {
   }
 
   private elapsed(): number {
-    return Number(this.playing?.animations[0]?.currentTime ?? 0)
+    // En animasjon som er ferdig, står på sluttiden sin, så den lengste har den riktige.
+    return Math.max(0, ...(this.playing?.animations ?? []).map(({ currentTime }) => Number(currentTime ?? 0)))
   }
 
-  /** Verdien hver egenskap som er i bevegelse, tegnes med akkurat nå. */
-  private shown(): ReadonlyMap<string, number> {
+  /** Hver egenskap i bevegelsen, slik den tegnes akkurat nå. */
+  private shown(): ReadonlyMap<string, Interrupted> {
     const elapsed = this.elapsed()
     return new Map(
       (this.playing?.segments ?? []).map(({ track, from, to }) => {
         const time = elapsed - track.delayMs
         const progress = track.durationMs > 0 ? trackProgress(track, time / track.durationMs) : time >= 0 ? 1 : 0
-        return [segmentKey(track), from + (to - from) * progress]
+        return [segmentKey(track), { track, value: from + (to - from) * progress, remainingMs: track.durationMs - time }]
       }),
     )
+  }
+
+  /**
+   * Det en avbrutt bevegelse ikke rakk, og som den nye ikke har noe spor for.
+   * Det går rolig resten av veien, og er framme senest når den nye er ferdig.
+   */
+  private leftovers(
+    { motion, pose, to }: MotionScene,
+    start: ReadonlyMap<string, Interrupted>,
+    own: (pose: ResolvedPose, id: ElementId, axis: 'x' | 'y') => number,
+  ): Segment[] {
+    const planned = new Set(motion.tracks.filter(isMoved).map(segmentKey))
+    return [...start].flatMap(([key, { track, value, remainingMs }]): Segment[] => {
+      if (planned.has(key) || remainingMs <= 0) return []
+      const { property, elementId } = track
+      const target = property === 'opacity' ? (pose.get(elementId)?.opacity ?? 1) : own(to, elementId, property)
+      if (target === value) return []
+      const rest = { delayMs: 0, durationMs: Math.min(remainingMs, motion.totalMs), easing: 'ease-out' } as const
+      return [{ track: { ...track, ...rest }, from: value, to: target }]
+    })
   }
 
   /** Én animasjon per spor og boks det gjelder. En gruppe gjelder alle boksene i den. */
@@ -197,8 +227,12 @@ export class PoseMotionLayer {
   }
 
   /** Det som er skjult i målet, tegnes til bevegelsen er ferdig. */
-  private holds({ motion, to }: MotionScene, parents: ReadonlyMap<ElementId, ElementId | null>): Animation[] {
-    const moved = new Set(motion.tracks.filter(isMoved).map((track) => track.elementId))
+  private holds(
+    { motion, to }: MotionScene,
+    segments: readonly Segment[],
+    parents: ReadonlyMap<ElementId, ElementId | null>,
+  ): Animation[] {
+    const moved = new Set(segments.map(({ track }) => track.elementId))
     const moves = (id: ElementId | null): boolean => id !== null && (moved.has(id) || moves(parents.get(id) ?? null))
     return [...elementsById(this.root)]
       .filter(([id]) => to.get(id)?.hidden && moves(id))
