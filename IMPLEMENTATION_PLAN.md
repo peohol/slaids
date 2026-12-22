@@ -5998,7 +5998,9 @@ i flaten i første omgang (modellen har den uansett).
   draget er festet, vises midtlinjen gjennom hele sonen, i en annen farge enn
   linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
   oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
-  Tallfeltene fester seg ikke.
+  Tallfeltene fester seg ikke. Piltastene i dem flytter hvert valgt element fra der
+  det selv står, med de samme målte grensene som et drag, og lagrer kantnavnet
+  når kanten er nådd.
 - **Et drag** flytter elementet direkte (`setLiveOffset` i
   `src/ui/slide/poseMotion.ts`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
