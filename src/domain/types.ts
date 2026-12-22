@@ -14,6 +14,7 @@ import type { ThemeFonts } from './fonts'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
 import type { PlannedImage } from './imagePlan'
+import type { KeyframePreset, WithKeyframes } from './keyframes/types'
 import type { SurfaceEffectOverrides, ThemeSurfaceEffects } from './surfaceEffect'
 import type {
   InteractiveStyleContract,
@@ -464,13 +465,16 @@ export interface PresentationSteps {
  * two slide kinds are told apart the same way everywhere — the schema, the
  * renderer, the commands — instead of each one guessing from a field.
  */
-export interface ContentSlide extends WithSlideTransition {
+export interface ContentSlide extends WithSlideTransition, WithKeyframes {
   id: string
   kind: 'content'
   /** `null` means the slide has no title zone. */
   title: TitleDoc | null
   root: LayoutNode
-  /** Presentasjonstrinnene (§ 24.1). Fraværende betyr ingen trinn. */
+  /**
+   * Presentasjonstrinnene (§ 24.1). Fraværende betyr ingen trinn. Aldri sammen
+   * med `keyframes`: en slide har enten trinn eller nøkkelbilder (§ 24.2 A).
+   */
   presentationSteps?: PresentationSteps
 }
 
@@ -493,7 +497,7 @@ export interface ContentSlide extends WithSlideTransition {
  * `accentColor`. So an author restyles a whole part of a deck by recolouring
  * its section, without a single stored document changing.
  */
-export interface SectionSlide extends WithSlideTransition {
+export interface SectionSlide extends WithSlideTransition, WithKeyframes {
   id: string
   kind: 'section'
   title: TitleDoc
@@ -708,6 +712,9 @@ export type { PlannedImage } from './imagePlan'
  */
 export type { ImageDeposit } from './imageDeposit'
 
+/** Nøkkelbildene på en slide: se `domain/keyframes/types.ts`. */
+export type { Keyframe, KeyframePreset } from './keyframes/types'
+
 /** Asset metadata. Binary data lives in the asset store, never in the JSON. */
 export interface AssetRef {
   id: string
@@ -824,6 +831,12 @@ export interface Presentation extends DeckSource {
    * a deck that never planned pictures has nothing to abandon.
    */
   imageDeposit?: ImageDeposit
+  /**
+   * Presentasjonens egne hurtiginnstillinger for nøkkelbilder (§ 24.2 K).
+   * Redigeringshjelp for forfatteren, så de publiseres aldri. De innebygde
+   * står i koden. Fraværende: ingen egne.
+   */
+  keyframePresets?: KeyframePreset[]
   sandbox: SandboxItem[]
   /** Innholdsslider parkert utenfor den aktive presentasjonen. */
   sandboxSlides?: ContentSlide[]

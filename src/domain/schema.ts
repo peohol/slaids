@@ -49,8 +49,17 @@ import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './type
 import { CITATION_STYLES } from './citationStyle'
 import { TRANSITION_KINDS, transitionRefusal } from './transitions'
 import { presentationStepsRefusal, type StepsRefusal } from './stepIntegrity'
+import { keyframesRefusal } from './keyframes/integrity'
+import {
+  ELEMENT_ALIGNMENTS,
+  ELEMENT_CLASSES,
+  HORIZONTAL_EDGES,
+  KEYFRAME_EASINGS,
+  VERTICAL_EDGES,
+  presetsRefusal,
+} from './keyframes/model'
 
-export const CURRENT_SCHEMA_VERSION = 31
+export const CURRENT_SCHEMA_VERSION = 32
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -369,6 +378,56 @@ export const presentationStepsSchema = z.object({
   initialVisibility: z.record(z.string(), z.enum(['hidden', 'visible'])).optional(),
 })
 
+/**
+ * Formen på nøkkelbilder og hurtiginnstillinger (§ 24.2 A og K). Reglene – at
+ * elementene finnes og har egenskapene, og grensene for verdiene – er
+ * `keyframesRefusal` og `presetsRefusal`, som `validatePresentation` spør med
+ * hele sliden for hånden.
+ */
+const elementValuesShape = {
+  opacity: z.number().optional(),
+  x: z.union([z.number(), z.enum(HORIZONTAL_EDGES)]).optional(),
+  y: z.union([z.number(), z.enum(VERTICAL_EDGES)]).optional(),
+  align: z.enum(ELEMENT_ALIGNMENTS).optional(),
+}
+
+const elementStateSchema = z.object({
+  ...elementValuesShape,
+  panel: z.literal('down').optional(),
+  written: z.literal(false).optional(),
+  motion: z
+    .object({
+      durationMs: z.number().optional(),
+      easing: z.enum(KEYFRAME_EASINGS).optional(),
+      delayMs: z.number().optional(),
+    })
+    .optional(),
+})
+
+export const keyframeSchema = z.object({
+  id: z.string().min(1),
+  entry: z
+    .object({
+      start: z.literal('auto').optional(),
+      waitMs: z.number().optional(),
+      durationMs: z.number().optional(),
+      easing: z.enum(KEYFRAME_EASINGS).optional(),
+    })
+    .optional(),
+  elements: z.record(z.string().min(1), elementStateSchema).optional(),
+})
+
+export const keyframePresetSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  elementClass: z.enum(ELEMENT_CLASSES),
+  values: z.object({
+    ...elementValuesShape,
+    panel: z.enum(['up', 'down']).optional(),
+    written: z.boolean().optional(),
+  }),
+})
+
 export const contentSlideSchema = z.object({
   id: z.string().min(1),
   kind: z.literal('content'),
@@ -376,6 +435,7 @@ export const contentSlideSchema = z.object({
   root: layoutNodeSchema,
   transition: slideTransitionSchema.optional(),
   presentationSteps: presentationStepsSchema.optional(),
+  keyframes: z.array(keyframeSchema).optional(),
 })
 
 /**
@@ -394,6 +454,7 @@ export const sectionSlideSchema = z.object({
   backgroundColor: fillSchema,
   transition: slideTransitionSchema.optional(),
   sectionTransition: slideTransitionSchema.optional(),
+  keyframes: z.array(keyframeSchema).optional(),
 })
 
 /**
@@ -577,6 +638,8 @@ export const presentationSchema = z.object({
   /* Optional for the same reason again: absent is a deck that never planned an
      image deposit, which is not the same as one that gave up on it. */
   imageDeposit: imageDepositSchema.optional(),
+  /* Valgfritt: fraværende er en presentasjon uten egne hurtiginnstillinger. */
+  keyframePresets: z.array(keyframePresetSchema).optional(),
   /* Valgfritt av samme grunn: fraværende er en presentasjon som viser
      QR-kodesiden når den deles. Se `DeckSource.shareQrPage`. */
   shareQrPage: z.boolean().optional(),
@@ -680,6 +743,20 @@ export function validatePresentation(input: unknown): SchemaResult<Presentation>
   if (!parsed.success) return { ok: false, issues: toIssues(parsed.error) }
 
   const issues: ValidationIssue[] = []
+  const validateKeyframes = (
+    slide: z.infer<typeof contentSlideSchema> | z.infer<typeof sectionSlideSchema>,
+    path: string,
+  ): void => {
+    if (!slide.keyframes) return
+    if (slide.kind === 'content' && slide.presentationSteps) {
+      issues.push({ path: `${path}.keyframes`, message: 'En slide kan ikke ha både presentasjonstrinn og nøkkelbilder.' })
+    }
+    const refusal = keyframesRefusal(slide, slide.keyframes)
+    if (!refusal) return
+    const at = refusal.keyframeIndex === undefined ? '' : `.${refusal.keyframeIndex}`
+    const element = refusal.elementId === undefined ? '' : `.elements.${refusal.elementId}`
+    issues.push({ path: `${path}.keyframes${at}${element}`, message: refusal.message })
+  }
   const validateContentTree = (slide: z.infer<typeof contentSlideSchema>, path: string): void => {
     for (const violation of validateTree(slide.root)) {
       issues.push({ path: `${path}.root.${violation.nodeId}`, message: violation.message })
@@ -688,6 +765,7 @@ export function validatePresentation(input: unknown): SchemaResult<Presentation>
       const refusal = presentationStepsRefusal(slide, slide.presentationSteps)
       if (refusal) issues.push({ path: `${path}.presentationSteps${stepsIssuePath(refusal)}`, message: refusal.message })
     }
+    validateKeyframes(slide, path)
   }
   parsed.data.slides.forEach((slide, index) => {
     if (slide.kind === 'interactive') {
@@ -696,7 +774,12 @@ export function validatePresentation(input: unknown): SchemaResult<Presentation>
       return
     }
     if (slide.kind === 'content') validateContentTree(slide, `slides.${index}`)
+    if (slide.kind === 'section') validateKeyframes(slide, `slides.${index}`)
   })
+  const presets = parsed.data.keyframePresets && presetsRefusal(parsed.data.keyframePresets)
+  if (presets) {
+    issues.push({ path: `keyframePresets${presets.index === undefined ? '' : `.${presets.index}`}`, message: presets.message })
+  }
   const slideIds = new Set(parsed.data.slides.map((slide) => slide.id))
   parsed.data.sandboxSlides?.forEach((slide, index) => {
     if (slideIds.has(slide.id)) {

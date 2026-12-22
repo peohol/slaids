@@ -30,6 +30,7 @@ import { estimateFitChecker, estimateTitleFitChecker } from '../domain/fit'
 import { computeSlideGeometry, TITLE_NODE_ID } from '../domain/geometry'
 import { findContentSlide } from '../domain/presentation'
 import { presentationRevision } from '../domain/revision'
+import { reconcileKeyframes } from '../domain/keyframes/integrity'
 import { reconcilePresentationSteps } from '../domain/stepIntegrity'
 import type { StructuralOptions } from '../domain/commands'
 import type { DomainError, Result } from '../domain/result'
@@ -272,12 +273,11 @@ export async function mutatePresentation<T extends object>(
 
   const result = apply(loaded.value)
   if (!result.ok) return { ok: false, error: describeFailure(loaded.value, result.error, request, context) }
-  // Én avstemming per operasjon, mot dokumentet før den (§ 24.1 D) – den
-  // samme som editorens commit, så REST, MCP og editoren rydder trinn likt.
-  const applied = {
-    ...result,
-    value: { ...result.value, presentation: reconcilePresentationSteps(loaded.value, result.value.presentation) },
-  }
+  // Én avstemming per operasjon, mot dokumentet før den (§ 24.1 D,
+  // § 24.2 D) – den samme som editorens commit, så REST, MCP og editoren rydder
+  // trinn og nøkkelbilder likt.
+  const presentation = reconcileKeyframes(loaded.value, reconcilePresentationSteps(loaded.value, result.value.presentation))
+  const applied = { ...result, value: { ...result.value, presentation } }
 
   // Nothing to store: the operation was asked for a state the document is
   // already in. It answers with the reading it has, which is the same reading

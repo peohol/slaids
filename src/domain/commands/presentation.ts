@@ -166,6 +166,9 @@ export function setPresentationSteps(
   const found = contentSlide(presentation, input.slideId)
   if (!found.ok) return found
   const slide = found.value
+  if (slide.keyframes) {
+    return stepsRefused(input.slideId, { message: 'Sliden har nøkkelbilder, som erstatter presentasjonstrinnene. Rediger dem i stedet.' })
+  }
   const initialVisibility =
     input.initialVisibility === undefined
       ? slide.presentationSteps?.initialVisibility
