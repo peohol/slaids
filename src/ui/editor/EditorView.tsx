@@ -809,12 +809,15 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * den sonene så lenge. Forhåndsvisningen stopper når scenen ikke lenger
    * vises, eller presentasjonen begynner.
    */
-  const showKeyframesStage =
-    unfoldedSurface === 'keyframes' &&
-    slide !== null &&
-    canHaveKeyframes(slide) &&
-    viewedDerivedPage === null &&
-    placement?.slideId !== currentSlideId
+  const canShowKeyframes =
+    slide !== null && canHaveKeyframes(slide) && viewedDerivedPage === null && placement?.slideId !== currentSlideId
+  const showKeyframesStage = unfoldedSurface === 'keyframes' && canShowKeyframes
+  /**
+   * På en liten skjerm er det plass til slideoversikten eller flaten, ikke
+   * begge. Der viser oversikten nøkkelbildene så lenge flaten er stilt på dem,
+   * og et trykk på ett åpner den.
+   */
+  const compactKeyframes = useThemeWorkspace((state) => compact && state.surface === 'keyframes') && canShowKeyframes
   useKeyframeSync(viewedDerivedPage ? null : currentSlideId)
   const keyframePreview = useKeyframeWorkspace((state) => state.preview !== null)
   const keyframesPlaying = keyframePreview && showKeyframesStage && !presenting
@@ -2497,7 +2500,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         // than a column beside the stage, so its pages are drawn as big as the
         // panel allows. Same component, same commands.
         overview={compact}
-        keyframes={showKeyframesStage}
+        keyframes={showKeyframesStage || compactKeyframes}
       />
     ),
     stage: stageNode,

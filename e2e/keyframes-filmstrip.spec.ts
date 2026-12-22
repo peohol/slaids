@@ -31,9 +31,7 @@ async function openSlide(page: Page, number: number): Promise<void> {
 }
 
 async function openDeck(page: Page): Promise<void> {
-  const { deck } = buildKeyframesDeck()
-  await openImportedDeck(page, deck)
-  await page.goto('/?nokkelbilder')
+  await openImportedDeck(page, buildKeyframesDeck().deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
   await openSlide(page, KEYFRAMES_DECK_PAGES.reference)
   await expect(slides(page).nth(KEYFRAMES_DECK_PAGES.reference - 1).getByRole('img', { name: '7 nøkkelbilder' })).toBeVisible()
   await expect(thumbs(page)).toHaveCount(0)
@@ -212,4 +210,17 @@ test('en miniatyr langt unna synsfeltet tegnes først når den nærmer seg', { t
   await expect(last.locator('[data-surface-blur]')).toBeEmpty()
   await last.scrollIntoViewIfNeeded()
   await expect(last.locator('[data-surface-blur]')).not.toBeEmpty()
+})
+
+test('stripen følger forhåndsvisningen, og valget står når den stoppes', { tag: '@omr-presentasjon' }, async ({ page }) => {
+  await openDeck(page)
+  await thumbs(page).nth(2).click()
+  await page.getByTestId('keyframe-play-from-start').click()
+  await expectShown(page, 1)
+  await page.keyboard.press('ArrowRight')
+  await expectShown(page, 2)
+  // Nummer 3 følger av seg selv.
+  await expectShown(page, 3)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="keyframe-thumb"][aria-current="true"]')).toHaveCount(1)
 })

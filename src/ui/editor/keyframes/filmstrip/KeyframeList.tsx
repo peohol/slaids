@@ -22,10 +22,17 @@ import { Icon } from '../../../components/Icon'
 import { MenuButton } from '../../../components/MenuButton'
 import { PagePicture, Thumb } from '../../FilmstripThumb'
 import { useSurfacePointerSensor, withinTheList } from '../../dragActivation'
+import { useThemeWorkspace } from '../../theme/themeWorkspaceStore'
 import { useEntryMenu, type EntryMenu } from '../../useEntryMenu'
 import { useKeyframeWorkspace } from '../keyframeWorkspaceStore'
 import { keyframeName, transitionSummary } from '../labels'
 import { duplicate, insertAfter, moveTo, remove, removeAll } from './keyframeActions'
+
+/** Vis nøkkelbildet på scenen. På en liten skjerm er flaten foldet sammen mens stripen er åpen. */
+function openKeyframe(id: string): void {
+  useKeyframeWorkspace.getState().selectKeyframe(id)
+  useThemeWorkspace.getState().expand()
+}
 
 /** Det en skjermleser hører mens et nøkkelbilde dras. */
 function announcements(place: (id: string | number) => number): Announcements {
@@ -196,7 +203,7 @@ function KeyframeItem({
           aria-label={index === 0 ? name : `${name}. ${transitionSummary(keyframe.entry)}`}
           aria-current={shown ? 'true' : undefined}
           onClick={(event) => {
-            useKeyframeWorkspace.getState().selectKeyframe(keyframe.id)
+            openKeyframe(keyframe.id)
             // Safari gir ikke en knapp fokus når den klikkes; se `SlideThumb`.
             event.currentTarget.focus({ preventScroll: true })
           }}
@@ -233,10 +240,9 @@ function Junction({
           data-testid="keyframe-transition"
           title={`Overgangen fra nøkkelbilde ${index} til ${index + 1}. Trykk for å endre den.`}
           onClick={() => {
-            const workspace = useKeyframeWorkspace.getState()
-            workspace.selectKeyframe(keyframe.id)
+            openKeyframe(keyframe.id)
             // Uten et valgt element viser flaten innstillingene for overgangen.
-            workspace.select([])
+            useKeyframeWorkspace.getState().select([])
           }}
         >
           {transitionSummary(keyframe.entry)}

@@ -5867,8 +5867,9 @@ som manuell aksept.
 hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
 med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
 forskyvning, bevegelse og skjult video (H). B1 og B2 er bygget (22.12.2026):
-kurvene, bevegelsesplanen, tilstandsmaskinen og spilleren (F og G). Ingen flate
-skriver nøkkelbilder ennå. Formulert på grunnlag av
+kurvene, bevegelsesplanen, tilstandsmaskinen og spilleren (F og G). D1 og E1
+er bygget (22.12.2026): redigeringsflaten og filmstripen, bak adressebryteren
+(J). Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6413,7 +6414,10 @@ Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
 - Stripen følger det valgte, og under en forhåndsvisning det som spilles. Står
   tastaturet i stripen, følger fokuset med. Delete gjelder derfor alltid det som
   vises, også for slides.
-- På små skjermer er nøkkelbildenes miniatyrer halvparten så brede som slidens.
+- På en liten skjerm er det plass til slideoversikten eller flaten, ikke begge.
+  Oversikten viser nøkkelbildene så lenge flaten er stilt på «Nøkkelbilder», og
+  et trykk på ett, eller på en overgang, lukker oversikten og åpner flaten der.
+  Miniatyrene er halvparten så brede som slidens.
 - **Tegning** (`FilmstripThumb.tsx`): en miniatyr tegnes først når den er høyst
   ett synsfelt unna, og på nytt bare når noe som synes i den, er endret. Et
   endret nøkkelbilde tegner bare sin egen miniatyr, og en endret overgang ingen.

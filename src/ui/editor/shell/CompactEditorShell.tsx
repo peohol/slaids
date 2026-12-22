@@ -196,7 +196,7 @@ export function CompactEditorShell(props: EditorShellProps) {
                   const target = event.target instanceof Element ? event.target : null
                   // An authored slide navigates from its whole handle (the
                   // number row too); a generated page from its thumbnail.
-                  if (target?.closest('.filmstrip__handle, .filmstrip__thumb, .filmstrip-junction__time')) openPanel(null)
+                  if (target?.closest('.filmstrip__handle, .filmstrip__thumb')) openPanel(null)
                 }}
               >
                 {panel === 'slides' && props.filmstrip}
