@@ -90,6 +90,7 @@ test('en hurtiginnstilling brukes med ett trykk, og verdiene er en kopi', { tag:
   const name = page.getByTestId('keyframe-preset-name')
   await expect(name).toBeFocused()
   await expect(page.getByTestId('keyframe-preset-save')).toBeDisabled()
+  await expect(page.getByTestId('keyframe-preset-save')).toBeInViewport({ ratio: 1 })
   await name.fill('Svak')
   await page.getByRole('checkbox', { name: 'Forskyvning' }).uncheck()
   await name.press('Enter')

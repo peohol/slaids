@@ -1,5 +1,6 @@
 /** Navnet på en egen hurtiginnstilling, og hva den omfatter. */
 
+import { useEffect, useRef } from 'react'
 import { MAX_KEYFRAME_PRESET_NAME_CHARS } from '../../../../domain/keyframes/model'
 import { ThemeGroup } from '../../theme/ThemeGroup'
 import { Note } from '../controls'
@@ -20,6 +21,11 @@ export function PresetForm({
   onCancel: () => void
 }) {
   const { preset, name, choices } = draft
+  // Skjemaet er høyere enn listen det kom fra: vis hele, også knappene nederst.
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    formRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [])
   const title = !preset ? 'Ny hurtiginnstilling' : choices ? 'Endre hurtiginnstilling' : 'Gi nytt navn'
   const offered = choices ? choicesFor(level) : []
   const isChosen = ({ label }: PresetChoice): boolean => choices?.some((choice) => choice.label === label) ?? false
@@ -27,6 +33,7 @@ export function PresetForm({
   return (
     <ThemeGroup id="keyframe-preset-form" title={title}>
       <form
+        ref={formRef}
         className="kf-control"
         onSubmit={(event) => {
           event.preventDefault()
