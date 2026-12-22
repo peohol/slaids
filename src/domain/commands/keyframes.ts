@@ -18,7 +18,8 @@ import { elementFrames, frameGeometry, type FrameGeometry } from '../keyframes/o
 import { poseOf, resolvePose, slideKeyframes } from '../keyframes/pose'
 import type { ElementId, ElementMotion, ElementState, ElementValues, Keyframe, KeyframeEntry } from '../keyframes/types'
 import { findSlide, withSlide } from '../presentation'
-import { err, ok, type Result } from '../result'
+import { isRecord } from '../record'
+import { err, ok, type Refusal, type Result } from '../result'
 import type { Presentation } from '../types'
 import { geometryFor } from './internal'
 
@@ -62,6 +63,11 @@ function indexOfKeyframe(keyframes: readonly Keyframe[], { slideId, keyframeId }
 function inScope(scope: KeyframeScope, index: number, candidate: number): boolean {
   if (scope === 'all') return true
   return scope === 'this' ? candidate === index : candidate >= index
+}
+
+/** Avvisningen av endringer som ikke er et objekt: over REST og MCP er de JSON. */
+function changesRefusal(slideId: string, changes: unknown): Refusal | null {
+  return isRecord(changes) ? null : err('INVALID_KEYFRAMES', 'Endringene må være et objekt.', { slideId })
 }
 
 /** `changes` lagt over `current`; `null` og `undefined` i resultatet er standardverdien. */
@@ -170,7 +176,7 @@ export function insertKeyframe(
 ): Result<Presentation> {
   return editKeyframes(presentation, input.slideId, (keyframes) => {
     let at = input.after === null ? 0 : keyframes.length
-    if (typeof input.after === 'string') {
+    if (input.after !== undefined && input.after !== null) {
       const after = indexOfKeyframe(keyframes, { slideId: input.slideId, keyframeId: input.after })
       if (!after.ok) return after
       at = after.value + 1
@@ -225,7 +231,8 @@ export function setKeyframes(
     input.slideId,
     (keyframes) => {
       for (const keyframe of keyframes) stored.set(keyframe.id, keyframe)
-      return ok(input.keyframes.map((keyframe) => ({ ...keyframe, id: keyframe.id ?? newKeyframeId() })))
+      // Noe som ikke er et objekt, går videre som det er og avvises av kontrollen.
+      return ok(input.keyframes.map((keyframe) => (isRecord(keyframe) ? { ...keyframe, id: keyframe.id ?? newKeyframeId() } : keyframe)))
     },
     (keyframe, id, axis) => keyframe.elements![id][axis] !== stored.get(keyframe.id)?.elements?.[id]?.[axis],
   )
@@ -240,6 +247,8 @@ export function setKeyframeEntry(
   presentation: Presentation,
   input: KeyframeRef & { entry: Omit<Changes<KeyframeEntry>, 'start'> & { start?: 'click' | 'auto' | null } },
 ): Result<Presentation> {
+  const refusal = changesRefusal(input.slideId, input.entry)
+  if (refusal) return refusal
   return editKeyframes(presentation, input.slideId, (keyframes) => {
     const at = indexOfKeyframe(keyframes, input)
     if (!at.ok) return at
@@ -266,6 +275,10 @@ function editStates(
   edit: (state: ElementState | undefined, id: ElementId) => EditedState,
   clamps?: (elementId: ElementId, axis: 'x' | 'y') => boolean,
 ): Result<Presentation> {
+  const { scope = 'this' } = input
+  if (!KEYFRAME_SCOPES.includes(scope)) {
+    return err('INVALID_ARGUMENT', `Omfanget må være ett av: ${KEYFRAME_SCOPES.join(', ')}.`, { scope })
+  }
   const written = new Set<string>()
   return editKeyframes(
     presentation,
@@ -275,7 +288,7 @@ function editStates(
       if (!at.ok) return at
       return ok(
         keyframes.map((keyframe, index): CheckedKeyframe => {
-          if (!inScope(input.scope ?? 'this', at.value, index)) return keyframe
+          if (!inScope(scope, at.value, index)) return keyframe
           written.add(keyframe.id)
           const elements: CheckedKeyframe['elements'] = { ...keyframe.elements }
           for (const id of ids) elements[id] = edit(keyframe.elements?.[id], id)
@@ -300,6 +313,10 @@ export function setElementValues(
 ): Result<Presentation> {
   const found = keyframedSlide(presentation, input.slideId)
   if (!found.ok) return found
+  const refusal = [input.elements, ...Object.values(input.elements ?? {})]
+    .map((changes) => changesRefusal(input.slideId, changes))
+    .find((entry) => entry !== null)
+  if (refusal) return refusal
   const alignments = new Map(slideElements(found.value).map((element) => [element.id, element.ordinaryAlign]))
   return editStates(
     presentation,
@@ -324,6 +341,8 @@ export function setElementMotion(
   presentation: Presentation,
   input: KeyframeRef & { elementIds: readonly ElementId[]; motion: Changes<ElementMotion> | null; scope?: KeyframeScope },
 ): Result<Presentation> {
+  const refusal = input.motion === null ? null : changesRefusal(input.slideId, input.motion)
+  if (refusal) return refusal
   return editStates(presentation, input, input.elementIds, (state) => {
     const { motion, ...values } = state ?? {}
     return input.motion === null ? values : { ...values, motion: changed(motion, input.motion) }

@@ -19,6 +19,7 @@ import type {
   KeyframePreset,
   VerticalEdge,
 } from './types'
+import { isRecord } from '../record'
 import type { TextAlign } from '../types'
 
 export const KEYFRAME_EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'spring'] as const satisfies readonly KeyframeEasing[]
@@ -66,19 +67,20 @@ const PROPERTY_LABELS: Readonly<Record<ElementProperty, string>> = Object.freeze
  * Gyldighet
  * ------------------------------------------------------------------ */
 
-function msRefusal(label: string, value: number | undefined, max: number): string | null {
+function msRefusal(label: string, value: unknown, max: number): string | null {
   if (value === undefined) return null
-  if (Number.isInteger(value) && value >= 0 && value <= max) return null
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max) return null
   return `${label} må være hele millisekunder fra 0 til ${max}.`
 }
 
-function easingRefusal(easing: string | undefined): string | null {
+function easingRefusal(easing: unknown): string | null {
   if (easing === undefined || KEYFRAME_EASINGS.some((known) => known === easing)) return null
   return `Hastighetsforløpet må være ett av: ${KEYFRAME_EASINGS.join(', ')}.`
 }
 
 /** Hvorfor en overgang ikke kan lagres, eller `null`. */
 export function entryRefusal(entry: KeyframeEntry): string | null {
+  if (!isRecord(entry)) return 'Overgangen må være et objekt.'
   if (entry.start !== undefined && entry.start !== 'auto') return 'Overgangen starter enten ved trykk eller automatisk.'
   if (entry.waitMs !== undefined && entry.start !== 'auto') return 'Bare en automatisk overgang kan ha ventetid.'
   return (
@@ -89,6 +91,7 @@ export function entryRefusal(entry: KeyframeEntry): string | null {
 }
 
 export function motionRefusal(motion: ElementMotion): string | null {
+  if (!isRecord(motion)) return 'Egen timing må være et objekt.'
   return (
     msRefusal('Varigheten', motion.durationMs, KEYFRAME_MAX_MS) ??
     msRefusal('Forsinkelsen', motion.delayMs, KEYFRAME_MAX_DELAY_MS) ??
@@ -96,13 +99,14 @@ export function motionRefusal(motion: ElementMotion): string | null {
   )
 }
 
-function offsetRefusal(axis: 'x' | 'y', value: number | string, edges: readonly string[]): string | null {
-  if (typeof value === 'number' ? Number.isSafeInteger(value) : edges.includes(value)) return null
+function offsetRefusal(axis: 'x' | 'y', value: unknown, edges: readonly string[]): string | null {
+  if (Number.isSafeInteger(value) || edges.some((edge) => edge === value)) return null
   return `Forskyvningen ${axis} må være hele piksler eller en kant: ${edges.join(', ')}.`
 }
 
 /** Verdiene et element av klassen kan ha, eller hvorfor en av dem ikke kan brukes. */
 export function valuesRefusal(elementClass: ElementClass, values: ElementValues): string | null {
+  if (!isRecord(values)) return 'Verdiene for et element må være et objekt.'
   const supported = ELEMENT_PROPERTIES[elementClass]
   for (const property of Object.keys(PROPERTY_LABELS) as ElementProperty[]) {
     if (values[property] !== undefined && !supported.includes(property)) {
@@ -110,12 +114,12 @@ export function valuesRefusal(elementClass: ElementClass, values: ElementValues)
     }
   }
   const { opacity, x, y, align, panel, written } = values
-  if (opacity !== undefined && !(opacity >= 0 && opacity <= 1)) return 'Opasiteten må være et tall fra 0 til 1.'
+  if (opacity !== undefined && !(typeof opacity === 'number' && opacity >= 0 && opacity <= 1)) return 'Opasiteten må være et tall fra 0 til 1.'
   const offset =
     (x === undefined ? null : offsetRefusal('x', x, HORIZONTAL_EDGES)) ??
     (y === undefined ? null : offsetRefusal('y', y, VERTICAL_EDGES))
   if (offset) return offset
-  if (align !== undefined && !ELEMENT_ALIGNMENTS.includes(align)) return 'Justeringen må være left, center eller right.'
+  if (align !== undefined && !ELEMENT_ALIGNMENTS.some((known) => known === align)) return 'Justeringen må være left, center eller right.'
   if (panel !== undefined && panel !== 'up' && panel !== 'down') return 'Tittelpanelet er enten oppe (up) eller nede (down).'
   if (written !== undefined && typeof written !== 'boolean') return 'Teksten er enten skrevet (true) eller uskrevet (false).'
   return null
