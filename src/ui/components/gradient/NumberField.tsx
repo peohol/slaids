@@ -18,9 +18,13 @@ export interface NumberFieldProps {
   value: number | null
   /** Skrives i feltet når det er tomt, som «ulik». */
   placeholder?: string
-  /** Tallet piltastene regner fra når feltet er tomt. */
-  stepFrom?: number
   onCommit: (value: number) => void
+  /**
+   * Tar piltastene i stedet for `onCommit`, med endringen, når ett felt gjelder
+   * flere tall som skal endres hvert for seg. Er noe skrevet i feltet, regnes
+   * det fra det, som ellers.
+   */
+  onStep?: (delta: number) => void
   /** Skrives etter tallet, som «%» eller «°». */
   unit?: string
   step?: number
@@ -40,8 +44,8 @@ export function NumberField({
   label,
   value,
   placeholder,
-  stepFrom = 0,
   onCommit,
+  onStep,
   unit,
   step = 1,
   disabled = false,
@@ -100,9 +104,13 @@ export function NumberField({
             }
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
               event.preventDefault()
-              const current = parseNumber(text) ?? value ?? stepFrom
               const direction = event.key === 'ArrowUp' ? 1 : -1
               const size = event.shiftKey ? step * 10 : step
+              if (onStep && draft === null) {
+                onStep(direction * size)
+                return
+              }
+              const current = parseNumber(text) ?? value ?? 0
               commit(stepper ? stepper(current, direction, event.shiftKey) : current + direction * size)
             }
           }}

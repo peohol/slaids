@@ -113,6 +113,27 @@ export function startStageDrag(
   return { elements, scale, pointer: startAxisDrag(point), awake: { x: false, y: false } }
 }
 
+/**
+ * Ett trykk på en piltast i feltet for `axis`, som et drag på `delta` px: hvert
+ * element går fra der det selv står, også når de står ved den samme kanten med
+ * hver sin grense. Bare det som endres, er med, så et trykk utover fra en kant
+ * gir ingenting.
+ */
+export function steppedOffsets(
+  input: Parameters<typeof startStageDrag>[0],
+  ids: readonly ElementId[],
+  axis: DragAxis,
+  delta: number,
+): Record<ElementId, Pick<ElementValues, 'x' | 'y'>> {
+  const { elements } = startStageDrag(input, ids, { x: 0, y: 0, at: 0 }, 1)
+  return Object.fromEntries(
+    elements.flatMap(({ id, stored, px, limits }) => {
+      const to = draggedOffset(axis, { stored: stored[axis], px: px[axis] }, delta, limits[axis])
+      return to === stored[axis] ? [] : [[id, { [axis]: to }]]
+    }),
+  )
+}
+
 export function moveStageDrag(drag: StageDrag, point: DragPoint, locked: boolean): StageDrag {
   const pointer = moveAxisDrag(drag.pointer, point, locked)
   const awake = {

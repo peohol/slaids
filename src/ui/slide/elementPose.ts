@@ -16,6 +16,7 @@
 import type { CSSProperties } from 'react'
 import { slideElements, type KeyframedSlide } from '../../domain/keyframes/elements'
 import type { ElementId, ResolvedElement, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
+import type { TextAlign } from '../../domain/types'
 
 /** Klassen boksene har på en slide som vises i et nøkkelbilde. */
 export const POSE_BOX_CLASS = 'pose-box'
@@ -27,12 +28,14 @@ export type ShownState = 'visible' | 'partial' | 'hidden'
 export interface ElementAttributes {
   'data-element-id'?: ElementId
   'data-element-state'?: ShownState
+  /** Justeringen nøkkelbildet gir en tittel, når den er en annen enn den ordinære. */
+  'data-pose-align'?: TextAlign
   inert?: boolean
   'aria-hidden'?: boolean
 }
 
 /** Attributtene som skifter med nøkkelbildet uten at noe skal måles på nytt. */
-const STATE_ATTRIBUTES = new Set(['data-element-state', 'inert', 'aria-hidden'])
+const STATE_ATTRIBUTES = new Set(['data-element-state', 'data-pose-align', 'inert', 'aria-hidden'])
 
 /** Om en endring i DOM-en bare er et nytt nøkkelbilde, og ikke nytt innhold. */
 export function isPoseChange(record: MutationRecord): boolean {
@@ -44,6 +47,9 @@ export const levelProperty = (index: number): string => `--slaids-level-${index}
 
 /** Egenskapen opasiteten til delfelt `index` står i. */
 export const fieldProperty = (index: number): string => `--slaids-part-field-${index}`
+
+/** Hvor langt oppe tittelpanelet i boksen er: 1 er oppe, 0 er helt bak innholdet. */
+export const PANEL_PROPERTY = '--slaids-panel-up'
 
 /** En boks, og hva i hierarkiet som virker på den. */
 export interface PoseBox {
@@ -98,20 +104,6 @@ export function poseBoxes(slide: KeyframedSlide): PoseBoxes {
   return boxes
 }
 
-/**
- * Det som ville vært skjult også på sin ordinære plass: uten opasitet, eller
- * bak et innhold som tittelpanelet er trukket ned bak. Resten av det
- * `resolvePose` skjuler, står bare utenfor sliden.
- */
-export function hiddenInPlace(slide: KeyframedSlide, pose: SlidePose): ReadonlySet<ElementId> {
-  const hidden = new Set<ElementId>()
-  for (const { id, parentId } of slideElements(slide)) {
-    const own = pose.get(id)
-    if (own?.opacity === 0 || own?.panel === 'down' || (parentId !== null && hidden.has(parentId))) hidden.add(id)
-  }
-  return hidden
-}
-
 function shownState({ hidden, opacity }: ResolvedElement): ShownState {
   if (hidden) return 'hidden'
   return opacity < 1 ? 'partial' : 'visible'
@@ -141,7 +133,10 @@ export function poseBoxStyle(box: PoseBox, pose: SlidePose, resolved: ResolvedPo
     if (opacity !== 1) style[property] = opacity
   }
   box.levels.forEach((id, index) => setOpacity(id, levelProperty(index)))
-  for (const [id, property] of box.parts) setOpacity(id, property)
+  for (const [id, property] of box.parts) {
+    setOpacity(id, property)
+    if (pose.get(id)?.panel === 'down') style[PANEL_PROPERTY] = 0
+  }
   const { x, y } = resolved.get(box.id) ?? { x: 0, y: 0 }
   if (x !== 0 || y !== 0) style.translate = `${x}px ${y}px`
   return style as CSSProperties

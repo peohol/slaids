@@ -5866,10 +5866,11 @@ som manuell aksept.
 **Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
 hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
 med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
-forskyvning, bevegelse og skjult video (H). B1 og B2 er bygget (22.12.2026):
-kurvene, bevegelsesplanen, tilstandsmaskinen og spilleren (F og G). D1 og E1
-er bygget (22.12.2026): redigeringsflaten og filmstripen, bak adressebryteren
-(J). Formulert på grunnlag av
+forskyvning, bevegelse og skjult video (H). C2 er bygget (22.12.2026):
+justeringen av slidetittel og tittelpanel, og tittelpanelet oppe og nede (H).
+B1 og B2 er bygget (22.12.2026): kurvene, bevegelsesplanen, tilstandsmaskinen og
+spilleren (F og G). D1 og E1 er bygget (22.12.2026):
+redigeringsflaten og filmstripen, bak adressebryteren (J). Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6261,14 +6262,21 @@ nextDeadline(state): number | null
   logoens rad eller hovedområdet. Pillen måles én gang i hver ende; plassering,
   hjørner, polstring og utstrekning mot kanten animeres samlet uten ny
   tekstmåling. Står logoen i tittelraden på siden tittelen flyttes til, er
-  pillen en vanlig pille der, ikke kantforankret.
+  pillen en vanlig pille der, ikke kantforankret. Formen i hver justering
+  regnes ut av tekstens bredde (`slideTitleShape.ts`), og en avbrutt bevegelse
+  begynner i en blanding av dem (`titleMotion.ts`). Får tittelen en justering i
+  noe nøkkelbilde, settes skriften etter plassen en vanlig pille har, så den er
+  like stor i alle. Bredden på teksten animeres aldri, bare polstringen: en ny
+  tilpasning av skriften midt i bevegelsen ville ellers målt mot feil plass.
 - **Tom pille.** Skjult eller uskrevet tekst endrer ikke pillens størrelse.
 - **Tittelpanel nede** er panelet flyttet ned bak innholdspanelets overkant og
   beskåret der, så det aldri synes gjennom et gjennomsiktig innholdspanel, i
   noe øyeblikk eller noen utforming (sammenhengende, fane, svevende).
   Innholdspanelet beholder størrelse og plass. I den sammenhengende utformingen
   får det runde øvre hjørner når panelet er nede, og skyggen følger det som
-  vises.
+  vises. Beskjæringen er et vindu rundt headeren (`.card-header-window`) som
+  slutter ved innholdspanelets overkant. Er panelet helt oppe, beskjærer det
+  ingenting, og kortet tegnes som ellers.
 - **Justering av tittelpanel.** Fyller panelet kortets bredde, står det stille,
   og teksten flyttes i det. Er det smalere, flyttes panelet med teksten i.
   Kortutformingen avgjør hvilket (`titledCardStyles`), og hjørnene følger
@@ -6387,7 +6395,9 @@ Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
   draget er festet, vises midtlinjen gjennom hele sonen, i en annen farge enn
   linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
   oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
-  Tallfeltene fester seg ikke.
+  Tallfeltene fester seg ikke. Piltastene i dem flytter hvert valgt element fra der
+  det selv står, med de samme målte grensene som et drag, og lagrer kantnavnet
+  når kanten er nådd.
 - **Et drag** flytter elementet direkte (`setLiveOffset` i
   `src/ui/slide/poseMotion.ts`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver

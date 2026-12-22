@@ -33,10 +33,20 @@ describe('tallfeltet uten ett tall å vise', () => {
     expect(onCommit).not.toHaveBeenCalled()
   })
 
-  it('lar piltastene begynne på et oppgitt tall', () => {
-    const { press, onCommit } = mount({ stepFrom: -792 })
+  it('gir piltastene videre som endringer, til noe er skrevet i feltet', () => {
+    const onStep = vi.fn()
+    const { field, press, onCommit } = mount({ onStep })
     press('ArrowUp')
-    press('ArrowUp', true)
-    expect(onCommit.mock.calls).toEqual([[-791], [-782]])
+    press('ArrowDown', true)
+    expect(onStep.mock.calls).toEqual([[1], [-10]])
+    expect(onCommit).not.toHaveBeenCalled()
+
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '40')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    press('ArrowUp')
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(41)
+    expect(onStep).toHaveBeenCalledTimes(2)
   })
 })

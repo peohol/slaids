@@ -13,6 +13,10 @@
  *  - **Forskyvning** legges til boksens egen `translate` som avstanden som
  *    gjenstår. Avstandene fra en gruppe og fra elementet selv legges sammen av
  *    nettleseren, også når de har ulik varighet.
+ *  - **Tittelpanelet** i et kort går opp og ned med én egenskap på boksen, som
+ *    stilarket regner plass, beskjæring, hjørner og skygge ut av.
+ *  - **Justering** er en forskyvning av tittelen, og for en slidepille også av
+ *    formen (`titleMotion.ts`).
  *
  * Kommer det en ny plan mens en spiller – «forrige» midt i en overgang –
  * begynner den der elementene faktisk er, så ingenting hopper. Det den nye ikke
@@ -22,15 +26,19 @@
 import { trackEasingCss, trackProgress } from '../../domain/keyframes/easing'
 import { slideElements, type KeyframedSlide } from '../../domain/keyframes/elements'
 import type { Offset } from '../../domain/keyframes/offsets'
-import type { ElementId, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
-import { hiddenInPlace, levelProperty, poseBoxes, type PoseBox } from './elementPose'
+import { hiddenInPlace } from '../../domain/keyframes/pose'
+import type { ElementId, ElementProperty, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
+import type { TextAlign } from '../../domain/types'
+import { PANEL_PROPERTY, levelProperty, poseBoxes, type PoseBox } from './elementPose'
+import type { TitleShapes } from './slideTitleShape'
+import { alignMix, cardTitleMoves, slideTitleMoves } from './titleMotion'
 
 /** Egenskapene laget beveger. */
-type MovedProperty = 'opacity' | 'x' | 'y'
+type MovedProperty = Exclude<ElementProperty, 'written'>
 type MovedTrack = Extract<PropertyTrack, { property: MovedProperty }>
 
 function isMoved(track: PropertyTrack): track is MovedTrack {
-  return track.property === 'opacity' || track.property === 'x' || track.property === 'y'
+  return track.property !== 'written'
 }
 
 /** Tilstanden bevegelsen begynner i: `pose` med startverdien i hvert spor. */
@@ -87,13 +95,20 @@ export interface MotionScene {
   motion: MotionPlan
   from: ResolvedPose
   to: ResolvedPose
+  /** Formen slidetittelen har i hver justering, eller `null` uten slidetittel. */
+  titleShapes: TitleShapes | null
 }
+
+/** Det et spor beveger, som tall: ett for de fleste, tre for en justering (`AlignMix`). */
+type Values = readonly number[]
+
+type PropertyValue = PropertyTrack['from'] | null
 
 /** Et spor med endene som tall. */
 interface Segment {
   track: MovedTrack
-  from: number
-  to: number
+  from: Values
+  to: Values
 }
 
 const segmentKey = ({ elementId, property }: MovedTrack): string => `${property} ${elementId}`
@@ -101,7 +116,7 @@ const segmentKey = ({ elementId, property }: MovedTrack): string => `${property}
 /** Et spor som ble avbrutt: verdien det stod i, og hvor lenge det skulle vart til. */
 interface Interrupted {
   track: MovedTrack
-  value: number
+  value: Values
   remainingMs: number
 }
 
@@ -115,6 +130,19 @@ interface Playing {
 }
 
 const AT_REST: ReadonlyMap<string, Interrupted> = new Map()
+
+/**
+ * Det en avbrutt bevegelse ikke rakk, og som den nye ikke har noe spor for. Det
+ * går rolig resten av veien, og er framme senest når den nye er ferdig.
+ */
+function leftovers(motion: MotionPlan, start: ReadonlyMap<string, Interrupted>, target: (track: MovedTrack) => Values): Segment[] {
+  const planned = new Set(motion.tracks.filter(isMoved).map(segmentKey))
+  return [...start].flatMap(([key, { track, value, remainingMs }]): Segment[] => {
+    if (planned.has(key) || remainingMs <= 0) return []
+    const rest = { delayMs: 0, durationMs: Math.min(remainingMs, motion.totalMs), easing: 'ease-out' } as const
+    return [{ track: { ...track, ...rest }, from: value, to: target(track) }]
+  })
+}
 
 /** Bevegelsen på én tegnet slide. Høyst én spiller om gangen. */
 export class PoseMotionLayer {
@@ -137,21 +165,33 @@ export class PoseMotionLayer {
     this.stop()
     if (typeof this.root.animate !== 'function' || prefersReducedMotion()) return
 
-    const parents = new Map(slideElements(scene.slide).map(({ id, parentId }) => [id, parentId]))
+    const elements = new Map(slideElements(scene.slide).map((element) => [element.id, element]))
+    const parents = new Map([...elements].map(([id, { parentId }]) => [id, parentId]))
     const own = (pose: ResolvedPose, id: ElementId, axis: 'x' | 'y'): number => {
       const parent = parents.get(id) ?? null
       return (pose.get(id)?.[axis] ?? 0) - ((parent !== null && pose.get(parent)?.[axis]) || 0)
     }
-    const planned = scene.motion.tracks.filter(isMoved).map((track): Segment => {
-      const interrupted = start.get(segmentKey(track))?.value
-      if (track.property === 'opacity') return { track, from: interrupted ?? track.from, to: track.to }
-      return {
-        track,
-        from: interrupted ?? own(scene.from, track.elementId, track.property),
-        to: own(scene.to, track.elementId, track.property),
+    /** Verdien til egenskapen som tall. `resolved` er de samlede forskyvningene i den samme enden. */
+    const numbers = ({ property, elementId }: MovedTrack, value: PropertyValue, resolved: ResolvedPose): Values => {
+      switch (property) {
+        case 'opacity':
+          return [Number(value ?? 1)]
+        case 'x':
+        case 'y':
+          return [own(resolved, elementId, property)]
+        case 'panel':
+          return [value === 'down' ? 0 : 1]
+        case 'align':
+          return alignMix((value as TextAlign | null) ?? elements.get(elementId)?.ordinaryAlign ?? 'center')
       }
-    })
-    const segments = [...planned, ...this.leftovers(scene, start, own)]
+    }
+    const planned = scene.motion.tracks.filter(isMoved).map((track): Segment => ({
+      track,
+      from: start.get(segmentKey(track))?.value ?? numbers(track, track.from, scene.from),
+      to: numbers(track, track.to, scene.to),
+    }))
+    const target = (track: MovedTrack) => numbers(track, scene.pose.get(track.elementId)?.[track.property] ?? null, scene.to)
+    const segments = [...planned, ...leftovers(scene.motion, start, target)]
     const animations = [...this.moves(scene, segments), ...this.holds(scene, segments, parents)]
     // Alle er laget i samme bilde og får derfor samme starttid.
     if (elapsed > 0) for (const animation of animations) animation.currentTime = elapsed
@@ -176,59 +216,50 @@ export class PoseMotionLayer {
       (this.playing?.segments ?? []).map(({ track, from, to }) => {
         const time = elapsed - track.delayMs
         const progress = track.durationMs > 0 ? trackProgress(track, time / track.durationMs) : time >= 0 ? 1 : 0
-        return [segmentKey(track), { track, value: from + (to - from) * progress, remainingMs: track.durationMs - time }]
+        return [segmentKey(track), { track, value: from.map((value, index) => value + (to[index] - value) * progress), remainingMs: track.durationMs - time }]
       }),
     )
-  }
-
-  /**
-   * Det en avbrutt bevegelse ikke rakk, og som den nye ikke har noe spor for.
-   * Det går rolig resten av veien, og er framme senest når den nye er ferdig.
-   */
-  private leftovers(
-    { motion, pose, to }: MotionScene,
-    start: ReadonlyMap<string, Interrupted>,
-    own: (pose: ResolvedPose, id: ElementId, axis: 'x' | 'y') => number,
-  ): Segment[] {
-    const planned = new Set(motion.tracks.filter(isMoved).map(segmentKey))
-    return [...start].flatMap(([key, { track, value, remainingMs }]): Segment[] => {
-      if (planned.has(key) || remainingMs <= 0) return []
-      const { property, elementId } = track
-      const target = property === 'opacity' ? (pose.get(elementId)?.opacity ?? 1) : own(to, elementId, property)
-      if (target === value) return []
-      const rest = { delayMs: 0, durationMs: Math.min(remainingMs, motion.totalMs), easing: 'ease-out' } as const
-      return [{ track: { ...track, ...rest }, from: value, to: target }]
-    })
   }
 
   /** Én animasjon per spor og boks det gjelder. En gruppe gjelder alle boksene i den. */
-  private moves({ slide, pose }: MotionScene, segments: readonly Segment[]): Animation[] {
+  private moves(scene: MotionScene, segments: readonly Segment[]): Animation[] {
+    const { slide, pose } = scene
     const elements = elementsById(this.root)
-    const boxes = poseBoxes(slide)
+    const boxes = [...poseBoxes(slide).values()]
     const moving = new Set(segments.map(({ track }) => segmentKey(track)))
-    return segments.flatMap(({ track, from, to }) =>
-      [...boxes.values()].flatMap((box) => {
+    return segments.flatMap(({ track, from, to }): Animation[] => {
+      const { property, elementId } = track
+      const animate = (element: HTMLElement, keyframes: Keyframe[], composite: CompositeOperation): Animation =>
+        element.animate(keyframes, {
+          delay: track.delayMs,
+          duration: track.durationMs,
+          easing: trackEasingCss(track, knowsLinearStops()),
+          fill: 'backwards',
+          composite,
+        })
+      if (property === 'align') {
+        const title = elements.get(elementId)
+        if (!title) return []
+        const moves = title.matches('.card-header') ? cardTitleMoves(title, from, to) : slideTitleMoves(title, scene.titleShapes, from, to)
+        return moves.map(({ element, keyframes, composite }) => animate(element, keyframes, composite))
+      }
+      return boxes.flatMap((box) => {
         const element = elements.get(box.id)
-        const level = box.levels.indexOf(track.elementId)
-        const opacity = level >= 0 ? levelProperty(level) : box.parts.get(track.elementId)
-        if (!element || opacity === undefined) return []
-        const { property } = track
-        if (property === 'opacity') registerFactor(opacity)
-        else if (level < outermostMover(box, pose, property, (id) => moving.has(`${property} ${id}`))) return []
-        const remaining = track.property === 'x' ? `${from - to}px 0px` : `0px ${from - to}px`
-        const keyframes: Keyframe[] =
-          track.property === 'opacity' ? [{ [opacity]: from }, { [opacity]: to }] : [{ translate: remaining }, { translate: '0px 0px' }]
-        return [
-          element.animate(keyframes, {
-            delay: track.delayMs,
-            duration: track.durationMs,
-            easing: trackEasingCss(track, knowsLinearStops()),
-            fill: 'backwards',
-            composite: track.property === 'opacity' ? 'replace' : 'add',
-          }),
-        ]
-      }),
-    )
+        const level = box.levels.indexOf(elementId)
+        const part = box.parts.get(elementId)
+        if (!element || (level < 0 && part === undefined)) return []
+        if (property === 'x' || property === 'y') {
+          if (level < outermostMover(box, pose, property, (id) => moving.has(`${property} ${id}`))) return []
+          const remaining = from[0] - to[0]
+          return [
+            animate(element, [{ translate: property === 'x' ? `${remaining}px 0px` : `0px ${remaining}px` }, { translate: '0px 0px' }], 'add'),
+          ]
+        }
+        const name = property === 'panel' ? PANEL_PROPERTY : (part ?? levelProperty(level))
+        registerFactor(name)
+        return [animate(element, [{ [name]: from[0] }, { [name]: to[0] }], 'replace')]
+      })
+    })
   }
 
   /** Det som er skjult i målet, tegnes til bevegelsen er ferdig. */

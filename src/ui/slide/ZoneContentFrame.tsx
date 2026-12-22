@@ -141,6 +141,7 @@ export function titledCardStyles(
   const padding = `0 ${tokens.cardPadding}px`
   if (tokens.titledCardStyle === 'joined') {
     const own = posed ? { boxShadow: shadow } : {}
+    const bottom = `${CARD_RADIUS}px ${CARD_RADIUS}px`
     return {
       card: {
         borderRadius: CARD_RADIUS,
@@ -155,7 +156,8 @@ export function titledCardStyles(
         overflow: isImage || posed ? 'visible' : 'hidden',
       },
       header: { height, padding, borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`, ...own },
-      body: { borderRadius: `0 0 ${CARD_RADIUS}px ${CARD_RADIUS}px`, ...own },
+      // Trekkes headeren ned bak innholdet, får innholdet runde øvre hjørner.
+      body: { borderRadius: posed ? `var(--slaids-body-corner) var(--slaids-body-corner) ${bottom}` : `0 0 ${bottom}`, ...own },
       bodyIsCard: false,
     }
   }
@@ -399,7 +401,9 @@ export function ZoneContentFrame({
   const isImage = titled.kind === 'titled-image-card'
   const headerColor = inheritedPillFill(titled, colors.accent)
   const headerText = surfaceText(headerColor, effects.cardTitle, colors.background)
-  const align = titleAlign(titled.title)
+  const titleId = cardTitleElementId(titled.id)
+  const posedAlign = drawing?.pose.get(titleId)?.align ?? undefined
+  const align = posedAlign ?? titleAlign(titled.title)
   const look = titledCardStyles(tokens, zoneShadow(theme), align, isImage, drawing !== null)
   const { boxShadow: headerShadow, ...headerLook } = look.header
   const isTab = tokens.titledCardStyle === 'tab'
@@ -417,6 +421,25 @@ export function ZoneContentFrame({
   })
   const headerBox =
     isTab && header.layered ? { ...headerLook, ...tabLayeredStyle(tokens.cardHeaderHeight, tokens.cardPadding) } : headerLook
+  const cardHeader = (
+    <div
+      className={header.layered ? 'card-header surface--layered' : 'card-header'}
+      data-fit-scroll=""
+      data-fit-axis="x"
+      data-fit-part={CARD_TITLE_PART}
+      data-pose-align={posedAlign}
+      {...drawing?.part(titleId)}
+      style={{
+        ...headerBox,
+        ...header.style,
+        ...textLookStyle(headerText),
+        fontFamily: themeFont(theme, 'cardTitles'),
+      }}
+    >
+      {header.layers}
+      {renderTitle(titled)}
+    </div>
+  )
   return (
     /*
      * The card paints nothing itself: the header and the body each carry their
@@ -448,24 +471,11 @@ export function ZoneContentFrame({
          * because `headerColor` already carries that fallback.
          */
         ...pillTokenStyle(headerColor),
+        ...(drawing && { '--slaids-panel-travel': `${tokens.cardBodyOffset}px` }),
       } as CSSProperties}
     >
-      <div
-        className={header.layered ? 'card-header surface--layered' : 'card-header'}
-        data-fit-scroll=""
-        data-fit-axis="x"
-        data-fit-part={CARD_TITLE_PART}
-        {...drawing?.part(cardTitleElementId(titled.id))}
-        style={{
-          ...headerBox,
-          ...header.style,
-          ...textLookStyle(headerText),
-          fontFamily: themeFont(theme, 'cardTitles'),
-        }}
-      >
-        {header.layers}
-        {renderTitle(titled)}
-      </div>
+      {/* I et nøkkelbilde kan headeren trekkes ned bak innholdet; vinduet klipper den der (`slide.css`). */}
+      {drawing ? <div className="card-header-window">{cardHeader}</div> : cardHeader}
       {titled.kind === 'titled-image-card' ? (
         /*
          * The picture *is* the body: no padding and no white beneath it, so the
