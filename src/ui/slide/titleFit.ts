@@ -20,6 +20,7 @@
  */
 
 import { useCallback, useLayoutEffect, useState, type RefObject } from 'react'
+import { isPoseChange } from './elementPose'
 import { useSlideRender } from './SlideRenderContext'
 
 /** Under dette er en skala en skala; over det er det avrunding. */
@@ -153,7 +154,7 @@ export function useTitleFit(ref: RefObject<HTMLElement | null>): TitleFit {
       })
     }
     const observer = new MutationObserver((records) => {
-      if (records.some((record) => !(record.target === box && record.type === 'attributes'))) schedule()
+      if (records.some((record) => !(record.target === box && record.type === 'attributes') && !isPoseChange(record))) schedule()
     })
     observer.observe(box, { subtree: true, childList: true, characterData: true, attributes: true })
     // Markeringen står der boksen står, og boksen flyttes også av naboene sine:

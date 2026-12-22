@@ -129,9 +129,9 @@ test.describe('presentasjonstrinn i sonene', () => {
       await page.keyboard.press('ArrowRight')
       await expect(view).toHaveAttribute('data-step', '1')
       for (const zone of ['glass', 'image'] as const) {
-        await expect(view.locator(`.slide-zone[data-node-id="${ZONES[zone]}"]`)).toHaveAttribute('data-step-state', 'dimmed')
+        await expect(view.locator(`.slide-zone[data-node-id="${ZONES[zone]}"]`)).toHaveAttribute('data-element-state', 'partial')
       }
-      await expect(view.locator(`.slide-zone[data-node-id="${ZONES.plain}"]`)).toHaveAttribute('data-step-state', 'focused')
+      await expect(view.locator(`.slide-zone[data-node-id="${ZONES.plain}"]`)).toHaveAttribute('data-element-state', 'visible')
 
       for (const zone of ['glass', 'image'] as const) {
         const after = await painted(page, ZONES[zone])
@@ -169,9 +169,9 @@ test.describe('presentasjonstrinn i sonene', () => {
     const view = await present(page)
     const plain = view.locator(`.slide-zone[data-node-id="${ZONES.plain}"]`)
     await page.keyboard.press('ArrowRight')
-    await expect(plain).toHaveAttribute('data-step-state', 'focused')
+    await expect(plain).toHaveAttribute('data-element-state', 'visible')
     await page.keyboard.press('ArrowRight')
-    await expect(plain).toHaveAttribute('data-step-state', 'hidden')
+    await expect(plain).toHaveAttribute('data-element-state', 'hidden')
 
     await page.waitForTimeout(HIDE_MS / 4)
     const midway = await plain.evaluate((zone) => {

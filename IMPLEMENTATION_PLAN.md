@@ -5311,9 +5311,9 @@ per trinn (kan bli et valg senere).
 > - **C–F og trinndelene ellers** beskriver løsningen som er i drift til
 >   overgangen til nøkkelbilder er slått sammen (PR S i § 24.2 N), og reglene
 >   omregningen av eldre trinn bygger på (§ 24.2 L). Trinnene får ingen nye
->   funksjoner. Når C1 og B2 er slått sammen, er det § 24.2 G og H som sier
->   hvordan også trinn tegnes og spilles av. S fjerner delene som da er
->   historikk.
+>   funksjoner. C1 er bygget, så § 24.2 H sier hvordan også trinn tegnes. Når
+>   B2 er slått sammen, sier § 24.2 G hvordan de spilles av. S fjerner delene
+>   som da er historikk.
 
 ### Begreper
 
@@ -5603,6 +5603,10 @@ avstemmer.
 
 ### E. Rendring av trinntilstanden
 
+> **Endret 22.12.2026:** trinnene tegnes gjennom § 24.2 H, med
+> `PagePoseProvider` og `data-element-state` i stedet for `PageStepProvider` og
+> `data-step-state`. Resten av avsnittet er historikk.
+
 - Trinntilstanden gis **per side**, aldri i den dekkvide
   `SlideRenderContext` (som spilleren og editoren deler med filmstripen og
   alle miniatyrer). En egen provider, `PageStepProvider` med verdien
@@ -5789,8 +5793,9 @@ Navnene er bindende for D og F; endringer avtales med F.
   teksten eller bildet og opp til roten, er i ro nøyaktig 1 eller
   `dimOpacity`; et skjult element har i tillegg `visibility: hidden`.
 - Med trinntilstand: `.slide-zone[data-node-id]` får
-  `data-step-state="visible|hidden|dimmed|focused"`. Uten trinntilstand
-  finnes ikke attributtet. Grupper har ingen DOM.
+  `data-element-state="visible|partial|hidden"` (§ 24.2 H), der et nedtonet
+  element er `partial`. Uten trinntilstand finnes ikke attributtet. Grupper
+  har ingen DOM.
 - Editoren: scenen har `data-step-preview="N"` mens et trinn forhåndsvises.
   Test-id-er: `steps-workspace`, `steps-row` (med `data-step-index`, 0 =
   utgangstilstand), `steps-add`, `steps-duplicate`, `steps-delete`,
@@ -5860,7 +5865,9 @@ som manuell aksept.
 
 **Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
 hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
-med v32). Ingen flate skriver eller viser nøkkelbilder ennå. Formulert på grunnlag av
+med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
+forskyvning, bevegelse og skjult video (H). Ingen flate skriver nøkkelbilder
+ennå. Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6211,8 +6218,25 @@ nextDeadline(state): number | null
   endres ikke underveis. CSS-egenskapene som bærer opasiteten, settes på sonens
   ytterste boks, også for delene inni; ellers måler innholdstilpasningen på
   nytt.
-- Slidetittelens pille må få opasiteten med i skyggen, slik kortene alt har
-  (`--slaids-step-shadow-opacity`).
+- **Hver boks bærer sin tilstand.** Sonen til et innhold, tittelsonen og hver
+  pille på en inndeling er en `pose-box` (`elementPose.ts`): forskyvningen er
+  `translate`, og opasitetene er én egenskap per gruppe over innholdet, én for
+  innholdet selv og én per del. `slide.css` («Nøkkelbilder») ganger dem der de
+  tegnes. En gruppe tegner ingenting selv, så en endring på den er én animasjon
+  per boks i den, med samme start.
+- **Avstander legges sammen.** Forskyvningen inn til et nøkkelbilde animeres
+  som avstanden som gjenstår, lagt til boksens egen (`composite: add`). Da får
+  en gruppe og et kort i den hver sin varighet. Et element som er forankret til
+  en slidekant i begge nøkkelbildene, blir stående der når gruppen flyttes.
+- **En ny plan midt i en bevegelse** begynner i verdiene som vises, så ingenting
+  hopper. Det den ikke har spor for, går resten av veien samtidig, og er framme
+  senest når den er ferdig. Samme plan tegnet på nytt fortsetter der den var.
+- **Skyggen følger det som vises.** Et sammenhengende kort kaster én skygge for
+  det tittelpanelet og innholdet har felles; er den ene tydeligst, kaster den
+  resten selv. Piller toner skyggen med seg.
+- **Delestreken** mellom to delfelt er aldri tydeligere enn det svakeste av dem.
+- Bare titler som er forskjøvet, måles for å tegnes (`poseMeasure.ts`). Rammene
+  til alt annet som kan forskyves, kommer fra geometrien.
 - **Uskarphet bak flater må overleve.** Målt i Chromium 159 (22.12.2026):
   `opacity`, `filter`, `clip-path` og `will-change: opacity` på en forfader
   fjerner `backdrop-filter`. `transform`, `overflow: hidden`/`clip`,
@@ -6339,7 +6363,8 @@ i flaten i første omgang (modellen har den uansett).
   linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
   oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
   Tallfeltene fester seg ikke.
-- **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
+- **Et drag** flytter elementet direkte (`setLiveOffset` i
+  `src/ui/slide/poseMotion.ts`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
   én kommando når det slippes. Når draget står på grensen for å være helt
   utenfor sliden, lagres kantnavnet i stedet for tallet, så elementet også er

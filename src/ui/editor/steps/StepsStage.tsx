@@ -3,7 +3,7 @@
  * (§ 24.1 I): sliden tegnet med den ekte rendereren i tilstanden på valgt rad,
  * med mål som kan markeres direkte på den.
  *
- * - Tilstanden gis rendereren gjennom `PageStepProvider` rundt bare denne
+ * - Tilstanden gis rendereren gjennom `PagePoseProvider` rundt bare denne
  *   sliden, akkurat som i presentasjonsmodus; filmstripen og miniatyrene får
  *   den aldri. Ingen egen tegning av sliden, og ingen endring av
  *   geometrien: sonene står der de alltid står.
@@ -19,12 +19,14 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { computeSlideGeometry } from '../../../domain/geometry'
 import { collectLeaves } from '../../../domain/layout'
-import { eligibleElements, elementLabel, stepCount, stepStateAt, stepTiming } from '../../../domain/presentationSteps'
+import { eligibleElements, elementLabel, stepCount, stepStateAt } from '../../../domain/presentationSteps'
+import { motionPlan } from '../../../domain/keyframes/motion'
+import { slidePoseAt } from '../../../domain/keyframes/pose'
 import type { ContentSlide, Rect } from '../../../domain/types'
 import { Icon } from '../../components/Icon'
 import { isPressOnOwner } from '../../components/pressOwner'
 import { SlideProgressBar } from '../../slide/SlideProgressBar'
-import { PageStepProvider, useSlideGeometryOptions } from '../../slide/SlideRenderContext'
+import { PagePoseProvider, useSlideGeometryOptions, type PagePose } from '../../slide/SlideRenderContext'
 import { SlideView, absoluteStyle } from '../../slide/SlideView'
 import { StageSurface } from '../StageSurface'
 import type { StageZoom } from '../stageView'
@@ -34,8 +36,6 @@ import { STEPS_PLAY_ATTRIBUTE, useStepsWorkspace } from './stepsWorkspaceStore'
 /** Tastene som blar i avspillingen – de samme som i presentasjonsmodus. */
 const NEXT_KEYS = new Set(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'])
 const PREV_KEYS = new Set(['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'])
-
-const NO_TIMING: ReadonlyMap<string, number> = new Map()
 
 export function StepsStage({
   slide,
@@ -62,13 +62,12 @@ export function StepsStage({
 
   // Animasjon bare mellom nabotrinn under avspilling; ellers vises raden som den er.
   const from = Math.min(useStepsWorkspace((state) => state.from), count)
-  const timing = useMemo(
-    () => (playing && Math.abs(row - from) === 1 ? stepTiming(slide, from, row) : NO_TIMING),
-    [playing, slide, from, row],
-  )
+  const value = useMemo((): PagePose | null => {
+    const pose = slidePoseAt(slide, row)
+    return pose && { pose, motion: playing ? motionPlan(slide, from, row) : null }
+  }, [playing, slide, from, row])
 
   const state = useMemo(() => stepStateAt(slide, row), [slide, row])
-  const value = useMemo(() => ({ state, timing }), [state, timing])
   const geometry = computeSlideGeometry(slide, options)
   const eligible = new Set(eligibleElements(slide))
   const leaves = collectLeaves(slide.root).filter((leaf) => leaf.content && eligible.has(leaf.content.id))
@@ -220,7 +219,7 @@ export function StepsStage({
       }}
     >
       {() => (
-        <PageStepProvider value={value}>
+        <PagePoseProvider value={value}>
           <SlideView slide={slide} className="slide--steps">
             <SlideProgressBar pageId={slide.id} />
             {!playing && (
@@ -260,7 +259,7 @@ export function StepsStage({
               </div>
             )}
           </SlideView>
-        </PageStepProvider>
+        </PagePoseProvider>
       )}
     </StageSurface>
   )

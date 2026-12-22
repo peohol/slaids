@@ -24,7 +24,7 @@
 
 import type { ReactNode } from 'react'
 import { SLIDE_WIDTH, TITLE_LINE_HEIGHT } from '../../domain/constants'
-import { edgeTitleSide } from '../../domain/geometry'
+import { TITLE_NODE_ID, edgeTitleSide } from '../../domain/geometry'
 import { fillTextLook } from '../../domain/fill'
 import { themeMetrics } from '../../domain/metrics'
 import type { Rect, TextAlign } from '../../domain/types'
@@ -33,6 +33,7 @@ import { TitleFitLine } from './TitleFitLine'
 import { textLookStyle } from './textLook'
 import { TitlePill } from './TitlePill'
 import type { TitleFitBox } from './titleFit'
+import { usePoseContext } from './usePoseDrawing'
 import { themeFont } from '../../domain/fonts'
 
 const PILL_PLACEMENT: Record<TextAlign, string> = {
@@ -66,13 +67,15 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
   const colors = usePageColors()
   const metrics = themeMetrics(theme)
   const fontSize = metrics.titleFontSize
+  const box = usePoseContext()?.box(TITLE_NODE_ID)
   const position = { position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height } as const
 
   if (!metrics.titlePill) {
     return (
       <TitleFitLine
         {...data}
-        className="slide-title"
+        {...box?.attributes}
+        className={box ? `slide-title ${box.className}` : 'slide-title'}
         fontSize={fontSize}
         marker={marker}
         style={{
@@ -80,6 +83,7 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
           ...textLookStyle(fillTextLook(colors.background)),
           fontFamily: themeFont(theme, 'titles'),
           lineHeight: TITLE_LINE_HEIGHT,
+          ...box?.style,
         }}
       >
         {children}
@@ -92,9 +96,10 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
 
   return (
     <div
-      className="slide-title-zone"
+      {...box?.attributes}
+      className={box ? `slide-title-zone ${box.className}` : 'slide-title-zone'}
       data-title-style={edge ? 'edge-pill' : 'pill'}
-      style={{ ...position, justifyContent: PILL_PLACEMENT[align] }}
+      style={{ ...position, justifyContent: PILL_PLACEMENT[align], ...box?.style }}
     >
       {!hidePill && (
         <TitlePill

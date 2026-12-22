@@ -18,6 +18,7 @@ import {
   STEPS_DECK_FILES,
   STEPS_DECK_PAGES,
   buildStepsDeck,
+  drawnStates,
   expectedPositions,
   type StepsDeck,
 } from './stepsDeck'
@@ -365,17 +366,17 @@ test.describe('arbeidsflaten «Presentasjonstrinn»', () => {
         await expect(viewport).toHaveAttribute('data-step-preview', String(position.step))
         await motionSettled(stage(page))
         const where = `side ${target}, rad ${position.step}`
-        expect(await readStepStates(stage(page), built), where).toEqual({ shown: position.shown, opacity: position.opacity })
+        expect(await readStepStates(stage(page), built), where).toEqual({ shown: drawnStates(position.shown), opacity: position.opacity })
         expect(await slideZoneRects(stage(page)), where).toEqual(editing)
         // Filmstripen viser alltid hele sliden.
-        await expect(page.getByTestId('filmstrip').locator('[data-step-state]'), where).toHaveCount(0)
+        await expect(page.getByTestId('filmstrip').locator('[data-element-state]'), where).toHaveCount(0)
       }
     }
 
     // Sammenfoldet er det vanlig redigering igjen, med alt innhold.
     await page.getByTestId('theme-workspace-collapse').click()
     await expect(viewport).not.toHaveAttribute('data-step-preview')
-    await expect(page.locator('[data-step-state]')).toHaveCount(0)
+    await expect(page.locator('[data-element-state]')).toHaveCount(0)
     expect(guard.errors).toEqual([])
   })
 })
@@ -389,7 +390,7 @@ test.describe('redusert bevegelse', () => {
     for (let i = 1; i < positions.length; i++) {
       await page.keyboard.press('ArrowRight')
       // Ingen venting på animasjon: tilstanden er der straks.
-      expect(await readPosition(page, built), `side ${positions[i].page}, trinn ${positions[i].step}`).toEqual(positions[i])
+      expect(await readPosition(page, built), `side ${positions[i].page}, trinn ${positions[i].step}`).toEqual({ ...positions[i], shown: drawnStates(positions[i].shown) })
     }
     const record = await stop()
     expect(record).toMatchObject({ transitions: [], animating: false, maxPages: 1 })
@@ -409,7 +410,7 @@ test.describe('eldre presentasjoner', () => {
       await expect(presentView(page)).toHaveAttribute('data-page', String(index))
       await expect(presentView(page)).toHaveAttribute('data-step', '0')
       await expect(presentView(page)).toHaveAttribute('data-step-count', '0')
-      await expect(presentView(page).locator('[data-step-state]')).toHaveCount(0)
+      await expect(presentView(page).locator('[data-element-state]')).toHaveCount(0)
       await page.keyboard.press('ArrowRight')
     }
     await page.keyboard.press('ArrowLeft')
@@ -424,7 +425,7 @@ test.describe('statisk tegning', () => {
     await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
     await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
     await motionSettled(stage(page))
-    await expect(page.locator('[data-step-state]')).toHaveCount(0)
+    await expect(page.locator('[data-element-state]')).toHaveCount(0)
     await expect(page.getByTestId('stage-viewport')).not.toHaveAttribute('data-step-preview')
     for (const text of ['Første poeng', 'Andre poeng', 'Løsningen']) await expect(stage(page).getByText(text)).toBeVisible()
     const opacities = await stage(page).evaluate((root) =>
@@ -461,13 +462,13 @@ test.describe('statisk tegning', () => {
       await expect(view).toHaveAttribute('data-step', String(position.step))
       await expect(view).toHaveAttribute('data-step-count', String(position.stepCount))
       const zones = await view.evaluate((root) =>
-        [...root.querySelectorAll<HTMLElement>('.present__page[data-role="current"] .slide-zone[data-step-state]')].map((zone) => ({
+        [...root.querySelectorAll<HTMLElement>('.present__page[data-role="current"] .slide-zone[data-element-state]')].map((zone) => ({
           node: zone.dataset.nodeId!,
-          state: zone.dataset.stepState,
+          state: zone.dataset.elementState,
         })),
       )
       // Kopien har nye id-er, men hvert element har samme tilstand som sitt original.
-      expect(zones.map((zone) => zone.state), `kopien, trinn ${position.step}`).toEqual(order.map((id) => position.shown[id]))
+      expect(zones.map((zone) => zone.state), `kopien, trinn ${position.step}`).toEqual(order.map((id) => drawnStates(position.shown)[id]))
       // Og ingen av originalens soner.
       for (const zone of zones) expect(Object.values(built.zoneOf), `kopien, trinn ${position.step}`).not.toContain(zone.node)
     }

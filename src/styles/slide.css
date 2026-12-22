@@ -1776,78 +1776,125 @@ button.interactive-page__activate:focus-visible {
 
 
 /*
- * Presentasjonstrinn (§ 24.1 E, `stepEffect.ts`).
+ * Nøkkelbilder (§ 24.2 H, `elementPose.ts` og `poseMotion.ts`).
  *
- * Sonen får trinnets faktor som `--slaids-step-opacity` og varigheten som
- * `--slaids-step-ms`. Rektangelet er urørt i alle trinn: ingenting her endrer
- * størrelse, marg, transform eller display.
+ * En `.pose-box` er boksen til et innhold eller en tittellinje. Alt
+ * nøkkelbildet sier, står på den: forskyvningen som `translate`, og
+ * opasitetene som egenskaper – `--slaids-factor` for elementet selv og
+ * gruppene over det, `--slaids-part-…` for hver del. Her blir de til opasitet.
+ * Rektangelet er urørt i alle nøkkelbilder: ingenting endrer størrelse, marg
+ * eller display.
  *
  * Opasitet på et element gjør det til en egen gruppe for `backdrop-filter`
  * under seg, og uskarpheten ser da bare det som er tegnet inni gruppen. Et
  * «bakteppe» her er et filterlag (§ 14.3) eller en bildetekst (som har sin
- * egen uskarphet). Derfor:
+ * egen uskarphet). Hver flate gjør derfor ett av to:
  *
- *  - En sone uten bakteppe får faktoren som opasitet på seg selv.
- *  - I en sone med bakteppe får de øverste delene uten bakteppe under seg
- *    faktoren som opasitet, og det samme gjør bakteppet selv: opasitet på
- *    elementet som har `backdrop-filter`, bevarer uskarpheten.
- *  - Fyllaget ved siden av et filterlag har sin egen dekkevne som stil, så
- *    faktoren ganges inn med et filter der.
- *  - Elementene over et bakteppe får ingen opasitet. Skyggene deres tones
- *    gjennom fargene (`cardShadow` leser `--slaids-step-shadow-opacity`), og
- *    variabelen settes tilbake til 1 under alt som allerede har opasitet.
+ *  - Uten bakteppe under seg får den faktoren sin som opasitet, og delene inni
+ *    har ingenting igjen å bære.
+ *  - Med bakteppe får den ingen opasitet. Faktoren går videre til lagene,
+ *    skyggen og delene inni, som ganger den med sin egen. Opasitet på selve
+ *    elementet som har `backdrop-filter`, bevarer uskarpheten. Fyllaget ved
+ *    siden av har sin egen dekkevne som stil, så der ganges den inn med et
+ *    filter. Skyggen tones gjennom fargene (`zoneShadow`).
  *
- * Hver sone har nøyaktig én faktor, regnet ut i domenet, og hver tegnet del
- * får den nøyaktig én gang, så nedtoning ganges aldri.
+ * `--slaids-rest-box` og `--slaids-rest-part` er det som gjenstår etter boksen
+ * og etter flaten inni den. Hver tegnet del får hvert nivås faktor nøyaktig én
+ * gang.
  */
-.slide-zone[data-step-state] {
-  --slaids-step-ease: ease;
-  /* Skjult blir usynlig først når uttoningen er ferdig; se `hidden` under. */
-  --slaids-step-hide-delay: 0ms;
-  transition: visibility 0s linear var(--slaids-step-hide-delay);
+.pose-box {
+  /* Uten egen stablingskontekst kunne innholdet i ett kort lagt seg over naboen. */
+  isolation: isolate;
+  opacity: var(--slaids-factor, 1);
+  --slaids-rest-box: 1;
+  --slaids-rest-part: 1;
 }
 
-.slide-zone[data-step-state]:not(:has(.surface-layer--filter, .image-caption)) {
-  opacity: var(--slaids-step-opacity, 1);
-  transition:
-    opacity var(--slaids-step-ms, 0ms) var(--slaids-step-ease),
-    visibility 0s linear var(--slaids-step-hide-delay);
+.pose-box:has(.surface-layer--filter, .image-caption) {
+  opacity: 1;
+  --slaids-rest-box: var(--slaids-factor, 1);
+  --slaids-rest-part: var(--slaids-factor, 1);
+  --slaids-step-shadow-opacity: var(--slaids-factor, 1);
 }
 
-.slide-zone[data-step-state]:has(.surface-layer--filter, .image-caption) {
-  --slaids-step-shadow-opacity: var(--slaids-step-opacity, 1);
-}
-
-.slide-zone[data-step-state] :has(.surface-layer--filter, .image-caption) {
-  transition: box-shadow var(--slaids-step-ms, 0ms) var(--slaids-step-ease);
-}
-
-.slide-zone[data-step-state]:has(.surface-layer--filter, .image-caption)
-  > :not(:has(.surface-layer--filter, .image-caption)),
-.slide-zone[data-step-state]
-  :has(.surface-layer--filter, .image-caption)
-  > :not(:has(.surface-layer--filter, .image-caption)):not(.surface-layer--filter ~ .surface-layer--fill) {
-  --slaids-step-shadow-opacity: 1;
-  opacity: var(--slaids-step-opacity, 1);
-  transition: opacity var(--slaids-step-ms, 0ms) var(--slaids-step-ease);
-}
-
-.slide-zone[data-step-state]:has(.surface-layer--filter, .image-caption) .surface-layer--filter ~ .surface-layer--fill {
-  filter: opacity(var(--slaids-step-opacity, 1));
-  transition: filter var(--slaids-step-ms, 0ms) var(--slaids-step-ease);
-}
-
-/* Skjult: tonet ut, deretter usynlig og utenfor rekkevidde. Plassen står. */
-.slide-zone[data-step-state='hidden'] {
-  --slaids-step-hide-delay: var(--slaids-step-ms, 0ms);
+/* Skjult for publikum: borte, og utenfor rekkevidde. Plassen står. */
+.pose-box[data-element-state='hidden'],
+.pose-box [data-element-state='hidden'] {
   visibility: hidden;
-  pointer-events: none;
 }
 
+/* Tittelpanelet og innholdet i et kort med tittel: hver sin flate. */
+.pose-box .card-header {
+  --slaids-surface: calc(var(--slaids-rest-box) * var(--slaids-part-title, 1));
+  --slaids-shadow-share: 1;
+}
+
+.pose-box .card-body {
+  --slaids-surface: calc(var(--slaids-rest-box) * var(--slaids-part-body, 1));
+  --slaids-shadow-share: 1;
+}
+
+.pose-box :is(.card-header, .card-body) {
+  opacity: var(--slaids-surface);
+  --slaids-rest-part: 1;
+  --slaids-step-shadow-opacity: var(--slaids-shadow-share);
+}
+
+.pose-box :is(.card-header, .card-body):has(.surface-layer--filter, .image-caption) {
+  opacity: 1;
+  --slaids-rest-part: var(--slaids-surface);
+  --slaids-step-shadow-opacity: calc(var(--slaids-surface) * var(--slaids-shadow-share));
+}
+
+/*
+ * Et sammenhengende kort kaster én skygge så lenge begge delene er like
+ * synlige. Er de det ikke, kaster kortet skyggen til det de har felles, og den
+ * tydeligste delen resten selv, så en skjult del aldri etterlater skyggen sin.
+ */
+.pose-box [data-titled-style='joined'] {
+  --slaids-step-shadow-opacity: calc(var(--slaids-rest-box) * min(var(--slaids-part-title, 1), var(--slaids-part-body, 1)));
+}
+
+.pose-box [data-titled-style='joined'] > .card-header {
+  --slaids-shadow-share: max(0, 1 - var(--slaids-part-body, 1) / max(var(--slaids-part-title, 1), 0.001));
+}
+
+.pose-box [data-titled-style='joined'] > .card-body {
+  --slaids-shadow-share: max(0, 1 - var(--slaids-part-title, 1) / max(var(--slaids-part-body, 1), 0.001));
+}
+
+/* Lagene og delene inni flatene. */
+.pose-box .surface-layer--filter,
+.pose-box :is(.image-panel__img, .image-panel__empty) {
+  opacity: var(--slaids-rest-part);
+}
+
+.pose-box .surface-layer--filter ~ .surface-layer--fill {
+  filter: opacity(var(--slaids-rest-part));
+}
+
+.pose-box :is(.subfield, .subfield-divider) {
+  opacity: calc(var(--slaids-rest-part) * var(--slaids-field, 1));
+}
+
+.pose-box .image-caption {
+  opacity: calc(var(--slaids-rest-part) * var(--slaids-part-caption, 1));
+}
+
+.pose-box .card-header > .rich-doc,
+.pose-box .title-pill > .rich-doc,
+.pose-box:is(.title-pill, .slide-title) > .rich-doc {
+  opacity: calc(var(--slaids-rest-part) * var(--slaids-part-text, 1));
+}
+
+/*
+ * Appen gir alt en ørliten overgang ved redusert bevegelse (`global.css`). For
+ * verdier som arves, som `visibility`, ville den gått videre ett nivå om gangen
+ * nedover, og nøkkelbildet kommet etter noen bilder i stedet for straks.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .slide-zone[data-step-state],
-  .slide-zone[data-step-state] * {
+  .pose-box,
+  .pose-box * {
     transition-duration: 0s !important;
-    transition-delay: 0s !important;
   }
 }

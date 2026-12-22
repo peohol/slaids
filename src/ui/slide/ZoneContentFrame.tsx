@@ -27,6 +27,7 @@ import { surfaceText, type SurfaceLayer, type SurfaceText } from '../../domain/s
 import { WHITE } from '../../domain/color'
 import { fillDividerColor, fillTextLook, type Fill } from '../../domain/fill'
 import { titleAlign } from '../../domain/richdoc'
+import { cardBodyElementId, cardTitleElementId, fieldElementId } from '../../domain/keyframes/elementIds'
 import type {
   PresentationTheme,
   TextAlign,
@@ -44,6 +45,8 @@ import { pillTokenStyle } from './pillTokens'
 import { AccentBackdropProvider, accentSurfaceMode, type AccentBackdrop } from './accentSurface'
 import { surfaceBackground, tabLayeredStyle } from './surfaceLayers'
 import { textLookStyle } from './textLook'
+import { dividerPoseStyle, fieldPoseStyle, type ElementAttributes } from './elementPose'
+import { usePoseContext } from './usePoseDrawing'
 
 export interface ZoneContentFrameProps {
   content: ZoneContent
@@ -122,16 +125,22 @@ export interface TitledCardStyles {
  * nøyaktig like bred som tittelen pluss polstring (`max-content`) og aldri
  * bredere enn plassen; en lengre tittel renner over sidelengs som enhver
  * korttittel, og det er det fit-målingen og tittelens forminskning leser.
+ *
+ * `posed` er et kort i et nøkkelbilde (§ 24.2 H). Der kan headeren og innholdet
+ * i et sammenhengende kort være ulikt synlige, så hver av dem har skyggen klar
+ * ved siden av kortets felles; stilarket avgjør hvor mye av hver som vises.
  */
 export function titledCardStyles(
   tokens: ThemeMetrics,
   shadow: string,
   align: TextAlign,
   isImage: boolean,
+  posed = false,
 ): TitledCardStyles {
   const height = tokens.cardHeaderHeight
   const padding = `0 ${tokens.cardPadding}px`
   if (tokens.titledCardStyle === 'joined') {
+    const own = posed ? { boxShadow: shadow } : {}
     return {
       card: {
         borderRadius: CARD_RADIUS,
@@ -143,10 +152,10 @@ export function titledCardStyles(
          * her ville skjult akkurat det den forhåndsvisningen finnes for å vise.
          * Et tekstinnhold klippes av `.card-body` uansett.
          */
-        overflow: isImage ? 'visible' : 'hidden',
+        overflow: isImage || posed ? 'visible' : 'hidden',
       },
-      header: { height, padding, borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0` },
-      body: { borderRadius: `0 0 ${CARD_RADIUS}px ${CARD_RADIUS}px` },
+      header: { height, padding, borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`, ...own },
+      body: { borderRadius: `0 0 ${CARD_RADIUS}px ${CARD_RADIUS}px`, ...own },
       bodyIsCard: false,
     }
   }
@@ -198,18 +207,22 @@ export function titledCardStyles(
 }
 
 function SubfieldStack({
+  contentId,
   body,
   dividerColor,
   gap,
   renderField,
   renderDivider,
 }: {
+  /** Innholdet feltene hører til: hvert felt er et element i et nøkkelbilde. */
+  contentId: string
   body: CardBody
   dividerColor: string
   gap: number
   renderField: (field: Subfield, index: number) => ReactNode
   renderDivider?: (boundary: number) => ReactNode
 }) {
+  const drawing = usePoseContext()
   const total = body.weights.reduce((sum, weight) => sum + weight, 0) || body.subfields.length
   return (
     <div
@@ -230,6 +243,7 @@ function SubfieldStack({
                 ...(body.axis === 'x'
                   ? { width: SUBFIELD_DIVIDER_THICKNESS, alignSelf: 'stretch' }
                   : { height: SUBFIELD_DIVIDER_THICKNESS, alignSelf: 'stretch' }),
+                ...(drawing && dividerPoseStyle(index - 1)),
               }}
             >
               {renderDivider?.(index - 1)}
@@ -240,12 +254,14 @@ function SubfieldStack({
             data-fit-scroll=""
             data-fit-part={subfieldPart(field.id)}
             data-subfield-id={field.id}
+            {...drawing?.part(fieldElementId(contentId, field.id))}
             data-align={field.verticalAlign ?? DEFAULT_VERTICAL_ALIGN}
             style={
               {
                 flexGrow: (body.weights[index] ?? 1) / total,
                 flexBasis: 0,
                 '--slaids-flow-align': flowAlign(field.verticalAlign),
+                ...(drawing && fieldPoseStyle(index)),
               } as CSSProperties
             }
           >
@@ -267,6 +283,7 @@ export function ZoneContentFrame({
 }: ZoneContentFrameProps) {
   const { theme } = useSlideRender()
   const colors = usePageColors()
+  const drawing = usePoseContext()
   const tokens = themeMetrics(theme)
   // Temaets effekter, med innholdets egne valg per egenskap (§ 14.3).
   const effects = effectiveSurfaceEffects(themeCardSurfaceEffects(theme), content)
@@ -298,6 +315,7 @@ export function ZoneContentFrame({
         style={textLookStyle(fillTextLook(colors.background))}
       >
         <SubfieldStack
+          contentId={content.id}
           body={content.body}
           dividerColor={fillDividerColor(colors.background)}
           gap={tokens.subfieldGap}
@@ -359,6 +377,7 @@ export function ZoneContentFrame({
         {withAccentBackdrop(
           accent,
           <SubfieldStack
+            contentId={content.id}
             body={content.body}
             dividerColor={text.divider}
             gap={tokens.subfieldGap}
@@ -381,7 +400,7 @@ export function ZoneContentFrame({
   const headerColor = inheritedPillFill(titled, colors.accent)
   const headerText = surfaceText(headerColor, effects.cardTitle, colors.background)
   const align = titleAlign(titled.title)
-  const look = titledCardStyles(tokens, zoneShadow(theme), align, isImage)
+  const look = titledCardStyles(tokens, zoneShadow(theme), align, isImage, drawing !== null)
   const { boxShadow: headerShadow, ...headerLook } = look.header
   const isTab = tokens.titledCardStyle === 'tab'
   /*
@@ -436,6 +455,7 @@ export function ZoneContentFrame({
         data-fit-scroll=""
         data-fit-axis="x"
         data-fit-part={CARD_TITLE_PART}
+        {...drawing?.part(cardTitleElementId(titled.id))}
         style={{
           ...headerBox,
           ...header.style,
@@ -455,7 +475,13 @@ export function ZoneContentFrame({
          */
         <div
           className="card-body card-body--image"
-          style={{ position: look.body.position, zIndex: look.body.zIndex }}
+          {...drawing?.part(cardBodyElementId(titled.id))}
+          style={{
+            position: look.body.position,
+            zIndex: look.body.zIndex,
+            // Bildet er kortets nedre halvdel og har ingen egen skygge der.
+            ...(drawing && !look.bodyIsCard ? look.body : null),
+          }}
         >
           <div className="fit-region" data-fit-region="">
             {renderImage(titled.image, look.bodyIsCard ? 'card' : 'body')}
@@ -469,6 +495,7 @@ export function ZoneContentFrame({
           background={colors.background}
           pill={headerColor}
           padding={tokens.cardPadding}
+          attributes={drawing?.part(cardBodyElementId(titled.id))}
         >
           {/*
             Innholdet er sitt eget område for forminsking (`ZoneFitBox`): tekst
@@ -476,6 +503,7 @@ export function ZoneContentFrame({
           */}
           <div className="fit-region" data-fit-region="">
             <SubfieldStack
+              contentId={titled.id}
               body={titled.body}
               dividerColor={bodyText.divider}
               gap={tokens.subfieldGap}
@@ -502,6 +530,7 @@ function TitledCardBody({
   background,
   pill,
   padding,
+  attributes,
   children,
 }: {
   look: CSSProperties
@@ -512,6 +541,8 @@ function TitledCardBody({
   /** Aksentpillenes farge i kortet: kortets tittelfarge. */
   pill: Fill
   padding: number
+  /** Innholdet som element i et nøkkelbilde. */
+  attributes?: ElementAttributes
   children: ReactNode
 }) {
   const { theme } = useSlideRender()
@@ -521,6 +552,7 @@ function TitledCardBody({
   return (
     <div
       className={surface.layered ? 'card-body surface--layered' : 'card-body'}
+      {...attributes}
       style={{ ...rest, ...surface.style, padding, ...textLookStyle(text), ...accent?.style }}
     >
       {surface.layers}
