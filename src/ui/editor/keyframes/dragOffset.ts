@@ -15,42 +15,37 @@ export function isDrag(from: { x: number; y: number }, to: { x: number; y: numbe
 }
 
 /** Så nær en midtlinje fester draget seg, i skjermpiksler. */
-export const SNAP_PX = 8
+export const SNAP_PX = 10
 
 /**
- * Forskyvningene et drag fester seg til langs én akse: den ordinære plassen,
- * og der midten av elementet står på sonens midtlinje. For innhold som fyller
- * sonen, er de samme sted; en venstrestilt tittel har begge.
+ * Bevegelsene et drag fester seg ved langs én akse: der elementet står på sin
+ * ordinære plass, og der midten av det står på sonens midtlinje. For innhold
+ * som fyller sonen, er de samme sted; en venstrestilt tittel har begge.
  *
- * `box` er elementets boks på ordinær plass uten skygge, `zone` sonen det
- * hører til.
+ * `fromPx` er forskyvningen da draget startet, `box` elementets boks på
+ * ordinær plass uten skygge, og `zone` sonen det hører til. Dras flere
+ * samtidig, gjelder stoppene til alle.
  */
-export function snapOffsets(axis: DragAxis, box: Rect, zone: Rect): number[] {
+export function snapStops(axis: DragAxis, fromPx: number, box: Rect, zone: Rect): number[] {
   const middle = (rect: Rect): number => (axis === 'x' ? rect.x + rect.width / 2 : rect.y + rect.height / 2)
-  return [...new Set([0, Math.round(middle(zone) - middle(box))])]
+  return [...new Set([0, Math.round(middle(zone) - middle(box))])].map((offset) => offset - fromPx)
 }
 
 /**
- * Bevegelsen langs aksen etter at magneten har virket, og forskyvningen den
- * festet seg til, eller `null`. `reach` er `SNAP_PX` i slidens enheter.
+ * Stoppet draget står fast i, eller `null`: det nærmeste innenfor `reach`,
+ * som er `SNAP_PX` i slidens enheter.
  *
- * Magneten endrer bare det som vises, aldri den oppsamlede bevegelsen, så
- * elementet slipper taket så snart hånden er langt nok unna. En akse draget
- * ikke rører, fester seg aldri.
+ * Magneten endrer bare det som vises og lagres, aldri den oppsamlede
+ * bevegelsen (`AxisDrag`), så elementet tar igjen pekeren når den går videre.
+ * En akse draget ikke rører, fester seg aldri.
  */
-export function snappedDelta(
-  fromPx: number,
-  delta: number,
-  offsets: readonly number[],
-  reach: number,
-): { delta: number; snappedTo: number | null } {
-  if (delta === 0) return { delta, snappedTo: null }
-  const distance = (offset: number): number => Math.abs(fromPx + delta - offset)
-  const nearest = offsets.reduce<number | null>(
-    (best, offset) => (distance(offset) <= reach && (best === null || distance(offset) < distance(best)) ? offset : best),
+export function snapStop(delta: number, stops: readonly number[], reach: number): number | null {
+  if (delta === 0) return null
+  const distance = (stop: number): number => Math.abs(delta - stop)
+  return stops.reduce<number | null>(
+    (best, stop) => (distance(stop) <= reach && (best === null || distance(stop) < distance(best)) ? stop : best),
     null,
   )
-  return nearest === null ? { delta, snappedTo: null } : { delta: nearest - fromPx, snappedTo: nearest }
 }
 
 /** Kantene et element kan være forankret rett utenfor: den nedre og den øvre grensen på aksen. */

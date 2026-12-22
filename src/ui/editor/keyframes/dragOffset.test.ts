@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draggedOffset, isDrag, snapOffsets, snappedDelta } from './dragOffset'
+import { draggedOffset, isDrag, snapStop, snapStops } from './dragOffset'
 
 describe('trykk eller drag', () => {
   it('skiller ved fire skjermpiksler, uansett retning', () => {
@@ -12,32 +12,33 @@ describe('trykk eller drag', () => {
 describe('magneten mot midtlinjene', () => {
   const zone = { x: 100, y: 200, width: 600, height: 400 }
 
-  it('er på den ordinære plassen for innhold som fyller sonen', () => {
-    expect(snapOffsets('x', zone, zone)).toEqual([0])
-    expect(snapOffsets('y', zone, zone)).toEqual([0])
+  it('er på den ordinære plassen for innhold som fyller sonen, regnet fra der draget startet', () => {
+    expect(snapStops('x', 0, zone, zone)).toEqual([0])
+    expect(snapStops('y', -30, zone, zone)).toEqual([30])
   })
 
   it('er også midt i sonen for noe som står til siden i den', () => {
     // En pille på 200 px til venstre: midten er 200, sonens er 400.
     const pill = { x: 100, y: 200, width: 200, height: 400 }
-    expect(snapOffsets('x', pill, zone)).toEqual([0, 200])
-    expect(snapOffsets('y', pill, zone)).toEqual([0])
+    expect(snapStops('x', 50, pill, zone)).toEqual([-50, 150])
+    expect(snapStops('y', 0, pill, zone)).toEqual([0])
   })
 
   it('fester innenfor rekkevidden, og slipper utenfor', () => {
-    expect(snappedDelta(-30, 25, [0], 8)).toEqual({ delta: 30, snappedTo: 0 })
-    expect(snappedDelta(-30, 37, [0], 8)).toEqual({ delta: 30, snappedTo: 0 })
-    expect(snappedDelta(-30, 21, [0], 8)).toEqual({ delta: 21, snappedTo: null })
-    expect(snappedDelta(0, 190, [0, 200], 16)).toEqual({ delta: 200, snappedTo: 200 })
+    expect(snapStop(25, [30], 8)).toBe(30)
+    expect(snapStop(38, [30], 8)).toBe(30)
+    expect(snapStop(21, [30], 8)).toBeNull()
+    expect(snapStop(39, [30], 8)).toBeNull()
   })
 
-  it('velger den nærmeste når begge er innenfor', () => {
-    expect(snappedDelta(20, -13, [0, 10], 8).snappedTo).toBe(10)
-    expect(snappedDelta(20, -17, [0, 10], 8).snappedTo).toBe(0)
+  it('velger det nærmeste stoppet, uansett rekkefølge', () => {
+    expect(snapStop(14, [10, 20], 8)).toBe(10)
+    expect(snapStop(14, [20, 10], 8)).toBe(10)
+    expect(snapStop(17, [10, 20], 8)).toBe(20)
   })
 
   it('rører ikke en akse draget står stille på', () => {
-    expect(snappedDelta(3, 0, [0], 8)).toEqual({ delta: 0, snappedTo: null })
+    expect(snapStop(0, [3], 8)).toBeNull()
   })
 })
 
