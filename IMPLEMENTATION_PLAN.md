@@ -6198,6 +6198,9 @@ nextDeadline(state): number | null
   fristen eller bevegelsen den bærer, og gjør ingenting.
 - Under en slideovergang er fasen `moving` uten frist. Scenen melder
   `page-settled` når overgangen er ferdig, og straks når ingen overgang spilles.
+- `useKeyframePlayback` gir tilstandsmaskinen klokken. Spilleren bruker den, og
+  editorens forhåndsvisning skal bruke den samme. `data-animating` på
+  `present-view` følger fasen `moving`.
 - `prefers-reduced-motion`: tilstanden skifter straks. Tiden overgangen ellers
   ville tatt, legges til ventetiden før et automatisk nøkkelbilde, så rytmen
   består, og et trykk går alltid videre.
@@ -6277,7 +6280,8 @@ nextDeadline(state): number | null
   Skjermlesere får hele teksten.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
   som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
-  mens den spiller, stoppes den idet overgangen begynner. Automatisk start skjer første gang videoen
+  mens den spiller, stoppes den idet overgangen begynner. Er den åpen i den store
+  visningen, lukkes den. Automatisk start skjer første gang videoen
   blir synlig under besøket på sliden, og ellers gjelder § 26.1 uendret.
 - En animert mesh fortsetter uten omstart: et nøkkelbilde bytter aldri `key`
   eller montering.

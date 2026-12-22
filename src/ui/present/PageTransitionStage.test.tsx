@@ -25,6 +25,7 @@ let host: HTMLDivElement
 let root: Root
 let reducedMotion = false
 let reported: (string | null)[] = []
+let settled: CursorMotion[] = []
 let at = { page: 0, step: 0, motion: { kind: 'none' } as CursorMotion }
 
 beforeEach(() => {
@@ -32,6 +33,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   reducedMotion = false
   reported = []
+  settled = []
   at = { page: 0, step: 0, motion: { kind: 'none' } }
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') && reducedMotion, media: query }))
   host = document.createElement('div')
@@ -47,6 +49,7 @@ afterEach(() => {
 })
 
 const report = (kind: string | null) => reported.push(kind)
+const settle = (motion: CursorMotion) => settled.push(motion)
 
 function draw(transition: PlayedTransition = CROSSFADE) {
   act(() =>
@@ -60,6 +63,7 @@ function draw(transition: PlayedTransition = CROSSFADE) {
         )}
         transitionBetween={() => transition}
         onTransitionChange={report}
+        onPageSettled={settle}
       />,
     ),
   )
@@ -124,6 +128,28 @@ describe('PageTransitionStage', () => {
     act(() => vi.advanceTimersByTime(1))
     expect(layers()).toEqual(['current:b:0'])
     expect(reported).toEqual(['crossfade', null])
+  })
+
+  it('melder at siden står når overgangen er ferdig, og med en gang når ingen spilles', () => {
+    draw()
+    goTo(1)
+    const first = at.motion
+    act(() => vi.advanceTimersByTime(249))
+    expect(settled).toEqual([])
+    act(() => vi.advanceTimersByTime(1))
+    expect(settled).toEqual([first])
+    goTo(2, 0, NO_TRANSITION)
+    expect(settled).toEqual([first, at.motion])
+    // Et nytt nøkkelbilde på samme side er ikke et sidebytte.
+    goTo(2, 1)
+    expect(settled).toHaveLength(2)
+  })
+
+  it('melder bare det nye sidebyttet når det avbryter en overgang', () => {
+    draw()
+    goTo(1)
+    goTo(2)
+    expect(settled).toEqual([at.motion])
   })
 
   it('legger et slør over ved ton via svart, og tar det bort etterpå', () => {

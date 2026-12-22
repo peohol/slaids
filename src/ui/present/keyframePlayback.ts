@@ -139,7 +139,8 @@ export function playback(state: Playback, event: PlaybackEvent, pages: readonly 
     return commanded(state, event.command, pages, event.now, event.reducedMotion ?? false)
   }
   if (event.kind === 'page-settled') {
-    const current = state.phase.kind === 'moving' && state.motion === event.motion
+    const { motion, phase } = state
+    const current = phase.kind === 'moving' && motion.kind === 'page' && motion === event.motion
     return current ? arrived(state, pages, event.now) : state
   }
   if (nextDeadline(state) !== event.deadline) return state
