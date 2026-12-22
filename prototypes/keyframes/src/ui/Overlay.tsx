@@ -5,7 +5,6 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../../../src/domain/constants'
 import type { Rect } from '../../../../src/domain/types'
 import type { Axis } from '../model/axisLock'
 import type { ElementTree } from '../model/elements'
-import type { Offset } from '../model/geometry'
 import { usePrototype } from '../store'
 import type { Frames } from './hit'
 
@@ -14,7 +13,15 @@ export interface DragView {
   x: number
   y: number
   axis: Axis | null
-  outer: Offset
+  /** Linjene det som dras, har festet seg til akkurat nå. */
+  middles: readonly MiddleLine[]
+}
+
+/** `along` er retningen elementet er midtstilt i; linjen går på tvers av den. */
+export interface MiddleLine {
+  id: string
+  along: Axis
+  zone: Rect
 }
 
 const isOutside = (rect: Rect): boolean =>
@@ -72,6 +79,15 @@ export function Overlay({
           </div>
         )
       })}
+      {drag?.middles.map(({ id, along, zone }) => (
+        <div
+          key={`${id}-${along}`}
+          className="kf-middle"
+          data-along={along}
+          data-testid="middle-line"
+          style={middlePlace(along, zone, rects.get(id) ?? zone, scale)}
+        />
+      ))}
       {drag?.axis && lead && (
         <div
           className="kf-axis"
@@ -89,6 +105,20 @@ export function Overlay({
 }
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
+
+/** Linjen går gjennom midten av elementet, langs hele sonen, og helt fram til elementet når det står lenger ut. */
+function middlePlace(along: Axis, zone: Rect, rect: Rect, scale: number): CSSProperties {
+  const span = (start: 'x' | 'y', size: 'width' | 'height') => {
+    const from = Math.min(zone[start], rect[start])
+    return { from: from * scale, length: (Math.max(zone[start] + zone[size], rect[start] + rect[size]) - from) * scale }
+  }
+  if (along === 'x') {
+    const { from, length } = span('y', 'height')
+    return { left: (rect.x + rect.width / 2) * scale, top: from, height: length }
+  }
+  const { from, length } = span('x', 'width')
+  return { top: (rect.y + rect.height / 2) * scale, left: from, width: length }
+}
 
 function tagPlace(rect: Rect, scale: number) {
   return {

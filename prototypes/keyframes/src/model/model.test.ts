@@ -22,6 +22,7 @@ import {
   type Keyframes,
 } from './keyframes'
 import { Playback, type PlaybackHost, type Position } from './playback'
+import { snapTravel } from './snap'
 import { EASINGS } from './types'
 
 const demo = createDemo()
@@ -171,6 +172,16 @@ describe('forløp', () => {
   it('går litt forbi målet bare med sprett', () => {
     expect(Math.max(...samples.map((t) => moveProgress('spring', t)))).toBeGreaterThan(1.02)
     expect(Math.max(...samples.map((t) => moveProgress('spring', t)))).toBeLessThan(1.1)
+  })
+})
+
+describe('festet til midtlinjene', () => {
+  it('fester seg nær midten og slipper forbi den', () => {
+    expect([-30, -8, 0, 9, 30].map((travel) => snapTravel(travel, [0], 10))).toEqual([-30, 0, 0, 0, 30])
+  })
+
+  it('velger den nærmeste når flere er innen rekkevidde', () => {
+    expect(snapTravel(14, [0, 20], 16)).toBe(20)
   })
 })
 

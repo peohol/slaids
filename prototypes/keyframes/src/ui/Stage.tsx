@@ -14,19 +14,20 @@ import { elementsOf, movableOf, outermost } from '../model/elements'
 import { outerOffset, type Visuals } from '../model/geometry'
 import { setProperty, shownOpacity, stateOf } from '../model/keyframes'
 import type { Playback } from '../model/playback'
+import { snapTravel, type SnapPoints } from '../model/snap'
 import type { ElementState } from '../model/types'
 import { KeyframedSlide } from '../render/KeyframedSlide'
 import type { SlidePainter } from '../render/painter'
 import { framesOf, slideOf, usePrototype } from '../store'
 import { levelsAt, nextSelection, type Frames, type Point } from './hit'
 import { keyframeName } from './labels'
-import { Overlay, type DragView } from './Overlay'
+import { Overlay, type DragView, type MiddleLine } from './Overlay'
 import { createPlayer } from './player'
 
 /** Under dette er et trykk et trykk, i skjermpiksler. */
 const DRAG_THRESHOLD = 4
-/** Så nær den ordinære plassen fester et drag seg, i skjermpiksler. */
-const SNAP = 6
+/** Så nær en midtlinje fester et drag seg, i skjermpiksler. */
+const SNAP = 10
 
 interface Drag {
   start: Point
@@ -34,7 +35,7 @@ interface Drag {
   levels: string[]
   additive: boolean
   ids: string[]
-  from: Map<string, { state: ElementState; x: number; y: number }>
+  from: Map<string, { state: ElementState; x: number; y: number; snaps: SnapPoints | null }>
   lock: ReturnType<typeof createAxisLockedDrag>
   last: Point
   moved: boolean
@@ -121,7 +122,7 @@ export function Stage({ playerRef }: { playerRef: React.RefObject<Playback | nul
     const visuals = painter.current!.visuals
     for (const id of current.ids) {
       const { x = 0, y = 0 } = visuals.get(id) ?? {}
-      current.from.set(id, { state: stateOf(keyframe, id), x, y })
+      current.from.set(id, { state: stateOf(keyframe, id), x, y, snaps: painter.current!.snapPoints(id) })
     }
   }
 
@@ -129,11 +130,11 @@ export function Stage({ playerRef }: { playerRef: React.RefObject<Playback | nul
     const canvas = painter.current
     const lead = current.ids[0]
     if (!canvas || !lead) return
-    const snap = SNAP / scale
-    const target = current.from.get(lead)!
-    // Hele utvalget flyttes like langt, så festingen regnes for det første.
-    const dx = Math.abs(target.x + current.lock.x) < snap && current.lock.x !== 0 ? -target.x : current.lock.x
-    const dy = Math.abs(target.y + current.lock.y) < snap && current.lock.y !== 0 ? -target.y : current.lock.y
+    // Hele utvalget flyttes like langt, og fester seg når et av elementene er på midten.
+    const travel = (along: Axis): number =>
+      snapTravel(current.lock[along], [...current.from.values()].flatMap((from) => from.snaps?.[along].map((point) => point - from[along]) ?? []), SNAP / scale)
+    const dx = travel('x')
+    const dy = travel('y')
     let draft = keyframe ?? { id: '', states: {}, start: 'click' as const, wait: 0, duration: 0, easing: 'linear' as const }
     current.result.clear()
     for (const [id, { state, x, y }] of current.from) {
@@ -150,7 +151,15 @@ export function Stage({ playerRef }: { playerRef: React.RefObject<Playback | nul
     }
     measure()
     const visual = visuals.get(lead)!
-    setView({ id: lead, x: Math.round(visual.x), y: Math.round(visual.y), axis, outer: outerOffset(tree, visuals, lead) })
+    const middles = current.ids.flatMap((id): MiddleLine[] => {
+      const snaps = current.from.get(id)!.snaps
+      const at = visuals.get(id)
+      if (!snaps || !at) return []
+      const outer = outerOffset(tree, visuals, id)
+      const zone = { ...snaps.zone, x: snaps.zone.x + outer.x, y: snaps.zone.y + outer.y }
+      return (['x', 'y'] as const).filter((along) => snaps[along].includes(Math.round(at[along]))).map((along) => ({ id, along, zone }))
+    })
+    setView({ id: lead, x: Math.round(visual.x), y: Math.round(visual.y), axis, middles })
   }
 
   const cancelDrag = useCallback((): void => {

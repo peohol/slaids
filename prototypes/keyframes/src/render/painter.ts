@@ -16,6 +16,7 @@ import { titleAlign } from '../../../../src/domain/richdoc'
 import type { PresentationTheme, Rect, Slide } from '../../../../src/domain/types'
 import { elementsOf, textOf, type ElementTree } from '../model/elements'
 import { outerOffset, resolveKeyframe, type Visual, type Visuals } from '../model/geometry'
+import type { SnapPoints } from '../model/snap'
 import type { Align, ElementDef, Keyframe } from '../model/types'
 import { TypedText } from './typing'
 
@@ -157,6 +158,19 @@ export class SlidePainter {
       return { x: shape.left, y: zone.y, width: shape.width, height: zone.height }
     }
     return (element.nodeId && ['group', 'card', 'container', 'image', 'video'].includes(element.kind) && this.rects.get(element.nodeId)) || null
+  }
+
+  /**
+   * Der elementet står midt i sonen sin. En sone fylles av innholdet, så midten
+   * er den ordinære plassen. En slidetittel kan stå til siden i tittelfeltet, og
+   * fester seg både der den ellers står og midt i feltet.
+   */
+  snapPoints(id: string): SnapPoints | null {
+    const home = this.ordinaryFrame(id, this.current.get(id)?.align ?? null)
+    if (!home) return null
+    const zone = this.tree.get(id)?.kind === 'title' && this.baseTitle ? this.baseTitle : home
+    const middle = Math.round(zone.x + zone.width / 2 - home.x - home.width / 2)
+    return { x: middle === 0 ? [0] : [0, middle], y: [0], zone }
   }
 
   /** Delen elementet tegnes i, for elementene som ligger inni en sone eller tittel. */

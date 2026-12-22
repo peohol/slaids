@@ -381,6 +381,22 @@ body,
   filter: drop-shadow(0 0 1px #fff);
 }
 
+/* Midtlinjen i sonen, mens det som dras har festet seg til den. */
+.kf-middle {
+  background: #ff4fa3;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.55);
+}
+
+.kf-middle[data-along='x'] {
+  width: 2px;
+  translate: -50% 0;
+}
+
+.kf-middle[data-along='y'] {
+  height: 2px;
+  translate: 0 -50%;
+}
+
 /* ---- Arbeidsflaten ---- */
 
 .kf-divider {
