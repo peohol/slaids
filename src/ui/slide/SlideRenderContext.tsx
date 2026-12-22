@@ -90,8 +90,11 @@ export function SlideRenderProvider({
   value: SlideRenderValue
   children: React.ReactNode
 }) {
-  const fonts = renderThemeFonts(value.theme.fonts)
-  const renderedValue = fonts === value.theme.fonts ? value : { ...value, theme: { ...value.theme, fonts } }
+  // Den samme verdien inn gir den samme ut, så sliden ikke tegnes på nytt uten grunn.
+  const renderedValue = useMemo(() => {
+    const fonts = renderThemeFonts(value.theme.fonts)
+    return fonts === value.theme.fonts ? value : { ...value, theme: { ...value.theme, fonts } }
+  }, [value])
   return <SlideRenderContext.Provider value={renderedValue}>{children}</SlideRenderContext.Provider>
 }
 

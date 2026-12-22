@@ -15,6 +15,8 @@ import { IMAGE_FILES } from '../deckParts'
 export const PERF_PAGES = 60
 /** Tilstandene på den ene sliden: utgangstilstanden og trinnene. */
 export const PERF_STATES = 30
+/** Den første tilstanden (nummerert fra 0) med en overgang på 2 sekunder, det lengste et trinn kunne ha. De før bruker 300 ms. */
+export const FIRST_LONG_STATE = 10
 /** Siden med tilstandene, 1-basert. */
 export const PERF_STATES_PAGE = 30
 /** Hver tjuende side er en inndeling. */
@@ -39,7 +41,7 @@ function withStates(slide: object): object {
     presentationSteps: {
       steps: Array.from({ length: PERF_STATES - 1 }, (_, index) => ({
         id: `st-ytelse-${index + 1}`,
-        actions: [{ kind: 'highlight', targets: [targets[index % targets.length]], durationMs: 300 }],
+        actions: [{ kind: 'highlight', targets: [targets[index % targets.length]], durationMs: index + 1 < FIRST_LONG_STATE ? 300 : 2000 }],
       })),
     },
   }

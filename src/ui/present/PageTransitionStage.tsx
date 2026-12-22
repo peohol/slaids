@@ -33,7 +33,7 @@
  * overgang kan bli stående, og markøren venter aldri på den.
  */
 
-import { Fragment, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { DeckPage } from '../../domain/pages'
 import { NO_TRANSITION, type PlayedTransition } from '../../domain/transitions'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
@@ -144,11 +144,13 @@ export function PageTransitionStage({
     if (!run && motion.kind === 'page') onPageSettled?.(motion)
   }, [run, motion, onPageSettled])
 
+  // Samme side i samme nøkkelbilde tegnes ikke på nytt når bare avspillingen skifter fase.
+  const current = useMemo(() => page && renderPage(page, step, 'current'), [page, step, renderPage])
   const style = run ? ({ '--present-transition-ms': `${run.transition.durationMs}ms` } as CSSProperties) : undefined
 
   return (
     <div className="present__pages" data-transition={run?.transition.kind} style={style}>
-      <Fragment key="current">{page && renderPage(page, step, 'current')}</Fragment>
+      <Fragment key="current">{current}</Fragment>
       {run && (
         // Nøkkelen er overgangens egen: et nytt bytte er en ny kopi.
         <Fragment key={`leaving:${run.from.page.id}:${run.from.step}`}>

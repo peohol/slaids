@@ -11,6 +11,7 @@ import {
   zoneRects,
 } from './helpers'
 import { openPanel, type CompactPanel } from './compactHelpers'
+import { openKeyframes, row, selected } from './keyframesHelpers'
 
 /**
  * The chrome, checked as assistive technology and the operating system see it.
@@ -144,6 +145,37 @@ test.describe('tilgjengelighet på desktop', () => {
             await page.getByTestId('save-template').click()
             await page.getByTestId('template-item').getByRole('button', { name: 'Rediger' }).click()
             await expect(page.getByTestId('template-breadcrumb')).toBeVisible()
+          },
+        ],
+      ]
+      const found: string[] = []
+      for (const [name, reach] of states) {
+        await reach()
+        for (const violation of await audit(page)) found.push(`${name} — ${violation}`)
+      }
+      expect(found).toEqual([])
+    })
+  }
+
+  /* Nøkkelbildeflaten og de utfoldede miniatyrene (§ 24.2 J), med det en vanlig bruker åpner i dem. */
+  for (const [appearance, colorScheme] of SCHEMES) {
+    test(`nøkkelbildeflaten og filmstripen har ingen WCAG-brudd, ${appearance} utseende`, { tag: '@omr-presentasjon' }, async ({ page }) => {
+      await page.emulateMedia({ colorScheme })
+      const { reference } = await openKeyframes(page, 'reference')
+      const states: Array<[string, () => Promise<void>]> = [
+        ['flaten uten noe valgt', async () => {}],
+        ...(['image', 'panel'] as const).map((name): [string, () => Promise<void>] => [
+          `${name} valgt`,
+          async () => {
+            await row(page, reference[name]).click()
+            await expect(selected(page)).toHaveAttribute('data-target', reference[name])
+          },
+        ]),
+        [
+          'menyen til en miniatyr',
+          async () => {
+            await page.getByTestId('keyframe-thumb').nth(3).click({ button: 'right' })
+            await expect(page.getByTestId('context-menu')).toBeVisible()
           },
         ],
       ]

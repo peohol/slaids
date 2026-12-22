@@ -2,16 +2,15 @@
 
 Arbeidstråd H. Reglene står i `IMPLEMENTATION_PLAN.md` § 24.2. Denne filen sier
 **hvordan** de kontrolleres: testdekkene, fasiten, hvilken test som dekker hvert
-krav, hva som ses etter for hånd, og ytelsen før endringen. Testkrokene er de i
+krav, hva som ses etter for hånd, ytelsen før og etter, og hva sluttkontrollen fant. Testkrokene er de i
 § 24.2 N. Ved motstrid gjelder § 24.2.
 
-| Leveranse | Innhold | Når |
+| Leveranse | Innhold | Status |
 | --- | --- | --- |
-| **H1, denne planen** | Fasiten, testfordelingen og målingene av dagens nivå | Ferdig |
-| **H1, testdekket** | `e2e/keyframesDeck.ts` med forventningene, og `src/domain/keyframesTestDeck.test.ts` som holder domenet mot dem | Ferdig |
-| **Nettlesertestene** | Skrives mens B2, C1–C3, D1, E1 og F2 slås sammen, én fil per flate | Underveis |
-| **Port før S** | Referansesekvensen bygget og spilt på `main` rett før S, med adressebryteren som S fjernet | Når alt over er slått sammen |
-| **H2** | Hele listen i «Sluttkontroll» | Etter S |
+| **H1** | Fasiten, testfordelingen, målingene før endringen og testdekket | Ferdig |
+| **Nettlesertestene** | Én fil per flate, `e2e/keyframes-*.spec.ts` | Ferdig |
+| **Port før S** | Referansesekvensen bygget og spilt på `main` rett før S | Oppfylt 22.12.2026 |
+| **H2** | Hele listen i «Sluttkontroll» | Ferdig 22.12.2026 |
 
 ## Hvem tester hva
 
@@ -182,43 +181,42 @@ samme andel.
 
 ## Akseptansekravene og testene
 
-Filnavnene er forslag til de er skrevet. Skrevet av H til nå:
-`keyframes-player.spec.ts`, der radene om hopp, soner, avspilling, foreldede
-hendelser og redusert bevegelse er dekket, `keyframes-share-auth.spec.ts`,
-og `keyframes-reference.spec.ts`, som bygger referansesekvensen i flaten.
-
 | Krav (§ 24.2) | Kontroll |
 | --- | --- |
 | Hver tilstand kan leses alene (A, C) | `src/domain/keyframesTestDeck.test.ts`: hver side og hvert nøkkelbilde mot fasiten, i tilfeldig rekkefølge. Endring av ett nøkkelbilde lar de andre være like, felt for felt |
 | Direkte hopp gir samme bilde som å spille seg dit (O) | `keyframes-player.spec.ts`: skjermbildet av hvert nøkkelbilde i referansesekvensen er likt etter avspilling, tilbakespoling og med redusert bevegelse, i alle tre kortutforminger. Høyst 12 av 255 i én fargekanal kan skille, for noen få piksler i en bokstav kan tegnes et hakk annerledes |
 | Sonene er de samme i alle nøkkelbilder (O) | `keyframes-player.spec.ts`: soneboksene, uten forskyvningen, er like i hvert nøkkelbilde, og ingen elementer monteres på nytt. `keyframes-reference.spec.ts`: de er også de samme som uten nøkkelbilder, på scenen og i presentasjonen (høyst 0,5 px) |
-| Skjult innhold (C) | `keyframes-player.spec.ts`: skjulte elementer kan ikke trykkes, få fokus eller leses opp, og det er måltilstanden som avgjør under en overgang |
+| Skjult innhold (C) | `keyframes-rendering.spec.ts`: et skjult element beholder plassen og kan ikke nås fra det øyeblikket overgangen begynner. `presentation-steps.spec.ts`: det kan ikke treffes |
 | Avspillingstabellen (G) | `keyframes-player.spec.ts` med styrt klokke: hele testpresentasjonen, der ventetid og varighet (`EXPECTED_ENTRIES`) holdes på 5 ms nær, og `data-playback` og `data-held` leses etter hver hendelse |
 | Ingen foreldede hendelser (G, O) | `keyframes-player.spec.ts`: rask blanding av neste og forrige, bytte av slide og Escape midt i en serie. Klokken spoles så 60 s, og ingenting endrer seg |
-| Overgang mellom slides (G) | `keyframes-player.spec.ts`: ventetiden begynner når slideovergangen er ferdig; siden man forlater, står i nøkkelbildet den ble forlatt i |
+| Overgang mellom slides (G) | `src/ui/present/keyframesPlayer.test.tsx`: ventetiden begynner når slideovergangen er ferdig. `presentation-steps.spec.ts`: siden man forlater, står i nøkkelbildet den ble forlatt i |
 | Redusert bevegelse (G) | `keyframes-player.spec.ts`: tilstanden er riktig straks, uten bevegelse, og en automatisk serie bruker samme samlede tid |
-| Bevegelsen (F, H) | `keyframes-motion.spec.ts`: tabellen «Målinger midt i bevegelsen» |
-| Video (H) | `keyframes-video.spec.ts`: en skjult video har ingen aktiv spiller, starter ikke og stopper når den skjules; aldri to aktive |
-| Mesh (H) | `keyframes-motion.spec.ts`: samme lag i DOM-en gjennom alle nøkkelbilder, og den beveger seg videre |
+| Bevegelsen (F, H) | Tabellen «Målinger midt i bevegelsen»: `keyframes-titles.spec.ts` (pille og tittelpanel), `keyframes-writing.spec.ts` (skriving), `keyframes-rendering.spec.ts` og `keyframes-dimming.spec.ts` (opasitet, forskyvning, uskarphet og skygge) |
+| Video (H) | `keyframes-video.spec.ts`: en skjult video har ingen aktiv spiller, starter ikke og stopper når den skjules eller flyttes ut av sliden; aldri to aktive |
+| Mesh (H) | `presentation-steps.spec.ts`: samme lag i DOM-en gjennom alle nøkkelbilder, og den beveger seg videre |
 | Sekvensen bygges i grensesnittet (O) | `keyframes-reference.spec.ts`: alle sju nøkkelbildene laget med mus og tastatur, og det lagrede dokumentet holdt mot fasiten |
 | Avdekk tre kort (K) | `keyframes-shortcuts.spec.ts`: tre valg og tre trykk gir fire nøkkelbilder; antall trykk telles |
 | Redigering og avspilling er like (J, O) | `keyframes-reference.spec.ts`: scenen, forhåndsvisningen og presentasjonen har tilstanden i fasiten (synlig, delvis synlig eller skjult) i hvert nøkkelbilde de stopper i |
-| Tekst og soner kan ikke endres i flaten (J) | `keyframes-workspace.spec.ts`: skriving, drag og Delete på scenen endrer verken tekst eller soner |
-| Et drag er ett angresteg (J) | `keyframes-workspace.spec.ts`: 60 pekerbevegelser gir én ny versjon og én lagring; Escape gir ingen |
+| Tekst og soner kan ikke endres i flaten (J) | `keyframes-workspace.spec.ts`: skriving, Delete og drag mellom sonene endrer verken tekst eller soner |
+| Et drag er ett angresteg (J) | `keyframes-workspace.spec.ts`: mange pekerbevegelser gir ett angresteg, og Escape gir ingen. Målingen viser at ingen slide tegnes på nytt underveis |
 | Filmstripen (J) | `keyframes-filmstrip.spec.ts`: utfolding, operasjoner, piltaster til neste slide, og at tallfelt og menyer beholder piltastene |
 | Strukturendringer (D) | Tabellen under |
-| Eldre presentasjoner (L) | `src/domain/keyframesTestDeck.test.ts`: trinndekket omregnet mot `expectedPositions`. `presentation-steps.spec.ts`: samme sluttbilder før og etter v33; med dekket migrert til v33 bekreftes det i S |
-| Eldre faner (L) | A tester hver vei. H prøver to faner: en på gammel versjon får konflikt og overskriver ikke |
-| Delt visning (I) | `keyframes-share-auth.spec.ts`: samme avspilling som lokalt. `src/domain/sharing.test.ts`: hurtiginnstillingene finnes ikke i øyeblikksbildet |
-| PDF og vanlige miniatyrer (I) | `keyframes-player.spec.ts`: én side per slide i begge PDF-formatene med alt innhold, også det som er skjult eller utenfor i nøkkelbilde 1 |
-| Telefon (O) | `keyframes-compact.spec.ts`: avspilling med knapper og sveip, stående og liggende; flaten er brukbar |
-| REST, MCP og editoren er like (M) | `src/agent/keyframesTestDeck.test.ts`: testdekket bygget bare med agentverktøyene er lik originalen, og tilstandene er lik fasiten |
+| Eldre presentasjoner (L) | `src/domain/keyframesTestDeck.test.ts`: trinndekket omregnet mot `expectedPositions`. `presentation-steps.spec.ts`: dekket slik det lå lagret i v31, har samme sluttbilder som før |
+| Eldre faner (L) | `src/domain/schemaV33.test.ts` og `schemaV32.test.ts`: en eldre utgave åpner aldri et nyere dokument. `e2e/save-conflict.spec.ts`: en fane som har en gammel versjon, får konflikt og overskriver ikke |
+| Delt visning (I) | `keyframes-share-auth.spec.ts`: samme avspilling som lokalt. `src/domain/schemaV32.test.ts`: hurtiginnstillingene finnes ikke i øyeblikksbildet |
+| PDF og vanlige miniatyrer (I) | `presentation-steps.spec.ts`: én side per slide i PDF-en og alt innhold på scenen, også det som er skjult i nøkkelbilde 1. `src/ui/slide/keyframePose.test.tsx`: uten et valgt nøkkelbilde er sliden den samme, tegn for tegn, så forskyvning og skriving heller ikke kan følge med. Den søkbare PDF-en får aldri et nøkkelbilde å tegne: `DeckDocumentRequest` i `src/render/document.tsx` har ikke feltet |
+| Telefon (O) | `keyframes-compact.spec.ts` og `keyframes-filmstrip-compact.spec.ts`: flaten og oversikten er brukbare uten tastatur. `presentation-steps-compact.spec.ts`: avspilling med knapper, trykk og sveip |
+| REST, MCP og editoren er like (M) | `src/agent/keyframes.test.ts`: tilstandene agenten leser, er lik fasiten, og testdekket skrevet på nytt med agentverktøyene er lik originalen |
 | Tilgjengelighet | `accessibility.spec.ts`: flaten og filmstripen med nøkkelbilder i lyst og mørkt utseende |
 
 ### Strukturendringer
 
-Utgangspunktet er side 3 og 2. Hver rad prøves med handlingen, **angre** (alt er
-som før, felt for felt) og **gjør om**, og til slutt lagring og ny innlasting.
+Utgangspunktet er side 3 og 2. Radene prøves i
+`src/state/keyframesStructure.test.ts` gjennom editorens lagrede tilstand: handlingen,
+**angre** (alt er som før, felt for felt), **gjør om** og ny innlasting. Duplisering av
+en slide står i `src/domain/keyframesTestDeck.test.ts`, sandkassen og eksport i
+`src/state/keyframePaths.test.ts`, og resten av reglene i
+`src/domain/keyframes/integrity.test.ts`.
 
 | Handling | Forventet |
 | --- | --- |
@@ -281,50 +279,57 @@ derfor både versjonen før (`3a901df`) og etter på samme maskin, i samme økt.
 `3a901df` er eldre enn målingen: `e2e/ytelse/`, `e2e/deckArchive.ts` og
 `e2e/deckParts.ts` kopieres dit først.
 
-### Dagens nivå
+### Før og etter
 
-Målt 22.12.2026 på `3a901df`, Chromium 159 uten skjerm, fire kjerner (Xeon 2,1 GHz). Median av fem runder, tid med laveste og høyeste runde i parentes.
+Målt 22.12.2026 på samme maskin i samme økt: `3a901df` (før) og versjonen fra
+sluttkontrollen (etter). Chromium 159 uten skjerm, fire kjerner (Xeon 2,1 GHz).
+Median av fem runder, tid med laveste og høyeste runde i parentes. Tegningene er
+«filmstripen / ellers».
 
-| Handling | Arbeid på hovedtråden | Tegninger i filmstripen | Tegninger ellers |
-| --- | --- | --- | --- |
-| Åpne dekket i editoren | 612 ms (464–657) | 180 | 5 |
-| Bytte slide i editoren | 549 ms (529–571) | 120 | 5 |
-| Skrive ett tegn | 108 ms (96,2–119) | 60 | 1 |
-| Dra en sonekant, per bevegelse | 13,1 ms (11,9–14,4) | 0 | 1 |
-| Åpne arbeidsflaten | 433 ms (417–505) | 360 | 7 |
-| Velge neste tilstand i arbeidsflaten | 55,2 ms (44,5–63,8) | 0 | 1 |
-| Starte presentasjonen | 70,7 ms (61,5–83,3) | 0 | 3 |
-| Bla til neste slide | 63,4 ms (60,8–66,9) | 0 | 2 |
-| Bla til neste tilstand, med animasjon | 45 ms (33,3–47,9) | 0 | 2 |
+| Handling | Før: tid | Før: tegninger | Etter: tid | Etter: tegninger |
+| --- | --- | --- | --- | --- |
+| Åpne dekket i editoren | 477 ms (432–530) | 180 / 5 | 280 ms (220–307) | 23 / 5 |
+| Bytte slide i editoren | 486 ms (372–511) | 120 / 5 | 256 ms (239–266) | 2 / 5 |
+| Skrive ett tegn | 100 ms (85,3–115) | 60 / 1 | 40,4 ms (36,7–46,5) | 1 / 1 |
+| Dra en sonekant, per bevegelse | 11,6 ms (9,5–11,8) | 0 / 1 | 8,5 ms (8,2–8,7) | 0 / 1 |
+| Åpne arbeidsflaten på siden med 30 tilstander | 431 ms (405–461) | 300 / 6 | 557 ms (419–579) | 22 / 2 |
+| Velge neste tilstand i arbeidsflaten | 43,6 ms (38,2–48,2) | 0 / 1 | 223 ms (180–228) | 1 / 1 |
+| Dra et element, per bevegelse | – | – | 25,9 ms (24,6–28,8) | 0 / 0 |
+| Endre ett nøkkelbilde | – | – | 90,7 ms (61,5–93,2) | 0,5 / 1 |
+| Starte presentasjonen | 54,5 ms (44,6–61,7) | 0 / 3 | 54,1 ms (40,6–68,6) | 0 / 2 |
+| Bla til neste slide | 52,1 ms (46,3–58,8) | 0 / 2 | 51,2 ms (46,1–56,2) | 0 / 2 |
+| Bla til neste tilstand, 300 ms animasjon | 30,1 ms (22,7–32,7) | 0 / 2 | 48,9 ms (35,5–55,4) | 0 / 2 |
+| Bla til neste tilstand, 2 s animasjon | 187 ms (166–194) | 0 / 2 | 203 ms (200–230) | 0 / 2 |
 
-### Krav etter endringen
+De to radene for arbeidsflaten gjelder siden med 30 tilstander og er dyrere enn
+før, fordi filmstripen nå viser et bilde av hvert nøkkelbilde og ruller mykt til
+det valgte. Skriptet bruker 22 ms av de 223; resten er nettleserens egen tegning
+mens den ruller.
 
-| Krav | Grense |
-| --- | --- |
-| Dra et element i nøkkelbildeflaten, per pekerbevegelse | 0 tegninger av slider og 0 dokumentversjoner |
-| Animasjonen mellom to nøkkelbilder | Like mange tegninger ved 300 ms og 3000 ms, og ikke flere enn i dag (2) |
-| En slide uten nøkkelbilder, alle radene over | Ikke flere tegninger enn i tabellen. Median tid innenfor spredningen fra før-målingen, ellers høyst 10 % over |
-| Utfoldet slide med 30 nøkkelbilder i et dekk med 60 sider | Bare miniatyrene i og nær synsfeltet er tegnet |
-| Endre ett nøkkelbilde | Mål, ikke krav i § 24.2: bare miniatyren til det nøkkelbildet tegnes på nytt |
-| Skrive ett tegn eller bytte slide med flaten lukket | Som før |
+### Kravene
 
-**Funn i dagens løsning:** Filmstripen tegner alle miniatyrene på nytt for hvert
-tegn som skrives, og to ganger når man bytter slide. Med 60 sider er det 60
-tegninger per tastetrykk. Det er ikke en følge av nøkkelbildene, men opptil 60
-innrykkede miniatyrer i tillegg gjør det merkbart dyrere. E1 bør derfor sørge for
-at miniatyrer som ikke er endret, ikke tegnes på nytt.
+| Krav | Grense | Resultat |
+| --- | --- | --- |
+| Dra et element i nøkkelbildeflaten, per pekerbevegelse | 0 tegninger av slider og 0 dokumentversjoner | Oppfylt |
+| Animasjonen mellom to nøkkelbilder | Like mange tegninger ved kort og lang varighet, og ikke flere enn før (2) | Oppfylt: 2 ved 300 ms og 2 ved 2 s. Et trinn i v31 kunne ikke vare lenger enn 2 s |
+| En slide uten nøkkelbilder | Ikke flere tegninger enn før. Median tid innenfor spredningen fra før-målingen, ellers høyst 10 % over | Oppfylt etter rettingen under |
+| Utfoldet slide med 30 nøkkelbilder i et dekk med 60 sider | Bare miniatyrene i og nær synsfeltet er tegnet | Oppfylt: 22 |
+| Endre ett nøkkelbilde | Mål, ikke krav i § 24.2: bare miniatyren til det nøkkelbildet tegnes på nytt | Oppfylt: høyst 1 |
+| Skrive ett tegn eller bytte slide med flaten lukket | Som før | Oppfylt, og raskere |
 
-**Rettet i E1.** Målt i ett dekk med 60 sider og én runde: å skrive ett tegn
-tegner 1 miniatyr (før 60), å bytte slide 2 (120), å åpne dekket 23 (180) og å
-åpne arbeidsflaten 0 (360).
+**Funn i før-versjonen, rettet i E1:** Filmstripen tegnet alle miniatyrene på nytt
+for hvert tegn som ble skrevet, og to ganger ved bytte av slide.
 
-H legger til målinger for dra av element, utfolding og endring av ett
-nøkkelbilde når flaten finnes.
+**Funn i sluttkontrollen, rettet der:** Spilleren tegnet hele sliden én gang til
+når den gikk fra bevegelse til hvile, så «Bla til neste slide» ga 3 tegninger mot
+2 før. Det felles tegnegrunnlaget for sliden ble laget på nytt hver gang spilleren
+endret noe annet. Nå lages det bare når presentasjonen endres, og
+`src/ui/present/keyframesPlayer.test.tsx` holder det fast.
 
 ## Kontroll for hånd
 
-Gjøres i Chromium på 1600 × 1000 og på telefon (412 × 892) før S og i H2.
-Bilder og en kort rapport legges i prosjektmappen `nokkelbilder/`.
+Gjort i Chromium på 1600 × 1000 og i telefonstørrelse (412 × 892) før S og i H2.
+Bilder og en kort rapport ligger i prosjektmappen `nokkelbilder/`.
 
 - Referansesekvensen i full fart i alle tre kortutforminger, på lys og mørk
   bakgrunn: ingen hopp, blink eller striper langs slidekanten.
@@ -345,7 +350,7 @@ kontrollen etter `REVIEW.md`.
 
 ## Port før S
 
-S slås ikke sammen før H har bekreftet dette i PR-en til S:
+Oppfylt. S ble ikke slått sammen før H hadde bekreftet dette i PR-en til S:
 
 1. Referansesekvensen er bygget gjennom flaten og lik fasiten.
 2. Den spilles riktig i flaten, i forhåndsvisningen, i presentasjonsmodus og delt.
@@ -353,16 +358,17 @@ S slås ikke sammen før H har bekreftet dette i PR-en til S:
 4. Trinndekket omregnet med `stepsToKeyframes` har samme sluttbilder som før.
 
 Punkt 1–3 dekkes av `keyframes-reference.spec.ts` og `keyframes-share-auth.spec.ts`.
-Punkt 4 dekkes av `presentation-steps*.spec.ts`, og med dekket migrert til v33
-bekreftes det i S.
+Punkt 4 dekkes av `presentation-steps*.spec.ts`.
 
 ## Sluttkontroll (H2)
 
-1. Hele enhetstest- og nettlesersuiten på `main` etter S.
-2. Alle tabellene i denne filen, med avvik ført her.
-3. Ytelsen før og etter på samme maskin.
-4. Kontrollen for hånd, med rapport.
-5. Søk etter rester av trinnsystemet: `presentationSteps` utenom migreringen,
-   `data-step-state`, `?nokkelbilder` og tekst som sier «presentasjonstrinn».
-6. Verktøylisten for agenter er slik § 24.2 M sier, og sluttrapporten sier om
-   Slaids Dev i ChatGPT må oppdateres.
+Gjort 22.12.2026, etter S.
+
+| Kontroll | Resultat |
+| --- | --- |
+| Hele enhetstest- og nettlesersuiten etter S | Alle grønne: 5539 enhetstester og 808 nettlesertester |
+| Tabellene i denne filen | Hver rad har en test. Det som manglet, er skrevet i H2: strukturendringene med angre og gjør om, video, tekst og soner i flaten, og tilgjengelighet i lyst og mørkt utseende. Ingen av dem fant feil |
+| Ytelsen før og etter | Alle kravene er oppfylt, etter én retting (se «Ytelse») |
+| Kontrollen for hånd | Ingen hopp, blink eller striper i stillbilder gjennom hver overgang, i alle tre kortutforminger på lys, mørk og mesh-bakgrunn. Prøvd i nettleser, ikke på en fysisk telefon, et nettbrett eller med fjernkontroll |
+| Rester av trinnsystemet | Ingen. `presentationSteps` finnes bare i migreringen og testdataene for den, og `data-step-state` og `?nokkelbilder` finnes ikke. «Presentasjonstrinn» står bare der eldre presentasjoner omtales, og i svaret til en agent som kaller det gamle verktøyet |
+| Verktøylisten for agenter | Som § 24.2 M: `set_keyframes`, `edit_keyframes` og `manage_keyframe_presets` er publisert, og `set_presentation_steps` er borte. Verktøylisten til Slaids Dev i ChatGPT må oppdateres med «Refresh» |

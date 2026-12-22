@@ -45,7 +45,7 @@ import { deckLogoLayout } from '../../domain/logo'
 import { VIDEO_PROVIDER_LABELS, videoDisplayLabel, videoWatchUrl } from '../../domain/video'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { InteractiveSlideSurface } from '../interactive/InteractiveSlideSurface'
-import { SlideRenderProvider } from '../slide/SlideRenderContext'
+import { SlideRenderProvider, type SlideRenderValue } from '../slide/SlideRenderContext'
 import { DeckPageView } from '../slide/DeckPageView'
 import { useFitScale } from '../slide/useFitScale'
 import { useWebFonts } from '../useWebFonts'
@@ -203,7 +203,18 @@ export function PresentationPlayer({
     [pages],
   )
   const sectionColors = useMemo(() => deckSectionColors(pages), [pages])
-  const citationLabels = useMemo(() => citationLabelsFor(deck), [deck])
+  // Ett objekt per dekk: et nytt ville tegnet hele sliden på nytt hver gang spilleren endrer noe annet.
+  const renderValue = useMemo(
+    (): SlideRenderValue => ({
+      theme: deck.theme,
+      ...citationLabelsFor(deck),
+      sectionColors,
+      progress,
+      logo: deckLogoLayout(deck),
+      isStatic: true,
+    }),
+    [deck, sectionColors, progress],
+  )
   // All navigasjon og all klokke: `go` er én kommando, og alt annet kommer av seg selv.
   const {
     playback,
@@ -488,16 +499,7 @@ export function PresentationPlayer({
         go(dx < 0 ? 'next' : 'prev')
       }}
     >
-      <SlideRenderProvider
-        value={{
-          theme: deck.theme,
-          ...citationLabels,
-          sectionColors,
-          progress,
-          logo: deckLogoLayout(deck),
-          isStatic: true,
-        }}
-      >
+      <SlideRenderProvider value={renderValue}>
         <VideoPlaybackProvider value={videoPlayback}>
           <div className="present__stage" ref={stageRef}>
             <div
