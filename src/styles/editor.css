@@ -6726,6 +6726,52 @@ span.theme-shadow__color {
   cursor: pointer;
 }
 
+.kf-chip--new {
+  border-style: dashed;
+  background: none;
+}
+
+/* Hurtigvalgene brytes på flere linjer, så de andre gruppene får plass ved siden av. */
+.kf-commands {
+  max-width: 215px;
+}
+
+.kf-presets {
+  max-width: 290px;
+}
+
+.kf-preset {
+  display: inline-flex;
+  align-items: center;
+}
+
+.kf-preset .btn {
+  width: 22px;
+  height: 25px;
+}
+
+.kf-preset-name {
+  width: 260px;
+}
+
+.kf-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 260px;
+  font-size: var(--text-xs);
+}
+
+.kf-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kf-checks label[data-blocked] {
+  color: var(--chrome-text-dim);
+}
+
 .kf-link {
   align-self: flex-start;
   padding: 0;

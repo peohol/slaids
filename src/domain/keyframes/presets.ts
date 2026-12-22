@@ -9,11 +9,8 @@
 
 import type { SlideElement } from './elements'
 import { propertyOwner } from './levels'
-import { ELEMENT_PROPERTIES } from './model'
+import { BUILT_IN_PRESET_ID_PREFIX, ELEMENT_PROPERTIES } from './model'
 import type { ElementClass, ElementId, ElementProperty, ElementValues, KeyframePreset, SlidePose } from './types'
-
-/** Id-ene til de innebygde begynner slik, så ingen egen innstilling kan få samme id. */
-export const BUILT_IN_PRESET_ID_PREFIX = 'builtin:'
 
 type Named = readonly [slug: string, name: string, values: ElementValues]
 
@@ -115,6 +112,16 @@ export function presetIsApplied(preset: Pick<KeyframePreset, 'values'>, level: r
   return presetProperties(preset).every((property) => levelValue(level, pose, property) === preset.values[property])
 }
 
+/** Klassen en innstilling som omfatter `properties`, får på nivået, eller `null` når ingen klasse der har alle. */
+export function presetClass(level: readonly SlideElement[], properties: readonly ElementProperty[]): ElementClass | null {
+  return level.find(({ elementClass }) => hasProperties(elementClass, properties))?.elementClass ?? null
+}
+
+/** Om elementer av klassen har alle egenskapene. */
+export function hasProperties(elementClass: ElementClass, properties: readonly ElementProperty[]): boolean {
+  return properties.every((property) => ELEMENT_PROPERTIES[elementClass].includes(property))
+}
+
 /**
  * Det en ny innstilling skal lagre når den omfatter `properties` slik nivået er
  * nå, eller `null` når ingen klasse på nivået har alle egenskapene.
@@ -124,8 +131,8 @@ export function presetFromLevel(
   pose: SlidePose,
   properties: readonly ElementProperty[],
 ): Pick<KeyframePreset, 'elementClass' | 'values'> | null {
-  const element = level.find(({ elementClass }) => properties.every((property) => ELEMENT_PROPERTIES[elementClass].includes(property)))
-  if (!element || properties.length === 0) return null
+  const elementClass = presetClass(level, properties)
+  if (!elementClass || properties.length === 0) return null
   const values = Object.fromEntries(properties.map((property) => [property, levelValue(level, pose, property)]))
-  return { elementClass: element.elementClass, values }
+  return { elementClass, values }
 }

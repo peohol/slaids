@@ -38,6 +38,8 @@ export const KEYFRAME_OPACITY_STEP = 0.1
 export const MAX_KEYFRAMES = 60
 export const MAX_KEYFRAME_PRESETS = 50
 export const MAX_KEYFRAME_PRESET_NAME_CHARS = 60
+/** Id-ene til de innebygde hurtiginnstillingene begynner slik, så ingen egen kan få samme id. */
+export const BUILT_IN_PRESET_ID_PREFIX = 'builtin:'
 
 export const HORIZONTAL_EDGES = ['left', 'right'] as const satisfies readonly HorizontalEdge[]
 export const VERTICAL_EDGES = ['top', 'bottom'] as const satisfies readonly VerticalEdge[]
@@ -143,7 +145,7 @@ export function presetRefusal(preset: KeyframePreset): string | null {
   return valuesRefusal(preset.elementClass, preset.values)
 }
 
-/** Hvorfor listen med hurtiginnstillinger ikke kan lagres, eller `null`. */
+/** Hvorfor listen med presentasjonens egne hurtiginnstillinger ikke kan lagres, eller `null`. */
 export function presetsRefusal(presets: readonly KeyframePreset[]): { message: string; index?: number } | null {
   if (presets.length > MAX_KEYFRAME_PRESETS) {
     return { message: `En presentasjon kan ha høyst ${MAX_KEYFRAME_PRESETS} egne hurtiginnstillinger.` }
@@ -152,6 +154,9 @@ export function presetsRefusal(presets: readonly KeyframePreset[]): { message: s
   for (const [index, preset] of presets.entries()) {
     const message = presetRefusal(preset)
     if (message) return { message, index }
+    if (preset.id.startsWith(BUILT_IN_PRESET_ID_PREFIX)) {
+      return { message: 'Id-en er forbeholdt de innebygde hurtiginnstillingene.', index }
+    }
     if (ids.has(preset.id)) return { message: 'To hurtiginnstillinger har samme id.', index }
     ids.add(preset.id)
   }

@@ -236,6 +236,12 @@ export function clearHighlight(presentation: Presentation, input: KeyframeShortc
   })
 }
 
+/** Om noe synlig innhold er dempet i nøkkelbildet, så `clearHighlight` har noe å gjøre. */
+export function hasDimmedContent(elements: readonly SlideElement[], keyframe: Keyframe): boolean {
+  const tree = new ElementTree(elements)
+  return elements.some((element) => isObject(element) && opacityOf(keyframe, element.id) < 1 && isShown(tree, keyframe, element.id))
+}
+
 /**
  * Elementene avdekket ett om gangen etter det siste nøkkelbildet, i rekkefølgen
  * de er oppgitt. Utelatt: alt innhold på sliden i lesefølge.

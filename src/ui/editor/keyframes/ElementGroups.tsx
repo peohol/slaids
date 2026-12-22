@@ -30,6 +30,8 @@ import {
   valuesCommand,
   type Level,
 } from './keyframeEdits'
+import { CommandsGroup } from './shortcuts/CommandsGroup'
+import { PresetsGroup } from './shortcuts/PresetsGroup'
 import type { KeyframeEditing } from './useKeyframeEditing'
 
 export function ElementGroups({ editing, levels }: { editing: KeyframeEditing; levels: readonly Level[] }) {
@@ -38,11 +40,13 @@ export function ElementGroups({ editing, levels }: { editing: KeyframeEditing; l
   const props = { editing, levels }
   return (
     <>
+      <CommandsGroup {...props} />
       <OpacityGroup key={`opacity ${key}`} {...props} />
       <OffsetGroup key={`offset ${key}`} {...props} />
       <PanelGroup {...props} />
       <AlignGroup {...props} />
       <WrittenGroup {...props} />
+      <PresetsGroup key={`presets ${key}`} {...props} />
       {editing.keyframe && editing.index > 0 && <MotionGroup key={`motion ${key}`} {...props} keyframe={editing.keyframe} />}
     </>
   )
