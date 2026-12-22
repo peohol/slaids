@@ -66,6 +66,7 @@ import {
   isDerivedPage,
   showsShareQrPage,
 } from '../../domain/pages'
+import { canHaveKeyframes } from '../../domain/keyframes/elements'
 import { sectionGoverning } from '../../domain/presentation'
 import { DEFAULT_PILL_COLOR } from '../../domain/constants'
 import {
@@ -148,6 +149,7 @@ import { LogoDragScope } from './LogoHandles'
 import { Filmstrip } from './Filmstrip'
 import { insertionIndex, placementText, withPlacement, type NewPageRequest } from './pageKinds'
 import { Inspector } from './Inspector'
+import { hasOpenDialog } from '../components/openDialog'
 import { InspectorHeader, InspectorPanel } from './InspectorParts'
 import { Icon } from '../components/Icon'
 import { ReadOnlySlideStage } from './ReadOnlySlideStage'
@@ -173,6 +175,10 @@ import { ImageDepositModal } from './ImageDepositModal'
 import { ThemeWorkspace } from './theme/ThemeWorkspace'
 import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
+import { ElementsPanel } from './keyframes/ElementsPanel'
+import { KeyframesStage } from './keyframes/KeyframesStage'
+import { useKeyframeWorkspace } from './keyframes/keyframeWorkspaceStore'
+import { useKeyframeSync } from './keyframes/useKeyframeEditing'
 import { StepsStage } from './steps/StepsStage'
 import { useStepsWorkspace } from './steps/stepsWorkspaceStore'
 import { PresentView } from '../present/PresentView'
@@ -210,18 +216,6 @@ import { themeFontStacks } from '../../domain/fonts'
 const dropTargetUnderPointer: CollisionDetection = (args) => {
   const pointer = pointerWithin(args)
   return pointer.length > 0 ? pointer : closestCenter(args)
-}
-
-/**
- * Is a modal dialog — or a context menu — on screen?
- *
- * Asked of the DOM rather than of a list of open-state flags: every dialog in
- * the app is a Radix `Dialog`, which is what `role="dialog"` means here, and a
- * list would have to be remembered every time a new one is added. A menu owns
- * Escape the same way a dialog does: closing it must not also leave zone mode.
- */
-function hasOpenDialog(): boolean {
-  return document.querySelector('[role="dialog"], [role="menu"]') !== null
 }
 
 /*
@@ -297,13 +291,11 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
   const selectedNodeId = useEditorStore((state) => state.selectedNodeId)
   const currentSlideId = useEditorStore((state) => state.currentSlideId)
   /*
-   * Scenen forhåndsviser presentasjonstrinn mens bunnflaten står utfoldet på
-   * dem (§ 24.1 I). Sammenfoldet, eller bare kikket fram av pekeren, er det
-   * vanlig redigering med alt innhold.
+   * Scenen viser nøkkelbildet eller presentasjonstrinnet mens bunnflaten står
+   * utfoldet på dem (§ 24.1 I, § 24.2 J). Sammenfoldet, eller bare kikket fram
+   * av pekeren, er det vanlig redigering med alt innhold.
    */
-  const stepsStage = useThemeWorkspace(
-    (state) => state.open && state.surface === 'steps' && !state.collapsed && !state.peeking,
-  )
+  const unfoldedSurface = useThemeWorkspace((state) => (state.open && !state.collapsed && !state.peeking ? state.surface : null))
   const setPresentation = useEditorStore((state) => state.setPresentation)
   const setLoading = useEditorStore((state) => state.setLoading)
   const setLoadError = useEditorStore((state) => state.setLoadError)
@@ -804,12 +796,32 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * faktisk vises. Folder personen sammen flaten, bytter til «Tema» eller går
    * til en avledet side, stopper avspillingen.
    */
-  const showStepsStage = stepsStage && contentSlide !== null && !contentSlide.keyframes && viewedDerivedPage === null
+  const showStepsStage = unfoldedSurface === 'steps' && contentSlide !== null && !contentSlide.keyframes && viewedDerivedPage === null
   const storedStepsPlaying = useStepsWorkspace((state) => state.playing)
   const stepsPlaying = storedStepsPlaying && showStepsStage
   useEffect(() => {
     if (storedStepsPlaying && !showStepsStage) useStepsWorkspace.getState().setPlaying(false)
   }, [storedStepsPlaying, showStepsStage])
+
+  /**
+   * Scenen viser det valgte nøkkelbildet. Skal noe plasseres i en sone, viser
+   * den sonene så lenge. Forhåndsvisningen stopper når scenen ikke lenger
+   * vises, eller presentasjonen begynner.
+   */
+  const showKeyframesStage =
+    unfoldedSurface === 'keyframes' &&
+    slide !== null &&
+    canHaveKeyframes(slide) &&
+    viewedDerivedPage === null &&
+    placement?.slideId !== currentSlideId
+  useKeyframeSync(viewedDerivedPage ? null : currentSlideId)
+  const keyframePreview = useKeyframeWorkspace((state) => state.preview !== null)
+  const keyframesPlaying = keyframePreview && showKeyframesStage && !presenting
+  useEffect(() => {
+    if (keyframePreview && !keyframesPlaying) useKeyframeWorkspace.getState().stop()
+  }, [keyframePreview, keyframesPlaying])
+  /** Scenen viser den redigerbare sliden, så det som gjelder sonene på den, virker. */
+  const zonesOnStage = viewedDerivedPage === null && !showKeyframesStage
 
   const citationLabels = useMemo(
     () => (presentation ? citationLabelsFor(presentation) : { numbering: new Map<string, number>() }),
@@ -1367,7 +1379,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     let pasteFallback: number | undefined
     const clearPasteFallback = (): void => window.clearTimeout(pasteFallback)
     const canPasteOnStage = (): boolean =>
-      !presenting && !viewedDerivedPage && !isInteractiveRuntimeActive() && !hasOpenDialog()
+      !presenting && zonesOnStage && !isInteractiveRuntimeActive() && !hasOpenDialog()
 
     const onPasteKey = (event: KeyboardEvent): void => {
       if (
@@ -1433,7 +1445,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       window.removeEventListener('keydown', onPasteKey, true)
       window.removeEventListener('paste', onPaste, true)
     }
-  }, [beginPlacement, beginZoneImage, presenting, viewedDerivedPage])
+  }, [beginPlacement, beginZoneImage, presenting, zonesOnStage])
 
   /* -------------------------------------------------------------- *
    * Focused fields
@@ -1885,9 +1897,9 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       // undo, no F5 — and no `preventDefault`, so a key on Slaids' own exit
       // button is still a press on that button.
       if (isInteractiveRuntimeActive()) return
-      // Avspilling av presentasjonstrinn på scenen eier piltastene, mellomrom
-      // og Escape, som i presentasjonsmodus (`StepsStage`).
-      if (stepsPlaying && !(event.ctrlKey || event.metaKey)) return
+      // Avspilling på scenen eier piltastene, mellomrom og Escape, som i
+      // presentasjonsmodus (`KeyframesStage`, `StepsStage`).
+      if ((stepsPlaying || keyframesPlaying) && !(event.ctrlKey || event.metaKey)) return
       const target = event.target as HTMLElement | null
       // The open context menu has the keyboard: its arrows walk its entries,
       // not the deck or the zones behind it.
@@ -1926,6 +1938,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       }
 
       const state = useEditorStore.getState()
+      /** Tastene gjelder sonene. Et nøkkelbilde på scenen har ingen soner å gå mellom. */
+      const zoneMode = state.mode === 'zone' && !showKeyframesStage
 
       const shortcut = editorShortcutFor(event)
       if (shortcut && state.presentation && !hasOpenDialog()) {
@@ -1949,7 +1963,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         const typedInZone = state.mode === 'content' && field && isZoneTextField(field) ? field : null
         const slide = state.currentContentSlide()
         const id = typing ? typedInZone?.nodeId : state.selectedNodeId
-        if (slide && !viewedDerivedPage && id && zoneHandlers) {
+        if (slide && zonesOnStage && id && zoneHandlers) {
           const node = findNode(slide.root, id)
           const axis = splitAxisFor(shortcut)
           if (axis && node?.kind === 'leaf') {
@@ -1959,7 +1973,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
           }
         }
         // Tømming, sletting og flytting til sandkassen hører til soneredigeringen.
-        if (!typing && state.mode === 'zone' && slide && !viewedDerivedPage && id && zoneHandlers) {
+        if (!typing && state.mode === 'zone' && slide && zonesOnStage && id && zoneHandlers) {
           const node = findNode(slide.root, id)
           if (shortcut === 'clear' && node && canClearZone(node)) act = () => zoneHandlers.clear(id)
           if (shortcut === 'remove' && node && id !== slide.root.id) act = () => zoneHandlers.remove(id)
@@ -1982,7 +1996,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
        * open, and closing it *and* dropping out of zone mode from one press
        * would undo a mode the user did not ask to leave.
        */
-      if (event.key === 'Escape' && state.mode === 'zone' && !hasOpenDialog()) {
+      if (event.key === 'Escape' && zoneMode && !hasOpenDialog()) {
         event.preventDefault()
         setMode('content')
         return
@@ -1997,7 +2011,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       if ((event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) && !hasOpenDialog()) {
         // A page in the slide overview opens its own menu; see `Filmstrip`.
         if (target?.closest?.('[data-page-menu]')) return
-        if (openKeyboardMenu()) event.preventDefault()
+        if (!showKeyframesStage && openKeyboardMenu()) event.preventDefault()
         return
       }
 
@@ -2018,13 +2032,13 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
        * someone editing text, where they move the caret between lines, and not
        * in zone mode, where they walk the layout tree.
        */
-      if (state.mode !== 'zone' && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      if (!zoneMode && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         event.preventDefault()
         stepDeck(event.key === 'ArrowDown' ? 1 : -1)
         return
       }
 
-      if (state.mode !== 'zone') return
+      if (!zoneMode) return
 
       /*
        * Shift with an arrow moves the selected zone one place among its
@@ -2074,8 +2088,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
     window.addEventListener('keydown', onKey, { capture: true })
     return () => window.removeEventListener('keydown', onKey, { capture: true })
   }, [
-    openKeyboardMenu, presenting, redo, setMode, setNewPage, splitTypedZone, stepDeck, stepsPlaying, textHandlers,
-    toggleMode, toggleSandbox, undo, viewedDerivedPage, zoneHandlers,
+    keyframesPlaying, openKeyboardMenu, presenting, redo, setMode, setNewPage, showKeyframesStage, splitTypedZone,
+    stepDeck, stepsPlaying, textHandlers, toggleMode, toggleSandbox, undo, zoneHandlers, zonesOnStage,
   ])
 
   /* -------------------------------------------------------------- *
@@ -2169,7 +2183,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * same answer a page with no such field gives.
    */
   const focusCandidateRect =
-    stageFocus && !viewedDerivedPage
+    stageFocus && zonesOnStage
       ? focusFieldRect(slide, presentation, stageFocus.fieldId)
       : null
   const focus = liveFocus(stageFocus, { slideId: currentSlideId, rect: focusCandidateRect, mode })
@@ -2269,6 +2283,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       note={derivedPageNote(viewedDerivedPage)}
       {...stageZoomProps}
     />
+  ) : showKeyframesStage ? (
+    <KeyframesStage key={`stage:${currentSlideId}`} paused={presenting} {...stageZoomProps} />
   ) : section ? (
     <LogoDragScope>
       <SectionStage
@@ -2340,6 +2356,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         </button>
       )}
     </InspectorPanel>
+  ) : showKeyframesStage ? (
+    <ElementsPanel key={`elements:${currentSlideId}`} />
   ) : section ? (
     <SectionInspector section={section} />
   ) : interactive ? (
@@ -2390,10 +2408,10 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       hasTitleZone: contentSlide?.title != null,
       canToggleTitle: viewedDerivedPage === null && contentSlide !== null,
       selectionIsLeaf:
-        viewedDerivedPage === null && contentSlide !== null && selectedNode?.kind === 'leaf',
+        zonesOnStage && contentSlide !== null && selectedNode?.kind === 'leaf',
       selectionHasContent: Boolean(selectedLeaf?.content),
-      selectedKind: viewedDerivedPage === null ? (selectedLeaf?.content?.kind ?? null) : null,
-      canEditZones: viewedDerivedPage === null && contentSlide !== null,
+      selectedKind: zonesOnStage ? (selectedLeaf?.content?.kind ?? null) : null,
+      canEditZones: zonesOnStage && contentSlide !== null,
       sandboxCount: presentation.sandbox.length + (presentation.sandboxSlides?.length ?? 0),
       onBack: handleBack,
       backPending: leaving,

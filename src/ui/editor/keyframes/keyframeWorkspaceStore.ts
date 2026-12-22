@@ -58,6 +58,8 @@ export interface KeyframeWorkspaceState {
   preview: KeyframePreview | null
   /** Nøkkelbildet forhåndsvisningen er kommet til, så filmstripen kan følge den. `null` uten forhåndsvisning. */
   previewKeyframeId: string | null
+  /** Teller avspillingene, så den samme kan startes på nytt mens den spilles. */
+  previewRun: number
   /** Sliden slik den var ved forrige `sync`: der leses hva som var nærmest det som forsvant. */
   known: KeyframeSnapshot | null
 
@@ -89,6 +91,7 @@ export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) =>
   slideId: null,
   ...FRESH,
   audience: false,
+  previewRun: 0,
 
   sync: (snapshot) => {
     if (!snapshot) {
@@ -120,7 +123,8 @@ export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) =>
   },
   setAudience: (audience) => set({ audience }),
   play: (preview) => {
-    if (get().keyframeId !== null) set({ preview, previewKeyframeId: null, pointed: null })
+    const { keyframeId, previewRun } = get()
+    if (keyframeId !== null) set({ preview, previewRun: previewRun + 1, previewKeyframeId: null, pointed: null })
   },
   reach: (previewKeyframeId) => {
     if (get().preview !== null) set({ previewKeyframeId })
