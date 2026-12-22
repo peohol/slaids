@@ -3,28 +3,31 @@
 import type { SlideTitleStyle } from '../src/domain/constants'
 import { expect, type Page } from './fixtures'
 import { openImportedDeck } from './deckArchive'
+import { IMAGE_FILES } from './deckParts'
 import { motionSettled, stage, themeWorkspace } from './helpers'
 import { KEYFRAMES_DECK_PAGES, buildKeyframesDeck, type AuthoredPage } from './keyframesDeck'
 
 /**
  * Åpne testpresentasjonen på `name`, med flaten foldet ut. `bare` tar bort
  * nøkkelbildene på siden først, og `titleStyle` bytter utformingen av slidetitlene.
+ * `built` er testpresentasjonen slik den er skrevet, med nøkkelbildene.
  */
 export async function openKeyframes(
   page: Page,
   name: AuthoredPage,
   { bare = false, titleStyle }: { bare?: boolean; titleStyle?: SlideTitleStyle } = {},
 ) {
-  const { deck, elements, slideIds } = buildKeyframesDeck()
-  const slide = deck.slides.find(({ id }) => id === slideIds[name])
+  const built = buildKeyframesDeck()
+  const deck = structuredClone(built.deck)
+  const slide = deck.slides.find(({ id }) => id === built.slideIds[name])
   if (bare && slide && 'keyframes' in slide) delete slide.keyframes
   if (titleStyle) deck.theme.slideTitleStyle = titleStyle
-  await openImportedDeck(page, deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
+  await openImportedDeck(page, deck, 'nokkelbilder.slaids', IMAGE_FILES, '/?nokkelbilder')
   await page.getByTestId('filmstrip-item').nth(KEYFRAMES_DECK_PAGES[name] - 1).getByTestId('filmstrip-thumb').click()
   await page.getByTestId('bottom-surface-keyframes').click()
   await motionSettled(themeWorkspace(page))
   await expect(viewport(page)).toHaveAttribute('data-keyframe-preview', bare || name === 'plain' ? '0' : '1')
-  return elements
+  return { ...built.elements, built }
 }
 
 export const viewport = (page: Page) => page.getByTestId('stage-viewport')
