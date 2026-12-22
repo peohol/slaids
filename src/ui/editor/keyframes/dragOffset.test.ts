@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draggedOffset, isDrag, snapStop, snapStops } from './dragOffset'
+import { draggedOffset, isDrag, snapStop, snapStops, wakes } from './dragOffset'
 
 describe('trykk eller drag', () => {
   it('skiller ved fire skjermpiksler, uansett retning', () => {
@@ -25,31 +25,33 @@ describe('magneten mot midtlinjene', () => {
   })
 
   it('fester innenfor 10 skjermpiksler, uansett hvor stor sliden vises', () => {
-    expect(snapStop(20, [30], 1)).toBe(30)
-    expect(snapStop(40, [30], 1)).toBe(30)
-    expect(snapStop(19, [30], 1)).toBeNull()
+    expect(snapStop(20, [30], 1, true)).toBe(30)
+    expect(snapStop(40, [30], 1, true)).toBe(30)
+    expect(snapStop(19, [30], 1, true)).toBeNull()
     // I halv størrelse er 10 skjermpiksler 20 på sliden.
-    expect(snapStop(50, [30], 0.5)).toBe(30)
-    expect(snapStop(51, [30], 0.5)).toBeNull()
+    expect(snapStop(50, [30], 0.5, true)).toBe(30)
+    expect(snapStop(51, [30], 0.5, true)).toBeNull()
   })
 
   it('velger det nærmeste stoppet, uansett rekkefølge', () => {
-    expect(snapStop(14, [10, 20], 1)).toBe(10)
-    expect(snapStop(14, [20, 10], 1)).toBe(10)
-    expect(snapStop(17, [10, 20], 1)).toBe(20)
+    expect(snapStop(14, [10, 20], 1, true)).toBe(10)
+    expect(snapStop(14, [20, 10], 1, true)).toBe(10)
+    expect(snapStop(17, [10, 20], 1, true)).toBe(20)
   })
 
-  it('drar ikke i en akse før den er flyttet fire skjermpiksler', () => {
+  it('drar ikke i en akse draget ikke har beveget seg langs, men holder det som står på midten', () => {
     // Forskjøvet 6 px nedover, og dratt bortover: høyden skal stå.
-    expect(snapStop(0, [-6], 1)).toBeNull()
-    expect(snapStop(-3, [-6], 1)).toBeNull()
-    expect(snapStop(-4, [-6], 1)).toBe(-6)
-    expect(snapStop(-7, [-6], 0.5)).toBeNull()
+    expect(snapStop(0, [-6], 1, false)).toBeNull()
+    expect(snapStop(-3, [-6], 1, false)).toBeNull()
+    expect(snapStop(2, [0], 1, false)).toBe(0)
+    expect(snapStop(11, [0], 1, false)).toBeNull()
   })
 
-  it('holder det som står på midten fra før', () => {
-    expect(snapStop(2, [0], 1)).toBe(0)
-    expect(snapStop(11, [0], 1)).toBeNull()
+  it('våkner etter fire skjermpiksler langs aksen', () => {
+    expect(wakes(3, 1)).toBe(false)
+    expect(wakes(-4, 1)).toBe(true)
+    expect(wakes(7, 0.5)).toBe(false)
+    expect(wakes(8, 0.5)).toBe(true)
   })
 })
 

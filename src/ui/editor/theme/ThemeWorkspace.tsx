@@ -1,9 +1,10 @@
 /**
- * Bunnflaten (§ 15.6 A, § 24.1 I): temaet og sidens presentasjonstrinn
- * redigeres i én ikke-modal flate nederst i editoren, under gjeldende slide, i
- * stedet for i en dialog over den. Et valg i flatens hode bytter mellom dem;
- * høyde, sammenfolding og kikk er felles. Resten av denne kommentaren gjelder
- * temaet; presentasjonstrinnene står i `../steps/`.
+ * Bunnflaten (§ 15.6 A, § 24.1 I, § 24.2 J): temaet og sidens nøkkelbilder
+ * eller presentasjonstrinn redigeres i én ikke-modal flate nederst i editoren,
+ * under gjeldende slide, i stedet for i en dialog over den. Et valg i flatens
+ * hode bytter mellom dem; høyde, sammenfolding og kikk er felles. Resten av
+ * denne kommentaren gjelder temaet; de andre står i `../keyframes/` og
+ * `../steps/`.
  *
  * - Gjeldende slide krymper proporsjonalt til plassen som er igjen og viser
  *   hver endring straks. Alt går gjennom de vanlige kommandoene, så fit,
@@ -46,13 +47,14 @@ import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
 import { RESTORED_WITHOUT_LOGO, restorableTheme, restoreTheme } from '../themeTemplates'
 import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
 import {
-  BOTTOM_SURFACES,
+  bottomSurfaces,
   clampWorkspaceHeight,
   useThemeWorkspace,
   type BottomSurface,
   type ThemeShell,
 } from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
+import { KeyframesWorkspace, KeyframesWorkspaceTools } from '../keyframes/KeyframesWorkspace'
 import { StepsWorkspace, StepsWorkspaceTools } from '../steps/StepsWorkspace'
 
 /** Omtrent hvor høy en sammenfoldet flate er (bare fanerekken), før den er målt. */
@@ -109,6 +111,7 @@ export function ThemeWorkspace({
 
   const height = clampWorkspaceHeight(workspace.height[shell], room)
   const surface = workspace.surface
+  const { label, show } = bottomSurfaces().find(({ id }) => id === surface) ?? bottomSurfaces()[0]
   const exampleVisible = surface === 'theme' && workspace.example[shell]
   const TabContent = THEME_TAB_CONTENT[workspace.tab]
   // En flate som pekeren har foldet ut, legger seg over sliden i stedet for å
@@ -204,7 +207,7 @@ export function ThemeWorkspace({
         data-peeking={peeking ? '' : undefined}
         data-surface={surface}
         data-theme-workspace=""
-        aria-label={surface === 'theme' ? 'Tema' : 'Presentasjonstrinn'}
+        aria-label={label}
         style={
           {
             height: drawnHeight,
@@ -241,6 +244,8 @@ export function ThemeWorkspace({
           <div className="theme-workspace__tools">
             {surface === 'steps' ? (
               <StepsWorkspaceTools derivedPage={derivedPage} />
+            ) : surface === 'keyframes' ? (
+              <KeyframesWorkspaceTools derivedPage={derivedPage} />
             ) : edit.editing ? (
               <>
                 <button
@@ -334,16 +339,8 @@ export function ThemeWorkspace({
               className="btn btn--ghost btn--icon btn--sm"
               aria-expanded={unfolded}
               aria-controls={`${baseId}-panel`}
-              aria-label={unfolded ? 'Fold sammen flaten' : surface === 'theme' ? 'Vis temavalgene' : 'Vis presentasjonstrinnene'}
-              title={
-                unfolded
-                  ? 'Fold sammen'
-                  : peeking
-                    ? 'La flaten stå åpen'
-                    : surface === 'theme'
-                      ? 'Vis temavalgene'
-                      : 'Vis presentasjonstrinnene'
-              }
+              aria-label={unfolded ? 'Fold sammen flaten' : show}
+              title={unfolded ? 'Fold sammen' : peeking ? 'La flaten stå åpen' : show}
               data-testid="theme-workspace-collapse"
               onClick={toggleFolded}
             >
@@ -373,7 +370,11 @@ export function ThemeWorkspace({
             inert={workspace.collapsed || undefined}
             aria-hidden={workspace.collapsed || undefined}
           >
-            <StepsWorkspace presentation={presentation} derivedPage={derivedPage} />
+            {surface === 'keyframes' ? (
+              <KeyframesWorkspace derivedPage={derivedPage} />
+            ) : (
+              <StepsWorkspace presentation={presentation} derivedPage={derivedPage} />
+            )}
           </div>
         )}
 
@@ -383,14 +384,14 @@ export function ThemeWorkspace({
 }
 
 /**
- * Valget mellom temaet og presentasjonstrinnene: to knapper side om side, den
+ * Valget mellom det flaten kan vise: knapper side om side, den
  * som vises er trykket inn. Et trykk folder flaten ut på det valgte, også når
  * det allerede var valgt – som et trykk på en fane.
  */
 function SurfaceSwitch({ active, onSelect }: { active: BottomSurface; onSelect: (surface: BottomSurface) => void }) {
   return (
     <div className="bottom-switch" role="group" aria-label="Hva flaten viser">
-      {BOTTOM_SURFACES.map((surface) => (
+      {bottomSurfaces().map((surface) => (
         <button
           key={surface.id}
           type="button"

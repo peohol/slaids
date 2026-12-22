@@ -109,6 +109,32 @@ describe('forhåndsvisningen', () => {
     expect(state()).toMatchObject({ slideId: null, keyframeId: null, preview: null })
   })
 
+  it('følger nøkkelbildet den er kommet til, som blir valgt når den stoppes der', () => {
+    state().sync(slide(['a', 'b', 'c']))
+    state().play('from-start')
+    state().reach('b')
+    expect(state()).toMatchObject({ keyframeId: 'a', previewKeyframeId: 'b' })
+    state().stop()
+    expect(state()).toMatchObject({ preview: null, previewKeyframeId: null, keyframeId: 'a' })
+    state().play('from-start')
+    state().reach('c')
+    state().stop(true)
+    expect(state()).toMatchObject({ preview: null, previewKeyframeId: null, keyframeId: 'c' })
+    // En melding fra en avspiller som er stoppet, gjør ingenting.
+    state().reach('b')
+    expect(state().previewKeyframeId).toBeNull()
+  })
+
+  it('stopper når sliden endres, og begynner ikke uten nøkkelbilder', () => {
+    state().sync(slide(['a', 'b']))
+    state().play('from-start')
+    state().sync(slide(['a', 'b']))
+    expect(state().preview).toBeNull()
+    state().sync(slide([]))
+    state().play('from-start')
+    expect(state().preview).toBeNull()
+  })
+
   it('lar «som publikum» stå fra slide til slide', () => {
     state().sync(slide(['a']))
     state().setAudience(true)
