@@ -9,153 +9,38 @@
 
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-import { expect, test, type Page } from './fixtures'
-import { openImportedDeck } from './deckArchive'
+import { expect, test } from './fixtures'
 import { watchForErrors } from './helpers'
+import {
+  blurKillers,
+  deckOf,
+  drawn,
+  drawnAt,
+  finish,
+  frame,
+  linear,
+  onStripes,
+  present,
+  pressAndFreeze,
+  seek,
+  state,
+  type Drawn,
+} from './keyframesMotion'
 import { presentView } from './stepsPlayer'
 import { createCardBody, createSubfield, createTitledCard, createUntitledCard } from '../src/domain/content'
 import { TITLED_CARD_STYLES, type TitledCardStyle } from '../src/domain/constants'
 import { SECTION_SUBTITLE_NODE_ID, SECTION_TITLE_NODE_ID, TITLE_NODE_ID } from '../src/domain/geometry'
-import type { Fill } from '../src/domain/fill'
 import { slidePoseAt } from '../src/domain/keyframes/pose'
 import { createLeaf, createSplit } from '../src/domain/layout'
-import { createPresentation, createSection, createSlide } from '../src/domain/presentation'
+import { createSection, createSlide } from '../src/domain/presentation'
 import { paragraphDoc, titleDoc } from '../src/domain/richdoc'
 import { withSurfaceOverrides } from '../src/domain/surfaceEffect'
-import type { ContentSlide, LayoutNode, Presentation, Slide } from '../src/domain/types'
+import type { ContentSlide, LayoutNode, Presentation } from '../src/domain/types'
 import type * as PoseMotion from '../src/ui/slide/poseMotion'
-import type { ElementMotion, ElementState, Keyframe } from '../src/domain/keyframes/types'
 
 const RED = '#c0392b'
 
 const named = <T extends LayoutNode>(id: string, node: T): T => ({ ...node, id })
-
-function deckOf(slide: Slide, look: TitledCardStyle = 'joined'): Presentation {
-  const base = createPresentation({ title: 'Nøkkelbilder' })
-  return { ...base, theme: { ...base.theme, boxShadows: true, titledCardStyle: look }, slides: [base.slides[0], slide] }
-}
-
-/**
- * En bakgrunn med smale striper. En ensfarget bakgrunn er den samme uskarp som
- * skarp, og da tegnes ikke noe filterlag.
- */
-const STRIPES: Fill = {
-  type: 'linear',
-  angle: 90,
-  stops: Array.from({ length: 8 }, (_, i) => ({ color: i % 2 ? '#0b1f3a' : '#f3c969', start: i * 12.5, end: (i + 1) * 12.5 })),
-  midpoints: Array.from({ length: 7 }, () => 50),
-  aspectRatio: null,
-}
-
-function onStripes(deck: Presentation): Presentation {
-  const [cover, ...rest] = deck.slides
-  if (cover.kind !== 'section') throw new Error('Dekket begynner ikke med en forside')
-  return { ...deck, slides: [{ ...cover, backgroundColor: STRIPES }, ...rest] }
-}
-
-const frame = (id: string, elements?: Record<string, ElementState>): Keyframe => ({ id, ...(elements ? { elements } : {}) })
-const linear = (durationMs: number, delayMs?: number): ElementMotion => ({ durationMs, easing: 'linear', ...(delayMs ? { delayMs } : {}) })
-
-/** Start visningen på dekkets andre slide. */
-async function present(page: Page, deck: Presentation) {
-  await openImportedDeck(page, deck, 'nokkelbilder.slaids')
-  await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
-  await page.getByTestId('present').click()
-  const view = presentView(page)
-  await expect(view).toHaveAttribute('data-step', '0')
-  await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))))
-  return view
-}
-
-/** Trykk en tast og stopp bevegelsen før den er kommet noe sted. */
-async function pressAndFreeze(page: Page, key: string): Promise<void> {
-  await page.evaluate((pressed) => {
-    const poseAnimations = () =>
-      document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
-    const earlier = new Set(poseAnimations())
-    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true }))
-    return new Promise<void>((done) => {
-      const freeze = (): void => {
-        // Bevegelsen trykket avbryter, står til den nye er tegnet.
-        const animations = poseAnimations()
-        if (animations.length === 0 || animations.some((animation) => earlier.has(animation))) return void requestAnimationFrame(freeze)
-        animations.forEach((animation) => animation.pause())
-        done()
-      }
-      freeze()
-    })
-  }, key)
-}
-
-/** Sett hele bevegelsen på ett tidspunkt. */
-async function seek(page: Page, ms: number): Promise<void> {
-  await page.evaluate((time) => {
-    const moving = document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
-    if (moving.length === 0) throw new Error('Ingen bevegelse å stille')
-    for (const animation of moving) animation.currentTime = time
-  }, ms)
-}
-
-interface Drawn {
-  /** Hva delen tegnes med, regnet opp gjennom alle forfedrene. */
-  opacity: number
-  /** Skyggens største alfa, ganget med det samme. 0 uten skygge. */
-  shadow: number
-}
-
-/** Det hver velger tegnes med. `opacity` er produktet av opasitet og `filter: opacity()` fra delen til siden. */
-async function drawn(page: Page, selectors: Record<string, string>): Promise<Record<string, Drawn>> {
-  return presentView(page).evaluate((root, wanted) => {
-    const number = (match: RegExpExecArray | null) => (match ? Number(match[1]) : 1)
-    return Object.fromEntries(
-      Object.entries(wanted).map(([name, selector]) => {
-        const found = root.querySelector(`.present__page[data-role="current"] ${selector}`)
-        if (!found) throw new Error(`Fant ikke ${name}: ${selector}`)
-        let opacity = getComputedStyle(found).visibility === 'hidden' ? 0 : 1
-        for (let at: Element | null = found; at && at !== root; at = at.parentElement) {
-          const s = getComputedStyle(at)
-          opacity *= Number(s.opacity) * number(/opacity\(([\d.]+)\)/.exec(s.filter))
-        }
-        const alphas = [...getComputedStyle(found).boxShadow.matchAll(/rgba?\(([^)]*)\)/g)].map(([, parts]) => {
-          const values = parts.split(/[,\s/]+/).filter(Boolean)
-          return values.length > 3 ? Number(values[3]) : 1
-        })
-        return [name, { opacity, shadow: Math.max(0, ...alphas) * opacity }]
-      }),
-    )
-  }, selectors)
-}
-
-/** Forfedre til et bakteppe som ville tatt uskarpheten fra det (§ 24.2 H). */
-async function blurKillers(page: Page): Promise<string[]> {
-  return presentView(page).evaluate((root) => {
-    const layers = [...root.querySelectorAll('.present__page[data-role="current"] .surface-layer--filter')]
-    if (layers.length === 0) return ['fant ingen filterlag']
-    return layers.flatMap((layer) => {
-      const found: string[] = []
-      if (getComputedStyle(layer).backdropFilter === 'none') found.push('laget har mistet filteret')
-      for (let at = layer.parentElement; at && at !== root; at = at.parentElement) {
-        const s = getComputedStyle(at)
-        if (Number(s.opacity) < 1 || s.filter !== 'none' || s.clipPath !== 'none' || s.maskImage !== 'none' || /opacity|filter/.test(s.willChange)) {
-          found.push(`${at.className} (opasitet ${s.opacity}, filter ${s.filter})`)
-        }
-      }
-      return found
-    })
-  })
-}
-
-/** Hvor en boks tegnes, i logiske slidepiksler. */
-async function drawnAt(page: Page, selector: string): Promise<{ x: number; y: number; width: number; height: number }> {
-  return presentView(page).evaluate((root, wanted) => {
-    const slide = root.querySelector('.present__page[data-role="current"] .slide')!
-    const [from, box] = [slide.getBoundingClientRect(), slide.querySelector(wanted)!.getBoundingClientRect()]
-    const unit = from.width / 1600
-    return { x: (box.left - from.left) / unit, y: (box.top - from.top) / unit, width: box.width / unit, height: box.height / unit }
-  }, selector)
-}
-
-const state = (page: Page, id: string) => presentView(page).locator(`.present__page[data-role="current"] [data-element-id="${id}"]`)
 
 /** `poseMotion.ts` bygget for siden, siden flaten som drar elementer ikke finnes i appen ennå. */
 async function poseMotionScript(): Promise<string> {
@@ -207,7 +92,7 @@ function nestedDeck(look: TitledCardStyle, glass: boolean): Presentation {
         }),
       ],
     },
-    look,
+    { titledCardStyle: look },
   )
 }
 
@@ -237,7 +122,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
         ]
         for (const [ms, title, field1, field2] of expected) {
           if (ms < 8000) await seek(page, ms)
-          else await page.evaluate(() => document.getAnimations().forEach((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)) && animation.finish()))
+          else await finish(page)
           const now = await drawn(page, { ...PARTS, ...surfaces })
           const at = (name: string) => `${name} ved ${ms} ms`
           expect(now.tittel.opacity, at('tittelen')).toBeCloseTo(title, 2)
@@ -280,7 +165,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     expect(await box.evaluate((element) => getComputedStyle(element).visibility), 'tegnes til bevegelsen er ferdig').toBe('visible')
     expect((await drawn(page, { kort: '[data-element-id="kortet"]' })).kort.opacity).toBeCloseTo(0.5, 2)
 
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+    await finish(page)
     expect(await box.evaluate((element) => getComputedStyle(element).visibility)).toBe('hidden')
     expect(await drawnAt(page, '[data-element-id="kortet"]')).toEqual(before)
   })
@@ -309,7 +194,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     await pressAndFreeze(page, 'ArrowRight')
     for (const [ms, groupX, cardX, y] of [[0, 0, 0, 0], [2000, 150, 25, -20], [4000, 300, 50, -40], [8000, 300, 100, -40]]) {
       if (ms < 8000) await seek(page, ms)
-      else await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+      else await finish(page)
       const card = await at(ids.flyttes)
       expect(card.x - start.flyttes.x, `x ved ${ms} ms`).toBeCloseTo(groupX + cardX, 0)
       expect(card.y - start.flyttes.y, `y ved ${ms} ms`).toBeCloseTo(y, 0)
@@ -377,8 +262,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
         title: titleDoc('Kort tittel'),
         keyframes: [frame('1', { [TITLE_NODE_ID]: { x: 'left' } }), frame('2', { [TITLE_NODE_ID]: { x: 'right' } }), frame('3')],
       }
-      const deck = deckOf(slide)
-      await present(page, { ...deck, theme: { ...deck.theme, slideTitleStyle: titlePill ? 'pill' : 'text' } })
+      await present(page, deckOf(slide, { slideTitleStyle: titlePill ? 'pill' : 'text' }))
       const box = titlePill ? '.title-pill' : '.slide-title p'
       const inkOf = () =>
         titlePill
@@ -419,7 +303,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     await seek(page, 0)
     expect((await x()) - start, 'uten hopp').toBeCloseTo(50, 0)
     expect((await drawn(page, { kort: '[data-element-id="kortet"]' })).kort.opacity, 'uten blink').toBeCloseTo(0.4, 2)
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+    await finish(page)
     expect((await x()) - start).toBeCloseTo(0, 0)
   })
 
@@ -443,7 +327,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     const start = await x()
     for (let step = 0; step < 2; step += 1) {
       await pressAndFreeze(page, 'ArrowRight')
-      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+      await finish(page)
     }
     expect((await x()) - start).toBeCloseTo(-200, 0)
     await pressAndFreeze(page, 'ArrowLeft')

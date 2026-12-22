@@ -25,15 +25,31 @@ function drawnOffset(box: Element): { x: number; y: number } {
   return { x, y }
 }
 
+/** Rammen rundt selve teksten i en tittel, uansett hvor bred boksen dens er. */
+function inkRect(text: HTMLElement): DOMRect | null {
+  const range = document.createRange()
+  range.selectNodeContents(text.firstElementChild ?? text)
+  return range.getBoundingClientRect?.() ?? null
+}
+
+/** Bredden av teksten i en tittel, i px av boksen den står i. */
+export function inkWidth(text: HTMLElement): number {
+  const unit = text.getBoundingClientRect().width / text.offsetWidth || 1
+  return (inkRect(text)?.width ?? 0) / unit
+}
+
 /** Boksen elementet tegnes i. En tittel uten pille er selve teksten, ikke hele tittelsonen. */
 function drawnRect(element: HTMLElement): DOMRect | null {
   if (element.matches('.slide-title-zone')) return element.querySelector('.title-pill')?.getBoundingClientRect() ?? null
   if (!element.matches('.slide-title')) return element.getBoundingClientRect()
-  const text = element.querySelector('.rich-doc')
-  if (!text) return null
-  const range = document.createRange()
-  range.selectNodeContents(text.firstElementChild ?? text)
-  return range.getBoundingClientRect?.() ?? null
+  const text = element.querySelector<HTMLElement>('.rich-doc')
+  return text && inkRect(text)
+}
+
+/** Bredden slidetittelens tekst tegnes med, i slidens px. 0 uten slidetittel. */
+export function measureTitleText(root: HTMLElement): number {
+  const text = slideElement(root)?.querySelector<HTMLElement>('.slide-title .rich-doc')
+  return text ? inkWidth(text) : 0
 }
 
 /**

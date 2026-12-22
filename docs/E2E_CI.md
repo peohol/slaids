@@ -115,6 +115,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
 | `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |
+| `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |
 | `mesh-animation.spec.ts` | – | tema | Animerte mesh-gradienter på scenen og i presentasjonen |

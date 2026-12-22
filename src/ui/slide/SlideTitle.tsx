@@ -23,8 +23,8 @@
  */
 
 import type { ReactNode } from 'react'
-import { SLIDE_WIDTH, TITLE_LINE_HEIGHT } from '../../domain/constants'
-import { TITLE_NODE_ID, edgeTitleSide } from '../../domain/geometry'
+import { TITLE_LINE_HEIGHT } from '../../domain/constants'
+import { TITLE_NODE_ID } from '../../domain/geometry'
 import { fillTextLook } from '../../domain/fill'
 import { themeMetrics } from '../../domain/metrics'
 import type { Rect, TextAlign } from '../../domain/types'
@@ -32,6 +32,7 @@ import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { TitleFitLine } from './TitleFitLine'
 import { textLookStyle } from './textLook'
 import { TitlePill } from './TitlePill'
+import { slideTitleEdge } from './slideTitleShape'
 import type { TitleFitBox } from './titleFit'
 import { usePoseContext } from './usePoseDrawing'
 import { themeFont } from '../../domain/fonts'
@@ -47,6 +48,8 @@ export interface SlideTitleProps {
   rect: Rect
   /** Tittelens justering (`titleAlign`): hvor en tittelpille står i sonen. */
   align: TextAlign
+  /** Siden logoen står på når den deler rad med tittelen (`SlideGeometry.titleRow`). */
+  logoSide?: 'left' | 'right' | null
   /**
    * Tegn ingen pille. Den ferdige sliden gir det for en tom tittel – en farget
    * flate uten noe i er ikke innhold, akkurat som en tom linje på en
@@ -62,12 +65,16 @@ export interface SlideTitleProps {
   children?: ReactNode
 }
 
-export function SlideTitle({ rect, align, hidePill = false, marker, children, ...data }: SlideTitleProps) {
+export function SlideTitle({ rect, align: ordinaryAlign, logoSide = null, hidePill = false, marker, children, ...data }: SlideTitleProps) {
   const { theme } = useSlideRender()
   const colors = usePageColors()
   const metrics = themeMetrics(theme)
   const fontSize = metrics.titleFontSize
-  const box = usePoseContext()?.box(TITLE_NODE_ID)
+  const drawing = usePoseContext()
+  const box = drawing?.box(TITLE_NODE_ID)
+  // Et nøkkelbilde kan flytte tittelen i sonen sin (§ 24.2 H).
+  const posedAlign = drawing?.pose.get(TITLE_NODE_ID)?.align ?? undefined
+  const align = posedAlign ?? ordinaryAlign
   const position = { position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height } as const
 
   if (!metrics.titlePill) {
@@ -75,6 +82,7 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
       <TitleFitLine
         {...data}
         {...box?.attributes}
+        data-pose-align={posedAlign}
         className={box ? `slide-title ${box.className}` : 'slide-title'}
         fontSize={fontSize}
         marker={marker}
@@ -91,8 +99,11 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
     )
   }
 
-  const side = edgeTitleSide(metrics.titlePill, align)
-  const edge = side && { side, outside: side === 'left' ? rect.x : SLIDE_WIDTH - rect.x - rect.width }
+  const edge = slideTitleEdge(metrics.titlePill, align, rect, logoSide)
+  // En kantpille har plass til litt lengre tekst enn en vanlig. Skifter tittelen
+  // justering mellom nøkkelbildene, får teksten den minste plassen i alle, så
+  // skriften er like stor hele veien.
+  const edgeRoom = edge ? edge.outside - (drawing?.titleRealigned ? metrics.titlePill.paddingX : 0) : 0
 
   return (
     <div
@@ -113,7 +124,7 @@ export function SlideTitle({ rect, align, hidePill = false, marker, children, ..
           // linjen geometrien gir fit-kontrollen (`titleLineRectIn`). En
           // kantpille er bredere med det som ligger utenfor sonen, og har
           // akkurat så mye mer polstring.
-          style={{ maxWidth: rect.width + (edge?.outside ?? 0) }}
+          style={{ maxWidth: rect.width + edgeRoom }}
         >
           {children}
         </TitlePill>
