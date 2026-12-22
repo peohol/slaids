@@ -6070,7 +6070,7 @@ strukturendring på grunn av nøkkelbilder.
 - **Tekstbrede rammer** – tittel- og inndelingspiller, og tittelpanelet i kort
   med fane eller svevende tittel – kjenner bare rendreren nøyaktig. Den (C) gir
   dem i `measured`. Uten måling er rammen den største boksen geometrien gir
-  elementet, aldri et tekstestimat. På en inndeling er den hele tekstområdet i
+  elementet, aldri et tekstestimat. På en inndeling er den hele `areaRect` i
   høyden, fordi en linje som står alene, plasseres ulikt i avspilleren og i
   editoren. **En umålt ramme omslutter derfor alltid den tegnede**, og grensene
   den gir, er aldri trangere. Følgen er:
@@ -6300,7 +6300,8 @@ i flaten i første omgang (modellen har den uansett).
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
   én kommando når det slippes. Når draget står på grensen for å være helt
   utenfor sliden, lagres kantnavnet i stedet for tallet, så elementet også er
-  `hidden` uten måling. Escape avbryter.
+  `hidden` uten måling. Dette gjelder bare drag; et tall skrevet i feltet
+  lagres som tall. Escape avbryter.
 
 ### K. Hurtigkommandoer og hurtiginnstillinger
 
@@ -6316,14 +6317,19 @@ vanlige nøkkelbilder og lagrer ingenting om seg selv:
 
 Avdekk og Skjul gjelder altså til elementet uansett skifter mellom skjult og
 synlig, så det ikke dukker opp igjen eller forsvinner i neste nøkkelbilde.
-Fremhev og Opphev endrer bare det nye nøkkelbildet.
+Senere skifter brukeren har laget, består. De skriver **bare opasitet**, og
+«skjult» og «vises» betyr her samlet opasitet lik 0 og over 0, ikke `hidden`:
+Et element som er flyttet ut av sliden, beholder forskyvningen sin i alle
+nøkkelbilder. Fremhev og Opphev endrer bare det nye nøkkelbildet.
 
 Fremhev og Opphev skriver bare opasiteten på **innholdsnivået** (kort, bilde,
 beholder, video, og tittel og undertittel på en inndeling), aldri på grupper,
 deler eller slidetittelen, så faktoren ganges aldri to ganger. Er målet en
 gruppe, unntas alt innhold under den; er det en del, unntas innholdet den hører
-til; er det slidetittelen, dempes alt innhold. Er målet skjult, vises det, etter samme regel som Avdekk. Innhold som
-alt har lavere egen opasitet enn 30 %, beholder den.
+til; er det slidetittelen, dempes alt innhold. Er målet skjult, vises det bare i
+det nye nøkkelbildet og er skjult igjen i det neste; er det skjult av en gruppe,
+flyttes skjulingen ned til søsknene der. Innhold som alt har lavere egen
+opasitet enn 30 %, beholder den.
 
 Kommandoene husker ikke hvem som satte en verdi. Opphev overstyrer derfor også
 en opasitet brukeren har valgt på innholdet, for eksempel «Dempet», men bare i
