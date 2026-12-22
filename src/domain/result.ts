@@ -73,6 +73,9 @@ export type DomainErrorCode =
    */
   | 'INVALID_KEYFRAMES'
   | 'KEYFRAME_NOT_FOUND'
+  /** En hurtiginnstilling for nøkkelbilder som bryter reglene i § 24.2 K, eller som ikke passer elementet. */
+  | 'INVALID_KEYFRAME_PRESET'
+  | 'KEYFRAME_PRESET_NOT_FOUND'
 
 export interface DomainError {
   code: DomainErrorCode
@@ -159,6 +162,8 @@ export const ERROR_MESSAGES_NB: Record<DomainErrorCode, string> = {
   STEP_NOT_FOUND: 'Fant ikke trinnet.',
   INVALID_KEYFRAMES: 'Nøkkelbildene er ugyldige.',
   KEYFRAME_NOT_FOUND: 'Fant ikke nøkkelbildet.',
+  INVALID_KEYFRAME_PRESET: 'Hurtiginnstillingen kan ikke brukes.',
+  KEYFRAME_PRESET_NOT_FOUND: 'Fant ikke hurtiginnstillingen.',
 }
 
 export function describeError(error: DomainError): string {

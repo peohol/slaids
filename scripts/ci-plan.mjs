@@ -239,7 +239,7 @@ export const AREA_RULES = [
     'src/ui/editor/keyframes/**',
     'src/ui/editor/TransitionGroup.tsx',
     'src/domain/keyframes/**',
-    'src/domain/commands/keyframes.ts',
+    'src/domain/commands/{keyframes,keyframeShortcuts,keyframePresets}.ts',
     'src/domain/{presentation,presentationSteps,contentNames,transitions,deckSlides,referenceSlides,slideChanges}.ts',
   ]),
   area(['mobil'], ['src/ui/editor/compact/**', 'src/ui/editor/shell/**', 'src/ui/workspace/**']),
