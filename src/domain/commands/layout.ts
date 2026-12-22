@@ -21,6 +21,7 @@ import {
   removeNode,
   replaceNode,
 } from '../layout'
+import { withCopiedElementStates } from '../keyframes/integrity'
 import { touch, withSlide } from '../presentation'
 import { quantizeRatios } from '../ratios'
 import { err, ok, type Result } from '../result'
@@ -388,7 +389,8 @@ export function duplicateLayoutNode(
 
   const index = parent.children.findIndex((child) => child.id === node.id)
   const children = [...parent.children]
-  children.splice(index + 1, 0, cloneSubtreeWithNewIds(node))
+  const ids = new Map<string, string>()
+  children.splice(index + 1, 0, cloneSubtreeWithNewIds(node, ids))
   const weights = [...parent.weights]
   weights.splice(index + 1, 0, parent.weights[index])
 
@@ -405,7 +407,7 @@ export function duplicateLayoutNode(
   }
 
   const root = replaceNode(slide.root, parent.id, { ...parent, weights, children })
-  const next = touch(withSlide(presentation, { ...slide, root }))
+  const next = touch(withSlide(presentation, withCopiedElementStates({ ...slide, root }, ids)))
   const guarded = guardFit(
     presentation,
     next,
@@ -677,7 +679,8 @@ function transferZoneContent(
   let next = presentation
   // A copy gets fresh ids; sharing them would put the same content id on two
   // leaves and corrupt the document.
-  const placed = copying ? cloneContentWithNewIds(from.content) : from.content
+  const ids = new Map<string, string>()
+  const placed = copying ? cloneContentWithNewIds(from.content, ids) : from.content
   if (!copying) {
     const clearedRoot = replaceNode(sourceSlide.root, from.id, { ...from, content: null })
     next = withSlide(next, { ...sourceSlide, root: clearedRoot })
@@ -685,7 +688,9 @@ function transferZoneContent(
   const refreshedTarget = contentSlide(next, targetSlideId)
   if (!refreshedTarget.ok) return refreshedTarget
   const targetRoot = replaceNode(refreshedTarget.value.root, to.id, { ...to, content: placed })
-  next = touch(withSlide(next, { ...refreshedTarget.value, root: targetRoot }))
+  // På samme slide får kopien originalens nøkkelbilder (§ 24.2 D). På en annen
+  // slide er ingen av id-ene i kartet i bruk, så innholdet er ordinært der.
+  next = touch(withSlide(next, withCopiedElementStates({ ...refreshedTarget.value, root: targetRoot }, ids)))
 
   // Moving citation-bearing content between slides changes first-occurrence
   // order, and copying it adds an occurrence, so the label this very content

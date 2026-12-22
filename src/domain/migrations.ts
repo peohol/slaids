@@ -18,13 +18,14 @@ import {
 } from './constants'
 import { WHITE, normalizeHex } from './color'
 import { err, ok, type Result } from './result'
-import { CURRENT_SCHEMA_VERSION, contentSlideSchema, validatePresentation } from './schema'
+import { CURRENT_SCHEMA_VERSION, contentSlideSchema, sectionSlideSchema, validatePresentation } from './schema'
+import { reconcileSlideKeyframes } from './keyframes/integrity'
 import { reconcileSlideSteps } from './stepIntegrity'
 import { emptyDoc, mergeAdjacentCitations, titleDoc, trimTrailingBlankLines } from './richdoc'
 import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
 import { normalizeIdeas } from './ideas'
-import type { CitationStyle, ContentSlide, Presentation, RichDoc } from './types'
+import type { CitationStyle, ContentSlide, Presentation, RichDoc, SectionSlide } from './types'
 import { storedCitationStyle } from './citationStyle'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
@@ -859,6 +860,16 @@ const migrate29to30: MigrationFn = (data) => ({ ...data, schemaVersion: 30 })
 const migrate30to31: MigrationFn = (data) => ({ ...data, schemaVersion: 31 })
 
 /**
+ * v31 → v32: nøkkelbilder (§ 24.2).
+ *
+ * Feltene er valgfrie, og presentasjonstrinnene står som de er, så ingenting
+ * skrives om. Versjonsnummeret er det som verner nøkkelbildene: en eldre Slaids
+ * avviser et v32-dokument i stedet for å lese det, fjerne de ukjente feltene og
+ * lagre det uten.
+ */
+const migrate31to32: MigrationFn = (data) => ({ ...data, schemaVersion: 32 })
+
+/**
  * Et lagret tema i dagens form, reparert: felt fra før v28 gjøres om, og
  * manglende eller ugyldige verdier i feltene v28 innførte blir standard. Delt
  * av migreringen, `repairPresentation`, temamalene (`parseThemeTemplateContent`)
@@ -933,6 +944,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   28: migrate28to29,
   29: migrate29to30,
   30: migrate30to31,
+  31: migrate31to32,
 }
 
 export interface MigrationOptions {
@@ -1015,8 +1027,9 @@ export function repairPresentation(data: Raw, options: MigrationOptions = {}): R
  *
  * Overgangsinnstillingene leses leniently (`repairedTransition`): en ugyldig
  * innstilling blir arv i stedet for å gjøre dokumentet uåpnelig – de er
- * avspillingspynt, ikke innhold. Presentasjonstrinnene avstemmes uten
- * `before` (`reconcileSlideSteps`): mål som ikke finnes på sliden, fjernes.
+ * avspillingspynt, ikke innhold. Presentasjonstrinnene og nøkkelbildene
+ * avstemmes uten `before` (`reconcileSlideSteps`, `reconcileSlideKeyframes`):
+ * det som gjelder noe som ikke finnes på sliden, fjernes.
  * Bare en slide som ellers har gyldig form, avstemmes; en ødelagt slide
  * meldes av valideringen som før.
  */
@@ -1025,9 +1038,14 @@ function repairedSlidePlayback(slide: unknown): unknown {
   const raw = slide as Raw
   const keys = raw.kind === 'section' ? ['transition', 'sectionTransition'] : ['transition']
   const repaired = keys.reduce(withRepairedTransition, raw)
-  if (repaired.kind !== 'content' || repaired.presentationSteps === undefined) return repaired
-  if (!contentSlideSchema.safeParse(repaired).success) return repaired
-  return reconcileSlideSteps(null, repaired as unknown as ContentSlide)
+  if (repaired.presentationSteps === undefined && repaired.keyframes === undefined) return repaired
+  if (repaired.kind === 'content' && contentSlideSchema.safeParse(repaired).success) {
+    return reconcileSlideKeyframes(null, reconcileSlideSteps(null, repaired as unknown as ContentSlide))
+  }
+  if (repaired.kind === 'section' && sectionSlideSchema.safeParse(repaired).success) {
+    return reconcileSlideKeyframes(null, repaired as unknown as SectionSlide)
+  }
+  return repaired
 }
 
 /** `owner` med feltet `key` reparert, eller uten det når det ikke kan leses. */

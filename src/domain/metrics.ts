@@ -46,7 +46,14 @@ import {
   type SlideTitleStyle,
   type TitledCardStyle,
 } from './constants'
-import { boxShadowCss, boxShadowReach, stepScaledShadow, themeBoxShadow } from './boxShadow'
+import {
+  boxShadowCss,
+  boxShadowExtents,
+  boxShadowReach,
+  stepScaledShadow,
+  themeBoxShadow,
+  type ShadowExtents,
+} from './boxShadow'
 import type { PresentationTheme } from './types'
 
 export interface ThemeMetrics {
@@ -265,6 +272,13 @@ export function zoneShadow(theme?: Partial<PresentationTheme>): string {
  */
 export function cardShadowReach(theme?: Partial<PresentationTheme>): number {
   return theme?.boxShadows === false ? 0 : boxShadowReach(themeBoxShadow(theme))
+}
+
+const NO_SHADOW: ShadowExtents = Object.freeze({ left: 0, right: 0, top: 0, bottom: 0 })
+
+/** Som `cardShadowReach`, per side av flaten. */
+export function cardShadowExtents(theme?: Partial<PresentationTheme>): ShadowExtents {
+  return theme?.boxShadows === false ? NO_SHADOW : boxShadowExtents(themeBoxShadow(theme))
 }
 
 /** Den minste margen en forminsket sone klipper med: den faste margen fra før skyggen kunne justeres. */
