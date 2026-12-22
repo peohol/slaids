@@ -10,16 +10,23 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { canHaveKeyframes, slideElements } from '../../domain/keyframes/elements'
 import { elementFrames, frameGeometry, type MeasuredBoxes } from '../../domain/keyframes/offsets'
-import { resolvePose } from '../../domain/keyframes/pose'
+import { resolvePose, slideKeyframes } from '../../domain/keyframes/pose'
 import type { ElementId, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
+import { TITLE_NODE_ID } from '../../domain/geometry'
+import { titleAlign } from '../../domain/richdoc'
 import type { Slide } from '../../domain/types'
 import { POSE_BOX_CLASS, elementAttributes, poseBoxStyle, poseBoxes, type ElementAttributes } from './elementPose'
-import { measureElements, sameMeasures } from './poseMeasure'
+import { measureElements, measureTitleText, sameMeasures } from './poseMeasure'
 import { PoseMotionLayer, poseBefore } from './poseMotion'
+import { slideTitleShapes, type TitleShapes } from './slideTitleShape'
 import { usePagePose, useSlideGeometryOptions, useSlideRender } from './SlideRenderContext'
 
 export interface PoseDrawing {
+  /** De egne verdiene til hvert element. */
+  pose: SlidePose
   resolved: ResolvedPose
+  /** Om noe nøkkelbilde på sliden gir slidetittelen en annen justering. */
+  titleRealigned: boolean
   /** Boksen til et innhold eller en tittellinje, eller `null` når den ikke er et element. */
   box: (id: ElementId | undefined) => { className: string; attributes: ElementAttributes; style: CSSProperties } | null
   /** Attributtene til en del inni en boks. */
@@ -61,6 +68,26 @@ function shiftedTitles(slide: Slide, poses: readonly (SlidePose | null)[]): Read
   )
 }
 
+/**
+ * Boksene til titlene i `ids`. Slidetittelens er bare så bred som teksten og
+ * uten plass, så den er den samme i hver justering; `withTitleAt` setter den
+ * der justeringen har den.
+ */
+function measureTitles(root: HTMLElement, ids: ReadonlySet<ElementId>): MeasuredBoxes {
+  const boxes = new Map(measureElements(root, ids))
+  const title = boxes.get(TITLE_NODE_ID)
+  if (title) boxes.set(TITLE_NODE_ID, { ...title, x: 0, width: measureTitleText(root) })
+  return boxes
+}
+
+/** Målene med slidetittelen der den står i tilstanden `pose`. */
+function withTitleAt(boxes: MeasuredBoxes, slide: Slide, pose: SlidePose, shapes: TitleShapes | null): MeasuredBoxes {
+  const text = boxes.get(TITLE_NODE_ID)
+  if (!text || !shapes || slide.kind !== 'content' || !slide.title) return boxes
+  const { left, width } = shapes(pose.get(TITLE_NODE_ID)?.align ?? titleAlign(slide.title), text.width)
+  return new Map(boxes).set(TITLE_NODE_ID, { ...text, x: left, width })
+}
+
 /** Mål titlene i `ids` på nytt når noe de avhenger av, endres. Aldri uten forskjøvne titler. */
 function useMeasuredTitles(slide: Slide, ids: ReadonlySet<ElementId>, rootRef: RefObject<HTMLElement | null>): MeasuredBoxes | undefined {
   const { theme, numbering, authorYearLabels } = useSlideRender()
@@ -69,7 +96,7 @@ function useMeasuredTitles(slide: Slide, ids: ReadonlySet<ElementId>, rootRef: R
     const root = rootRef.current
     if (!root || ids.size === 0) return
     const measure = (): void => {
-      const boxes = measureElements(root, ids)
+      const boxes = measureTitles(root, ids)
       setMeasured((current) => (current?.slide === slide && sameMeasures(current.boxes, boxes) ? current : { slide, boxes }))
     }
     measure()
@@ -101,11 +128,19 @@ export function usePoseDrawing(slide: Slide, rootRef: RefObject<HTMLElement | nu
 
   const titles = useMemo(() => shiftedTitles(slide, [pose, before]), [slide, pose, before])
   const measured = useMeasuredTitles(slide, titles, rootRef)
+  const titleShapes = useMemo(() => (keyframed?.kind === 'content' ? slideTitleShapes(keyframed, options) : null), [keyframed, options])
+  const titleRealigned = useMemo(
+    () => keyframed !== null && slideKeyframes(keyframed).some(({ elements }) => elements?.[TITLE_NODE_ID]?.align !== undefined),
+    [keyframed],
+  )
   const resolve = useMemo(() => {
     if (!keyframed) return null
     const geometry = frameGeometry(theme, options)
-    return (state: SlidePose) => resolvePose(keyframed, state, elementFrames(keyframed, geometry, state, measured))
-  }, [keyframed, theme, options, measured])
+    return (state: SlidePose) => {
+      const boxes = measured && withTitleAt(measured, keyframed, state, titleShapes)
+      return resolvePose(keyframed, state, elementFrames(keyframed, geometry, state, boxes))
+    }
+  }, [keyframed, theme, options, measured, titleShapes])
   const to = useMemo(() => (resolve && pose ? resolve(pose) : null), [resolve, pose])
   const from = useMemo(() => (resolve && before ? resolve(before) : null), [resolve, before])
 
@@ -116,8 +151,8 @@ export function usePoseDrawing(slide: Slide, rootRef: RefObject<HTMLElement | nu
       return
     }
     layer.current ??= new PoseMotionLayer(rootRef.current)
-    layer.current.play({ slide: keyframed, pose, motion, from, to })
-  }, [keyframed, pose, motion, from, to, rootRef])
+    layer.current.play({ slide: keyframed, pose, motion, from, to, titleShapes })
+  }, [keyframed, pose, motion, from, to, titleShapes, rootRef])
   useLayoutEffect(
     () => () => {
       layer.current?.stop()
@@ -130,12 +165,14 @@ export function usePoseDrawing(slide: Slide, rootRef: RefObject<HTMLElement | nu
     if (!keyframed || !pose || !to) return null
     const boxes = poseBoxes(keyframed)
     return {
+      pose,
       resolved: to,
+      titleRealigned,
       box: (id) => {
         const box = id === undefined ? undefined : boxes.get(id)
         return box ? { className: POSE_BOX_CLASS, attributes: elementAttributes(box.id, to), style: poseBoxStyle(box, pose, to) } : null
       },
       part: (id) => elementAttributes(id, to),
     }
-  }, [keyframed, pose, to])
+  }, [keyframed, pose, to, titleRealigned])
 }

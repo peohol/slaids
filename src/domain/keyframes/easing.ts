@@ -85,9 +85,9 @@ function bounceCss(track: TrackEasing): string {
  *
  * Safari før 17.2 kjenner ikke `linear(…)`, og Web Animations avviser en
  * ukjent kurve. Uten `linearStops` lander det som ellers spretter tilbake,
- * derfor mykt.
+ * derfor mykt. Den som spiller bevegelsen, må alltid si hva nettleseren kan.
  */
-export function trackEasingCss(track: TrackEasing, linearStops = true): string {
+export function trackEasingCss(track: TrackEasing, linearStops: boolean): string {
   if (!bounces(track)) return easingCss(track.easing)
   return linearStops ? bounceCss(track) : easingCss('ease-out')
 }

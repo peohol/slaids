@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Presentation } from '../../domain/types'
+import { TITLE_NODE_ID } from '../../domain/geometry'
 import { slidePoseAt } from '../../domain/keyframes/pose'
 import { keyframeTestDeck, testSlideOf } from '../../domain/keyframes/testSlide'
 import type { ElementState, Keyframe, MotionPlan, SlidePose } from '../../domain/keyframes/types'
@@ -182,6 +183,58 @@ describe('bevegelsen', () => {
     const root = show(deck, { pose: poseOf(deck, 1), motion: plan(ids) })
     expect(asked).toEqual([])
     expect(box(root, ids.a).dataset.elementState).toBe('partial')
+  })
+})
+
+describe('titlene', () => {
+  it('justering og tittelpanel settes på elementene de gjelder, og bevegelsen er ett spor til panelet', () => {
+    const { deck, ids } = build(({ b }) => [
+      at('1', { [`${b}#title`]: { panel: 'down' } }),
+      at('2', { [TITLE_NODE_ID]: { align: 'right' }, [`${b}#title`]: { align: 'left' } }),
+    ])
+    const down = show(deck, { pose: poseOf(deck, 0), motion: null })
+    expect(box(down, ids.b).style.getPropertyValue('--slaids-panel-up')).toBe('0')
+    expect(box(down, `${ids.b}#title`).dataset.elementState).toBe('hidden')
+
+    const motion: MotionPlan = {
+      totalMs: 400,
+      tracks: [{ elementId: `${ids.b}#title`, property: 'panel', from: 'down', to: 'up', delayMs: 0, durationMs: 400, easing: 'linear' }],
+    }
+    const up = show(deck, { pose: poseOf(deck, 1), motion })
+    expect(box(up, ids.b).style.getPropertyValue('--slaids-panel-up')).toBe('')
+    expect(box(up, `${ids.b}#title`).dataset).toMatchObject({ elementState: 'visible', poseAlign: 'left' })
+    expect(up.querySelector<HTMLElement>('.slide-title')!.closest('[data-pose-align]')).toMatchObject({ dataset: { poseAlign: 'right' } })
+    const panel = running().filter(({ keyframes }) => '--slaids-panel-up' in keyframes[0])
+    expect(panel.map(({ target, keyframes }) => [target, keyframes])).toEqual([
+      [box(up, ids.b), [{ '--slaids-panel-up': 0 }, { '--slaids-panel-up': 1 }]],
+    ])
+  })
+})
+
+describe('sprett for et tittelpanel og en justering', () => {
+  const easings = (linearStops: boolean) => {
+    vi.stubGlobal('CSS', { supports: (_: string, value: string) => linearStops || !value.startsWith('linear('), registerProperty: () => {} })
+    const { deck, ids } = build(({ b }) => [
+      at('1', { [`${b}#title`]: { panel: 'down', align: 'left' } }),
+      at('2', { [`${b}#title`]: { align: 'right' } }),
+    ])
+    const track = { elementId: `${ids.b}#title`, delayMs: 0, durationMs: 400, easing: 'spring' } as const
+    const motion: MotionPlan = {
+      totalMs: 400,
+      tracks: [{ ...track, property: 'panel', from: 'down', to: 'up' }],
+    }
+    show(deck, { pose: poseOf(deck, 1), motion })
+    return running().flatMap(({ options }) => (options.easing ? [options.easing] : []))
+  }
+
+  it('er rette stykker der nettleseren kan dem', () => {
+    const found = easings(true)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/^linear\(0, /)
+  })
+
+  it('sender aldri linear() til en nettleser som ville avvist den', () => {
+    expect(easings(false)).toEqual(['cubic-bezier(0, 0, 0.58, 1)'])
   })
 })
 

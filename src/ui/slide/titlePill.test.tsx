@@ -87,7 +87,9 @@ describe('slidetittelen som tittelpille', () => {
 
     expect(zone.style.height).toBe(`${rect.height}px`)
     expect(zone.style.width).toBe(`${rect.width}px`)
-    expect(pill.style.maxWidth).toBe(`${rect.width}px`)
+    // Bredden er tekstens, uten polstringen: resten av sonen.
+    expect(pill.style.boxSizing).toBe('content-box')
+    expect(pill.style.maxWidth).toBe(`${rect.width - 2 * font * SECTION_PILL_PADDING_X_EM}px`)
     expect(pill.style.padding).toBe(`${font * SECTION_PILL_PADDING_Y_EM}px ${font * SECTION_PILL_PADDING_X_EM}px`)
     expect(pill.style.lineHeight).toBe(`${font * TITLE_LINE_HEIGHT}px`)
     // Fyllet er aksenten, også en gradient, og teksten følger kontrasten mot den.

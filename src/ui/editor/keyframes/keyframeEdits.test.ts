@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { TITLE_NODE_ID } from '../../../domain/geometry'
 import { cardTitleElementId, cardTitleTextElementId, fieldElementId, titleTextElementId } from '../../../domain/keyframes/elementIds'
 import { slideElements } from '../../../domain/keyframes/elements'
-import { frameGeometry } from '../../../domain/keyframes/offsets'
 import { poseOf } from '../../../domain/keyframes/pose'
 import { keyframeTestDeck, testSlideOf } from '../../../domain/keyframes/testSlide'
 import type { Keyframe } from '../../../domain/keyframes/types'
@@ -17,7 +16,6 @@ import {
   levelMotion,
   motionCommand,
   motionElements,
-  ownOffset,
   ownersOf,
   pathTo,
   selectedLevels,
@@ -58,24 +56,6 @@ describe('det som er valgt', () => {
     expect(common([0.5, 1])).toBeUndefined()
     expect(common([null, null])).toBeNull()
     expect(common([])).toBeUndefined()
-  })
-
-  it('vet hvor langt et element ved en kant er flyttet', () => {
-    const { slide, deck, elements, a } = fixture()
-    const pose = poseOf(slide, { elements: { [a.id]: { x: 'left', y: 40 } } })
-    const element = elements.find(({ id }) => id === a.id)!
-    // Kortet står på x 48, er 728 bredt og har 16 px skygge til høyre.
-    expect(ownOffset({ slide, geometry: frameGeometry(deck.theme), pose }, new Map(), element)).toEqual({ x: -792, y: 40 })
-  })
-
-  it('regner kanten til en tittel fra bredden den er tegnet med', () => {
-    const { slide, deck, elements } = fixture()
-    const pose = poseOf(slide, { elements: { [TITLE_NODE_ID]: { x: 'left' } } })
-    const title = elements.find(({ id }) => id === TITLE_NODE_ID)!
-    const drawn = new Map([[TITLE_NODE_ID, { x: 600, y: 40, width: 400, height: 60 }]])
-    const at = (measured: typeof drawn) => ownOffset({ slide, geometry: frameGeometry(deck.theme), pose }, measured, title).x
-    expect(at(drawn)).toBe(-1000)
-    expect(at(new Map())).toBeLessThan(at(drawn))
   })
 
   it('viser stien og nivåene under, uten dem som er samme objekt', () => {

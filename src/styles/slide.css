@@ -1848,19 +1848,79 @@ button.interactive-page__activate:focus-visible {
 
 /*
  * Et sammenhengende kort kaster én skygge så lenge begge delene er like
- * synlige. Er de det ikke, kaster kortet skyggen til det de har felles, og den
- * tydeligste delen resten selv, så en skjult del aldri etterlater skyggen sin.
+ * synlige og tittelpanelet er oppe. Ellers kaster kortet skyggen til det de har
+ * felles, og delene resten selv, så en skjult del aldri etterlater skyggen sin.
+ * `--slaids-whole` er 1 når panelet er oppe, og 0 fra det er en femdel nede.
  */
 .pose-box [data-titled-style='joined'] {
-  --slaids-step-shadow-opacity: calc(var(--slaids-rest-box) * min(var(--slaids-part-title, 1), var(--slaids-part-body, 1)));
+  --slaids-whole: clamp(0, var(--slaids-panel-up, 1) * 5 - 4, 1);
+  --slaids-body-corner: max(0px, var(--slaids-card-radius) - var(--slaids-panel-up, 1) * var(--slaids-panel-travel));
+  --slaids-step-shadow-opacity: calc(
+    var(--slaids-rest-box) * var(--slaids-whole) * min(var(--slaids-part-title, 1), var(--slaids-part-body, 1))
+  );
 }
 
-.pose-box [data-titled-style='joined'] > .card-header {
-  --slaids-shadow-share: max(0, 1 - var(--slaids-part-body, 1) / max(var(--slaids-part-title, 1), 0.001));
+.pose-box [data-titled-style='joined'] .card-header {
+  --slaids-shadow-share: calc(1 - var(--slaids-whole) * min(1, var(--slaids-part-body, 1) / max(var(--slaids-part-title, 1), 0.001)));
 }
 
 .pose-box [data-titled-style='joined'] > .card-body {
-  --slaids-shadow-share: max(0, 1 - var(--slaids-part-title, 1) / max(var(--slaids-part-body, 1), 0.001));
+  --slaids-shadow-share: calc(1 - var(--slaids-whole) * min(1, var(--slaids-part-title, 1) / max(var(--slaids-part-body, 1), 0.001)));
+}
+
+.pose-box [data-titled-style='joined'] > .card-body--image :is(.image-panel, .image-panel__frame) {
+  border-radius: var(--slaids-body-corner) var(--slaids-body-corner) var(--slaids-card-radius) var(--slaids-card-radius) !important;
+}
+
+/*
+ * Tittelpanelet på vei opp fra innholdspanelet, eller ned bak det.
+ *
+ * Vinduet rundt headeren slutter der innholdspanelet begynner, og klipper
+ * panelet der, så det aldri synes gjennom et gjennomsiktig innhold. `overflow:
+ * clip` på en forfader tar ikke uskarpheten fra panelet; `clip-path` ville gjort
+ * det. Vinduet er høyere enn headeren oppover, så skyggen får plass, og når
+ * panelet er helt oppe, også nedover: da tegnes kortet akkurat som ellers.
+ */
+.pose-box .card-header-window {
+  --slaids-window-above: 400px;
+  --slaids-window-below: calc(max(0, var(--slaids-panel-up, 1) * 1000 - 999) * 400px);
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  box-sizing: content-box;
+  margin-block: calc(-1 * var(--slaids-window-above)) calc(-1 * var(--slaids-window-below));
+  padding-block: var(--slaids-window-above) var(--slaids-window-below);
+  overflow-x: visible;
+  overflow-y: clip;
+  pointer-events: none;
+}
+
+.pose-box .card-header {
+  translate: 0 calc((1 - var(--slaids-panel-up, 1)) * var(--slaids-panel-travel));
+  pointer-events: auto;
+}
+
+.pose-box .card-header-window ~ .card-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Justeringen et nøkkelbilde gir en tittel, går foran tittelens egen. */
+.pose-box[data-pose-align='left'] > .rich-doc :is(p, .rd-p),
+.pose-box [data-pose-align='left'] > .rich-doc :is(p, .rd-p) {
+  text-align: left !important;
+}
+
+.pose-box[data-pose-align='center'] > .rich-doc :is(p, .rd-p),
+.pose-box [data-pose-align='center'] > .rich-doc :is(p, .rd-p) {
+  text-align: center !important;
+}
+
+.pose-box[data-pose-align='right'] > .rich-doc :is(p, .rd-p),
+.pose-box [data-pose-align='right'] > .rich-doc :is(p, .rd-p) {
+  text-align: right !important;
 }
 
 /* Lagene og delene inni flatene. */
