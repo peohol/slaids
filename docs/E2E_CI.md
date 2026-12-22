@@ -118,6 +118,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |
 | `keyframes-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon spiller de samme nøkkelbildene som lokal visning |
 | `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
+| `keyframes-writing.spec.ts` | – | presentasjon | Skriveeffekten: ett tegn om gangen i leserekkefølge, også i lister og tabeller, uten at linjene eller DOM-en endres |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |
 | `mesh-animation.spec.ts` | – | tema | Animerte mesh-gradienter på scenen og i presentasjonen |
