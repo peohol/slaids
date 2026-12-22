@@ -188,6 +188,39 @@ describe('nøkkelbilder i spilleren', () => {
     expect(drawn).toEqual([plain.id])
   })
 
+  it('tegner kortet i tilstanden til nøkkelbildet begge veier, også når bare nøkkelbildet skifter', () => {
+    // Uten bevegelse er nøkkelbildet det eneste sliden får som er nytt.
+    reducedMotion = true
+    const state = () => host.querySelector<HTMLElement>(`[data-role="current"] [data-element-id="${card.id}"]`)!.dataset.elementState
+    mount(1)
+    expect([at(), state()]).toEqual(['2:0 waiting', 'hidden'])
+    expect([wait(200), state()]).toEqual(['2:1 rest', 'visible'])
+    expect([press('ArrowRight'), state()]).toEqual(['2:2 waiting', 'hidden'])
+    expect([press('ArrowLeft'), state()]).toEqual(['2:1 rest held', 'visible'])
+    expect([press('ArrowLeft'), state()]).toEqual(['2:0 rest held', 'hidden'])
+  })
+
+  it('tar bort bevegelsen når et trykk fullfører overgangen, selv om nøkkelbildet er det samme', () => {
+    const running = new Set<object>()
+    // jsdom har ingen animasjoner; her telles de som er i gang.
+    HTMLElement.prototype.animate = () => {
+      const animation = { currentTime: 0, pause() {}, cancel: () => running.delete(animation) }
+      running.add(animation)
+      return animation as unknown as Animation
+    }
+    try {
+      mount(1)
+      wait(200)
+      wait(300)
+      expect([press('ArrowRight'), running.size > 0]).toEqual(['2:2 moving', true])
+      // Det neste er automatisk, og klokken har ikke gått, så sliden står i dette.
+      expect([press('ArrowRight'), running.size]).toEqual(['2:2 waiting', 0])
+    } finally {
+      act(() => root.render(null))
+      delete (HTMLElement.prototype as { animate?: unknown }).animate
+    }
+  })
+
   it('etterlater ingen tidtakere når presentasjonen avsluttes midt i en serie', () => {
     mount(1)
     wait(300)
