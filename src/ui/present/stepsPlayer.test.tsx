@@ -10,7 +10,7 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTitledCard } from '../../domain/content'
 import { createLeaf, createSplit } from '../../domain/layout'
 import { createPresentation, createSlide } from '../../domain/presentation'
@@ -50,11 +50,16 @@ beforeAll(() => {
   }
 })
 
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
 afterEach(() => {
   if (root) act(() => root!.unmount())
   container?.remove()
   root = null
   container = null
+  vi.useRealTimers()
 })
 
 function mount(startIndex = 0): HTMLElement {
@@ -66,10 +71,12 @@ function mount(startIndex = 0): HTMLElement {
   return container
 }
 
+/** Et trykk, og tid nok til at overgangen er ferdig: et nytt trykk før det ville fullført den (§ 24.2 G). */
 function press(key: string): void {
   act(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   })
+  act(() => vi.advanceTimersByTime(1000))
 }
 
 function position(host: HTMLElement): string {

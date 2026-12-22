@@ -57,12 +57,13 @@ export function easingProgress(easing: KeyframeEasing, time: number): number {
 type TrackEasing = Pick<PropertyTrack, 'property' | 'easing'>
 
 /**
- * Et tittelpanel har innholdspanelet rett inntil endestillingen, så det kan
- * ikke gå forbi den uten at det åpner seg en glipe. Det spretter tilbake i
- * stedet: delen av kurven som går over målet, speiles.
+ * Et tittelpanel har innholdspanelet rett inntil endestillingen, og en justert
+ * tittel har slidekanten eller kortkanten der. Ingen av dem kan gå forbi uten
+ * at det åpner seg en glipe eller teksten kuttes. De spretter tilbake i stedet:
+ * delen av kurven som går over målet, speiles.
  */
 function bounces({ property, easing }: TrackEasing): boolean {
-  return property === 'panel' && easing === 'spring'
+  return easing === 'spring' && (property === 'panel' || property === 'align')
 }
 
 /** Fremdriften i et spor når andelen `time` av varigheten er gått. */
@@ -79,7 +80,14 @@ function bounceCss(track: TrackEasing): string {
   return `linear(${stops.map((stop) => Number(stop.toFixed(4))).join(', ')})`
 }
 
-/** Fremdriften i et spor som CSS. Den samme som `trackProgress`. */
-export function trackEasingCss(track: TrackEasing): string {
-  return bounces(track) ? bounceCss(track) : easingCss(track.easing)
+/**
+ * Fremdriften i et spor som CSS. Den samme som `trackProgress`.
+ *
+ * Safari før 17.2 kjenner ikke `linear(…)`, og Web Animations avviser en
+ * ukjent kurve. Uten `linearStops` lander det som ellers spretter tilbake,
+ * derfor mykt.
+ */
+export function trackEasingCss(track: TrackEasing, linearStops = true): string {
+  if (!bounces(track)) return easingCss(track.easing)
+  return linearStops ? bounceCss(track) : easingCss('ease-out')
 }

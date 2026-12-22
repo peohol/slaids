@@ -5866,8 +5866,9 @@ som manuell aksept.
 **Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
 hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
 med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
-forskyvning, bevegelse og skjult video (H). Ingen flate skriver nøkkelbilder
-ennå. Formulert på grunnlag av
+forskyvning, bevegelse og skjult video (H). B1 og B2 er bygget (22.12.2026):
+kurvene, bevegelsesplanen, tilstandsmaskinen og spilleren (F og G). Ingen flate
+skriver nøkkelbilder ennå. Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6142,10 +6143,12 @@ interface PropertyTrack {
   og den samplede funksjonen (`easingCss`, `easingProgress`). `spring` går
   omtrent 10 % over målet én gang og legger seg til ro. For opasitet og skriving
   brukes `ease-out` i stedet, så verdiene aldri går over grensen eller baklengs;
-  byttet står alt i sporet. For `panel` speiles den delen som går over målet, så
-  tittelpanelet spretter tilbake fra endestillingen og aldri forbi den; ellers
-  ville det åpnet seg en glipe mot innholdspanelet. Rendreren leser derfor
-  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen.
+  byttet står alt i sporet. For `panel` og `align` speiles den delen som går
+  over målet, så tittelpanelet og en justert tittel spretter tilbake fra
+  endestillingen og aldri forbi den; ellers ville det åpnet seg en glipe mot
+  innholdspanelet, eller teksten ville gått ut over kanten. Rendreren leser
+  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen. I
+  nettlesere uten CSS `linear(…)` lander disse to mykt i stedet.
 - **Bakover** spilles overgangen til nøkkelbildet man forlater, baklengs: samme
   spor, uten forsinkelser, høyst 300 ms, `ease-in-out`. En lang skriveeffekt
   skal ikke holde foredragsholderen igjen.
@@ -6198,6 +6201,9 @@ nextDeadline(state): number | null
   fristen eller bevegelsen den bærer, og gjør ingenting.
 - Under en slideovergang er fasen `moving` uten frist. Scenen melder
   `page-settled` når overgangen er ferdig, og straks når ingen overgang spilles.
+- `useKeyframePlayback` gir tilstandsmaskinen klokken. Spilleren bruker den, og
+  editorens forhåndsvisning skal bruke den samme. `data-animating` på
+  `present-view` følger fasen `moving`.
 - `prefers-reduced-motion`: tilstanden skifter straks. Tiden overgangen ellers
   ville tatt, legges til ventetiden før et automatisk nøkkelbilde, så rytmen
   består, og et trykk går alltid videre.
@@ -6277,7 +6283,8 @@ nextDeadline(state): number | null
   Skjermlesere får hele teksten.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
   som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
-  mens den spiller, stoppes den idet overgangen begynner. Automatisk start skjer første gang videoen
+  mens den spiller, stoppes den idet overgangen begynner. Er den åpen i den store
+  visningen, lukkes den. Automatisk start skjer første gang videoen
   blir synlig under besøket på sliden, og ellers gjelder § 26.1 uendret.
 - En animert mesh fortsetter uten omstart: et nøkkelbilde bytter aldri `key`
   eller montering.

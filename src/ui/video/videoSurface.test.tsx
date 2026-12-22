@@ -49,6 +49,7 @@ function capability(overrides: Partial<VideoPlaybackCapability> = {}): VideoPlay
     claimAutoplay: vi.fn(() => true),
     openLarge: null,
     largeOpen: false,
+    closeLarge: null,
     notify: vi.fn(),
     reportCramped: null,
     ...overrides,
@@ -279,6 +280,23 @@ describe('VideoSurface', () => {
 
     rerender(shown(true))
     expect(container.querySelector('iframe')).toBeNull()
+  })
+
+  it('lukker den store visningen av en video som blir skjult i nøkkelbildet', () => {
+    const closeLarge = vi.fn()
+    const shown = (hidden: boolean) => (
+      <PoseDrawingProvider
+        value={{ resolved: new Map([['a', { opacity: hidden ? 0 : 1, x: 0, y: 0, hidden }]]), box: () => null, part: () => ({}) }}
+      >
+        <VideoPlaybackProvider value={capability({ largeOpen: true, closeLarge })}>
+          <VideoSurface video={media()} variant="zone" playKey="a" />
+        </VideoPlaybackProvider>
+      </PoseDrawingProvider>
+    )
+    render(shown(false))
+    expect(closeLarge).not.toHaveBeenCalled()
+    rerender(shown(true))
+    expect(closeLarge).toHaveBeenCalledWith('a')
   })
 
   it('er «ennå ikke målt» til synligheten er kjent, så en senere video ikke tar plassen', () => {

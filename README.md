@@ -2341,9 +2341,10 @@ Regler som gjelder overalt:
   stedene (`reconcileKeyframes`) og har ingen flate ennå. En slide har aldri
   både trinn og nøkkelbilder. Begge tegnes likt: `PagePoseProvider` gir sliden
   tilstanden, DOM-en står i den med en gang, og bevegelsen dit er nettleserens
-  animasjoner oppå (`src/ui/slide/poseMotion.ts`). Beskrivelsene (`describe.ts`) og
-  varslene (`warnings.ts`) er domenekode, så editoren og agentene sier det
-  samme. Agentenes skrivende verktøy ligger ferdige i
+  animasjoner oppå (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én
+  ren tilstandsmaskin (`src/ui/present/keyframePlayback.ts`). Beskrivelsene
+  (`describe.ts`) og varslene (`warnings.ts`) er domenekode, så editoren og
+  agentene sier det samme. Agentenes skrivende verktøy ligger ferdige i
   `src/agent/operations/keyframes.ts`, men registreres først når nøkkelbildene
   erstatter trinnene.
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte

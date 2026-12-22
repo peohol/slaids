@@ -173,6 +173,11 @@ function PlayableVideo({
     setSession(null)
     if (!roomy) setMessage(TOO_SMALL_MESSAGE)
   }
+  // Den store visningen er den samme videoen, så den lukkes når videoen skjules.
+  const { closeLarge, largeOpen } = capability
+  useEffect(() => {
+    if (hidden && largeOpen) closeLarge?.(playKey)
+  }, [closeLarge, hidden, largeOpen, playKey])
   // «Ikke plass» gjelder bare så lenge det er sant.
   const shownMessage = message === TOO_SMALL_MESSAGE && roomy ? null : message
 

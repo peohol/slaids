@@ -25,6 +25,7 @@ export interface PlaybackCapabilityOptions {
   autoplayProviders?: readonly VideoProvider[]
   openLarge?: ((video: VideoMedia, key: string) => void) | null
   largeOpen?: boolean
+  closeLarge?: ((key: string) => void) | null
   notify?: (message: string) => void
   reportCramped?: ((key: string, video: VideoMedia | null) => void) | null
 }
@@ -55,6 +56,7 @@ export function usePlaybackCapability({
   autoplayProviders = NO_PROVIDERS,
   openLarge = null,
   largeOpen = false,
+  closeLarge = null,
   notify = ignore,
   reportCramped = null,
 }: PlaybackCapabilityOptions): VideoPlaybackCapability {
@@ -118,6 +120,7 @@ export function usePlaybackCapability({
       claimAutoplay,
       openLarge,
       largeOpen,
+      closeLarge,
       notify,
       reportCramped,
     }),
@@ -128,6 +131,7 @@ export function usePlaybackCapability({
       autoplayChoice,
       autoplayProviders,
       claimAutoplay,
+      closeLarge,
       largeOpen,
       notify,
       openLarge,

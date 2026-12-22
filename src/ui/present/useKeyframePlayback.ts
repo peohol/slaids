@@ -1,0 +1,73 @@
+/**
+ * Avspillingen av nøkkelbilder på en ekte klokke (§ 24.2 G).
+ *
+ * Reglene står i `keyframePlayback.ts`; denne kroken gir dem hendelsene. Den
+ * har høyst én tidtaker, satt fra `nextDeadline`, og kaster den når tilstanden
+ * endrer seg eller komponenten forsvinner. Presentasjonsmodus og editorens
+ * forhåndsvisning bruker begge denne, så de kan ikke spille ulikt.
+ */
+
+import { useCallback, useEffect, useMemo, useReducer } from 'react'
+import type { MotionPlan } from '../../domain/keyframes/types'
+import type { DeckPage } from '../../domain/pages'
+import { prefersReducedMotion } from '../slide/poseMotion'
+import { nextDeadline, playback, playingPlan, type Playback, type PlaybackEvent } from './keyframePlayback'
+import { clampCursor, type CursorMotion, type NavigationCommand, type PresentationCursor } from './presentationCursor'
+
+export interface KeyframePlayback {
+  playback: Playback
+  /** Markøren, gyldig for sidelisten slik den er nå. */
+  cursor: PresentationCursor
+  /** Bevegelsen som skal vises nå: det samme objektet så lenge den spilles. */
+  plan: MotionPlan | null
+  command: (command: NavigationCommand) => void
+  /** Scenen melder at sidebyttet `motion` står. */
+  pageSettled: (motion: CursorMotion) => void
+}
+
+/**
+ * Sidelisten følger med i hver hendelse, så den alltid regnes mot dekket slik
+ * det er når den kommer – også når mange kommer raskt etter hverandre.
+ */
+function reducer(state: Playback, action: { event: PlaybackEvent; pages: readonly DeckPage[] }): Playback {
+  return playback(state, action.event, action.pages)
+}
+
+/**
+ * `begin` gir tilstanden avspillingen begynner i (`startPlayback`, `playEntry`)
+ * og leses bare når komponenten monteres.
+ */
+export function useKeyframePlayback(pages: readonly DeckPage[], begin: (now: number) => Playback): KeyframePlayback {
+  const [state, dispatch] = useReducer(reducer, begin, (first) => first(performance.now()))
+
+  const command = useCallback(
+    (each: NavigationCommand) =>
+      dispatch({
+        event: { kind: 'command', command: each, now: performance.now(), reducedMotion: prefersReducedMotion() },
+        pages,
+      }),
+    [pages],
+  )
+  const pageSettled = useCallback(
+    (motion: CursorMotion) => dispatch({ event: { kind: 'page-settled', motion, now: performance.now() }, pages }),
+    [pages],
+  )
+
+  useEffect(() => {
+    const deadline = nextDeadline(state)
+    if (deadline === null) return
+    const timer = window.setTimeout(
+      () =>
+        dispatch({
+          event: { kind: 'clock', deadline, now: performance.now(), reducedMotion: prefersReducedMotion() },
+          pages,
+        }),
+      Math.max(0, deadline - performance.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [state, pages])
+
+  const cursor = useMemo(() => clampCursor(state.cursor, pages), [state.cursor, pages])
+  const plan = useMemo(() => playingPlan(state, pages), [state, pages])
+  return { playback: state, cursor, plan, command, pageSettled }
+}
