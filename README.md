@@ -847,7 +847,7 @@ museklikk eller databasetilgang:
 | Operasjon                                                              | Hva den gjør                                  |
 | ---------------------------------------------------------------------- | --------------------------------------------- |
 | `create_presentation`, `add_slide`, `duplicate_slide`, `move_slide`, `delete_slide` | bygger dekket                     |
-| `inspect_slide`, `get_presentation`, `list_presentations`              | finner id-er, geometri, tekst, tema og revisjon; `inspect_slide` gir også kortets `color` og `surfaceEffects` |
+| `inspect_slide`, `get_presentation`, `list_presentations`              | finner id-er, geometri, tekst, tema og revisjon; `inspect_slide` gir også kortets `color` og `surfaceEffects`; nøkkelbildene med beskrivelser, elementene og hierarkiet, og med `keyframe` den samlede tilstanden i ett nøkkelbilde |
 | `split_zone`, `adjust_split`, `delete_zone`, `clear_zone`              | soneinndelingen                               |
 | `reorder_zone`                                                         | flytter en sone til en annen plass blant søsknene; forholdstallet og alt under den følger med |
 | `move_zone_content`                                                    | flytter et helt innhold fra én sone til en annen, med id-ene i behold |
@@ -870,8 +870,8 @@ museklikk eller databasetilgang:
 | `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
 | `set_transition`                                                       | overgangen mellom slides (ingen, krysstoning, toning via mørk bakgrunn) for presentasjonen, en inndeling eller én slide; `null` går tilbake til arv. `inspect_slide` og `get_presentation` viser eget valg, hva som gjelder og hvor det kommer fra |
 | `set_presentation_steps`                                               | presentasjonstrinnene på en innholdsslide (avdekk, skjul, fremhev, opphev fremheving), hele sekvensen på én gang; `inspect_slide` viser trinnene med beskrivelser, utgangstilstanden, målene (`stepTargetId`) og med `step` tilstanden i ett trinn |
-| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `steps` presentasjonstrinn som trolig ikke virker som ment |
-| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `step` slik den ser ut i ett presentasjonstrinn, ellers med alt innhold |
+| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `steps` og `keyframes` presentasjonstrinn og nøkkelbilder som trolig ikke virker som ment |
+| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `step` slik den ser ut i ett presentasjonstrinn, med `keyframe` i ett nøkkelbilde, ellers med alt innhold |
 
 For bilder finnes det nøyaktig to dører inn, to steder et bilde kan stå, to
 operasjoner for å bestemme hvordan et bilde som fyller sonen er beskåret, og én
@@ -2341,7 +2341,11 @@ Regler som gjelder overalt:
   stedene (`reconcileKeyframes`) og har ingen flate ennå. En slide har aldri
   både trinn og nøkkelbilder. Begge tegnes likt: `PagePoseProvider` gir sliden
   tilstanden, DOM-en står i den med en gang, og bevegelsen dit er nettleserens
-  animasjoner oppå (`src/ui/slide/poseMotion.ts`).
+  animasjoner oppå (`src/ui/slide/poseMotion.ts`). Beskrivelsene (`describe.ts`) og
+  varslene (`warnings.ts`) er domenekode, så editoren og agentene sier det
+  samme. Agentenes skrivende verktøy ligger ferdige i
+  `src/agent/operations/keyframes.ts`, men registreres først når nøkkelbildene
+  erstatter trinnene.
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte
   visningen, filmstripen, den offscreen fit-målingen og agentens rendrede
   preview tegner alle `DeckPageView` under `src/styles/slide.css`. Previewet er

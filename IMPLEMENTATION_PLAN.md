@@ -6493,19 +6493,35 @@ skrivende verktøy registreres først i S (M). S fjerner bryteren.
 
 - `inspect_slide`: `keyframes` med id, nummer, overgang, lagret tilstand og
   automatisk beskrivelse; `elements` fra `slideElements`; valgfri `keyframe`
-  gir samlet tilstand der. `get_presentation`: antall per slide og
-  presentasjonens hurtiginnstillinger.
+  gir samlet tilstand der, og hver sone sier hvilket element den er
+  (`elementId`). `get_presentation`: antall per slide og presentasjonens egne
+  hurtiginnstillinger; de innebygde står i beskrivelsen av `edit_keyframes`.
 - `set_keyframes`: erstatter sekvensen atomisk. `edit_keyframes`: en liste med
-  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang,
-  bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller ikke i det
-  hele tatt. `manage_keyframe_presets`: opprett, endre og slett.
+  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang og
+  egen timing, bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller
+  ikke i det hele tatt; en avvisning sier hvilken handling (`actionIndex`).
+  `manage_keyframe_presets`: opprett, endre og slett. Skjemaene avviser et kall
+  med feil form som `INVALID_INPUT` før en kommando ser det. Svaret er
+  sekvensen med beskrivelser og varslene for den.
+- En `keyframe` er id-en eller nummeret, regnet fra 1. Finnes den ikke, er
+  svaret `KEYFRAME_NOT_FOUND` med antallet sliden har.
+- Beskrivelsene og varslene er domenekode (`describe.ts` og `warnings.ts` i
+  `src/domain/keyframes/`), så flaten kan vise de samme.
 - `render_slide_preview`: `keyframe` (id eller nummer). `validate_slide`:
   varsler for innhold som aldri vises, et nøkkelbilde uten forskjell fra det
   forrige, endringer på et element som er skjult av noe over seg, og et element
-  som dekker en video.
+  som dekker en video. Varslene gjelder slides med egne nøkkelbilder; en slide
+  med trinn har varslene i `steps` til S.
 - G1 kan slås sammen før S med lesing, forhåndsvisning og validering. De
   skrivende verktøyene bygges og testes i G1, men registreres først i S, så en
   agent ikke lager nøkkelbilder brukeren ennå ikke kan redigere.
+- **S registrerer dem** ved å legge `keyframeOperations`
+  (`src/agent/operations/keyframes.ts`) til i `src/agent/registry.ts`. S bytter
+  også `PRESENTATION_STEPS_RULE` med `KEYFRAMES_RULE` i
+  `src/server/mcp/instructions.ts`, fjerner trinndelene av lesingen
+  (`presentationSteps`, `stepCount`, `stepTargetId`, `steps`, `step`) og
+  avsnittet om trinn i `docs/AGENT_PRESENTATION_DESIGN.md` § 12, og snur testen
+  som i dag krever at verktøyene ikke er registrert.
 - **Eldre verktøy:** `set_presentation_steps` og `step`-parameteren virker til
   S. Da fjernes de fra verktøylisten, og et kall med det gamle navnet får et
   svar som peker til de nye og ber om at verktøylisten oppdateres. En

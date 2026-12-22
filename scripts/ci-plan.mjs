@@ -240,7 +240,7 @@ export const AREA_RULES = [
     'src/ui/editor/TransitionGroup.tsx',
     'src/domain/keyframes/**',
     'src/domain/commands/{keyframes,keyframeShortcuts,keyframePresets}.ts',
-    'src/domain/{presentation,presentationSteps,contentNames,transitions,deckSlides,referenceSlides,slideChanges}.ts',
+    'src/domain/{presentation,presentationSteps,contentNames,nameList,transitions,deckSlides,referenceSlides,slideChanges}.ts',
   ]),
   area(['mobil'], ['src/ui/editor/compact/**', 'src/ui/editor/shell/**', 'src/ui/workspace/**']),
   area(['bibliotek'], ['src/ui/library/**', 'src/state/libraryActions.ts']),

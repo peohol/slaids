@@ -616,6 +616,22 @@ Et skjult kort beholder plassen sin, så sliden må fortsatt være komponert som
 
 Les målene fra slidens inspeksjon før du skriver trinnene: et element er innholdets egen id (ikke sonens node-id), og en gruppe er id-en til en delt sone. Sjekk resultatet med en rendret forhåndsvisning av utgangstilstanden og av de viktigste trinnene.
 
+### Nøkkelbilder
+
+Et nøkkelbilde sier hvordan hele sliden ser ut på ett tidspunkt. Slaids lager bevegelsen mellom dem, og publikum går videre med samme trykk som ellers. Nøkkelbilder erstatter presentasjonstrinnene. Du kan alt lese, forhåndsvise og kontrollere dem; verktøyene som lager og endrer dem, kommer i verktøylisten når redigeringsflaten i Slaids er byttet. Til da bruker du presentasjonstrinn, og bare på slides uten nøkkelbilder.
+
+Vurderingen er den samme som for trinn: bruk dem bare der rekkefølgen hjelper publikum.
+
+- **Få nøkkelbilder.** De fleste slides trenger ingen, og to–fire er som regel nok. Trenger en slide mange, er den ofte to slides.
+- **Hurtigkommandoene først.** Avdekk, skjul, fremhev og opphev fremheving dekker nesten alle behov, og de lager nøkkelbildene selv, også utgangstilstanden. Sett enkeltverdier bare når det er noe de ikke kan.
+- **Bevegelse bare når den hjelper publikum.** La en forskyvning, en tittel som flytter seg eller et panel som trekkes ned, vise en sammenheng: at noe kommer fra noe annet, eller at to ting hører sammen. Skriveeffekt og sprett passer sjelden, og aldri på flere slides på rad.
+- **Behold standardtimingen.** Automatisk videre passer bare når to bevegelser er ett poeng.
+- **Hvert nøkkelbilde er fullstendig.** Et element du ikke nevner, vises i sin vanlige utforming, ikke «som i forrige». Det som skal være skjult i tre nøkkelbilder, må være skjult i alle tre.
+- **Sliden er fortsatt én helhet.** Et skjult element beholder plassen sin, og nøkkelbilder endrer aldri layout, fit eller tekst. PDF, miniatyrer og redigering viser alt innhold i vanlig utforming.
+- **Ikke dekk en video.** Et element som flyttes inn over en video, skjuler den for publikum.
+
+Les elementene og hierarkiet fra slidens inspeksjon. Et element inne i et annet følger det: er kortet skjult, er tittelen i det også skjult. Se på de viktigste nøkkelbildene i en rendret forhåndsvisning, og les varslene i valideringen før du leverer. Automatiske beskrivelser i inspeksjonen sier hva publikum ser skje i hvert nøkkelbilde; er en av dem «Ingen endring», er nøkkelbildet trolig overflødig.
+
 ## 13. Anti-mønstre
 
 Unngå aktivt:
@@ -649,6 +665,7 @@ Unngå aktivt:
 - asymmetri uten semantisk grunn;
 - tekst lagt inn bare for å fylle tom plass;
 - presentasjonstrinn på hver slide, trinn som avdekker kort én for én uten pedagogisk grunn, eller ulike overganger slide for slide for effektens skyld;
+- mange nøkkelbilder på en slide, eller bevegelse, sprett og skriveeffekt som ikke viser publikum noe;
 - å levere en presentasjon som bare er strukturelt validert, uten at representative slides – særlig med egenprodusert SVG – faktisk er rendret og sett på.
 
 ## 14. Arbeidsflyt
