@@ -140,17 +140,19 @@ test('referansesekvensen bygges i flaten, lagres som fasiten og vises likt overa
     await expect.poll(() => drawnStates(viewport(page)), `scenen, nøkkelbilde ${index + 1}`).toEqual(expectedStates(built, 'reference', index))
     await expectZones(viewport(page), `scenen, nøkkelbilde ${index + 1}`)
   }
+  // Det andre nøkkelbildet går videre av seg selv, så avspillingen stopper aldri i det.
+  const stops = [2, 3, 4, 5, 6]
   // Forhåndsvisningen.
   await page.getByTestId('keyframe-play-from-start').click()
-  for (let index = 1; index < count; index += 1) {
+  for (const index of stops) {
     await playTo(page, index + 1)
     await expect.poll(() => drawnStates(viewport(page)), `forhåndsvisningen, nøkkelbilde ${index + 1}`).toEqual(expectedStates(built, 'reference', index))
   }
   await page.keyboard.press('Escape')
-  // Presentasjonen: fem trykk, der det tredje nøkkelbildet kommer av seg selv.
+  // Presentasjonen: ett trykk til hvert sted den stopper.
   await page.getByTestId('present').click()
   await expectKeyframe(page, built, 'reference', 0)
-  for (const index of [2, 3, 4, 5, 6]) {
+  for (const index of stops) {
     await page.keyboard.press('ArrowRight')
     await expect(presentView(page)).toHaveAttribute('data-playback', 'rest')
     await expectKeyframe(page, built, 'reference', index)

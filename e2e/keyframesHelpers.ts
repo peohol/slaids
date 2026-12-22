@@ -37,12 +37,16 @@ export const selected = (page: Page) => page.getByTestId('keyframe-selected')
 export const row = (page: Page, id: string) => page.locator(`[data-testid="keyframe-element"][data-target="${id}"]`)
 export const element = (page: Page, id: string) => stage(page).locator(`[data-element-id="${id}"]`)
 
-/** Gå videre til nøkkelbilde `number`. Et trykk midt i en overgang fullfører bare den. */
+/**
+ * Gå videre til nøkkelbilde `number`. Et trykk midt i en overgang fullfører bare
+ * den, og det trykkes aldri når målet er nådd. Målet må bli stående til neste
+ * trykk: et som går videre av seg selv, kan være passert før det leses.
+ */
 export async function playTo(page: Page, number: number, next = () => page.keyboard.press('ArrowRight')): Promise<void> {
-  const there = `Nøkkelbilde ${number} av`
   await expect(async () => {
-    if (!(await badge(page).textContent())!.includes(there)) await next()
-    await expect(badge(page)).toContainText(there, { timeout: 100 })
+    const [, current] = /Nøkkelbilde (\d+) av/.exec((await badge(page).textContent())!) ?? []
+    if (Number(current ?? 0) < number) await next()
+    await expect(badge(page)).toContainText(`Nøkkelbilde ${number} av`, { timeout: 100 })
   }).toPass()
 }
 
