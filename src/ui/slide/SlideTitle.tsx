@@ -100,10 +100,11 @@ export function SlideTitle({ rect, align: ordinaryAlign, logoSide = null, hidePi
   }
 
   const edge = slideTitleEdge(metrics.titlePill, align, rect, logoSide)
-  // En kantpille har plass til litt lengre tekst enn en vanlig. Skifter tittelen
-  // justering mellom nøkkelbildene, får teksten den minste plassen i alle, så
-  // skriften er like stor hele veien.
-  const edgeRoom = edge ? edge.outside - (drawing?.titleRealigned ? metrics.titlePill.paddingX : 0) : 0
+  // En kantpille har plass til litt lengre tekst enn en vanlig: bare polstringen
+  // på den ene siden er inne i sonen. Skifter tittelen justering mellom
+  // nøkkelbildene, får teksten den minste plassen i alle, så skriften er like
+  // stor hele veien.
+  const paddedSides = edge && !drawing?.titleRealigned ? 1 : 2
 
   return (
     <div
@@ -120,11 +121,11 @@ export function SlideTitle({ rect, align: ordinaryAlign, logoSide = null, hidePi
           edge={edge}
           fontSize={fontSize}
           marker={marker}
-          // Border-box: sonens bredde minus pillens polstring er nøyaktig
-          // linjen geometrien gir fit-kontrollen (`titleLineRectIn`). En
-          // kantpille er bredere med det som ligger utenfor sonen, og har
-          // akkurat så mye mer polstring.
-          style={{ maxWidth: rect.width + edgeRoom }}
+          // Sonens bredde minus pillens polstring er nøyaktig linjen geometrien
+          // gir fit-kontrollen (`titleLineRectIn`). Bredden er tekstens, uten
+          // polstringen, så plassen skriften tilpasses, er det samme tallet i
+          // hver justering og mens polstringen er i bevegelse.
+          style={{ boxSizing: 'content-box', maxWidth: rect.width - metrics.titlePill.paddingX * paddedSides }}
         >
           {children}
         </TitlePill>

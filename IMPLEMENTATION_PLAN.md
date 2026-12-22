@@ -5868,7 +5868,8 @@ hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
 med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
 forskyvning, bevegelse og skjult video (H). C2 er bygget (22.12.2026):
 justeringen av slidetittel og tittelpanel, og tittelpanelet oppe og nede (H).
-Ingen flate skriver nøkkelbilder ennå. Formulert på grunnlag av
+B1 og B2 er bygget (22.12.2026): kurvene, bevegelsesplanen, tilstandsmaskinen og
+spilleren (F og G). Ingen flate skriver nøkkelbilder ennå. Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6143,10 +6144,12 @@ interface PropertyTrack {
   og den samplede funksjonen (`easingCss`, `easingProgress`). `spring` går
   omtrent 10 % over målet én gang og legger seg til ro. For opasitet og skriving
   brukes `ease-out` i stedet, så verdiene aldri går over grensen eller baklengs;
-  byttet står alt i sporet. For `panel` speiles den delen som går over målet, så
-  tittelpanelet spretter tilbake fra endestillingen og aldri forbi den; ellers
-  ville det åpnet seg en glipe mot innholdspanelet. Rendreren leser derfor
-  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen.
+  byttet står alt i sporet. For `panel` og `align` speiles den delen som går
+  over målet, så tittelpanelet og en justert tittel spretter tilbake fra
+  endestillingen og aldri forbi den; ellers ville det åpnet seg en glipe mot
+  innholdspanelet, eller teksten ville gått ut over kanten. Rendreren leser
+  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen. I
+  nettlesere uten CSS `linear(…)` lander disse to mykt i stedet.
 - **Bakover** spilles overgangen til nøkkelbildet man forlater, baklengs: samme
   spor, uten forsinkelser, høyst 300 ms, `ease-in-out`. En lang skriveeffekt
   skal ikke holde foredragsholderen igjen.
@@ -6199,6 +6202,9 @@ nextDeadline(state): number | null
   fristen eller bevegelsen den bærer, og gjør ingenting.
 - Under en slideovergang er fasen `moving` uten frist. Scenen melder
   `page-settled` når overgangen er ferdig, og straks når ingen overgang spilles.
+- `useKeyframePlayback` gir tilstandsmaskinen klokken. Spilleren bruker den, og
+  editorens forhåndsvisning skal bruke den samme. `data-animating` på
+  `present-view` følger fasen `moving`.
 - `prefers-reduced-motion`: tilstanden skifter straks. Tiden overgangen ellers
   ville tatt, legges til ventetiden før et automatisk nøkkelbilde, så rytmen
   består, og et trykk går alltid videre.
@@ -6259,7 +6265,8 @@ nextDeadline(state): number | null
   regnes ut av tekstens bredde (`slideTitleShape.ts`), og en avbrutt bevegelse
   begynner i en blanding av dem (`titleMotion.ts`). Får tittelen en justering i
   noe nøkkelbilde, settes skriften etter plassen en vanlig pille har, så den er
-  like stor i alle.
+  like stor i alle. Bredden på teksten animeres aldri, bare polstringen: en ny
+  tilpasning av skriften midt i bevegelsen ville ellers målt mot feil plass.
 - **Tom pille.** Skjult eller uskrevet tekst endrer ikke pillens størrelse.
 - **Tittelpanel nede** er panelet flyttet ned bak innholdspanelets overkant og
   beskåret der, så det aldri synes gjennom et gjennomsiktig innholdspanel, i
@@ -6284,7 +6291,8 @@ nextDeadline(state): number | null
   Skjermlesere får hele teksten.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
   som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
-  mens den spiller, stoppes den idet overgangen begynner. Automatisk start skjer første gang videoen
+  mens den spiller, stoppes den idet overgangen begynner. Er den åpen i den store
+  visningen, lukkes den. Automatisk start skjer første gang videoen
   blir synlig under besøket på sliden, og ellers gjelder § 26.1 uendret.
 - En animert mesh fortsetter uten omstart: et nøkkelbilde bytter aldri `key`
   eller montering.
@@ -6500,19 +6508,35 @@ skrivende verktøy registreres først i S (M). S fjerner bryteren.
 
 - `inspect_slide`: `keyframes` med id, nummer, overgang, lagret tilstand og
   automatisk beskrivelse; `elements` fra `slideElements`; valgfri `keyframe`
-  gir samlet tilstand der. `get_presentation`: antall per slide og
-  presentasjonens hurtiginnstillinger.
+  gir samlet tilstand der, og hver sone sier hvilket element den er
+  (`elementId`). `get_presentation`: antall per slide og presentasjonens egne
+  hurtiginnstillinger; de innebygde står i beskrivelsen av `edit_keyframes`.
 - `set_keyframes`: erstatter sekvensen atomisk. `edit_keyframes`: en liste med
-  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang,
-  bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller ikke i det
-  hele tatt. `manage_keyframe_presets`: opprett, endre og slett.
+  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang og
+  egen timing, bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller
+  ikke i det hele tatt; en avvisning sier hvilken handling (`actionIndex`).
+  `manage_keyframe_presets`: opprett, endre og slett. Skjemaene avviser et kall
+  med feil form som `INVALID_INPUT` før en kommando ser det. Svaret er
+  sekvensen med beskrivelser og varslene for den.
+- En `keyframe` er id-en eller nummeret, regnet fra 1. Finnes den ikke, er
+  svaret `KEYFRAME_NOT_FOUND` med antallet sliden har.
+- Beskrivelsene og varslene er domenekode (`describe.ts` og `warnings.ts` i
+  `src/domain/keyframes/`), så flaten kan vise de samme.
 - `render_slide_preview`: `keyframe` (id eller nummer). `validate_slide`:
   varsler for innhold som aldri vises, et nøkkelbilde uten forskjell fra det
   forrige, endringer på et element som er skjult av noe over seg, og et element
-  som dekker en video.
+  som dekker en video. Varslene gjelder slides med egne nøkkelbilder; en slide
+  med trinn har varslene i `steps` til S.
 - G1 kan slås sammen før S med lesing, forhåndsvisning og validering. De
   skrivende verktøyene bygges og testes i G1, men registreres først i S, så en
   agent ikke lager nøkkelbilder brukeren ennå ikke kan redigere.
+- **S registrerer dem** ved å legge `keyframeOperations`
+  (`src/agent/operations/keyframes.ts`) til i `src/agent/registry.ts`. S bytter
+  også `PRESENTATION_STEPS_RULE` med `KEYFRAMES_RULE` i
+  `src/server/mcp/instructions.ts`, fjerner trinndelene av lesingen
+  (`presentationSteps`, `stepCount`, `stepTargetId`, `steps`, `step`) og
+  avsnittet om trinn i `docs/AGENT_PRESENTATION_DESIGN.md` § 12, og snur testen
+  som i dag krever at verktøyene ikke er registrert.
 - **Eldre verktøy:** `set_presentation_steps` og `step`-parameteren virker til
   S. Da fjernes de fra verktøylisten, og et kall med det gamle navnet får et
   svar som peker til de nye og ber om at verktøylisten oppdateres. En

@@ -50,12 +50,22 @@ export async function present(page: Page, deck: Presentation) {
   return view
 }
 
-/** Trykk en tast og stopp bevegelsen før den er kommet noe sted. */
+/**
+ * Trykk en tast og stopp bevegelsen før den er kommet noe sted.
+ *
+ * Tidtakeren spilleren avslutter bevegelsen med, holdes også igjen. Ellers
+ * ville målingene vært et kappløp med den. `finish` lar den gå av.
+ */
 export async function pressAndFreeze(page: Page, key: string): Promise<void> {
   await page.evaluate((pressed) => {
     const poseAnimations = () =>
       document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
     const earlier = new Set(poseAnimations())
+    const host = window as unknown as { heldTimers?: (() => void)[] }
+    const held: (() => void)[] = (host.heldTimers = [])
+    const { setTimeout } = window
+    window.setTimeout = ((run: () => void, ms?: number) =>
+      ms !== undefined && ms > 50 ? -held.push(run) : setTimeout(run, ms)) as typeof window.setTimeout
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true }))
     return new Promise<void>((done) => {
       const freeze = (): void => {
@@ -63,6 +73,7 @@ export async function pressAndFreeze(page: Page, key: string): Promise<void> {
         const animations = poseAnimations()
         if (animations.length === 0 || animations.some((animation) => earlier.has(animation))) return void requestAnimationFrame(freeze)
         animations.forEach((animation) => animation.pause())
+        window.setTimeout = setTimeout
         done()
       }
       freeze()
@@ -146,5 +157,7 @@ export async function finish(page: Page): Promise<void> {
     for (const animation of document.getAnimations()) {
       if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) animation.finish()
     }
+    ;(window as unknown as { heldTimers?: (() => void)[] }).heldTimers?.splice(0).forEach((run) => run())
   })
+  await expect(presentView(page)).not.toHaveAttribute('data-animating', /.*/)
 }

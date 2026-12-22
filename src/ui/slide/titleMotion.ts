@@ -58,8 +58,8 @@ export function slideTitleMoves(title: HTMLElement, shapes: TitleShapes | null, 
   if (title.matches('.slide-title')) return textMoves(title, share(from) - share(to))
   const pill = title.querySelector<HTMLElement>('.title-pill')
   if (!pill || !shapes) return []
-  const style = getComputedStyle(pill)
-  const text = parseFloat(style.width) - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  // Bredden er tekstens, uten polstringen (`SlideTitle`).
+  const text = parseFloat(getComputedStyle(pill).width)
   if (!(text >= 0)) return []
   const shape = (mix: AlignMix): TitleShape => {
     const at = (key: keyof TitleShape): number => mixed(mix, (align) => shapes(align, text)[key])
@@ -77,10 +77,9 @@ export function slideTitleMoves(title: HTMLElement, shapes: TitleShapes | null, 
   const radius = pill.offsetHeight / 2
   // Sonen legger pillen etter målets justering også mens den er smalere eller bredere.
   const laidOut = end.left + (end.width - start.width) * share(to)
-  const frame = ({ width, paddingLeft, paddingRight, roundLeft, roundRight }: TitleShape, distance: number): Keyframe => ({
+  // Bredden animeres ikke: teksten er like bred hele veien, og polstringen gir resten.
+  const frame = ({ paddingLeft, paddingRight, roundLeft, roundRight }: TitleShape, distance: number): Keyframe => ({
     translate: `${distance}px 0px`,
-    width: `${width}px`,
-    maxWidth: 'none',
     flexShrink: '0',
     paddingLeft: `${paddingLeft}px`,
     paddingRight: `${paddingRight}px`,

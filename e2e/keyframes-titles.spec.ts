@@ -36,6 +36,8 @@ import type { ContentSlide, PresentationTheme, TextAlign, TitleDoc } from '../sr
 
 const MS = 4000
 const GLASS = { card: { opacity: 0.4, blur: 14 }, cardTitle: { opacity: 0.6, blur: 10 } }
+/** Tett nok til å se `spring` på det høyeste, som er omtrent midt i. */
+const BOUNCE_TIMES = [0, 0.05, 0.25, 0.35, 0.45, 0.5, 0.55, 0.65, 0.75, 0.9]
 /** Hvert av de seks skiftene, i én sekvens. */
 const ALIGNMENTS: TextAlign[] = ['left', 'center', 'right', 'left', 'right', 'center', 'left']
 
@@ -142,11 +144,18 @@ test.describe('titler i nøkkelbilder', { tag: '@omr-presentasjon' }, () => {
     const start = await titleSeen(page, '.slide-title')
     expect(parseFloat(start.fontSize)).toBeLessThan(50)
     await pressAndFreeze(page, 'ArrowRight')
-    await seek(page, MS / 2)
-    const middle = await titleSeen(page, '.slide-title')
+    // Tilpasningen av skriften kjøres på nytt når pillen endrer størrelse, og må gi det samme svaret underveis.
+    const settled = async () => {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))))
+      return titleSeen(page, '.slide-title')
+    }
+    for (const t of [0.1, 0.5, 0.9]) {
+      await seek(page, MS * t)
+      expect((await settled()).fontSize, `skriften ved ${t * 100} %`).toBe(start.fontSize)
+    }
     await finish(page)
-    const end = await titleSeen(page, '.slide-title')
-    for (const seen of [middle, end]) expect(parseFloat(seen.fontSize)).toBeCloseTo(parseFloat(start.fontSize), 1)
+    const end = await settled()
+    expect(end.fontSize).toBe(start.fontSize)
     expect(end.box.x).toBeGreaterThanOrEqual(47.5)
     expect(end.box.x + end.box.width).toBeLessThanOrEqual(1552.5)
   })
@@ -164,17 +173,52 @@ test.describe('titler i nøkkelbilder', { tag: '@omr-presentasjon' }, () => {
     }
     await present(page, deckOf(slide, { slideTitleStyle: 'edge-pill' }))
     await pressAndFreeze(page, 'ArrowRight')
-    await seek(page, MS / 2)
-    const before = [await titleSeen(page, '.slide-title'), await titleSeen(page, '.card-header')]
-    for (const key of ['ArrowRight', 'ArrowLeft']) {
-      await pressAndFreeze(page, key)
+    await finish(page)
+    await pressAndFreeze(page, 'ArrowRight')
+    const seen = async () => [await titleSeen(page, '.slide-title'), await titleSeen(page, '.card-header')]
+    // «Neste» fullfører en bevegelse. Bare «forrige» snur den, og kan gjøre det igjen underveis.
+    for (const [from, time] of [['nøkkelbilde 3', MS / 2], ['nøkkelbilde 2', 100]] as const) {
+      await seek(page, time)
+      const before = await seen()
+      await pressAndFreeze(page, 'ArrowLeft')
       await seek(page, 0)
-      const after = [await titleSeen(page, '.slide-title'), await titleSeen(page, '.card-header')]
-      after.forEach((seen, index) => expectBetween(seen, before[index], before[index], 0, `etter ${key}`))
+      const after = await seen()
+      after.forEach((title, index) => expectBetween(title, before[index], before[index], 0, `på vei fra ${from}`))
     }
   })
 
   for (const look of TITLED_CARD_STYLES) {
+    test(`med sprett går verken slidetittelen eller tittelpanelet forbi plassen sin (${look})`, async ({ page }) => {
+      const card = { ...createTitledCard('Et tittelpanel'), id: 'kortet' }
+      const at = (align: TextAlign) => {
+        const own: ElementState = { align, motion: { durationMs: MS, easing: 'spring' } }
+        return { [TITLE_NODE_ID]: own, 'kortet#title': own }
+      }
+      const slide: ContentSlide = {
+        ...createSlide({ hasTitle: true, root: createLeaf(card) }),
+        title: titleDoc('En tittel som spretter'),
+        keyframes: [frame('1', at('left')), frame('2', at('right'))],
+      }
+      await present(page, deckOf(slide, { slideTitleStyle: 'pill', titledCardStyle: look }))
+      const places = async () => [(await titleSeen(page, '.slide-title')).text.x, (await titleSeen(page, '.card-header')).text.x]
+      const start = await places()
+      await pressAndFreeze(page, 'ArrowRight')
+      const seen: number[][] = []
+      for (const t of BOUNCE_TIMES) {
+        await seek(page, MS * t)
+        seen.push(await places())
+      }
+      await finish(page)
+      const end = await places()
+      end.forEach((rest, index) => {
+        const xs = seen.map((each) => each[index])
+        expect(rest).toBeGreaterThan(start[index] + 100)
+        expect(Math.max(...xs), 'aldri forbi plassen sin').toBeLessThanOrEqual(rest + 0.5)
+        // Den er nesten framme, og spretter så litt tilbake.
+        expect(Math.min(...xs.slice(xs.findIndex((x) => x > lerp(start[index], rest, 0.9)))), 'spretter tilbake').toBeLessThan(lerp(start[index], rest, 0.93))
+      })
+    })
+
     test(`tittelpanelet i et kort går jevnt mellom alle justeringene (${look})`, async ({ page }) => {
       await expectAlignments(
         page,
@@ -232,17 +276,23 @@ test.describe('titler i nøkkelbilder', { tag: '@omr-presentasjon' }, () => {
         // Innholdspanelet med panelet borte. Hjørnene regnes ikke med: der synes det bak kortet.
         const closed = await shot(page, body)
         await pressAndFreeze(page, 'ArrowRight')
+        const heights = new Map<number, number>()
+        for (const t of BOUNCE_TIMES) {
+          await seek(page, MS * t)
+          heights.set(t, (await drawnAt(page, panel)).y)
+        }
         for (const t of [0.05, 0.25, 0.5, 0.75]) {
           await seek(page, MS * t)
           expect(await drawnAt(page, '.card-body'), `innholdspanelet ved ${t * 100} %`).toEqual(body)
-          const seen = await drawnAt(page, panel)
-          expect(seen.y, 'panelet går aldri forbi plassen sin').toBeGreaterThanOrEqual(body.y - 75 - 60)
           expect(worstDifference(closed, await shot(page, body)), `innholdspanelets piksler ved ${t * 100} %`).toBeLessThanOrEqual(2)
           if (glass) expect(await blurKillers(page), `uskarpheten ved ${t * 100} %`).toEqual([])
         }
         await finish(page)
         await expect(state(page, 'kortet#title')).toHaveAttribute('data-element-state', 'visible')
         expect(await drawnAt(page, '.card-body')).toEqual(body)
+        const rest = (await drawnAt(page, panel)).y
+        for (const [t, y] of heights) expect(y, `panelet går aldri forbi plassen sin (${t * 100} %)`).toBeGreaterThanOrEqual(rest - 0.5)
+        expect(heights.get(0)!, 'panelet kommer nedenfra').toBeGreaterThan(rest + 30)
         expect(watcher.errors).toEqual([])
       })
     }

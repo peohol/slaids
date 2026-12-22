@@ -211,6 +211,33 @@ describe('titlene', () => {
   })
 })
 
+describe('sprett for et tittelpanel og en justering', () => {
+  const easings = (linearStops: boolean) => {
+    vi.stubGlobal('CSS', { supports: (_: string, value: string) => linearStops || !value.startsWith('linear('), registerProperty: () => {} })
+    const { deck, ids } = build(({ b }) => [
+      at('1', { [`${b}#title`]: { panel: 'down', align: 'left' } }),
+      at('2', { [`${b}#title`]: { align: 'right' } }),
+    ])
+    const track = { elementId: `${ids.b}#title`, delayMs: 0, durationMs: 400, easing: 'spring' } as const
+    const motion: MotionPlan = {
+      totalMs: 400,
+      tracks: [{ ...track, property: 'panel', from: 'down', to: 'up' }],
+    }
+    show(deck, { pose: poseOf(deck, 1), motion })
+    return running().flatMap(({ options }) => (options.easing ? [options.easing] : []))
+  }
+
+  it('er rette stykker der nettleseren kan dem', () => {
+    const found = easings(true)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/^linear\(0, /)
+  })
+
+  it('sender aldri linear() til en nettleser som ville avvist den', () => {
+    expect(easings(false)).toEqual(['cubic-bezier(0, 0, 0.58, 1)'])
+  })
+})
+
 describe('direkte flytting', () => {
   it('flytter alt i gruppen utenom det som er forankret, uten å tegne noe på nytt', () => {
     const { deck, ids } = build(({ c }) => [at('1', { [c]: { x: 'right' } })])

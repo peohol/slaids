@@ -55,6 +55,11 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
+/** Om nettleseren kan bruke `linear(…)` som kurve. */
+function knowsLinearStops(): boolean {
+  return window.CSS?.supports?.('animation-timing-function', 'linear(0, 1)') === true
+}
+
 const registered = new Set<string>()
 
 /** Gjør egenskapen til et tall nettleseren kan interpolere. Én gang per navn og side. */
@@ -228,7 +233,7 @@ export class PoseMotionLayer {
         element.animate(keyframes, {
           delay: track.delayMs,
           duration: track.durationMs,
-          easing: trackEasingCss(track),
+          easing: trackEasingCss(track, knowsLinearStops()),
           fill: 'backwards',
           composite,
         })
