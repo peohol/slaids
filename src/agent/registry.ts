@@ -106,7 +106,11 @@ export interface OperationDescription {
 }
 
 export function describeOperations(): OperationDescription[] {
-  return operations.map((operation) => ({
+  return operations.map(describeOperation)
+}
+
+export function describeOperation(operation: AnyAgentOperation): OperationDescription {
+  return {
     name: operation.name,
     toolName: `${AGENT_TOOL_PREFIX}${operation.name}`,
     summary: operation.summary,
@@ -116,7 +120,7 @@ export function describeOperations(): OperationDescription[] {
       io: 'input',
       unrepresentable: 'throw',
     }) as Record<string, unknown>,
-  }))
+  }
 }
 
 /**
@@ -159,22 +163,30 @@ export function agentIssues(issues: readonly z.core.$ZodIssue[], prefix: readonl
   })
 }
 
-/**
- * Run one operation by name.
- *
- * Nothing here throws: an unknown name, input that does not match the schema, a
- * store that refused the write and an outright bug all come back as the same
- * `{ ok: false, error: { code, message } }` envelope, because an agent can only
- * act on what it can read.
- */
+/** Run one operation by name. An unknown name is a typed error, like everything else. */
 export async function runOperation(
   context: AgentContext,
   name: string,
   input: unknown,
 ): Promise<AgentResult<unknown>> {
   const operation = findOperation(name)
-  if (!operation) return { ok: false, error: unknownOperationError(name) }
+  return operation ? executeOperation(context, operation, input) : { ok: false, error: unknownOperationError(name) }
+}
 
+/**
+ * Validate the input and run the operation.
+ *
+ * Nothing here throws: input that does not match the schema, a store that
+ * refused the write and an outright bug all come back as the same
+ * `{ ok: false, error: { code, message } }` envelope, because an agent can only
+ * act on what it can read.
+ */
+export async function executeOperation(
+  context: AgentContext,
+  operation: AnyAgentOperation,
+  input: unknown,
+): Promise<AgentResult<unknown>> {
+  const { name } = operation
   const parsed = operation.input.safeParse(input ?? {})
   if (!parsed.success) {
     return agentErr('INVALID_INPUT', 'Inndataene passer ikke operasjonens skjema.', {

@@ -33,9 +33,10 @@
 import { z } from 'zod'
 import { deckPages, type DeckPage } from '../../domain/pages'
 import { presentationRevision } from '../../domain/revision'
-import { slidePoseAt } from '../../domain/keyframes/pose'
+import { slideKeyframes, slidePoseAt } from '../../domain/keyframes/pose'
 import type { SlidePose } from '../../domain/keyframes/types'
 import { defineOperation, presentationIdSchema, slideIdSchema } from '../operation'
+import { keyframeIndex, keyframeRefSchema } from './keyframesView'
 import { checkedStep, presentationStepSchema } from './stepsView'
 import { loadPresentation } from '../presentation'
 import type { AgentImage } from '../image'
@@ -71,6 +72,8 @@ export interface SlidePreviewView {
    * ble bedt om ett. Uten viser bildet alt innhold.
    */
   step?: number
+  /** Nøkkelbildet bildet viser, bare når det ble bedt om ett. Uten viser bildet alt innhold. */
+  keyframe?: { keyframeId: string; number: number }
   /** The reading this picture shows. Unchanged by rendering — nothing was written. */
   revision: string
   scale: number
@@ -90,7 +93,7 @@ export interface SlidePreviewView {
 export const renderSlidePreviewOperation = defineOperation({
   name: 'render_slide_preview',
   summary:
-    'Rendre én side av dekket til et PNG-bilde med Slaids’ egen renderer, slik den vises for et publikum, og se på resultatet. Endrer ingenting. Over REST kommer bildet som binær respons (`Content-Type: image/png`); send `Accept: application/json` for konvolutten med bildet som base64. Over MCP kommer det som en image-blokk. `slideId` er en slide – vanlig eller inndeling, forsiden inkludert – eller en avledet referanseside. Gradienter, gjennomsiktighet og bakgrunnsuskarphet tegnes som for publikum; en animert mesh-gradient vises som stillbildet ved start. Uten `step` vises alt innhold, også det presentasjonstrinn skjuler; med `step` vises tilstanden i det trinnet.',
+    'Rendre én side av dekket til et PNG-bilde med Slaids’ egen renderer, slik den vises for et publikum, og se på resultatet. Endrer ingenting. Over REST kommer bildet som binær respons (`Content-Type: image/png`); send `Accept: application/json` for konvolutten med bildet som base64. Over MCP kommer det som en image-blokk. `slideId` er en slide – vanlig eller inndeling, forsiden inkludert – eller en avledet referanseside. Gradienter, gjennomsiktighet og bakgrunnsuskarphet tegnes som for publikum; en animert mesh-gradient vises som stillbildet ved start. Uten `step` og `keyframe` vises alt innhold, også det presentasjonstrinn og nøkkelbilder skjuler; med ett av dem vises sliden slik den er i det trinnet eller nøkkelbildet.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({
@@ -109,6 +112,11 @@ export const renderSlidePreviewOperation = defineOperation({
     step: presentationStepSchema.describe(
       'Valgfritt, bare for innholdsslides med presentasjonstrinn: tegn sliden slik publikum ser den i dette trinnet (0 = utgangstilstanden), med skjulte elementer borte og nedtonede elementer nedtonet. Utelatt tegnes alt innhold.',
     ),
+    keyframe: keyframeRefSchema
+      .optional()
+      .describe(
+        'Valgfritt: tegn sliden slik publikum ser den i dette nøkkelbildet, etter id eller nummer (1 er det første). Utelatt tegnes alt innhold. Ikke sammen med `step`.',
+      ),
   }),
   async run(context, input): Promise<AgentResult<SlidePreviewView>> {
     const renderer = context.preview
@@ -141,7 +149,12 @@ export const renderSlidePreviewOperation = defineOperation({
       })
     }
 
+    if (input.step !== undefined && input.keyframe !== undefined) {
+      return agentErr('INVALID_INPUT', 'Oppgi enten step eller keyframe, ikke begge.', { presentationId: presentation.id, slideId: page.id })
+    }
+
     let pose: SlidePose | null = null
+    let keyframe: SlidePreviewView['keyframe']
     if (input.step !== undefined) {
       // Bare en forfattet innholdsslide har trinn; en avledet side har ingen.
       if (page.kind !== 'authored-slide') {
@@ -155,6 +168,20 @@ export const renderSlidePreviewOperation = defineOperation({
       const checked = checkedStep(presentation, page.slide, input.step)
       if (!checked.ok) return checked
       pose = slidePoseAt(page.slide, checked.value)
+    }
+    if (input.keyframe !== undefined) {
+      if (page.kind !== 'authored-slide') {
+        return agentErr('KEYFRAME_NOT_FOUND', 'En avledet side har ingen nøkkelbilder.', {
+          presentationId: presentation.id,
+          slideId: page.id,
+          keyframe: input.keyframe,
+          keyframeCount: 0,
+        })
+      }
+      const index = keyframeIndex(page.slide, input.keyframe)
+      if (!index.ok) return index
+      pose = slidePoseAt(page.slide, index.value)
+      keyframe = { keyframeId: slideKeyframes(page.slide)[index.value].id, number: index.value + 1 }
     }
 
     const rendered = await renderer({
@@ -181,6 +208,7 @@ export const renderSlidePreviewOperation = defineOperation({
       slideId: page.id,
       pageKind: page.kind,
       ...(input.step === undefined ? {} : { step: input.step }),
+      ...(keyframe ? { keyframe } : {}),
       // Read, not written: this is the revision the picture shows, and it is
       // still current for the next mutation.
       revision: presentationRevision(presentation),
