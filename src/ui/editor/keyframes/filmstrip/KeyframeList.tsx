@@ -27,9 +27,6 @@ import { useKeyframeWorkspace } from '../keyframeWorkspaceStore'
 import { keyframeName, transitionSummary } from '../labels'
 import { duplicate, insertAfter, moveTo, remove, removeAll } from './keyframeActions'
 
-/** Det som står ved siden av miniatyren: innrykket, kolonnen med nummer og meny, og kantene. */
-const BESIDE_THUMB = 48
-
 /** Det en skjermleser hører mens et nøkkelbilde dras. */
 function announcements(place: (id: string | number) => number): Announcements {
   return {
@@ -51,7 +48,7 @@ export function KeyframeList({
   drawn: Slide
   /** Nøkkelbildet flaten viser. */
   shownId: string | null
-  /** Bredden på slidens egen miniatyr. */
+  /** Bredden på en miniatyr her; mindre enn slidens egen, se `keyframeWidth`. */
   width: number
 }) {
   const keyframes = useMemo(() => slideKeyframes(slide), [slide])
@@ -115,7 +112,7 @@ export function KeyframeList({
                   index={index}
                   ids={ids}
                   shown={keyframe.id === shownId}
-                  width={width - BESIDE_THUMB}
+                  width={width}
                   onRemove={() => {
                     refocusAfterRemoval.current = remove(slide.id, keyframe.id)
                   }}

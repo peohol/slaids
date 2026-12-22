@@ -51,6 +51,9 @@ import { useEntryMenu, type EntryMenu } from './useEntryMenu'
  */
 const THUMB_WIDTH = 168
 
+/** Miniatyren til et nøkkelbilde i stripen. */
+const KEYFRAME_WIDTH = 148
+
 /** The space between entries. Set from here so the arithmetic below owns it. */
 const STRIP_GAP = 10
 
@@ -91,6 +94,13 @@ export function stripLayout(box: ContainerBox): StripLayout {
   while (perColumn(columns) > widest && perColumn(columns + 1) >= THUMB_WIDTH) columns += 1
   return { columns, width: perColumn(columns) }
 }
+
+/**
+ * Hvor brede nøkkelbildenes miniatyrer er. Ved siden av dem står nummeret og
+ * menyen. Stripen har nettopp plass til det; i oversikten fyller slidens egen
+ * miniatyr hele bredden, så der er nøkkelbildene halvparten så store.
+ */
+export const keyframeWidth = (slideWidth: number, overview: boolean): number => (overview ? slideWidth / 2 : KEYFRAME_WIDTH)
 
 /** Where a scroll box and one of its entries currently are, in CSS pixels. */
 export interface ScrollGeometry {
@@ -622,7 +632,7 @@ export function Filmstrip({
                   }
                 >
                   {keyframes && active && canHaveKeyframes(slide) && (
-                    <KeyframeList slide={slide} drawn={drawn} shownId={shownKeyframeId} width={layout.width} />
+                    <KeyframeList slide={slide} drawn={drawn} shownId={shownKeyframeId} width={keyframeWidth(layout.width, overview)} />
                   )}
                 </SlideThumb>
               )

@@ -956,6 +956,12 @@
   padding-top: 4px;
 }
 
+/* I oversikten er det bredere ved siden av miniatyren enn det er høyt. */
+.filmstrip[data-overview] .filmstrip-keyframe__side {
+  flex-direction: row;
+  padding: 0 0 0 6px;
+}
+
 .filmstrip-keyframe__number {
   min-width: 20px;
   padding: 1px 3px;
@@ -1086,9 +1092,17 @@
   min-height: var(--touch-target);
 }
 
+:root[data-coarse='true'] .filmstrip-keyframe__more {
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+
 :root[data-coarse='true'] .filmstrip-junction__insert {
   width: var(--touch-target);
   height: var(--touch-target);
+  /* Hele flaten kan trykkes, men bare midten tegnes. */
+  border: 9px solid transparent;
+  background-clip: padding-box;
   opacity: 1;
 }
 
