@@ -127,13 +127,19 @@ export function valuesRefusal(elementClass: ElementClass, values: ElementValues)
 
 /** Hvorfor en hurtiginnstilling ikke kan lagres, eller `null`. */
 export function presetRefusal(preset: KeyframePreset): string | null {
-  if (preset.name.trim() === '') return 'Hurtiginnstillingen må ha et navn.'
+  if (!isRecord(preset)) return 'En hurtiginnstilling må være et objekt.'
+  if (typeof preset.id !== 'string' || !preset.id) return 'Hurtiginnstillingen mangler id.'
+  if (typeof preset.name !== 'string' || preset.name.trim() === '') return 'Hurtiginnstillingen må ha et navn.'
   if (preset.name.length > MAX_KEYFRAME_PRESET_NAME_CHARS) {
     return `Navnet på en hurtiginnstilling kan ha høyst ${MAX_KEYFRAME_PRESET_NAME_CHARS} tegn.`
   }
-  if (Object.values(preset.values).every((value) => value === undefined)) {
-    return 'Hurtiginnstillingen må omfatte minst én egenskap.'
-  }
+  if (!ELEMENT_CLASSES.includes(preset.elementClass)) return `Elementklassen må være en av: ${ELEMENT_CLASSES.join(', ')}.`
+  if (!isRecord(preset.values)) return 'Verdiene i hurtiginnstillingen må være et objekt.'
+  const covered = Object.entries(preset.values).filter(([, value]) => value !== undefined)
+  if (covered.length === 0) return 'Hurtiginnstillingen må omfatte minst én egenskap.'
+  // Skjemaet fjerner ukjente felt, så de kan ikke lagres som om de betød noe.
+  const unknown = covered.find(([property]) => !Object.hasOwn(PROPERTY_LABELS, property))
+  if (unknown) return `Ukjent egenskap: ${unknown[0]}.`
   return valuesRefusal(preset.elementClass, preset.values)
 }
 
@@ -144,10 +150,10 @@ export function presetsRefusal(presets: readonly KeyframePreset[]): { message: s
   }
   const ids = new Set<string>()
   for (const [index, preset] of presets.entries()) {
-    if (ids.has(preset.id)) return { message: 'To hurtiginnstillinger har samme id.', index }
-    ids.add(preset.id)
     const message = presetRefusal(preset)
     if (message) return { message, index }
+    if (ids.has(preset.id)) return { message: 'To hurtiginnstillinger har samme id.', index }
+    ids.add(preset.id)
   }
   return null
 }

@@ -6353,26 +6353,36 @@ vanlige nøkkelbilder og lagrer ingenting om seg selv:
 
 | Kommando på nøkkelbilde *k* | Resultat |
 |---|---|
-| **Avdekk** | Elementene skjules i *k* og i de sammenhengende nøkkelbildene før der de vises. Et nytt nøkkelbilde etter *k* viser dem og blir valgt. De sammenhengende etter det, der de er skjult, viser dem også |
-| **Skjul** | Nytt nøkkelbilde etter *k* der de er skjult. De sammenhengende etter det, der de vises, skjuler dem også |
+| **Avdekk** | Elementene skjules i *k* og i de sammenhengende nøkkelbildene før der de vises. Et nytt nøkkelbilde etter *k* viser dem og blir valgt. Var de skjult i *k*, viser de sammenhengende etter det, der de er skjult, dem også |
+| **Skjul** | Nytt nøkkelbilde etter *k* der de er skjult. Vistes de i *k*, skjuler de sammenhengende etter det, der de vises, dem også |
 | **Fremhev** | Nytt nøkkelbilde etter *k* der målet har 100 %, og alt annet synlig innhold har høyst 30 %. En tidligere fremheving erstattes dermed |
 | **Opphev fremheving** | Nytt nøkkelbilde etter *k* der alt synlig innhold har 100 % |
 
 Avdekk og Skjul gjelder altså til elementet uansett skifter mellom skjult og
 synlig, så det ikke dukker opp igjen eller forsvinner i neste nøkkelbilde.
-Senere skifter brukeren har laget, består. De skriver **bare opasitet**, og
-«skjult» og «vises» betyr her samlet opasitet lik 0 og over 0, ikke `hidden`:
-Et element som er flyttet ut av sliden, beholder forskyvningen sin i alle
-nøkkelbilder. Fremhev og Opphev endrer bare det nye nøkkelbildet.
+Senere skifter brukeren har laget, består, også når elementet alt har den
+ønskede synligheten i *k*. Fremhev og Opphev endrer bare det nye nøkkelbildet.
 
-Fremhev og Opphev skriver bare opasiteten på **innholdsnivået** (kort, bilde,
-beholder, video, og tittel og undertittel på en inndeling), aldri på grupper,
-deler eller slidetittelen, så faktoren ganges aldri to ganger. Er målet en
-gruppe, unntas alt innhold under den; er det en del, unntas innholdet den hører
-til; er det slidetittelen, dempes alt innhold. Er målet skjult, vises det bare i
-det nye nøkkelbildet og er skjult igjen i det neste; er det skjult av en gruppe,
-flyttes skjulingen ned til søsknene der. Innhold som alt har lavere egen
-opasitet enn 30 %, beholder den.
+Alle fire skriver **bare opasitet**, og «skjult» og «synlig» betyr samlet
+opasitet lik 0 og over 0, ikke `hidden`: Et element som er flyttet ut av sliden,
+beholder forskyvningen sin og regnes som synlig. En gruppe tegner ingenting
+selv, så den er også skjult når alt innholdet i den er det.
+
+**Å vise et skjult mål** gjøres likt i Avdekk og Fremhev, og bare nuller endres.
+Målet får 100 % der dets egen verdi er 0. Er det skjult av noe over seg – en
+gruppe, kortet eller et panel – settes det til 100 %, og søsknene på hvert nivå
+ned til målet får 0 i stedet, så bare det valgte kommer frem. Andre verdier over
+og under målet står.
+
+Fremhev og Opphev skriver ellers bare opasiteten på **innholdsnivået** (kort,
+bilde, beholder, video, og tittel og undertittel på en inndeling), aldri på
+grupper, deler eller slidetittelen, så faktoren ganges aldri to ganger. Er målet
+en gruppe, unntas alt innhold under den; er det en del, unntas innholdet den
+hører til; er det slidetittelen, dempes alt innhold. Det unntatte innholdet får
+100 % der det er synlig. Et skjult mål vises først etter regelen over, og
+dempingen regnes av det som da er synlig: Søsken som var skjult med målet,
+forblir skjult og dempes ikke. Innhold som alt har lavere egen opasitet enn
+30 %, beholder den.
 
 Kommandoene husker ikke hvem som satte en verdi. Opphev overstyrer derfor også
 en opasitet brukeren har valgt på innholdet, for eksempel «Dempet», men bare i
@@ -6380,10 +6390,11 @@ det nye nøkkelbildet; de tidligere er urørt. Opasitet på grupper og deler
 består.
 
 På en slide uten nøkkelbilder opprettes det første i samme angresteg. Tre kort
-avdekkes derfor med tre valg og tre trykk: A, B, C gir fire nøkkelbilder. Er
-elementet skjult av en gruppe over seg, flyttes skjulingen ned til søsknene, så
-bare det valgte kommer frem. Hver kommando kan også brukes på nøkkelbilde *k*
-selv i stedet for å lage et nytt.
+avdekkes derfor med tre valg og tre trykk: A, B, C gir fire nøkkelbilder.
+`revealOneByOne` gjør det samme for alt innholdet på sliden i ett angresteg.
+Hver kommando kan også brukes på nøkkelbilde *k* selv i stedet for å lage et
+nytt: Avdekk lar da målet komme frem i *k* og skjuler det i de sammenhengende
+før.
 
 Hurtiginnstillinger (F, `src/domain/keyframes/presets.ts`):
 
@@ -6399,8 +6410,25 @@ opasitetsinnstilling lar forskyvningen stå. Verdiene kopieres når den brukes;
 senere endringer av den påvirker ingenting. Den tilbys elementer i samme
 klasse, og `object` også for `title`. De innebygde for `object` er Normal,
 Skjult, Dempet (80 %), Fremhevet (y −20), Før landing (0 %, y −30) og Før
-oppstigning (0 %, y 30), alle med x 0. De innebygde står i koden, ikke i
+oppstigning (0 %, y 30), alle med x 0. `title` har i tillegg Utenfor venstre, og
+de andre klassene har noen få som bare gjelder dem (Trukket ned, Uskrevet og
+Skrevet, foruten Normal, Skjult og Dempet). De innebygde står i koden, ikke i
 dokumentet, og kan ikke endres. Høyst 50 egne per presentasjon.
+
+Kommandoene avvises som de andre i D: `INVALID_KEYFRAMES` når målene, `into`
+eller nøkkelbildene er feil, også når et kall fra en agent har feil type, og
+`KEYFRAME_NOT_FOUND`. For hurtiginnstillinger gjelder i tillegg
+`INVALID_KEYFRAME_PRESET` (ugyldig, innebygd eller passer ikke elementet) og
+`KEYFRAME_PRESET_NOT_FOUND`. Id-er som begynner med `builtin:`, er forbeholdt de
+innebygde.
+
+Der flaten viser flere elementer som ett nivå (`sameAs`, B), skrives hver
+egenskap på elementet som bærer den: opasiteten til et enslig tekstfelt på
+beholderen, skriveeffekten på feltet. Flaten og kommandoene bruker de samme
+funksjonene for dette (`shownElement` og `propertyOwner` i
+`src/domain/keyframes/levels.ts`, F). Et slikt nivå tilbys innstillingene for
+begge klasser, uten de innebygde som bare gjentar en annen. Hurtigkommandoene
+skriver også på elementet flaten viser.
 
 ### L. Migrering og eldre klienter
 
@@ -6476,7 +6504,7 @@ prototypen er et grunnlag for vurderingen, ikke kode som slås sammen.
 | **C** Rendring | `src/ui/slide/**`, `slide.css`, videoflatens synlighet | **C1**: provider, opasitet, forskyvning, bevegelseslaget, video, måling av rammer, `setLiveOffset` · **C2**: slidetittel, inndelinger og tittelpaneler · **C3**: skriving |
 | **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx`, `src/ui/editor/steps/**` til S | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
 | **E** Filmstripe | `Filmstrip.tsx`, `FilmstripInsert.tsx`, `keyframes/filmstrip/` | **E1**: miniatyrer, operasjoner og piltaster |
-| **F** Hurtigvalg | `commands/keyframeShortcuts.ts`, `keyframes/presets.ts`, `commands/keyframePresets.ts`, `ui/editor/keyframes/shortcuts/` | **F1**: domenet · **F2**: kontrollene i flaten |
+| **F** Hurtigvalg | `commands/keyframeShortcuts.ts`, `keyframes/presets.ts`, `keyframes/levels.ts`, `commands/keyframePresets.ts`, `ui/editor/keyframes/shortcuts/` | **F1**: domenet · **F2**: kontrollene i flaten |
 | **G** Agenter | `src/agent/**` ellers, `src/render/**` (forhåndsvisningen), serveradaptere, agentdokumentasjon | **G1**: operasjonene og forhåndsvisningen |
 | **H** Integrasjon | `docs/KEYFRAMES_QA.md`, testdekket, tverrgående e2e, e2e-testene for trinn (C1 bytter testkrokene i dem, S fjerner det som ikke lenger gjelder), ytelsesmåling | **H1**: testplan, dekk og målinger av dagens nivå · **H2**: sluttkontroll |
 

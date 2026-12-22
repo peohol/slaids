@@ -15,10 +15,10 @@
 
 import { create } from 'zustand'
 import { canHaveKeyframes, slideElements, type SlideElement } from '../../../domain/keyframes/elements'
+import { shownElement } from '../../../domain/keyframes/levels'
 import { slideKeyframes } from '../../../domain/keyframes/pose'
 import type { ElementId } from '../../../domain/keyframes/types'
 import type { PresentationTheme, Slide } from '../../../domain/types'
-import { shownElement } from './hitTest'
 
 /**
  * Forhåndsvisningene: overgangen inn til valgt nøkkelbilde, sekvensen fra
