@@ -120,7 +120,12 @@ test('en hurtiginnstilling brukes med ett trykk, og verdiene er en kopi', { tag:
   await menu('Gi nytt navn …')
   await expect(name).toBeFocused()
   await name.fill('Borte')
+  // Escape lukker bare skjemaet, både fra feltet og fra en knapp, og valget står.
   await name.press('Escape')
+  await expect(preset(page, 'Svak')).toBeVisible()
+  await expect(selected(page)).toHaveAttribute('data-target', automatic.second)
+  await menu('Gi nytt navn …')
+  await page.getByTestId('keyframe-preset-save').press('Escape')
   await expect(preset(page, 'Svak')).toBeVisible()
   await expect(selected(page)).toHaveAttribute('data-target', automatic.second)
   await menu('Gi nytt navn …')
