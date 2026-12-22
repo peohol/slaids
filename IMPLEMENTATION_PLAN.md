@@ -5942,15 +5942,16 @@ type KeyframeEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'sprin
 | `waitMs` | 0 | 0–60 000 hele ms |
 | `delayMs` | 0 | 0–10 000 hele ms |
 | `easing` | `ease-in-out` | de fem over |
-| `opacity` | 1 | lagret: ethvert tall i 0–1; nye valg: steg på 0,1 |
+| `opacity` | 1 | ethvert tall i 0–1; kontrollene i flaten har steg på 0,1 |
 | `x`, `y` | 0 | hele px i 1600 × 900, begrenset som i E |
 | nøkkelbilder per slide | – | høyst 60 |
 
-Kommandoene godtar en ny opasitet bare på et steg, eller en verdi sliden
-allerede har for elementet (samme mønster som § 15.6 D). **Stegene er en regel
-for valg, ikke for lagring.** Skjemaet, innlastingen og avstemmingen godtar
-hele området og runder aldri av. Eldre nedtoninger som 0,35 består derfor, og
-det gjør også produktet når en gruppe forsvinner (0,5 × 0,35 = 0,175, se D).
+**Stegene på 10 % er en regel for kontrollene i flaten, ikke for dataene.**
+Skjemaet, innlastingen, avstemmingen og kommandoene godtar hele området og
+runder aldri av. Eldre nedtoninger som 0,35 består derfor, også når de lagres i
+en hurtiginnstilling og brukes på andre elementer, og det gjør også produktet
+når en gruppe forsvinner (0,5 × 0,35 = 0,175, se D). Agentene får beskjed om å
+bruke steg på 10 %, men avvises ikke uten.
 Flaten viser slike verdier i hele prosent. Standardverdier lagres aldri. Alt dette står ett sted, `src/domain/keyframes/model.ts`.
 
 `keyframes` og `presentationSteps` kan aldri stå på samme slide. Miniapp-,
@@ -6063,10 +6064,21 @@ strukturendring på grunn av nøkkelbilder.
   Forskyvning flytter bare tegningen, aldri soner.
 - **Rammen** til et element er boksen det tegnes i, med skyggen når det kaster
   en, og hele pillen når tittelen har en. En gruppes ramme omslutter
-  elementene under den i ordinær plassering. `elementFrames(slide, geometry,
-  measured?)` (A) er den ene kilden. Tittel- og inndelingspiller er så brede
-  som teksten, så rendreren (C) gir den målte bredden i `measured`; uten den
-  brukes tekstestimatoren.
+  elementene under den før forskyvning. Tittelens ramme følger justeringen i
+  nøkkelbildet. `elementFrames(slide, geometry, pose, measured?)` (A) er den ene
+  kilden.
+- **Tekstbrede rammer** – tittel- og inndelingspiller, og tittelpanelet i kort
+  med fane eller svevende tittel – kjenner bare rendreren nøyaktig. Den (C) gir
+  dem i `measured`. Uten måling er rammen den største boksen geometrien gir
+  elementet, aldri et tekstestimat. **En umålt ramme omslutter derfor alltid den
+  tegnede**, og grensene den gir, er aldri trangere. Følgen er:
+  - et tall som setter elementet helt utenfor i flaten, begrenses aldri av
+    kommandoen, så ingen stripe blir stående igjen;
+  - et tall som går lenger enn den tegnede rammen tilsier, begrenses når sliden
+    tegnes;
+  - umålt `hidden` tar bare feil én vei: Et tekstbredt element kan være meldt
+    som synlig selv om det så vidt er utenfor, men aldri som skjult mens
+    publikum ser det. Kantforankring er nøyaktig begge steder.
 - For rammen `x, y, w, h` på en slide `W × H` går samlet forskyvning fra
   `−(x + w)` til `W − x` og fra `−(y + h)` til `H − y`. Et elements egne
   grenser er disse minus forskyvningen over det, og 0 er alltid lov.
@@ -6074,11 +6086,9 @@ strukturendring på grunn av nøkkelbilder.
   begrenses når det settes, og på nytt når det tegnes; det lagrede tallet
   endres aldri av at geometrien endres.
 - Kantnavn og tall blir til piksler ett sted, i `resolvePose` (A, C over).
-  Rendreren og redigeringsflaten kaller den med målte rammer. Kommandoene (som
-  begrenser tall når de settes), valideringen og agentene kaller den med rammer
-  fra tekstestimatoren. Rammene til soner, grupper og alt innhold, også video,
-  kommer fra geometrien og er identiske begge steder. Bare bredden på tittel- og
-  inndelingspiller kan avvike, og der gjelder det målte for det publikum ser.
+  Rendreren og redigeringsflaten kaller den med målte rammer; kommandoene,
+  valideringen og agentene uten måling. Rammene til soner, grupper og alt
+  innhold, også video, kommer fra geometrien og er identiske begge steder.
   Spilleren kaller den ikke og måler aldri.
 - **Tegnerekkefølge:** slidetittel, soner i lesefølge, logo,
   fremdriftsindikator. Rekkefølgen er den samme i alle nøkkelbilder. Hver sone
