@@ -617,6 +617,8 @@ function bodyFrom(content: ZoneContent, carriedTitle: RichDoc | null): CardBody 
     weights: weights && weights.length === base.subfields.length ? weights : base.weights,
     subfields: base.subfields.map((field, index) => ({
       ...field,
+      // Det er samme felt med nytt utseende, så nøkkelbildene for det består (§ 24.2 D).
+      id: source?.subfields[index]?.id ?? field.id,
       doc: docs[index] ?? emptyDoc(),
       ...(source?.subfields[index]?.verticalAlign
         ? { verticalAlign: source.subfields[index].verticalAlign }

@@ -24,6 +24,7 @@
  * editor og agentverktøy – bruker grensene, valideringen og avledningen her.
  */
 
+import { isRecord } from './record'
 import { hexToRgb, normalizeHex } from './color'
 import { err, ok, type Result } from './result'
 import type { PresentationTheme } from './types'
@@ -231,10 +232,6 @@ const COLOR_TEXT = 'color må være en farge som #rrggbb.'
 export function isBoxShadowValue(property: BoxShadowNumber, value: unknown): value is number {
   const range = BOX_SHADOW_RANGES[property]
   return typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Hvorfor en verdi ikke er en gyldig, fullstendig skygge, eller `null` når den er det. */
