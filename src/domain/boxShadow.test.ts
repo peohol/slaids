@@ -105,7 +105,7 @@ describe('boxShadowOrDefault', () => {
   })
 })
 
-describe('skyggen tonet av presentasjonstrinn', () => {
+describe('skyggen tonet av nøkkelbilder', () => {
   it('ganger hver farges dekkevne med trinnets faktor, og er lik skyggen uten den', () => {
     const plain = boxShadowCss(DEFAULT_BOX_SHADOW)
     const scaled = factorScaledShadow(plain)
