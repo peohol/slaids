@@ -473,6 +473,16 @@ describe('oppslagene i dette repoet', () => {
     expect(lookUpRepo(['README.md']).docsImported).toBe(false)
   })
 
+  it('finner enhetstestene som importerer en hjelpefil, også gjennom en annen hjelpefil', () => {
+    const { readers } = lookUpRepo(['e2e/keyframesDeck.ts', 'e2e/deckParts.ts'])
+    // `deckParts.ts` importeres av testpresentasjonene, og aldri av enhetstestene selv.
+    for (const file of ['e2e/keyframesDeck.ts', 'e2e/deckParts.ts']) {
+      expect(readers![file], file).toEqual(
+        expect.arrayContaining(['src/domain/keyframes/warnings.test.ts', 'src/domain/keyframesTestDeck.test.ts']),
+      )
+    }
+  })
+
   it('finner spesifikasjonene som bruker en hjelpefil, og de visuelle spesifikasjonene', () => {
     const { specUsers, visualSpecs } = lookUpRepo(['e2e/stepsPlayer.ts'])
     expect(specUsers!['e2e/stepsPlayer.ts']).toContain('e2e/presentation-steps.spec.ts')

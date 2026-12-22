@@ -377,7 +377,7 @@ export function tagPattern(tag) {
  *
  * `lookups` er det som må slås opp i repoet, gjort på forhånd så denne er ren:
  * - `readers[fil]`: enhetstestene som leser filen som tekst (dokumenter, stilark,
- *   testfiler);
+ *   testfiler), og de som importerer en hjelpefil for nettlesertestene;
  * - `specUsers[fil]`: nettleserspesifikasjonene som bruker en hjelpefil;
  * - `visualSpecs`: spesifikasjonene med de visuelle testene;
  * - `docsImported`: om kode i appen importerer dokumentasjon;
@@ -721,22 +721,27 @@ function findReaders(file) {
   return unique(needles.flatMap((needle) => grepFiles(['-F', needle, '--', ...TEST_FILES])))
 }
 
-/** Nettleserspesifikasjonene som bruker en hjelpefil i `e2e/`, også gjennom andre hjelpefiler. */
-function findSpecUsers(file) {
+/**
+ * Testene som bruker en hjelpefil i `e2e/`, også gjennom andre hjelpefiler:
+ * nettleserspesifikasjonene, og enhetstestene som importerer den. Importen har
+ * ingen filendelse, så `findReaders` finner ikke enhetstestene.
+ */
+function findSupportUsers(file) {
   const seen = new Set([file])
   const queue = [file]
   const specs = new Set()
+  const unitTests = new Set()
   while (queue.length > 0) {
-    const current = queue.shift()
-    const name = current.split('/').pop().replace(/\.ts$/, '')
-    for (const user of grepFiles(['-F', name, '--', 'e2e'])) {
+    const path = queue.shift().replace(/\.ts$/, '')
+    for (const test of grepFiles(['-F', '-e', `${path}'`, '-e', `${path}"`, '--', ...TEST_FILES])) unitTests.add(test)
+    for (const user of grepFiles(['-F', path.split('/').pop(), '--', 'e2e'])) {
       if (seen.has(user)) continue
       seen.add(user)
       if (/^e2e\/[^/]+\.spec\.ts$/.test(user)) specs.add(user)
       else if (/\.ts$/.test(user)) queue.push(user)
     }
   }
-  return [...specs].sort()
+  return { specs: [...specs].sort(), unitTests: [...unitTests].sort() }
 }
 
 /** Spesifikasjonene med de visuelle testene: de som slås på med `SLAIDS_VISUAL`. */
@@ -748,14 +753,17 @@ function findVisualSpecs() {
 export function lookUpRepo(changedFiles) {
   const kinds = new Map(changedFiles.map((file) => [file, classifyFile(file).kind]))
   const readable = new Set(['dokumentasjon', 'stil', 'nettlesertest', 'nettleserstøtte', 'referansebilde'])
+  const support = new Map(changedFiles.filter((file) => kinds.get(file) === 'nettleserstøtte').map((file) => [file, findSupportUsers(file)]))
   return {
     deleted: changedFiles.filter((file) => !existsSync(file)),
     docsImported: findDocsImported(),
     visualSpecs: findVisualSpecs(),
-    readers: Object.fromEntries(changedFiles.filter((file) => readable.has(kinds.get(file))).map((file) => [file, findReaders(file)])),
-    specUsers: Object.fromEntries(
-      changedFiles.filter((file) => kinds.get(file) === 'nettleserstøtte').map((file) => [file, findSpecUsers(file)]),
+    readers: Object.fromEntries(
+      changedFiles
+        .filter((file) => readable.has(kinds.get(file)))
+        .map((file) => [file, unique([...findReaders(file), ...(support.get(file)?.unitTests ?? [])])]),
     ),
+    specUsers: Object.fromEntries([...support].map(([file, { specs }]) => [file, specs])),
   }
 }
 
