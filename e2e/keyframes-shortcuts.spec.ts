@@ -6,7 +6,7 @@
 
 import { expect, test, type Page } from './fixtures'
 import { clickSlide, watchForErrors } from './helpers'
-import { badge, element, openKeyframes, playTo, row, selected } from './keyframesHelpers'
+import { badge, element, openKeyframes, path, playTo, row, selectLast, selected } from './keyframesHelpers'
 
 const command = (page: Page, id: 'reveal' | 'hide' | 'highlight' | 'clear') => page.getByTestId(`keyframe-command-${id}`)
 const preset = (page: Page, name: string) => page.getByTestId('keyframe-preset').getByText(name, { exact: true })
@@ -147,6 +147,7 @@ test('bare innstillingene som passer det valgte, vises', { tag: '@omr-presentasj
   await expect(command(page, 'reveal')).toBeVisible()
 
   // Slidetittelen har både forskyvning og skrevet tekst, men de lagres hver for seg.
+  await selectLast(page)
   await row(page, opacity.title).click()
   await page.getByTestId('keyframe-preset-new').click()
   const [offset, written] = ['Forskyvning', 'Skrevet tekst'].map((label) => page.getByRole('checkbox', { name: label }))
@@ -155,6 +156,9 @@ test('bare innstillingene som passer det valgte, vises', { tag: '@omr-presentasj
   await page.getByRole('checkbox', { name: 'Justering' }).uncheck()
   await written.check()
   await expect(offset).toBeDisabled()
+  // Skjemaet er rullet frem til høyre, og stien står fortsatt der den sier hva som er valgt.
+  await page.getByTestId('theme-group-keyframe-motion').scrollIntoViewIfNeeded()
+  await expect(path(page).locator('[aria-current]')).toBeInViewport()
   await page.getByTestId('keyframe-preset-name').fill('Uskrevet tittel')
   await page.getByTestId('keyframe-preset-save').click()
   await expect(preset(page, 'Uskrevet tittel')).toHaveAttribute('aria-pressed', 'true')

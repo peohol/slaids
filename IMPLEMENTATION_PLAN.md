@@ -6356,6 +6356,15 @@ viktigste:
 - En slide uten nøkkelbilder viser alt innhold. Den første endringen lager det
   første nøkkelbildet i samme angresteg.
 
+- Hurtigvalgene (F2) står blant gruppene for det valgte: kommandoene først, og
+  hurtiginnstillingene foran «Bevegelsen hit». En kommando som lager et nytt
+  nøkkelbilde, velger det. «Dette» i stedet for «Nytt nøkkelbilde» gjelder til
+  det byttes tilbake.
+- En ny hurtiginnstilling omfatter alt det valgte har, til noe krysses av. Det
+  som ikke kan lagres sammen, som forskyvning og skrevet tekst på slidetittelen,
+  kan ikke krysses av samtidig. Den lagres fra ett element om gangen. Navnet kan
+  endres uten at verdiene gjør det.
+
 Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
 
 **Kan bygges før vurderingen**, fordi det ikke avhenger av utformingen:
@@ -6469,7 +6478,7 @@ eller nøkkelbildene er feil, også når et kall fra en agent har feil type, og
 `KEYFRAME_NOT_FOUND`. For hurtiginnstillinger gjelder i tillegg
 `INVALID_KEYFRAME_PRESET` (ugyldig, innebygd eller passer ikke elementet) og
 `KEYFRAME_PRESET_NOT_FOUND`. Id-er som begynner med `builtin:`, er forbeholdt de
-innebygde.
+innebygde, også når en presentasjon lastes inn.
 
 Der flaten viser flere elementer som ett nivå (`sameAs`, B), skrives hver
 egenskap på elementet som bærer den: opasiteten til et enslig tekstfelt på

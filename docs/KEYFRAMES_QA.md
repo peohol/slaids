@@ -198,7 +198,7 @@ Filnavnene er forslag til de er skrevet. `keyframes-*.spec.ts` er nye.
 | Video (H) | `keyframes-video.spec.ts`: en skjult video har ingen aktiv spiller, starter ikke og stopper når den skjules; aldri to aktive |
 | Mesh (H) | `keyframes-motion.spec.ts`: samme lag i DOM-en gjennom alle nøkkelbilder, og den beveger seg videre |
 | Sekvensen bygges i grensesnittet (O) | `keyframes-workspace.spec.ts`: alle sju nøkkelbildene laget med mus og tastatur, og det lagrede dokumentet holdt mot fasiten |
-| Avdekk tre kort (K) | `keyframes-workspace.spec.ts`: tre valg og tre trykk gir fire nøkkelbilder; antall trykk telles |
+| Avdekk tre kort (K) | `keyframes-shortcuts.spec.ts`: tre valg og tre trykk gir fire nøkkelbilder; antall trykk telles |
 | Redigering og avspilling er like (J, O) | `keyframes-workspace.spec.ts`: scenen, forhåndsvisningen og presentasjonen gir samme tilstand og samme bilde |
 | Tekst og soner kan ikke endres i flaten (J) | `keyframes-workspace.spec.ts`: skriving, drag og Delete på scenen endrer verken tekst eller soner |
 | Et drag er ett angresteg (J) | `keyframes-workspace.spec.ts`: 60 pekerbevegelser gir én ny versjon og én lagring; Escape gir ingen |

@@ -17,6 +17,7 @@ import { create } from 'zustand'
 import { canHaveKeyframes, slideElements, type SlideElement } from '../../../domain/keyframes/elements'
 import { shownElement } from '../../../domain/keyframes/levels'
 import { slideKeyframes } from '../../../domain/keyframes/pose'
+import type { MeasuredBoxes } from '../../../domain/keyframes/offsets'
 import type { ElementId } from '../../../domain/keyframes/types'
 import type { PresentationTheme, Slide } from '../../../domain/types'
 
@@ -64,6 +65,11 @@ export interface KeyframeWorkspaceState {
   previewRun: number
   /** Sliden slik den var ved forrige `sync`: der leses hva som var nærmest det som forsvant. */
   known: KeyframeSnapshot | null
+  /**
+   * Målene av det scenen har tegnet (§ 24.2 E), så kontrollene regner en kant om
+   * til det samme tallet som et drag. Bare `useMeasuredElements` skriver dem.
+   */
+  measured: MeasuredBoxes
 
   /**
    * Stem valget av mot sliden som vises nå. En annen slide begynner på nytt på
@@ -96,6 +102,7 @@ export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) =>
   audience: false,
   shortcutInto: 'new',
   previewRun: 0,
+  measured: new Map(),
 
   sync: (snapshot) => {
     if (!snapshot) {

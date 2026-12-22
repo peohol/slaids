@@ -114,8 +114,9 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `interactive-authoring.spec.ts` | – | media | Miniappmalene tegnes i alle temavarianter |
 | `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
 | `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
-| `keyframes-compact.spec.ts` | – | presentasjon, mobil | Redigeringsflaten for nøkkelbilder på liten skjerm: velge, skjule, angre og spille av uten tastatur |
+| `keyframes-compact.spec.ts` | – | presentasjon, mobil | Redigeringsflaten for nøkkelbilder på liten skjerm: velge, skjule, bruke hurtigvalg, angre og spille av uten tastatur |
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |
+| `keyframes-shortcuts.spec.ts` | ja | presentasjon | Kjernen: tre kort avdekkes med tre valg og tre trykk, og en hurtiginnstilling brukes, lagres, endres og slettes. Presentasjon: fremheving, og hvilke innstillinger som passer det valgte |
 | `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, og en slide uten nøkkelbilder |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |

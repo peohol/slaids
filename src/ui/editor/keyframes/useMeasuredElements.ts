@@ -4,14 +4,16 @@
  *
  * Målt på nytt når sliden eller nøkkelbildet endres, og når en skrift er
  * lastet. En tittellinje settes i størrelse et bilde etter at den er tegnet
- * (`titleFit.ts`), så hver måling gjentas rett etter.
+ * (`titleFit.ts`), så hver måling gjentas rett etter. Målene står i den delte
+ * butikken, for kontrollene regner med de samme rammene.
  */
 
-import { useCallback, useLayoutEffect, useState, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, type RefObject } from 'react'
 import type { KeyframedSlide } from '../../../domain/keyframes/elements'
 import type { MeasuredBoxes } from '../../../domain/keyframes/offsets'
 import type { SlidePose } from '../../../domain/keyframes/types'
 import { measureElements, sameMeasures } from '../../slide/poseMeasure'
+import { useKeyframeWorkspace } from './keyframeWorkspaceStore'
 
 const NOTHING: MeasuredBoxes = new Map()
 
@@ -21,11 +23,11 @@ export function useMeasuredElements(
   slide: KeyframedSlide,
   pose: SlidePose,
 ): [MeasuredBoxes, () => MeasuredBoxes] {
-  const [measured, setMeasured] = useState(NOTHING)
+  const measured = useKeyframeWorkspace((state) => state.measured)
   const measure = useCallback((): MeasuredBoxes => {
     if (!rootRef.current) return NOTHING
     const boxes = measureElements(rootRef.current)
-    setMeasured((current) => (sameMeasures(current, boxes) ? current : boxes))
+    if (!sameMeasures(useKeyframeWorkspace.getState().measured, boxes)) useKeyframeWorkspace.setState({ measured: boxes })
     return boxes
   }, [rootRef])
   useLayoutEffect(() => {

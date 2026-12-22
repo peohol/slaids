@@ -18,7 +18,7 @@ import { newKeyframeId } from '../../../domain/ids'
 import type { KeyframedSlide, SlideElement } from '../../../domain/keyframes/elements'
 import { levelOf, propertyOwner } from '../../../domain/keyframes/levels'
 import { KEYFRAME_DEFAULT_EASING, KEYFRAME_DEFAULT_MS } from '../../../domain/keyframes/model'
-import { elementFrames, offsetInPixels, offsetLimits, type FrameGeometry, type Offset } from '../../../domain/keyframes/offsets'
+import { elementFrames, offsetInPixels, offsetLimits, type FrameGeometry, type MeasuredBoxes, type Offset } from '../../../domain/keyframes/offsets'
 import { resolvePose, slideKeyframes } from '../../../domain/keyframes/pose'
 import type {
   ElementId,
@@ -64,9 +64,17 @@ export function ownValues<P extends ElementProperty>(owners: readonly SlideEleme
   })
 }
 
-/** Hvor langt et element selv er forskjøvet, i hele px, også når det er lagt ved en kant. */
-export function ownOffset({ slide, geometry, pose }: { slide: KeyframedSlide; geometry: FrameGeometry; pose: SlidePose }, { id, parentId }: SlideElement): Offset {
-  const frames = elementFrames(slide, geometry, pose)
+/**
+ * Hvor langt et element selv er forskjøvet, i hele px, også når det er lagt ved
+ * en kant. `measured` er scenens mål; uten dem ville en kort tittel fått kanten
+ * til den største rammen den kan ha, langt utenfor der den er tegnet.
+ */
+export function ownOffset(
+  { slide, geometry, pose }: { slide: KeyframedSlide; geometry: FrameGeometry; pose: SlidePose },
+  measured: MeasuredBoxes,
+  { id, parentId }: SlideElement,
+): Offset {
+  const frames = elementFrames(slide, geometry, pose, measured)
   const frame = frames.get(id)
   const own = pose.get(id)
   if (!frame || !own) return { x: 0, y: 0 }

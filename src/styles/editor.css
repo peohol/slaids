@@ -6663,6 +6663,21 @@ span.theme-shadow__color {
   gap: 8px;
 }
 
+/* Er gruppene bredere enn flaten, blir stien stående når de rulles sidelengs. */
+.theme-workspace[data-shell='desktop'] .theme-workspace__body:has(> .kf-workspace) {
+  container-type: inline-size;
+}
+
+.theme-workspace[data-shell='desktop'] .kf-workspace {
+  width: max-content;
+  min-width: 100%;
+}
+
+.theme-workspace[data-shell='desktop'] .kf-path {
+  width: fit-content;
+  max-width: 100cqi;
+}
+
 /* Tallfeltene står på linje med det de hører til. */
 .kf-workspace .gradient-number {
   flex-direction: row;
@@ -6732,11 +6747,11 @@ span.theme-shadow__color {
 }
 
 /* Hurtigvalgene brytes på flere linjer, så de andre gruppene får plass ved siden av. */
-.kf-commands {
+.theme-workspace[data-shell='desktop'] .kf-commands {
   max-width: 215px;
 }
 
-.kf-presets {
+.theme-workspace[data-shell='desktop'] .kf-presets {
   max-width: 290px;
 }
 
@@ -6745,7 +6760,7 @@ span.theme-shadow__color {
   align-items: center;
 }
 
-.kf-preset .btn {
+:root:not([data-coarse='true']) .kf-preset .btn {
   width: 22px;
   height: 25px;
 }
