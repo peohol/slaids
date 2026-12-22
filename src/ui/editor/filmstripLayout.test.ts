@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
-import { stripLayout } from './Filmstrip'
+import { stripLayout } from './filmstripLayout'
 
 /** How tall a thumbnail of this width is drawn. */
 function heightOf(width: number): number {

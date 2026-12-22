@@ -17,6 +17,7 @@ import { create } from 'zustand'
 import { canHaveKeyframes, slideElements, type SlideElement } from '../../../domain/keyframes/elements'
 import { shownElement } from '../../../domain/keyframes/levels'
 import { slideKeyframes } from '../../../domain/keyframes/pose'
+import type { MeasuredBoxes } from '../../../domain/keyframes/offsets'
 import type { ElementId } from '../../../domain/keyframes/types'
 import type { PresentationTheme, Slide } from '../../../domain/types'
 
@@ -52,10 +53,21 @@ export interface KeyframeWorkspaceState {
   selection: readonly ElementId[]
   /** Scenen viser nøyaktig det publikum ser, uten omriss og markeringer. */
   audience: boolean
-  /** Forhåndsvisningen som pågår. Hvor langt den er kommet, eier avspilleren. */
+  /** Elementet pekeren er over i stien eller i «Alle elementer»; scenen viser hvor det er. */
+  pointed: ElementId | null
+  /** Forhåndsvisningen som pågår. */
   preview: KeyframePreview | null
+  /** Nøkkelbildet forhåndsvisningen er kommet til, så filmstripen kan følge den. `null` uten forhåndsvisning. */
+  previewKeyframeId: string | null
+  /** Teller avspillingene, så den samme kan startes på nytt mens den spilles. */
+  previewRun: number
   /** Sliden slik den var ved forrige `sync`: der leses hva som var nærmest det som forsvant. */
   known: KeyframeSnapshot | null
+  /**
+   * Målene av det scenen har tegnet (§ 24.2 E), så kontrollene regner en kant om
+   * til det samme tallet som et drag. Bare `useMeasuredElements` skriver dem.
+   */
+  measured: MeasuredBoxes
 
   /**
    * Stem valget av mot sliden som vises nå. En annen slide begynner på nytt på
@@ -69,17 +81,24 @@ export interface KeyframeWorkspaceState {
    */
   selectKeyframe: (keyframeId: string, slideId?: string) => void
   select: (elements: readonly ElementId[]) => void
+  point: (element: ElementId | null) => void
   setAudience: (audience: boolean) => void
   play: (preview: KeyframePreview) => void
-  stop: () => void
+  /** Avspilleren er kommet til dette nøkkelbildet. */
+  reach: (keyframeId: string) => void
+  /** Stopp forhåndsvisningen. Med `here` blir nøkkelbildet den var kommet til, valgt. */
+  stop: (here?: boolean) => void
 }
 
-const FRESH = { keyframeId: null, selection: [] as readonly ElementId[], preview: null, known: null }
+const STOPPED = { preview: null, previewKeyframeId: null }
+const FRESH = { keyframeId: null, selection: [] as readonly ElementId[], pointed: null, ...STOPPED, known: null }
 
 export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) => ({
   slideId: null,
   ...FRESH,
   audience: false,
+  previewRun: 0,
+  measured: new Map(),
 
   sync: (snapshot) => {
     if (!snapshot) {
@@ -89,24 +108,38 @@ export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) =>
     const state = get()
     const same = state.slideId === snapshot.slideId
     if (same && state.known === snapshot) return
-    const { keyframeId, selection, preview, known } = same ? state : FRESH
+    const { keyframeId, selection, known } = same ? state : FRESH
     set({
       slideId: snapshot.slideId,
       keyframeId: nearestKeyframe(keyframeId, known?.keyframes ?? [], snapshot.keyframes),
       selection: survivingSelection(selection, known?.elements ?? [], snapshot.elements),
-      // Uten nøkkelbilder er det ingenting å spille.
-      preview: snapshot.keyframes.length === 0 ? null : preview,
+      // Det som pekes på, kan være borte.
+      pointed: null,
+      // Endres sliden under en forhåndsvisning, er det ikke lenger den som spilles.
+      ...STOPPED,
       known: snapshot,
     })
   },
   selectKeyframe: (keyframeId, slideId) => {
     const other = slideId !== undefined && slideId !== get().slideId
-    set(other ? { slideId, ...FRESH, keyframeId } : { keyframeId, preview: null })
+    set(other ? { slideId, ...FRESH, keyframeId } : { keyframeId, ...STOPPED })
   },
   select: (elements) => set({ selection: [...new Set(elements)] }),
+  point: (pointed) => {
+    if (get().pointed !== pointed) set({ pointed })
+  },
   setAudience: (audience) => set({ audience }),
-  play: (preview) => set({ preview }),
-  stop: () => set({ preview: null }),
+  play: (preview) => {
+    const { keyframeId, previewRun } = get()
+    if (keyframeId !== null) set({ preview, previewRun: previewRun + 1, previewKeyframeId: null, pointed: null })
+  },
+  reach: (previewKeyframeId) => {
+    if (get().preview !== null) set({ previewKeyframeId })
+  },
+  stop: (here = false) => {
+    const { previewKeyframeId, keyframeId } = get()
+    set({ ...STOPPED, keyframeId: here && previewKeyframeId !== null ? previewKeyframeId : keyframeId })
+  },
 }))
 
 /**

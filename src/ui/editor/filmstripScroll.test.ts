@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { centredScrollTop, type ScrollGeometry } from './Filmstrip'
+import { centredScrollTop, type ScrollGeometry } from './filmstripLayout'
 
 /** A list of `count` entries, each `step` tall, scrolled to `scrollTop`. */
 function geometryOf(index: number, scrollTop: number, count = 20, step = 120): ScrollGeometry {

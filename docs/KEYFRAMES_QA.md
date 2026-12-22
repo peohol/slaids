@@ -311,6 +311,10 @@ tegninger per tastetrykk. Det er ikke en følge av nøkkelbildene, men opptil 60
 innrykkede miniatyrer i tillegg gjør det merkbart dyrere. E1 bør derfor sørge for
 at miniatyrer som ikke er endret, ikke tegnes på nytt.
 
+**Rettet i E1.** Målt i ett dekk med 60 sider og én runde: å skrive ett tegn
+tegner 1 miniatyr (før 60), å bytte slide 2 (120), å åpne dekket 23 (180) og å
+åpne arbeidsflaten 0 (360).
+
 H legger til målinger for dra av element, utfolding og endring av ett
 nøkkelbilde når flaten finnes.
 

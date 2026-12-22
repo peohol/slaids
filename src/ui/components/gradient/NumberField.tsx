@@ -14,7 +14,12 @@ import { formatNumber, parseNumber } from './format'
 
 export interface NumberFieldProps {
   label: string
-  value: number
+  /** `null`: feltet står tomt, fordi det ikke er ett tall å vise (flere valgte med ulike verdier). */
+  value: number | null
+  /** Skrives i feltet når det er tomt, som «ulik». */
+  placeholder?: string
+  /** Tallet piltastene regner fra når feltet er tomt. */
+  stepFrom?: number
   onCommit: (value: number) => void
   /** Skrives etter tallet, som «%» eller «°». */
   unit?: string
@@ -34,6 +39,8 @@ export interface NumberFieldProps {
 export function NumberField({
   label,
   value,
+  placeholder,
+  stepFrom = 0,
   onCommit,
   unit,
   step = 1,
@@ -46,7 +53,7 @@ export function NumberField({
   const id = useId()
   /** Det som er skrevet i feltet og ikke lagret ennå; `null` viser verdien utenfra. */
   const [draft, setDraft] = useState<string | null>(null)
-  const text = draft ?? format(value)
+  const text = draft ?? (value === null ? '' : format(value))
   const input = useRef<HTMLInputElement>(null)
   const editing = draft !== null
 
@@ -78,6 +85,7 @@ export function NumberField({
           inputMode="decimal"
           aria-label={hideLabel ? label : undefined}
           value={text}
+          placeholder={placeholder}
           disabled={disabled}
           data-testid={testId}
           onChange={(event) => setDraft(event.target.value)}
@@ -92,7 +100,7 @@ export function NumberField({
             }
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
               event.preventDefault()
-              const current = parseNumber(text) ?? value
+              const current = parseNumber(text) ?? value ?? stepFrom
               const direction = event.key === 'ArrowUp' ? 1 : -1
               const size = event.shiftKey ? step * 10 : step
               commit(stepper ? stepper(current, direction, event.shiftKey) : current + direction * size)

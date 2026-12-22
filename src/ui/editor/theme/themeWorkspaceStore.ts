@@ -34,26 +34,35 @@ import { readPref, writePref } from '../../../state/prefs'
 import { useEditorStore } from '../../../state/store'
 import { cancelFontChoices } from '../fontChoice'
 import { retainRestoreLogo, themeRestorePoint, type ThemeRestorePoint } from '../themeTemplates'
+import { keyframesEnabled } from '../keyframes/keyframesEnabled'
 import { isThemeTab, type ThemeTabId } from './themeTabs'
 
 /** Hvilket av de to skallene flaten tegnes i. Høyde og eksempel huskes per skall. */
 export type ThemeShell = 'desktop' | 'compact'
 
 /**
- * Hva bunnflaten viser (§ 24.1 I): temaet eller sidens presentasjonstrinn. De
- * deler én flate – samme høyde, sammenfolding og kikk – og ett er åpent om
- * gangen. Valget huskes mellom økter som en UI-preferanse.
+ * Hva bunnflaten viser (§ 24.1 I, § 24.2 J): temaet, eller det sliden går
+ * gjennom når den presenteres – nøkkelbildene, eller presentasjonstrinnene så
+ * lenge nøkkelbildene er bak bryteren sin. De deler én flate – samme høyde,
+ * sammenfolding og kikk – og ett er åpent om gangen. Valget huskes mellom
+ * økter som en UI-preferanse.
  */
-export const BOTTOM_SURFACES = [
-  { id: 'theme', label: 'Tema', icon: 'palette' },
-  { id: 'steps', label: 'Presentasjonstrinn', icon: 'steps' },
-] as const
+const SURFACES = {
+  theme: { id: 'theme', label: 'Tema', icon: 'palette', show: 'Vis temavalgene' },
+  steps: { id: 'steps', label: 'Presentasjonstrinn', icon: 'steps', show: 'Vis presentasjonstrinnene' },
+  keyframes: { id: 'keyframes', label: 'Nøkkelbilder', icon: 'steps', show: 'Vis nøkkelbildene' },
+} as const
 
-export type BottomSurface = (typeof BOTTOM_SURFACES)[number]['id']
+export type BottomSurface = keyof typeof SURFACES
+
+/** Flatene personen kan velge mellom. */
+export function bottomSurfaces() {
+  return [SURFACES.theme, keyframesEnabled() ? SURFACES.keyframes : SURFACES.steps]
+}
 
 function readSurface(): BottomSurface {
   const stored = readPref<unknown>('bottomWorkspace.surface', 'theme')
-  return BOTTOM_SURFACES.some((surface) => surface.id === stored) ? (stored as BottomSurface) : 'theme'
+  return bottomSurfaces().find((surface) => surface.id === stored)?.id ?? 'theme'
 }
 
 /** Høyden flaten åpner med før personen har valgt en selv, i CSS-piksler. */
@@ -107,7 +116,7 @@ function readHoverOpens(): boolean {
 export interface ThemeWorkspaceState {
   /** Om flaten hører til en presentasjon som er åpen i editoren. */
   open: boolean
-  /** Hva flaten viser: temaet eller presentasjonstrinnene. */
+  /** Hva flaten viser. */
   surface: BottomSurface
   tab: ThemeTabId
   /** Sammenfoldet: bare fanerekken vises. Flaten kan ikke lukkes helt. */
@@ -135,7 +144,7 @@ export interface ThemeWorkspaceState {
   attach: (presentation: Presentation, expanded?: boolean) => void
   /** Editoren lukkes: flaten hører ikke lenger til noen presentasjon. */
   detach: () => void
-  /** Vis temaet eller presentasjonstrinnene; å velge er å be om å se, så flaten foldes ut. */
+  /** Bytt hva flaten viser; å velge er å be om å se, så den foldes ut. */
   setSurface: (surface: BottomSurface) => void
   setTab: (tab: ThemeTabId) => void
   /** Fold ut og la den stå. */
@@ -201,7 +210,7 @@ export const useThemeWorkspace = create<ThemeWorkspaceState>((set, get) => ({
   },
   setSurface: (surface) => {
     writePref('bottomWorkspace.surface', surface)
-    // Eksemplet hører til temaet; det står ikke igjen over presentasjonstrinnene.
+    // Eksemplet hører til temaet; det står ikke igjen over noe annet.
     set({ surface, ...UNFOLDED, ...(surface === 'theme' ? {} : { example: NO_EXAMPLE }) })
   },
   setTab: (tab) => {
