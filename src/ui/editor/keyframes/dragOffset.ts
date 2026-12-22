@@ -35,19 +35,24 @@ export function snapStops(axis: DragAxis, fromPx: number, box: Rect, zone: Rect)
  * Stoppet draget står fast i, eller `null`: det nærmeste innenfor `SNAP_PX`.
  * `scale` er skjermpiksler per enhet på sliden.
  *
- * Aksen må være i bevegelse før magneten drar i den: ellers ville en liten
- * forskyvning nedover hoppet til midten når elementet dras bortover. Står
- * elementet på et stopp fra før, holdes det der.
+ * `awake` sier om draget har beveget seg langs aksen (`wakes`). Før det drar
+ * ikke magneten i den: ellers ville en liten forskyvning nedover hoppet til
+ * midten når elementet dras bortover. Står elementet på et stopp fra før,
+ * holdes det der.
  *
  * Magneten endrer bare det som vises og lagres, aldri den oppsamlede
  * bevegelsen (`AxisDrag`), så elementet tar igjen pekeren når den går videre.
  */
-export function snapStop(delta: number, stops: readonly number[], scale: number): number | null {
-  const moving = Math.abs(delta) * scale >= DRAG_THRESHOLD_PX
+export function snapStop(delta: number, stops: readonly number[], scale: number, awake: boolean): number | null {
   const distance = (stop: number): number => Math.abs(delta - stop)
   return stops
-    .filter((stop) => (moving || stop === 0) && distance(stop) * scale <= SNAP_PX)
+    .filter((stop) => (awake || stop === 0) && distance(stop) * scale <= SNAP_PX)
     .reduce<number | null>((best, stop) => (best === null || distance(stop) < distance(best) ? stop : best), null)
+}
+
+/** Om en bevegelse på `delta` langs en akse er stor nok til å vekke magneten. Den er våken resten av draget. */
+export function wakes(delta: number, scale: number): boolean {
+  return Math.abs(delta) * scale >= DRAG_THRESHOLD_PX
 }
 
 /** Kantene et element kan være forankret rett utenfor: den nedre og den øvre grensen på aksen. */
