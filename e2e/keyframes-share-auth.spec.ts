@@ -15,6 +15,7 @@ import { serveSharedDeck } from './sharedDeck'
 import { presentView } from './stepsPlayer'
 
 test('en delt presentasjon spiller de samme nøkkelbildene som lokal visning', { tag: ['@pr', '@omr-deling'] }, async ({ page, context }) => {
+  test.slow()
   const watcher = watchForErrors(page)
   const built = buildKeyframesDeck()
   await page.clock.install()

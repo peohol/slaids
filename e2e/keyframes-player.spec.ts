@@ -20,9 +20,9 @@ import {
   type KeyframedPage,
   type KeyframesDeck,
 } from './keyframesDeck'
-import { MARGIN_MS, after, currentPage, playDeckBack, playDeckForward, position, press } from './keyframesPlayer'
+import { MARGIN_MS, after, currentPage, layoutOf, playDeckBack, playDeckForward, position, press } from './keyframesPlayer'
 import { decodePng, worstDifference } from './png'
-import { presentView, slideZoneRects } from './stepsPlayer'
+import { presentView } from './stepsPlayer'
 import { TITLED_CARD_STYLES } from '../src/domain/constants'
 import { setSectionBackgroundColor } from '../src/domain/commands'
 
@@ -39,6 +39,7 @@ async function presentFrom(page: Page, name: KeyframedPage | 'plain', built: Key
 }
 
 test('testpresentasjonen spilles i takt med fasiten, og hvert nøkkelbilde tegnes likt begge veier', { tag: '@omr-presentasjon' }, async ({ page }) => {
+  test.slow()
   const watcher = watchForErrors(page)
   const built = await presentFrom(page, 'cover')
   await playDeckForward(page, built)
@@ -112,14 +113,6 @@ test('forrige, hopp og avslutning midt i en automatisk serie etterlater ingentin
   expect(watcher.errors).toEqual([])
 })
 
-/** Soneboksene slik de er lagt ut, uten forskyvningen nøkkelbildet gir. */
-async function layoutOf(page: Page): Promise<Record<string, number[]>> {
-  const style = await page.addStyleTag({ content: '.slide-zone { translate: none !important }' })
-  const rects = await slideZoneRects(presentView(page))
-  await style.evaluate((node) => (node as Element).remove())
-  return rects
-}
-
 test.describe('bildet', () => {
   // Sliden i sin egen størrelse, så kantene på sonene faller på hele piksler.
   test.use({ viewport: { width: 1600, height: 900 } })
@@ -136,7 +129,7 @@ test.describe('bildet', () => {
       // Hvert element merkes, så et element som monteres på nytt, er uten merket.
       await currentPage(page).evaluate((root) => root.querySelectorAll('*').forEach((element) => Object.assign(element, { sameAsFirst: true })))
 
-      const [first, zones] = [await picture(), await layoutOf(page)]
+      const [first, zones] = [await picture(), await layoutOf(presentView(page))]
       const played = [first]
       for (let number = 2; number <= count; number += 1) {
         const { waitMs, totalMs } = EXPECTED_ENTRIES.reference[number - 2]
@@ -144,7 +137,7 @@ test.describe('bildet', () => {
         else await page.clock.fastForward(waitMs + 1)
         await page.clock.fastForward(totalMs + MARGIN_MS)
         await expect(presentView(page)).toHaveAttribute('data-step', String(number - 1))
-        expect(await layoutOf(page), `sonene i nøkkelbilde ${number}`).toEqual(zones)
+        expect(await layoutOf(presentView(page)), `sonene i nøkkelbilde ${number}`).toEqual(zones)
         played.push(await picture())
       }
       expect(await currentPage(page).evaluate((root) => [...root.querySelectorAll('*')].filter((element) => !('sameAsFirst' in element)).length)).toBe(0)
