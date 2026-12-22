@@ -12,7 +12,7 @@ import {
   type PresentationCursor,
 } from './presentationCursor'
 
-/** En side med `steps` trinn; `null` er en inndeling, som aldri har trinn. */
+/** En side med `steps` eldre trinn, som leses som nøkkelbilder; `null` er en inndeling uten. */
 function pageWith(steps: number | null): DeckPage {
   if (steps === null) return authoredPage(createSection({ title: 'Del' }))
   const slide = createSlide()
@@ -133,6 +133,14 @@ describe('direkte navigasjon', () => {
     })
   })
 
+  it('hopper til et bestemt nøkkelbilde på en side, uten overgang', () => {
+    expect(navigate(middle, { goto: 4, step: 1 }, pages)).toEqual({
+      cursor: { page: 4, step: 1 },
+      motion: { kind: 'page', from: 2, to: 4, direction: 1, adjacent: false },
+    })
+    expect(navigate(middle, { goto: 1, step: 9 }, pages).cursor).toEqual({ page: 1, step: 2 })
+  })
+
   it('holder et hopp innenfor dekket', () => {
     const start = cursorAt(0, pages)
     expect(navigate(start, { goto: 99 }, pages).cursor).toEqual({ page: 4, step: 0 })
@@ -176,9 +184,13 @@ describe('når dekket endrer seg under publikum', () => {
     expect(navigate({ page: 9, step: 9 }, 'prev', pages).cursor).toEqual({ page: 1, step: 1 })
   })
 
-  it('gir bare forfattede innholdsslides trinn', () => {
+  it('teller nøkkelbildene etter det første, også på inndelinger, men aldri på avledede sider', () => {
     const steps = pageWith(2)
     expect(pageStepCount(steps)).toBe(2)
+    const keyframes = [{ id: 'kf-1' }, { id: 'kf-2' }, { id: 'kf-3' }]
+    expect(pageStepCount(authoredPage({ ...createSlide(), keyframes }))).toBe(2)
+    expect(pageStepCount(authoredPage({ ...createSection({ title: 'Del' }), keyframes }))).toBe(2)
+    expect(pageStepCount(authoredPage({ ...createSlide(), keyframes: [{ id: 'kf-1' }] }))).toBe(0)
     if (steps.kind !== 'authored-slide') throw new Error('forventet en forfattet slide')
     expect(pageStepCount({ kind: 'reference-slide', id: 'r', slide: steps.slide })).toBe(0)
     expect(pageStepCount({ kind: 'qr', id: 'qr', shareUrl: 'https://slaids.example/s/x' })).toBe(0)

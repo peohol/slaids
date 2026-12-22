@@ -6132,11 +6132,13 @@ interface PropertyTrack {
   egne egenskaper og arves ikke av delene inni det. `totalMs` er slutten på det
   siste sporet.
 - **Kurver** (`src/domain/keyframes/easing.ts`): én tabell gir både CSS-verdien
-  og den samplede funksjonen. `spring` går omtrent 10 % over målet én gang og
-  legger seg til ro. For opasitet og skriving brukes `ease-out` i stedet, så
-  verdiene aldri går over grensen eller baklengs. For `panel` speiles den delen
-  som går over målet, så tittelpanelet spretter tilbake fra endestillingen og
-  aldri forbi den; ellers ville det åpnet seg en glipe mot innholdspanelet.
+  og den samplede funksjonen (`easingCss`, `easingProgress`). `spring` går
+  omtrent 10 % over målet én gang og legger seg til ro. For opasitet og skriving
+  brukes `ease-out` i stedet, så verdiene aldri går over grensen eller baklengs;
+  byttet står alt i sporet. For `panel` speiles den delen som går over målet, så
+  tittelpanelet spretter tilbake fra endestillingen og aldri forbi den; ellers
+  ville det åpnet seg en glipe mot innholdspanelet. Rendreren leser derfor
+  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen.
 - **Bakover** spilles overgangen til nøkkelbildet man forlater, baklengs: samme
   spor, uten forsinkelser, høyst 300 ms, `ease-in-out`. En lang skriveeffekt
   skal ikke holde foredragsholderen igjen.
@@ -6155,8 +6157,16 @@ interface Playback {
   motion: CursorMotion
   phase: { kind: 'rest' } | { kind: 'moving'; until: number } | { kind: 'waiting'; until: number }
   held: boolean                               // automatisk videreføring er stanset
+  clickWaitMs: number | null                  // satt når sekvensen spilles uten trykk
 }
-playback(state, event, pages): Playback       // event: kommando, klokke, slideovergang ferdig
+type PlaybackEvent =
+  | { kind: 'command'; command: NavigationCommand; now; reducedMotion? }
+  | { kind: 'clock'; deadline: number; now; reducedMotion? }   // fristen tidtakeren ble satt for
+  | { kind: 'page-settled'; motion: CursorMotion; now }        // slideovergangen for denne bevegelsen
+startPlayback(cursor, pages, now, clickWaitMs?): Playback      // åpning, «Spill fra start», «Spill herfra»
+playEntry(cursor, pages, now, reducedMotion?): Playback        // «Vis overgang»: spiller den ene og blir stående
+playingPlan(state, pages): MotionPlan | null                   // det rendreren skal vise nå
+playback(state, event, pages): Playback
 nextDeadline(state): number | null
 ```
 
@@ -6177,6 +6187,10 @@ nextDeadline(state): number | null
 - Det finnes høyst én tidtaker, satt fra `nextDeadline` og kastet ved hver ny
   tilstand. Ingen kø og ingen `animationend`. Navigasjon, sidebytte og avslutning
   etterlater derfor ingen foreldede hendelser.
+  En hendelse som likevel kommer fra en tilstand som er forlatt, gjenkjennes på
+  fristen eller bevegelsen den bærer, og gjør ingenting.
+- Under en slideovergang er fasen `moving` uten frist. Scenen melder
+  `page-settled` når overgangen er ferdig, og straks når ingen overgang spilles.
 - `prefers-reduced-motion`: tilstanden skifter straks. Tiden overgangen ellers
   ville tatt, legges til ventetiden før et automatisk nøkkelbilde, så rytmen
   består, og et trykk går alltid videre.
@@ -6302,15 +6316,29 @@ i flaten i første omgang (modellen har den uansett).
   nøkkelbilde (id), valgte elementer, «som publikum» og avspilling. D, E og F
   deler den og har ingen egne kopier av valget. Forsvinner nøkkelbildet eller
   elementet ved angring, velges nærmeste som finnes.
-- Trefftesting og hierarkisk valg som ren funksjon av rammer og hierarki.
+- Trefftesting og hierarkisk valg (`hitTest.ts`) som ren funksjon av rammer og
+  hierarki. Skyggen er ikke noe å trykke på, og et trykk velger aldri en gruppe;
+  den nås fra stien.
 - **Akselåsen** (`axisLock.ts`) som ren funksjon av pekerpunkter med tid:
   retningen avgjøres av bevegelsen de siste ca. 110 ms, aldri av avstanden fra
-  startpunktet. Låsen skifter først når vinduet har minst 5 slide-px bevegelse
-  og den andre aksen er minst 1,8 ganger så stor. Posisjonen langs aksen man
-  forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
-  Tallene er de prototypen er prøvd med, og kan justeres når eieren har kjent på
-  dem.
+  startpunktet. Går hånden så sakte at det ikke er blitt 5 slide-px på den
+  tiden, leses den lenger tilbake, høyst ett sekund; ellers ville et langsomt
+  drag ikke fått valgt akse. Låsen skifter først når vinduet har minst 5
+  slide-px bevegelse og den andre aksen er minst 1,8 ganger så stor. Posisjonen
+  langs aksen man forlater, står. Å trykke eller slippe Shift midt i et drag gir
+  ingen hopp. Tallene er de prototypen er prøvd med.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
+- **Magnetisk feste** (`dragOffset.ts`, eierens ønske etter prototypen): et drag
+  fester seg innenfor 10 skjermpiksler der midten av elementet står på den
+  loddrette eller vannrette midtlinjen i sonen det hører til. For innhold, som
+  fyller sonen, er det forskyvning 0. Slidetittelen fester seg både på sin
+  ordinære plass og midt i tittelsonen. Hver akse fester seg for seg, og først
+  når draget har gått 4 skjermpiksler langs den; det som står på midten fra før,
+  holdes der. Dras flere samtidig, gjelder det nærmeste festet blant dem. Mens
+  draget er festet, vises midtlinjen gjennom hele sonen, i en annen farge enn
+  linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
+  oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
+  Tallfeltene fester seg ikke.
 - **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
   én kommando når det slippes. Når draget står på grensen for å være helt
