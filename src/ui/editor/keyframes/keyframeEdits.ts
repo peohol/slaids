@@ -128,13 +128,13 @@ export interface KeyframeTarget {
   keyframeId: string | null
 }
 
-type Command = (presentation: Presentation) => Result<Presentation>
+export type Command = (presentation: Presentation) => Result<Presentation>
 
 /**
  * Endringen gjort i det valgte nøkkelbildet. Har sliden ingen, lages det
  * første i samme angresteg.
  */
-function inKeyframe({ slideId, keyframeId }: KeyframeTarget, edit: (presentation: Presentation, keyframeId: string) => Result<Presentation>): Command {
+export function inKeyframe({ slideId, keyframeId }: KeyframeTarget, edit: (presentation: Presentation, keyframeId: string) => Result<Presentation>): Command {
   return (presentation) => {
     const slide = findSlide(presentation, slideId)
     if (!slide) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.', { slideId })

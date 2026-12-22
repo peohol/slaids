@@ -7,27 +7,10 @@
  */
 
 import { expect, test, type Page } from './fixtures'
-import { openImportedDeck } from './deckArchive'
-import { clickSlide, motionSettled, slidePoint, stage, themeWorkspace, watchForErrors } from './helpers'
-import { KEYFRAMES_DECK_PAGES, buildKeyframesDeck, type AuthoredPage } from './keyframesDeck'
+import { clickSlide, slidePoint, stage, watchForErrors } from './helpers'
+import { KEYFRAMES_DECK_PAGES } from './keyframesDeck'
+import { element, openKeyframes, path, playTo, row, selectLast, selected, viewport } from './keyframesHelpers'
 import { presentView } from './stepsPlayer'
-
-/** Åpne testpresentasjonen på `name`, med flaten foldet ut. */
-async function openKeyframes(page: Page, name: AuthoredPage) {
-  const built = buildKeyframesDeck()
-  await openImportedDeck(page, built.deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
-  await page.getByTestId('filmstrip-item').nth(KEYFRAMES_DECK_PAGES[name] - 1).getByTestId('filmstrip-thumb').click()
-  await page.getByTestId('bottom-surface-keyframes').click()
-  await motionSettled(themeWorkspace(page))
-  await expect(viewport(page)).toHaveAttribute('data-keyframe-preview', name === 'plain' ? '0' : '1')
-  return built.elements
-}
-
-const viewport = (page: Page) => page.getByTestId('stage-viewport')
-const path = (page: Page) => page.getByTestId('keyframe-path')
-const selected = (page: Page) => page.getByTestId('keyframe-selected')
-const row = (page: Page, id: string) => page.locator(`[data-testid="keyframe-element"][data-target="${id}"]`)
-const element = (page: Page, id: string) => stage(page).locator(`[data-element-id="${id}"]`)
 
 /** Plassen til et element på sliden, i hele slide-px. */
 async function placeOf(page: Page, id: string): Promise<{ x: number; y: number }> {
@@ -408,24 +391,3 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     expect(watcher.errors).toEqual([])
   })
 })
-
-/** Gå videre til nøkkelbilde `number`. Et trykk midt i en overgang fullfører bare den. */
-async function playTo(page: Page, number: number, next = () => page.keyboard.press('ArrowRight')): Promise<void> {
-  const badge = page.getByTestId('keyframe-stage-badge')
-  const there = `Nøkkelbilde ${number} av`
-  await expect(async () => {
-    if (!(await badge.textContent())!.includes(there)) await next()
-    await expect(badge).toContainText(there, { timeout: 100 })
-  }).toPass()
-}
-
-/** Velg det siste nøkkelbildet ved å spille dit og stoppe. */
-async function selectLast(page: Page): Promise<void> {
-  const badge = page.getByTestId('keyframe-stage-badge')
-  const [, count] = /av (\d+)/.exec((await badge.textContent())!)!
-  await page.getByTestId('keyframe-play-from-start').click()
-  await expect(badge).toContainText('spilles av')
-  for (let number = 2; number <= Number(count); number += 1) await playTo(page, number)
-  await page.keyboard.press('Escape')
-  await expect(badge).toHaveText(`Nøkkelbilde ${count} av ${count}`)
-}

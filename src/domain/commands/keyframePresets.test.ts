@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createContainer, createTitledCard, createUntitledCard } from '../content'
 import { slideElements } from '../keyframes/elements'
 import { levelOf } from '../keyframes/levels'
-import { MAX_KEYFRAME_PRESETS, presetsRefusal } from '../keyframes/model'
+import { MAX_KEYFRAME_PRESETS, presetRefusal } from '../keyframes/model'
 import { slidePoseAt } from '../keyframes/pose'
 import { BUILT_IN_KEYFRAME_PRESETS, keyframePresets, presetFromLevel, presetIsApplied, presetsFor } from '../keyframes/presets'
 import type { ElementState, KeyframePreset } from '../keyframes/types'
@@ -51,7 +51,8 @@ describe('de innebygde hurtiginnstillingene', () => {
   })
 
   it('er gyldige, og har hver sin id', () => {
-    expect(presetsRefusal(BUILT_IN_KEYFRAME_PRESETS)).toBeNull()
+    expect(BUILT_IN_KEYFRAME_PRESETS.map(presetRefusal).filter(Boolean)).toEqual([])
+    expect(new Set(BUILT_IN_KEYFRAME_PRESETS.map(({ id }) => id)).size).toBe(BUILT_IN_KEYFRAME_PRESETS.length)
   })
 })
 
@@ -134,6 +135,13 @@ describe('egne hurtiginnstillinger', () => {
     const loaded = migratePresentation(JSON.parse(JSON.stringify(deck)))
     expect(loaded.ok && loaded.value.keyframePresets).toEqual(deck.keyframePresets)
     expect(keyframePresets(deck).at(-1)!.id).toBe('p')
+  })
+
+  it('kan ikke lastes inn med en id som er forbeholdt de innebygde', () => {
+    const deck = value(addKeyframePreset(fixture().deck, mine))
+    const [preset] = deck.keyframePresets!
+    const loaded = migratePresentation({ ...deck, keyframePresets: [{ ...preset, id: builtIn('object', 'Normal').id }] })
+    expect(loaded.ok).toBe(false)
   })
 
   it('får nytt navn og nye verdier hver for seg', () => {
