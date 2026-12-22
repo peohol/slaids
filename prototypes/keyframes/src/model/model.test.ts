@@ -22,7 +22,7 @@ import {
   type Keyframes,
 } from './keyframes'
 import { Playback, type PlaybackHost, type Position } from './playback'
-import { snapTravel } from './snap'
+import { createMagnet } from './snap'
 import { EASINGS } from './types'
 
 const demo = createDemo()
@@ -177,11 +177,32 @@ describe('forløp', () => {
 
 describe('festet til midtlinjene', () => {
   it('fester seg nær midten og slipper forbi den', () => {
-    expect([-30, -8, 0, 9, 30].map((travel) => snapTravel(travel, [0], 10))).toEqual([-30, 0, 0, 0, 30])
+    const magnet = createMagnet(4)
+    expect([10, 45, 55, 70].map((travel) => magnet.pull(travel, [50], 10))).toEqual([10, 50, 50, 70])
   })
 
   it('velger den nærmeste når flere er innen rekkevidde', () => {
-    expect(snapTravel(14, [0, 20], 16)).toBe(20)
+    expect(createMagnet(4).pull(14, [0, 20], 16)).toBe(20)
+  })
+
+  it('lar en liten forskyvning stå når draget går på tvers, også med litt skjelving', () => {
+    const magnet = createMagnet(4)
+    expect([0, 1, -2, 0].map((travel) => magnet.pull(travel, [8], 10))).toEqual([0, 1, -2, 0])
+    expect(magnet.pull(5, [8], 10)).toBe(8)
+  })
+
+  it('holder det som står på midten fra før', () => {
+    expect(createMagnet(4).pull(2, [0], 10)).toBe(0)
+  })
+
+  it('flytter ikke elementet på aksen Shift har låst', () => {
+    const drag = createAxisLockedDrag()
+    const magnet = createMagnet(4)
+    for (let i = 0; i < 20; i++) {
+      drag.move(5, 1, true, i * 16)
+      expect(magnet.pull(drag.y, [8], 10)).toBe(0)
+    }
+    expect(drag.x).toBeGreaterThan(50)
   })
 })
 

@@ -13,11 +13,26 @@ export interface SnapPoints {
   zone: Rect
 }
 
+export interface Magnet {
+  /**
+   * Forflytningen etter festet. `candidates` er forflytningene som setter et av
+   * elementene på midten; den nærmeste innenfor `reach` vinner.
+   */
+  pull(travel: number, candidates: readonly number[], reach: number): number
+}
+
 /**
- * Forflytningen langs én akse etter festet. `candidates` er forflytningene som
- * setter et av elementene på midten; den nærmeste innenfor `reach` vinner.
+ * Festet langs én akse gjennom ett drag. Det virker først når draget har
+ * beveget seg minst `start` langs aksen, så et drag på tvers ikke drar med seg
+ * en liten forskyvning. Står elementet på midten fra før, holdes det der.
  */
-export function snapTravel(travel: number, candidates: readonly number[], reach: number): number {
-  const near = candidates.filter((candidate) => Math.abs(candidate - travel) <= reach)
-  return near.length === 0 ? travel : near.reduce((best, candidate) => (Math.abs(candidate - travel) < Math.abs(best - travel) ? candidate : best))
+export function createMagnet(start: number): Magnet {
+  let awake = false
+  return {
+    pull(travel, candidates, reach) {
+      awake ||= Math.abs(travel) >= start
+      const near = candidates.filter((candidate) => Math.abs(candidate - travel) <= reach && (awake || candidate === 0))
+      return near.length === 0 ? travel : near.reduce((best, candidate) => (Math.abs(candidate - travel) < Math.abs(best - travel) ? candidate : best))
+    },
+  }
 }

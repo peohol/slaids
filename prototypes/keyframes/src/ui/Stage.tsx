@@ -14,7 +14,7 @@ import { elementsOf, movableOf, outermost } from '../model/elements'
 import { outerOffset, type Visuals } from '../model/geometry'
 import { setProperty, shownOpacity, stateOf } from '../model/keyframes'
 import type { Playback } from '../model/playback'
-import { snapTravel, type SnapPoints } from '../model/snap'
+import { createMagnet, type Magnet, type SnapPoints } from '../model/snap'
 import type { ElementState } from '../model/types'
 import { KeyframedSlide } from '../render/KeyframedSlide'
 import type { SlidePainter } from '../render/painter'
@@ -37,6 +37,7 @@ interface Drag {
   ids: string[]
   from: Map<string, { state: ElementState; x: number; y: number; snaps: SnapPoints | null }>
   lock: ReturnType<typeof createAxisLockedDrag>
+  magnets: Record<Axis, Magnet>
   last: Point
   moved: boolean
   result: Map<string, ElementState>
@@ -132,7 +133,7 @@ export function Stage({ playerRef }: { playerRef: React.RefObject<Playback | nul
     if (!canvas || !lead) return
     // Hele utvalget flyttes like langt, og fester seg når et av elementene er på midten.
     const travel = (along: Axis): number =>
-      snapTravel(current.lock[along], [...current.from.values()].flatMap((from) => from.snaps?.[along].map((point) => point - from[along]) ?? []), SNAP / scale)
+      current.magnets[along].pull(current.lock[along], [...current.from.values()].flatMap((from) => from.snaps?.[along].map((point) => point - from[along]) ?? []), SNAP / scale)
     const dx = travel('x')
     const dy = travel('y')
     let draft = keyframe ?? { id: '', states: {}, start: 'click' as const, wait: 0, duration: 0, easing: 'linear' as const }
@@ -191,6 +192,7 @@ export function Stage({ playerRef }: { playerRef: React.RefObject<Playback | nul
       ids: [],
       from: new Map(),
       lock: createAxisLockedDrag(),
+      magnets: { x: createMagnet(DRAG_THRESHOLD / scale), y: createMagnet(DRAG_THRESHOLD / scale) },
       last: { x: event.clientX, y: event.clientY },
       moved: false,
       result: new Map(),
