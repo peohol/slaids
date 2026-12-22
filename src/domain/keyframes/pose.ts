@@ -7,29 +7,14 @@
 
 import type { Slide } from '../types'
 import { canHaveKeyframes, slideElements, type KeyframedSlide, type SlideElement } from './elements'
-import { stepsToKeyframes } from './fromSteps'
 import { isOutsideSlide, offsetInPixels, offsetLimits, type ElementFrames, type Offset } from './offsets'
 import type { ElementId, ElementPose, ElementState, Keyframe, ResolvedElement, ResolvedPose, SlidePose } from './types'
 
 const NO_KEYFRAMES: readonly Keyframe[] = Object.freeze([])
 
-/** Trinn regnet om én gang per slideobjekt, så avspilleren får den samme listen hver gang. */
-const convertedSteps = new WeakMap<Slide, readonly Keyframe[]>()
-
-/**
- * Slidens nøkkelbilder, ellers nøkkelbildene presentasjonstrinnene tilsvarer,
- * ellers ingen. Den ene inngangen for avspiller og rendrer.
- */
+/** Slidens nøkkelbilder, ellers ingen. Den ene inngangen for avspiller, rendrer og kommandoer. */
 export function slideKeyframes(slide: Slide): readonly Keyframe[] {
-  if (!canHaveKeyframes(slide)) return NO_KEYFRAMES
-  if (slide.keyframes) return slide.keyframes
-  if (slide.kind !== 'content' || !slide.presentationSteps) return NO_KEYFRAMES
-  let converted = convertedSteps.get(slide)
-  if (!converted) {
-    converted = stepsToKeyframes(slide)
-    convertedSteps.set(slide, converted)
-  }
-  return converted
+  return (canHaveKeyframes(slide) && slide.keyframes) || NO_KEYFRAMES
 }
 
 /** Antall nøkkelbilder. 0 for en slide uten. */

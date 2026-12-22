@@ -10,7 +10,7 @@ import {
   BOX_SHADOW_RANGES,
   boxShadowCss,
   boxShadowOrDefault,
-  stepScaledShadow,
+  factorScaledShadow,
   boxShadowRefusal,
   DEFAULT_BOX_SHADOW,
   type BoxShadow,
@@ -108,13 +108,13 @@ describe('boxShadowOrDefault', () => {
 describe('skyggen tonet av presentasjonstrinn', () => {
   it('ganger hver farges dekkevne med trinnets faktor, og er lik skyggen uten den', () => {
     const plain = boxShadowCss(DEFAULT_BOX_SHADOW)
-    const scaled = stepScaledShadow(plain)
+    const scaled = factorScaledShadow(plain)
     const alphas = [...plain.matchAll(/rgba\([^)]*?,\s*([\d.]+)\)/g)].map((match) => match[1])
     expect(alphas.length).toBeGreaterThan(0)
-    for (const alpha of alphas) expect(scaled).toContain(`calc(${alpha} * var(--slaids-step-shadow-opacity, 1))`)
-    expect(scaled.replace(/calc\(([\d.]+) \* var\(--slaids-step-shadow-opacity, 1\)\)/g, '$1').replace(/\s+/g, '')).toBe(
+    for (const alpha of alphas) expect(scaled).toContain(`calc(${alpha} * var(--slaids-shadow-opacity, 1))`)
+    expect(scaled.replace(/calc\(([\d.]+) \* var\(--slaids-shadow-opacity, 1\)\)/g, '$1').replace(/\s+/g, '')).toBe(
       plain.replace(/\s+/g, ''),
     )
-    expect(stepScaledShadow('none')).toBe('none')
+    expect(factorScaledShadow('none')).toBe('none')
   })
 })

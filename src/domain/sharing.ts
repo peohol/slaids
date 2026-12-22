@@ -117,7 +117,7 @@ export function buildSharedSnapshot(
     // bare for en kopi publisert før valget fulgte presentasjonen.
     citationStyle: deckCitationStyle(published),
     // Presentasjonens standardovergang (§ 24.1 G); slidenes egne overganger og
-    // trinn står i slidene. Fraværende er ingen overgang, som før.
+    // nøkkelbilder står i slidene. Fraværende er ingen overgang, som før.
     ...(published.transition ? { transition: published.transition } : {}),
     publishedAt,
   }

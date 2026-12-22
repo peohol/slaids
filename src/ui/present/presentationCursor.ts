@@ -5,12 +5,11 @@
  * `step` er indeksen til nøkkelbildet. En side uten nøkkelbilder har bare
  * indeks `0`. Hva et nøkkelbilde viser, regnes ut av sliden og indeksen alene,
  * så markøren er alt som trengs for å tegne riktig – aldri hvilke animasjoner
- * som har vært spilt. Eldre presentasjonstrinn leses som nøkkelbilder
- * (`slideKeyframes`): trinn `k` er nøkkelbildet med indeks `k`.
+ * som har vært spilt.
  *
  * All navigasjon går gjennom `navigate`: én kommando gir én ny markør,
  * umiddelbart, og en beskrivelse av bevegelsen (`motion`) som sideovergangen
- * og trinnanimasjonen leser. Ingenting venter på at en animasjon blir ferdig,
+ * og bevegelsen mellom nøkkelbilder leser. Ingenting venter på at en animasjon blir ferdig,
  * så raske, gjentatte trykk kan ikke etterlate avspilleren i en
  * mellomtilstand; den som tegner, avbryter en pågående animasjon når markøren
  * flytter seg videre.

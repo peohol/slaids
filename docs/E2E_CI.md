@@ -114,6 +114,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `interactive-authoring.spec.ts` | – | media | Miniappmalene tegnes i alle temavarianter |
 | `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
 | `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
+| `keyframes-dimming.spec.ts` | – | presentasjon | Nedtoning og skjuling av soner i nøkkelbilder: hver tegnet del får faktoren én gang |
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |
 | `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
@@ -127,10 +128,9 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `pdf-export.spec.ts` | ja | eksport | Kjernen: en ekte PDF med én 16:9-side per slide fra bibliotekets meny |
 | `pill-effects.spec.ts` | – | tema, eksport | Bakgrunnseffekter på tittel- og aksentpiller, og de samme fargene i «Bilde-PDF» |
 | `present.spec.ts` | ja | presentasjon | Kjernen: presentasjonsmodus med tastatur og Escape; samme innhold som i editoren |
-| `presentation-step-effects.spec.ts` | – | presentasjon | Nedtoning og skjuling i presentasjonstrinn |
-| `presentation-steps-compact.spec.ts` | – | presentasjon, mobil | Presentasjonstrinn med knapper, trykk og sveip |
-| `presentation-steps-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon spiller de samme trinnene og overgangene som lokal visning, og slutter med QR-siden |
-| `presentation-steps.spec.ts` | ja | presentasjon, eksport | Kjernen: en eldre presentasjon uten trinn blar momentant som før. Presentasjon: trinn, overganger og navigasjon begge veier. Eksport: PDF-en har alt innhold |
+| `presentation-steps-compact.spec.ts` | – | presentasjon, mobil | En eldre presentasjon med trinn: nøkkelbilder med knapper, trykk og sveip |
+| `presentation-steps-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon fra før skjema v33 spiller de samme nøkkelbildene og overgangene som lokal visning, og slutter med QR-siden |
+| `presentation-steps.spec.ts` | ja | presentasjon, eksport | Kjernen: en eldre presentasjon uten trinn blar momentant som før. Presentasjon: eldre trinn som nøkkelbilder, overganger og navigasjon begge veier. Eksport: PDF-en har alt innhold |
 | `progress-indicator.spec.ts` | – | tema, presentasjon | Fremdriftsindikatoren i temaflaten og i presentasjonen |
 | `quote.spec.ts` | – | – | Sitatets gåseøye og innrykk |
 | `reference-lookup.spec.ts` | – | redigering | DOI- og PubMed-lenker blir kildehenvisninger |
@@ -148,7 +148,6 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `soft-minimum.spec.ts` | ja | – | Kjernen: en forminsket sone tegnes likt i redigering og presentasjon |
 | `split-flow.spec.ts` | ja | redigering | Kjernen: delingsdialogen redder nøstet innhold til sandkassen, og ett angresteg tar hele endringen |
 | `split-preview.spec.ts` | – | – | Forhåndsvisningen i delingsdialogen |
-| `steps-workspace.spec.ts` | ja | presentasjon, mobil | Kjernen: et presentasjonstrinn lages fra markeringen, forhåndsvises, endres og angres |
 | `subfield-drag.spec.ts` | – | – | Delestreker mellom delfelt |
 | `symbols.spec.ts` | – | – | Spesialtegn |
 | `task-matrix.spec.ts` | – | – | Antall trykk per oppgave holder seg |

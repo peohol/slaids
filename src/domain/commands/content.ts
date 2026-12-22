@@ -528,9 +528,9 @@ export function setSurfaceEffect(
 export function convertContentKind(content: ZoneContent, kind: ZoneContentKind): ZoneContent {
   if (content.kind === kind) return content
   // Effektene på flatene begge typene har, følger med (§ 14.3). Id-en følger
-  // også med: det er samme element med nytt utseende, så presentasjonstrinn
-  // som peker på det, beholder det (§ 24.1 D). Blir det luft eller video, er
-  // det ikke lenger et mål, og avstemmingen fjerner det fra trinnene.
+  // også med: det er samme element med nytt utseende, så tilstandene
+  // det har i nøkkelbildene, består (§ 24.2 D). Blir det luft eller video, er
+  // det ikke lenger et element, og avstemmingen fjerner dem.
   return { ...carriedSurfaceOverrides(content, convertedContent(content, kind)), id: content.id }
 }
 

@@ -1,11 +1,11 @@
 /**
- * Presentasjonstrinn på en liten skjerm (`IMPLEMENTATION_PLAN.md` § 24.1 F og
- * I): telefon på høykant og på tvers, og et smalt vindu med mus.
+ * En eldre presentasjon med trinn spilt på en liten skjerm
+ * (`IMPLEMENTATION_PLAN.md` § 24.2 G): telefon på høykant og på tvers, og et
+ * smalt vindu med mus.
  *
- * Reglene som testes: knappene neste og forrige går gjennom trinnene før
- * sidene; et trykk med finger på sliden viser fortsatt kontrollene og blar
- * ikke, mens et klikk med mus er «neste» som før; et sveip går til neste og
- * forrige trinn.
+ * Reglene som testes: knappene neste og forrige går gjennom nøkkelbildene før
+ * sidene; et trykk med finger på sliden viser kontrollene og blar ikke, mens et
+ * klikk med mus er «neste»; et sveip går til neste og forrige nøkkelbilde.
  */
 
 import { expect, test, type Page } from './fixtures'
@@ -34,7 +34,7 @@ async function swipePresentation(page: Page, direction: 1 | -1): Promise<void> {
 async function presentFromNested(page: Page): Promise<StepsDeck> {
   const built = buildStepsDeck()
   await serveVideoHost(page.context())
-  await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+  await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
   await openPanel(page, 'slides')
   await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
   await page.getByTestId('present').click()
@@ -43,14 +43,14 @@ async function presentFromNested(page: Page): Promise<StepsDeck> {
   return built
 }
 
-test('trinnene styres med knappene, trykk og sveip uten tastatur', { tag: ['@omr-presentasjon', '@omr-mobil'] }, async ({ page }) => {
+test('nøkkelbildene styres med knappene, trykk og sveip uten tastatur', { tag: ['@omr-presentasjon', '@omr-mobil'] }, async ({ page }) => {
   const built = await presentFromNested(page)
   const positions = expectedPositions(built)
   const at = (step: number) => positions.find((position) => position.page === P.nested && position.step === step)!
   const controls = page.getByTestId('present-controls')
   await expect(controls).toHaveAttribute('data-visible', '')
 
-  // Direkte navigasjon til en side gir utgangstilstanden.
+  // Direkte navigasjon til en side gir det første nøkkelbildet.
   await expectPosition(page, built, at(0), 'start')
   await page.getByTestId('present-next').click()
   await expectPosition(page, built, at(1), 'neste-knappen')
@@ -61,14 +61,14 @@ test('trinnene styres med knappene, trykk og sveip uten tastatur', { tag: ['@omr
 
   const emptyArea = { position: { x: 5, y: 5 } }
   if (await isCoarse(page)) {
-    // Et trykk med finger viser eller skjuler kontrollene, og endrer verken trinn eller side.
+    // Et trykk med finger viser eller skjuler kontrollene, og endrer verken nøkkelbilde eller side.
     await presentView(page).click(emptyArea)
     await expectPosition(page, built, at(1), 'etter et trykk')
     await expect(controls).not.toHaveAttribute('data-visible', '')
     await presentView(page).click(emptyArea)
     await expect(controls).toHaveAttribute('data-visible', '')
 
-    // Et sveip er neste og forrige trinn.
+    // Et sveip er neste og forrige nøkkelbilde.
     await swipePresentation(page, 1)
     await expectPosition(page, built, at(2), 'sveip til neste')
     await swipePresentation(page, -1)
@@ -81,7 +81,7 @@ test('trinnene styres med knappene, trykk og sveip uten tastatur', { tag: ['@omr
     await expectPosition(page, built, at(1), 'forrige-knappen')
   }
 
-  // Fra utgangstilstanden går forrige til forrige side.
+  // Fra det første nøkkelbildet går forrige til forrige side.
   await page.getByTestId('present-prev').click()
   await expectPosition(page, built, at(0), 'forrige-knappen')
   await page.getByTestId('present-prev').click()

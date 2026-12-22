@@ -418,47 +418,6 @@ export interface WithSlideTransition {
 }
 
 /**
- * Et mål for et presentasjonstrinn (§ 24.1): id-en til et element – innholdet
- * i en endesone, aldri endesonens node-id – eller id-en til en delingsnode,
- * som da står for elementene under den.
- */
-export type StepTargetId = string
-
-export type StepActionKind = 'reveal' | 'hide' | 'highlight' | 'clear-highlight'
-
-/**
- * Én handling i et trinn. `durationMs` og `dimOpacity` lagres bare når de
- * avviker fra standard (`STEP_DEFAULT_MS`, `DEFAULT_DIM_OPACITY` i
- * `domain/presentationSteps.ts`); 0 ms er momentant.
- */
-export type StepAction =
-  | { kind: 'reveal'; targets: StepTargetId[]; durationMs?: number }
-  | { kind: 'hide'; targets: StepTargetId[]; durationMs?: number }
-  | { kind: 'highlight'; targets: StepTargetId[]; durationMs?: number; dimOpacity?: number }
-  | { kind: 'clear-highlight'; durationMs?: number }
-
-/** Ett trykk på «neste» innenfor sliden: én eller flere samtidige handlinger. */
-export interface PresentationStep {
-  /** Stabil, `newStepId()`. */
-  id: string
-  actions: StepAction[]
-}
-
-export type StepInitialVisibility = 'hidden' | 'visible'
-
-/**
- * En innholdsslides presentasjonstrinn. Lagres bare med minst ett trinn.
- * Trinnene påvirker aldri geometri, fit eller formatering – bare hva publikum
- * ser under presentasjon. Se `domain/presentationSteps.ts` og
- * `domain/stepIntegrity.ts`.
- */
-export interface PresentationSteps {
-  steps: PresentationStep[]
-  /** Eksplisitt utgangstilstand per mål. Fraværende mål får den avledede. */
-  initialVisibility?: Record<StepTargetId, StepInitialVisibility>
-}
-
-/**
  * An ordinary slide: a title zone that may be absent, and a tree of zones.
  *
  * `kind` is stored rather than inferred from which fields are present, so the
@@ -471,11 +430,6 @@ export interface ContentSlide extends WithSlideTransition, WithKeyframes {
   /** `null` means the slide has no title zone. */
   title: TitleDoc | null
   root: LayoutNode
-  /**
-   * Presentasjonstrinnene (§ 24.1). Fraværende betyr ingen trinn. Aldri sammen
-   * med `keyframes`: en slide har enten trinn eller nøkkelbilder (§ 24.2 A).
-   */
-  presentationSteps?: PresentationSteps
 }
 
 /**

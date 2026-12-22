@@ -227,8 +227,7 @@ export function withQuantizedRatios(node: LayoutNode): LayoutNode {
  *
  * `ids`, når det er gitt, får gammel → ny id for hver node, hvert innhold og
  * hvert delfelt (som `fieldElementId`, fordi eldre dekk kan ha innhold som
- * deler delfelt-id), så presentasjonstrinn og nøkkelbilder kan peke på kopiene
- * (§ 24.1 D, § 24.2 D).
+ * deler delfelt-id), så nøkkelbilder kan peke på kopiene (§ 24.2 D).
  */
 export function cloneSubtreeWithNewIds(node: LayoutNode, ids?: Map<string, string>): LayoutNode {
   const id = newNodeId()

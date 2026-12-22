@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /**
  * Nøkkelbildene gjennom alle veiene et dokument leses og skrives (§ 24.2 L):
- * lagring, sikkerhetskopi, nødkopi og parkering. Deling og eldre formater
- * testes i `domain/schemaV32.test.ts`.
+ * lagring, sikkerhetskopi, nødkopi og parkering, også for et dokument lagret med
+ * presentasjonstrinn før v33. Deling testes i `domain/schemaV32.test.ts` og
+ * `domain/schemaV33.test.ts`.
  */
 
+import { strToU8, unzipSync, zipSync } from 'fflate'
 import { afterEach, expect, it } from 'vitest'
 import { moveSlideToSandbox, restoreSandboxSlide } from '../domain/commands'
-import { keyframeTestDeck, testSlideOf } from '../domain/keyframes/testSlide'
+import { keyframeTestDeck, testSlideOf, withLegacySteps } from '../domain/keyframes/testSlide'
 import { reconcileKeyframes } from '../domain/keyframes/integrity'
 import type { Keyframe } from '../domain/keyframes/types'
 import { presentationRevision } from '../domain/revision'
@@ -29,6 +31,15 @@ function animatedDeck(): { deck: Presentation; keyframes: Keyframe[] } {
   ]
   const slides = [made.deck.slides[0], { ...made.slide, keyframes }] as Presentation['slides']
   return { deck: { ...made.deck, slides }, keyframes }
+}
+
+/** Et dokument lagret med trinn, og nøkkelbildene det skal leses med. */
+function legacyDeck(): { stored: Presentation; keyframes: Keyframe[] } {
+  const { deck, slide, a } = keyframeTestDeck()
+  return {
+    stored: { ...deck, schemaVersion: 32, slides: [deck.slides[0], withLegacySteps(slide, a.id)] } as Presentation,
+    keyframes: [{ id: `${slide.id}#start`, elements: { [a.id]: { opacity: 0 } } }, { id: 's1', entry: { durationMs: 150 } }],
+  }
 }
 
 afterEach(async () => {
@@ -71,4 +82,34 @@ it('følger en slide til sandkassen og tilbake', () => {
   const restored = restoreSandboxSlide(stored, { slideId: deck.slides[1].id })
   if (!restored.ok) throw new Error(restored.error.message)
   expect(testSlideOf(reconcileKeyframes(stored, restored.value)).keyframes).toEqual(keyframes)
+})
+
+it('gjør om trinnene i et lagret dokument og i en eldre sikkerhetskopi', async () => {
+  const { stored, keyframes } = legacyDeck()
+  await repository.savePresentation(stored)
+  const read = await repository.loadPresentation(stored.id)
+  expect(testSlideOf(read).keyframes).toEqual(keyframes)
+
+  // Kopien slik den ble tatt før overgangen: dagens arkiv med det gamle dokumentet i.
+  const entries = unzipSync(new Uint8Array(await (await exportSlaidsArchive(repository, { presentationIds: [stored.id] })).arrayBuffer()))
+  entries[`presentations/${stored.id}.json`] = strToU8(JSON.stringify(stored))
+  await database.presentations.clear()
+  const report = await importSlaidsArchive(repository, new Blob([zipSync(entries) as unknown as BlobPart]))
+  expect(report.errors).toEqual([])
+  expect(testSlideOf(await repository.loadPresentation(report.importedPresentations[0])).keyframes).toEqual(keyframes)
+})
+
+it('gjør om trinnene i en nødkopi skrevet før overgangen', async () => {
+  const { stored, keyframes } = legacyDeck()
+  await writeRecoveryCopy({
+    owner: 'bruker',
+    presentationId: stored.id,
+    writer: 'fane',
+    document: { ...stored, title: 'Ulagret' },
+    baseRevision: presentationRevision(stored),
+    writtenAt: '2026-12-22T12:00:00.000Z',
+  })
+  await repository.savePresentation(stored)
+  const finding = await findRecoveryCopy('bruker', await repository.loadPresentation(stored.id))
+  expect(testSlideOf(finding!.copy.document).keyframes).toEqual(keyframes)
 })

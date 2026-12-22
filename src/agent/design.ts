@@ -81,7 +81,6 @@ import {
 } from '../domain/imageWorkflow'
 import { surfaceStepList } from '../domain/surfaceEffect'
 import { TRANSITION_DEFAULT_MS } from '../domain/transitions'
-import { DEFAULT_DIM_OPACITY, STEP_DEFAULT_MS } from '../domain/presentationSteps'
 
 /**
  * The units a slide's material decomposes into.
@@ -265,12 +264,6 @@ export const SLIDE_TITLE_STYLE_RULE =
  * effekter slide for slide.
  */
 export const TRANSITION_RULE = `Overganger mellom slides er standard av: sidene skifter momentant. En rolig overgang kan gjøre skiftene mykere – \`crossfade\` (${TRANSITION_DEFAULT_MS.crossfade} ms) eller \`fade-through\` via mørk bakgrunn (${TRANSITION_DEFAULT_MS['fade-through']} ms). Velg én standard for hele dekket, eventuelt en annen inn til inndelingene for å markere en ny del, og bruk standardvarighetene. Ikke gi slides ulike overganger for effektens skyld; en overgang skal ikke legges merke til. Slides med video skifter alltid momentant.`
-
-/**
- * Presentasjonstrinn (§ 24.1 C): et pedagogisk virkemiddel for å styre
- * oppmerksomheten, brukt sparsomt.
- */
-export const PRESENTATION_STEPS_RULE = `Presentasjonstrinn styrer når publikum ser hva på en slide: hvert trinn er ett trykk på «neste» og kan avdekke, skjule eller fremheve hele kort, bilder og grupper av dem. Gradvis avdekking passer når publikum ellers ville lest foran det du sier – en rekke argumenter, en prosess i steg, et spørsmål før svaret. Fremheving passer når én del av en kompleks slide skal diskuteres mens resten står som kontekst (de andre tones ned til ${DEFAULT_DIM_OPACITY} som standard). Bruk få trinn og bare der det har en pedagogisk grunn – ikke på hver slide, ikke for å avdekke hvert kort én for én når de uansett leses som helhet, og ikke som pynt. Behold standardvarighetene (${STEP_DEFAULT_MS.reveal} ms for avdekk og skjul, ${STEP_DEFAULT_MS.highlight} ms for fremheving). Trinn endrer aldri layout: et skjult kort beholder plassen sin, så sliden må fortsatt være komponert som en helhet, og PDF og miniatyrer viser alt innhold.`
 
 /**
  * Nøkkelbilder (§ 24.2 M): få, laget med hurtigkommandoene, og bevegelse bare

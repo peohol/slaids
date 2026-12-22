@@ -20,8 +20,8 @@
  *
  * Den levende siden får altså verken opasitet eller filter, og en
  * gjennomsiktig kortflate på den ser sin egen bakgrunn under hele overgangen
- * (`surfaceLayers.tsx`). Kopien er sidens tegning alene, i trinnet den ble
- * forlatt i (`renderPlayerPage(…, 'leaving')`): inert, uten miniappflate og
+ * (`surfaceLayers.tsx`). Kopien er sidens tegning alene, i nøkkelbildet den
+ * ble forlatt i (`renderPlayerPage(…, 'leaving')`): inert, uten miniappflate og
  * uten animasjon, og en side med video får aldri en animert overgang
  * (`playedTransition`) – så det finnes aldri to spillere eller miniapper.
  *
@@ -41,14 +41,14 @@ import type { CursorMotion } from './presentationCursor'
 
 type AnimatedKind = Exclude<PlayedTransition['kind'], 'none'>
 
-/** Det scenen sist viste: siden, trinnet den stod i, og navigasjonen som førte dit. */
+/** Det scenen sist viste: siden, nøkkelbildet den stod i, og navigasjonen som førte dit. */
 interface Shown {
   page: DeckPage | undefined
   step: number
   motion: CursorMotion
 }
 
-/** En overgang som spilles: siden som forlates, i trinnet den ble forlatt i, og hvordan. */
+/** En overgang som spilles: siden som forlates, i nøkkelbildet den ble forlatt i, og hvordan. */
 interface TransitionRun {
   motion: CursorMotion
   from: { page: DeckPage; step: number }

@@ -11,6 +11,7 @@ import { createLeaf, createSplit } from '../layout'
 import { createPresentation, createSlide } from '../presentation'
 import { titleDoc } from '../richdoc'
 import type { ContentSlide, Presentation, SplitNode } from '../types'
+import type { LegacySteps } from './legacySteps'
 import type { Keyframe } from './types'
 
 export function keyframeTestDeck(keyframes?: Keyframe[]) {
@@ -35,4 +36,10 @@ export function keyframeTestDeck(keyframes?: Keyframe[]) {
 /** Den andre sliden i `deck`, som er den testene endrer. */
 export function testSlideOf(deck: Presentation | null): ContentSlide {
   return deck!.slides[1] as ContentSlide
+}
+
+/** Sliden slik den lå lagret før v33, med ett presentasjonstrinn som avdekker elementet. */
+export function withLegacySteps(slide: ContentSlide, elementId: string) {
+  const presentationSteps: LegacySteps = { steps: [{ id: 's1', actions: [{ kind: 'reveal', targets: [elementId] }] }] }
+  return { ...slide, presentationSteps }
 }

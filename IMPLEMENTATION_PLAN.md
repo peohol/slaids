@@ -5273,69 +5273,31 @@ Krav:
 > sliden; med mus er et klikk på sliden fortsatt «neste». Sveip blar når gesten
 > starter utenfor en lenke, en knapp eller en kjørende miniapp. Se § 44.5.7.
 >
-> **Oppdatert 7.12.2026:** «neste» og «forrige» går gjennom sidens
-> presentasjonstrinn før de blar, og en side kan komme inn med en overgang.
-> Se § 24.1.
->
-> **Vedtatt 22.12.2026:** nøkkelbilder erstatter presentasjonstrinnene. Se
-> § 24.2, som også sier hva som gjelder til det er bygget.
+> **Oppdatert 22.12.2026:** «neste» og «forrige» går gjennom sidens
+> nøkkelbilder før de blar (§ 24.2), og en side kan komme inn med en overgang
+> (§ 24.1).
 
 ---
 
-## 24.1\. Overganger og presentasjonstrinn (7.12.2026)
+## 24.1\. Overganger mellom slides (7.12.2026)
 
-**Status: spesifisert 7.12.2026, under implementering.** Bygget er
-datamodellen (A), overgangene mellom slides med gruppen «Overgang» og
-overgangen i avspilleren (B), trinntilstand, navigasjon og trinnrendring (C),
-arbeidsflaten «Presentasjonstrinn» i editoren (D) og agentflaten (E).
-Formulert på grunnlag av eierens bestilling «Overganger og presentasjonstrinn» (7.12.2026).
-Paragrafen er normativ for arbeidstrådene A–F og erstatter motstridende
-eldre krav i §§ 5, 23, 24, 25, 27, 33.1, 33.2, 43.5, 44 og 44.5.7. Øvrige
-invariants består. Oppdater berørte paragrafer og README til faktisk
-løsning under implementeringen.
+**Status: bygget.** Paragrafen kom med eierens bestilling «Overganger og
+presentasjonstrinn» (7.12.2026) og erstatter motstridende eldre krav i §§ 5, 23,
+24, 25, 27, 33.1, 33.2, 43.5, 44 og 44.5.7. Presentasjonstrinnene, som var den
+andre halvdelen, er erstattet av nøkkelbilder (§ 24.2, 22.12.2026). C beskriver
+hva et eldre dokument med trinn betyr; det er grunnlaget for omregningen.
 
-Formålet er pedagogisk: foredragsholderen skal styre hva publikum ser, og
-når. Slaids får derfor to enkle mekanismer og ikke et animasjonsbibliotek:
-en **overgang** mellom to slides, og **presentasjonstrinn** innenfor én
-ordinær innholdsslide. Utenfor: morfing, zoom, rotasjon, animasjon av
-enkeltord, egne animasjonskurver og en tradisjonell tidslinje. Ingen PDF-side
-per trinn (kan bli et valg senere).
+Formålet er pedagogisk: foredragsholderen styrer hvordan publikum kommer fra én
+slide til den neste, med få og rolige valg og ikke et animasjonsbibliotek.
+Utenfor: morfing, zoom og rotasjon mellom slides.
 
-> **Endret 22.12.2026:** nøkkelbilder, forskyvning, automatisk videreføring og
-> skriveeffekt for hele tekstfelt var opprinnelig utenfor. De er nå bestilt og
-> spesifisert i § 24.2, som erstatter presentasjonstrinnene. Slik gjelder
-> paragrafen videre:
->
-> - **B (overgangene mellom slides)**, og overgangsdelene av A, G, I, J og K,
->   består uendret.
-> - **C–F og trinndelene ellers** beskriver løsningen som er i drift til
->   overgangen til nøkkelbilder er slått sammen (PR S i § 24.2 N), og reglene
->   omregningen av eldre trinn bygger på (§ 24.2 L). Trinnene får ingen nye
->   funksjoner. C1 er bygget, så § 24.2 H sier hvordan også trinn tegnes. Når
->   B2 er slått sammen, sier § 24.2 G hvordan de spilles av. S fjerner delene
->   som da er historikk.
-
-### Begreper
-
-- **Overgang**: hvordan sliden kommer inn når man blar til den. Tre typer:
-  `none` (momentant), `crossfade` og `fade-through` (fade ut – fade inn).
-- **Presentasjonstrinn** (trinn): ett trykk på «neste» innenfor sliden.
-  Et trinn har én eller flere samtidige **handlinger**.
-- **Utgangstilstand** (trinn 0): det publikum ser når sliden kommer inn
-  forfra. Trinn 1…N er tilstanden etter at trinn 1…N er spilt.
-- **Element**: et innhold i én endesone som kan være mål for et trinn:
-  `container`, `untitled-card`, `titled-card`, `image` og
-  `titled-image-card`. Ikke luft (`negative-space`), tom sone eller
-  `video`.
-- **Gruppe**: en delingsnode (`SplitNode`) i sonetreet. Den står for de
-  elementene som til enhver tid ligger under den.
-- **Mål**: et element eller en gruppe.
+En **overgang** er hvordan sliden kommer inn når man blar til den. Tre typer:
+`none` (momentant), `crossfade` og `fade-through` (fade ut – fade inn).
 
 ### A. Datamodell (skjema v31)
 
-Alle nye felt er valgfrie, og fravær betyr «som før». Ingen eksisterende
-dokument skrives om; migreringen til v31 er bare versjonsnummeret.
-Varigheter og nedtoning lagres bare når de avviker fra standard.
+Alle feltene er valgfrie, og fravær betyr «som før». Varigheter lagres bare når
+de avviker fra standard.
 
 ```ts
 type SlideTransitionKind = 'none' | 'crossfade' | 'fade-through'
@@ -5350,62 +5312,18 @@ SectionSlide.sectionTransition?: SlideTransition // inndelingen og sidene fram t
 ContentSlide.transition?: SlideTransition       // og likt på SectionSlide,
 InteractiveSlide.transition?: SlideTransition   // InteractiveSlide og VideoSlide:
 VideoSlide.transition?: SlideTransition         // overgangen inn til denne siden
-
-ContentSlide.presentationSteps?: PresentationSteps
-
-interface PresentationSteps {
-  /** Minst ett trinn. Uten trinn lagres ikke objektet i det hele tatt. */
-  steps: PresentationStep[]
-  /** Eksplisitt utgangstilstand per mål. Fravær = avledet (se C). */
-  initialVisibility?: Record<StepTargetId, 'hidden' | 'visible'>
-}
-
-interface PresentationStep {
-  id: string                 // stabil, `newStepId()` = createId('st')
-  actions: StepAction[]      // minst én
-}
-
-type StepTargetId = string   // innholds-id (element) eller delingsnodens id (gruppe)
-
-type StepAction =
-  | { kind: 'reveal'; targets: StepTargetId[]; durationMs?: number }
-  | { kind: 'hide'; targets: StepTargetId[]; durationMs?: number }
-  | { kind: 'highlight'; targets: StepTargetId[]; durationMs?: number; dimOpacity?: number }
-  | { kind: 'clear-highlight'; durationMs?: number }
 ```
 
-Standarder og grenser (ett sted i domenet: overgangenes i
-`src/domain/transitions.ts`, trinnenes i `src/domain/presentationSteps.ts`;
-aldri gjentatt i UI eller agent):
+Standarder og grenser står ett sted i domenet (`src/domain/transitions.ts`) og
+gjentas aldri i UI eller agent:
 
 | Verdi | Standard | Lovlig |
 |---|---|---|
 | `crossfade` | 250 ms | 100–2000 ms, hele ms |
 | `fade-through` | 400 ms totalt (halvt ut, halvt inn) | 100–2000 ms |
-| `reveal`, `hide` | 150 ms | 0–2000 ms; 0 = momentant |
-| `highlight`, `clear-highlight` | 200 ms | 0–2000 ms; 0 = momentant |
-| `dimOpacity` | 0,3 | 0,1–0,9 i trinn på 0,05 |
-| trinn per slide | – | høyst 50 |
 
-Gyldighet (validering og kommandoer, samme funksjon):
-
-- Et trinn har høyst én handling av hver type, og aldri både `highlight` og
-  `clear-highlight`.
-- `reveal`, `hide` og `highlight` har minst ett mål, uten duplikater. Hvert
-  mål er enten id-en til et element på sliden eller id-en til en
-  delingsnode på sliden. En endesones node-id er ikke et mål: den blir en
-  gruppe-id i det øyeblikket sonen deles (`splitLeaf` gjenbruker id-en).
-- Samme mål-id kan ikke stå i både `reveal` og `hide` i samme trinn.
-  Treffer de to handlingene samme element gjennom ulike mål (et element og
-  en gruppe rundt det, eller to nestede grupper), er det lovlig, og det
-  nærmeste målet vinner (C, regel 2). Derfor kan ingen strukturendring gjøre
-  en gyldig sekvens ugyldig ved at elementer flyttes inn i eller ut av
-  grupper.
-- `presentationSteps` finnes bare på ordinære innholdsslides
-  (`ContentSlide` i `presentation.slides` eller `sandboxSlides`). Avledede
-  referanseslides får aldri feltet.
-- Overgangen `none` har aldri `durationMs`. Bytte av type fjerner varigheten,
-  så den nye typen får sin standard.
+Overgangen `none` har aldri `durationMs`. Bytte av type fjerner varigheten, så
+den nye typen får sin standard.
 
 ### B. Overganger
 
@@ -5431,8 +5349,8 @@ i motsatt retning. Overgang spilles bare mellom nabosider (indeksforskjell
 
 - `crossfade`: den inerte kopien av utgående side ligger over den levende
   inngående og toner fra opasitet 1 til 0. Bildet er `(1−t)·A + t·B` uten
-  mørk dupp, og den levende siden får aldri opasitet på en forfader (se E),
-  så trinneffekter og bakgrunnsuskarphet på siden publikum skal se er
+  mørk dupp, og den levende siden får aldri opasitet på en forfader (se § 24.2 H),
+  så nøkkelbilder og bakgrunnsuskarphet på siden publikum skal se er
   urørt. Kopien kan miste uskarpheten mens den toner ut; det er godtatt.
 - `fade-through`: et slør i presentasjonsflatens nøytrale farge (`.present`,
   den samme mørke flaten som i dag) toner inn over kopien i første halvdel,
@@ -5448,416 +5366,111 @@ i motsatt retning. Overgang spilles bare mellom nabosider (indeksforskjell
   avspillingskapabilitet og uten `InteractiveSlideSurface`, så det aldri
   finnes to aktive spillere eller miniapper. Den inngående siden er den
   eneste som får kapabiliteten, akkurat som i dag.
-- Kopien tegnes, ved både `crossfade` og `fade-through`, i trinnet den ble
-  forlatt i: `stepStateAt(slide, trinn ved avreise)` uten `timing`, altså
-  momentant og uendret under hele overgangen. Den inngående siden tegnes i
-  trinnet den kommer inn i (trinn 0 fremover, siste trinn bakover), også
-  uten animasjon. Skjult innhold blinker dermed aldri fram, og nedtoning
-  forsvinner ikke, i noen retning.
+- Kopien tegnes, ved både `crossfade` og `fade-through`, stille i
+  nøkkelbildet den ble forlatt i, uendret under hele overgangen. Den inngående
+  siden tegnes i nøkkelbildet den kommer inn i (det første fremover, det siste
+  bakover), også uten animasjon. Skjult innhold blinker dermed aldri fram, og
+  nedtoning forsvinner ikke, i noen retning.
 - Mesh-animasjonen følger den felles tidsbasen (§ 14.2); en overgang starter
   den ikke på nytt. Fremdriftsindikatoren beholder betydningen sin og skal
   ikke hoppe eller vises dobbelt på en synlig forstyrrende måte.
 - Samme renderer (`DeckPageView`), ingen ny renderingsmotor.
 
-### C. Presentasjonstrinn: tilstand
+### C. Eldre presentasjonstrinn (skjema v31 og v32)
 
-Tilstanden er en ren funksjon av sliden og trinnummeret, uavhengig av hva som
-er spilt før (C eier `src/domain/presentationSteps.ts`):
+Dokumenter lagret før skjema v33 kan ha `presentationSteps` på en ordinær
+innholdsslide. De gjøres om til nøkkelbilder ved innlasting (§ 24.2 L). Formen
+var:
 
 ```ts
-stepCount(slide): number                       // 0 for alt som ikke er en ordinær innholdsslide med trinn
-eligibleElements(slide): string[]              // innholds-id-er i lesefølge (collectLeaves)
-resolveStepTarget(slide, targetId): string[]   // element → [id]; gruppe → elementene under den nå; ugyldig → []
-stepStateAt(slide, step): StepState            // step 0…stepCount
-stepTiming(slide, from, to): Map<string, number> // varighet per element for overgangen mellom to nabotrinn
-describeStep(slide, step): string              // automatisk beskrivelse, norsk
-elementLabel(slide, targetId): string
-
-interface ElementStepState {
-  visible: boolean
-  focused: boolean
-  dimmed: boolean
-  opacity: number   // 0 skjult, dimOpacity nedtonet, ellers 1
+interface PresentationSteps {
+  steps: { id: string; actions: StepAction[] }[]
+  initialVisibility?: Record<StepTargetId, 'hidden' | 'visible'>
 }
-type StepState = ReadonlyMap<string /* innholds-id */, ElementStepState>
+type StepTargetId = string   // innholds-id (element) eller delingsnodens id (gruppe)
+type StepAction =
+  | { kind: 'reveal'; targets: StepTargetId[]; durationMs?: number }        // 150 ms
+  | { kind: 'hide'; targets: StepTargetId[]; durationMs?: number }          // 150 ms
+  | { kind: 'highlight'; targets: StepTargetId[]; durationMs?: number; dimOpacity?: number } // 200 ms, 0,3
+  | { kind: 'clear-highlight'; durationMs?: number }                        // 200 ms
 ```
 
-Reglene, per element `e`:
+Reglene omregningen følger, per element `e` (beholder, kort, bilde og bildekort;
+aldri video, luft eller tittel):
 
-1. **Utgangstilstand.** `e` er skjult i trinn 0 hvis en eksplisitt
+1. **Utgangstilstand.** `e` er skjult før første trinn hvis en eksplisitt
    overstyring sier det; ellers gjelder overstyringen på nærmeste gruppe over
-   `e` som har en; ellers er `e` skjult hvis og bare hvis dens første
-   synlighetshandling (første `reveal` eller `hide` som treffer `e`, direkte
-   eller gjennom en gruppe, i trinnenes rekkefølge) er `reveal`. Treffer
-   både `reveal` og `hide` `e` i det første trinnet som berører den, avgjør
-   det nærmeste målet, som i regel 2. Ingen fremheving i trinn 0.
-2. **Et trinn** anvendes på tilstanden før det: `reveal` gjør målene synlige,
-   `hide` skjuler dem; treffer begge samme element i ett trinn, gjelder
-   handlingen med det nærmeste målet (elementet selv, ellers den innerste
-   gruppen), `highlight` erstatter hele den forrige fremhevingen
-   med sine mål og sin `dimOpacity`, `clear-highlight` opphever den.
-3. **Fremheving viser aldri noe.** Et skjult element forblir skjult, også om
-   det er fremhevet. Fremhevingen er aktiv så lenge minst ett fremhevet
+   `e` som har en; ellers er `e` skjult hvis og bare hvis den første `reveal`
+   eller `hide` som treffer `e`, er `reveal`. Ingen fremheving i
+   utgangstilstanden.
+2. **Et trinn** anvendes på tilstanden før det: `reveal` viser målene, `hide`
+   skjuler dem; treffer begge samme element, gjelder det nærmeste målet
+   (elementet selv, ellers den innerste gruppen). `highlight` erstatter hele den
+   forrige fremhevingen, `clear-highlight` opphever den.
+3. **Fremheving viser aldri noe.** Den er aktiv så lenge minst ett fremhevet
    element er synlig; da er alle andre synlige elementer nedtonet til
-   `dimOpacity` av sin vanlige opasitet. Et element som avdekkes mens en
-   fremheving er aktiv og ikke er blant de fremhevede, kommer inn nedtonet.
-4. **Grupper løses der og da.** Et mål på en gruppe treffer elementene under
-   den i den tilstanden sliden har nå. Luft, tomme soner og videoer under en
-   gruppe påvirkes aldri.
-5. **Én faktor per element.** Hvert element har nøyaktig én opasitet fra
-   trinnet. Nesting i sonetreet multipliserer aldri: grupper har ingen egen
-   opasitet, og et element i en nedtonet gruppe som også er fremhevet, er
-   fremhevet.
-6. **Utenfor trinnsystemet**: slidetittelen, logoen, fremdriftsindikatoren,
-   bakgrunnen, luft, tomme soner og videosoner er alltid synlige og aldri
-   nedtonet.
-7. **Tidsbruk** mellom nabotrinn `k−1` og `k` (begge retninger): et element
-   som bytter synlighet, bruker varigheten til handlingen som byttet den; et
-   element som bare bytter nedtoning, bruker varigheten til `highlight`/
-   `clear-highlight` i trinn `k`, ellers den lengste handlingen i trinn `k`.
-   Ved hopp over flere trinn, ved sidebytte og med `prefers-reduced-motion`
-   er alt momentant.
+   `dimOpacity`, også et som avdekkes underveis.
+4. **Én faktor per element.** Nesting multipliserer aldri. Et mål på en gruppe
+   treffer elementene under den i sliden slik den er lagret.
+5. **Tidsbruk**: et element som bytter synlighet, bruker varigheten til
+   handlingen som byttet den; et som bare bytter nedtoning, bruker varigheten
+   til fremhevingen i trinnet, ellers den lengste handlingen.
 
-**Beskrivelser.** `describeStep` lager teksten fra handlingene og målenes
-navn, f.eks. «Avdekk «Mål» og «Metode» · Fremhev «Resultater»». Et elements
-navn er korttittelen; ellers bildeteksten eller første tekstlinje (forkortet
-til ca. 32 tegn); ellers typen («Bilde», «Kort uten tekst»). En gruppe er
-«gruppe med N elementer («A», «B» …)». Samme tekst i editoren og for agenter.
-
-**Varsler, ikke avvisninger** (i `validate_slide` og i editoren): et element
-som aldri vises under presentasjonen, fremheving av bare skjulte elementer,
-avdekking av noe som allerede er synlig og skjuling av noe som allerede er
-skjult.
-
-### D. Domeneregler for strukturendringer
-
-Trinnene peker på stabile id-er, aldri på posisjon. Én funksjon,
-`reconcilePresentationSteps(before, after)` (A), avstemmer hver
-innholdsslide (parret på slide-id) mellom dokumentet **før kommandoen** og
-dokumentet **når hele kommandoen er ferdig**. Den kjøres én gang per
-kommando der en kommando blir et nytt dokument – i dag to steder: `commit`
-i `src/state/store.ts` (editoren) og `mutatePresentation` i
-`src/agent/presentation.ts` (Agent Core). Aldri ved mellomliggende
-`withSlide`-skrivinger inne i en kommando: en
-flytting som først tømmer kilden og så fyller målet (`transferZoneContent`),
-skal ikke miste trinnet underveis. En variant uten `before` kjøres i
-`repairPresentation` ved innlasting. Ingen enkeltkommando trenger å huske
-trinnene, og tilstandsfunksjonen tåler mellomtilstander med ugyldige id-er.
-A dokumenterer i koden hvilke commit-veier som finnes, og tester at alle
-avstemmer.
-
-- **Ugyldig mål** (finnes ikke på sliden, eller er ikke lenger et element):
-  fjernes. Var det en gruppe som forsvant (en deling som kollapset eller ble
-  erstattet ved omorganisering), erstattes den av de største målene under
-  den i `before` som fortsatt finnes på sliden, i lesefølge: en undergruppe
-  som fortsatt er en gruppe, ellers elementene (og under en undergruppe som
-  også forsvant, det samme ett nivå ned). Aldri elementene under en
-  undergruppe som står igjen: den kan ha sin egen handling eller
-  overstyring, og skal fortsatt være nærmest elementene sine. Uten `before`
-  fjernes målet. Gir dette samme id i både `reveal` og `hide` i ett trinn,
-  beholdes den i handlingen hvis mål var nærmest den i `before` (samme regel
-  som «nærmeste mål vinner» ved avspilling), og fjernes fra den andre; ved
-  lik avstand fjernes den fra begge.
-- En overstyring av utgangstilstanden på en gruppe som forsvant, erstattes
-  på samme måte av overstyringer på målene som erstatter gruppen, med mindre
-  et mål har sin egen. Forsvant flere grupper over hverandre, gjelder den
-  dypeste (nærmeste) gruppens overstyring. For elementene som er igjen, snur
-  dermed verken utgangstilstanden eller hvilken handling som vinner i et
-  trinn. Eksempel: `outer(inner(A, B), C)` med `{outer: hidden, inner:
-  visible}`; når C slettes, forsvinner `outer`, og `{inner: visible}` står
-  igjen – A og B er fortsatt synlige.
-- Så fjernes handlinger uten mål (ikke `clear-highlight`), trinn uten
-  handlinger, overstyringer av utgangstilstanden for mål som er borte, og
-  `presentationSteps` når ingen trinn står igjen. Resultatet er
-  deterministisk og idempotent. Tilstandsfunksjonen tåler likevel ugyldige
-  id-er (de ignoreres).
-- **Sletting** av sone, innhold eller tømming: elementet forsvinner fra
-  trinnene; angre gir dokumentet med trinnene tilbake.
-- **Flytting innenfor sliden** (`moveZoneContent`, `reorderLayoutNode`,
-  `rearrangeZones`, splitting der innholdet blir i et barn): samme innholds-
-  id, så trinnene følger elementet.
-- **Flytting til en annen slide**: elementet forsvinner fra kildeslidens
-  trinn og deltar ikke i målslidens før noen legger det til.
-- **Deling av en sone**: innholdet beholder id-en i barnet det havner i;
-  havner det i sandkassen, forsvinner det fra trinnene. Den nye delingsnoden
-  er en ny gruppe som ingen trinn peker på ennå.
-- **Konvertering av innhold** mellom elementtyper beholder innholds-id-en
-  (`convertContentKind` endres til å bevare den; samme element, nytt
-  utseende). Til luft eller video blir målet ugyldig og fjernes.
-- **Duplisering av en hel slide**: trinnene følger med og peker på kopiene.
-  `cloneSubtreeWithNewIds` gir et id-kart gammel → ny for innhold og noder,
-  og trinn-id-ene fornyes. Det samme gjelder alle andre veier som kopierer en
-  hel slide.
-- **Duplisering eller kopiering av en sone/et innhold**, lim inn og
-  plassering fra sandkassen gir nye id-er, og ingen trinn peker på kopien
-  direkte. Havner kopien under en gruppe som er mål, følger den gruppens
-  handlinger og avledede utgangstilstand som alt annet innhold i gruppen
-  (C, regel 4). Ellers er den synlig hele tiden.
-- **Sandkassen**: innhold som parkeres, forlater trinnene. En hel slide som
-  parkeres (`sandboxSlides`), beholder trinnene sine og får dem tilbake
-  ved «Sett tilbake».
-- **Layoutmaler** tar ikke med trinn. **Undo/redo** er dokumentbilder og
-  tar trinnene med.
-- Trinn og overganger påvirker aldri geometri, fit, myk/hard minimumsgrense
-  eller fit-vakten; ingen kommando her måles mot plass.
-
-### E. Rendring av trinntilstanden
-
-> **Endret 22.12.2026:** trinnene tegnes gjennom § 24.2 H, med
-> `PagePoseProvider` og `data-element-state` i stedet for `PageStepProvider` og
-> `data-step-state`. Resten av avsnittet er historikk.
-
-- Trinntilstanden gis **per side**, aldri i den dekkvide
-  `SlideRenderContext` (som spilleren og editoren deler med filmstripen og
-  alle miniatyrer). En egen provider, `PageStepProvider` med verdien
-  `{ state: StepState; timing?: ReadonlyMap<string, number> }`, legges
-  rundt nøyaktig én sides undertre, slik `PageColorsProvider` gjør med
-  fargene, og `SlideView` leser den med `usePageStep()`. Spilleren gir én
-  til `current` og én til `leaving`; editorens trinnforhåndsvisning gir den
-  bare til scenens slide. Uten provider – editor, filmstripe, miniatyrer,
-  PDF, delt forhåndsvisning, agentens preview uten `step` – tegnes sliden
-  nøyaktig som i dag, med samme DOM.
-- Effekten legges på endesonens eget element (`.slide-zone`), som skal
-  beholde nøyaktig samme rektangel: aldri transform, størrelse, marg,
-  display eller noe som endrer layout eller fit.
-- **Skjult**: opasitet 0, og etter overgangen `visibility: hidden`,
-  `pointer-events: none`, `inert` og `aria-hidden`. Plassen står.
-- **Ingen opasitet på en forfader til et bakteppe.** Opasitet, filter
-  eller maske på en forfader til et `backdrop-filter` gjør uskarpheten
-  borte (målt i Chromium). Sonen får derfor faktoren som en arvet
-  CSS-variabel (`--slaids-step-opacity`), og `slide.css` fordeler den med
-  `:has()` (bygget, tråd C):
-  - En sone uten bakteppe (`.surface-layer--filter`, `.image-caption`) får
-    faktoren som `opacity` på seg selv.
-  - I en sone med bakteppe får de øverste delene uten bakteppe under seg
-    faktoren som `opacity`, og det samme gjør bakteppet selv: opasitet på
-    elementet som har `backdrop-filter`, bevarer uskarpheten.
-  - Fyllaget ved siden av et filterlag har sin egen dekkevne som stil, så
-    faktoren ganges inn med `filter: opacity()` der.
-  - Elementer over et bakteppe (bildepanelet, kortet med tittel) får ingen
-    opasitet. Skyggene deres tones gjennom fargene: `zoneShadow` ganger
-    alfaen med `--slaids-step-shadow-opacity`, som settes tilbake til 1
-    under alt som allerede har opasitet.
-  Hver tegnet del får faktoren nøyaktig én gang, så nedtoning ganges aldri
-  (`e2e/presentation-step-effects.spec.ts` måler det). Kortets egne verdier
-  (opasitet, fyll, gradient, mesh, uskarphet, lysstyrke, skygge) endres
-  aldri, bare ganges med faktoren mens den er under 1. En aksentpille med
-  effekt ligger i kortets fyll- og innholdsgruppe og har kortflaten som
-  bakgrunn (§ 14.4); mens kortet er nedtonet, får pillen opasitet på en
-  forfader og mister derfor sin egen uskarphet til nedtoningen er over.
-- Animasjonen er CSS-overganger mot måltilstanden, med varighet fra
-  `timing`. En ny navigasjon midt i en animasjon setter et nytt mål fra der
-  den står; det finnes ingen kø.
-- Mesh-gradienter i sliden fortsetter uten omstart: et trinnskifte bytter
-  bare stil på sonene, aldri `key` eller montering.
-
-### F. Navigasjon i PresentationPlayer
-
-Spilleren forblir én komponent for lokal og offentlig visning. Posisjonen er
-en markør `{ page, step }`, og all navigasjon går gjennom én ren funksjon
-(C eier `src/ui/present/presentationCursor.ts`):
-
-```ts
-navigate(cursor, command, pages): { cursor; motion }
-command = 'next' | 'prev' | 'first' | 'last' | { goto: number }
-motion  = { kind: 'none' }
-        | { kind: 'step'; page: number; from: number; to: number }
-        | { kind: 'page'; from: number; to: number; direction: 1 | -1; adjacent: boolean }
-```
-
-- **Fremover**: neste trinn hvis det finnes, ellers neste side i trinn 0.
-- **Bakover**: forrige trinn; fra trinn 0 forrige side i dens siste trinn.
-- **Home**: første side, trinn 0. **End**: siste side, siste trinn.
-  **Direkte navigasjon** (`startIndex`, `{ goto }`): trinn 0. **Escape**
-  avslutter som før og gir tilbake siste forfattede slide.
-- Pil høyre/venstre, PageDown/PageUp (presentasjonsfjernkontroller),
-  mellomrom, klikk med mus, sveip og knappene forrige/neste er alle
-  `next`/`prev`. Et trykk med finger på en coarse flate viser fortsatt
-  kontrollene. Forrige er deaktivert i første side, trinn 0; neste i siste
-  side, siste trinn. Telleren og `data-page` teller sider, ikke trinn.
-- En kjørende miniapp eier fortsatt all input. Et trinnskifte er ikke et nytt
-  besøk på siden (`visit`), så videoer startes ikke på nytt.
-- B bruker `motion.kind === 'page'` til overgangen; C bruker
-  `motion.kind === 'step'` til trinnanimasjonen. Ingen av dem har egen
-  indeks eller egen tastaturhåndtering.
+Mål som ikke finnes på sliden, ignoreres.
 
 ### G. Medier, miniapper og avledede sider
 
-- Videoer og miniapper styres ikke av trinn i denne etappen: videosoner er
-  aldri mål og påvirkes ikke av grupper eller fremheving; miniapp- og
-  videoslides har ingen trinn. Automatisk avspilling skjer når siden kommer
-  inn, som i dag.
-- Inndelinger, forsiden, miniappslides, videoslides og avledede sider
-  (referanser, QR) har ingen trinn; arbeidsflaten forklarer hvorfor.
-- Offentlig delte presentasjoner får trinn og overganger gjennom det
-  rensede øyeblikksbildet (`sharing.ts` slipper feltene gjennom). Edge-
-  funksjonen sender dokumentet videre uendret; ingen ny utrulling trengs.
-
-### H. Statisk rendering
-
-PDF (begge veier), miniatyrer, filmstripen, eksempelsliden, vanlig
-redigering, delte forhåndsbilder og agentens `render_slide_preview` uten
-`step` viser alt faglig innhold i vanlig formatering, uten nedtoning.
-Ingen PDF-side per trinn.
+- Automatisk avspilling skjer når siden kommer inn, som uten overgang.
+- Avledede sider (referanser, QR) har ingen egen innstilling (B).
+- Offentlig delte presentasjoner får overgangene gjennom det rensede
+  øyeblikksbildet (`sharing.ts`). Edge-funksjonen sender dokumentet videre
+  uendret.
+- PDF og miniatyrer har ingen overganger.
 
 ### I. Editoren
 
-- **Overganger** (B): én gruppe «Overgang» som viser overgangen inn til
-  gjeldende side, hva den er (type og varighet), og hvor den kommer fra
-  (`Denne sliden`, inndelingen ved navn, `Presentasjonen`, `Standard`). Tre
-  rader: denne sliden, inndelingen den hører til, presentasjonen. Hver rad
-  har typevalg, varighet og «Arv» (fjerner overstyringen). Gruppen står i
-  arbeidsflaten under for alle sidetyper, også der trinn ikke finnes.
-  Filmstripen kan markere sider med egen overgang og antall trinn.
-- **Arbeidsflaten «Presentasjonstrinn»** (D) følger mønsteret til
-  temaarbeidsflaten (§ 15.6 A): nederst, ikke-modal, sammenfoldbar,
-  høydejusterbar, og sliden skaleres alltid så den vises hel. Tema og
-  Presentasjonstrinn deler denne bunnflaten med et valg mellom dem; ett om
-  gangen er åpent. Gjenbruk temaflatens skall og butikkmønster
-  (`themeWorkspaceStore`) i stedet for å kopiere det.
-- Innhold: overgangsgruppen; en enkel nummerert liste med «Utgangstilstand»
-  øverst og trinn 1…N under, hver med automatisk beskrivelse; legg til,
-  dupliser, slett og flytt opp/ned (dra er valgfritt, aldri nødvendig);
-  handlingsvalg per trinn (avdekk, skjul, fremhev, opphev fremheving, flere
-  samtidig); varighet med «Momentant»; nedtoning for fremheving;
-  overstyring av utgangstilstanden per element; «Spill av» som går gjennom
-  sekvensen på scenen med neste/forrige og piltastene.
-- **Forhåndsvisning.** Når arbeidsflaten er åpen på en innholdsslide med
-  trinn, viser scenen tilstanden på valgt rad med ekte renderer og
-  `PageStepProvider` rundt scenens slide (aldri filmstripen). Det skal være tydelig: et merke på scenen
-  («Trinn 2 av 4 – forhåndsvisning»), og skjulte elementer tegnes som
-  svake omriss slik at de kan velges, med en bryter for å se det publikum
-  ser. Tekstredigering er av så lenge forhåndsvisningen vises.
-  Sammenfoldet eller lukket flate gir vanlig redigering med alt innhold.
-- **Valg av mål** skjer direkte på sliden: et trykk velger elementet, Shift
-  (eller avkrysning på berøringsflate) legger til flere, og overordnet gruppe
-  velges med samme hierarkiske regel som sonemodus (§ 10) eller fra
-  sonestien. En gruppe som inneholder en video, merkes med at videoen ikke
-  påvirkes.
-- Hver endring er én domenekommando med `HUMAN_EDIT` og ett angresteg; en
-  avsluttet glidebryterbevegelse er ett steg.
-- Desktop og kompakt skall (§ 44.5): alle funksjoner kan nås med berøring og
-  tastatur, ingen krever dragging eller hover. Bruk `/frontend-design`.
-- Avledede sider og sider uten trinn kan ikke redigeres i flaten; den sier
-  hvorfor.
+Én gruppe «Overgang» viser overgangen inn til gjeldende side, hva den er (type
+og varighet), og hvor den kommer fra (`Denne sliden`, inndelingen ved navn,
+`Presentasjonen`, `Standard`). Tre rader: denne sliden, inndelingen den hører
+til, presentasjonen. Hver rad har typevalg, varighet og «Arv» (fjerner
+overstyringen). Gruppen står i arbeidsflaten «Nøkkelbilder» (§ 24.2 J) for alle
+sidetyper, også der nøkkelbilder ikke finnes. Filmstripen kan markere sider med
+egen overgang. Hver endring er én domenekommando og ett angresteg, og alt kan
+nås med berøring og tastatur.
 
-### J. Agent Core, REST og MCP (E)
-
-Tynne operasjoner over de samme domenekommandoene og funksjonene:
+### J. Agent Core, REST og MCP
 
 - `set_transition` `{ presentationId, scope: 'deck' | 'section' | 'slide',
   slideId?, transition: SlideTransition | null }`. `null` fjerner
   overstyringen (arv); for `deck` betyr den `none`. `section` krever en
   inndeling og setter `sectionTransition`.
-- `set_presentation_steps` `{ presentationId, slideId, steps: [{ id?,
-  actions }], initialVisibility? }`: erstatter hele sekvensen atomisk.
-  Oppgitte trinn-id-er beholdes, nye får id. Tom liste fjerner trinnene;
-  en tom liste med overstyringer av utgangstilstanden avvises
-  (`INVALID_STEPS`), fordi overstyringene ellers ville forsvinne stille.
-  Avvisninger peker på trinn og handling.
-- `inspect_slide`: `transition { own, effective, source }`, og for
-  innholdsslides `presentationSteps` med trinn (id, nummer, beskrivelse,
-  handlinger), utgangstilstanden per element (skjult/synlig og om den er
-  overstyrt eller avledet) og hvilke mål som kan brukes (elementer og
-  grupper med navn og node-id). Valgfri `step` gir tilstanden i det
-  trinnet.
-- `get_presentation`: dekkets overgang, `sectionTransition` per inndeling,
-  og per slide egen overgang og antall trinn.
-- `render_slide_preview`: valgfri `step` (0…antall trinn) tegner den
-  tilstanden statisk. Uten `step` som før: alt innhold.
-- `validate_slide` gir varslene fra C. `duplicate_slide` følger D.
-- Oppdater verktøyskjemaer, eksempler og `docs/AGENT_PRESENTATION_DESIGN.md`:
-  gradvis avdekking passer når publikum ellers leser foran (en liste med
-  argumenter, en prosess i steg, et spørsmål før svaret); fremheving passer
-  når én del av en kompleks slide skal diskuteres. Bruk få trinn, ikke
-  trinn på hver slide, og standardvarighetene. Overganger: én rolig standard
-  for hele dekket, eventuelt en annen ved inndelinger; ikke ulike overganger
-  for effektens skyld.
-- Etter publisering: verktøylisten til Slaids Dev i ChatGPT må **oppdateres**
-  (Refresh), fordi det kommer nye verktøy og endrede skjemaer. Tilkoblingen
-  trenger ikke kobles til på nytt så lenge autentiseringen er uendret.
+- `inspect_slide`: `transition { own, effective, source }`.
+  `get_presentation`: dekkets overgang, `sectionTransition` per inndeling og
+  egen overgang per slide.
+- `docs/AGENT_PRESENTATION_DESIGN.md`: én rolig standard for hele dekket,
+  eventuelt en annen ved inndelinger; ikke ulike overganger for effektens skyld.
 
 ### K. Testkroker
 
-Navnene er bindende for D og F; endringer avtales med F.
-
-- `present-view`: `data-page`, `data-page-count` (som før),
-  `data-step` (0 = utgangstilstand), `data-step-count`, `data-animating`
-  (bare mens en overgang eller trinnanimasjon pågår) og `data-transition`
-  (`crossfade` eller `fade-through` mens en overgang spilles).
+- `present-view` har `data-transition` (`crossfade` eller `fade-through`) mens
+  en overgang spilles, og `data-animating`.
 - `.present__page[data-role="current"]` finnes alltid rundt siden som vises;
   under en overgang finnes i tillegg `.present__page[data-role="leaving"]`.
   Bare `current` har avspillingskapabilitet og miniappflate, `leaving` er
   `inert`.
-- Effektiv opasitet for et element, målt som produktet av CSS-opasitet fra
-  teksten eller bildet og opp til roten, er i ro nøyaktig 1 eller
-  `dimOpacity`; et skjult element har i tillegg `visibility: hidden`.
-- Med trinntilstand: `.slide-zone[data-node-id]` får
-  `data-element-state="visible|partial|hidden"` (§ 24.2 H), der et nedtonet
-  element er `partial`. Uten trinntilstand finnes ikke attributtet. Grupper
-  har ingen DOM.
-- Editoren: scenen har `data-step-preview="N"` mens et trinn forhåndsvises.
-  Test-id-er: `steps-workspace`, `steps-row` (med `data-step-index`, 0 =
-  utgangstilstand), `steps-add`, `steps-duplicate`, `steps-delete`,
-  `steps-move-up`, `steps-move-down`, `steps-action-reveal`,
-  `steps-action-hide`, `steps-action-highlight`,
-  `steps-action-clear-highlight`, `steps-duration`, `steps-dim`,
-  `steps-initial`, `steps-play`; for overganger `transition-kind`,
-  `transition-duration`, `transition-inherit` og `transition-source`, hver
-  med `data-scope="slide|section|deck"`.
-
-### L. Arbeidsdeling, filansvar og PR-rekkefølge
-
-Koordinatoren (denne paragrafen) eier kontrakten. Én eier per fil; den
-som trenger en endring i en annens fil, avtaler den med eieren. A legger
-grunnfunksjonene og tabellene som validering og avstemming trenger, før B og
-C begynner: overgangenes standarder, grenser og lagringsregler øverst i
-`transitions.ts`, trinnenes tabeller og
-`eligibleElements`/`resolveStepTarget` i `presentationSteps.ts`. B og C
-bygger på dem, så ingen regel finnes i to utgaver.
-
-| Tråd | Eier | PR |
-|---|---|---|
-| A | typer i `types.ts`, skjema v31 og validering, grunnfunksjonene og tabellene B og C bygger på (overgangenes standarder, grenser og lagringsregler i `transitions.ts`, trinnenes tabeller, `eligibleElements` og `resolveStepTarget` i `presentationSteps.ts`), kommandoer i `src/domain/commands/presentation.ts` (overgang og trinn), `reconcilePresentationSteps` i begge commit-veiene, id-kart ved slideduplisering, bevart id ved konvertering, `repairPresentation`, `sharing.ts` | A1, grunnlaget, flettes først |
-| C | resten av `src/domain/presentationSteps.ts` (tilstand, tid, beskrivelser, varsler), `src/ui/present/presentationCursor.ts`, trinneffekten i `SlideView`/flatelagene og `PageStepProvider`, markøren i `PresentationPlayer` | C1 (ren domene og markør) kan bygge på A1s gren; C2 (spiller og rendring) etter A1 |
-| B | oppløsningen i `src/domain/transitions.ts` (`resolveSlideTransition`, under As del), sideovergangen i spilleren (egen komponent rundt sidene), overgangsgruppen i editoren | B1 etter A1; spillerdelen rebases på C2 |
-| D | arbeidsflaten «Presentasjonstrinn», den delte bunnflaten med temaflaten, forhåndsvisning, valg av mål, avspilling på scenen, filmstripemerker | etter A1, C1 og C2 |
-| E | Agent Core-operasjoner, REST/MCP-skjemaer, docs og agentinstruksjoner | etter A1, C1 og B1 |
-| F | testpresentasjon, e2e- og integrasjonstester, visuell kontroll | testplan straks; tester etter hvert som PR-ene kommer; sist |
-
-Flettingsrekkefølge: denne spesifikasjonen → A1 → C1 → B1 → C2 → B2 (spiller)
-→ D → E → F. Uavhengige PR-er kan flettes i annen rekkefølge når de ikke
-berører samme filer. Hver PR holder typesjekk, lint, enhetstester og bygg
-grønne. Ingen konkurrerende skjemaøkninger: bare A øker skjemaversjonen.
+- Test-id-er: `transition-kind`, `transition-duration`, `transition-inherit` og
+  `transition-source`, hver med `data-scope="slide|section|deck"`.
 
 ### M. Akseptanse
 
-F lager en testpresentasjon (fixture i `e2e/` og eksempeldekk for agenten)
-med alle tre overgangstypene, arv på alle nivåer, samtidige handlinger,
-hierarkisk sonelayout med grupper, animert mesh-bakgrunn og fremheving av
-gjennomsiktige kort med bakgrunnsuskarphet. Kontroller:
-
-- Fremover og bakover gir riktig tilstand og riktig side, også ved raske
-  gjentatte trykk; ingen fastlåst animasjon.
-- Sonenes geometri er identisk i alle trinn (samme rektangler som uten
-  trinn).
-- Eldre presentasjoner oppfører seg som før: momentane skift, ingen trinn.
-- Lokal og offentlig presentasjonsmodus er like.
-- PDF inneholder alt faglig innhold.
-- Duplisering, sletting, flytting, deling, konvertering, sandkasse og
-  angre/gjør om gir gyldige referanser etter D.
-- Videoer og miniapper virker som før; aldri to aktive spillere.
-- `prefers-reduced-motion` gir momentane endringer med samme trinn.
-- Bakgrunnsuskarpheten er bevart på nedtonede og avdekkede kort.
+- Presentasjoner uten overganger skifter momentant, som før.
+- Lokal og offentlig presentasjonsmodus er like, og det finnes aldri to aktive
+  spillere eller miniapper.
+- `prefers-reduced-motion` gir momentane skift.
 - Under en overgang, i begge retninger, endrer ingen skjult eller nedtonet
-  tilstand seg på den utgående siden, og filmstripens miniatyrer viser
-  aldri trinntilstand.
-- Desktop og mobil er tilfredsstillende.
+  tilstand seg på den utgående siden.
+- Raske gjentatte trykk gir riktig side og ingen fastlåst animasjon.
 - REST, MCP og editoren gir samme resultat for samme endring.
-
-Kjør enhetstester, integrasjonstester og nettlesertester, og kontroller
-faktisk i nettleseren. Rapporter hva som er kontrollert og hva som gjenstår
-som manuell aksept.
 
 ---
 
@@ -5967,9 +5580,7 @@ når en gruppe forsvinner (0,5 × 0,35 = 0,175, se D). Agentene får beskjed om 
 bruke steg på 10 %, men avvises ikke uten.
 Flaten viser slike verdier i hele prosent. Standardverdier lagres aldri. Alt dette står ett sted, `src/domain/keyframes/model.ts`.
 
-`keyframes` og `presentationSteps` kan aldri stå på samme slide, og et dokument
-med begge er ugyldig. Miniapp-,
-video- og avledede slides har ingen nøkkelbilder.
+Miniapp-, video- og avledede slides har ingen nøkkelbilder.
 
 ### B. Elementer og referanser
 
@@ -6210,8 +5821,14 @@ nextDeadline(state): number | null
   består, og et trykk går alltid videre.
 - Kopien av siden man forlater ved en slideovergang, tegnes stille i
   nøkkelbildet den ble forlatt i.
-- Tastatur, fjernkontroll, berøring, miniapplås og delt visning er som i
-  § 24.1 F.
+- Pil høyre/venstre, PageDown/PageUp (presentasjonsfjernkontroller),
+  mellomrom, klikk med mus, sveip og knappene er alle neste/forrige. Et trykk
+  med finger på en coarse flate viser kontrollene. Forrige er deaktivert i
+  første sides første nøkkelbilde, neste i siste sides siste. Escape avslutter
+  og gir tilbake siste forfattede slide. Telleren teller sider.
+- En kjørende miniapp eier all input. Et nytt nøkkelbilde er ikke et nytt besøk
+  på siden, så videoer startes ikke på nytt. Lokal og delt visning er samme
+  komponent.
 
 ### H. Rendring
 
@@ -6250,8 +5867,12 @@ nextDeadline(state): number | null
   `isolation` og `z-index` gjør det ikke, og det gjør heller ikke `opacity`
   eller `clip-path` på selve filterlaget. Derfor:
   - forskyvning er `translate` på elementets boks, og kan stå på forfedre;
-  - opasitet følger fordelingen i § 24.1 E: så høyt oppe som mulig uten et
-    filterlag under, ellers på hver del. Flere nivåer kombineres med registrerte
+  - opasiteten legges så høyt oppe som mulig uten et filterlag under, ellers på
+    hver del: på filterlaget selv, på delene som ikke har bakteppe under seg, og
+    ganget inn i fyllet ved siden av et filterlag. Skygger tones gjennom fargen
+    (`--slaids-shadow-opacity`). Hver tegnet del får hver faktor nøyaktig én
+    gang. En aksentpille med effekt inne i et kort mister sin egen uskarphet
+    mens kortet er nedtonet; det er godtatt. Flere nivåer kombineres med registrerte
     CSS-egenskaper, én per nivå, som ganges der de tegnes. En nestet opasitet
     på 0,5 × 0,5 er målt til 0,25 med hver sin varighet;
   - beskjæring av tittelpaneler er `overflow: clip`, aldri `clip-path` på en
@@ -6472,8 +6093,8 @@ skriver også på elementet flaten viser.
 
 ### L. Migrering og eldre klienter
 
-- **`stepsToKeyframes(slide)`** (A): nøkkelbilde 1 er utgangstilstanden, og
-  hvert trinn blir ett nøkkelbilde, med tilstanden fra dagens `stepStateAt`
+- **`stepsToKeyframes(slide)`** (`src/domain/keyframes/legacySteps.ts`): nøkkelbilde 1 er utgangstilstanden, og
+  hvert trinn blir ett nøkkelbilde, med tilstanden etter reglene i § 24.1 C
   skrevet på innholds-id-ene. Skjult blir 0, nedtonet beholder sin faktor også
   utenfor stegene på 10 %. Nøkkelbildets varighet er den vanligste blant
   elementene som endrer seg (den lengste ved likt antall), og resten får egen
@@ -6484,9 +6105,9 @@ skriver også på elementet flaten viser.
 - **To skjemaversjoner.** v32 (A1) åpner feltene uten å skrive om noe. v33 (S)
   gjør alle trinn om til nøkkelbilder og fjerner `presentationSteps`. Dermed kan
   hver PR slås sammen for seg uten at `main` er ødelagt underveis, og ingen
-  tråd arbeider mot en langlivet samlegren. S flytter trinnberegningen
-  migreringen trenger, til `src/domain/keyframes/legacySteps.ts`, og sletter
-  resten.
+  tråd arbeider mot en langlivet samlegren. Omregningen leser rådata med sitt
+  eget lille skjema og tåler uleselige trinn; en slide som alt har
+  nøkkelbilder, beholder dem.
 - **Eldre faner** kan ikke lese v32 («nyere format», `migratePresentation`), og
   kan ikke overskrive: versjonsvakten i lagringen gir konflikt når dokumentet er
   endret siden de leste det (§ 43). Derfor økes versjonen *før* noen flate kan
@@ -6496,13 +6117,6 @@ skriver også på elementet flaten viser.
   gjennom samme migrering. A tester hver av veiene, og at en eldre app verken
   åpner eller lagrer over et v32- eller v33-dokument.
 - Ingen databasemigrering.
-
-**Bryteren.** Til S er slått sammen, vises den nye flaten bare når adressen har
-`?nokkelbilder` (`keyframesEnabled()`, D), og «Presentasjonstrinn» står som før.
-Avspiller og rendrer følger dataene og har ingen bryter. En slide som alt har
-nøkkelbilder, kan ikke få trinn: trinnkommandoene avviser den, og trinnflaten
-sier at sliden har nøkkelbilder i stedet for å vise tomme trinn (D0). Agentenes
-skrivende verktøy registreres først i S (M). S fjerner bryteren.
 
 ### M. Agent Core, REST og MCP (G)
 
@@ -6525,27 +6139,19 @@ skrivende verktøy registreres først i S (M). S fjerner bryteren.
 - `render_slide_preview`: `keyframe` (id eller nummer). `validate_slide`:
   varsler for innhold som aldri vises, et nøkkelbilde uten forskjell fra det
   forrige, endringer på et element som er skjult av noe over seg, og et element
-  som dekker en video. Varslene gjelder slides med egne nøkkelbilder; en slide
-  med trinn har varslene i `steps` til S.
-- G1 kan slås sammen før S med lesing, forhåndsvisning og validering. De
-  skrivende verktøyene bygges og testes i G1, men registreres først i S, så en
-  agent ikke lager nøkkelbilder brukeren ennå ikke kan redigere.
-- **S registrerer dem** ved å legge `keyframeOperations`
-  (`src/agent/operations/keyframes.ts`) til i `src/agent/registry.ts`. S bytter
-  også `PRESENTATION_STEPS_RULE` med `KEYFRAMES_RULE` i
-  `src/server/mcp/instructions.ts`, fjerner trinndelene av lesingen
-  (`presentationSteps`, `stepCount`, `stepTargetId`, `steps`, `step`) og
-  avsnittet om trinn i `docs/AGENT_PRESENTATION_DESIGN.md` § 12, og snur testen
-  som i dag krever at verktøyene ikke er registrert.
-- **Eldre verktøy:** `set_presentation_steps` og `step`-parameteren virker til
-  S. Da fjernes de fra verktøylisten, og et kall med det gamle navnet får et
-  svar som peker til de nye og ber om at verktøylisten oppdateres. En
-  oversetter beholdes ikke: den ville gitt to måter å skrive samme data på, og
-  kunne slettet forskyvninger den ikke kjenner.
+  som dekker en video.
+- **Verdier legges på elementet som eier dem.** Er to nivåer samme objekt
+  (`sameAs`), flytter `edit_keyframes` og `set_keyframes` verdien dit
+  egenskapen hører til, som editoren. Sier kallet to ulike verdier om samme
+  objekt, avvises det (`INVALID_KEYFRAMES`), så ingen faktor ganges to ganger.
+- **Eldre verktøy:** `set_presentation_steps` finnes ikke lenger. Et kall med
+  det gamle navnet får et svar som peker til de nye og ber om at verktøylisten
+  oppdateres. En oversetter finnes ikke: den ville gitt to måter å skrive samme
+  data på, og kunne slettet forskyvninger den ikke kjenner.
 - `docs/AGENT_PRESENTATION_DESIGN.md`: få nøkkelbilder, hurtigkommandoer først,
   bevegelse bare når den hjelper publikum.
-- Etter S må verktøylisten til Slaids Dev i ChatGPT oppdateres (Refresh).
-  Sluttrapporten sier det og lister endringene.
+- Når verktøyene endres, må verktøylisten til Slaids Dev i ChatGPT oppdateres
+  (Refresh).
 
 ### N. Arbeidsdeling, filansvar og rekkefølge
 
@@ -6638,7 +6244,8 @@ Deretter endres bare forskyvningen i nøkkelbilde 4, og alt annet er uendret.
 - Raske trykk, forrige under bevegelse og ventetid, avslutning midt i en
   automatisk serie: ingen foreldede hendelser.
 - Alle rader i tabellen i D, og angre og gjør om for hver.
-- Testdekket for trinn (§ 24.1 M) gir samme sluttbilder før og etter v33.
+- Testdekket med eldre trinn (`e2e/stepsDeck.ts`) gir sluttbildene de samme
+  trinnene ga før v33.
 - PDF og vanlige miniatyrer viser alt innhold. Skjult video spiller aldri.
 - Avdekking av tre kort tar ikke flere operasjoner enn i K.
 - **Ytelse**, målt av H før og etter på samme maskin: et drag og en animasjon
@@ -10387,8 +9994,8 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
   `place_sandbox_item`, `duplicate_sandbox_item`, `delete_sandbox_item`,
   `add_reference`, `update_reference`, `delete_reference`, `upload_asset`,
   `create_svg_asset`, `set_zone_asset`, `add_interactive_slide`,
-  `set_interactive_slide`, `set_transition`, `set_presentation_steps`
-  (§ 24.1 J).
+  `set_interactive_slide`, `set_transition` (§ 24.1 J), `set_keyframes`,
+  `edit_keyframes`, `manage_keyframe_presets` (§ 24.2 M).
 - En interaktiv slide (§ 8.7) listes og inspiseres med navn, filnavn og
   `htmlByteSize`, aldri med kilden; de to operasjonene tar kilden inn gjennom
   den samme døren som opplastingsdialogen, og `render_slide_preview` tegner

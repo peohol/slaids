@@ -2,10 +2,10 @@
  * Scenen under et sidebytte: hva som tegnes, og at ingenting kan bli stående
  * (§ 24.1 B).
  *
- * Sidene her er bare navnet og trinnet sitt; hvordan en ekte side tegnes, er
+ * Sidene her er bare navnet og nøkkelbildet sitt; hvordan en ekte side tegnes, er
  * `renderPlayerPage`s sak. Det som prøves, er regelen: den levende siden står
  * først hele tiden, bare en ny navigasjon til en naboside legger en kopi av
- * siden som forlates – i trinnet den ble forlatt i – over den, og et nytt
+ * siden som forlates – i nøkkelbildet den ble forlatt i – over den, og et nytt
  * bytte midt i en overgang avbryter den.
  */
 
@@ -103,7 +103,7 @@ describe('PageTransitionStage', () => {
     expect(reported).toEqual([])
   })
 
-  it('legger kopien av siden som forlates, i trinnet den ble forlatt i, over den nye', () => {
+  it('legger kopien av siden som forlates, i nøkkelbildet den ble forlatt i, over den nye', () => {
     draw()
     goTo(0, 2)
     goTo(1)
@@ -113,7 +113,7 @@ describe('PageTransitionStage', () => {
     expect(reported).toEqual(['crossfade'])
   })
 
-  it('tegner kopien bakover i trinnet den hadde, og den forrige siden i sitt siste trinn', () => {
+  it('tegner kopien bakover i nøkkelbildet den hadde, og den forrige siden i sitt siste', () => {
     at = { page: 2, step: 0, motion: { kind: 'none' } }
     draw()
     goTo(1, 3)
@@ -172,7 +172,7 @@ describe('PageTransitionStage', () => {
     expect(layers()).toEqual(['current:d:0', 'leaving:c:0'])
   })
 
-  it('lar trinnskifter, hopp og sidebytter uten navigasjon gå uten overgang', () => {
+  it('lar nye nøkkelbilder, hopp og sidebytter uten navigasjon gå uten overgang', () => {
     draw()
     goTo(0, 1)
     goTo(0, 2)

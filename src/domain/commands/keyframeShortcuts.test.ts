@@ -283,19 +283,6 @@ describe('avvisninger', () => {
   })
 })
 
-describe('presentasjonstrinn', () => {
-  it('gjøres om til nøkkelbilder av den første kommandoen', () => {
-    const fix = fixture()
-    const slide: ContentSlide = {
-      ...(fix.deck.slides[1] as ContentSlide),
-      presentationSteps: { steps: [{ id: 'st1', actions: [{ kind: 'reveal', targets: [fix.ids.a] }] }] },
-    }
-    const deck = value(revealElements({ ...fix.deck, slides: [fix.deck.slides[0], slide] }, { slideId: slide.id, elementIds: [fix.ids.b] }))
-    expect(opacities(fix, deck).map(({ a, b }) => [a, b])).toEqual([[0, 0], [undefined, 0], [undefined, undefined]])
-    expect((deck.slides[1] as ContentSlide).presentationSteps).toBeUndefined()
-  })
-})
-
 /* ------------------------------------------------------------------ *
  * Invarianter over tilfeldige sekvenser
  * ------------------------------------------------------------------ */

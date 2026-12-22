@@ -155,7 +155,8 @@ describe('testpresentasjonen for nøkkelbilder', () => {
 describe('eldre presentasjoner', () => {
   it('trinnene som nøkkelbilder viser det samme som trinnene, i hver posisjon', () => {
     const built = buildStepsDeck()
-    const slides = unwrap(migratePresentation(asJson(built.deck))).slides
+    const { slides } = built.deck
+    expect(slides.filter((slide) => 'presentationSteps' in slide)).toEqual([])
     for (const { page, step, stepCount, opacity } of expectedPositions(built)) {
       const slide = slides[page - 1]
       if (!slide) continue // den avledede referansesiden

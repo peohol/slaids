@@ -50,7 +50,7 @@ import {
   boxShadowCss,
   boxShadowExtents,
   boxShadowReach,
-  stepScaledShadow,
+  factorScaledShadow,
   themeBoxShadow,
   type ShadowExtents,
 } from './boxShadow'
@@ -256,13 +256,13 @@ export function cardShadow(theme?: Partial<PresentationTheme>): string {
 
 /**
  * Skyggen innholdet i en sone kaster: `cardShadow`, med fargenes dekkevne
- * ganget med presentasjonstrinnets faktor (`--slaids-step-shadow-opacity`,
- * § 24.1 E). En flate over et filterlag kan ikke tones med opasitet uten å
- * miste uskarpheten, så trinnet toner skyggen dens gjennom fargene. Uten
- * trinn er faktoren 1 og skyggen den samme som `cardShadow`.
+ * ganget med faktoren nøkkelbildet gir den (`--slaids-shadow-opacity`,
+ * § 24.2 H). En flate over et filterlag kan ikke tones med opasitet uten å
+ * miste uskarpheten, så nøkkelbildet toner skyggen dens gjennom fargene. Uten
+ * nøkkelbilder er faktoren 1 og skyggen den samme som `cardShadow`.
  */
 export function zoneShadow(theme?: Partial<PresentationTheme>): string {
-  return stepScaledShadow(cardShadow(theme))
+  return factorScaledShadow(cardShadow(theme))
 }
 
 /**

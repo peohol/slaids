@@ -8,10 +8,6 @@
  * Alle er tynne innpakninger over domenekommandoene editoren bruker. Skjemaene
  * avviser et kall med feil form før kommandoene ser det; hva et element kan ha,
  * og hva som finnes på sliden, avgjør kommandoene.
- *
- * **Ikke registrert ennå.** `keyframeOperations` legges til i `registry.ts` når
- * nøkkelbildene erstatter presentasjonstrinnene (§ 24.2 N, PR S), så en agent
- * ikke lager nøkkelbilder brukeren ennå ikke kan redigere.
  */
 
 import { z } from 'zod'
@@ -52,13 +48,14 @@ import {
   MAX_KEYFRAMES,
   VERTICAL_EDGES,
 } from '../../domain/keyframes/model'
+import { slideElements } from '../../domain/keyframes/elements'
+import { valuesOnOwners } from '../../domain/keyframes/levels'
 import { slideKeyframes } from '../../domain/keyframes/pose'
 import { BUILT_IN_KEYFRAME_PRESETS } from '../../domain/keyframes/presets'
 import { keyframeWarnings, type KeyframeWarning } from '../../domain/keyframes/warnings'
 import { findSlide } from '../../domain/presentation'
 import { err, ok, type Result } from '../../domain/result'
 import type { Presentation } from '../../domain/types'
-import { KEYFRAMES_RULE } from '../design'
 import { defineOperation, expectedRevisionSchema, presentationIdSchema, slideIdSchema } from '../operation'
 import { mutatePresentation, type Mutation } from '../presentation'
 import type { AgentResult } from '../types'
@@ -75,6 +72,9 @@ import {
 /* ------------------------------------------------------------------ *
  * Skjema
  * ------------------------------------------------------------------ */
+
+/** Romslig nok til id-ene Slaids lager selv, også dem omregningen av eldre trinn gir (`<slideId>#start`). */
+const MAX_KEYFRAME_ID_CHARS = 100
 
 const slideSchema = slideIdSchema.describe('Id-en til en vanlig slide eller en inndeling, forsiden inkludert. Miniapper, videoslides og avledede sider har ingen nøkkelbilder.')
 
@@ -127,7 +127,7 @@ const DELAY_TEXT = `Ventetid før elementet begynner, 0–${KEYFRAME_MAX_DELAY_M
 
 const keyframeInputSchema = z
   .strictObject({
-    keyframeId: z.string().min(1).optional().describe('Id-en til et nøkkelbilde som finnes, for å beholde det. Utelatt gir et nytt.'),
+    keyframeId: z.string().min(1).max(MAX_KEYFRAME_ID_CHARS).optional().describe('Id-en til et nøkkelbilde som finnes, for å beholde det. Utelatt gir et nytt.'),
     entry: z
       .strictObject({
         start: z.enum(['click', 'auto']).optional().describe(`${START_TEXT} Utelatt: \`click\`.`),
@@ -281,6 +281,27 @@ function keyframesWritten(presentation: Presentation, slideId: string): Result<M
   })
 }
 
+/**
+ * Det agenten har satt på hvert element, skrevet på elementet som bærer
+ * egenskapen, som i editoren (`valuesOnOwners`). Har to navn på samme objekt
+ * fått ulike verdier, finnes det ikke noe riktig svar, så kallet avvises.
+ */
+function onOwners<V extends Parameters<typeof valuesOnOwners>[1][string]>(
+  presentation: Presentation,
+  slideId: string,
+  states: Readonly<Record<string, V>>,
+): Result<Record<string, V>> {
+  const slide = findSlide(presentation, slideId)
+  const placed = valuesOnOwners(slide ? slideElements(slide, presentation.theme) : [], states)
+  if ('states' in placed) return ok(placed.states)
+  const { property, elementId, ownerId } = placed.conflict
+  return err(
+    'INVALID_KEYFRAMES',
+    `Elementet er samme objekt som et annet (\`sameAs\` i inspect_slide), og de to har fått ulik ${property}. Sett ${property} bare på ownerId.`,
+    { slideId, elementId, ownerId },
+  )
+}
+
 /** Handlingene utført i rekkefølge på samme dokument. En avvisning sier hvilken som stanset, og ingenting lagres. */
 function runActions<Action>(
   presentation: Presentation,
@@ -313,10 +334,13 @@ export const setKeyframesOperation = defineOperation({
   }),
   run(context, input): Promise<AgentResult<KeyframesWritten>> {
     return mutatePresentation(context, input, (presentation) => {
-      const keyframes = input.keyframes.map(({ keyframeId, entry, elements }): KeyframeInput => {
+      const keyframes: KeyframeInput[] = []
+      for (const [keyframeIndex, { keyframeId, entry, elements }] of input.keyframes.entries()) {
+        const placed = onOwners(presentation, input.slideId, elements ?? {})
+        if (!placed.ok) return err(placed.error.code, placed.error.message, { ...placed.error.details, keyframeIndex })
         const { start, ...timing } = entry ?? {}
-        return { id: keyframeId, entry: { ...timing, ...(start === 'auto' ? { start } : {}) }, elements }
-      })
+        keyframes.push({ id: keyframeId, entry: { ...timing, ...(start === 'auto' ? { start } : {}) }, elements: placed.value })
+      }
       const written = setKeyframes(presentation, { slideId: input.slideId, keyframes })
       return written.ok ? keyframesWritten(written.value, input.slideId) : written
     })
@@ -360,9 +384,10 @@ function runKeyframeAction(presentation: Presentation, slideId: string, action: 
     case 'delete':
       return at(action.keyframe, (keyframeId) => deleteKeyframe(presentation, { slideId, keyframeId }))
     case 'set-values':
-      return at(action.keyframe, (keyframeId) =>
-        setElementValues(presentation, { slideId, keyframeId, elements: action.elements, scope: action.scope }),
-      )
+      return at(action.keyframe, (keyframeId) => {
+        const elements = onOwners(presentation, slideId, action.elements)
+        return elements.ok ? setElementValues(presentation, { slideId, keyframeId, elements: elements.value, scope: action.scope }) : elements
+      })
     case 'set-motion':
       return at(action.keyframe, (keyframeId) =>
         setElementMotion(presentation, { slideId, keyframeId, elementIds: action.elementIds, motion: action.motion, scope: action.scope }),
@@ -385,7 +410,7 @@ const BUILT_IN_TEXT = BUILT_IN_KEYFRAME_PRESETS.map(({ id, values }) => {
 
 export const editKeyframesOperation = defineOperation({
   name: 'edit_keyframes',
-  summary: `Lag og endre nøkkelbilder på en slide med en liste handlinger, utført i rekkefølge: alle, eller ingen hvis én avvises (\`actionIndex\` i feilen sier hvilken). Begynn med hurtigkommandoene \`reveal\`, \`hide\`, \`highlight\`, \`clear-highlight\` og \`reveal-one-by-one\`; de lager nøkkelbildene selv, også det første. De andre handlingene er for finjustering. En endring gjelder bare nøkkelbildet den er gjort i, med mindre \`scope\` sier noe annet. ${PROPERTIES_TEXT} Er to elementer samme objekt (\`sameAs\` i inspect_slide), settes egenskapene begge har, på det \`sameAs\` peker på. Innebygde hurtiginnstillinger, der klassen står i id-en og \`object\` også passer \`title\`: ${BUILT_IN_TEXT}. ${KEYFRAMES_RULE}`,
+  summary: `Lag og endre nøkkelbilder på en slide med en liste handlinger, utført i rekkefølge: alle, eller ingen hvis én avvises (\`actionIndex\` i feilen sier hvilken). Begynn med hurtigkommandoene \`reveal\`, \`hide\`, \`highlight\`, \`clear-highlight\` og \`reveal-one-by-one\`; de lager nøkkelbildene selv, også det første. De andre handlingene er for finjustering. En endring gjelder bare nøkkelbildet den er gjort i, med mindre \`scope\` sier noe annet. ${PROPERTIES_TEXT} Er to elementer samme objekt (\`sameAs\` i inspect_slide), sett egenskapene begge har, bare på det \`sameAs\` peker på. Innebygde hurtiginnstillinger, der klassen står i id-en og \`object\` også passer \`title\`: ${BUILT_IN_TEXT}.`,
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({

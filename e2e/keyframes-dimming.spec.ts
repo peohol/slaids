@@ -1,5 +1,5 @@
 /**
- * Presentasjonstrinnenes virkning på sonene (§ 24.1 E), slik nettleseren
+ * Nedtoning og skjuling av soner i nøkkelbilder (§ 24.2 H), slik nettleseren
  * faktisk tegner den.
  *
  * Opasitet på en forfader til et `backdrop-filter` gjør uskarpheten borte, så
@@ -26,8 +26,8 @@ const CAPTION = { type: 'doc' as const, content: [{ type: 'paragraph', content: 
 const ZONES = { glass: 'sone-glass', image: 'sone-bilde', plain: 'sone-kort' } as const
 
 /** Et kort med tittel og uskarp kropp, et bilde med bildetekst og et ugjennomsiktig kort. */
-function stepDeck(look: TitledCardStyle): Presentation {
-  const base = createPresentation({ title: 'Trinnenes virkning' })
+function dimmingDeck(look: TitledCardStyle): Presentation {
+  const base = createPresentation({ title: 'Nedtoning' })
   const slide = base.slides[1]
   if (slide.kind !== 'content') throw new Error('Forventet en innholdsslide')
   const glass = withSurfaceOverrides(createTitledCard('Glass'), { card: { opacity: 0.35, blur: 16, brightness: 1.1 } })
@@ -47,15 +47,11 @@ function stepDeck(look: TitledCardStyle): Presentation {
           leaf(ZONES.image, captioned),
           leaf(ZONES.plain, plain),
         ]),
-        presentationSteps: {
-          steps: [
-            { id: 'trinn-1', actions: [{ kind: 'highlight', targets: [plain.id], durationMs: 0, dimOpacity: DIM }] },
-            {
-              id: 'trinn-2',
-              actions: [{ kind: 'clear-highlight', durationMs: 0 }, { kind: 'hide', targets: [plain.id], durationMs: HIDE_MS }],
-            },
-          ],
-        },
+        keyframes: [
+          { id: 'ordinær' },
+          { id: 'nedtonet', entry: { durationMs: 0 }, elements: { [glass.id]: { opacity: DIM }, [captioned.id]: { opacity: DIM } } },
+          { id: 'skjult', entry: { durationMs: HIDE_MS }, elements: { [plain.id]: { opacity: 0 } } },
+        ],
       },
     ],
   }
@@ -111,7 +107,7 @@ async function painted(page: Page, nodeId: string): Promise<Painted[]> {
 
 async function present(page: Page, look: TitledCardStyle = DEFAULT_TITLED_CARD_STYLE) {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await openImportedDeck(page, stepDeck(look), 'trinn.slaids')
+  await openImportedDeck(page, dimmingDeck(look), 'nedtoning.slaids')
   await page.getByTestId('filmstrip-item').nth(1).getByTestId('filmstrip-thumb').click()
   await page.getByTestId('present').click()
   const view = page.getByTestId('present-view')
@@ -119,7 +115,7 @@ async function present(page: Page, look: TitledCardStyle = DEFAULT_TITLED_CARD_S
   return view
 }
 
-test.describe('presentasjonstrinn i sonene', () => {
+test.describe('nedtoning i nøkkelbilder', () => {
   for (const look of TITLED_CARD_STYLES) {
     test(`nedtoning gir hver tegnet del faktoren nøyaktig én gang, også glass, fyll og skygger (${look})`, { tag: '@omr-presentasjon' }, async ({ page }) => {
       const watcher = watchForErrors(page)

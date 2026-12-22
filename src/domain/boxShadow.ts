@@ -156,19 +156,19 @@ export function boxShadowCss(style: BoxShadow): string {
 }
 
 /**
- * Den samme skyggen, med dekkevnen ganget med presentasjonstrinnets faktor
- * (`--slaids-step-shadow-opacity`, § 24.1 E).
+ * Den samme skyggen, med dekkevnen ganget med faktoren nøkkelbildet gir
+ * flaten (`--slaids-shadow-opacity`, § 24.2 H).
  *
  * En flate med filterlag kan ikke tones ned med opasitet på seg selv uten å
- * miste bakgrunnsuskarpheten, så trinnet toner i stedet lagene dens hver for
+ * miste bakgrunnsuskarpheten, så nøkkelbildet toner i stedet lagene dens hver for
  * seg – og skyggen gjennom fargene sine. Uten variabelen er faktoren 1 og
  * skyggen nøyaktig som `boxShadowCss` tegner den.
  */
-export function stepScaledShadow(shadow: string): string {
+export function factorScaledShadow(shadow: string): string {
   return shadow.replace(
     /rgba\((\s*[\d.]+\s*),(\s*[\d.]+\s*),(\s*[\d.]+\s*),\s*([\d.]+)\s*\)/g,
     (_, r: string, g: string, b: string, alpha: string) =>
-      `rgba(${r},${g},${b}, calc(${alpha} * var(--slaids-step-shadow-opacity, 1)))`,
+      `rgba(${r},${g},${b}, calc(${alpha} * var(--slaids-shadow-opacity, 1)))`,
   )
 }
 

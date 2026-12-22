@@ -9,7 +9,6 @@ import {
   setElementValues,
   setKeyframeEntry,
   setKeyframes,
-  setPresentationSteps,
 } from '.'
 import { createLeaf } from '../layout'
 import { keyframeTestDeck, testSlideOf } from '../keyframes/testSlide'
@@ -264,31 +263,6 @@ describe('verdier av feil type, som et kall med JSON kan ha', () => {
     expect(codeOf(setElementMotion(deck, { ...at, elementIds: [a.id], motion: null, scope: loose('alt') }))).toBe('INVALID_ARGUMENT')
     expect(codeOf(insertKeyframe(deck, { slideId, id: loose(5) }))).toBe('INVALID_KEYFRAMES')
     expect(codeOf(insertKeyframe(deck, { slideId, after: loose(5) }))).toBe('KEYFRAME_NOT_FOUND')
-  })
-})
-
-describe('en slide med presentasjonstrinn', () => {
-  function stepped() {
-    const made = keyframeTestDeck()
-    const slide = { ...made.slide, presentationSteps: { steps: [{ id: 's1', actions: [{ kind: 'reveal' as const, targets: [made.a.id], durationMs: 300 }] }] } }
-    return { ...made, slideId: slide.id, deck: { ...made.deck, slides: [made.deck.slides[0], slide] } as Presentation }
-  }
-
-  it('får trinnene gjort om til nøkkelbilder av den første kommandoen', () => {
-    const { deck, slideId, a } = stepped()
-    const slide = testSlideOf(unwrap(insertKeyframe(deck, { slideId, id: 'ny' })))
-    expect('presentationSteps' in slide).toBe(false)
-    expect(slide.keyframes).toEqual([{ id: `${slideId}#start`, elements: { [a.id]: { opacity: 0 } } }, { id: 's1' }, { id: 'ny' }])
-  })
-
-  it('gjøres ikke om av en kommando som ikke endrer noe', () => {
-    const { deck, slideId } = stepped()
-    expect(unwrap(moveKeyframe(deck, { slideId, keyframeId: 's1', index: 1 }))).toBe(deck)
-  })
-
-  it('tar ikke imot trinn når sliden har nøkkelbilder', () => {
-    const { deck, slideId } = sequence()
-    expect(codeOf(setPresentationSteps(deck, { slideId, steps: [] }))).toBe('INVALID_STEPS')
   })
 })
 

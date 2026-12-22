@@ -5,9 +5,6 @@
  * når den skriver i flere nøkkelbilder, og svarer med det samme objektet når
  * dokumentet allerede er slik den ber om. Ingen av dem måles mot plass:
  * nøkkelbilder endrer aldri den ordinære utformingen.
- *
- * Alle starter fra `slideKeyframes`, så den første kommandoen på en slide med
- * presentasjonstrinn gjør trinnene om til nøkkelbilder i samme angresteg.
  */
 
 import { newKeyframeId } from '../ids'

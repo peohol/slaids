@@ -869,9 +869,11 @@ museklikk eller databasetilgang:
 | `set_citation_style`                                                   | nummererte henvisninger eller forfatter–år, for én presentasjon |
 | `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
 | `set_transition`                                                       | overgangen mellom slides (ingen, krysstoning, toning via mørk bakgrunn) for presentasjonen, en inndeling eller én slide; `null` går tilbake til arv. `inspect_slide` og `get_presentation` viser eget valg, hva som gjelder og hvor det kommer fra |
-| `set_presentation_steps`                                               | presentasjonstrinnene på en innholdsslide (avdekk, skjul, fremhev, opphev fremheving), hele sekvensen på én gang; `inspect_slide` viser trinnene med beskrivelser, utgangstilstanden, målene (`stepTargetId`) og med `step` tilstanden i ett trinn |
-| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `steps` og `keyframes` presentasjonstrinn og nøkkelbilder som trolig ikke virker som ment |
-| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `step` slik den ser ut i ett presentasjonstrinn, med `keyframe` i ett nøkkelbilde, ellers med alt innhold |
+| `edit_keyframes`                                                       | nøkkelbilder på en slide eller inndeling med en liste handlinger, alle eller ingen: hurtigkommandoene (avdekk, skjul, fremhev, opphev fremheving), verdier, overgang og egen timing. `inspect_slide` viser nøkkelbildene med beskrivelser, elementene de kan styre, og med `keyframe` tilstanden i ett av dem |
+| `set_keyframes`                                                        | hele sekvensen av nøkkelbilder på en slide, på én gang; tom liste fjerner dem |
+| `manage_keyframe_presets`                                              | presentasjonens egne hurtiginnstillinger for nøkkelbilder |
+| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `keyframes` nøkkelbilder som trolig ikke virker som ment |
+| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `keyframe` slik den ser ut i ett nøkkelbilde, ellers med alt innhold |
 
 For bilder finnes det nøyaktig to dører inn, to steder et bilde kan stå, to
 operasjoner for å bestemme hvordan et bilde som fyller sonen er beskåret, og én
@@ -2332,21 +2334,21 @@ Regler som gjelder overalt:
 - Domene-, geometri- og repository-lagene er React-uavhengige, slik at REST- og
   MCP-API-et er bygget på nøyaktig de samme kommandoene som editoren.
 - Alt som lagres har `schemaVersion` og valideres med Zod ved innlasting.
-- Presentasjonstrinn (§ 24.1) peker på innholds-id-er og delingsnoder, aldri på
-  posisjon. Ingen kommando rydder dem selv: `reconcilePresentationSteps`
-  (`src/domain/stepIntegrity.ts`) kjøres én gang per kommando i editorens
-  `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved innlasting.
-- Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) skal erstatte trinnene. De
-  lagrer bare avvik fra slidens ordinære utforming, avstemmes på de samme
-  stedene (`reconcileKeyframes`) og har ingen flate ennå. En slide har aldri
-  både trinn og nøkkelbilder. Begge tegnes likt: `PagePoseProvider` gir sliden
-  tilstanden, DOM-en står i den med en gang, og bevegelsen dit er nettleserens
-  animasjoner oppå (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én
-  ren tilstandsmaskin (`src/ui/present/keyframePlayback.ts`). Beskrivelsene
+- Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) peker på innholds-id-er og
+  delingsnoder, aldri på posisjon, og lagrer bare avvik fra slidens ordinære
+  utforming. Ingen kommando rydder dem selv: `reconcileKeyframes`
+  (`integrity.ts`) kjøres én gang per kommando i editorens `commit` og i Agent
+  Cores `mutatePresentation`, og uten «før» ved innlasting.
+- `PagePoseProvider` gir sliden tilstanden, DOM-en står i den med en gang, og
+  bevegelsen dit er nettleserens animasjoner oppå
+  (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én ren
+  tilstandsmaskin (`src/ui/present/keyframePlayback.ts`). Beskrivelsene
   (`describe.ts`) og varslene (`warnings.ts`) er domenekode, så editoren og
-  agentene sier det samme. Agentenes skrivende verktøy ligger ferdige i
-  `src/agent/operations/keyframes.ts`, men registreres først når nøkkelbildene
-  erstatter trinnene.
+  agentene sier det samme.
+- Presentasjonstrinnene fra før skjema v33 finnes ikke lenger i koden. Eldre
+  dokumenter, sikkerhetskopier og delte øyeblikksbilder får dem gjort om til
+  nøkkelbilder ved innlasting (`src/domain/keyframes/legacySteps.ts`), med
+  samme rekkefølge, tider og sluttbilder.
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte
   visningen, filmstripen, den offscreen fit-målingen og agentens rendrede
   preview tegner alle `DeckPageView` under `src/styles/slide.css`. Previewet er

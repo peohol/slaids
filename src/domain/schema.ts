@@ -48,7 +48,6 @@ import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 import { CITATION_STYLES } from './citationStyle'
 import { TRANSITION_KINDS, transitionRefusal } from './transitions'
-import { presentationStepsRefusal, type StepsRefusal } from './stepIntegrity'
 import { keyframesRefusal } from './keyframes/integrity'
 import {
   ELEMENT_ALIGNMENTS,
@@ -59,7 +58,7 @@ import {
   presetsRefusal,
 } from './keyframes/model'
 
-export const CURRENT_SCHEMA_VERSION = 32
+export const CURRENT_SCHEMA_VERSION = 33
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -351,34 +350,6 @@ export const slideTransitionSchema = z
   })
 
 /**
- * Presentasjonstrinnene på en innholdsslide (§ 24.1 A). Formen står her;
- * reglene som avhenger av sliden – målene finnes, én handling av hver type,
- * lovlige varigheter – er `presentationStepsRefusal`, som
- * `validatePresentation` spør sammen med treets invarianter.
- */
-const stepTargetsSchema = z.array(z.string().min(1))
-const stepDurationSchema = z.number().optional()
-export const stepActionSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('reveal'), targets: stepTargetsSchema, durationMs: stepDurationSchema }),
-  z.object({ kind: z.literal('hide'), targets: stepTargetsSchema, durationMs: stepDurationSchema }),
-  z.object({
-    kind: z.literal('highlight'),
-    targets: stepTargetsSchema,
-    durationMs: stepDurationSchema,
-    dimOpacity: z.number().optional(),
-  }),
-  z.object({ kind: z.literal('clear-highlight'), durationMs: stepDurationSchema }),
-])
-export const presentationStepSchema = z.object({
-  id: z.string().min(1),
-  actions: z.array(stepActionSchema),
-})
-export const presentationStepsSchema = z.object({
-  steps: z.array(presentationStepSchema),
-  initialVisibility: z.record(z.string(), z.enum(['hidden', 'visible'])).optional(),
-})
-
-/**
  * Formen på nøkkelbilder og hurtiginnstillinger (§ 24.2 A og K). Reglene – at
  * elementene finnes og har egenskapene, og grensene for verdiene – er
  * `keyframesRefusal` og `presetsRefusal`, som `validatePresentation` spør med
@@ -434,7 +405,6 @@ export const contentSlideSchema = z.object({
   title: richDocSchema.nullable(),
   root: layoutNodeSchema,
   transition: slideTransitionSchema.optional(),
-  presentationSteps: presentationStepsSchema.optional(),
   keyframes: z.array(keyframeSchema).optional(),
 })
 
@@ -730,13 +700,6 @@ function toIssues(error: z.ZodError): ValidationIssue[] {
   }))
 }
 
-/** Hvor i en sekvens en avvisning står, som sti etter `presentationSteps`. */
-function stepsIssuePath(refusal: StepsRefusal): string {
-  if (refusal.stepIndex === undefined) return refusal.targetId ? `.initialVisibility.${refusal.targetId}` : ''
-  const action = refusal.actionIndex === undefined ? '' : `.actions.${refusal.actionIndex}`
-  return `.steps.${refusal.stepIndex}${action}`
-}
-
 /** Validate a presentation, including layout-tree invariants. */
 export function validatePresentation(input: unknown): SchemaResult<Presentation> {
   const parsed = presentationSchema.safeParse(input)
@@ -748,9 +711,6 @@ export function validatePresentation(input: unknown): SchemaResult<Presentation>
     path: string,
   ): void => {
     if (!slide.keyframes) return
-    if (slide.kind === 'content' && slide.presentationSteps) {
-      issues.push({ path: `${path}.keyframes`, message: 'En slide kan ikke ha både presentasjonstrinn og nøkkelbilder.' })
-    }
     const refusal = keyframesRefusal(slide, slide.keyframes)
     if (!refusal) return
     const at = refusal.keyframeIndex === undefined ? '' : `.${refusal.keyframeIndex}`
@@ -760,10 +720,6 @@ export function validatePresentation(input: unknown): SchemaResult<Presentation>
   const validateContentTree = (slide: z.infer<typeof contentSlideSchema>, path: string): void => {
     for (const violation of validateTree(slide.root)) {
       issues.push({ path: `${path}.root.${violation.nodeId}`, message: violation.message })
-    }
-    if (slide.presentationSteps) {
-      const refusal = presentationStepsRefusal(slide, slide.presentationSteps)
-      if (refusal) issues.push({ path: `${path}.presentationSteps${stepsIssuePath(refusal)}`, message: refusal.message })
     }
     validateKeyframes(slide, path)
   }

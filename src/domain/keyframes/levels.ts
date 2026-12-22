@@ -28,3 +28,38 @@ export function levelOf(elements: readonly SlideElement[], id: ElementId): Slide
 export function propertyOwner(level: readonly SlideElement[], property: ElementProperty): SlideElement | undefined {
   return level.find((element) => ELEMENT_PROPERTIES[element.elementClass].includes(property))
 }
+
+/** To elementer på samme nivå har fått hver sin verdi av den samme egenskapen. */
+export interface LevelConflict {
+  property: ElementProperty
+  elementId: ElementId
+  ownerId: ElementId
+}
+
+/**
+ * Verdiene skrevet på elementet som bærer hver egenskap, så to navn på samme
+ * objekt aldri gir den samme verdien to ganger: opasiteten til et element og
+ * det over det ganges. En egenskap nivået ikke har, blir stående der den er.
+ * Egen timing følger verdien når elementet den havner på, ikke har fått sin.
+ */
+export function valuesOnOwners<V extends { [P in ElementProperty]?: unknown } & { motion?: unknown }>(
+  elements: readonly SlideElement[],
+  states: Readonly<Record<ElementId, V>>,
+): { states: Record<ElementId, V> } | { conflict: LevelConflict } {
+  const placed: Record<ElementId, V> = {}
+  for (const [elementId, state] of Object.entries(states)) {
+    const level = levelOf(elements, elementId)
+    placed[elementId] ??= {} as V
+    for (const [key, value] of Object.entries(state) as [keyof V & string, V[keyof V & string]][]) {
+      if (value === undefined) continue
+      const ownerId = key === 'motion' ? elementId : (propertyOwner(level, key as ElementProperty)?.id ?? elementId)
+      const owner = (placed[ownerId] ??= {} as V)
+      if (owner[key] !== undefined && key !== 'motion' && owner[key] !== value) {
+        return { conflict: { property: key as ElementProperty, elementId, ownerId } }
+      }
+      owner[key] = value
+      if (ownerId !== elementId && state.motion !== undefined && states[ownerId]?.motion === undefined) owner.motion = state.motion
+    }
+  }
+  return { states: placed }
+}

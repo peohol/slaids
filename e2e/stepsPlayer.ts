@@ -1,6 +1,7 @@
 /**
- * Å lese og spille testpresentasjonen for overganger og presentasjonstrinn i
- * `PresentationPlayer`, med testkrokene i `IMPLEMENTATION_PLAN.md` § 24.1 K.
+ * Å lese og spille testpresentasjonen for overganger og nøkkelbilder i
+ * `PresentationPlayer`, med testkrokene i `IMPLEMENTATION_PLAN.md` § 24.1 K og
+ * § 24.2 N.
  * Delt av den lokale og den offentlige visningen, så de prøves med nøyaktig
  * samme forventninger.
  */
@@ -14,7 +15,7 @@ type DrawnPosition = Omit<StepsPosition, 'shown'> & { shown: Record<string, Draw
 
 export const presentView = (page: Page): Locator => page.getByTestId('present-view')
 
-/** Vent til ingen overgang eller trinnanimasjon pågår, og alt har landet. */
+/** Vent til ingen overgang eller bevegelse pågår, og alt har landet. */
 export async function playerSettled(page: Page): Promise<void> {
   const view = presentView(page)
   await expect(view).not.toHaveAttribute('data-animating', /.*/)
@@ -22,7 +23,7 @@ export async function playerSettled(page: Page): Promise<void> {
   await motionSettled(view)
 }
 
-/** En sones trinntilstand og effektive opasitet, slik siden selv måler dem. */
+/** En sones tilstand og effektive opasitet, slik siden selv måler dem. */
 interface ZoneSeen {
   node: string
   state: string
