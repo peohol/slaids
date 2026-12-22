@@ -65,7 +65,17 @@ describe('det som er valgt', () => {
     const pose = poseOf(slide, { elements: { [a.id]: { x: 'left', y: 40 } } })
     const element = elements.find(({ id }) => id === a.id)!
     // Kortet står på x 48, er 728 bredt og har 16 px skygge til høyre.
-    expect(ownOffset({ slide, geometry: frameGeometry(deck.theme), pose }, element)).toEqual({ x: -792, y: 40 })
+    expect(ownOffset({ slide, geometry: frameGeometry(deck.theme), pose }, new Map(), element)).toEqual({ x: -792, y: 40 })
+  })
+
+  it('regner kanten til en tittel fra bredden den er tegnet med', () => {
+    const { slide, deck, elements } = fixture()
+    const pose = poseOf(slide, { elements: { [TITLE_NODE_ID]: { x: 'left' } } })
+    const title = elements.find(({ id }) => id === TITLE_NODE_ID)!
+    const drawn = new Map([[TITLE_NODE_ID, { x: 600, y: 40, width: 400, height: 60 }]])
+    const at = (measured: typeof drawn) => ownOffset({ slide, geometry: frameGeometry(deck.theme), pose }, measured, title).x
+    expect(at(drawn)).toBe(-1000)
+    expect(at(new Map())).toBeLessThan(at(drawn))
   })
 
   it('viser stien og nivåene under, uten dem som er samme objekt', () => {

@@ -209,6 +209,24 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     await expect(page.getByTestId('keyframe-opacity-value')).toHaveText('80 %')
   })
 
+  test('piltastene i X flytter en tittel ved kanten inn på sliden, én piksel om gangen', { tag: '@omr-presentasjon' }, async ({ page }) => {
+    // På forsiden står tittelen rett utenfor venstre kant i det første nøkkelbildet.
+    const { cover } = await openKeyframes(page, 'cover')
+    const x = page.getByTestId('keyframe-x')
+    const title = element(page, cover.title)
+    await row(page, cover.title).click()
+    await expect(x).toHaveValue('')
+    await expect(title).toHaveAttribute('data-element-state', 'hidden')
+    // Det første trykket er nok til at den ikke lenger er helt utenfor …
+    await x.press('ArrowUp')
+    await expect(title).toHaveAttribute('data-element-state', 'visible')
+    const first = Number(await x.inputValue())
+    // … og ett tilbake er nøyaktig på grensen.
+    await x.press('ArrowDown')
+    await expect(x).toHaveValue(String(first - 1))
+    await expect(title).toHaveAttribute('data-element-state', 'hidden')
+  })
+
   test('tittelpanel, justering, skrevet tekst og egen bevegelse', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const { reference } = await openKeyframes(page, 'reference')
     await selectLast(page)
@@ -315,6 +333,10 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     await openKeyframes(page, 'plain')
     const badge = page.getByTestId('keyframe-stage-badge')
     await expect(badge).toHaveText('Sliden slik den er, uten nøkkelbilder')
+    // Et drag som slippes der det begynte, endrer ingenting.
+    await drag(page, [800, 600], [900, 600], [800, 600])
+    await page.mouse.up()
+    await expect(page.getByTestId('undo')).toBeDisabled()
     await clickSlide(page, 800, 600)
     await page.getByTestId('keyframe-visibility').getByText('Skjul').click()
     await expect(badge).toHaveText('Nøkkelbilde 1 av 1')

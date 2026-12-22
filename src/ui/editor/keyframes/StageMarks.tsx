@@ -201,8 +201,10 @@ export function StageMarks({
     if (!current || event.pointerId !== current.pointerId) return
     press.current = null
     if (current.drag) {
-      const values = Object.fromEntries(draggedTo(current.drag).map(({ id, values: at }) => [id, at]))
-      run('Forskyv i nøkkelbildet', valuesCommand(target, values))
+      const to = draggedTo(current.drag)
+      const values = Object.fromEntries(to.map(({ id, values: at }) => [id, at]))
+      // Slippes draget der det begynte, er ingenting endret, og det lages ikke noe nøkkelbilde.
+      if (to.some(({ live }) => live.x !== 0 || live.y !== 0)) run('Forskyv i nøkkelbildet', valuesCommand(target, values))
       // Etter kommandoen, i samme hendelse: da står elementet stille.
       current.release()
       setView(null)
