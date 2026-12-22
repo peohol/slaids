@@ -133,26 +133,38 @@ function show(keyframe: Keyframe, tree: ElementTree, id: string): Keyframe {
 }
 
 /**
- * Vis elementene fra nøkkelbildet kommandoen virker i, og videre. Er de synlige
- * rett før, betyr «avdekk» at de skal komme fram her: da skjules de i den
- * sammenhengende rekken av nøkkelbilder foran der de vises.
+ * Gjør endringen i nøkkelbildet `from` og i de sammenhengende etter det, så lenge
+ * `applies` gjelder. Skifter som allerede er laget lenger ut, består dermed.
+ */
+function changeRun(frames: Keyframes, from: number, applies: (keyframe: Keyframe) => boolean, change: (keyframe: Keyframe) => Keyframe): Keyframes {
+  const stop = frames.findIndex((keyframe, i) => i >= from && !applies(keyframe))
+  return frames.map((keyframe, i) => (i >= from && (stop === -1 || i < stop) ? change(keyframe) : keyframe))
+}
+
+/**
+ * Vis elementene fra nøkkelbildet kommandoen virker i, og fram til de uansett
+ * vises. Er de synlige rett før, betyr «avdekk» at de skal komme fram her: da
+ * skjules de i den sammenhengende rekken av nøkkelbilder foran der de vises.
  */
 export function revealIn(frames: Keyframes, index: number, tree: ElementTree, ids: readonly string[], inNew: boolean): CommandResult {
   const at = target(frames, index, inNew)
-  const result = [...at.frames]
+  let result = [...at.frames]
   for (const id of ids) {
     for (let i = at.index - 1; i >= 0 && shownOpacity(result[i], tree, id) > 0; i--) result[i] = setOpacity(result[i], id, 0)
-    for (let i = at.index; i < result.length; i++) result[i] = show(result[i], tree, id)
+    result = [...changeRun(result, at.index, (keyframe) => shownOpacity(keyframe, tree, id) === 0, (keyframe) => show(keyframe, tree, id))]
   }
   return { index: at.index, frames: result }
 }
 
-/** Skjul elementene her og i alt som følger. */
-export function hideIn(frames: Keyframes, index: number, ids: readonly string[], inNew: boolean): CommandResult {
+/** Skjul elementene her, og fram til de uansett er skjult. */
+export function hideIn(frames: Keyframes, index: number, tree: ElementTree, ids: readonly string[], inNew: boolean): CommandResult {
   const at = target(frames, index, inNew)
   return {
     index: at.index,
-    frames: at.frames.map((keyframe, i) => (i < at.index ? keyframe : ids.reduce((result, id) => setOpacity(result, id, 0), keyframe))),
+    frames: ids.reduce(
+      (result, id) => changeRun(result, at.index, (keyframe) => shownOpacity(keyframe, tree, id) > 0, (keyframe) => setOpacity(keyframe, id, 0)),
+      at.frames,
+    ),
   }
 }
 

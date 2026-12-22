@@ -226,7 +226,7 @@ export const usePrototype = create<PrototypeState>()((set, get) => {
       const ids = outermost(tree, selection)
       const run: Record<QuickCommand, () => CommandResult> = {
         reveal: () => revealIn(framesOf(get()), index, tree, ids, inNew),
-        hide: () => hideIn(framesOf(get()), index, ids, inNew),
+        hide: () => hideIn(framesOf(get()), index, tree, ids, inNew),
         highlight: () => highlightIn(framesOf(get()), index, tree, ids, inNew),
         clear: () => clearHighlightIn(framesOf(get()), index, tree, inNew),
       }

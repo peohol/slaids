@@ -96,8 +96,22 @@ describe('hurtigkommandoene', () => {
   })
 
   it('skjuler også i nøkkelbildene som følger', () => {
-    const { frames } = hideIn([newKeyframe(), newKeyframe()], 0, [a], true)
+    const { frames } = hideIn([newKeyframe(), newKeyframe()], 0, cards, [a], true)
     expect(visible(frames, a)).toEqual([true, false, false])
+  })
+
+  it('stopper ved neste skifte, så senere valg består', () => {
+    const [shown, hidden] = [newKeyframe(), setOpacity(newKeyframe(), a, 0)]
+    const revealed = revealIn([hidden, hidden, hidden, shown, hidden], 0, cards, [a], true)
+    expect(visible(revealed.frames, a)).toEqual([false, true, true, true, true, false])
+    const concealed = hideIn([shown, shown, hidden, shown], 0, cards, [a], true)
+    expect(visible(concealed.frames, a)).toEqual([true, false, false, false, true])
+  })
+
+  it('lar forskyvningen stå når noe avdekkes', () => {
+    const start = setProperty(setOpacity(newKeyframe(), a, 0), a, 'offset', { y: -30 })
+    const { frames, index } = revealIn([start], 0, cards, [a], true)
+    expect(stateOf(frames[index], a)).toEqual({ y: -30 })
   })
 
   it('fremhever, bytter og opphever uten å vise det som er skjult', () => {
