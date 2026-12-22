@@ -5476,10 +5476,11 @@ nås med berøring og tastatur.
 
 ## 24.2\. Nøkkelbilder (22.12.2026)
 
-**Status: bygget (22.12.2026).** Alle leveransene i N unntatt sluttkontrollen
-(H2) er på plass, og presentasjonstrinnene er fjernet. Formulert på grunnlag av
-eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder» (22.12.2026).
-Overgangene mellom slides (§ 24.1) er en egen funksjon. Øvrige invariants består.
+**Status: bygget og sluttkontrollert (22.12.2026).** Alle leveransene i N er på
+plass, og presentasjonstrinnene er fjernet. Resultatene av kontrollen står i
+`docs/KEYFRAMES_QA.md`. Formulert på grunnlag av eierens bestilling «Erstatt
+presentasjonstrinn med nøkkelbilder» (22.12.2026). Overgangene mellom
+slides (§ 24.1) er en egen funksjon. Øvrige invariants består.
 
 Brukeren sier hvordan sliden ser ut på bestemte tidspunkter, og Slaids regner
 ut bevegelsen mellom dem. Den enkle bruken – avdekk ett kort om gangen – skal
@@ -6208,7 +6209,7 @@ prototypen er et grunnlag for vurderingen, ikke kode som slås sammen.
 
 | Tråd | Eier | Leveranser |
 |---|---|---|
-| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `elementIds`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `contentNames.ts`, `commands/keyframes.ts`, id-kartene, `store.ts` og tilkoblingen av avstemmingen i `src/agent/presentation.ts`, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
+| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `elementIds`, `pose`, `offsets`, `integrity`, `legacySteps`, `types`), `contentNames.ts`, `commands/keyframes.ts`, id-kartene, `store.ts` og tilkoblingen av avstemmingen i `src/agent/presentation.ts`, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
 | **B** Motor og avspilling | `keyframes/easing.ts`, `keyframes/motion.ts`, `keyframePlayback.ts`, `presentationCursor.ts`, `PresentationPlayer.tsx`, `PageTransitionStage.tsx` | **B1**: kurver, plan og tilstandsmaskin (rene funksjoner) · **B2**: spilleren |
 | **C** Rendring | `src/ui/slide/**`, `slide.css`, videoflatens synlighet | **C1**: provider, opasitet, forskyvning, bevegelseslaget, video, måling av rammer, `setLiveOffset` · **C2**: slidetittel, inndelinger og tittelpaneler · **C3**: skriving |
 | **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx` | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |

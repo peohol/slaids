@@ -11,7 +11,7 @@ import { afterEach, expect, it } from 'vitest'
 import { moveSlideToSandbox, restoreSandboxSlide } from '../domain/commands'
 import { keyframeTestDeck, testSlideOf, withLegacySteps } from '../domain/keyframes/testSlide'
 import { reconcileKeyframes } from '../domain/keyframes/integrity'
-import type { Keyframe } from '../domain/keyframes/types'
+import type { Keyframe, KeyframePreset } from '../domain/keyframes/types'
 import { presentationRevision } from '../domain/revision'
 import type { Presentation } from '../domain/types'
 import { exportSlaidsArchive, importSlaidsArchive } from '../persistence/backup'
@@ -23,6 +23,8 @@ import { findRecoveryCopy } from './recovery'
 const database = new SlaidsDatabase('slaids-keyframe-paths')
 const repository = new DexieSlaidsRepository(database)
 
+const PRESETS: KeyframePreset[] = [{ id: 'p1', name: 'Dempet', elementClass: 'object', values: { opacity: 0.35 } }]
+
 function animatedDeck(): { deck: Presentation; keyframes: Keyframe[] } {
   const made = keyframeTestDeck()
   const keyframes: Keyframe[] = [
@@ -30,7 +32,7 @@ function animatedDeck(): { deck: Presentation; keyframes: Keyframe[] } {
     { id: 'k2', entry: { start: 'auto', waitMs: 200 }, elements: { [`${made.a.id}#title`]: { panel: 'down' } } },
   ]
   const slides = [made.deck.slides[0], { ...made.slide, keyframes }] as Presentation['slides']
-  return { deck: { ...made.deck, slides }, keyframes }
+  return { deck: { ...made.deck, slides, keyframePresets: PRESETS }, keyframes }
 }
 
 /** Et dokument lagret med trinn, og nøkkelbildene det skal leses med. */
@@ -56,7 +58,9 @@ it('overlever lagring, og en sikkerhetskopi som leses inn igjen', async () => {
   await database.presentations.clear()
   const report = await importSlaidsArchive(repository, file)
   expect(report.errors).toEqual([])
-  expect(testSlideOf(await repository.loadPresentation(report.importedPresentations[0])).keyframes).toEqual(keyframes)
+  const imported = await repository.loadPresentation(report.importedPresentations[0])
+  expect(testSlideOf(imported).keyframes).toEqual(keyframes)
+  expect(imported?.keyframePresets).toEqual(PRESETS)
 })
 
 it('står i nødkopien', async () => {

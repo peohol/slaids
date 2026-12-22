@@ -17,7 +17,25 @@ import { buildSharedSnapshot } from '../../domain/sharing'
 import { sectionAt } from '../../domain/testDecks'
 import type { ContentSlide, Presentation } from '../../domain/types'
 import { WorkspaceProvider } from '../workspace/WorkspaceContext'
+import { useSlideRender } from '../slide/SlideRenderContext'
+import type * as SlideViewModule from '../slide/SlideView'
 import { PresentationPlayer } from './PresentationPlayer'
+
+/** Id-en til hver slide som tegnes, i rekkefølge. */
+let drawn: string[] = []
+
+// Den ekte sliden, med en teller som leser det samme som innholdet i den.
+vi.mock('../slide/SlideView', async (original) => {
+  const actual = await original<typeof SlideViewModule>()
+  return {
+    ...actual,
+    SlideView: (props: SlideViewModule.SlideViewProps) => {
+      useSlideRender()
+      drawn.push(props.slide.id)
+      return <actual.SlideView {...props} />
+    },
+  }
+})
 
 const card = createTitledCard('Svar')
 const hidden: Keyframe['elements'] = { [card.id]: { opacity: 0 } }
@@ -155,6 +173,19 @@ describe('nøkkelbilder i spilleren', () => {
     act(() => next.click())
     expect(at()).toBe('2:3 rest')
     expect(next.disabled).toBe(true)
+  })
+
+  it('tegner ikke sliden på nytt når bare avspillingen skifter fase', () => {
+    const plain = createSlide()
+    mount(1, [plain])
+    press('End')
+    press('ArrowLeft')
+    wait(300)
+    drawn = []
+    // Uten overgang inn: én tegning, også når spilleren går fra bevegelse til hvile.
+    press('ArrowRight')
+    expect(at()).toBe('3:0 rest')
+    expect(drawn).toEqual([plain.id])
   })
 
   it('etterlater ingen tidtakere når presentasjonen avsluttes midt i en serie', () => {

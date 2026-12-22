@@ -81,7 +81,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 <!-- e2e-utvalg:start -->
 | Fil | Kjerne | Områder | Hva kjernen og gruppene prøver |
 | --- | --- | --- | --- |
-| `accessibility.spec.ts` | ja | redigering, mobil | Kjernen: axe-revisjonen (WCAG 2.2 A/AA) av bibliotek og editorens tilstander i mørkt utseende. Lyst utseende i redigering, telefonens paneler i mobil |
+| `accessibility.spec.ts` | ja | redigering, presentasjon, mobil | Kjernen: axe-revisjonen (WCAG 2.2 A/AA) av bibliotek og editorens tilstander i mørkt utseende. Lyst utseende i redigering, nøkkelbildeflaten og de utfoldede miniatyrene i begge utseender i presentasjon, telefonens paneler i mobil |
 | `align.spec.ts` | – | – | Justering av tekst, bilder og innhold i høyden |
 | `app-update.spec.ts` | ja | redigering, eksport, bibliotek | Kjernen: en fane som står åpen over en ny utrulling (sak #261) får varsel med «Last inn på nytt» når alt er lagret, dekket kommer tilbake etter omlasting, og en funksjon som ikke kan hentes, gir en forståelig melding |
 | `appearance.spec.ts` | – | tema | Lyst, mørkt og systemets utseende, valgt og husket |
@@ -124,7 +124,8 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `keyframes-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon spiller de samme nøkkelbildene som lokal visning |
 | `keyframes-shortcuts.spec.ts` | ja | presentasjon | Kjernen: tre kort avdekkes med tre valg og tre trykk, og en hurtiginnstilling brukes, lagres, endres og slettes. Presentasjon: fremheving, og hvilke innstillinger som passer det valgte |
 | `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
-| `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, og en slide uten nøkkelbilder |
+| `keyframes-video.spec.ts` | – | presentasjon, media | En video som er skjult eller utenfor sliden i nøkkelbildet, har ingen spiller, starter ikke av seg selv, og det er aldri to spillere |
+| `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, en slide uten nøkkelbilder, og at tekst og soner ikke kan endres på scenen |
 | `keyframes-writing.spec.ts` | – | presentasjon | Skriveeffekten: ett tegn om gangen i leserekkefølge, også i lister og tabeller, uten at linjene eller DOM-en endres |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |

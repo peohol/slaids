@@ -14,8 +14,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import type { CDPSession, Page } from '@playwright/test'
 import { openImportedDeck } from '../deckArchive'
 import { expect, test } from '../fixtures'
-import { caretInto, enterContentMode, enterZoneMode, motionSettled, stage, waitForSaved } from '../helpers'
-import { PERF_FILES, PERF_PAGES, PERF_STATES_PAGE, buildPerfDeck } from './perfDeck'
+import { caretInto, enterContentMode, enterZoneMode, stage, waitForSaved } from '../helpers'
+import { FIRST_LONG_STATE, PERF_FILES, PERF_PAGES, PERF_STATES_PAGE, buildPerfDeck } from './perfDeck'
 import { installDrawCounter, readDraws, type Draws } from './drawCounter'
 
 const ROUNDS = Number(process.env.SLAIDS_MAALING_RUNDER ?? 5)
@@ -45,15 +45,20 @@ const median = (values: number[]): number => {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+/** Om noe med en slutt beveger seg. Et drag holder elementet med en animasjon som står, og den teller ikke. */
+const moving = (page: Page): Promise<boolean> =>
+  page.evaluate(() =>
+    document.getAnimations().some(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity),
+  )
+
 /** Vent til siden er i ro: ingen endelig animasjon, og ingen oppdatering på 200 ms. */
 async function quiet(page: Page): Promise<void> {
-  await motionSettled(page.locator('body'))
   let last = -1
   await expect
     .poll(
       async () => {
         const { commits } = await readDraws(page)
-        const still = commits === last
+        const still = commits === last && !(await moving(page))
         last = commits
         return still
       },
@@ -83,9 +88,9 @@ async function cost(page: Page, session: CDPSession, act: () => Promise<void>, p
 }
 
 /** Gjenta handlingen og ta vare på rundens median. */
-async function repeated(page: Page, session: CDPSession, name: string, act: (index: number) => Promise<void>): Promise<void> {
+async function repeated(page: Page, session: CDPSession, name: string, act: (index: number) => Promise<void>, times = REPEATS): Promise<void> {
   const costs: Cost[] = []
-  for (let index = 0; index < REPEATS; index += 1) costs.push(await cost(page, session, () => act(index)))
+  for (let index = 0; index < times; index += 1) costs.push(await cost(page, session, () => act(index)))
   keep(name, Object.fromEntries(COST_KEYS.map((key) => [key, median(costs.map((one) => one[key]))])) as unknown as Cost)
 }
 
@@ -96,6 +101,15 @@ function keep(name: string, one: Cost): void {
 /** Neste bilde på skjermen, så hver pekerbevegelse behandles for seg. */
 const nextFrame = (page: Page): Promise<void> =>
   page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+
+/** Dra pekeren ut fra `from` og tilbake, én bevegelse per bilde på skjermen. */
+async function sweep(page: Page, from: { x: number; y: number }): Promise<void> {
+  for (let move = 1; move <= MOVES; move += 1) {
+    const away = 2 * (move <= MOVES / 2 ? move : MOVES - move)
+    await page.mouse.move(from.x + away, from.y + away)
+    await nextFrame(page)
+  }
+}
 
 async function openPage(page: Page, number: number): Promise<void> {
   await page.getByTestId('filmstrip-thumb').nth(number - 1).click()
@@ -148,13 +162,7 @@ for (let round = 1; round <= ROUNDS; round += 1) {
       await cost(
         page,
         session,
-        async () => {
-          for (let move = 1; move <= MOVES; move += 1) {
-            const away = 2 * (move <= MOVES / 2 ? move : MOVES - move)
-            await page.mouse.move(from.x + away, from.y + away)
-            await nextFrame(page)
-          }
-        },
+        () => sweep(page, from),
         MOVES,
       ),
     )
@@ -174,6 +182,25 @@ for (let round = 1; round <= ROUNDS; round += 1) {
     await repeated(page, session, 'Velge neste tilstand i arbeidsflaten', async () => {
       await page.keyboard.press('ArrowDown')
     })
+    // Et kort dras på scenen, og så endres opasiteten i ett nøkkelbilde.
+    const card = (await stage(page).locator('.slide-zone').first().boundingBox())!
+    const grip = { x: card.x + card.width / 2, y: card.y + card.height / 2 }
+    await page.mouse.click(grip.x, grip.y)
+    await expect(page.getByTestId('keyframe-selected')).toBeVisible()
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 40, grip.y + 40)
+    await quiet(page)
+    keep(
+      'Dra et element, per bevegelse',
+      await cost(page, session, () => sweep(page, { x: grip.x + 40, y: grip.y + 40 }), MOVES),
+    )
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await page.getByTestId('keyframe-opacity').focus()
+    await repeated(page, session, 'Endre ett nøkkelbilde', async () => {
+      await page.keyboard.press('ArrowLeft')
+    })
+    await waitForSaved(page)
     await page.getByTestId('bottom-surface-theme').click()
     await page.getByTestId('theme-workspace-collapse').click()
 
@@ -197,6 +224,13 @@ for (let round = 1; round <= ROUNDS; round += 1) {
       await page.keyboard.press('ArrowRight')
       await expect(view).toHaveAttribute('data-step', String(index + 1))
     })
+    // De siste overgangene varer mye lenger, og skal ikke gi flere tegninger.
+    while (Number(await view.getAttribute('data-step')) < FIRST_LONG_STATE - 1) await page.keyboard.press('ArrowRight')
+    await quiet(page)
+    await repeated(page, session, 'Bla til neste tilstand, med 2 s animasjon', async (index) => {
+      await page.keyboard.press('ArrowRight')
+      await expect(view).toHaveAttribute('data-step', String(FIRST_LONG_STATE + index))
+    }, 2)
   })
 }
 

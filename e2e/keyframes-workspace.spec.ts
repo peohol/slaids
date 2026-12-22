@@ -8,6 +8,7 @@ import { expect, test, type Page } from './fixtures'
 import { clickSlide, slidePoint, stage, watchForErrors } from './helpers'
 import { KEYFRAMES_DECK_PAGES } from './keyframesDeck'
 import { element, openKeyframes, path, playTo, row, selectLast, selected, viewport } from './keyframesHelpers'
+import { layoutOf } from './keyframesPlayer'
 import { presentView } from './stepsPlayer'
 
 /** Plassen til et element på sliden, i hele slide-px. */
@@ -144,6 +145,28 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     expect(await placeOf(page, opacity.card)).toEqual(home)
     await expect(page.getByTestId('undo')).toBeDisabled()
     await expect(selected(page)).toHaveAttribute('data-target', opacity.card)
+  })
+
+  test('tekst og soner kan ikke endres på scenen', { tag: '@omr-presentasjon' }, async ({ page }) => {
+    const { opacity } = await openKeyframes(page, 'opacity')
+    const text = await stage(page).innerText()
+    const zones = await layoutOf(stage(page))
+    const [x, y] = [200, 316]
+    // Dobbelttrykk i et vanlig kort starter redigering av teksten; her velger det bare.
+    await clickSlide(page, x, y)
+    await clickSlide(page, x, y)
+    await expect(selected(page)).toBeVisible()
+    await page.keyboard.type('Ny tekst')
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Backspace')
+    await expect(stage(page).locator('[contenteditable="true"]')).toHaveCount(0)
+    expect(await stage(page).innerText()).toBe(text)
+    // Luften mellom sonene kan ikke dras.
+    await drag(page, [800, 500], [1000, 500])
+    await page.mouse.up()
+    expect(await layoutOf(stage(page))).toEqual(zones)
+    await expect(element(page, opacity.card)).toBeVisible()
+    await expect(page.getByTestId('undo')).toBeDisabled()
   })
 
   test('kontrollene endrer bare dette nøkkelbildet, til man ber om flere', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
