@@ -24,6 +24,7 @@
  * editor og agentverktøy – bruker grensene, valideringen og avledningen her.
  */
 
+import { isRecord } from './record'
 import { hexToRgb, normalizeHex } from './color'
 import { err, ok, type Result } from './result'
 import type { PresentationTheme } from './types'
@@ -186,6 +187,27 @@ export function boxShadowReach(style: BoxShadow): number {
   )
 }
 
+/** Hvor langt utenfor hver side av flaten skyggen kan tegne, i logiske px. */
+export interface ShadowExtents {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Som `boxShadowReach`, per side: forskyvningen flytter skyggen bare én vei. */
+export function boxShadowExtents(style: BoxShadow): ShadowExtents {
+  const layers = shadowLayers(style)
+  const reach = (offset: (layer: ShadowLayer) => number) =>
+    Math.max(0, ...layers.map((layer) => offset(layer) + layer.spread + layer.blur))
+  return {
+    left: reach((layer) => -layer.offsetX),
+    right: reach((layer) => layer.offsetX),
+    top: reach((layer) => -layer.offsetY),
+    bottom: reach((layer) => layer.offsetY),
+  }
+}
+
 /** Skyggen et tema tegner: temaets egen, eller standardskyggen når temaet er fra før den kunne justeres. */
 export function themeBoxShadow(theme?: Partial<Pick<PresentationTheme, 'boxShadow'>>): BoxShadow {
   return theme?.boxShadow ?? DEFAULT_BOX_SHADOW
@@ -210,10 +232,6 @@ const COLOR_TEXT = 'color må være en farge som #rrggbb.'
 export function isBoxShadowValue(property: BoxShadowNumber, value: unknown): value is number {
   const range = BOX_SHADOW_RANGES[property]
   return typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Hvorfor en verdi ikke er en gyldig, fullstendig skygge, eller `null` når den er det. */

@@ -19,6 +19,7 @@ import {
 import { SECTION_SUBTITLE_NODE_ID, SECTION_TITLE_NODE_ID, TITLE_NODE_ID } from '../domain/geometry'
 import { findSlide } from '../domain/presentation'
 import { slidesTouchedBy } from '../domain/slideChanges'
+import { reconcileKeyframes } from '../domain/keyframes/integrity'
 import { reconcilePresentationSteps } from '../domain/stepIntegrity'
 import type { ContentSlide, NodeId, Presentation, Slide } from '../domain/types'
 import { notify } from './toast'
@@ -665,9 +666,10 @@ function commit(
   written: Presentation,
   label: string,
 ): void {
-  // Én avstemming per kommando, mot dokumentet før den (§ 24.1 D): trinnene
-  // følger elementene sine, og mål som ble borte, ryddes.
-  const next = reconcilePresentationSteps(state.presentation, written)
+  // Én avstemming per kommando, mot dokumentet før den (§ 24.1 D,
+  // § 24.2 D): trinnene og nøkkelbildene følger elementene sine, og det som
+  // gjaldt noe som ble borte, ryddes.
+  const next = reconcileKeyframes(state.presentation, reconcilePresentationSteps(state.presentation, written))
   const now = Date.now()
   /**
    * Typing coalesces into one undo step while it stays in the same field, but
