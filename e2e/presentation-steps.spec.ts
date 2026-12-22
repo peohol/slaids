@@ -115,17 +115,31 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
   test('raske, gjentatte trykk lander på riktig side og trinn, og ingen animasjon blir stående', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = await presentStepsDeck(page)
     const positions = expectedPositions(built)
-    const target = positions.findIndex((position) => position.page === P.backdrop && position.step === 2)
-    for (let i = 0; i < target; i++) await page.keyboard.press('ArrowRight', { delay: 0 })
-    await expectPosition(page, built, positions[target], 'etter raske trykk fremover')
+    /** Vent til alt har landet, og gi plassen i sekvensen etter å ha holdt hele tilstanden mot den. */
+    const landed = async (where: string): Promise<number> => {
+      await playerSettled(page)
+      const { page: at, step } = await readPosition(page, built)
+      const index = positions.findIndex((position) => position.page === at && position.step === step)
+      expect(index, where).toBeGreaterThanOrEqual(0)
+      await expectPosition(page, built, positions[index], where)
+      return index
+    }
 
-    const back = positions.findIndex((position) => position.page === P.nested && position.step === 1)
-    for (let i = target; i > back; i--) await page.keyboard.press('ArrowLeft', { delay: 0 })
-    await expectPosition(page, built, positions[back], 'etter raske trykk bakover')
+    // Et trykk midt i en overgang mellom to trinn fullfører den, og det neste går videre.
+    // Hvert trinn tar derfor ett eller to trykk, etter hvor fort de kommer.
+    const presses = positions.findIndex((position) => position.page === P.backdrop && position.step === 2)
+    for (let i = 0; i < presses; i++) await page.keyboard.press('ArrowRight', { delay: 0 })
+    const forward = await landed('etter raske trykk fremover')
+    expect(forward).toBeGreaterThanOrEqual(Math.floor(presses / 2))
+    expect(forward).toBeLessThanOrEqual(presses)
+
+    // Bakover flytter hvert trykk seg, også midt i en overgang.
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft', { delay: 0 })
+    expect(await landed('etter raske trykk bakover')).toBe(forward - 4)
 
     // Frem og tilbake om hverandre, midt i overganger og trinn.
     for (let i = 0; i < 12; i++) await page.keyboard.press(i % 3 === 2 ? 'ArrowLeft' : 'ArrowRight', { delay: 0 })
-    await expectPosition(page, built, positions[back + 4], 'etter blandede trykk')
+    await landed('etter blandede trykk')
     await expect(presentView(page).locator('.present__page[data-role="current"]')).toHaveCount(1)
   })
 

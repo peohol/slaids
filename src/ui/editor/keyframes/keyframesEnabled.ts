@@ -7,6 +7,6 @@
 
 export const KEYFRAMES_PARAM = 'nokkelbilder'
 
-export function keyframesEnabled(search: string = window.location.search): boolean {
+export function keyframesEnabled(search: string = typeof window === 'undefined' ? '' : window.location.search): boolean {
   return new URLSearchParams(search).has(KEYFRAMES_PARAM)
 }

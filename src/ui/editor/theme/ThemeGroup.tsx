@@ -86,7 +86,7 @@ export function ThemeGroup({
             onClick={onReset}
             disabled={resetDisabled}
             aria-label={resetLabel ?? `Tilbakestill ${title.toLowerCase()}`}
-            title={resetDisabled ? 'Står allerede på standard' : 'Tilbakestill til standard'}
+            title={resetDisabled ? 'Står allerede på standard' : (resetLabel ?? 'Tilbakestill til standard')}
             data-testid={`theme-group-${id}-reset`}
           >
             <Icon name="reset" size={14} />
