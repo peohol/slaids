@@ -5942,14 +5942,16 @@ type KeyframeEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'sprin
 | `waitMs` | 0 | 0–60 000 hele ms |
 | `delayMs` | 0 | 0–10 000 hele ms |
 | `easing` | `ease-in-out` | de fem over |
-| `opacity` | 1 | 0–1 i hundredeler; nye valg i steg på 0,1 |
+| `opacity` | 1 | lagret: ethvert tall i 0–1; nye valg: steg på 0,1 |
 | `x`, `y` | 0 | hele px i 1600 × 900, begrenset som i E |
 | nøkkelbilder per slide | – | høyst 60 |
 
 Kommandoene godtar en ny opasitet bare på et steg, eller en verdi sliden
-allerede har for elementet (samme mønster som § 15.6 D). Innlasting godtar
-hundredeler, så eldre nedtoninger som 0,35 består. Standardverdier lagres
-aldri. Alt dette står ett sted, `src/domain/keyframes/model.ts`.
+allerede har for elementet (samme mønster som § 15.6 D). **Stegene er en regel
+for valg, ikke for lagring.** Skjemaet, innlastingen og avstemmingen godtar
+hele området og runder aldri av. Eldre nedtoninger som 0,35 består derfor, og
+det gjør også produktet når en gruppe forsvinner (0,5 × 0,35 = 0,175, se D).
+Flaten viser slike verdier i hele prosent. Standardverdier lagres aldri. Alt dette står ett sted, `src/domain/keyframes/model.ts`.
 
 `keyframes` og `presentationSteps` kan aldri stå på samme slide. Miniapp-,
 video- og avledede slides har ingen nøkkelbilder.
@@ -5995,7 +5997,8 @@ Ren funksjon av sliden og indeksen, uten historikk:
 ```ts
 keyframeCount(slide): number                    // 0 uten nøkkelbilder
 slidePoseAt(slide, index): SlidePose | null     // egne verdier, alle felt utfylt
-totalPose(pose, elementId): { opacity; hidden }  // samlet
+resolvePose(slide, pose, frames): ResolvedPose  // samlet, per element
+interface ResolvedElement { opacity: number; x: number; y: number; hidden: boolean }
 ```
 
 - Samlet opasitet er produktet av egne opasiteter fra elementet og opp:
@@ -6005,9 +6008,13 @@ totalPose(pose, elementId): { opacity; hidden }  // samlet
 - **Hvert nivå interpoleres for seg**, og produktet tas i hvert øyeblikk. To
   nivåer med ulik varighet kan derfor ikke forenkles til én animasjon av
   produktet.
-- `hidden` når samlet opasitet er 0, eller når elementet er helt utenfor
-  sliden. Et skjult element beholder plassen, men kan ikke trykkes, få fokus
-  eller leses opp.
+- **`hidden` har én definisjon, og bare `resolvePose` avgjør den:** samlet
+  opasitet er 0, eller rammen flyttet med samlet forskyvning ligger helt utenfor
+  sliden. Rammene er en påkrevd inngang (`elementFrames`, E), så ingen kan spørre
+  om et element er skjult uten dem. `SlidePose` alene sier ikke noe om det.
+- Et skjult element beholder plassen, men kan ikke trykkes, få fokus eller leses
+  opp. Under en overgang tegnes elementet til den er ferdig, men det er
+  måltilstanden som avgjør om det kan brukes.
 - `slideKeyframes(slide)` er den ene inngangen for avspiller og rendrer: slidens
   nøkkelbilder, ellers nøkkelbildene trinnene tilsvarer (L), ellers ingenting.
   Dermed går eldre trinn gjennom den nye motoren fra første leveranse, og det
@@ -6066,9 +6073,13 @@ strukturendring på grunn av nøkkelbilder.
 - Et kantnavn løses til grensen på den aksen når sliden tegnes. Et tall
   begrenses når det settes, og på nytt når det tegnes; det lagrede tallet
   endres aldri av at geometrien endres.
-- Domenet gir uløste verdier fra seg. Bare `resolveOffsets(pose, frames)` (A)
-  gjør dem til piksler, og bare rendreren og redigeringsflaten kaller den. Spilleren måler
-  aldri.
+- Kantnavn og tall blir til piksler ett sted, i `resolvePose` (A, C over).
+  Rendreren og redigeringsflaten kaller den med målte rammer. Kommandoene (som
+  begrenser tall når de settes), valideringen og agentene kaller den med rammer
+  fra tekstestimatoren. Rammene til soner, grupper og alt innhold, også video,
+  kommer fra geometrien og er identiske begge steder. Bare bredden på tittel- og
+  inndelingspiller kan avvike, og der gjelder det målte for det publikum ser.
+  Spilleren kaller den ikke og måler aldri.
 - **Tegnerekkefølge:** slidetittel, soner i lesefølge, logo,
   fremdriftsindikator. Rekkefølgen er den samme i alle nøkkelbilder. Hver sone
   er sin egen stablingskontekst på en slide med nøkkelbilder, ellers kan
@@ -6179,6 +6190,12 @@ nextDeadline(state): number | null
   Innholdspanelet beholder størrelse og plass. I den sammenhengende utformingen
   får det runde øvre hjørner når panelet er nede, og skyggen følger det som
   vises.
+- **Justering av tittelpanel.** Fyller panelet kortets bredde, står det stille,
+  og teksten flyttes i det. Er det smalere, flyttes panelet med teksten i.
+  Kortutformingen avgjør hvilket (`titledCardStyles`), og hjørnene følger
+  den plasseringen panelet har. Panelets bredde og tekstens linjebrytning er de
+  samme i alle justeringer: begge ender måles én gang, og bare flyttingen
+  animeres. Den kombineres med oppe/nede som en uavhengig akse.
 - **Skriving** avdekker ferdig lagt ut tekst i leserekkefølge, ett
   brukeropplevd tegn om gangen (`Intl.Segmenter`). Et bilde, et punktmerke eller
   en henvisning i teksten er ett steg. Teksten måles én gang før start, og
@@ -6188,7 +6205,7 @@ nextDeadline(state): number | null
   Skjermlesere får hele teksten.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
   som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
-  mens den spiller, stoppes den. Automatisk start skjer første gang videoen
+  mens den spiller, stoppes den idet overgangen begynner. Automatisk start skjer første gang videoen
   blir synlig under besøket på sliden, og ellers gjelder § 26.1 uendret.
 - En animert mesh fortsetter uten omstart: et nøkkelbilde bytter aldri `key`
   eller montering.
@@ -6203,13 +6220,15 @@ Edge-funksjonen er uendret.
 
 ### J. Redigeringsflaten
 
-**Avgjort av bestillingen:**
+**Avgjort av bestillingen.** Avsnitt 12–15 og 17 i den gjelder fullt ut. Det
+viktigste:
 
 - «Nøkkelbilder» tar plassen til «Presentasjonstrinn» i bunnflaten den deler
   med Tema, med samme sammenfolding og høydejustering. Stor skjerm går foran;
   flaten skal ikke være ødelagt på små.
 - Scenen viser sliden i valgt nøkkelbilde med den ekte rendreren. Tekst og
-  soner kan ikke endres der. Lukket eller sammenfoldet flate gir vanlig
+  soner kan ikke endres der. Hele sliden er synlig uansett høyde på flaten, og
+  flaten viser hvilket nøkkelbilde som redigeres. Lukket eller sammenfoldet flate gir vanlig
   redigering med alt innhold.
 - Et trykk velger objektet som helhet, gjentatte trykk på samme sted går ett
   nivå dypere. Stien vises som knapper, og pekeren over et nivå viser det på
@@ -6227,10 +6246,15 @@ Edge-funksjonen er uendret.
   tilstandsmaskinen og rendreringen i G og H, uten markeringer. I tillegg kan
   hele sekvensen spilles uten trykk.
 - Filmstripen folder ut den aktive sliden med innrykkede miniatyrer. Hver viser
-  nummer og faktisk tilstand, og tiden står ved overgangen den gjelder. Den har
-  innsetting (også først), duplisering, sletting og flytting. Pil opp og ned går
-  gjennom nøkkelbildene og videre til neste slide, men ikke fra tallfelt og
-  menyer.
+  nummer og faktisk tilstand. Ved overgangen den gjelder, står varigheten,
+  klikk eller automatisk, og ventetiden når den finnes. Den har innsetting (også
+  først) etter dagens mønster for slides, duplisering, sletting og flytting. Pil
+  opp og ned går gjennom nøkkelbildene og videre til neste slide, men ikke fra
+  tallfelt og menyer. Filmstripen følger valgt nøkkelbilde slik den i dag følger
+  valgt slide.
+- Hurtiginnstillinger brukes med ett trykk, og bare de som passer elementet,
+  vises. Egne kan lagres fra gjeldende verdier, med valg av hvilke egenskaper de
+  omfatter, og navngis, endres og slettes i flaten.
 
 **Åpent til prototypen er vurdert:** plassering og gruppering av kontrollene,
 hva som ligger bak «mer», ordlyd og ikoner, utseendet på markeringer og omriss,
@@ -6265,8 +6289,20 @@ vanlige nøkkelbilder og lagrer ingenting om seg selv:
 |---|---|
 | **Avdekk** | Elementene skjules i *k* og i de sammenhengende nøkkelbildene før der de vises. Et nytt nøkkelbilde etter *k* viser dem og blir valgt |
 | **Skjul** | Nytt nøkkelbilde etter *k* der de er skjult |
-| **Fremhev** | Nytt nøkkelbilde etter *k* der alt annet synlig innhold har opasitet 30 %. En tidligere fremheving erstattes. Slidetittelen røres ikke |
+| **Fremhev** | Nytt nøkkelbilde etter *k* der målet har 100 %, og alt annet synlig innhold har høyst 30 %. En tidligere fremheving erstattes dermed |
 | **Opphev fremheving** | Nytt nøkkelbilde etter *k* der alt synlig innhold har 100 % |
+
+Fremhev og Opphev skriver bare opasiteten på **innholdsnivået** (kort, bilde,
+beholder, video, og tittel og undertittel på en inndeling), aldri på grupper, deler eller slidetittelen, så faktoren
+ganges aldri to ganger. Er målet en gruppe, unntas alt innhold under den; er det
+en del, unntas innholdet den hører til; er det slidetittelen, dempes alt
+innhold. Er målet skjult, vises det, etter samme regel som Avdekk. Innhold som
+alt har lavere egen opasitet enn 30 %, beholder den.
+
+Kommandoene husker ikke hvem som satte en verdi. Opphev overstyrer derfor også
+en opasitet brukeren har valgt på innholdet, for eksempel «Dempet», men bare i
+det nye nøkkelbildet; de tidligere er urørt. Opasitet på grupper og deler
+består.
 
 På en slide uten nøkkelbilder opprettes det første i samme angresteg. Tre kort
 avdekkes derfor med tre valg og tre trykk: A, B, C gir fire nøkkelbilder. Er
@@ -6355,18 +6391,19 @@ skrivende verktøy registreres først i S (M). S fjerner bryteren.
 ### N. Arbeidsdeling, filansvar og rekkefølge
 
 Én eier per fil. Den som trenger en endring i en annens fil, avtaler den med
-eieren. Bare A øker skjemaversjonen.
+eieren. Bare A øker skjemaversjonen. Prototypetråden endrer ikke `src/`;
+prototypen er et grunnlag for vurderingen, ikke kode som slås sammen.
 
 | Tråd | Eier | Leveranser |
 |---|---|---|
-| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `commands/keyframes.ts`, id-kartene, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
+| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `commands/keyframes.ts`, id-kartene, `store.ts` og tilkoblingen av avstemmingen i `src/agent/presentation.ts`, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
 | **B** Motor og avspilling | `keyframes/easing.ts`, `keyframes/motion.ts`, `keyframePlayback.ts`, `presentationCursor.ts`, `PresentationPlayer.tsx`, `PageTransitionStage.tsx` | **B1**: kurver, plan og tilstandsmaskin (rene funksjoner) · **B2**: spilleren |
 | **C** Rendring | `src/ui/slide/**`, `slide.css`, videoflatens synlighet | **C1**: provider, opasitet, forskyvning, bevegelseslaget, video, måling av rammer, `setLiveOffset` · **C2**: slidetittel, inndelinger og tittelpaneler · **C3**: skriving |
-| **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx` | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
+| **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx`, `src/ui/editor/steps/**` til S | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
 | **E** Filmstripe | `Filmstrip.tsx`, `FilmstripInsert.tsx`, `keyframes/filmstrip/` | **E1**: miniatyrer, operasjoner og piltaster |
 | **F** Hurtigvalg | `commands/keyframeShortcuts.ts`, `keyframes/presets.ts`, `commands/keyframePresets.ts`, `ui/editor/keyframes/shortcuts/` | **F1**: domenet · **F2**: kontrollene i flaten |
-| **G** Agenter | `src/agent/**`, serveradaptere, agentdokumentasjon | **G1**: operasjonene og forhåndsvisningen |
-| **H** Integrasjon | `docs/KEYFRAMES_QA.md`, testdekket, tverrgående e2e, ytelsesmåling | **H1**: testplan, dekk og målinger av dagens nivå · **H2**: sluttkontroll |
+| **G** Agenter | `src/agent/**` ellers, `src/render/**` (forhåndsvisningen), serveradaptere, agentdokumentasjon | **G1**: operasjonene og forhåndsvisningen |
+| **H** Integrasjon | `docs/KEYFRAMES_QA.md`, testdekket, tverrgående e2e, e2e-testene for trinn (C1 bytter testkrokene i dem, S fjerner det som ikke lenger gjelder), ytelsesmåling | **H1**: testplan, dekk og målinger av dagens nivå · **H2**: sluttkontroll |
 
 **Når kan trådene starte?**
 
@@ -6374,15 +6411,18 @@ eieren. Bare A øker skjemaversjonen.
 |---|---|
 | Straks denne paragrafen er slått sammen | A1. B1 og D0 kan begynne mot typene over. H1s testplan |
 | Når A1 er slått sammen | C1, F1, H1s testdekk; B1 og D0 slås sammen |
-| Når B1 og C1 er slått sammen | B2, C2, C3, G1. C2 og C3 går etter hverandre, fordi begge endrer `ZoneContentFrame` og tittelen |
+| Når B1 og C1 er slått sammen | B2, C2, C3. C2 og C3 går etter hverandre, fordi begge endrer `ZoneContentFrame` og tittelen |
+| Når B1, C1 og F1 er slått sammen | G1, som også tilbyr hurtigkommandoene og hurtiginnstillingene |
 | **Når eieren har vurdert prototypen**, og D0 og C1 er slått sammen | D1. Så E1 og F2, parallelt |
 | Når alt over er slått sammen | S, så H2 |
 
 Rekkefølge: § 24.2 → A1 → B1, D0, F1 → C1 → B2, C2 → C3 → G1 · etter
 vurderingen D1 → E1, F2 → S → H2. Uavhengige PR-er kan bytte plass. D1, E1 og F2
-venter på eierens egen vurdering (`REVIEW.md` § 6 punkt 3); ingen andre
-leveranser gjør det. S slås ikke sammen før H har kjørt referansesekvensen med
-bryteren på.
+**starter** ikke før eieren har vurdert prototypen; ingen andre leveranser
+venter på det. Når vurderingen foreligger, er kravet oppfylt: PR-ene følger
+vanlig kontroll og trenger verken ny godkjenning eller etiketten «krever
+menneskelig godkjenning» av den grunn. S slås ikke sammen før H har kjørt
+referansesekvensen med bryteren på.
 
 Endrer vurderingen det lagrede formatet, gjør A det først, med en ny
 skjemaversjon hvis v32 er slått sammen. Overgangen i S får da neste nummer.
