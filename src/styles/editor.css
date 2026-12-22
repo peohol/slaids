@@ -6453,6 +6453,13 @@ span.theme-shadow__color {
   padding-top: 48px;
 }
 
+/* En telefon på tvers har bedre plass ved siden av sliden enn over den. */
+@media (max-height: 560px) and (min-aspect-ratio: 3/2) {
+  .stage-viewport[data-keyframe-preview] {
+    padding-block: 8px;
+  }
+}
+
 .kf-marks {
   position: absolute;
   inset: 0;
@@ -6657,14 +6664,18 @@ span.theme-shadow__color {
 }
 
 /* Tallfeltene står på linje med det de hører til. */
-.theme-group[data-testid^='theme-group-keyframe'] .gradient-number {
+.kf-workspace .gradient-number {
   flex-direction: row;
   align-items: center;
   gap: 6px;
 }
 
-.theme-group[data-testid^='theme-group-keyframe'] .gradient-number__input {
+.kf-workspace .gradient-number__input {
   width: 64px;
+}
+
+.kf-workspace .steps-segmented__option {
+  flex: 1 1 auto;
 }
 
 /* Forklaringene bestemmer aldri bredden på gruppen de står i. */

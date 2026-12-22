@@ -23,6 +23,8 @@ export const UNATTENDED_WAIT_MS = 800
 export const END_HOLD_MS = 700
 
 export interface PlayerFrame {
+  /** Avspillingen det gjelder. */
+  run: number
   index: number
   plan: MotionPlan | null
   /** Det siste nøkkelbildet står, så «neste» er slutten. */
@@ -34,12 +36,14 @@ export function KeyframePlayer({
   slide,
   preview,
   index,
+  run,
   onFrame,
 }: {
   slide: KeyframedSlide
   preview: KeyframePreview
   /** Nøkkelbildet som redigeres. */
   index: number
+  run: number
   onFrame: (frame: PlayerFrame) => void
 }) {
   const reach = useKeyframeWorkspace((state) => state.reach)
@@ -55,7 +59,7 @@ export function KeyframePlayer({
   const rests = playback.phase.kind === 'rest'
   const finished = rests && step >= keyframes.length - 1
 
-  useLayoutEffect(() => onFrame({ index: step, plan, finished, command }), [onFrame, step, plan, finished, command])
+  useLayoutEffect(() => onFrame({ run, index: step, plan, finished, command }), [onFrame, run, step, plan, finished, command])
   const keyframeId = keyframes[step]?.id
   useEffect(() => {
     if (keyframeId !== undefined) reach(keyframeId)

@@ -52,11 +52,8 @@ function Stage({ editing, paused = false, zoom, onZoomChange }: KeyframesStagePr
   const run = useKeyframeWorkspace((state) => state.previewRun)
   const [reported, setReported] = useState<PlayerFrame | null>(null)
   const playing = preview !== null
-  // Det forrige avspilling meldte, gjelder ikke når den er stoppet.
-  useEffect(() => {
-    if (!playing) setReported(null)
-  }, [playing])
-  const frame = playing ? reported : null
+  // Det en tidligere avspilling meldte, gjelder ikke lenger.
+  const frame = playing && reported?.run === run ? reported : null
   const index = frame?.index ?? editing.index
 
   const rootRef = useRef<HTMLDivElement>(null)
@@ -172,7 +169,7 @@ function Stage({ editing, paused = false, zoom, onZoomChange }: KeyframesStagePr
           </>
         )}
       </StageSurface>
-      {playing && <KeyframePlayer key={run} slide={slide} preview={preview} index={editing.index} onFrame={setReported} />}
+      {playing && <KeyframePlayer key={run} run={run} slide={slide} preview={preview} index={editing.index} onFrame={setReported} />}
     </>
   )
 }

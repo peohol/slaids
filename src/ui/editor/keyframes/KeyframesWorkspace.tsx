@@ -7,7 +7,7 @@
  * kommer inn, og er det eneste valget på slider uten nøkkelbilder.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { insertKeyframe, revealOneByOne } from '../../../domain/commands'
 import { newKeyframeId } from '../../../domain/ids'
 import type { SlideElement } from '../../../domain/keyframes/elements'
@@ -128,6 +128,11 @@ function PathRow({ editing, levels }: { editing: KeyframeEditing; levels: readon
   const point = useKeyframeWorkspace((state) => state.point)
   useEffect(() => () => point(null), [point])
   const single = levels.length === 1 ? levels[0] : null
+  // Er stien for lang for flaten, ruller den dit man er.
+  const pathRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    pathRef.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [single?.id])
   const inner = single ? childrenOf(elements, single.id) : []
   const choose = (ids: readonly ElementId[]): void => {
     point(null)
@@ -148,7 +153,7 @@ function PathRow({ editing, levels }: { editing: KeyframeEditing; levels: readon
     </button>
   )
   return (
-    <nav className="kf-path" aria-label="Det som er valgt" data-testid="keyframe-path">
+    <nav ref={pathRef} className="kf-path" aria-label="Det som er valgt" data-testid="keyframe-path">
       <button
         type="button"
         aria-current={levels.length === 0 ? 'true' : undefined}
