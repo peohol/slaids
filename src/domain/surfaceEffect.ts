@@ -22,6 +22,7 @@
  * agentverktøy – bruker grensene, valideringen og oppløsningen her.
  */
 
+import { isRecord } from './record'
 import { isGradientFill, type Fill } from './fill'
 import { err, ok, type Result } from './result'
 import type {
@@ -276,10 +277,6 @@ const RANGE_TEXT: Record<SurfaceProperty, string> = {
 export function isSurfaceValue(property: SurfaceProperty, value: unknown): value is number {
   const range = SURFACE_RANGES[property]
   return typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Hvorfor en verdi ikke er en gyldig, fullstendig effekt, eller `null` når den er det. */

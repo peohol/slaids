@@ -6058,9 +6058,9 @@ Core) og uten `before` i `repairPresentation`. Aldri i `withSlide`.
 | Hendelse | Resultat |
 |---|---|
 | Flytting, omorganisering eller deling på samme slide | Innholdets tilstand følger med. Den nye gruppen rundt gjelder i tillegg |
-| En gruppe forsvinner | Gruppens verdier føres ned på de største målene under den som står igjen: opasitet ganges, piksler legges sammen, barnets kantforankring og egen timing går foran gruppens. Publikum ser det samme |
+| En gruppe forsvinner | Gruppens verdier føres ned på de største målene under den som står igjen: opasitet ganges, piksler legges sammen, barnets kantforankring og egen timing går foran gruppens. Er gruppen forankret til en kant og barnet forskjøvet i den, får barnet pikslene de til sammen ble tegnet med. Publikum ser det samme. Det gjelder også et element som ble flyttet et annet sted på sliden av kommandoen som fjernet gruppen |
 | Sletting av innhold, delfelt, bildetekst eller tittel | Tilstanden fjernes; angre gir den tilbake |
-| Konvertering | Innholdets id består, så tilstanden for helheten og for deler som fortsatt finnes, består. Deler som forsvinner, mister sin |
+| Konvertering | Innholdets og delfeltenes id-er består, så tilstanden for helheten og for deler som fortsatt finnes, består. Deler som forsvinner, mister sin |
 | Duplisering av slide | Tilstanden følger kopiens elementer. Nye nøkkelbilde-id-er |
 | Duplisering eller kopiering av en sone på samme slide | Kopien får originalens tilstand i hvert nøkkelbilde |
 | Innliming, sandkasse, flytting til en annen slide | Ordinær tilstand, altså synlig i alle nøkkelbilder. En hel parkert slide beholder sine |
