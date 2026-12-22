@@ -6189,6 +6189,8 @@ skriver også på elementet flaten viser.
   (`sameAs`), flytter `edit_keyframes` og `set_keyframes` verdien dit
   egenskapen hører til, som editoren. Sier kallet to ulike verdier om samme
   objekt, avvises det (`INVALID_KEYFRAMES`), så ingen faktor ganges to ganger.
+  Egen timing gjelder alt som er samme objekt (`motionElements`), også når den
+  nullstilles, så den alltid styrer bevegelsen den er ment for.
 - **Eldre verktøy:** `set_presentation_steps` finnes ikke lenger. Et kall med
   det gamle navnet får et svar som peker til de nye og ber om at verktøylisten
   oppdateres. En oversetter finnes ikke: den ville gitt to måter å skrive samme

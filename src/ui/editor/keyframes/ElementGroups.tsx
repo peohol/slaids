@@ -9,6 +9,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { KEYFRAME_MAX_DELAY_MS, KEYFRAME_MAX_MS, KEYFRAME_OPACITY_STEP } from '../../../domain/keyframes/model'
+import { motionElements } from '../../../domain/keyframes/levels'
 import type { ElementMotion, ElementProperty, ElementValues, HorizontalEdge, Keyframe, VerticalEdge } from '../../../domain/keyframes/types'
 import type { Changes, KeyframeScope } from '../../../domain/commands'
 import type { SlideElement } from '../../../domain/keyframes/elements'
@@ -23,7 +24,6 @@ import {
   forEach,
   levelMotion,
   motionCommand,
-  motionElements,
   ownValues,
   ownersOf,
   valuesCommand,

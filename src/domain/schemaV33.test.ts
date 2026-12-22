@@ -54,8 +54,11 @@ describe('skjema v33', () => {
   })
 
   it('beholder nøkkelbildene på en slide som alt har dem', () => {
-    const { deck, slide } = keyframeTestDeck([{ id: 'k1' }])
-    expect(testSlideOf(unwrap(migratePresentation({ ...asJson(deck), schemaVersion: 32 }))).keyframes).toEqual(slide.keyframes)
+    const { deck, slide, a } = keyframeTestDeck([{ id: 'k1' }])
+    for (const stored of [slide, withLegacySteps(slide, a.id)]) {
+      const read = unwrap(migratePresentation(asJson({ ...deck, schemaVersion: 32, slides: [deck.slides[0], stored] })))
+      expect(testSlideOf(read)).toEqual(asJson(slide))
+    }
   })
 
   it('gjør om trinnene i en presentasjon som ble delt før overgangen', () => {

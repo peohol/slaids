@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { EXPECTED_KEYFRAMES, KEYFRAMES_DECK_PAGES, buildKeyframesDeck, type ExpectedElement, type KeyframedPage } from '../../e2e/keyframesDeck'
 import { applyKeyframePreset, revealOneByOne } from '../domain/commands'
 import type { KeyframedSlide } from '../domain/keyframes/elements'
+import { TITLE_NODE_ID } from '../domain/geometry'
+import { motionPlan } from '../domain/keyframes/motion'
 import { BUILT_IN_KEYFRAME_PRESETS } from '../domain/keyframes/presets'
 import { slidePoseAt } from '../domain/keyframes/pose'
 import { keyframeTestDeck, testSlideOf } from '../domain/keyframes/testSlide'
@@ -330,6 +332,41 @@ describe('edit_keyframes', () => {
     expect((await stored())!.map(({ elements }) => elements)).toEqual([
       { '__title__': { opacity: 0.5 } },
       { '__title__': { x: 40, motion: { durationMs: 900 } }, '__title__#text': { motion: { durationMs: 900 } } },
+    ])
+  })
+})
+
+describe('egen timing på et element som er samme objekt som et annet', () => {
+  const text = `${TITLE_NODE_ID}#text`
+
+  it('styrer bevegelsen verdien har, og nullstilles for hele nivået', async () => {
+    const { edit, editRefused, context, base } = await savedTestDeck([{ id: 'k1' }, { id: 'k2' }])
+    const moves = async () => {
+      const shown = testSlideOf(await storedPresentation(context, base.presentationId))
+      return motionPlan(shown, 0, 1).tracks.map(({ elementId, property, durationMs }) => ({ elementId, property, durationMs }))
+    }
+    await edit({ kind: 'set-values', keyframe: 1, elements: { [text]: { opacity: 0 } } })
+    expect(await moves()).toEqual([{ elementId: TITLE_NODE_ID, property: 'opacity', durationMs: 300 }])
+    await edit({ kind: 'set-motion', keyframe: 2, elementIds: [text], motion: { durationMs: 2000 } })
+    expect(await moves()).toEqual([{ elementId: TITLE_NODE_ID, property: 'opacity', durationMs: 2000 }])
+    await edit({ kind: 'set-motion', keyframe: 2, elementIds: [text], motion: null })
+    expect(await moves()).toEqual([{ elementId: TITLE_NODE_ID, property: 'opacity', durationMs: 300 }])
+    expect(await editRefused({ kind: 'set-motion', keyframe: 2, elementIds: ['ukjent'], motion: { durationMs: 2000 } })).toMatchObject({
+      details: { elementId: 'ukjent', actionIndex: 0 },
+    })
+  })
+
+  it('gjelder også når den er satt i et annet nøkkelbilde enn verdien, med set_keyframes', async () => {
+    const { context, base, stored } = await savedTestDeck([{ id: 'k1' }])
+    const own = { durationMs: 2000 }
+    await run(context, setKeyframesOperation, {
+      ...base,
+      keyframes: [{ elements: { [text]: { opacity: 0 } } }, { elements: { [text]: { motion: own } } }, { elements: { [TITLE_NODE_ID]: { motion: { durationMs: 700 } }, [text]: { motion: own } } }],
+    })
+    expect((await stored())!.map(({ elements }) => elements)).toEqual([
+      { [TITLE_NODE_ID]: { opacity: 0 } },
+      { [TITLE_NODE_ID]: { motion: own }, [text]: { motion: own } },
+      { [TITLE_NODE_ID]: { motion: { durationMs: 700 } }, [text]: { motion: own } },
     ])
   })
 })

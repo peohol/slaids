@@ -49,7 +49,7 @@ import {
   VERTICAL_EDGES,
 } from '../../domain/keyframes/model'
 import { slideElements } from '../../domain/keyframes/elements'
-import { valuesOnOwners } from '../../domain/keyframes/levels'
+import { levelOf, motionElements, valuesOnOwners } from '../../domain/keyframes/levels'
 import { slideKeyframes } from '../../domain/keyframes/pose'
 import { BUILT_IN_KEYFRAME_PRESETS } from '../../domain/keyframes/presets'
 import { keyframeWarnings, type KeyframeWarning } from '../../domain/keyframes/warnings'
@@ -388,10 +388,17 @@ function runKeyframeAction(presentation: Presentation, slideId: string, action: 
         const elements = onOwners(presentation, slideId, action.elements)
         return elements.ok ? setElementValues(presentation, { slideId, keyframeId, elements: elements.value, scope: action.scope }) : elements
       })
-    case 'set-motion':
+    case 'set-motion': {
+      // Som i editoren: timingen gjelder alt som er samme objekt. En ukjent id beholdes, så kommandoen avviser den.
+      const elements = slideElements(slide, presentation.theme)
+      const elementIds = action.elementIds.flatMap((id) => {
+        const level = levelOf(elements, id)
+        return level.length > 0 ? motionElements([level]) : [id]
+      })
       return at(action.keyframe, (keyframeId) =>
-        setElementMotion(presentation, { slideId, keyframeId, elementIds: action.elementIds, motion: action.motion, scope: action.scope }),
+        setElementMotion(presentation, { slideId, keyframeId, elementIds, motion: action.motion, scope: action.scope }),
       )
+    }
     case 'set-entry': {
       const { kind: _kind, keyframe, ...entry } = action
       return at(keyframe, (keyframeId) => setKeyframeEntry(presentation, { slideId, keyframeId, entry }))
