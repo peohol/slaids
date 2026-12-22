@@ -161,6 +161,15 @@ describe('egne hurtiginnstillinger', () => {
   })
 })
 
+describe('egne hurtiginnstillinger med feil type, som i JSON fra en agent', () => {
+  it.each([{ name: 5 }, { name: null }, { elementClass: 'kort' }, { values: null }, { values: [1] }, { values: { opacity: '1' } }])('%o avvises', (wrong) => {
+    const preset = { id: 'p', name: 'Min', elementClass: 'object' as const, values: { opacity: 0.5 } }
+    const { deck } = fixture()
+    expect(code(addKeyframePreset(deck, { ...preset, ...wrong } as KeyframePreset))).toBe('INVALID_KEYFRAME_PRESET')
+    expect(code(updateKeyframePreset(value(addKeyframePreset(deck, preset)), { presetId: 'p', ...wrong } as never))).toBe('INVALID_KEYFRAME_PRESET')
+  })
+})
+
 describe('en ny innstilling fra det valgte', () => {
   const fix = fixture()
   const slide: ContentSlide = {

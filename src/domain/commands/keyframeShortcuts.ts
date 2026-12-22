@@ -130,6 +130,7 @@ function runShortcut(
   edit: (keyframes: Keyframe[], at: number, tree: ElementTree) => Keyframe[],
 ): Result<Presentation> {
   const { slideId, into = 'new', elementIds } = input
+  if (into !== 'new' && into !== 'this') return err('INVALID_ARGUMENT', 'Kommandoen virker enten i et nytt nøkkelbilde (new) eller i det valgte (this).', { into })
   const id = input.id ?? newKeyframeId()
   let prepared: Result<Presentation> = ok(presentation)
   const before = findSlide(presentation, slideId)

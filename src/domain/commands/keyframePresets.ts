@@ -9,15 +9,25 @@
 import { newKeyframePresetId } from '../ids'
 import { slideElements } from '../keyframes/elements'
 import { levelOf } from '../keyframes/levels'
-import { presetsRefusal } from '../keyframes/model'
+import { ELEMENT_CLASSES, presetsRefusal } from '../keyframes/model'
 import { isBuiltInPreset, keyframePresets, presetFitsLevel, presetProperties, presetValuesFor } from '../keyframes/presets'
 import type { ElementId, ElementValues, KeyframePreset } from '../keyframes/types'
 import { findSlide, touch } from '../presentation'
+import { isRecord } from '../record'
 import { err, ok, type Refusal, type Result } from '../result'
 import type { Presentation } from '../types'
 import { setElementValues, type KeyframeScope } from './keyframes'
 
 const notFound = (presetId: string): Refusal => err('KEYFRAME_PRESET_NOT_FOUND', 'Fant ikke hurtiginnstillingen.', { presetId })
+
+/** Avvisningen av felt med feil type: over REST og MCP er de JSON. */
+function shapeRefusal({ name, elementClass, values }: Omit<KeyframePreset, 'id'>): Refusal | null {
+  if (typeof name !== 'string') return err('INVALID_KEYFRAME_PRESET', 'Navnet må være tekst.')
+  if (!ELEMENT_CLASSES.includes(elementClass)) {
+    return err('INVALID_KEYFRAME_PRESET', `Elementklassen må være en av: ${ELEMENT_CLASSES.join(', ')}.`, { elementClass })
+  }
+  return isRecord(values) ? null : err('INVALID_KEYFRAME_PRESET', 'Verdiene må være et objekt.')
+}
 
 /** Innstillingen slik den lagres: navnet uten luft rundt, og bare egenskapene den omfatter. */
 function storedPreset({ id, name, elementClass, values }: KeyframePreset): KeyframePreset {
@@ -50,6 +60,8 @@ export function addKeyframePreset(
   presentation: Presentation,
   input: Omit<KeyframePreset, 'id'> & { id?: string },
 ): Result<Presentation> {
+  const refusal = shapeRefusal(input)
+  if (refusal) return refusal
   const preset = storedPreset({ ...input, id: input.id ?? newKeyframePresetId() })
   return commitPresets(presentation, [...(presentation.keyframePresets ?? []), preset])
 }
@@ -63,12 +75,10 @@ export function updateKeyframePreset(
   if (!at.ok) return at
   const presets = [...presentation.keyframePresets!]
   const current = presets[at.value]
-  const next = storedPreset({
-    id: current.id,
-    name: input.name ?? current.name,
-    elementClass: input.elementClass ?? current.elementClass,
-    values: input.values ?? current.values,
-  })
+  const { name = current.name, elementClass = current.elementClass, values = current.values } = input
+  const refusal = shapeRefusal({ name, elementClass, values })
+  if (refusal) return refusal
+  const next = storedPreset({ id: current.id, name, elementClass, values })
   if (JSON.stringify(next) === JSON.stringify(storedPreset(current))) return ok(presentation)
   presets[at.value] = next
   return commitPresets(presentation, presets)

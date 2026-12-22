@@ -253,6 +253,7 @@ describe('avvisninger', () => {
     expect(code(revealElements(fix.deck, { ...target, keyframeId: 'nei', into: 'this' }))).toBe('KEYFRAME_NOT_FOUND')
     expect(code(hideElements(fix.deck, { ...target, elementIds: ['nei'] }))).toBe('INVALID_KEYFRAMES')
     expect(code(hideElements(fix.deck, { ...target, elementIds: [] }))).toBe('INVALID_ARGUMENT')
+    expect(code(hideElements(fix.deck, { ...target, into: 'begge' as never }))).toBe('INVALID_ARGUMENT')
   })
 
   it('går ikke over grensen på 60 nøkkelbilder', () => {
