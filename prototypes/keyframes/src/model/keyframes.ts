@@ -1,7 +1,7 @@
 /** Rene endringer av en slides nøkkelbilder. Ingen av dem rører sliden selv. */
 
 import { createId } from '../../../../src/domain/ids'
-import { outermost, pathTo, revealOrder, type ElementTree } from './elements'
+import { isWithin, outermost, pathTo, revealOrder, type ElementTree } from './elements'
 import { DEFAULT_TRANSITION, type ElementState, type Keyframe, type Property } from './types'
 
 export type Keyframes = readonly Keyframe[]
@@ -156,22 +156,25 @@ export function hideIn(frames: Keyframes, index: number, ids: readonly string[],
   }
 }
 
-/** Objektene som verken er blant, inni eller rundt `ids`. */
-function others(tree: ElementTree, ids: readonly string[]): string[] {
-  const related = (id: string) =>
-    ids.some((other) => pathTo(tree, id).some((e) => e.id === other) || pathTo(tree, other).some((e) => e.id === id))
-  return revealOrder(tree).filter((id) => !related(id))
-}
+/** Om elementet er blant, inni eller rundt `ids`. */
+const isRelated = (tree: ElementTree, id: string, ids: readonly string[]): boolean =>
+  ids.some((other) => isWithin(tree, id, other) || isWithin(tree, other, id))
+
+/** Fjern dempingen fra en tidligere fremheving på objektene som `include` godtar. */
+const undim = (keyframe: Keyframe, tree: ElementTree, include: (id: string) => boolean = () => true): Keyframe =>
+  revealOrder(tree)
+    .filter((id) => include(id) && opacityOf(keyframe, id) === HIGHLIGHT_DIM)
+    .reduce((result, id) => setOpacity(result, id, 100), keyframe)
 
 /** Demp alt annet innhold. En tidligere fremheving erstattes; skjulte elementer forblir skjult. */
 export function highlightIn(frames: Keyframes, index: number, tree: ElementTree, ids: readonly string[], inNew: boolean): CommandResult {
   const at = target(frames, index, inNew)
   const kept = outermost(tree, ids)
-  const lifted = kept.reduce((result, id) => (opacityOf(result, id) < 100 ? setOpacity(result, id, 100) : result), at.frames[at.index])
-  const dimmed = others(tree, kept).reduce(
-    (result, id) => (opacityOf(result, id) > HIGHLIGHT_DIM ? setOpacity(result, id, HIGHLIGHT_DIM) : result),
-    lifted,
-  )
+  const related = (id: string) => isRelated(tree, id, kept)
+  const lifted = kept.reduce((result, id) => setOpacity(result, id, 100), undim(at.frames[at.index], tree, related))
+  const dimmed = revealOrder(tree)
+    .filter((id) => !related(id) && opacityOf(lifted, id) > HIGHLIGHT_DIM)
+    .reduce((result, id) => setOpacity(result, id, HIGHLIGHT_DIM), lifted)
   return { index: at.index, frames: withKeyframe(at.frames, at.index, () => dimmed) }
 }
 
@@ -181,10 +184,7 @@ export function isHighlighted(keyframe: Keyframe | undefined, tree: ElementTree)
 
 export function clearHighlightIn(frames: Keyframes, index: number, tree: ElementTree, inNew: boolean): CommandResult {
   const at = target(frames, index, inNew)
-  const restored = revealOrder(tree)
-    .filter((id) => opacityOf(at.frames[at.index], id) === HIGHLIGHT_DIM)
-    .reduce((result, id) => setOpacity(result, id, 100), at.frames[at.index])
-  return { index: at.index, frames: withKeyframe(at.frames, at.index, () => restored) }
+  return { index: at.index, frames: withKeyframe(at.frames, at.index, (keyframe) => undim(keyframe, tree)) }
 }
 
 /** Hele sekvensen «ett om gangen»: først er alle skjult, så kommer de ett for ett. */

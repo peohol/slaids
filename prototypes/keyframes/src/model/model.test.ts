@@ -6,6 +6,7 @@ import { elementsOf, movableOf, objectOf, outermost, pathTo, revealOrder } from 
 import { offsetLimits, resolveKeyframe } from './geometry'
 import {
   clearHighlightIn,
+  HIGHLIGHT_DIM,
   highlightIn,
   hideIn,
   insertKeyframe,
@@ -107,6 +108,23 @@ describe('hurtigkommandoene', () => {
     expect([a, b, c].map((id) => opacityOf(second.frames[2], id))).toEqual([30, 100, 0])
     const cleared = clearHighlightIn(second.frames, 2, cards, true)
     expect([a, b, c].map((id) => opacityOf(cleared.frames[3], id))).toEqual([100, 100, 0])
+  })
+})
+
+describe('ny fremheving etter en tidligere', () => {
+  const group = cards.get(a)!.parent!
+  const panelOfB = cards.get(b)!.children[0]
+  const first = highlightIn([setOpacity(newKeyframe(), c, 0)], 0, cards, [a], true)
+
+  it('løfter kortene inni en gruppe som fremheves, men ikke det skjulte', () => {
+    const { frames, index } = highlightIn(first.frames, first.index, cards, [group], true)
+    expect([a, b, c].map((id) => shownOpacity(frames[index], cards, id))).toEqual([100, 100, 0])
+  })
+
+  it('løfter kortet rundt et tittelpanel som fremheves', () => {
+    const { frames, index } = highlightIn(first.frames, first.index, cards, [panelOfB], true)
+    expect(shownOpacity(frames[index], cards, panelOfB)).toBe(100)
+    expect(opacityOf(frames[index], a)).toBe(HIGHLIGHT_DIM)
   })
 })
 

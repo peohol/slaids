@@ -303,6 +303,8 @@ export class SlidePainter {
         shift = this.headerShift(child, visual)
         const text = child.children[0]
         variables['--kf-panel-text-o'] = num(own(text))
+        // Justeringen bruker høyden også når panelet er oppe, så en gammel verdi må ikke bli stående.
+        variables['--kf-panel-y'] = '0px'
         if (down > 0) this.panelVariables(child, down, variables)
         this.type(text, visuals)
       }
