@@ -30,13 +30,15 @@ async function openSlide(page: Page, number: number): Promise<void> {
   await expectSlide(page, number)
 }
 
-async function openDeck(page: Page): Promise<void> {
-  await openImportedDeck(page, buildKeyframesDeck().deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
+async function openDeck(page: Page) {
+  const { deck, elements } = buildKeyframesDeck()
+  await openImportedDeck(page, deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
   await openSlide(page, KEYFRAMES_DECK_PAGES.reference)
   await expect(slides(page).nth(KEYFRAMES_DECK_PAGES.reference - 1).getByRole('img', { name: '7 nøkkelbilder' })).toBeVisible()
   await expect(thumbs(page)).toHaveCount(0)
   await page.getByTestId('bottom-surface-keyframes').click()
   await expect(thumbs(page).first()).toBeVisible()
+  return elements
 }
 
 async function chooseAction(page: Page, number: number, entry: string): Promise<void> {
@@ -223,4 +225,20 @@ test('stripen følger forhåndsvisningen, og valget står når den stoppes', { t
   await expectShown(page, 3)
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-testid="keyframe-thumb"][aria-current="true"]')).toHaveCount(1)
+})
+
+test('miniatyren viser verdien mens glidebryteren dras, ikke først når den slippes', { tag: '@omr-presentasjon' }, async ({ page }) => {
+  const { beside } = (await openDeck(page)).opacity
+  await openSlide(page, KEYFRAMES_DECK_PAGES.opacity)
+  const pictured = thumbs(page).first().locator(`[data-element-id="${beside}"]`)
+  await expect(pictured).toHaveAttribute('data-element-state', 'visible')
+  await page.locator(`[data-testid="keyframe-element"][data-target="${beside}"]`).click()
+
+  const slider = (await page.getByTestId('keyframe-opacity').boundingBox())!
+  await page.mouse.move(slider.x + slider.width - 4, slider.y + slider.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(slider.x + 1, slider.y + slider.height / 2, { steps: 5 })
+  await expect(pictured).toHaveAttribute('data-element-state', 'hidden')
+  await page.mouse.up()
+  await expect(pictured).toHaveAttribute('data-element-state', 'hidden')
 })

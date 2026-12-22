@@ -60,6 +60,8 @@ export function KeyframeList({
 }) {
   const keyframes = useMemo(() => slideKeyframes(slide), [slide])
   const ids = useMemo(() => keyframes.map(({ id }) => id), [keyframes])
+  // Miniatyrene viser også det en glidebryter er i ferd med å endre, som scenen.
+  const pictured = useMemo(() => new Map(slideKeyframes(drawn).map((keyframe) => [keyframe.id, keyframe])), [drawn])
   const rootRef = useRef<HTMLDivElement>(null)
 
   /*
@@ -116,6 +118,7 @@ export function KeyframeList({
                   slide={slide}
                   drawn={drawn}
                   keyframe={keyframe}
+                  pictured={pictured.get(keyframe.id) ?? keyframe}
                   index={index}
                   ids={ids}
                   shown={keyframe.id === shownId}
@@ -146,6 +149,7 @@ function KeyframeItem({
   slide,
   drawn,
   keyframe,
+  pictured,
   index,
   ids,
   shown,
@@ -155,6 +159,8 @@ function KeyframeItem({
   slide: Slide
   drawn: Slide
   keyframe: Keyframe
+  /** Nøkkelbildet slik det tegnes; se `drawn`. */
+  pictured: Keyframe
   index: number
   ids: readonly string[]
   shown: boolean
@@ -209,7 +215,7 @@ function KeyframeItem({
           }}
         >
           <Thumb width={width}>
-            <PagePicture page={authoredPage(drawn)} keyframe={keyframe} />
+            <PagePicture page={authoredPage(drawn)} keyframe={pictured} />
           </Thumb>
         </button>
       </div>
