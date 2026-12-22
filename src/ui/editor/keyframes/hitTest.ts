@@ -16,9 +16,11 @@ import type { ElementId, SlidePose } from '../../../domain/keyframes/types'
 import { NO_SHADOW } from '../../../domain/metrics'
 import type { PresentationTheme, Rect } from '../../../domain/types'
 
-export interface HitTarget extends Pick<SlideElement, 'id' | 'kind' | 'parentId' | 'sameAs'> {
+export interface HitTarget extends Pick<SlideElement, 'id' | 'kind' | 'parentId' | 'sameAs' | 'name'> {
   /** Boksen elementet tegnes i nå, med forskyvning og uten skygge. */
   box: Rect
+  /** Boksen på den ordinære plassen. */
+  home: Rect
   hidden: boolean
 }
 
@@ -37,20 +39,22 @@ export function hitTargets(
 ): HitTarget[] {
   const resolved = resolvePose(slide, pose, elementFrames(slide, geometry, pose, measured))
   const boxes = elementFrames(slide, { ...geometry, shadow: NO_SHADOW }, pose, measured)
-  return slideElements(slide, theme).flatMap(({ id, kind, parentId, sameAs }) => {
-    const box = boxes.get(id)
+  return slideElements(slide, theme).flatMap(({ id, kind, parentId, sameAs, name }) => {
+    const home = boxes.get(id)
     const drawn = resolved.get(id)
-    if (!box || !drawn) return []
-    return [{ id, kind, parentId, sameAs, box: { ...box, x: box.x + drawn.x, y: box.y + drawn.y }, hidden: drawn.hidden }]
+    if (!home || !drawn) return []
+    return [{ id, kind, parentId, sameAs, name, home, box: { ...home, x: home.x + drawn.x, y: home.y + drawn.y }, hidden: drawn.hidden }]
   })
+}
+
+/** Om elementet er et objekt på sliden – et kort, et bilde, en tittel – og ikke en gruppe eller en del. */
+export function isObject(element: Pick<HitTarget, 'kind' | 'parentId'>, byId: ReadonlyMap<ElementId, Pick<HitTarget, 'kind'>>): boolean {
+  return element.kind !== 'group' && (element.parentId === null || byId.get(element.parentId)?.kind === 'group')
 }
 
 /** Nivåene under et punkt på sliden, fra objektet som helhet og innover. Tom når ingenting ligger der. */
 export function levelsAt(targets: readonly HitTarget[], x: number, y: number): ElementId[] {
   const byId = new Map(targets.map((target) => [target.id, target]))
-  const isObject = ({ kind, parentId }: HitTarget): boolean =>
-    kind !== 'group' && (parentId === null || byId.get(parentId)?.kind === 'group')
-
   const topmost = (candidates: readonly HitTarget[]): HitTarget | undefined => {
     const under = candidates.filter((target) => rectContainsPoint(target.box, x, y))
     // Det publikum ser, går foran noe skjult på samme sted.
@@ -58,7 +62,7 @@ export function levelsAt(targets: readonly HitTarget[], x: number, y: number): E
   }
 
   const levels: ElementId[] = []
-  let current = topmost(targets.filter(isObject))
+  let current = topmost(targets.filter((target) => isObject(target, byId)))
   while (current) {
     const { id } = current
     levels.push(shownElement(byId, id))
