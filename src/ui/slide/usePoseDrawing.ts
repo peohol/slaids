@@ -170,9 +170,9 @@ export function usePoseDrawing(slide: Slide, rootRef: RefObject<HTMLElement | nu
       titleRealigned,
       box: (id) => {
         const box = id === undefined ? undefined : boxes.get(id)
-        return box ? { className: POSE_BOX_CLASS, attributes: elementAttributes(box.id, to), style: poseBoxStyle(box, pose, to) } : null
+        return box ? { className: POSE_BOX_CLASS, attributes: elementAttributes(box.id, pose, to), style: poseBoxStyle(box, pose, to) } : null
       },
-      part: (id) => elementAttributes(id, to),
+      part: (id) => elementAttributes(id, pose, to),
     }
   }, [keyframed, pose, to, titleRealigned])
 }
