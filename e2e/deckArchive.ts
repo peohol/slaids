@@ -11,8 +11,11 @@ import type { Presentation } from '../src/domain/types'
 /** Filinnholdet til en fil dekket viser, nøklet på filens id i `deck.assets`. */
 export type ArchiveFiles = Readonly<Record<string, Uint8Array | string>>
 
+/** Det arkivet trenger å vite om dekket, så et dokument fra et eldre skjema også kan importeres. */
+export type ArchivedDeck = Pick<Presentation, 'id' | 'assets'>
+
 /** Dekket som arkivet importen godtar, med filene det viser. */
-export function archiveOf(deck: Presentation, assetFiles: ArchiveFiles = {}): Buffer {
+export function archiveOf(deck: ArchivedDeck, assetFiles: ArchiveFiles = {}): Buffer {
   const index = deck.assets
     .filter((ref) => ref.id in assetFiles)
     .map((ref) => ({ ...ref, presentationId: deck.id, file: `assets/${ref.id}` }))
@@ -33,7 +36,7 @@ export function archiveOf(deck: Presentation, assetFiles: ArchiveFiles = {}): Bu
 /** Importer dekket i et tomt bibliotek og åpne det. */
 export async function openImportedDeck(
   page: Page,
-  deck: Presentation,
+  deck: ArchivedDeck,
   name = 'dekk.slaids',
   assetFiles: ArchiveFiles = {},
 ): Promise<void> {

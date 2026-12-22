@@ -35,7 +35,6 @@ import {
 } from '../src/domain/presentation'
 import { withSurfaceOverrides } from '../src/domain/surfaceEffect'
 import type {
-  AssetRef,
   ContentSlide,
   LeafNode,
   Presentation,
@@ -44,11 +43,12 @@ import type {
   Slide,
   SlideTransition,
   StepAction,
-  TitledCardContent,
-  UntitledCardContent,
 } from '../src/domain/types'
 import { videoMedia } from '../src/domain/video'
+import { IMAGE_ASSET, paragraphs, withDocs } from './deckParts'
 import { VIDEO_IDS } from './videoHost'
+
+export { IMAGE_FILES as STEPS_DECK_FILES, IMAGE_SVG as STEPS_IMAGE_SVG } from './deckParts'
 
 /** Sidene i rekkefølge, 1-basert som `data-page`. */
 export const STEPS_DECK_PAGES = {
@@ -69,11 +69,6 @@ export const STEPS_DECK_PAGES = {
 
 const REFERENCE_ID = 'ref-trinn'
 
-const paragraphs = (...lines: string[]): RichDoc => ({
-  type: 'doc',
-  content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
-})
-
 const citing = (text: string): RichDoc => ({
   type: 'doc',
   content: [
@@ -84,34 +79,15 @@ const citing = (text: string): RichDoc => ({
   ],
 })
 
-function withDoc<T extends UntitledCardContent | TitledCardContent>(card: T, doc: RichDoc): T {
-  return { ...card, body: { ...card.body, subfields: [{ ...card.body.subfields[0], doc }] } }
-}
-
 function card(text: string, title?: string): LeafNode {
   const body = paragraphs(text)
-  return createLeaf(title === undefined ? withDoc(createUntitledCard(), body) : withDoc(createTitledCard(title), body))
+  return createLeaf(title === undefined ? withDocs(createUntitledCard(), body) : withDocs(createTitledCard(title), body))
 }
 
 /** Innholds-id-en i en endesone: det et trinn peker på når målet er et element. */
 function contentOf(leaf: LeafNode): string {
   if (!leaf.content) throw new Error('Forventet innhold i sonen')
   return leaf.content.id
-}
-
-/** En liten SVG som bildeelement: går gjennom importens vanlige dør. */
-export const STEPS_IMAGE_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">' +
-  '<rect width="320" height="200" fill="#2f6fb0"/><circle cx="160" cy="100" r="60" fill="#f2c14e"/></svg>'
-
-export const STEPS_IMAGE_ASSET: AssetRef = {
-  id: 'asset-trinn-bilde',
-  name: 'sirkel.svg',
-  mimeType: 'image/svg+xml',
-  byteSize: new TextEncoder().encode(STEPS_IMAGE_SVG).byteLength,
-  width: 320,
-  height: 200,
-  isVector: true,
 }
 
 /** Elementene og gruppene trinnene peker på, med faste navn (innholds-id eller delingsnodens id). */
@@ -159,14 +135,14 @@ export function buildStepsDeck(): StepsDeck {
   const leftTop = card('Første poeng: problemet.', 'Problem')
   const leftBottom = card('Andre poeng: hvorfor det betyr noe.', 'Betydning')
   const leftGroup = createSplit('y', [1, 1], [leftTop, leftBottom])
-  const image = createLeaf(createImage(STEPS_IMAGE_ASSET.id))
+  const image = createLeaf(createImage(IMAGE_ASSET.id))
   const rightCard = card('Løsningen, vist først når vi kommer dit.', 'Løsning')
   const rightGroup = createSplit('y', [3, 2], [image, rightCard])
   const rootGroup = createSplit('x', [1, 1], [leftGroup, rightGroup])
 
   // Side 8: gjennomsiktige kort med bakgrunnsuskarphet over animert mesh.
   const glass = (text: string) =>
-    createLeaf(withSurfaceOverrides(withDoc(createUntitledCard(), paragraphs(text)), { card: { opacity: 0.35, blur: 16, brightness: 1.1 } }))
+    createLeaf(withSurfaceOverrides(withDocs(createUntitledCard(), paragraphs(text)), { card: { opacity: 0.35, blur: 16, brightness: 1.1 } }))
   const glassA = glass('Kort A med uskarphet')
   const glassB = glass('Kort B med uskarphet')
   const glassC = glass('Kort C med uskarphet')
@@ -247,7 +223,7 @@ export function buildStepsDeck(): StepsDeck {
     fileName: 'starter.html',
     html: readFileSync(new URL('../examples/interactive-miniapps/starter.html', import.meta.url), 'utf8'),
   })
-  const cited = createSlide({ title: 'Med referanse', root: createLeaf(withDoc(createUntitledCard(), citing('En påstand med kilde'))) })
+  const cited = createSlide({ title: 'Med referanse', root: createLeaf(withDocs(createUntitledCard(), citing('En påstand med kilde'))) })
 
   let deck: Presentation = {
     ...base,
@@ -266,7 +242,7 @@ export function buildStepsDeck(): StepsDeck {
       miniapp,
       cited,
     ],
-    assets: [STEPS_IMAGE_ASSET],
+    assets: [IMAGE_ASSET],
     references: [{ id: REFERENCE_ID, title: 'Om gradvis avdekking', authors: 'Nordmann, K.', url: 'https://example.org/trinn', year: '2024' }],
   }
   // Animert mesh på forsiden og bak trinnene.
@@ -299,9 +275,6 @@ export function buildStepsDeck(): StepsDeck {
     targets,
   }
 }
-
-/** Filene dekket viser, til `openImportedDeck`. */
-export const STEPS_DECK_FILES = { [STEPS_IMAGE_ASSET.id]: STEPS_IMAGE_SVG }
 
 /** Det et element viser i et trinn (`data-step-state`, § 24.1 K). */
 export type ElementShown = 'visible' | 'hidden' | 'dimmed' | 'focused'

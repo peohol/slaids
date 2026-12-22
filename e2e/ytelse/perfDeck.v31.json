@@ -1,0 +1,284 @@
+{
+ "schemaVersion": 31,
+ "id": "p_ytelse1",
+ "title": "Ytelse",
+ "folderId": null,
+ "theme": {
+  "fonts": {
+   "base": "'Quicksand', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif",
+   "body": "'Atkinson Hyperlegible Next', 'Noto Sans Symbols', 'Segoe UI', system-ui, sans-serif"
+  },
+  "spacing": 2,
+  "fontScale": 1.45,
+  "boxShadows": true,
+  "boxShadow": { "offsetX": 0, "offsetY": 5, "blur": 16, "spread": 0, "color": "#000000", "opacity": 0.28 },
+  "titledCardStyle": "joined",
+  "slideTitleStyle": "text",
+  "cardEffects": {
+   "shared": { "opacity": 1, "blur": 0, "brightness": 1 },
+   "card": {},
+   "cardTitle": {},
+   "titlePill": {},
+   "accent": {}
+  },
+  "progressIndicator": true
+ },
+ "slides": [
+  {
+   "id": "s_ytelse1",
+   "kind": "section",
+   "title": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       { "type": "text", "text": "Ytelse" }
+      ]
+     }
+    ]
+   },
+   "subtitle": {
+    "type": "doc",
+    "content": [
+     { "type": "paragraph" }
+    ]
+   },
+   "accentColor": "#33475b",
+   "backgroundColor": "#667788"
+  },
+  {
+   "id": "s_ytelse2",
+   "kind": "section",
+   "title": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       { "type": "text", "text": "Del #" }
+      ]
+     }
+    ]
+   },
+   "subtitle": {
+    "type": "doc",
+    "content": [
+     { "type": "paragraph" }
+    ]
+   },
+   "accentColor": "#33475b",
+   "backgroundColor": "#667788"
+  },
+  {
+   "id": "s_ytelse3",
+   "kind": "content",
+   "title": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       { "type": "text", "text": "Side #" }
+      ]
+     }
+    ]
+   },
+   "root": {
+    "id": "n_ytelse1",
+    "kind": "split",
+    "axis": "x",
+    "weights": [1, 1],
+    "children": [
+     {
+      "id": "n_ytelse2",
+      "kind": "split",
+      "axis": "y",
+      "weights": [1, 1],
+      "children": [
+       {
+        "id": "n_ytelse3",
+        "kind": "leaf",
+        "content": {
+         "id": "c_ytelse1",
+         "kind": "titled-card",
+         "headerColor": null,
+         "title": {
+          "type": "doc",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             { "type": "text", "text": "Problem" }
+            ]
+           }
+          ]
+         },
+         "body": {
+          "axis": "y",
+          "weights": [1],
+          "subfields": [
+           {
+            "id": "f_ytelse1",
+            "doc": {
+             "type": "doc",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                { "type": "text", "text": "Første poeng på side #." }
+               ]
+              },
+              {
+               "type": "paragraph",
+               "content": [
+                { "type": "text", "text": "Og en linje til." }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": "n_ytelse4",
+        "kind": "leaf",
+        "content": {
+         "id": "c_ytelse2",
+         "kind": "untitled-card",
+         "backgroundColor": "#ffffff",
+         "body": {
+          "axis": "y",
+          "weights": [1],
+          "subfields": [
+           {
+            "id": "f_ytelse2",
+            "doc": {
+             "type": "doc",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                { "type": "text", "text": "Hvorfor det betyr noe." }
+               ]
+              },
+              {
+               "type": "paragraph",
+               "content": [
+                { "type": "text", "text": "Og en linje til." }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "n_ytelse5",
+      "kind": "split",
+      "axis": "y",
+      "weights": [3, 2],
+      "children": [
+       {
+        "id": "n_ytelse6",
+        "kind": "leaf",
+        "content": {
+         "id": "c_ytelse3",
+         "kind": "image",
+         "image": {
+          "assetId": "asset-trinn-bilde",
+          "focus": { "x": 0.5, "y": 0.5 },
+          "caption": {
+           "doc": {
+            "type": "doc",
+            "content": [
+             {
+              "type": "paragraph",
+              "content": [
+               { "type": "text", "text": "Figuren" }
+              ]
+             }
+            ]
+           },
+           "position": "bottom",
+           "color": null
+          }
+         }
+        }
+       },
+       {
+        "id": "n_ytelse7",
+        "kind": "leaf",
+        "content": {
+         "id": "c_ytelse4",
+         "kind": "titled-card",
+         "headerColor": null,
+         "title": {
+          "type": "doc",
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             { "type": "text", "text": "Løsning" }
+            ]
+           }
+          ]
+         },
+         "body": {
+          "axis": "y",
+          "weights": [1],
+          "subfields": [
+           {
+            "id": "f_ytelse3",
+            "doc": {
+             "type": "doc",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                { "type": "text", "text": "Det vi kom frem til." }
+               ]
+              },
+              {
+               "type": "paragraph",
+               "content": [
+                { "type": "text", "text": "Og en linje til." }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "references": [],
+ "sandbox": [],
+ "ideas": [],
+ "assets": [
+  {
+   "id": "asset-trinn-bilde",
+   "name": "sirkel.svg",
+   "mimeType": "image/svg+xml",
+   "byteSize": 189,
+   "width": 320,
+   "height": 200,
+   "isVector": true
+  }
+ ],
+ "citationStyle": "numbered",
+ "createdAt": "2026-12-22T00:00:00.000Z",
+ "updatedAt": "2026-12-22T00:00:00.000Z"
+}
