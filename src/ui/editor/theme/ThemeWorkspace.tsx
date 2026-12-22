@@ -1,10 +1,9 @@
 /**
- * Bunnflaten (§ 15.6 A, § 24.1 I, § 24.2 J): temaet og sidens nøkkelbilder
- * eller presentasjonstrinn redigeres i én ikke-modal flate nederst i editoren,
- * under gjeldende slide, i stedet for i en dialog over den. Et valg i flatens
- * hode bytter mellom dem; høyde, sammenfolding og kikk er felles. Resten av
- * denne kommentaren gjelder temaet; de andre står i `../keyframes/` og
- * `../steps/`.
+ * Bunnflaten (§ 15.6 A, § 24.2 J): temaet og sidens nøkkelbilder redigeres i
+ * én ikke-modal flate nederst i editoren, under gjeldende slide, i stedet for i
+ * en dialog over den. Et valg i flatens hode bytter mellom dem; høyde,
+ * sammenfolding og kikk er felles. Resten av denne kommentaren gjelder temaet;
+ * nøkkelbildene står i `../keyframes/`.
  *
  * - Gjeldende slide krymper proporsjonalt til plassen som er igjen og viser
  *   hver endring straks. Alt går gjennom de vanlige kommandoene, så fit,
@@ -47,7 +46,7 @@ import { THEME_TAB_DEFINITIONS, type ThemeTabId } from './themeTabs'
 import { RESTORED_WITHOUT_LOGO, restorableTheme, restoreTheme } from '../themeTemplates'
 import { ThemeShellProvider, useThemeEdit } from './themeWorkspaceContext'
 import {
-  bottomSurfaces,
+  BOTTOM_SURFACES,
   clampWorkspaceHeight,
   useThemeWorkspace,
   type BottomSurface,
@@ -55,7 +54,6 @@ import {
 } from './themeWorkspaceStore'
 import { THEME_TAB_CONTENT } from './tabs'
 import { KeyframesWorkspace, KeyframesWorkspaceTools } from '../keyframes/KeyframesWorkspace'
-import { StepsWorkspace, StepsWorkspaceTools } from '../steps/StepsWorkspace'
 
 /** Omtrent hvor høy en sammenfoldet flate er (bare fanerekken), før den er målt. */
 const COLLAPSED_HEIGHT = 44
@@ -75,7 +73,7 @@ export function ThemeWorkspace({
   derivedPage = false,
 }: {
   shell: ThemeShell
-  /** Scenen viser en avledet side: presentasjonstrinnene sier at den ikke har noen. */
+  /** Scenen viser en avledet side: flaten for nøkkelbilder sier at den ikke har noen. */
   derivedPage?: boolean
 }) {
   const presentation = useEditorStore((state) => state.presentation)
@@ -111,7 +109,7 @@ export function ThemeWorkspace({
 
   const height = clampWorkspaceHeight(workspace.height[shell], room)
   const surface = workspace.surface
-  const { label, show } = bottomSurfaces().find(({ id }) => id === surface) ?? bottomSurfaces()[0]
+  const { label, show } = BOTTOM_SURFACES.find(({ id }) => id === surface) ?? BOTTOM_SURFACES[0]
   const exampleVisible = surface === 'theme' && workspace.example[shell]
   const TabContent = THEME_TAB_CONTENT[workspace.tab]
   // En flate som pekeren har foldet ut, legger seg over sliden i stedet for å
@@ -242,9 +240,7 @@ export function ThemeWorkspace({
           {surface === 'theme' && <ThemeTabList baseId={baseId} active={workspace.tab} onSelect={workspace.setTab} />}
 
           <div className="theme-workspace__tools">
-            {surface === 'steps' ? (
-              <StepsWorkspaceTools derivedPage={derivedPage} />
-            ) : surface === 'keyframes' ? (
+            {surface === 'keyframes' ? (
               <KeyframesWorkspaceTools derivedPage={derivedPage} />
             ) : edit.editing ? (
               <>
@@ -370,11 +366,7 @@ export function ThemeWorkspace({
             inert={workspace.collapsed || undefined}
             aria-hidden={workspace.collapsed || undefined}
           >
-            {surface === 'keyframes' ? (
-              <KeyframesWorkspace derivedPage={derivedPage} />
-            ) : (
-              <StepsWorkspace presentation={presentation} derivedPage={derivedPage} />
-            )}
+            <KeyframesWorkspace derivedPage={derivedPage} />
           </div>
         )}
 
@@ -391,7 +383,7 @@ export function ThemeWorkspace({
 function SurfaceSwitch({ active, onSelect }: { active: BottomSurface; onSelect: (surface: BottomSurface) => void }) {
   return (
     <div className="bottom-switch" role="group" aria-label="Hva flaten viser">
-      {bottomSurfaces().map((surface) => (
+      {BOTTOM_SURFACES.map((surface) => (
         <button
           key={surface.id}
           type="button"

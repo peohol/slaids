@@ -11,7 +11,7 @@ import { KEYFRAMES_DECK_PAGES, buildKeyframesDeck } from './keyframesDeck'
 
 test('nøkkelbildene står i oversikten, og et trykk åpner flaten på det', { tag: ['@omr-presentasjon', '@omr-mobil'] }, async ({ page }) => {
   const watcher = watchForErrors(page)
-  await openImportedDeck(page, buildKeyframesDeck().deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
+  await openImportedDeck(page, buildKeyframesDeck().deck, 'nokkelbilder.slaids')
   const thumbs = page.getByTestId('keyframe-thumb')
   const place = page.getByTestId('keyframe-path-keyframe')
 

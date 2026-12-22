@@ -39,10 +39,8 @@ export async function openImportedDeck(
   deck: ArchivedDeck,
   name = 'dekk.slaids',
   assetFiles: ArchiveFiles = {},
-  /** Adressen appen åpnes på, som `/?nokkelbilder`. */
-  address = '/',
 ): Promise<void> {
-  await page.goto(address)
+  await page.goto('/')
   await page.getByTestId('import-input').setInputFiles({ name, mimeType: 'application/zip', buffer: archiveOf(deck, assetFiles) })
   await expect(page.getByTestId('presentation-card')).toHaveCount(1)
   await page.getByTestId('open-presentation').first().click()

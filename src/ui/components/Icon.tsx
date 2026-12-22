@@ -262,7 +262,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M4 5h8v14H4z" fill="currentColor" stroke="none" />
     </>
   ),
-  /* Presentasjonstrinn: tre flater som kommer til én etter én. */
+  /* Nøkkelbilder: tre flater som kommer til én etter én. */
   steps: <path d="M4 18h5v-4H4zM10 18h5V10h-5zM16 18h4V6h-4z" />,
   /* Overgang: to sider over hverandre, den ene på vei inn. */
   transition: <path d="M3 7h11v10H3zM10 4h11v10h-4" />,
