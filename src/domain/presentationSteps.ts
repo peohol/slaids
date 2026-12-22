@@ -15,6 +15,7 @@
 
 import { contentNames } from './contentNames'
 import { collectContent } from './layout'
+import { joinNames, quoted } from './nameList'
 import type {
   ContentSlide,
   LayoutNode,
@@ -375,17 +376,9 @@ function stepContentNames(slide: Slide): ReadonlyMap<string, string> {
   return slide.kind === 'content' ? contentNames(collectContent(slide.root), isStepElement) : new Map()
 }
 
-function quoted(name: string): string {
-  return `«${name}»`
-}
-
 /** «A», «A» og «B», «A», «B» og «C», «A», «B», «C» og 2 til. */
 function listOf(names: readonly string[]): string {
-  const shown = names.length > 4 ? names.slice(0, 3) : names
-  const rest = names.length - shown.length
-  const parts = shown.map(quoted)
-  if (rest > 0) return `${parts.join(', ')} og ${rest} til`
-  return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} og ${parts[parts.length - 1]}`
+  return joinNames(names.map(quoted))
 }
 
 /**

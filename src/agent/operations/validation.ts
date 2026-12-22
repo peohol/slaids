@@ -34,6 +34,7 @@ import {
 import { fillWarningExplanations, fillWarnings, type FillWarning } from '../../domain/fillWarnings'
 import { findPresentationIssues, findSlideIssues, type InvariantIssue } from '../../domain/validation'
 import { findSlide } from '../../domain/presentation'
+import { keyframeWarnings, type KeyframeWarning } from '../../domain/keyframes/warnings'
 import { stepWarnings, type StepWarning } from '../../domain/presentationSteps'
 import { presentationRevision } from '../../domain/revision'
 import type { Presentation } from '../../domain/types'
@@ -64,6 +65,27 @@ export interface ValidationReport {
    * Lovlig, så det gjør ikke `valid` false, men skal besvares før levering.
    */
   steps: SlideStepWarnings[]
+  /**
+   * Nøkkelbilder som trolig ikke gjør det som var ment (§ 24.2 M): innhold som
+   * aldri vises, et nøkkelbilde likt det forrige, en endring på noe som er
+   * skjult av et element over det, og innhold som ligger over en video. Lovlig,
+   * så det gjør ikke `valid` false, men skal besvares før levering.
+   */
+  keyframes: SlideKeyframeWarnings[]
+}
+
+export interface SlideKeyframeWarnings {
+  slideId: string
+  warnings: KeyframeWarning[]
+}
+
+/** Nøkkelbildevarslene for slidene, bare de som har noen. En slide med trinn har `steps` i stedet. */
+function keyframeFindings(presentation: Presentation, slideIds: readonly string[]): SlideKeyframeWarnings[] {
+  return slideIds.flatMap((slideId) => {
+    const slide = findSlide(presentation, slideId)
+    const warnings = slide && 'keyframes' in slide ? keyframeWarnings(presentation, slide) : []
+    return warnings.length ? [{ slideId, warnings }] : []
+  })
 }
 
 export interface SlideStepWarnings {
@@ -98,7 +120,8 @@ function contrastFindings(presentation: Presentation, slideIds: readonly string[
 
 const CONTRAST_HINT =
   ' `contrast` lister flatene der verken svart eller hvit tekst får nok kontrast – en gradient som går fra lyst til mørkt, eller et gjennomsiktig kort over en urolig bakgrunn. Det er lovlig og gjør ikke `valid` false, men skal rettes før levering: en roligere gradient eller høyere opacity.' +
-  ' `steps` lister presentasjonstrinn som trolig ikke virker som ment, for eksempel et element som aldri vises; også det er lovlig, men skal rettes.'
+  ' `steps` lister presentasjonstrinn som trolig ikke virker som ment, for eksempel et element som aldri vises; også det er lovlig, men skal rettes.' +
+  ' `keyframes` sier det samme om nøkkelbilder: innhold som aldri vises, et nøkkelbilde likt det forrige, en endring publikum ikke ser, eller noe som dekker en video.'
 
 export const validateSlideOperation = defineOperation({
   name: 'validate_slide',
@@ -134,6 +157,7 @@ export const validateSlideOperation = defineOperation({
       advice: findSlideAdvice(slide),
       contrast: contrastFindings(presentation, [slide.id]),
       steps: stepFindings(presentation, [slide.id]),
+      keyframes: keyframeFindings(presentation, [slide.id]),
     })
   },
 })
@@ -163,6 +187,10 @@ export const validatePresentationOperation = defineOperation({
         loaded.value.slides.map((slide) => slide.id),
       ),
       steps: stepFindings(
+        loaded.value,
+        loaded.value.slides.map((slide) => slide.id),
+      ),
+      keyframes: keyframeFindings(
         loaded.value,
         loaded.value.slides.map((slide) => slide.id),
       ),

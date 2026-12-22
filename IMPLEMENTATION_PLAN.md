@@ -6335,11 +6335,28 @@ viktigste:
   vises. Egne kan lagres fra gjeldende verdier, med valg av hvilke egenskaper de
   omfatter, og navngis, endres og slettes i flaten.
 
-**Åpent til prototypen er vurdert:** plassering og gruppering av kontrollene,
-hva som ligger bak «mer», ordlyd og ikoner, utseendet på markeringer og omriss,
-hvor tidskontrollen står (filmstrip, flate eller begge), hvordan «Alle
-elementer» vises, dra-og-slipp i filmstripen, og om egen startforsinkelse vises
-i flaten i første omgang (modellen har den uansett).
+**Valgt etter at eieren har vurdert prototypen** (D1, bak `?nokkelbilder`):
+
+- Prototypen (`prototypes/keyframes`) er fasit for plassering, ordlyd og
+  utseende. Kontrollene står som grupper side om side, slik temaflaten gjør det.
+  Uten valgt element gjelder de overgangen til nøkkelbildet, med element gjelder
+  de elementet, så flaten aldri viser begge deler samtidig.
+- Det sekundære valget «Bruk på» står som en meny i hver gruppe.
+- «Alle elementer» står i inspektørens plass på stor skjerm og som en gruppe i
+  flaten på liten.
+- Egen timing på et element, med startforsinkelse, er en egen gruppe.
+- Festet til midtlinjen kan ikke slås av med en tast. Når det først er våkent på
+  en akse, er det våkent resten av draget. Et element som står ved en kant,
+  holdes der til draget har gått mer enn 10 skjermpiksler.
+- Escape avbryter et drag, stopper avspillingen, og går ellers ett nivå ut til
+  ingenting er valgt.
+- «Spill alt uten klikk» venter 800 ms der publikum ville ventet på et klikk.
+- Overgangen inn til sliden (§ 24.1 I) står ved det første nøkkelbildet, og på
+  slider som ikke har eller ikke kan ha nøkkelbilder.
+- En slide uten nøkkelbilder viser alt innhold. Den første endringen lager det
+  første nøkkelbildet i samme angresteg.
+
+Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
 
 **Kan bygges før vurderingen**, fordi det ikke avhenger av utformingen:
 
@@ -6523,19 +6540,35 @@ skrivende verktøy registreres først i S (M). S fjerner bryteren.
 
 - `inspect_slide`: `keyframes` med id, nummer, overgang, lagret tilstand og
   automatisk beskrivelse; `elements` fra `slideElements`; valgfri `keyframe`
-  gir samlet tilstand der. `get_presentation`: antall per slide og
-  presentasjonens hurtiginnstillinger.
+  gir samlet tilstand der, og hver sone sier hvilket element den er
+  (`elementId`). `get_presentation`: antall per slide og presentasjonens egne
+  hurtiginnstillinger; de innebygde står i beskrivelsen av `edit_keyframes`.
 - `set_keyframes`: erstatter sekvensen atomisk. `edit_keyframes`: en liste med
-  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang,
-  bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller ikke i det
-  hele tatt. `manage_keyframe_presets`: opprett, endre og slett.
+  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang og
+  egen timing, bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller
+  ikke i det hele tatt; en avvisning sier hvilken handling (`actionIndex`).
+  `manage_keyframe_presets`: opprett, endre og slett. Skjemaene avviser et kall
+  med feil form som `INVALID_INPUT` før en kommando ser det. Svaret er
+  sekvensen med beskrivelser og varslene for den.
+- En `keyframe` er id-en eller nummeret, regnet fra 1. Finnes den ikke, er
+  svaret `KEYFRAME_NOT_FOUND` med antallet sliden har.
+- Beskrivelsene og varslene er domenekode (`describe.ts` og `warnings.ts` i
+  `src/domain/keyframes/`), så flaten kan vise de samme.
 - `render_slide_preview`: `keyframe` (id eller nummer). `validate_slide`:
   varsler for innhold som aldri vises, et nøkkelbilde uten forskjell fra det
   forrige, endringer på et element som er skjult av noe over seg, og et element
-  som dekker en video.
+  som dekker en video. Varslene gjelder slides med egne nøkkelbilder; en slide
+  med trinn har varslene i `steps` til S.
 - G1 kan slås sammen før S med lesing, forhåndsvisning og validering. De
   skrivende verktøyene bygges og testes i G1, men registreres først i S, så en
   agent ikke lager nøkkelbilder brukeren ennå ikke kan redigere.
+- **S registrerer dem** ved å legge `keyframeOperations`
+  (`src/agent/operations/keyframes.ts`) til i `src/agent/registry.ts`. S bytter
+  også `PRESENTATION_STEPS_RULE` med `KEYFRAMES_RULE` i
+  `src/server/mcp/instructions.ts`, fjerner trinndelene av lesingen
+  (`presentationSteps`, `stepCount`, `stepTargetId`, `steps`, `step`) og
+  avsnittet om trinn i `docs/AGENT_PRESENTATION_DESIGN.md` § 12, og snur testen
+  som i dag krever at verktøyene ikke er registrert.
 - **Eldre verktøy:** `set_presentation_steps` og `step`-parameteren virker til
   S. Da fjernes de fra verktøylisten, og et kall med det gamle navnet får et
   svar som peker til de nye og ber om at verktøylisten oppdateres. En

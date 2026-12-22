@@ -18,6 +18,7 @@ import { motionPlan, STILL } from '../../domain/keyframes/motion'
 import { slideKeyframes } from '../../domain/keyframes/pose'
 import type { Keyframe, MotionPlan } from '../../domain/keyframes/types'
 import {
+  canAdvance,
   clampCursor,
   navigate,
   NO_MOTION,
@@ -70,6 +71,11 @@ function planFor(motion: CursorMotion, pages: readonly DeckPage[]): MotionPlan {
   return page?.kind === 'authored-slide' ? motionPlan(page.slide, motion.from, motion.to) : STILL
 }
 
+/** Om en overgang mellom nøkkelbilder spilles nå. Slideovergangen er scenens. */
+function movingKeyframe({ phase, motion }: Playback): boolean {
+  return phase.kind === 'moving' && motion.kind === 'step'
+}
+
 /** Ventetiden før neste nøkkelbilde kommer av seg selv, eller `null` når det ikke gjør det. */
 function automaticWait(state: Playback, pages: readonly DeckPage[]): number | null {
   if (state.held) return null
@@ -113,7 +119,7 @@ function commanded(
   reducedMotion: boolean,
 ): Playback {
   // Et trykk fremover under en overgang mellom nøkkelbilder fullfører den. Markøren står.
-  if (command === 'next' && state.phase.kind === 'moving' && state.motion.kind === 'step') {
+  if (command === 'next' && movingKeyframe(state)) {
     return arrived(state, pages, now)
   }
   const { cursor, motion } = navigate(state.cursor, command, pages)
@@ -201,5 +207,10 @@ export function playEntry(
  * Gjelder bare overganger mellom nøkkelbilder; slideovergangen eier scenen.
  */
 export function playingPlan(state: Playback, pages: readonly DeckPage[]): MotionPlan | null {
-  return state.phase.kind === 'moving' && state.motion.kind === 'step' ? planFor(state.motion, pages) : null
+  return movingKeyframe(state) ? planFor(state.motion, pages) : null
+}
+
+/** Om «neste» gjør noe: det er et sted å gå, eller en overgang å fullføre. */
+export function canGoNext(state: Playback, pages: readonly DeckPage[]): boolean {
+  return movingKeyframe(state) || canAdvance(state.cursor, pages)
 }
