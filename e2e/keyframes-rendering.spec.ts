@@ -75,6 +75,9 @@ async function present(page: Page, deck: Presentation) {
  */
 async function pressAndFreeze(page: Page, key: string): Promise<void> {
   await page.evaluate((pressed) => {
+    const poseAnimations = () =>
+      document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
+    const earlier = new Set(poseAnimations())
     const host = window as unknown as { heldTimers: (() => void)[] }
     host.heldTimers = []
     const { setTimeout } = window
@@ -83,14 +86,13 @@ async function pressAndFreeze(page: Page, key: string): Promise<void> {
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true }))
     return new Promise<void>((done) => {
       const freeze = (): void => {
+        // Bevegelsen trykket avbryter, står til den nye er tegnet.
         const animations = poseAnimations()
-        if (animations.length === 0) return void requestAnimationFrame(freeze)
+        if (animations.length === 0 || animations.some((animation) => earlier.has(animation))) return void requestAnimationFrame(freeze)
         animations.forEach((animation) => animation.pause())
         window.setTimeout = setTimeout
         done()
       }
-      const poseAnimations = () =>
-        document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
       freeze()
     })
   }, key)

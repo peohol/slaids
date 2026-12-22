@@ -4,7 +4,7 @@ import type { Keyframe, KeyframeEntry } from '../../domain/keyframes/types'
 import { createLeaf } from '../../domain/layout'
 import { authoredPage, type DeckPage } from '../../domain/pages'
 import { createSection, createSlide } from '../../domain/presentation'
-import { nextDeadline, playback, playEntry, playingPlan, startPlayback, type Playback } from './keyframePlayback'
+import { canGoNext, nextDeadline, playback, playEntry, playingPlan, startPlayback, type Playback } from './keyframePlayback'
 import type { NavigationCommand } from './presentationCursor'
 
 const CLICK: KeyframeEntry = {}
@@ -310,6 +310,9 @@ describe('vilkårlige trykk', () => {
       expect(cursor.step).toBeLessThanOrEqual(last[cursor.page])
       if (held) expect(phase.kind).not.toBe('waiting')
       if (phase.kind !== 'rest') expect(phase.until).toBeGreaterThanOrEqual(p.now)
+      // Knappen er på akkurat når et trykk på den gjør noe.
+      const pressed = playback(p.state, { kind: 'command', command: 'next', now: p.now }, pages)
+      expect(canGoNext(p.state, pages)).toBe(pressed !== p.state)
     }
     p.settle()
     const { page } = p.state.cursor
