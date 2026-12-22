@@ -5476,21 +5476,10 @@ nås med berøring og tastatur.
 
 ## 24.2\. Nøkkelbilder (22.12.2026)
 
-**Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
-hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
-med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
-forskyvning, bevegelse og skjult video (H). C2 er bygget (22.12.2026):
-justeringen av slidetittel og tittelpanel, og tittelpanelet oppe og nede (H).
-C3 er bygget (22.12.2026): skriveeffekten (H).
-B1 og B2 er bygget (22.12.2026): kurvene, bevegelsesplanen, tilstandsmaskinen og
-spilleren (F og G). D1 og E1 er bygget (22.12.2026):
-redigeringsflaten og filmstripen, bak adressebryteren (J). Formulert på grunnlag av
-eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
-(22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
-presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
-Overgangene mellom slides (§ 24.1 B) består som en egen funksjon. Øvrige
-invariants består. Hver tråd oppdaterer sin del her, og berørte paragrafer og
-README, til den faktiske løsningen.
+**Status: bygget (22.12.2026).** Alle leveransene i N unntatt sluttkontrollen
+(H2) er på plass, og presentasjonstrinnene er fjernet. Formulert på grunnlag av
+eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder» (22.12.2026).
+Overgangene mellom slides (§ 24.1) er en egen funksjon. Øvrige invariants består.
 
 Brukeren sier hvordan sliden ser ut på bestemte tidspunkter, og Slaids regner
 ut bevegelsen mellom dem. Den enkle bruken – avdekk ett kort om gangen – skal
@@ -5935,7 +5924,7 @@ Edge-funksjonen er uendret.
 **Avgjort av bestillingen.** Avsnitt 12–15 og 17 i den gjelder fullt ut. Det
 viktigste:
 
-- «Nøkkelbilder» tar plassen til «Presentasjonstrinn» i bunnflaten den deler
+- «Nøkkelbilder» står i bunnflaten den deler
   med Tema, med samme sammenfolding og høydejustering. Stor skjerm går foran;
   flaten skal ikke være ødelagt på små.
 - Scenen viser sliden i valgt nøkkelbilde med den ekte rendreren. Tekst og
@@ -5968,7 +5957,7 @@ viktigste:
   vises. Egne kan lagres fra gjeldende verdier, med valg av hvilke egenskaper de
   omfatter, og navngis, endres og slettes i flaten.
 
-**Valgt etter at eieren har vurdert prototypen** (D1, bak `?nokkelbilder`):
+**Valgt etter at eieren har vurdert prototypen** (D1):
 
 - Prototypen (`prototypes/keyframes`) er fasit for plassering, ordlyd og
   utseende. Kontrollene står som grupper side om side, slik temaflaten gjør det.
@@ -5997,8 +5986,6 @@ viktigste:
   som ikke kan lagres sammen, som forskyvning og skrevet tekst på slidetittelen,
   kan ikke krysses av samtidig. Den lagres fra ett element om gangen. Navnet kan
   endres uten at verdiene gjør det.
-
-Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
 
 **Kan bygges før vurderingen**, fordi det ikke avhenger av utformingen:
 
@@ -6222,7 +6209,7 @@ prototypen er et grunnlag for vurderingen, ikke kode som slås sammen.
 | **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `elementIds`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `contentNames.ts`, `commands/keyframes.ts`, id-kartene, `store.ts` og tilkoblingen av avstemmingen i `src/agent/presentation.ts`, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
 | **B** Motor og avspilling | `keyframes/easing.ts`, `keyframes/motion.ts`, `keyframePlayback.ts`, `presentationCursor.ts`, `PresentationPlayer.tsx`, `PageTransitionStage.tsx` | **B1**: kurver, plan og tilstandsmaskin (rene funksjoner) · **B2**: spilleren |
 | **C** Rendring | `src/ui/slide/**`, `slide.css`, videoflatens synlighet | **C1**: provider, opasitet, forskyvning, bevegelseslaget, video, måling av rammer, `setLiveOffset` · **C2**: slidetittel, inndelinger og tittelpaneler · **C3**: skriving |
-| **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx`, `src/ui/editor/steps/**` til S | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
+| **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx` | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
 | **E** Filmstripe | `Filmstrip.tsx`, `FilmstripInsert.tsx`, `keyframes/filmstrip/` | **E1**: miniatyrer, operasjoner og piltaster |
 | **F** Hurtigvalg | `commands/keyframeShortcuts.ts`, `keyframes/presets.ts`, `keyframes/levels.ts`, `commands/keyframePresets.ts`, `ui/editor/keyframes/shortcuts/` | **F1**: domenet · **F2**: kontrollene i flaten |
 | **G** Agenter | `src/agent/**` ellers, `src/render/**` (forhåndsvisningen), serveradaptere, agentdokumentasjon | **G1**: operasjonene og forhåndsvisningen |

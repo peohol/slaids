@@ -10,7 +10,7 @@ krav, hva som ses etter for hånd, og ytelsen før endringen. Testkrokene er de 
 | **H1, denne planen** | Fasiten, testfordelingen og målingene av dagens nivå | Ferdig |
 | **H1, testdekket** | `e2e/keyframesDeck.ts` med forventningene, og `src/domain/keyframesTestDeck.test.ts` som holder domenet mot dem | Ferdig |
 | **Nettlesertestene** | Skrives mens B2, C1–C3, D1, E1 og F2 slås sammen, én fil per flate | Underveis |
-| **Port før S** | Referansesekvensen bygget og spilt med `?nokkelbilder` | Når alt over er slått sammen |
+| **Port før S** | Referansesekvensen bygget og spilt på `main` rett før S, med adressebryteren som S fjernet | Når alt over er slått sammen |
 | **H2** | Hele listen i «Sluttkontroll» | Etter S |
 
 ## Hvem tester hva
@@ -55,7 +55,7 @@ Side 12 er referanselisten, avledet av henvisningen på side 6. Gruppen på side
 må ha to elementer: Med bare ett er gruppen og elementet samme objekt
 (`sameAs`), og nivåene kan ikke prøves hver for seg.
 
-Testdekket for trinn (`e2e/stepsDeck.ts`) beholdes ved siden av.
+Testdekket med eldre trinn (`e2e/stepsDeck.ts`) står ved siden av.
 `expectedPositions` der er skrevet for hånd og blir fasiten for omregningen:
 `hidden` gir 0, `dimmed` gir faktoren sin, `visible` og `focused` gir 1.
 
@@ -344,8 +344,7 @@ kontrollen etter `REVIEW.md`.
 
 ## Port før S
 
-S slås ikke sammen før H har bekreftet dette i PR-en til S, med
-`?nokkelbilder` på:
+S slås ikke sammen før H har bekreftet dette i PR-en til S:
 
 1. Referansesekvensen er bygget gjennom flaten og lik fasiten.
 2. Den spilles riktig i flaten, i forhåndsvisningen, i presentasjonsmodus og delt.

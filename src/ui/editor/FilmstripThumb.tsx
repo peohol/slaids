@@ -64,18 +64,16 @@ export function ThumbRenderScope({ children }: { children: ReactNode }) {
   return <SlideRenderProvider value={value}>{children}</SlideRenderProvider>
 }
 
-/** Feltene på en slide som ikke synes i et bilde av den. Nøkkelbildet som skal vises, oppgis for seg. */
-const NOT_PICTURED: ReadonlySet<string> = new Set(['keyframes', 'presentationSteps'])
-
 /**
  * Om to utgaver av en slide ser like ut. Kommandoene lar det som ikke er
  * endret, være de samme objektene, så feltene trenger ikke sammenlignes i dybden.
+ * Nøkkelbildet som skal vises, oppgis for seg.
  */
 export function samePictureOf(a: Slide, b: Slide): boolean {
   if (a === b) return true
   const left = a as unknown as Record<string, unknown>
   const right = b as unknown as Record<string, unknown>
-  return Object.keys({ ...a, ...b }).every((field) => NOT_PICTURED.has(field) || left[field] === right[field])
+  return Object.keys({ ...a, ...b }).every((field) => field === 'keyframes' || left[field] === right[field])
 }
 
 interface PagePictureProps {

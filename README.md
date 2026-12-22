@@ -120,36 +120,13 @@ layoutet er nestet.
 - editoren har ingen statuslinje: sidenummeret står i filmstripen, og
   hurtigtastene under Verktøy
 
-**Presentasjonstrinn** (§ 24.1)
+**Nøkkelbilder og overganger** (§ 24.1 og § 24.2)
 
-- den nederste flaten har et valg «Tema | Presentasjonstrinn»; høyde,
-  sammenfolding og kikk er felles, og valget huskes i nettleseren
-- «Presentasjonstrinn» viser først overgangen inn til siden, så en nummerert
-  trinnliste med «Utgangstilstand» øverst og en beskrivelse av hvert trinn.
-  Trinn legges til fra markeringen, dupliseres, flyttes og slettes
-- kort og bilder markeres ved å trykke på dem på sliden (Shift eller
-  «Marker flere» legger til, «Gruppen rundt» velger delingen over). Et trinn
-  har én eller flere samtidige handlinger – avdekk, skjul, fremhev, opphev
-  fremheving – med varighet («Momentant» er 0) og nedtoning for fremheving.
-  Utgangstilstanden kan settes per element: Automatisk, Synlig eller Skjult
-- mens flaten er åpen, viser scenen valgt rad med den ekte rendreren, med en
-  ramme og et merke («Trinn 2 av 4 – forhåndsvisning»); skjulte elementer står
-  som stiplede omriss, med mindre «Som publikum» er trykket inn.
-  Filmstripen viser aldri trinntilstand, og sammenfoldet flate er vanlig
-  redigering med alt innhold
-- «Spill av» blar gjennom trinnene med animasjon (piler, mellomrom, PageUp/
-  PageDown, knappene på merket; Escape stopper). Avspillingen stopper når
-  flaten foldes sammen eller «Tema» velges, og Enter eller mellomrom på en
-  knapp er et trykk på knappen, som i presentasjonsmodus
-- inndelinger, miniapper, videoslides og avledede sider har ingen trinn, og
-  flaten sier hvorfor; filmstripen merker sider med egen overgang og antall
-  trinn
-
-**Nøkkelbilder** (§ 24.2, bak `?nokkelbilder` til de erstatter trinnene)
-
-- «Nøkkelbilder» står da på plassen til «Presentasjonstrinn» i den nederste
-  flaten. Scenen viser sliden slik den er i det valgte nøkkelbildet, og verken
-  tekst eller soner kan endres der
+- den nederste flaten har et valg «Tema | Nøkkelbilder»; høyde, sammenfolding og
+  kikk er felles, og valget huskes i nettleseren. Mens «Nøkkelbilder» er foldet
+  ut, viser scenen sliden slik den er i det valgte nøkkelbildet, og verken tekst
+  eller soner kan endres der. Sammenfoldet er det vanlig redigering med alt
+  innhold
 - et trykk velger kortet, og et trykk til på samme sted går et nivå dypere;
   stien og «Alle elementer» når resten. Et drag flytter det valgte, fester seg
   til midten av sonen og låses til én akse med Shift
@@ -165,6 +142,12 @@ layoutet er nestet.
 - uten valgt element viser flaten overgangen til nøkkelbildet. «Vis overgang»,
   «Spill fra start», «Spill herfra» og «Spill alt uten klikk» bruker den samme
   avspillingen som presentasjonsmodus
+- filmstripen folder ut nøkkelbildene under den aktive sliden mens flaten er
+  åpen, og merker alltid sider med antall nøkkelbilder og egen overgang
+- overgangen inn til siden (ingen, toning eller fade ut – fade inn) settes for
+  sliden, inndelingen eller hele presentasjonen, også på sider som ikke kan ha
+  nøkkelbilder
+- eldre presentasjoner med presentasjonstrinn åpnes med trinnene som nøkkelbilder
 
 **Seksjoner**
 
@@ -2357,9 +2340,10 @@ Regler som gjelder overalt:
 - Alt som lagres har `schemaVersion` og valideres med Zod ved innlasting.
 - Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) peker på innholds-id-er og
   delingsnoder, aldri på posisjon, og lagrer bare avvik fra slidens ordinære
-  utforming. De redigeres i `src/ui/editor/keyframes/`. Ingen kommando rydder dem selv: `reconcileKeyframes`
-  (`integrity.ts`) kjøres én gang per kommando i editorens `commit` og i Agent
-  Cores `mutatePresentation`, og uten «før» ved innlasting.
+  utforming. De redigeres i `src/ui/editor/keyframes/`. Ingen kommando rydder
+  dem selv: `reconcileKeyframes` (`integrity.ts`) kjøres én gang per kommando i
+  editorens `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved
+  innlasting.
 - `PagePoseProvider` gir sliden tilstanden, DOM-en står i den med en gang, og
   bevegelsen dit er nettleserens animasjoner oppå
   (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én ren
