@@ -171,6 +171,7 @@ export const RULES = [
     'datamodellen',
     [
       'src/domain/{types,schema,migrations,validation,revision,stepIntegrity,richdoc,content,docs,ids,constants,digest,pages,sharing}.ts',
+      'src/domain/keyframes/**',
       'src/state/store.ts',
     ],
     { drift: true },
@@ -235,8 +236,11 @@ export const AREA_RULES = [
   area(['presentasjon'], [
     'src/ui/present/**',
     'src/ui/editor/steps/**',
+    'src/ui/editor/keyframes/**',
     'src/ui/editor/TransitionGroup.tsx',
-    'src/domain/{presentation,presentationSteps,transitions,deckSlides,referenceSlides,slideChanges}.ts',
+    'src/domain/keyframes/**',
+    'src/domain/commands/keyframes.ts',
+    'src/domain/{presentation,presentationSteps,contentNames,transitions,deckSlides,referenceSlides,slideChanges}.ts',
   ]),
   area(['mobil'], ['src/ui/editor/compact/**', 'src/ui/editor/shell/**', 'src/ui/workspace/**']),
   area(['bibliotek'], ['src/ui/library/**', 'src/state/libraryActions.ts']),

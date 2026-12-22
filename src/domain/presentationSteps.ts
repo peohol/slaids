@@ -13,11 +13,9 @@
  * gjenbruker den som id på delingen som erstatter sonen.
  */
 
-import { CONTENT_KIND_LABELS } from './content'
+import { contentNames } from './contentNames'
 import { collectContent } from './layout'
-import { docToPlainText } from './richdoc'
 import type {
-  CardBody,
   ContentSlide,
   LayoutNode,
   PresentationStep,
@@ -372,79 +370,9 @@ export function stepTiming(slide: Slide, from: number, to: number): ReadonlyMap<
 
 /* ---- Navn og beskrivelser ---------------------------------------- */
 
-const LABEL_MAX_CHARS = 32
-
-function shorten(text: string): string {
-  const line = text.split('\n').map((part) => part.trim()).find((part) => part !== '') ?? ''
-  const chars = [...line]
-  return chars.length > LABEL_MAX_CHARS ? `${chars.slice(0, LABEL_MAX_CHARS - 1).join('').trimEnd()}…` : line
-}
-
-function contentText(content: ZoneContent): string {
-  switch (content.kind) {
-    case 'titled-card':
-    case 'titled-image-card': {
-      const title = shorten(docToPlainText(content.title))
-      if (title) return title
-      return content.kind === 'titled-image-card' ? shorten(docToPlainText(content.image.caption?.doc)) : bodyText(content.body)
-    }
-    case 'image':
-      return shorten(docToPlainText(content.image.caption?.doc))
-    case 'untitled-card':
-    case 'container':
-      return bodyText(content.body)
-    default:
-      return ''
-  }
-}
-
-function bodyText(body: CardBody): string {
-  for (const field of body.subfields) {
-    const text = shorten(docToPlainText(field.doc))
-    if (text) return text
-  }
-  return ''
-}
-
-/** Navnet et element har når det ikke har noen tekst: typen. */
-const UNNAMED_LABELS: Partial<Record<ZoneContentKind, string>> = {
-  'untitled-card': 'Kort uten tekst',
-  'titled-card': 'Kort uten tekst',
-  container: 'Beholder uten tekst',
-  image: 'Bilde',
-  'titled-image-card': 'Bildekort',
-}
-
-function elementName(content: ZoneContent): string {
-  return contentText(content) || UNNAMED_LABELS[content.kind] || CONTENT_KIND_LABELS[content.kind]
-}
-
-/**
- * Navnet hvert innhold på sliden vises med. To elementer som ellers ville
- * hett det samme – to tomme kort, to like titler – får et løpenummer i
- * lesefølge («Kort uten tekst 1», «Kort uten tekst 2»), så en beskrivelse
- * aldri nevner to ulike elementer med samme navn.
- */
-function contentNames(slide: Slide): Map<string, string> {
-  const names = new Map<string, string>()
-  if (slide.kind !== 'content') return names
-  const contents = collectContent(slide.root)
-  const base = new Map(contents.map((content) => [content.id, elementName(content)]))
-  const elements = contents.filter(isStepElement)
-  const counts = new Map<string, number>()
-  for (const content of elements) counts.set(base.get(content.id)!, (counts.get(base.get(content.id)!) ?? 0) + 1)
-  const seen = new Map<string, number>()
-  for (const content of contents) {
-    const name = base.get(content.id)!
-    if (!isStepElement(content) || (counts.get(name) ?? 0) < 2) {
-      names.set(content.id, name)
-      continue
-    }
-    const number = (seen.get(name) ?? 0) + 1
-    seen.set(name, number)
-    names.set(content.id, `${name} ${number}`)
-  }
-  return names
+/** Navnene på sliden; like navn på elementer trinnene kan styre, får løpenummer. */
+function stepContentNames(slide: Slide): ReadonlyMap<string, string> {
+  return slide.kind === 'content' ? contentNames(collectContent(slide.root), isStepElement) : new Map()
 }
 
 function quoted(name: string): string {
@@ -466,7 +394,7 @@ function listOf(names: readonly string[]): string {
  * ellers typen. En gruppe er «gruppe med N elementer («A», «B» …)».
  */
 export function elementLabel(slide: Slide, targetId: string): string {
-  const contents = contentNames(slide)
+  const contents = stepContentNames(slide)
   const own = contents.get(targetId)
   if (own !== undefined) return own
   const members = slide.kind === 'content' ? resolveStepTarget(slide, targetId) : []
@@ -499,7 +427,7 @@ export function describeStep(slide: Slide, step: number): string {
   if (step <= 0) {
     const hidden = [...initialVisibility(slide)].filter(([, entry]) => !entry.visible).map(([id]) => id)
     if (hidden.length === 0) return 'Utgangstilstand: alt vises'
-    const contents = contentNames(slide)
+    const contents = stepContentNames(slide)
     return `Utgangstilstand: ${listOf(hidden.map((id) => contents.get(id)!))} skjult`
   }
   const entry = stepsOf(slide)[step - 1]
@@ -532,7 +460,7 @@ export function stepWarnings(slide: Slide): StepWarning[] {
   const steps = stepsOf(slide)
   if (steps.length === 0) return []
   const index = indexElements(slide)
-  const contents = contentNames(slide)
+  const contents = stepContentNames(slide)
   const names = (ids: readonly string[]) => listOf(ids.map((id) => contents.get(id)!))
   const states = rawStates(slide, index, steps.length)
   const warnings: StepWarning[] = []

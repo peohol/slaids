@@ -67,6 +67,12 @@ export type DomainErrorCode =
    */
   | 'INVALID_STEPS'
   | 'STEP_NOT_FOUND'
+  /**
+   * Nøkkelbilder som bryter reglene i § 24.2 A (`keyframesRefusal`). `details`
+   * peker på `keyframeIndex` og `elementId` der det gjelder.
+   */
+  | 'INVALID_KEYFRAMES'
+  | 'KEYFRAME_NOT_FOUND'
 
 export interface DomainError {
   code: DomainErrorCode
@@ -151,6 +157,8 @@ export const ERROR_MESSAGES_NB: Record<DomainErrorCode, string> = {
   INVALID_TRANSITION: 'Overgangen kan ikke brukes.',
   INVALID_STEPS: 'Presentasjonstrinnene er ugyldige.',
   STEP_NOT_FOUND: 'Fant ikke trinnet.',
+  INVALID_KEYFRAMES: 'Nøkkelbildene er ugyldige.',
+  KEYFRAME_NOT_FOUND: 'Fant ikke nøkkelbildet.',
 }
 
 export function describeError(error: DomainError): string {

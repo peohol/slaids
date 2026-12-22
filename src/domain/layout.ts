@@ -9,6 +9,7 @@ import { bodyOf, imagePanelOf, withBody, withDepositIndex, withImagePanel } from
 import { newContentId, newNodeId, newSubfieldId } from './ids'
 import { MAX_SPLIT_CHILDREN, MAX_ZONE_RATIO, MIN_SPLIT_CHILDREN, MIN_ZONE_RATIO } from './constants'
 import { areWeightsValid } from './geometry'
+import { fieldElementId } from './keyframes/elementIds'
 import { areRatiosQuantized, quantizeRatios } from './ratios'
 import type { LayoutNode, LeafNode, NodeId, SplitNode, ZoneContent, Axis } from './types'
 
@@ -224,8 +225,10 @@ export function withQuantizedRatios(node: LayoutNode): LayoutNode {
 /**
  * Deep clone a subtree with brand new ids for every node, content and subfield.
  *
- * `ids`, når det er gitt, får gammel → ny id for hver node og hvert innhold, så
- * presentasjonstrinnene på en kopi av en hel slide kan peke på kopiene (§ 24.1 D).
+ * `ids`, når det er gitt, får gammel → ny id for hver node, hvert innhold og
+ * hvert delfelt (som `fieldElementId`, fordi eldre dekk kan ha innhold som
+ * deler delfelt-id), så presentasjonstrinn og nøkkelbilder kan peke på kopiene
+ * (§ 24.1 D, § 24.2 D).
  */
 export function cloneSubtreeWithNewIds(node: LayoutNode, ids?: Map<string, string>): LayoutNode {
   const id = newNodeId()
@@ -274,7 +277,11 @@ export function cloneContentWithNewIds(content: ZoneContent, ids?: Map<string, s
   // `base` is already a deep clone, so only the ids are left to replace.
   return withBody(base, {
     ...body,
-    subfields: body.subfields.map((field) => ({ ...field, id: newSubfieldId() })),
+    subfields: body.subfields.map((field) => {
+      const id = newSubfieldId()
+      ids?.set(fieldElementId(content.id, field.id), fieldElementId(base.id, id))
+      return { ...field, id }
+    }),
   })
 }
 
