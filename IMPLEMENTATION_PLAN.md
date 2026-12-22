@@ -5276,6 +5276,9 @@ Krav:
 > **Oppdatert 7.12.2026:** «neste» og «forrige» går gjennom sidens
 > presentasjonstrinn før de blar, og en side kan komme inn med en overgang.
 > Se § 24.1.
+>
+> **Vedtatt 22.12.2026:** nøkkelbilder erstatter presentasjonstrinnene. Se
+> § 24.2, som også sier hva som gjelder til det er bygget.
 
 ---
 
@@ -5294,10 +5297,23 @@ løsning under implementeringen.
 Formålet er pedagogisk: foredragsholderen skal styre hva publikum ser, og
 når. Slaids får derfor to enkle mekanismer og ikke et animasjonsbibliotek:
 en **overgang** mellom to slides, og **presentasjonstrinn** innenfor én
-ordinær innholdsslide. Utenfor denne etappen: morfing, zoom, rotasjon,
-forskyvning, tidsstyrte eller automatiske sekvenser, animasjon av ord,
-avsnitt, listepunkter eller tekstlinjer, egne animasjonskurver, nøkkelbilder
-og en tidslinje. Ingen PDF-side per trinn (kan bli et valg senere).
+ordinær innholdsslide. Utenfor: morfing, zoom, rotasjon, animasjon av
+enkeltord, egne animasjonskurver og en tradisjonell tidslinje. Ingen PDF-side
+per trinn (kan bli et valg senere).
+
+> **Endret 22.12.2026:** nøkkelbilder, forskyvning, automatisk videreføring og
+> skriveeffekt for hele tekstfelt var opprinnelig utenfor. De er nå bestilt og
+> spesifisert i § 24.2, som erstatter presentasjonstrinnene. Slik gjelder
+> paragrafen videre:
+>
+> - **B (overgangene mellom slides)**, og overgangsdelene av A, G, I, J og K,
+>   består uendret.
+> - **C–F og trinndelene ellers** beskriver løsningen som er i drift til
+>   overgangen til nøkkelbilder er slått sammen (PR S i § 24.2 N), og reglene
+>   omregningen av eldre trinn bygger på (§ 24.2 L). Trinnene får ingen nye
+>   funksjoner. Når C1 og B2 er slått sammen, er det § 24.2 G og H som sier
+>   hvordan også trinn tegnes og spilles av. S fjerner delene som da er
+>   historikk.
 
 ### Begreper
 
@@ -5837,6 +5853,600 @@ gjennomsiktige kort med bakgrunnsuskarphet. Kontroller:
 Kjør enhetstester, integrasjonstester og nettlesertester, og kontroller
 faktisk i nettleseren. Rapporter hva som er kontrollert og hva som gjenstår
 som manuell aksept.
+
+---
+
+## 24.2\. Nøkkelbilder (22.12.2026)
+
+**Status: spesifisert 22.12.2026, ikke bygget.** Formulert på grunnlag av
+eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
+(22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
+presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
+Overgangene mellom slides (§ 24.1 B) består som en egen funksjon. Øvrige
+invariants består. Hver tråd oppdaterer sin del her, og berørte paragrafer og
+README, til den faktiske løsningen.
+
+Brukeren sier hvordan sliden ser ut på bestemte tidspunkter, og Slaids regner
+ut bevegelsen mellom dem. Den enkle bruken – avdekk ett kort om gangen – skal
+fortsatt ta svært få trykk. Prioriteringen ved tvil er: forutsigbarhet, enkel
+direkte manipulering, tydelig hva man redigerer, umiddelbar tilbakemelding,
+enkel navigasjon, stabile overganger.
+
+Utenfor denne omgangen: animert sonegeometri, skriftstørrelse, farge, rotasjon
+og zoom; animasjon av enkeltord eller tekstutvalg; egne kurver; tradisjonell
+tidslinje; PDF-side per nøkkelbilde; automatisk videreføring til neste slide.
+Bakgrunn, logo og fremdriftsindikator er som før i alle nøkkelbilder.
+
+**Hva som er låst, og hva som er åpent.** A–I, K og M–O er låst når denne
+paragrafen er slått sammen. J (redigeringsflaten) skiller mellom det
+bestillingen avgjør, og utformingen, som er åpen til eieren har vurdert den
+interaktive prototypen. Endringer i det låste går gjennom tråd A og føres inn
+her før noen bygger på dem.
+
+### Begreper
+
+- **Nøkkelbilde**: en fullstendig visuell tilstand for sliden. Det første har
+  indeks 0 i koden og heter «Nøkkelbilde 1» for brukere og agenter.
+- **Element**: noe som har egen tilstand – en gruppe, et innhold, en del av et
+  innhold, slidetittelen eller en linje på en inndeling.
+- **Ordinær verdi**: slik elementet ser ut uten nøkkelbilder.
+- **Egen verdi**: det nøkkelbildet sier om elementet. **Samlet verdi**: det som
+  tegnes, når elementene over er regnet med.
+- **Overgang**: bevegelsen inn til et nøkkelbilde fra det forrige.
+
+### A. Datamodell (skjema v32)
+
+```ts
+ContentSlide.keyframes?: Keyframe[]     // minst ett; fravær = ingen nøkkelbilder
+SectionSlide.keyframes?: Keyframe[]     // også forsiden
+Presentation.keyframePresets?: KeyframePreset[]  // aldri i delt øyeblikksbilde
+
+interface Keyframe {
+  id: string                            // stabil, newKeyframeId() = createId('kf')
+  entry?: KeyframeEntry                 // overgangen INN hit; ligger ubrukt på det første
+  elements?: Record<ElementId, ElementState>
+}
+
+interface KeyframeEntry {
+  start?: 'auto'                        // fravær = klikk
+  waitMs?: number                       // bare ved 'auto': ventetid etter at forrige overgang er ferdig
+  durationMs?: number
+  easing?: KeyframeEasing
+}
+
+interface ElementState {
+  opacity?: number                      // fravær = 1
+  x?: number | 'left' | 'right'         // fravær = 0; kantnavn = forankret rett utenfor den kanten
+  y?: number | 'top' | 'bottom'
+  align?: TextAlign                     // fravær = tittelens ordinære justering
+  panel?: 'down'                        // fravær = oppe
+  written?: false                       // fravær = skrevet
+  motion?: { durationMs?: number; easing?: KeyframeEasing; delayMs?: number }
+}
+
+type KeyframeEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'spring'
+```
+
+- **Fravær betyr den ordinære verdien, aldri «som forrige nøkkelbilde».** Hvert
+  nøkkelbilde kan derfor leses alene, og en endring i ett kan ikke endre et
+  annet. Bare avvik lagres, så nytt innhold er synlig i alle nøkkelbilder uten
+  at noe skrives, og kostnaden er null for en slide uten nøkkelbilder.
+- Nøkkelbilder inneholder aldri tekst, bilder, sonetrær eller andre
+  innholdsdata, og leses aldri av geometri, innholdstilpasning,
+  minimumsstørrelser eller fit-vakten.
+- En `motion` uten andre felt er lovlig: elementet har egen timing inn hit.
+
+| Verdi | Standard | Lovlig |
+|---|---|---|
+| `durationMs` | 300 ms | 0–10 000 hele ms; 0 = momentant |
+| `waitMs` | 0 | 0–60 000 hele ms |
+| `delayMs` | 0 | 0–10 000 hele ms |
+| `easing` | `ease-in-out` | de fem over |
+| `opacity` | 1 | 0–1 i hundredeler; nye valg i steg på 0,1 |
+| `x`, `y` | 0 | hele px i 1600 × 900, begrenset som i E |
+| nøkkelbilder per slide | – | høyst 60 |
+
+Kommandoene godtar en ny opasitet bare på et steg, eller en verdi sliden
+allerede har for elementet (samme mønster som § 15.6 D). Innlasting godtar
+hundredeler, så eldre nedtoninger som 0,35 består. Standardverdier lagres
+aldri. Alt dette står ett sted, `src/domain/keyframes/model.ts`.
+
+`keyframes` og `presentationSteps` kan aldri stå på samme slide. Miniapp-,
+video- og avledede slides har ingen nøkkelbilder.
+
+### B. Elementer og referanser
+
+`slideElements(slide)` gir hele hierarkiet i lesefølge, med id, type, nivå over
+og navn. Det er den eneste listen over hva som kan styres; editoren, agentene,
+valideringen og rendreren bruker den samme.
+
+| Element | `ElementId` | Klasse | Egenskaper |
+|---|---|---|---|
+| Sonegruppe | delingsnodens id | `object` | opasitet, x, y |
+| Innhold i en sone (beholder, kort, bilde, bildekort, video) | innholdets id | `object` | opasitet, x, y |
+| Kortets tittelpanel | `<innhold>#title` | `card-title` | opasitet, panel, justering |
+| Kortets titteltekst | `<innhold>#title-text` | `text` | opasitet, skrevet |
+| Innholdspanel (kort med tittel og bildekort) | `<innhold>#body` | `panel` | opasitet |
+| Delfelt | `<innhold>#field:<delfeltets id>` | `text` | opasitet, skrevet |
+| Bildetekst | `<innhold>#caption` | `text` | opasitet, skrevet |
+| Slidetittel med eventuell pille | `__title__` | `title` | opasitet, x, y, justering |
+| Slidetittelens tekst | `__title__#text` | `text` | opasitet, skrevet |
+| Inndelingens (forsidens) tittel | `__section_title__` | `object` | opasitet, x, y |
+| Inndelingens undertittel | `__section_subtitle__` | `object` | opasitet, x, y |
+| Teksten i hver av dem | `…#text` | `text` | opasitet, skrevet |
+
+- En endesones node-id er aldri et element: `splitLeaf` gjenbruker den på
+  gruppen som erstatter sonen. Luft og tomme soner er ikke elementer.
+- Delfeltets nøkkel har innholdets id foran, fordi eldre dekk kan ha kopier som
+  deler delfelt-id.
+- **Ingen doble nivåer i grensesnittet.** Når to nivåer er samme visuelle
+  objekt, sier `slideElements` det (`sameAs`), og flaten viser ett nivå med
+  begge egenskapssettene: en beholder med ett delfelt, slidetittelen som ren
+  tekst, og en gruppe med bare ett element under seg. Lagringen er alltid på
+  elementet egenskapen hører til, så et nytt delfelt eller et annet temavalg
+  endrer ingen data.
+- Hva hver klasse støtter, står i én tabell (`ELEMENT_PROPERTIES`). En egenskap
+  elementet ikke støtter, avvises av kommandoene.
+
+### C. Tilstand
+
+Ren funksjon av sliden og indeksen, uten historikk:
+
+```ts
+keyframeCount(slide): number                    // 0 uten nøkkelbilder
+slidePoseAt(slide, index): SlidePose | null     // egne verdier, alle felt utfylt
+totalPose(pose, elementId): { opacity; hidden }  // samlet
+```
+
+- Samlet opasitet er produktet av egne opasiteter fra elementet og opp:
+  gruppene, innholdet, panelet, teksten. Samlet forskyvning er summen. Hver
+  tegnet del får hvert nivås faktor nøyaktig én gang, og faktorene ganges med
+  temaets og elementets egen gjennomsiktighet uten å endre den.
+- **Hvert nivå interpoleres for seg**, og produktet tas i hvert øyeblikk. To
+  nivåer med ulik varighet kan derfor ikke forenkles til én animasjon av
+  produktet.
+- `hidden` når samlet opasitet er 0, eller når elementet er helt utenfor
+  sliden. Et skjult element beholder plassen, men kan ikke trykkes, få fokus
+  eller leses opp.
+- `slideKeyframes(slide)` er den ene inngangen for avspiller og rendrer: slidens
+  nøkkelbilder, ellers nøkkelbildene trinnene tilsvarer (L), ellers ingenting.
+  Dermed går eldre trinn gjennom den nye motoren fra første leveranse, og det
+  finnes aldri to rendringsveier for tilstand.
+
+### D. Kommandoer og strukturendringer
+
+`src/domain/commands/keyframes.ts` (A), brukt av både editoren og Agent Core:
+
+| Kommando | Regel |
+|---|---|
+| `insertKeyframe` | Etter et nøkkelbilde: kopi av **tilstanden** til det foregående, uten timing. Før det første: kopi av det første. På en slide uten nøkkelbilder: ett ordinært nøkkelbilde. |
+| `duplicateKeyframe` | Kopi med alt, også overgang og egen timing, rett etter |
+| `deleteKeyframe`, `moveKeyframe` | De andres tilstand er urørt. Overgangen følger nøkkelbildet sitt. Uten nøkkelbilder igjen fjernes feltet |
+| `setKeyframeEntry` | Start, ventetid, varighet og kurve; `null` per felt = standard |
+| `setElementValues` | Verdier for ett eller flere elementer. `scope`: `this`, `following` (dette og alle etter) eller `all`. Skriver bare egenskapene som er oppgitt, aldri andre |
+| `setElementMotion` | Egen varighet, kurve og forsinkelse, samme `scope`; `null` = følg nøkkelbildet |
+| `setKeyframes` | Erstatter hele sekvensen atomisk |
+
+Første kommando på en slide med trinn gjør trinnene om til nøkkelbilder (L) i
+samme angresteg. Hver kommando er ett angresteg, også på tvers av nøkkelbilder.
+
+**Avstemming.** `reconcileKeyframes(before, after)` kjøres én gang per kommando
+på samme steder som i dag (`commit` i `store.ts`, `mutatePresentation` i Agent
+Core) og uten `before` i `repairPresentation`. Aldri i `withSlide`.
+
+| Hendelse | Resultat |
+|---|---|
+| Flytting, omorganisering eller deling på samme slide | Innholdets tilstand følger med. Den nye gruppen rundt gjelder i tillegg |
+| En gruppe forsvinner | Gruppens verdier føres ned på de største målene under den som står igjen: opasitet ganges, piksler legges sammen, barnets kantforankring og egen timing går foran gruppens. Publikum ser det samme |
+| Sletting av innhold, delfelt, bildetekst eller tittel | Tilstanden fjernes; angre gir den tilbake |
+| Konvertering | Innholdets id består, så tilstanden for helheten og for deler som fortsatt finnes, består. Deler som forsvinner, mister sin |
+| Duplisering av slide | Tilstanden følger kopiens elementer. Nye nøkkelbilde-id-er |
+| Duplisering eller kopiering av en sone på samme slide | Kopien får originalens tilstand i hvert nøkkelbilde |
+| Innliming, sandkasse, flytting til en annen slide | Ordinær tilstand, altså synlig i alle nøkkelbilder. En hel parkert slide beholder sine |
+| Tema og sonegeometri | Pikselverdier står; det som tegnes, begrenses på nytt (E). Kantforankring regnes på nytt |
+
+Id-kartet fra `cloneSubtreeWithNewIds` og `cloneContentWithNewIds` må derfor
+også omfatte delfelt. Avstemmingen er deterministisk og idempotent, og
+tilstandsfunksjonen tåler ukjente id-er. Ingen kommando nekter brukeren en
+strukturendring på grunn av nøkkelbilder.
+
+### E. Forskyvning
+
+- Positiv x er mot høyre, positiv y er nedover, uavhengig av zoom og skjerm.
+  Forskyvning flytter bare tegningen, aldri soner.
+- **Rammen** til et element er boksen det tegnes i, med skyggen når det kaster
+  en, og hele pillen når tittelen har en. En gruppes ramme omslutter
+  elementene under den i ordinær plassering. `elementFrames(slide, geometry,
+  measured?)` (A) er den ene kilden. Tittel- og inndelingspiller er så brede
+  som teksten, så rendreren (C) gir den målte bredden i `measured`; uten den
+  brukes tekstestimatoren.
+- For rammen `x, y, w, h` på en slide `W × H` går samlet forskyvning fra
+  `−(x + w)` til `W − x` og fra `−(y + h)` til `H − y`. Et elements egne
+  grenser er disse minus forskyvningen over det, og 0 er alltid lov.
+- Et kantnavn løses til grensen på den aksen når sliden tegnes. Et tall
+  begrenses når det settes, og på nytt når det tegnes; det lagrede tallet
+  endres aldri av at geometrien endres.
+- Domenet gir uløste verdier fra seg. Bare `resolveOffsets(pose, frames)` (A)
+  gjør dem til piksler, og bare rendreren og redigeringsflaten kaller den. Spilleren måler
+  aldri.
+- **Tegnerekkefølge:** slidetittel, soner i lesefølge, logo,
+  fremdriftsindikator. Rekkefølgen er den samme i alle nøkkelbilder. Hver sone
+  er sin egen stablingskontekst på en slide med nøkkelbilder, ellers kan
+  innholdet i ett kort legge seg over nabokortet.
+- Slidekanten beskjærer. Sonen selv beskjærer ikke, men bilder og tekstfelt
+  beholder sin egen beskjæring.
+
+### F. Overganger og timing
+
+```ts
+motionPlan(slide, from, to): MotionPlan       // B, ren funksjon
+interface MotionPlan { tracks: PropertyTrack[]; totalMs: number }
+interface PropertyTrack {
+  elementId: ElementId
+  property: 'opacity' | 'x' | 'y' | 'align' | 'panel' | 'written'
+  from: …; to: …; delayMs: number; durationMs: number; easing: KeyframeEasing
+}
+```
+
+- Bare egenskaper som endrer seg, får et spor. Elementets `motion` i
+  målnøkkelbildet går foran nøkkelbildets standard, felt for felt. Alle starter
+  samtidig, med mindre de har egen forsinkelse. `totalMs` er slutten på det
+  siste sporet.
+- **Kurver** (`src/domain/keyframes/easing.ts`): én tabell gir både CSS-verdien
+  og den samplede funksjonen. `spring` går omtrent 10 % over målet én gang og
+  legger seg til ro. For opasitet og skriving brukes `ease-out` i stedet, så
+  verdiene aldri går over grensen eller baklengs.
+- **Bakover** spilles overgangen til nøkkelbildet man forlater, baklengs: samme
+  spor, uten forsinkelser, høyst 300 ms, `ease-in-out`. En lang skriveeffekt
+  skal ikke holde foredragsholderen igjen.
+- Andre hopp enn til nabonøkkelbildet er momentane.
+
+### G. Avspilling
+
+Markøren er fortsatt `{ page, step }`, der `step` er indeksen til
+nøkkelbildet, så posisjoner fra eldre trinn er de samme. All avspilling går
+gjennom én ren tilstandsmaskin (B, `src/ui/present/keyframePlayback.ts`) som
+spilleren og editorens forhåndsvisning deler:
+
+```ts
+interface Playback {
+  cursor: PresentationCursor
+  motion: CursorMotion
+  phase: { kind: 'rest' } | { kind: 'moving'; until: number } | { kind: 'waiting'; until: number }
+  held: boolean                               // automatisk videreføring er stanset
+}
+playback(state, event, pages): Playback       // event: kommando, klokke, slideovergang ferdig
+nextDeadline(state): number | null
+```
+
+| Hendelse | Resultat |
+|---|---|
+| Neste under en overgang mellom nøkkelbilder | Overgangen fullføres straks. Markøren står |
+| Neste i ro eller under ventetid | Neste nøkkelbilde, ellers neste slide. `held` oppheves |
+| Forrige, når som helst | Forrige nøkkelbilde, ellers forrige slides siste. `held` settes |
+| Overgangen er ferdig, og neste nøkkelbilde er automatisk | `waiting` i `waitMs`, så videre, med mindre `held` |
+| Siste nøkkelbilde | Stopper. Aldri automatisk til neste slide |
+| Slide kommer inn forfra | Nøkkelbilde 1. Automatisk ventetid begynner når slideovergangen er ferdig |
+| Slide kommer inn bakfra, `End`, hopp til et bestemt nøkkelbilde | Riktig tilstand uten animasjon, og `held` |
+| `Home`, hopp til en slide | Nøkkelbilde 1 uten animasjon, automatisk videreføring som normalt |
+| «Spill herfra» i editoren | Valgt nøkkelbilde uten animasjon, automatisk videreføring som normalt |
+
+- «Fullføres straks» gjelder overganger mellom nøkkelbilder. Under en overgang
+  mellom slides gjelder § 24.1 B: et nytt trykk avslutter den og går videre.
+- Det finnes høyst én tidtaker, satt fra `nextDeadline` og kastet ved hver ny
+  tilstand. Ingen kø og ingen `animationend`. Navigasjon, sidebytte og avslutning
+  etterlater derfor ingen foreldede hendelser.
+- `prefers-reduced-motion`: tilstanden skifter straks. Tiden overgangen ellers
+  ville tatt, legges til ventetiden før et automatisk nøkkelbilde, så rytmen
+  består, og et trykk går alltid videre.
+- Kopien av siden man forlater ved en slideovergang, tegnes stille i
+  nøkkelbildet den ble forlatt i.
+- Tastatur, fjernkontroll, berøring, miniapplås og delt visning er som i
+  § 24.1 F.
+
+### H. Rendring
+
+- `PagePoseProvider` (C) erstatter `PageStepProvider`, med verdien
+  `{ pose: SlidePose; motion: MotionPlan | null }`, rundt nøyaktig én sides
+  undertre. Uten provider tegnes sliden med samme DOM som før.
+- **DOM-en står alltid i måltilstanden.** Bevegelsen er et lag av
+  nettleserens egne animasjoner (Web Animations) over den. Å fullføre eller
+  avbryte er å fjerne laget. React tegner én gang per nøkkelbilde, aldri per
+  bilde i animasjonen, og stilattributtene som innholdstilpasningen lytter på,
+  endres ikke underveis.
+- **Uskarphet bak flater må overleve.** Målt i Chromium 159 (22.12.2026):
+  `opacity`, `filter`, `clip-path` og `will-change: opacity` på en forfader
+  fjerner `backdrop-filter`. `transform`, `overflow: hidden`/`clip`,
+  `isolation` og `z-index` gjør det ikke, og det gjør heller ikke `opacity`
+  eller `clip-path` på selve filterlaget. Derfor:
+  - forskyvning er `translate` på elementets boks, og kan stå på forfedre;
+  - opasitet følger fordelingen i § 24.1 E: så høyt oppe som mulig uten et
+    filterlag under, ellers på hver del. Flere nivåer kombineres med registrerte
+    CSS-egenskaper, én per nivå, som ganges der de tegnes. En nestet opasitet
+    på 0,5 × 0,5 er målt til 0,25 med hver sin varighet;
+  - beskjæring av tittelpaneler er `overflow: clip`, aldri `clip-path` på en
+    forfader.
+- **Slidetittel.** Justeringen i et nøkkelbilde flytter tittelen innenfor
+  tittelsonen den ordinære justeringen gir. Den endrer aldri tittelsonen,
+  logoens rad eller hovedområdet. Pillen måles én gang i hver ende; plassering,
+  hjørner, polstring og utstrekning mot kanten animeres samlet uten ny
+  tekstmåling. Står logoen i tittelraden på siden tittelen flyttes til, er
+  pillen en vanlig pille der, ikke kantforankret.
+- **Tom pille.** Skjult eller uskrevet tekst endrer ikke pillens størrelse.
+- **Tittelpanel nede** er panelet flyttet ned bak innholdspanelets overkant og
+  beskåret der, så det aldri synes gjennom et gjennomsiktig innholdspanel, i
+  noe øyeblikk eller noen utforming (sammenhengende, fane, svevende).
+  Innholdspanelet beholder størrelse og plass. I den sammenhengende utformingen
+  får det runde øvre hjørner når panelet er nede, og skyggen følger det som
+  vises.
+- **Skriving** avdekker ferdig lagt ut tekst i leserekkefølge, ett
+  brukeropplevd tegn om gangen (`Intl.Segmenter`). Et bilde, et punktmerke eller
+  en henvisning i teksten er ett steg. Teksten måles én gang før start, og
+  verken DOM, linjebrytning eller skriftstørrelse endres underveis. Anbefalt
+  løsning er å beskjære tekstboksen langs målte tegnkanter; en aksentpille med
+  uskarphet mister den da mens teksten skrives, og det er godtatt.
+  Skjermlesere får hele teksten.
+- **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
+  som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
+  mens den spiller, stoppes den. Automatisk start skjer første gang videoen
+  blir synlig under besøket på sliden, og ellers gjelder § 26.1 uendret.
+- En animert mesh fortsetter uten omstart: et nøkkelbilde bytter aldri `key`
+  eller montering.
+
+### I. Statisk visning og deling
+
+PDF, vanlige miniatyrer, delte forhåndsbilder og agentens forhåndsvisning uten
+`keyframe` viser alt innhold i ordinær utforming. Miniatyrer av nøkkelbilder i
+filmstripen tegnes med `PagePoseProvider` uten bevegelse. Delte presentasjoner
+får nøkkelbildene med øyeblikksbildet; hurtiginnstillingene publiseres ikke.
+Edge-funksjonen er uendret.
+
+### J. Redigeringsflaten
+
+**Avgjort av bestillingen:**
+
+- «Nøkkelbilder» tar plassen til «Presentasjonstrinn» i bunnflaten den deler
+  med Tema, med samme sammenfolding og høydejustering. Stor skjerm går foran;
+  flaten skal ikke være ødelagt på små.
+- Scenen viser sliden i valgt nøkkelbilde med den ekte rendreren. Tekst og
+  soner kan ikke endres der. Lukket eller sammenfoldet flate gir vanlig
+  redigering med alt innhold.
+- Et trykk velger objektet som helhet, gjentatte trykk på samme sted går ett
+  nivå dypere. Stien vises som knapper, og pekeren over et nivå viser det på
+  sliden. «Alle elementer» når også det som er skjult, utenfor sliden eller
+  vanskelig å treffe. Shift-trykk velger flere; da vises bare felles
+  egenskaper, og ulike verdier merkes.
+- Opasitet: glidebryter i steg på 10 %, tall, «Skjul», «Vis» og tilbakestilling.
+  Forskyvning: dra på sliden, tall for x og y, fire hurtigvalg for kantene og
+  tilbakestilling.
+- Sekundært valg per egenskap: bare dette, dette og etterfølgende, eller alle.
+- Egen timing på et element er tydelig merket og kan nullstilles.
+- Skjulte elementer har diskrete, stiplede omriss, som kan slås av for å se
+  nøyaktig det publikum ser.
+- «Vis overgang», «Spill fra start», «Spill herfra» og stopp bruker
+  tilstandsmaskinen og rendreringen i G og H, uten markeringer. I tillegg kan
+  hele sekvensen spilles uten trykk.
+- Filmstripen folder ut den aktive sliden med innrykkede miniatyrer. Hver viser
+  nummer og faktisk tilstand, og tiden står ved overgangen den gjelder. Den har
+  innsetting (også først), duplisering, sletting og flytting. Pil opp og ned går
+  gjennom nøkkelbildene og videre til neste slide, men ikke fra tallfelt og
+  menyer.
+
+**Åpent til prototypen er vurdert:** plassering og gruppering av kontrollene,
+hva som ligger bak «mer», ordlyd og ikoner, utseendet på markeringer og omriss,
+hvor tidskontrollen står (filmstrip, flate eller begge), hvordan «Alle
+elementer» vises, dra-og-slipp i filmstripen, og om egen startforsinkelse vises
+i flaten i første omgang (modellen har den uansett).
+
+**Kan bygges før vurderingen**, fordi det ikke avhenger av utformingen:
+
+- `src/ui/editor/keyframes/keyframeWorkspaceStore.ts` (D): slide, valgt
+  nøkkelbilde (id), valgte elementer, «som publikum» og avspilling. D, E og F
+  deler den og har ingen egne kopier av valget. Forsvinner nøkkelbildet eller
+  elementet ved angring, velges nærmeste som finnes.
+- Trefftesting og hierarkisk valg som ren funksjon av rammer og hierarki.
+- **Akselåsen** (`axisLock.ts`) som ren funksjon av pekerpunkter med tid:
+  retningen avgjøres av bevegelsen de siste ca. 100 ms, aldri av avstanden fra
+  startpunktet. Låsen skifter først når vinduet har minst 6 slide-px bevegelse
+  og den andre aksen er minst 1,5 ganger så stor. Posisjonen langs aksen man
+  forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
+  Tallene kan justeres etter utprøving.
+- Under 4 skjermpiksler er et trykk, over er det et drag.
+- **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
+  dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
+  én kommando når det slippes. Escape avbryter.
+
+### K. Hurtigkommandoer og hurtiginnstillinger
+
+Hurtigkommandoene (F, `src/domain/commands/keyframeShortcuts.ts`) lager
+vanlige nøkkelbilder og lagrer ingenting om seg selv:
+
+| Kommando på nøkkelbilde *k* | Resultat |
+|---|---|
+| **Avdekk** | Elementene skjules i *k* og i de sammenhengende nøkkelbildene før der de vises. Et nytt nøkkelbilde etter *k* viser dem og blir valgt |
+| **Skjul** | Nytt nøkkelbilde etter *k* der de er skjult |
+| **Fremhev** | Nytt nøkkelbilde etter *k* der alt annet synlig innhold har opasitet 30 %. En tidligere fremheving erstattes. Slidetittelen røres ikke |
+| **Opphev fremheving** | Nytt nøkkelbilde etter *k* der alt synlig innhold har 100 % |
+
+På en slide uten nøkkelbilder opprettes det første i samme angresteg. Tre kort
+avdekkes derfor med tre valg og tre trykk: A, B, C gir fire nøkkelbilder. Er
+elementet skjult av en gruppe over seg, flyttes skjulingen ned til søsknene, så
+bare det valgte kommer frem. Hver kommando kan også brukes på nøkkelbilde *k*
+selv i stedet for å lage et nytt.
+
+Hurtiginnstillinger (F, `src/domain/keyframes/presets.ts`):
+
+```ts
+interface KeyframePreset {
+  id: string; name: string; elementClass: ElementClass
+  values: { opacity?; x?; y?; align?; panel?: 'up' | 'down'; written?: boolean }
+}
+```
+
+Her er fravær «omfattes ikke», og ordinære verdier skrives ut, så en ren
+opasitetsinnstilling lar forskyvningen stå. Verdiene kopieres når den brukes;
+senere endringer av den påvirker ingenting. Den tilbys elementer i samme
+klasse, og `object` også for `title`. De innebygde for `object` er Normal,
+Skjult, Dempet (80 %), Fremhevet (y −20), Før landing (0 %, y −30) og Før
+oppstigning (0 %, y 30), alle med x 0. De innebygde står i koden, ikke i
+dokumentet, og kan ikke endres. Høyst 50 egne per presentasjon.
+
+### L. Migrering og eldre klienter
+
+- **`stepsToKeyframes(slide)`** (A): nøkkelbilde 1 er utgangstilstanden, og
+  hvert trinn blir ett nøkkelbilde, med tilstanden fra dagens `stepStateAt`
+  skrevet på innholds-id-ene. Skjult blir 0, nedtonet beholder sin faktor også
+  utenfor stegene på 10 %. Nøkkelbildets varighet er den vanligste blant
+  elementene som endrer seg (den lengste ved likt antall), og resten får egen
+  varighet. Trinn-id-ene blir nøkkelbilde-id-er, og det første får slidens id
+  med `#start`, så omregningen er deterministisk.
+- Kurven blir den nye standarden i stedet for CSS `ease`; på 150–200 ms er det
+  den eneste forskjellen.
+- **To skjemaversjoner.** v32 (A1) åpner feltene uten å skrive om noe. v33 (S)
+  gjør alle trinn om til nøkkelbilder og fjerner `presentationSteps`. Dermed kan
+  hver PR slås sammen for seg uten at `main` er ødelagt underveis, og ingen
+  tråd arbeider mot en langlivet samlegren. S flytter trinnberegningen
+  migreringen trenger, til `src/domain/keyframes/legacySteps.ts`, og sletter
+  resten.
+- **Eldre faner** kan ikke lese v32 («nyere format», `migratePresentation`), og
+  kan ikke overskrive: versjonsvakten i lagringen gir konflikt når dokumentet er
+  endret siden de leste det (§ 43). Derfor økes versjonen *før* noen flate kan
+  skrive nøkkelbilder. Et nytt lagret felt senere krever en ny versjon; et felt
+  som stille strippes av en eldre app, er tap av brukerens arbeid.
+- Nødkopier, sikkerhetskopier, delte øyeblikksbilder og parkerte slides går
+  gjennom samme migrering. A tester hver av veiene, og at en eldre app verken
+  åpner eller lagrer over et v32- eller v33-dokument.
+- Ingen databasemigrering.
+
+**Bryteren.** Til S er slått sammen, vises den nye flaten bare når adressen har
+`?nokkelbilder` (`keyframesEnabled()`, D), og «Presentasjonstrinn» står som før.
+Avspiller og rendrer følger dataene og har ingen bryter. En slide som alt har
+nøkkelbilder, kan ikke få trinn: trinnkommandoene avviser den, og trinnflaten
+sier at sliden har nøkkelbilder i stedet for å vise tomme trinn (D0). Agentenes
+skrivende verktøy registreres først i S (M). S fjerner bryteren.
+
+### M. Agent Core, REST og MCP (G)
+
+- `inspect_slide`: `keyframes` med id, nummer, overgang, lagret tilstand og
+  automatisk beskrivelse; `elements` fra `slideElements`; valgfri `keyframe`
+  gir samlet tilstand der. `get_presentation`: antall per slide og
+  presentasjonens hurtiginnstillinger.
+- `set_keyframes`: erstatter sekvensen atomisk. `edit_keyframes`: en liste med
+  handlinger – opprett, dupliser, flytt, slett, sett verdier, sett overgang,
+  bruk hurtiginnstilling og hurtigkommandoene – utført samlet eller ikke i det
+  hele tatt. `manage_keyframe_presets`: opprett, endre og slett.
+- `render_slide_preview`: `keyframe` (id eller nummer). `validate_slide`:
+  varsler for innhold som aldri vises, et nøkkelbilde uten forskjell fra det
+  forrige, endringer på et element som er skjult av noe over seg, og et element
+  som dekker en video.
+- G1 kan slås sammen før S med lesing, forhåndsvisning og validering. De
+  skrivende verktøyene bygges og testes i G1, men registreres først i S, så en
+  agent ikke lager nøkkelbilder brukeren ennå ikke kan redigere.
+- **Eldre verktøy:** `set_presentation_steps` og `step`-parameteren virker til
+  S. Da fjernes de fra verktøylisten, og et kall med det gamle navnet får et
+  svar som peker til de nye og ber om at verktøylisten oppdateres. En
+  oversetter beholdes ikke: den ville gitt to måter å skrive samme data på, og
+  kunne slettet forskyvninger den ikke kjenner.
+- `docs/AGENT_PRESENTATION_DESIGN.md`: få nøkkelbilder, hurtigkommandoer først,
+  bevegelse bare når den hjelper publikum.
+- Etter S må verktøylisten til Slaids Dev i ChatGPT oppdateres (Refresh).
+  Sluttrapporten sier det og lister endringene.
+
+### N. Arbeidsdeling, filansvar og rekkefølge
+
+Én eier per fil. Den som trenger en endring i en annens fil, avtaler den med
+eieren. Bare A øker skjemaversjonen.
+
+| Tråd | Eier | Leveranser |
+|---|---|---|
+| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `commands/keyframes.ts`, id-kartene, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
+| **B** Motor og avspilling | `keyframes/easing.ts`, `keyframes/motion.ts`, `keyframePlayback.ts`, `presentationCursor.ts`, `PresentationPlayer.tsx`, `PageTransitionStage.tsx` | **B1**: kurver, plan og tilstandsmaskin (rene funksjoner) · **B2**: spilleren |
+| **C** Rendring | `src/ui/slide/**`, `slide.css`, videoflatens synlighet | **C1**: provider, opasitet, forskyvning, bevegelseslaget, video, måling av rammer, `setLiveOffset` · **C2**: slidetittel, inndelinger og tittelpaneler · **C3**: skriving |
+| **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx` | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
+| **E** Filmstripe | `Filmstrip.tsx`, `FilmstripInsert.tsx`, `keyframes/filmstrip/` | **E1**: miniatyrer, operasjoner og piltaster |
+| **F** Hurtigvalg | `commands/keyframeShortcuts.ts`, `keyframes/presets.ts`, `commands/keyframePresets.ts`, `ui/editor/keyframes/shortcuts/` | **F1**: domenet · **F2**: kontrollene i flaten |
+| **G** Agenter | `src/agent/**`, serveradaptere, agentdokumentasjon | **G1**: operasjonene og forhåndsvisningen |
+| **H** Integrasjon | `docs/KEYFRAMES_QA.md`, testdekket, tverrgående e2e, ytelsesmåling | **H1**: testplan, dekk og målinger av dagens nivå · **H2**: sluttkontroll |
+
+**Når kan trådene starte?**
+
+| Start | Leveranser |
+|---|---|
+| Straks denne paragrafen er slått sammen | A1. B1 og D0 kan begynne mot typene over. H1s testplan |
+| Når A1 er slått sammen | C1, F1, H1s testdekk; B1 og D0 slås sammen |
+| Når B1 og C1 er slått sammen | B2, C2, C3, G1. C2 og C3 går etter hverandre, fordi begge endrer `ZoneContentFrame` og tittelen |
+| **Når eieren har vurdert prototypen**, og D0 og C1 er slått sammen | D1. Så E1 og F2, parallelt |
+| Når alt over er slått sammen | S, så H2 |
+
+Rekkefølge: § 24.2 → A1 → B1, D0, F1 → C1 → B2, C2 → C3 → G1 · etter
+vurderingen D1 → E1, F2 → S → H2. Uavhengige PR-er kan bytte plass. D1, E1 og F2
+venter på eierens egen vurdering (`REVIEW.md` § 6 punkt 3); ingen andre
+leveranser gjør det. S slås ikke sammen før H har kjørt referansesekvensen med
+bryteren på.
+
+Endrer vurderingen det lagrede formatet, gjør A det først, med en ny
+skjemaversjon hvis v32 er slått sammen. Overgangen i S får da neste nummer.
+
+**CI:** A legger `src/domain/keyframes/**` og `src/ui/editor/keyframes/**` inn i
+`scripts/ci-plan.mjs`, de første på nivå høy med området `presentasjon`.
+Trådene kjører målrettede tester; hele pakken kjøres i A1, C1, S og H2.
+
+**Testkroker**, bindende for D, E og H:
+
+- `present-view` beholder `data-page`, `data-page-count`, `data-animating` og
+  `data-transition`. `data-step` er indeksen til nøkkelbildet, og
+  `data-step-count` er antall nøkkelbilder etter det første. Nytt:
+  `data-playback="rest|moving|waiting"` og `data-held`.
+- Elementer med tilstand har `data-element-id` og
+  `data-element-state="visible|partial|hidden"`. De erstatter
+  `data-step-state`, og C1 tilpasser testene for trinn.
+- Scenen har `data-keyframe-preview="<nummer>"`. Test-id-er: `keyframes-workspace`,
+  `keyframe-thumb`, `keyframe-insert`, `keyframe-path`, `keyframe-elements`,
+  `keyframe-opacity`, `keyframe-x`, `keyframe-y`, `keyframe-scope`,
+  `keyframe-duration`, `keyframe-easing`, `keyframe-start`, `keyframe-play`,
+  `keyframe-audience`.
+
+### O. Akseptanse
+
+**Referansesekvensen** bygges gjennom det vanlige grensesnittet og prøves i
+redigering, forhåndsvisning, presentasjonsmodus og delt visning:
+
+1. Tom slide. Bare bakgrunnen vises.
+2. En venstrejustert tittelpille glir inn fra venstre mens den toner inn 0–100
+   %. Teksten er uskrevet.
+3. Automatisk: tittelen skrives på to sekunder, raskt først. Pillen står stille.
+4. Et bilde til venstre toner inn og lander fra y −30.
+5. Et kort med tittel til høyre lander på samme måte. Tittelpanelet er nede, og
+   begge tekstene er skjult.
+6. Tittelpanelet spretter opp. Innholdspanelet er delvis gjennomsiktig, og
+   panelet synes aldri gjennom det.
+7. Tittelteksten og innholdsteksten toner inn samtidig.
+
+Deretter endres bare forskyvningen i nøkkelbilde 4, og alt annet er uendret.
+
+**I tillegg:**
+
+- Sonenes rektangler er identiske i alle nøkkelbilder og uten nøkkelbilder.
+- Direkte hopp til hvert nøkkelbilde gir samme bilde som å spille seg dit.
+- Tilstander og timing i testdekket er skrevet ut for hånd, ikke hentet fra
+  koden (`AGENTS.md`, «Uavhengig fasit»).
+- Samlet opasitet per tegnet del er målt med nestede nivåer og ulik varighet, i
+  alle kortutforminger, med uskarphet, lysstyrke, skygge, gradient og mesh.
+- Bilder midt i bevegelsen (10, 50 og 90 %) for tittelpiller i alle seks
+  justeringsskifter, tittelpaneler i alle tre utforminger og skriving med
+  linjebrudd, aksentformatering, `æøå`, sammensatte tegn og emojier.
+- Raske trykk, forrige under bevegelse og ventetid, avslutning midt i en
+  automatisk serie: ingen foreldede hendelser.
+- Alle rader i tabellen i D, og angre og gjør om for hver.
+- Testdekket for trinn (§ 24.1 M) gir samme sluttbilder før og etter v33.
+- PDF og vanlige miniatyrer viser alt innhold. Skjult video spiller aldri.
+- Avdekking av tre kort tar ikke flere operasjoner enn i K.
+- **Ytelse**, målt av H før og etter på samme maskin: et drag og en animasjon
+  gir ingen React-tegning av sliden per bilde. En slide uten nøkkelbilder er
+  ikke tregere å redigere eller vise. Med 60 slides og 30 nøkkelbilder på den
+  aktive tegnes bare miniatyrene i og nær synsfeltet.
+- Redusert bevegelse, stor skjerm, telefon (avspilling) og tastatur.
+- Editoren, REST og MCP gir samme dokument for samme endring.
 
 ---
 
