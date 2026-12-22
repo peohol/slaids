@@ -32,20 +32,22 @@ export function snapStops(axis: DragAxis, fromPx: number, box: Rect, zone: Rect)
 }
 
 /**
- * Stoppet draget står fast i, eller `null`: det nærmeste innenfor `reach`,
- * som er `SNAP_PX` i slidens enheter.
+ * Stoppet draget står fast i, eller `null`: det nærmeste innenfor `SNAP_PX`.
+ * `scale` er skjermpiksler per enhet på sliden.
+ *
+ * Aksen må være i bevegelse før magneten drar i den: ellers ville en liten
+ * forskyvning nedover hoppet til midten når elementet dras bortover. Står
+ * elementet på et stopp fra før, holdes det der.
  *
  * Magneten endrer bare det som vises og lagres, aldri den oppsamlede
  * bevegelsen (`AxisDrag`), så elementet tar igjen pekeren når den går videre.
- * En akse draget ikke rører, fester seg aldri.
  */
-export function snapStop(delta: number, stops: readonly number[], reach: number): number | null {
-  if (delta === 0) return null
+export function snapStop(delta: number, stops: readonly number[], scale: number): number | null {
+  const moving = Math.abs(delta) * scale >= DRAG_THRESHOLD_PX
   const distance = (stop: number): number => Math.abs(delta - stop)
-  return stops.reduce<number | null>(
-    (best, stop) => (distance(stop) <= reach && (best === null || distance(stop) < distance(best)) ? stop : best),
-    null,
-  )
+  return stops
+    .filter((stop) => (moving || stop === 0) && distance(stop) * scale <= SNAP_PX)
+    .reduce<number | null>((best, stop) => (best === null || distance(stop) < distance(best) ? stop : best), null)
 }
 
 /** Kantene et element kan være forankret rett utenfor: den nedre og den øvre grensen på aksen. */

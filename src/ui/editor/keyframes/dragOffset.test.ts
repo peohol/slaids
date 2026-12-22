@@ -24,21 +24,32 @@ describe('magneten mot midtlinjene', () => {
     expect(snapStops('y', 0, pill, zone)).toEqual([0])
   })
 
-  it('fester innenfor rekkevidden, og slipper utenfor', () => {
-    expect(snapStop(25, [30], 8)).toBe(30)
-    expect(snapStop(38, [30], 8)).toBe(30)
-    expect(snapStop(21, [30], 8)).toBeNull()
-    expect(snapStop(39, [30], 8)).toBeNull()
+  it('fester innenfor 10 skjermpiksler, uansett hvor stor sliden vises', () => {
+    expect(snapStop(20, [30], 1)).toBe(30)
+    expect(snapStop(40, [30], 1)).toBe(30)
+    expect(snapStop(19, [30], 1)).toBeNull()
+    // I halv størrelse er 10 skjermpiksler 20 på sliden.
+    expect(snapStop(50, [30], 0.5)).toBe(30)
+    expect(snapStop(51, [30], 0.5)).toBeNull()
   })
 
   it('velger det nærmeste stoppet, uansett rekkefølge', () => {
-    expect(snapStop(14, [10, 20], 8)).toBe(10)
-    expect(snapStop(14, [20, 10], 8)).toBe(10)
-    expect(snapStop(17, [10, 20], 8)).toBe(20)
+    expect(snapStop(14, [10, 20], 1)).toBe(10)
+    expect(snapStop(14, [20, 10], 1)).toBe(10)
+    expect(snapStop(17, [10, 20], 1)).toBe(20)
   })
 
-  it('rører ikke en akse draget står stille på', () => {
-    expect(snapStop(0, [3], 8)).toBeNull()
+  it('drar ikke i en akse før den er flyttet fire skjermpiksler', () => {
+    // Forskjøvet 6 px nedover, og dratt bortover: høyden skal stå.
+    expect(snapStop(0, [-6], 1)).toBeNull()
+    expect(snapStop(-3, [-6], 1)).toBeNull()
+    expect(snapStop(-4, [-6], 1)).toBe(-6)
+    expect(snapStop(-7, [-6], 0.5)).toBeNull()
+  })
+
+  it('holder det som står på midten fra før', () => {
+    expect(snapStop(2, [0], 1)).toBe(0)
+    expect(snapStop(11, [0], 1)).toBeNull()
   })
 })
 

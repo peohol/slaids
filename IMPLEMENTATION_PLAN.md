@@ -6301,11 +6301,16 @@ i flaten i første omgang (modellen har den uansett).
   dem.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
 - **Magnetisk feste** (`dragOffset.ts`, eierens ønske etter prototypen): et drag
-  fester seg til den loddrette og den vannrette midtlinjen i sonen innholdet
-  hører til, og til den ordinære plassen når den er en annen, innenfor 10
-  skjermpiksler. Midtlinjen vises mens draget er festet. Hver akse fester seg
-  for seg, og en akse draget ikke rører, står. Dras flere samtidig, gjelder det
-  nærmeste festet blant dem. Tallfeltene fester seg ikke.
+  fester seg innenfor 10 skjermpiksler der midten av elementet står på den
+  loddrette eller vannrette midtlinjen i sonen det hører til. For innhold, som
+  fyller sonen, er det forskyvning 0. Slidetittelen fester seg både på sin
+  ordinære plass og midt i tittelsonen. Hver akse fester seg for seg, og først
+  når draget har gått 4 skjermpiksler langs den; det som står på midten fra før,
+  holdes der. Dras flere samtidig, gjelder det nærmeste festet blant dem. Mens
+  draget er festet, vises midtlinjen gjennom hele sonen, i en annen farge enn
+  linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
+  oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
+  Tallfeltene fester seg ikke.
 - **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
   én kommando når det slippes. Når draget står på grensen for å være helt
