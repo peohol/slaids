@@ -6311,9 +6311,8 @@ i flaten i første omgang (modellen har den uansett).
   tiden, leses den lenger tilbake, høyst ett sekund; ellers ville et langsomt
   drag ikke fått valgt akse. Låsen skifter først når vinduet har minst 5
   slide-px bevegelse og den andre aksen er minst 1,8 ganger så stor. Posisjonen
-  langs aksen man forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
-  Tallene er de prototypen er prøvd med, og kan justeres når eieren har kjent på
-  dem.
+  langs aksen man forlater, står. Å trykke eller slippe Shift midt i et drag gir
+  ingen hopp. Tallene er de prototypen er prøvd med.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
 - **Magnetisk feste** (`dragOffset.ts`, eierens ønske etter prototypen): et drag
   fester seg innenfor 10 skjermpiksler der midten av elementet står på den
