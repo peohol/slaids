@@ -235,14 +235,15 @@ export function buildKeyframesDeck(cardStyle: TitledCardStyle = 'joined') {
     ]),
   )
 
-  const pillText = untitled('Tittelpillen flyttes mellom kantene og midten.')
+  const pillCard = titled('Panelet', 'Tittelpillen flyttes mellom kantene og midten.')
   const titlePill = slideWith(
     alignedTitle('En tittel som flytter seg', 'left'),
-    createLeaf(pillText),
+    createLeaf(pillCard),
     sequence('titlePill', [
       [null, {}],
       [null, { [TITLE_NODE_ID]: { align: 'center' } }],
-      [null, { [TITLE_NODE_ID]: { align: 'right' } }],
+      // Panelet er nede, og bare det skjuler teksten i det.
+      [null, { [TITLE_NODE_ID]: { align: 'right' }, [cardTitleElementId(pillCard.id)]: { panel: 'down' } }],
       [null, {}],
       [null, { [TITLE_NODE_ID]: { align: 'right' } }],
       [null, { [TITLE_NODE_ID]: { align: 'center' } }],
@@ -380,7 +381,14 @@ export function buildKeyframesDeck(cardStyle: TitledCardStyle = 'joined') {
         mesh: meshGlass.id,
         meshText: fieldOf(meshGlass),
       },
-      titlePill: { ...title, card: pillText.id, text: fieldOf(pillText) },
+      titlePill: {
+        ...title,
+        card: pillCard.id,
+        panel: cardTitleElementId(pillCard.id),
+        panelText: cardTitleTextElementId(pillCard.id),
+        body: cardBodyElementId(pillCard.id),
+        text: fieldOf(pillCard),
+      },
       writing: {
         ...title,
         all: writing.root.id,
@@ -585,7 +593,7 @@ export const EXPECTED_KEYFRAMES: ExpectedPages = {
   titlePill: [
     {},
     { title: { align: 'center' } },
-    { title: { align: 'right' } },
+    { title: { align: 'right' }, panel: { hidden: true, panel: 'down' }, panelText: { hidden: true } },
     {},
     { title: { align: 'right' } },
     { title: { align: 'center' } },
@@ -669,4 +677,31 @@ export const EXPECTED_KEYFRAMES: ExpectedPages = {
     { titleText: { written: false }, subtitle: { opacity: 0.5 }, subtitleText: { opacity: 0.25 } },
     {},
   ],
+}
+
+/** Overgangen inn til et nøkkelbilde: hva som starter den, og hvor lenge den varer. */
+export interface ExpectedEntry {
+  /** Ventetiden når den kommer av seg selv, ellers `null` for et trykk. */
+  waitMs: number | null
+  /** Til den siste bevegelsen i den er ferdig, med forsinkelse og egne varigheter. */
+  totalMs: number
+}
+
+const click = (totalMs = 300): ExpectedEntry => ({ waitMs: null, totalMs })
+const auto = (waitMs: number, totalMs = 300): ExpectedEntry => ({ waitMs, totalMs })
+
+/** Overgangene på hver side, fra den inn til nøkkelbilde 2. */
+export const EXPECTED_ENTRIES: Record<KeyframedPage, readonly ExpectedEntry[]> = {
+  cover: [click(), click(600)],
+  reference: [click(), auto(0, 2000), click(), click(), click(), click()],
+  // Kortet bruker 800 ms inn til nøkkelbilde 2, og er det som varer lengst.
+  opacity: [click(800), click(), click(), click()],
+  surfaces: [click(), click(), click(600)],
+  titlePill: [click(), click(), click(), click(), click(), click()],
+  writing: [click(2000), click(1000), click(1000), click(600)],
+  edges: [click(), click(), click(), click(), click()],
+  // Det tredje kortet venter 200 ms og bruker så 400.
+  automatic: [auto(0), auto(500), auto(1000, 600), click()],
+  video: [click(), click()],
+  section: [click(), auto(0, 1000)],
 }
