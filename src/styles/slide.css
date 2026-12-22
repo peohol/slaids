@@ -1886,3 +1886,15 @@ button.interactive-page__activate:focus-visible {
 .pose-box:is(.title-pill, .slide-title) > .rich-doc {
   opacity: calc(var(--slaids-rest-part) * var(--slaids-part-text, 1));
 }
+
+/*
+ * Appen gir alt en ørliten overgang ved redusert bevegelse (`global.css`). For
+ * verdier som arves, som `visibility`, ville den gått videre ett nivå om gangen
+ * nedover, og nøkkelbildet kommet etter noen bilder i stedet for straks.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .pose-box,
+  .pose-box * {
+    transition-duration: 0s !important;
+  }
+}
