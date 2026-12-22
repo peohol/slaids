@@ -6142,10 +6142,12 @@ interface PropertyTrack {
   og den samplede funksjonen (`easingCss`, `easingProgress`). `spring` går
   omtrent 10 % over målet én gang og legger seg til ro. For opasitet og skriving
   brukes `ease-out` i stedet, så verdiene aldri går over grensen eller baklengs;
-  byttet står alt i sporet. For `panel` speiles den delen som går over målet, så
-  tittelpanelet spretter tilbake fra endestillingen og aldri forbi den; ellers
-  ville det åpnet seg en glipe mot innholdspanelet. Rendreren leser derfor
-  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen.
+  byttet står alt i sporet. For `panel` og `align` speiles den delen som går
+  over målet, så tittelpanelet og en justert tittel spretter tilbake fra
+  endestillingen og aldri forbi den; ellers ville det åpnet seg en glipe mot
+  innholdspanelet, eller teksten ville gått ut over kanten. Rendreren leser
+  forløpet med `trackEasingCss` og `trackProgress`, som kjenner regelen. I
+  nettlesere uten CSS `linear(…)` lander disse to mykt i stedet.
 - **Bakover** spilles overgangen til nøkkelbildet man forlater, baklengs: samme
   spor, uten forsinkelser, høyst 300 ms, `ease-in-out`. En lang skriveeffekt
   skal ikke holde foredragsholderen igjen.
