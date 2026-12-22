@@ -273,6 +273,13 @@ export const TRANSITION_RULE = `Overganger mellom slides er standard av: sidene 
 export const PRESENTATION_STEPS_RULE = `Presentasjonstrinn styrer når publikum ser hva på en slide: hvert trinn er ett trykk på «neste» og kan avdekke, skjule eller fremheve hele kort, bilder og grupper av dem. Gradvis avdekking passer når publikum ellers ville lest foran det du sier – en rekke argumenter, en prosess i steg, et spørsmål før svaret. Fremheving passer når én del av en kompleks slide skal diskuteres mens resten står som kontekst (de andre tones ned til ${DEFAULT_DIM_OPACITY} som standard). Bruk få trinn og bare der det har en pedagogisk grunn – ikke på hver slide, ikke for å avdekke hvert kort én for én når de uansett leses som helhet, og ikke som pynt. Behold standardvarighetene (${STEP_DEFAULT_MS.reveal} ms for avdekk og skjul, ${STEP_DEFAULT_MS.highlight} ms for fremheving). Trinn endrer aldri layout: et skjult kort beholder plassen sin, så sliden må fortsatt være komponert som en helhet, og PDF og miniatyrer viser alt innhold.`
 
 /**
+ * Nøkkelbilder (§ 24.2 M): få, laget med hurtigkommandoene, og bevegelse bare
+ * når den hjelper publikum.
+ */
+export const KEYFRAMES_RULE =
+  'Bruk nøkkelbilder bare der rekkefølgen hjelper publikum: når de ellers leser foran det du sier, eller når én del av en kompleks slide skal diskuteres. De fleste slides trenger ingen. Hold sekvensen kort, og la standardvarigheten stå. Bevegelse – forskyvning, sprett, skriveeffekt og titler som flytter seg – skal vise noe, for eksempel at to ting hører sammen, og aldri være pynt. Et skjult element beholder plassen sin, så sliden må fortsatt være komponert som en helhet. Rendre de viktigste nøkkelbildene og se på dem før du leverer.'
+
+/**
  * The self-check, which is about noticing a pattern rather than avoiding one.
  *
  * It asks the agent to re-examine the material, not to make the next slide look
