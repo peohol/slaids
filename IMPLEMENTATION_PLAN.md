@@ -5866,8 +5866,9 @@ som manuell aksept.
 **Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
 hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
 med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
-forskyvning, bevegelse og skjult video (H). Ingen flate skriver nøkkelbilder
-ennå. Formulert på grunnlag av
+forskyvning, bevegelse og skjult video (H). B1 og B2 er bygget (22.12.2026):
+kurvene, bevegelsesplanen, tilstandsmaskinen og spilleren (F og G). Ingen flate
+skriver nøkkelbilder ennå. Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.

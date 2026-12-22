@@ -67,24 +67,39 @@ async function present(page: Page, deck: Presentation) {
   return view
 }
 
-/** Trykk en tast og stopp bevegelsen før den er kommet noe sted. */
+/**
+ * Trykk en tast og stopp bevegelsen før den er kommet noe sted.
+ *
+ * Tidtakeren spilleren avslutter bevegelsen med, holdes også igjen. Ellers
+ * ville målingene vært et kappløp med den. `landPose` lar den gå av.
+ */
 async function pressAndFreeze(page: Page, key: string): Promise<void> {
   await page.evaluate((pressed) => {
-    const poseAnimations = () =>
-      document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
-    const earlier = new Set(poseAnimations())
+    const host = window as unknown as { heldTimers: (() => void)[] }
+    host.heldTimers = []
+    const { setTimeout } = window
+    window.setTimeout = ((run: () => void, ms?: number) =>
+      ms !== undefined && ms > 50 ? -host.heldTimers.push(run) : setTimeout(run, ms)) as typeof window.setTimeout
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: pressed, bubbles: true, cancelable: true }))
     return new Promise<void>((done) => {
       const freeze = (): void => {
-        // Bevegelsen trykket avbryter, står til den nye er tegnet.
         const animations = poseAnimations()
-        if (animations.length === 0 || animations.some((animation) => earlier.has(animation))) return void requestAnimationFrame(freeze)
+        if (animations.length === 0) return void requestAnimationFrame(freeze)
         animations.forEach((animation) => animation.pause())
+        window.setTimeout = setTimeout
         done()
       }
+      const poseAnimations = () =>
+        document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).target?.closest('.pose-box'))
       freeze()
     })
   }, key)
+}
+
+/** La en stoppet bevegelse være ferdig, slik den blir når tiden er gått. */
+async function landPose(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { heldTimers: (() => void)[] }).heldTimers.splice(0).forEach((run) => run()))
+  await expect(presentView(page)).not.toHaveAttribute('data-animating', /.*/)
 }
 
 /** Sett hele bevegelsen på ett tidspunkt. */
@@ -419,7 +434,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     await seek(page, 0)
     expect((await x()) - start, 'uten hopp').toBeCloseTo(50, 0)
     expect((await drawn(page, { kort: '[data-element-id="kortet"]' })).kort.opacity, 'uten blink').toBeCloseTo(0.4, 2)
-    await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+    await landPose(page)
     expect((await x()) - start).toBeCloseTo(0, 0)
   })
 
@@ -443,7 +458,7 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     const start = await x()
     for (let step = 0; step < 2; step += 1) {
       await pressAndFreeze(page, 'ArrowRight')
-      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+      await landPose(page)
     }
     expect((await x()) - start).toBeCloseTo(-200, 0)
     await pressAndFreeze(page, 'ArrowLeft')
