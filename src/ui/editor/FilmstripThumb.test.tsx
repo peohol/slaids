@@ -101,10 +101,15 @@ describe('miniatyrene', () => {
     expect(draw(withSlide(deck, { keyframes: timed }), timed)).toEqual([])
   })
 
-  it('endres sliden eller temaet, tegnes alle bildene av den', () => {
+  it('endres sliden, tegnes alle bildene av den', () => {
     draw(deck, keyframes)
-    expect(draw(withSlide(deck, { hasTitle: false } as Partial<Slide>), keyframes)).toHaveLength(3)
-    const themed = { ...deck, theme: { ...deck.theme, id: 'et-annet' } as Presentation['theme'] }
-    expect(draw(themed, keyframes)).toHaveLength(3)
+    expect(draw(withSlide(deck, { hasTitle: false } as Partial<Slide>), keyframes)).toEqual([ordinary, posed, posed])
+  })
+
+  it('endres bare en skrift i temaet, tegnes alle bildene', () => {
+    draw(deck, keyframes)
+    const fonts = { ...deck.theme.fonts, base: 'plus-jakarta-sans' }
+    expect(fonts).not.toEqual(deck.theme.fonts)
+    expect(draw({ ...deck, theme: { ...deck.theme, fonts } }, keyframes)).toEqual([ordinary, posed, posed])
   })
 })
