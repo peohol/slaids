@@ -1,0 +1,51 @@
+/** Redigeringsflaten «Nøkkelbilder» i nettlesertestene: åpne den, og finne det den viser. */
+
+import type { SlideTitleStyle } from '../src/domain/constants'
+import { expect, type Page } from './fixtures'
+import { openImportedDeck } from './deckArchive'
+import { motionSettled, stage, themeWorkspace } from './helpers'
+import { KEYFRAMES_DECK_PAGES, buildKeyframesDeck, type AuthoredPage } from './keyframesDeck'
+
+/**
+ * Åpne testpresentasjonen på `name`, med flaten foldet ut. `bare` tar bort
+ * nøkkelbildene på siden først, og `titleStyle` bytter utformingen av slidetitlene.
+ */
+export async function openKeyframes(
+  page: Page,
+  name: AuthoredPage,
+  { bare = false, titleStyle }: { bare?: boolean; titleStyle?: SlideTitleStyle } = {},
+) {
+  const { deck, elements, slideIds } = buildKeyframesDeck()
+  const slide = deck.slides.find(({ id }) => id === slideIds[name])
+  if (bare && slide && 'keyframes' in slide) delete slide.keyframes
+  if (titleStyle) deck.theme.slideTitleStyle = titleStyle
+  await openImportedDeck(page, deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
+  await page.getByTestId('filmstrip-item').nth(KEYFRAMES_DECK_PAGES[name] - 1).getByTestId('filmstrip-thumb').click()
+  await page.getByTestId('bottom-surface-keyframes').click()
+  await motionSettled(themeWorkspace(page))
+  await expect(viewport(page)).toHaveAttribute('data-keyframe-preview', bare || name === 'plain' ? '0' : '1')
+  return elements
+}
+
+export const viewport = (page: Page) => page.getByTestId('stage-viewport')
+export const badge = (page: Page) => page.getByTestId('keyframe-stage-badge')
+export const path = (page: Page) => page.getByTestId('keyframe-path')
+export const selected = (page: Page) => page.getByTestId('keyframe-selected')
+export const row = (page: Page, id: string) => page.locator(`[data-testid="keyframe-element"][data-target="${id}"]`)
+export const element = (page: Page, id: string) => stage(page).locator(`[data-element-id="${id}"]`)
+
+/** Gå videre til nøkkelbilde `number`. Et trykk midt i en overgang fullfører bare den. */
+export async function playTo(page: Page, number: number, next = () => page.keyboard.press('ArrowRight')): Promise<void> {
+  const there = `Nøkkelbilde ${number} av`
+  await expect(async () => {
+    if (!(await badge(page).textContent())!.includes(there)) await next()
+    await expect(badge(page)).toContainText(there, { timeout: 100 })
+  }).toPass()
+}
+
+/** Velg det siste nøkkelbildet i filmstripen. */
+export async function selectLast(page: Page): Promise<void> {
+  const [, count] = /av (\d+)/.exec((await badge(page).textContent())!)!
+  await page.getByTestId('keyframe-thumb').last().click()
+  await expect(badge(page)).toHaveText(`Nøkkelbilde ${count} av ${count}`)
+}

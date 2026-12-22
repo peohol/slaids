@@ -53,6 +53,8 @@ export interface KeyframeWorkspaceState {
   selection: readonly ElementId[]
   /** Scenen viser nøyaktig det publikum ser, uten omriss og markeringer. */
   audience: boolean
+  /** Om hurtigkommandoene lager et nytt nøkkelbilde (`new`) eller endrer det valgte (`this`). */
+  shortcutInto: 'new' | 'this'
   /** Elementet pekeren er over i stien eller i «Alle elementer»; scenen viser hvor det er. */
   pointed: ElementId | null
   /** Forhåndsvisningen som pågår. */
@@ -83,6 +85,7 @@ export interface KeyframeWorkspaceState {
   select: (elements: readonly ElementId[]) => void
   point: (element: ElementId | null) => void
   setAudience: (audience: boolean) => void
+  setShortcutInto: (into: 'new' | 'this') => void
   play: (preview: KeyframePreview) => void
   /** Avspilleren er kommet til dette nøkkelbildet. */
   reach: (keyframeId: string) => void
@@ -97,6 +100,7 @@ export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) =>
   slideId: null,
   ...FRESH,
   audience: false,
+  shortcutInto: 'new',
   previewRun: 0,
   measured: new Map(),
 
@@ -129,6 +133,7 @@ export const useKeyframeWorkspace = create<KeyframeWorkspaceState>((set, get) =>
     if (get().pointed !== pointed) set({ pointed })
   },
   setAudience: (audience) => set({ audience }),
+  setShortcutInto: (shortcutInto) => set({ shortcutInto }),
   play: (preview) => {
     const { keyframeId, previewRun } = get()
     if (keyframeId !== null) set({ preview, previewRun: previewRun + 1, previewKeyframeId: null, pointed: null })
