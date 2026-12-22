@@ -62,7 +62,7 @@ function prefersReducedMotion(): boolean {
 }
 
 export interface PageTransitionStageProps {
-  /** Siden som vises nå, og trinnet den står i. */
+  /** Siden som vises nå, og nøkkelbildet den står i. */
   page: DeckPage | undefined
   step: number
   /** Siste navigasjon: det samme objektet til neste. */
@@ -73,6 +73,12 @@ export interface PageTransitionStageProps {
   transitionBetween: (from: number, to: number) => PlayedTransition
   /** Meldes når en overgang begynner og slutter, også når den avbrytes. */
   onTransitionChange?: (kind: AnimatedKind | null) => void
+  /**
+   * Meldes når sidebyttet `motion` står: når overgangen er ferdig eller
+   * avbrutt, og med en gang når den aldri ble spilt. Først da begynner
+   * ventetiden før et automatisk nøkkelbilde (§ 24.2 G).
+   */
+  onPageSettled?: (motion: CursorMotion) => void
 }
 
 export function PageTransitionStage({
@@ -82,6 +88,7 @@ export function PageTransitionStage({
   renderPage,
   transitionBetween,
   onTransitionChange,
+  onPageSettled,
 }: PageTransitionStageProps) {
   const [shown, setShown] = useState<Shown>({ page, step, motion })
   const [run, setRun] = useState<TransitionRun | null>(null)
@@ -131,6 +138,11 @@ export function PageTransitionStage({
       onTransitionChange?.(null)
     }
   }, [run, onTransitionChange])
+
+  // En overgang som spilles, hører alltid til siste navigasjon (over), så uten en står siden.
+  useLayoutEffect(() => {
+    if (!run && motion.kind === 'page') onPageSettled?.(motion)
+  }, [run, motion, onPageSettled])
 
   const style = run ? ({ '--present-transition-ms': `${run.transition.durationMs}ms` } as CSSProperties) : undefined
 

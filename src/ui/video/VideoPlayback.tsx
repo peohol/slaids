@@ -60,6 +60,11 @@ export interface VideoPlaybackCapability {
   openLarge: ((video: VideoMedia, key: string) => void) | null
   /** Om en stor visning er åpen – da er alle andre spillere på siden stanset. */
   largeOpen: boolean
+  /**
+   * Lukk den store visningen av denne videoen, om den er åpen: videoen er
+   * skjult for publikum i nøkkelbildet sliden er kommet til (§ 24.2 H).
+   */
+  closeLarge: ((key: string) => void) | null
   /** En kort beskjed utenfor spilleren, på flaten seeren faktisk ser. */
   notify: (message: string) => void
   /**
