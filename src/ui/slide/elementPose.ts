@@ -98,6 +98,20 @@ export function poseBoxes(slide: KeyframedSlide): PoseBoxes {
   return boxes
 }
 
+/**
+ * Det som ville vært skjult også på sin ordinære plass: uten opasitet, eller
+ * bak et innhold som tittelpanelet er trukket ned bak. Resten av det
+ * `resolvePose` skjuler, står bare utenfor sliden.
+ */
+export function hiddenInPlace(slide: KeyframedSlide, pose: SlidePose): ReadonlySet<ElementId> {
+  const hidden = new Set<ElementId>()
+  for (const { id, parentId } of slideElements(slide)) {
+    const own = pose.get(id)
+    if (own?.opacity === 0 || own?.panel === 'down' || (parentId !== null && hidden.has(parentId))) hidden.add(id)
+  }
+  return hidden
+}
+
 function shownState({ hidden, opacity }: ResolvedElement): ShownState {
   if (hidden) return 'hidden'
   return opacity < 1 ? 'partial' : 'visible'

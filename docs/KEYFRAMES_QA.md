@@ -7,8 +7,8 @@ krav, hva som ses etter for hånd, og ytelsen før endringen. Testkrokene er de 
 
 | Leveranse | Innhold | Når |
 | --- | --- | --- |
-| **H1, denne planen** | Fasiten, testfordelingen og målingene av dagens nivå | Nå |
-| **H1, testdekket** | `e2e/keyframesDeck.ts` med forventningene og enhetstesten som holder domenet mot dem | Når A1 er slått sammen |
+| **H1, denne planen** | Fasiten, testfordelingen og målingene av dagens nivå | Ferdig |
+| **H1, testdekket** | `e2e/keyframesDeck.ts` med forventningene, og `src/domain/keyframesTestDeck.test.ts` som holder domenet mot dem | Ferdig |
 | **Nettlesertestene** | Skrives mens B2, C1–C3, D1, E1 og F2 slås sammen, én fil per flate | Underveis |
 | **Port før S** | Referansesekvensen bygget og spilt med `?nokkelbilder` | Når alt over er slått sammen |
 | **H2** | Hele listen i «Sluttkontroll» | Etter S |
@@ -31,15 +31,17 @@ fasit som ikke er hentet fra koden.
 ## Testdekket
 
 `e2e/keyframesDeck.ts` bygges med appens egne domenefunksjoner, og kan bygges i
-alle tre kortutforminger (sammenhengende, fane, svevende). Forventningene
-skrives for hånd fra tabellene under, aldri med `slidePoseAt`, `resolvePose`
-eller `motionPlan`.
+alle tre kortutforminger (sammenhengende, fane, svevende). Slidetitlene er
+piller som går ut til kanten. Forventningene (`EXPECTED_KEYFRAMES`) er skrevet
+for hånd, aldri med `slidePoseAt`, `resolvePose` eller `motionPlan`: samlet
+opasitet og forskyvning, om elementet er skjult, og justering, panel og skriving
+for hvert element i hvert nøkkelbilde.
 
 | Side | Innhold | Prøver |
 | --- | --- | --- |
 | 1 | Forside med animert mesh, tittel og undertittel, tre nøkkelbilder | Tittel og undertittel hver for seg; mesh uten omstart |
 | 2 | Referansesekvensen, sju nøkkelbilder | § 24.2 O |
-| 3 | Gruppe med et kort med tittel og to delfelt, ulik varighet per nivå | Samlet opasitet |
+| 3 | Gruppe med to elementer: et kort med tittel og to delfelt, og et vanlig kort. Fem nøkkelbilder: ordinært, 0,5 på fire nivåer med ulik varighet, gruppen 0,5 over kortet 0,35, gruppen x 40 over kortet x 10, og gruppen x 40 over kortet forankret til venstre | Samlet opasitet og «Strukturendringer» |
 | 4 | Tre gjennomsiktige kort med uskarphet, lysstyrke, skygge, gradient og mesh, i en delt gruppe | Effektene overlever nøkkelbildene |
 | 5 | Slidetittel med pille, sju nøkkelbilder: venstre, midten, høyre, venstre, høyre, midten, venstre | Alle seks justeringsskifter |
 | 6 | Skriving: lang tekst med linjebrudd, aksentformatering, `æøå`, sammensatte tegn og emojier | Skriving begge veier |
@@ -48,6 +50,10 @@ eller `motionPlan`.
 | 9 | Videosone som er skjult i første nøkkelbilde, og en som skjules mens den spiller | Video |
 | 10 | Inndeling med nøkkelbilder på tittel og undertittel | Inndelinger |
 | 11 | Innholdsslide uten nøkkelbilder | Samme DOM som før |
+
+Side 12 er referanselisten, avledet av henvisningen på side 6. Gruppen på side 3
+må ha to elementer: Med bare ett er gruppen og elementet samme objekt
+(`sameAs`), og nivåene kan ikke prøves hver for seg.
 
 Testdekket for trinn (`e2e/stepsDeck.ts`) beholdes ved siden av.
 `expectedPositions` der er skrevet for hånd og blir fasiten for omregningen:
@@ -58,7 +64,8 @@ Testdekket for trinn (`e2e/stepsDeck.ts`) beholdes ved siden av.
 ### Referansesekvensen (side 2)
 
 Tallene er **egne verdier**. Tomt felt er den ordinære verdien.
-Innholdspanelet er gjennomsiktig i sin ordinære utforming.
+Innholdspanelet er gjennomsiktig i sin ordinære utforming. «Innholdstekst» er
+delfeltet (`#field:`), ikke innholdspanelet (`#body`), som er ordinært hele veien.
 
 | Element | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -94,7 +101,7 @@ for felt.
 
 ### Samlet opasitet (side 3)
 
-Egne verdier: gruppen 0,5, kortet 0,5, innholdspanelet 0,8, delfelt 1 0,5.
+Egne verdier i nøkkelbilde 2: gruppen 0,5, kortet 0,5, innholdspanelet 0,8, delfelt 1 0,5.
 
 | Tegnet del | Regnestykke | Samlet |
 | --- | --- | --- |
@@ -151,6 +158,10 @@ Antall steg per tekst telles for hånd:
 | 🇳🇴 (flagg) | 1 |
 | 👍🏽 (med hudfarge) | 1 |
 | Et bilde, et punktmerke eller en henvisning i teksten | 1 |
+
+På side 6 har teksten i det midterste kortet 10 steg (6 + 1 + 1 + 1 + 1), og
+teksten i det høyre 10: punktene `Én` og `To` med hvert sitt merke (3 + 3),
+`Se` med en henvisning (3) og bildet (1).
 
 ## Målinger midt i bevegelsen
 
@@ -210,8 +221,8 @@ som før, felt for felt) og **gjør om**, og til slutt lagring og ny innlasting.
 | --- | --- |
 | Flytte et kort til en annen sone på sliden | Kortets tilstand følger med |
 | Dele sonen til et kort med tilstand | Kortet beholder sin; den nye sonen er synlig i alle nøkkelbilder |
-| Slette søsken, så gruppen på 0,5 forsvinner over et kort på 0,35 | Kortet får 0,175. Bildet er likt før og etter |
-| Som over, med gruppen flyttet x 40 og kortet x 10 | Kortet får x 50; er kortet forankret til en kant, beholder det kanten |
+| Slette søskenet på side 3, så gruppen på 0,5 forsvinner over kortet på 0,35 (nøkkelbilde 3) | Kortet får 0,175. Bildet er likt før og etter |
+| Som over, i nøkkelbilde 4 og 5 | Kortet får x 50; der det er forankret til kanten, beholder det kanten |
 | Slette et kort, et delfelt, en bildetekst og slidetittelen | Tilstanden er borte, og ingen referanser står igjen |
 | Gjøre et kort med tittel om til et uten | Kortets og delfeltets tilstand består. Delene som ikke finnes lenger, mister sin |
 | Duplisere sliden | Samme sekvens; ingen id-er felles med originalen |
@@ -230,7 +241,8 @@ De beholdes til S som sikring for det som finnes i dag.
 | `presentation-steps.spec.ts`, `-share-auth`, `-compact`, `stepsPlayer.ts` | Leser `data-element-state` i stedet for `data-step-state` | Beholdes med dekket migrert fra v31: sluttbildene skal være de samme. Det som gjelder trinnflaten, slettes |
 | `presentation-step-effects.spec.ts` | Samme bytte | Slås sammen med `keyframes-motion.spec.ts` |
 | `steps-workspace.spec.ts` | Uendret | Slettes når `keyframes-workspace.spec.ts` dekker flaten |
-| `stepsTestDeck.test.ts` (domene og agent) | Uendret | Holder omregningen mot `expectedPositions`; agentdelen erstattes |
+| `stepsTestDeck.test.ts` (domene og agent) | Uendret | Omregningen holdes mot `expectedPositions` i `keyframesTestDeck.test.ts` allerede; delene som gjelder trinn, slettes |
+| `e2e/ytelse/nokkelbilder.maaling.ts` | `data-step` består | De to radene for arbeidsflaten åpner nøkkelbildeflaten i stedet for trinnflaten. Dekket er et v31-dokument og endres ikke |
 
 `stepsDeck.ts` bygger i dag trinnene med appens typer. S fjerner dem, så dekket
 lagres da som et v31-dokument i testene, slik at migreringen fortsatt prøves på
@@ -244,12 +256,15 @@ Målingene ligger i `e2e/ytelse/` og kjøres for seg, aldri i CI:
 npx playwright test -c e2e/ytelse
 ```
 
-Dekket har 60 sider, og side 30 har 30 tilstander. Fem runder, hver i en ny
-nettleserkontekst. **Tegninger** er slider React tegner på nytt per handling,
-talt i det ferdige bygget uten endringer i appen. De var like i alle rundene,
-utenom når dekket eller arbeidsflaten åpnes, der React noen ganger slår sammen
-en oppdatering. **Tidene** gjelder bare maskinen de er målt på. H2 måler
+Dekket har 60 sider, og side 30 har 30 tilstander. Det er et v31-dokument med
+trinn (`perfDeck.v31.json`), så begge versjonene måles på det samme. Fem runder,
+hver i en ny nettleserkontekst. **Tegninger** er slider React tegner på nytt per
+handling, talt i det ferdige bygget uten endringer i appen. De var like i alle
+rundene, utenom når dekket eller arbeidsflaten åpnes, der React noen ganger slår
+sammen en oppdatering. **Tidene** gjelder bare maskinen de er målt på. H2 måler
 derfor både versjonen før (`3a901df`) og etter på samme maskin, i samme økt.
+`3a901df` er eldre enn målingen: `e2e/ytelse/`, `e2e/deckArchive.ts` og
+`e2e/deckParts.ts` kopieres dit først.
 
 ### Dagens nivå
 

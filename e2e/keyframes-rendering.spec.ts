@@ -7,6 +7,8 @@
  * Tiden stoppes under målingene, så de ikke avhenger av hvor rask maskinen er.
  */
 
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
 import { expect, test, type Page } from './fixtures'
 import { openImportedDeck } from './deckArchive'
 import { watchForErrors } from './helpers'
@@ -15,11 +17,13 @@ import { createCardBody, createSubfield, createTitledCard, createUntitledCard } 
 import { TITLED_CARD_STYLES, type TitledCardStyle } from '../src/domain/constants'
 import { SECTION_SUBTITLE_NODE_ID, SECTION_TITLE_NODE_ID, TITLE_NODE_ID } from '../src/domain/geometry'
 import type { Fill } from '../src/domain/fill'
+import { slidePoseAt } from '../src/domain/keyframes/pose'
 import { createLeaf, createSplit } from '../src/domain/layout'
 import { createPresentation, createSection, createSlide } from '../src/domain/presentation'
 import { paragraphDoc, titleDoc } from '../src/domain/richdoc'
 import { withSurfaceOverrides } from '../src/domain/surfaceEffect'
 import type { ContentSlide, LayoutNode, Presentation, Slide } from '../src/domain/types'
+import type * as PoseMotion from '../src/ui/slide/poseMotion'
 import type { ElementMotion, ElementState, Keyframe } from '../src/domain/keyframes/types'
 
 const RED = '#c0392b'
@@ -152,6 +156,21 @@ async function drawnAt(page: Page, selector: string): Promise<{ x: number; y: nu
 }
 
 const state = (page: Page, id: string) => presentView(page).locator(`.present__page[data-role="current"] [data-element-id="${id}"]`)
+
+/** `poseMotion.ts` bygget for siden, siden flaten som drar elementer ikke finnes i appen ennå. */
+async function poseMotionScript(): Promise<string> {
+  const built = await build({
+    configFile: false,
+    logLevel: 'silent',
+    build: {
+      write: false,
+      lib: { entry: fileURLToPath(new URL('../src/ui/slide/poseMotion.ts', import.meta.url)), formats: ['iife'], name: 'poseMotion' },
+    },
+  })
+  const [bundle] = [built].flat()
+  if (!('output' in bundle)) throw new Error('Byggingen ga ingen fil')
+  return bundle.output[0].code
+}
 
 /* ------------------------------------------------------------------ */
 
@@ -301,6 +320,54 @@ test.describe('nøkkelbilder på sliden', { tag: '@omr-presentasjon' }, () => {
     expect(left.x + left.width, 'helt utenfor venstre kant').toBeLessThanOrEqual(0)
     expect(left.x + left.width, 'og ikke lenger enn skyggen krever').toBeGreaterThan(-60)
     await expect(state(page, ids.venstre)).toHaveAttribute('data-element-state', 'hidden')
+  })
+
+  test('et forankret kort som dras inn, vises med alt i seg, utenom det som er skjult av seg selv', async ({ page }) => {
+    const card = (id: string) => {
+      const body = { ...createCardBody(2), subfields: [
+        { ...createSubfield(paragraphDoc('Første felt')), id: `${id}-1` },
+        { ...createSubfield(paragraphDoc('Andre felt')), id: `${id}-2` },
+      ] }
+      return { ...createTitledCard('Kort utenfor'), id, body }
+    }
+    const slide: ContentSlide = {
+      ...createSlide({ root: createSplit('x', [1, 1], [createLeaf(card('helt')), createLeaf(card('delvis'))]) }),
+      keyframes: [
+        frame('1', {
+          helt: { x: 'left' },
+          delvis: { x: 'right' },
+          'delvis#title': { panel: 'down' },
+          'delvis#field:delvis-2': { opacity: 0 },
+        }),
+      ],
+    }
+    await present(page, deckOf(slide))
+    await page.addScriptTag({ content: await poseMotionScript() })
+    const drag = (id: string, x: number | null) =>
+      presentView(page).evaluate(
+        (root, { slide, pose, id, x }) => {
+          const { setLiveOffset } = (window as unknown as { poseMotion: typeof PoseMotion }).poseMotion
+          setLiveOffset(root.querySelector('.slide')!.parentElement!, slide, new Map(pose), id, x === null ? null : { x, y: 0 })
+        },
+        { slide, pose: [...slidePoseAt(slide, 0)!], id, x },
+      )
+    const visible = (ids: string[]) =>
+      presentView(page).evaluate(
+        (root, wanted) =>
+          wanted.filter((id) => getComputedStyle(root.querySelector(`.slide [data-element-id="${id}"]`)!).visibility === 'visible'),
+        ids,
+      )
+    const parts = (id: string) => ['', '#title', '#title-text', '#body', `#field:${id}-1`, `#field:${id}-2`].map((part) => id + part)
+
+    expect(await visible([...parts('helt'), ...parts('delvis')])).toEqual([])
+    await drag('helt', 400)
+    await drag('helt', 500)
+    expect(await visible(parts('helt'))).toEqual(parts('helt'))
+    await drag('delvis', -500)
+    expect(await visible(parts('delvis'))).toEqual(['delvis', 'delvis#body', 'delvis#field:delvis-1'])
+    await drag('helt', null)
+    await drag('delvis', null)
+    expect(await visible([...parts('helt'), ...parts('delvis')])).toEqual([])
   })
 
   for (const titlePill of [false, true]) {

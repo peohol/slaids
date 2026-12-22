@@ -5311,9 +5311,9 @@ per trinn (kan bli et valg senere).
 > - **C–F og trinndelene ellers** beskriver løsningen som er i drift til
 >   overgangen til nøkkelbilder er slått sammen (PR S i § 24.2 N), og reglene
 >   omregningen av eldre trinn bygger på (§ 24.2 L). Trinnene får ingen nye
->   funksjoner. Når C1 og B2 er slått sammen, er det § 24.2 G og H som sier
->   hvordan også trinn tegnes og spilles av. S fjerner delene som da er
->   historikk.
+>   funksjoner. C1 er bygget, så § 24.2 H sier hvordan også trinn tegnes. Når
+>   B2 er slått sammen, sier § 24.2 G hvordan de spilles av. S fjerner delene
+>   som da er historikk.
 
 ### Begreper
 
@@ -5603,6 +5603,10 @@ avstemmer.
 
 ### E. Rendring av trinntilstanden
 
+> **Endret 22.12.2026:** trinnene tegnes gjennom § 24.2 H, med
+> `PagePoseProvider` og `data-element-state` i stedet for `PageStepProvider` og
+> `data-step-state`. Resten av avsnittet er historikk.
+
 - Trinntilstanden gis **per side**, aldri i den dekkvide
   `SlideRenderContext` (som spilleren og editoren deler med filmstripen og
   alle miniatyrer). En egen provider, `PageStepProvider` med verdien
@@ -5789,8 +5793,9 @@ Navnene er bindende for D og F; endringer avtales med F.
   teksten eller bildet og opp til roten, er i ro nøyaktig 1 eller
   `dimOpacity`; et skjult element har i tillegg `visibility: hidden`.
 - Med trinntilstand: `.slide-zone[data-node-id]` får
-  `data-step-state="visible|hidden|dimmed|focused"`. Uten trinntilstand
-  finnes ikke attributtet. Grupper har ingen DOM.
+  `data-element-state="visible|partial|hidden"` (§ 24.2 H), der et nedtonet
+  element er `partial`. Uten trinntilstand finnes ikke attributtet. Grupper
+  har ingen DOM.
 - Editoren: scenen har `data-step-preview="N"` mens et trinn forhåndsvises.
   Test-id-er: `steps-workspace`, `steps-row` (med `data-step-index`, 0 =
   utgangstilstand), `steps-add`, `steps-duplicate`, `steps-delete`,
@@ -6335,15 +6340,29 @@ i flaten i første omgang (modellen har den uansett).
   nøkkelbilde (id), valgte elementer, «som publikum» og avspilling. D, E og F
   deler den og har ingen egne kopier av valget. Forsvinner nøkkelbildet eller
   elementet ved angring, velges nærmeste som finnes.
-- Trefftesting og hierarkisk valg som ren funksjon av rammer og hierarki.
+- Trefftesting og hierarkisk valg (`hitTest.ts`) som ren funksjon av rammer og
+  hierarki. Skyggen er ikke noe å trykke på, og et trykk velger aldri en gruppe;
+  den nås fra stien.
 - **Akselåsen** (`axisLock.ts`) som ren funksjon av pekerpunkter med tid:
   retningen avgjøres av bevegelsen de siste ca. 110 ms, aldri av avstanden fra
-  startpunktet. Låsen skifter først når vinduet har minst 5 slide-px bevegelse
-  og den andre aksen er minst 1,8 ganger så stor. Posisjonen langs aksen man
-  forlater, står. Å trykke eller slippe Shift midt i et drag gir ingen hopp.
-  Tallene er de prototypen er prøvd med, og kan justeres når eieren har kjent på
-  dem.
+  startpunktet. Går hånden så sakte at det ikke er blitt 5 slide-px på den
+  tiden, leses den lenger tilbake, høyst ett sekund; ellers ville et langsomt
+  drag ikke fått valgt akse. Låsen skifter først når vinduet har minst 5
+  slide-px bevegelse og den andre aksen er minst 1,8 ganger så stor. Posisjonen
+  langs aksen man forlater, står. Å trykke eller slippe Shift midt i et drag gir
+  ingen hopp. Tallene er de prototypen er prøvd med.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
+- **Magnetisk feste** (`dragOffset.ts`, eierens ønske etter prototypen): et drag
+  fester seg innenfor 10 skjermpiksler der midten av elementet står på den
+  loddrette eller vannrette midtlinjen i sonen det hører til. For innhold, som
+  fyller sonen, er det forskyvning 0. Slidetittelen fester seg både på sin
+  ordinære plass og midt i tittelsonen. Hver akse fester seg for seg, og først
+  når draget har gått 4 skjermpiksler langs den; det som står på midten fra før,
+  holdes der. Dras flere samtidig, gjelder det nærmeste festet blant dem. Mens
+  draget er festet, vises midtlinjen gjennom hele sonen, i en annen farge enn
+  linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
+  oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
+  Tallfeltene fester seg ikke.
 - **Et drag** flytter elementet direkte (`setLiveOffset` i
   `src/ui/slide/poseMotion.ts`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver

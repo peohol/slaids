@@ -23,7 +23,7 @@ import { trackEasingCss, trackProgress } from '../../domain/keyframes/easing'
 import { slideElements, type KeyframedSlide } from '../../domain/keyframes/elements'
 import type { Offset } from '../../domain/keyframes/offsets'
 import type { ElementId, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
-import { levelProperty, poseBoxes, type PoseBox } from './elementPose'
+import { hiddenInPlace, levelProperty, poseBoxes, type PoseBox } from './elementPose'
 
 /** Egenskapene laget beveger. */
 type MovedProperty = 'opacity' | 'x' | 'y'
@@ -244,12 +244,14 @@ export class PoseMotionLayer {
  * Direkte flytting
  * ------------------------------------------------------------------ */
 
-const live = new WeakMap<HTMLElement, Animation>()
+/** Flyttingen av hver boks under et drag. Den første er forskyvningen, resten viser delene i den. */
+const live = new WeakMap<HTMLElement, Animation[]>()
 
 /**
  * Flytt et element på den tegnede sliden mens det dras: `offset` er avstanden
  * fra der nøkkelbildet `pose` setter det, i slidens px. En gruppe flytter alt i
- * den, utenom det som er forankret til en slidekant.
+ * den, utenom det som er forankret til en slidekant. Det som er skjult bare
+ * fordi det står utenfor sliden, tegnes mens det dras.
  *
  * Verken React, dokumentet eller innholdstilpasningen merker noe. `null` setter
  * elementet tilbake; kall den etter at kommandoen med den nye forskyvningen er
@@ -269,19 +271,29 @@ export function setLiveOffset(
     if (!element || level < 0) continue
     const current = live.get(element)
     if (!offset) {
-      current?.cancel()
+      current?.forEach((animation) => animation.cancel())
       live.delete(element)
       continue
     }
     const along = (axis: 'x' | 'y'): number => (level < outermostMover(box, pose, axis, (other) => other === id) ? 0 : offset[axis])
-    // Et element som dras inn fra utsiden, må synes underveis.
-    const keyframes = [{ translate: `${along('x')}px ${along('y')}px`, visibility: 'visible' }]
+    const moved = [{ translate: `${along('x')}px ${along('y')}px`, offset: 0 }]
     if (current) {
-      ;(current.effect as KeyframeEffect).setKeyframes(keyframes.map((frame) => ({ ...frame, offset: 0 })))
+      ;(current[0].effect as KeyframeEffect).setKeyframes(moved)
       continue
     }
-    const animation = element.animate(keyframes.map((frame) => ({ ...frame, offset: 0 })), { duration: 1, composite: 'add', fill: 'both' })
-    animation.pause()
-    live.set(element, animation)
+    const hold = (target: HTMLElement, keyframes: Keyframe[], composite: CompositeOperation): Animation => {
+      const animation = target.animate(keyframes, { duration: 1, composite, fill: 'both' })
+      animation.pause()
+      return animation
+    }
+    const staysHidden = hiddenInPlace(slide, pose)
+    const outside = [box.id, ...box.parts.keys()].flatMap((part) => {
+      const drawn = elements.get(part)
+      return drawn?.dataset.elementState === 'hidden' && !staysHidden.has(part) ? [drawn] : []
+    })
+    live.set(element, [
+      hold(element, moved, 'add'),
+      ...outside.map((part) => hold(part, [{ visibility: 'visible', offset: 0 }], 'replace')),
+    ])
   }
 }

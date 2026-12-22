@@ -195,15 +195,19 @@ describe('direkte flytting', () => {
 
     move(ids.group, { x: 40, y: 10 })
     move(ids.group, { x: 55, y: 12 })
-    expect(running().map(({ target }) => target)).toEqual([box(root, ids.b), box(root, ids.c)])
-    expect(running().map(({ keyframes }) => keyframes[0].translate)).toEqual(['55px 12px', '0px 12px'])
-    for (const { options } of running()) expect(options.composite).toBe('add')
+    const moves = () => running().filter(({ keyframes }) => 'translate' in keyframes[0])
+    expect(moves().map(({ target }) => target)).toEqual([box(root, ids.b), box(root, ids.c)])
+    expect(moves().map(({ keyframes }) => keyframes[0].translate)).toEqual(['55px 12px', '0px 12px'])
+    for (const { options } of moves()) expect(options.composite).toBe('add')
     expect(root.innerHTML).toBe(html)
     move(ids.group, null)
     expect(running()).toEqual([])
 
     // Det forankrede kortet selv kan dras inn igjen.
     move(ids.c, { x: -80, y: 0 })
-    expect(running().map(({ target, keyframes }) => [target, keyframes[0].translate])).toEqual([[box(root, ids.c), '-80px 0px']])
+    expect(moves().map(({ target, keyframes }) => [target, keyframes[0].translate])).toEqual([[box(root, ids.c), '-80px 0px']])
+    // Det som bare er skjult fordi det står utenfor sliden, tegnes imens.
+    const shown = running().filter(({ keyframes }) => keyframes[0].visibility === 'visible').map(({ target }) => target)
+    expect(shown).toContain(box(root, ids.c))
   })
 })
