@@ -161,12 +161,50 @@ describe('egne hurtiginnstillinger', () => {
   })
 })
 
-describe('egne hurtiginnstillinger med feil type, som i JSON fra en agent', () => {
-  it.each([{ name: 5 }, { name: null }, { elementClass: 'kort' }, { values: null }, { values: [1] }, { values: { opacity: '1' } }])('%o avvises', (wrong) => {
-    const preset = { id: 'p', name: 'Min', elementClass: 'object' as const, values: { opacity: 0.5 } }
+describe('egne hurtiginnstillinger fra et kall med feil innhold, som i JSON fra en agent', () => {
+  const preset = { id: 'p', name: 'Min', elementClass: 'object' as const, values: { opacity: 0.5 } }
+  const wrongFields = [
+    { name: 5 }, { name: null }, { name: '' }, { elementClass: 'kort' }, { elementClass: null },
+    { values: null }, { values: [1] }, { values: 'x' }, { values: {} }, { values: { opacity: '1' } }, { values: { x: 1.5 } },
+    { values: { foo: 1 } }, { values: { constructor: 1 } }, { values: JSON.parse('{"__proto__": 1}') }, { values: { opacity: 1, foo: 1 } },
+  ]
+
+  it.each(wrongFields)('%j avvises', (wrong) => {
     const { deck } = fixture()
     expect(code(addKeyframePreset(deck, { ...preset, ...wrong } as KeyframePreset))).toBe('INVALID_KEYFRAME_PRESET')
     expect(code(updateKeyframePreset(value(addKeyframePreset(deck, preset)), { presetId: 'p', ...wrong } as never))).toBe('INVALID_KEYFRAME_PRESET')
+  })
+
+  it.each([[''], [5], [true], [null], [[]], [{}], ['builtin:min'], ['p']])('id %j avvises', (id) => {
+    const deck = value(addKeyframePreset(fixture().deck, preset))
+    expect(code(addKeyframePreset(deck, { ...preset, id: id as never }))).toBe('INVALID_KEYFRAME_PRESET')
+  })
+
+  it('det som godtas, kan alltid lastes inn igjen uendret', () => {
+    const odd = [undefined, null, '', ' ', 0, 1, 0.5, -1.5, true, false, 'left', 'up', 'down', 'object', 'text', [], {}, { opacity: 1 }, { foo: 1 }, { opacity: undefined }]
+    const start = value(addKeyframePreset(fixture().deck, preset))
+    const calls = odd.flatMap((each) => [
+      ...['id', 'name', 'elementClass', 'values'].flatMap((field) => [
+        addKeyframePreset(start, { ...preset, id: 'q', [field]: each }),
+        updateKeyframePreset(start, { presetId: 'p', [field]: each }),
+      ]),
+      ...['opacity', 'x', 'y', 'align', 'panel', 'written', 'foo'].flatMap((property) => [
+        addKeyframePreset(start, { ...preset, id: 'q', values: { [property]: each } }),
+        updateKeyframePreset(start, { presetId: 'p', values: { opacity: 0, [property]: each } }),
+      ]),
+    ])
+    const accepted = calls.flatMap((result) => (result.ok ? [result.value] : []))
+    expect(accepted.length).toBeGreaterThan(20)
+    for (const deck of accepted) {
+      const loaded = migratePresentation(JSON.parse(JSON.stringify(deck)))
+      expect(loaded.ok && loaded.value.keyframePresets, JSON.stringify(deck.keyframePresets)).toEqual(deck.keyframePresets)
+    }
+  })
+
+  it.each([[5], ['a'], [true], [null], [undefined], [{}], [[5]], [[]]])('elementIds %j avvises når en innstilling brukes', (elementIds) => {
+    const { deck, slide } = fixture()
+    const input = { slideId: slide.id, keyframeId: 'k1', presetId: builtIn('object', 'Skjult').id, elementIds: elementIds as never }
+    expect(code(applyKeyframePreset(deck, input))).toBe('INVALID_KEYFRAMES')
   })
 })
 

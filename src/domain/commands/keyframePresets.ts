@@ -9,30 +9,37 @@
 import { newKeyframePresetId } from '../ids'
 import { slideElements } from '../keyframes/elements'
 import { levelOf } from '../keyframes/levels'
-import { ELEMENT_CLASSES, presetsRefusal } from '../keyframes/model'
-import { isBuiltInPreset, keyframePresets, presetFitsLevel, presetProperties, presetValuesFor } from '../keyframes/presets'
+import { presetsRefusal } from '../keyframes/model'
+import {
+  BUILT_IN_PRESET_ID_PREFIX,
+  isBuiltInPreset,
+  keyframePresets,
+  presetFitsLevel,
+  presetProperties,
+  presetValuesFor,
+} from '../keyframes/presets'
 import type { ElementId, ElementValues, KeyframePreset } from '../keyframes/types'
 import { findSlide, touch } from '../presentation'
 import { isRecord } from '../record'
 import { err, ok, type Refusal, type Result } from '../result'
 import type { Presentation } from '../types'
+import { elementIdsRefusal } from './internal'
 import { setElementValues, type KeyframeScope } from './keyframes'
 
 const notFound = (presetId: string): Refusal => err('KEYFRAME_PRESET_NOT_FOUND', 'Fant ikke hurtiginnstillingen.', { presetId })
 
-/** Avvisningen av felt med feil type: over REST og MCP er de JSON. */
-function shapeRefusal({ name, elementClass, values }: Omit<KeyframePreset, 'id'>): Refusal | null {
-  if (typeof name !== 'string') return err('INVALID_KEYFRAME_PRESET', 'Navnet må være tekst.')
-  if (!ELEMENT_CLASSES.includes(elementClass)) {
-    return err('INVALID_KEYFRAME_PRESET', `Elementklassen må være en av: ${ELEMENT_CLASSES.join(', ')}.`, { elementClass })
-  }
-  return isRecord(values) ? null : err('INVALID_KEYFRAME_PRESET', 'Verdiene må være et objekt.')
-}
-
-/** Innstillingen slik den lagres: navnet uten luft rundt, og bare egenskapene den omfatter. */
+/**
+ * Innstillingen slik den lagres: navnet uten luft rundt, og bare egenskapene
+ * den omfatter. Felt med feil type går videre som de er og avvises av
+ * `presetsRefusal`: over REST og MCP er de JSON.
+ */
 function storedPreset({ id, name, elementClass, values }: KeyframePreset): KeyframePreset {
-  const covered = presetProperties({ values }).map((property) => [property, values[property]])
-  return { id, name: name.trim(), elementClass, values: Object.fromEntries(covered) }
+  return {
+    id,
+    name: typeof name === 'string' ? name.trim() : name,
+    elementClass,
+    values: isRecord(values) ? Object.fromEntries(presetProperties({ values }).map((property) => [property, values[property]])) : values,
+  }
 }
 
 /** Skriv listen, eller fjern feltet når den er tom. */
@@ -60,9 +67,10 @@ export function addKeyframePreset(
   presentation: Presentation,
   input: Omit<KeyframePreset, 'id'> & { id?: string },
 ): Result<Presentation> {
-  const refusal = shapeRefusal(input)
-  if (refusal) return refusal
-  const preset = storedPreset({ ...input, id: input.id ?? newKeyframePresetId() })
+  const preset = storedPreset({ ...input, id: input.id === undefined ? newKeyframePresetId() : input.id })
+  if (typeof preset.id === 'string' && preset.id.startsWith(BUILT_IN_PRESET_ID_PREFIX)) {
+    return err('INVALID_KEYFRAME_PRESET', 'Id-en er forbeholdt de innebygde hurtiginnstillingene.', { presetId: preset.id })
+  }
   return commitPresets(presentation, [...(presentation.keyframePresets ?? []), preset])
 }
 
@@ -76,8 +84,6 @@ export function updateKeyframePreset(
   const presets = [...presentation.keyframePresets!]
   const current = presets[at.value]
   const { name = current.name, elementClass = current.elementClass, values = current.values } = input
-  const refusal = shapeRefusal({ name, elementClass, values })
-  if (refusal) return refusal
   const next = storedPreset({ id: current.id, name, elementClass, values })
   if (JSON.stringify(next) === JSON.stringify(storedPreset(current))) return ok(presentation)
   presets[at.value] = next
@@ -101,10 +107,11 @@ export function applyKeyframePreset(
   const slide = findSlide(presentation, slideId)
   if (!slide) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.', { slideId })
   const elements = slideElements(slide, presentation.theme)
+  const refusal = elementIdsRefusal(slideId, elements, input.elementIds)
+  if (refusal) return refusal
   const values: Record<ElementId, ElementValues> = {}
   for (const elementId of input.elementIds) {
     const level = levelOf(elements, elementId)
-    if (level.length === 0) return err('INVALID_KEYFRAMES', 'Elementet finnes ikke på sliden.', { slideId, elementId })
     if (!presetFitsLevel(preset, level)) {
       return err('INVALID_KEYFRAME_PRESET', `«${preset.name}» passer ikke dette elementet.`, { slideId, elementId, presetId })
     }

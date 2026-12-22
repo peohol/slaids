@@ -9,12 +9,13 @@
 
 import { newKeyframeId } from '../ids'
 import { slideElements, type SlideElement } from '../keyframes/elements'
-import { shownElementId } from '../keyframes/levels'
+import { shownElement } from '../keyframes/levels'
 import { keyframeCount, slideKeyframes } from '../keyframes/pose'
 import type { ElementId, Keyframe } from '../keyframes/types'
 import { findSlide } from '../presentation'
 import { err, ok, type Result } from '../result'
 import type { Presentation } from '../types'
+import { elementIdsRefusal } from './internal'
 import { insertKeyframe, setKeyframes } from './keyframes'
 
 /** Det meste et element som ikke er fremhevet, vises med. */
@@ -48,8 +49,9 @@ class ElementTree {
     this.byId = new Map(elements.map((element) => [element.id, element]))
   }
 
-  has(id: ElementId): boolean {
-    return this.byId.has(id)
+  /** Elementet flaten viser for `id`. Det er der opasiteten skrives. */
+  shownId(id: ElementId): ElementId {
+    return shownElement(this.byId, id)
   }
 
   /** Fra det øverste nivået ned til og med elementet. */
@@ -67,7 +69,7 @@ class ElementTree {
 
   /** Målene slik flaten viser dem, uten dem som ligger inni et annet mål. */
   targets(ids: readonly ElementId[]): ElementId[] {
-    const shown = new Set(ids.map((id) => shownElementId(this.elements, id)))
+    const shown = new Set(ids.map((id) => this.shownId(id)))
     return [...shown].filter((id) => !this.path(id).some((above) => above.id !== id && shown.has(above.id)))
   }
 }
@@ -107,7 +109,7 @@ function shown(tree: ElementTree, keyframe: Keyframe, id: ElementId): Keyframe {
     if (!lifted) continue
     for (const child of tree.elements) {
       if (child.parentId !== above.id || child.id === path[level + 1].id) continue
-      next = withOpacity(next, shownElementId(tree.elements, child.id), 0)
+      next = withOpacity(next, tree.shownId(child.id), 0)
     }
   }
   if (opacityOf(next, id) === 0) next = withOpacity(next, id, 1)
@@ -123,37 +125,39 @@ function shown(tree: ElementTree, keyframe: Keyframe, id: ElementId): Keyframe {
 /**
  * Sekvensen endret av `edit`, som får alle nøkkelbildene og plassen til det
  * kommandoen virker i. En slide uten nøkkelbilder får det første i samme steg.
+ * `targets` har målene, eller er `null` for en kommando uten.
  */
 function runShortcut(
   presentation: Presentation,
-  input: KeyframeShortcutInput & { elementIds?: readonly ElementId[] },
+  input: KeyframeShortcutInput,
+  targets: Pick<ElementsInput, 'elementIds'> | null,
   edit: (keyframes: Keyframe[], at: number, tree: ElementTree) => Keyframe[],
 ): Result<Presentation> {
-  const { slideId, into = 'new', elementIds } = input
-  if (into !== 'new' && into !== 'this') return err('INVALID_ARGUMENT', 'Kommandoen virker enten i et nytt nøkkelbilde (new) eller i det valgte (this).', { into })
+  const { slideId, into = 'new' } = input
+  const keyframeId = input.keyframeId ?? undefined
+  if (into !== 'new' && into !== 'this') {
+    return err('INVALID_KEYFRAMES', 'Kommandoen virker enten i et nytt nøkkelbilde (new) eller i det valgte (this).', { slideId, into })
+  }
   const id = input.id ?? newKeyframeId()
   let prepared: Result<Presentation> = ok(presentation)
   const before = findSlide(presentation, slideId)
-  if (input.keyframeId === undefined && (!before || keyframeCount(before) === 0)) {
+  if (keyframeId === undefined && (!before || keyframeCount(before) === 0)) {
     prepared = insertKeyframe(presentation, { slideId, ...(into === 'this' ? { id } : {}) })
   }
-  if (prepared.ok && into === 'new') prepared = insertKeyframe(prepared.value, { slideId, after: input.keyframeId, id })
+  if (prepared.ok && into === 'new') prepared = insertKeyframe(prepared.value, { slideId, after: keyframeId, id })
   if (!prepared.ok) return prepared
 
   const slide = findSlide(prepared.value, slideId)
   if (!slide) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.', { slideId })
   const keyframes = [...slideKeyframes(slide)]
-  const target = into === 'new' ? id : (input.keyframeId ?? keyframes.at(-1)?.id)
+  const target = into === 'new' ? id : (keyframeId ?? keyframes.at(-1)?.id)
   const at = keyframes.findIndex((keyframe) => keyframe.id === target)
   if (at < 0) return err('KEYFRAME_NOT_FOUND', 'Fant ikke nøkkelbildet.', { slideId, keyframeId: target })
 
-  const tree = new ElementTree(slideElements(slide, prepared.value.theme))
-  if (elementIds?.length === 0) return err('INVALID_ARGUMENT', 'Velg minst ett element.', { slideId })
-  const unknown = elementIds?.find((elementId) => !tree.has(elementId))
-  if (unknown !== undefined) {
-    return err('INVALID_KEYFRAMES', 'Elementet finnes ikke på sliden.', { slideId, elementId: unknown })
-  }
-  return setKeyframes(prepared.value, { slideId, keyframes: edit(keyframes, at, tree) })
+  const elements = slideElements(slide, prepared.value.theme)
+  const refusal = targets === null ? null : elementIdsRefusal(slideId, elements, targets.elementIds)
+  if (refusal) return refusal
+  return setKeyframes(prepared.value, { slideId, keyframes: edit(keyframes, at, new ElementTree(elements)) })
 }
 
 /** `change` brukt fra og med plass `from`, i retningen `step`, så lenge `applies` gjelder. */
@@ -184,12 +188,12 @@ function reveal(keyframes: Keyframe[], at: number, tree: ElementTree, elementIds
 
 /** Elementene kommer frem i nøkkelbildet, og er skjult i de sammenhengende før det. */
 export function revealElements(presentation: Presentation, input: ElementsInput): Result<Presentation> {
-  return runShortcut(presentation, input, (keyframes, at, tree) => reveal(keyframes, at, tree, input.elementIds))
+  return runShortcut(presentation, input, input, (keyframes, at, tree) => reveal(keyframes, at, tree, input.elementIds))
 }
 
 /** Elementene er skjult fra og med nøkkelbildet, til de uansett er skjult. */
 export function hideElements(presentation: Presentation, input: ElementsInput): Result<Presentation> {
-  return runShortcut(presentation, input, (keyframes, at, tree) => {
+  return runShortcut(presentation, input, input, (keyframes, at, tree) => {
     for (const id of tree.targets(input.elementIds)) {
       changeRun(keyframes, at, 1, (keyframe) => isShown(tree, keyframe, id), (keyframe) => withOpacity(keyframe, id, 0))
     }
@@ -212,7 +216,7 @@ function withObjectOpacity(tree: ElementTree, keyframe: Keyframe, opacity: (id: 
 
 /** Målene står frem i nøkkelbildet, og alt annet synlig innhold er dempet. Andre nøkkelbilder er urørt. */
 export function highlightElements(presentation: Presentation, input: ElementsInput): Result<Presentation> {
-  return runShortcut(presentation, input, (keyframes, at, tree) => {
+  return runShortcut(presentation, input, input, (keyframes, at, tree) => {
     const targets = tree.targets(input.elementIds)
     const visible = targets.reduce(
       (keyframe, id) => (isShown(tree, keyframe, id) ? keyframe : shown(tree, keyframe, id)),
@@ -226,7 +230,7 @@ export function highlightElements(presentation: Presentation, input: ElementsInp
 
 /** Alt synlig innhold har full opasitet i nøkkelbildet. Det skjulte forblir skjult. */
 export function clearHighlight(presentation: Presentation, input: KeyframeShortcutInput): Result<Presentation> {
-  return runShortcut(presentation, input, (keyframes, at, tree) => {
+  return runShortcut(presentation, input, null, (keyframes, at, tree) => {
     keyframes[at] = withObjectOpacity(tree, keyframes[at], () => 1)
     return keyframes
   })
@@ -243,8 +247,13 @@ export function revealOneByOne(
   const { slideId } = input
   const slide = findSlide(presentation, slideId)
   if (!slide) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.', { slideId })
-  const ids = input.elementIds ?? slideElements(slide, presentation.theme).filter(isObject).map((element) => element.id)
-  if (ids.length === 0) return err('INVALID_ARGUMENT', 'Sliden har ikke noe innhold å avdekke.', { slideId })
+  const elements = slideElements(slide, presentation.theme)
+  const ids = input.elementIds === undefined ? elements.filter(isObject).map((element) => element.id) : input.elementIds
+  if (input.elementIds === undefined && ids.length === 0) {
+    return err('INVALID_KEYFRAMES', 'Sliden har ikke noe innhold å avdekke.', { slideId })
+  }
+  const refusal = elementIdsRefusal(slideId, elements, ids)
+  if (refusal) return refusal
   return ids.reduce<Result<Presentation>>(
     (result, id) => (result.ok ? revealElements(result.value, { slideId, elementIds: [id] }) : result),
     ok(presentation),

@@ -10,16 +10,17 @@ import { ELEMENT_PROPERTIES } from './model'
 import type { SlideElement } from './elements'
 import type { ElementId, ElementProperty } from './types'
 
-/** Elementet flaten viser for `id`: det selv, eller det `sameAs` til slutt peker på. */
-export function shownElementId(elements: readonly Pick<SlideElement, 'id' | 'sameAs'>[], id: ElementId): ElementId {
-  const sameAs = elements.find((element) => element.id === id)?.sameAs ?? null
-  return sameAs === null ? id : shownElementId(elements, sameAs)
+/** Elementet flaten viser for `id`: det samme, eller det som er samme visuelle objekt (`sameAs`, i flere ledd). */
+export function shownElement(elements: ReadonlyMap<ElementId, Pick<SlideElement, 'sameAs'>>, id: ElementId): ElementId {
+  const same = elements.get(id)?.sameAs ?? null
+  return same === null || !elements.has(same) ? id : shownElement(elements, same)
 }
 
 /** Nivået `id` hører til: elementet flaten viser først, så de andre i lesefølge. Tomt for en ukjent id. */
 export function levelOf(elements: readonly SlideElement[], id: ElementId): SlideElement[] {
-  const shownId = shownElementId(elements, id)
-  const level = elements.filter((element) => shownElementId(elements, element.id) === shownId)
+  const byId = new Map(elements.map((element) => [element.id, element]))
+  const shownId = shownElement(byId, id)
+  const level = elements.filter((element) => shownElement(byId, element.id) === shownId)
   return level.sort((a, b) => Number(b.id === shownId) - Number(a.id === shownId))
 }
 

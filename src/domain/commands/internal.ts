@@ -6,6 +6,7 @@ export { subtreeFitsInRect as subtreeFitsHelper } from '../geometry'
 import { computeSlideGeometry, resolveOptions } from '../geometry'
 import { contentKindRefusal } from '../contentSize'
 import type { GeometryOptions } from '../geometry'
+import type { SlideElement } from '../keyframes/elements'
 import { geometryForDeck } from '../logo'
 import { interactiveBudgetRegression, interactiveSlidesIn } from '../interactive'
 import { asDeckSlides, findSlide, normalizedSlide, touch } from '../presentation'
@@ -152,4 +153,22 @@ export function rectForNode(
 ): Rect | null {
   const geometry = computeSlideGeometry(slide, options)
   return geometry.rects.get(nodeId) ?? null
+}
+
+/**
+ * Avvisningen av en nøkkelbildekommando som ikke kan virke på `elementIds`,
+ * eller `null`. Listen kan komme fra et kall over REST eller MCP, så typen er
+ * ikke gitt.
+ */
+export function elementIdsRefusal(
+  slideId: string,
+  elements: readonly Pick<SlideElement, 'id'>[],
+  elementIds: unknown,
+): Refusal | null {
+  if (!Array.isArray(elementIds) || !elementIds.every((id) => typeof id === 'string')) {
+    return err('INVALID_KEYFRAMES', 'Elementene må være en liste med element-id-er.', { slideId })
+  }
+  if (elementIds.length === 0) return err('INVALID_KEYFRAMES', 'Velg minst ett element.', { slideId })
+  const elementId = elementIds.find((id) => !elements.some((element) => element.id === id))
+  return elementId === undefined ? null : err('INVALID_KEYFRAMES', 'Elementet finnes ikke på sliden.', { slideId, elementId })
 }

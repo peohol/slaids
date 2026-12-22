@@ -138,6 +138,10 @@ describe('Avdekk', () => {
     expect(second.elements).toEqual({ [fix.ids.a]: { x: 'left', y: 12 }, [fix.ids['a.title-text']]: { written: false } })
   })
 
+  it('uten et valgt nøkkelbilde gjelder den det siste, også når feltet er null', () => {
+    expect(run(fixture([{ b: 0 }, {}]), revealElements, ['a'], { keyframeId: null as never })).toEqual([{ b: 0, a: 0 }, { a: 0 }, {}])
+  })
+
   it('kan brukes på nøkkelbildet selv', () => {
     expect(run(fixture([{}, {}, {}]), revealElements, ['a'], { keyframeId: 'k3', into: 'this' })).toEqual([{ a: 0 }, { a: 0 }, {}])
   })
@@ -252,8 +256,25 @@ describe('avvisninger', () => {
     expect(code(revealElements(fix.deck, { ...target, keyframeId: 'nei' }))).toBe('KEYFRAME_NOT_FOUND')
     expect(code(revealElements(fix.deck, { ...target, keyframeId: 'nei', into: 'this' }))).toBe('KEYFRAME_NOT_FOUND')
     expect(code(hideElements(fix.deck, { ...target, elementIds: ['nei'] }))).toBe('INVALID_KEYFRAMES')
-    expect(code(hideElements(fix.deck, { ...target, elementIds: [] }))).toBe('INVALID_ARGUMENT')
-    expect(code(hideElements(fix.deck, { ...target, into: 'begge' as never }))).toBe('INVALID_ARGUMENT')
+    expect(code(hideElements(fix.deck, { ...target, elementIds: [] }))).toBe('INVALID_KEYFRAMES')
+    expect(code(hideElements(fix.deck, { ...target, into: 'begge' as never }))).toBe('INVALID_KEYFRAMES')
+  })
+
+  it.each([[5], ['a'], [true], [null], [{}], [[5]], [[null]]])('elementIds %j avvises og kaster ikke', (elementIds) => {
+    const input = { slideId: fix.slideId, elementIds: elementIds as never }
+    for (const command of [revealElements, hideElements, highlightElements, revealOneByOne]) {
+      const result = command(fix.deck, input)
+      expect(!result.ok && result.error).toMatchObject({ code: 'INVALID_KEYFRAMES', details: { slideId: fix.slideId } })
+    }
+    // Opphev har ingen mål, så et slikt felt betyr ingenting.
+    expect(code(clearHighlight(fix.deck, input))).toBe('ok')
+  })
+
+  it('målene må være oppgitt, unntatt for ett og ett', () => {
+    for (const command of [revealElements, hideElements, highlightElements]) {
+      expect(code(command(fix.deck, { slideId: fix.slideId } as never))).toBe('INVALID_KEYFRAMES')
+    }
+    expect(code(revealOneByOne(fix.deck, { slideId: fix.slideId }))).toBe('ok')
   })
 
   it('går ikke over grensen på 60 nøkkelbilder', () => {

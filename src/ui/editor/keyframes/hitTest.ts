@@ -9,6 +9,7 @@
 
 import { rectContainsPoint } from '../../../domain/geometry'
 import { slideElements, type KeyframedSlide, type SlideElement } from '../../../domain/keyframes/elements'
+import { shownElement } from '../../../domain/keyframes/levels'
 import { elementFrames, type FrameGeometry, type MeasuredBoxes } from '../../../domain/keyframes/offsets'
 import { resolvePose } from '../../../domain/keyframes/pose'
 import type { ElementId, SlidePose } from '../../../domain/keyframes/types'
@@ -64,12 +65,6 @@ export function levelsAt(targets: readonly HitTarget[], x: number, y: number): E
     current = topmost(targets.filter((target) => target.parentId === id))
   }
   return [...new Set(levels)]
-}
-
-/** Elementet flaten viser for `id`: det samme, eller det som er samme visuelle objekt (`sameAs`, i flere ledd). */
-export function shownElement(elements: ReadonlyMap<ElementId, Pick<SlideElement, 'sameAs'>>, id: ElementId): ElementId {
-  const same = elements.get(id)?.sameAs ?? null
-  return same === null || !elements.has(same) ? id : shownElement(elements, same)
 }
 
 /**

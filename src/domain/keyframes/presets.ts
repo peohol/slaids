@@ -12,6 +12,9 @@ import { propertyOwner } from './levels'
 import { ELEMENT_PROPERTIES } from './model'
 import type { ElementClass, ElementId, ElementProperty, ElementValues, KeyframePreset, SlidePose } from './types'
 
+/** Id-ene til de innebygde begynner slik, så ingen egen innstilling kan få samme id. */
+export const BUILT_IN_PRESET_ID_PREFIX = 'builtin:'
+
 type Named = readonly [slug: string, name: string, values: ElementValues]
 
 const BUILT_IN: Readonly<Record<ElementClass, readonly Named[]>> = {
@@ -45,7 +48,7 @@ const BUILT_IN: Readonly<Record<ElementClass, readonly Named[]>> = {
 
 export const BUILT_IN_KEYFRAME_PRESETS: readonly KeyframePreset[] = Object.freeze(
   (Object.keys(BUILT_IN) as ElementClass[]).flatMap((elementClass) =>
-    BUILT_IN[elementClass].map(([slug, name, values]) => ({ id: `builtin:${elementClass}:${slug}`, name, elementClass, values })),
+    BUILT_IN[elementClass].map(([slug, name, values]) => ({ id: `${BUILT_IN_PRESET_ID_PREFIX}${elementClass}:${slug}`, name, elementClass, values })),
   ),
 )
 

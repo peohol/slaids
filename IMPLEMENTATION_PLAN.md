@@ -6415,9 +6415,17 @@ de andre klassene har noen få som bare gjelder dem (Trukket ned, Uskrevet og
 Skrevet, foruten Normal, Skjult og Dempet). De innebygde står i koden, ikke i
 dokumentet, og kan ikke endres. Høyst 50 egne per presentasjon.
 
+Kommandoene avvises som de andre i D: `INVALID_KEYFRAMES` når målene, `into`
+eller nøkkelbildene er feil, også når et kall fra en agent har feil type, og
+`KEYFRAME_NOT_FOUND`. For hurtiginnstillinger gjelder i tillegg
+`INVALID_KEYFRAME_PRESET` (ugyldig, innebygd eller passer ikke elementet) og
+`KEYFRAME_PRESET_NOT_FOUND`. Id-er som begynner med `builtin:`, er forbeholdt de
+innebygde.
+
 Der flaten viser flere elementer som ett nivå (`sameAs`, B), skrives hver
 egenskap på elementet som bærer den: opasiteten til et enslig tekstfelt på
-beholderen, skriveeffekten på feltet (`propertyOwner` i
+beholderen, skriveeffekten på feltet. Flaten og kommandoene bruker de samme
+funksjonene for dette (`shownElement` og `propertyOwner` i
 `src/domain/keyframes/levels.ts`, F). Et slikt nivå tilbys innstillingene for
 begge klasser, uten de innebygde som bare gjentar en annen. Hurtigkommandoene
 skriver også på elementet flaten viser.
