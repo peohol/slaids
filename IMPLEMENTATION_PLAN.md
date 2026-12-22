@@ -5860,7 +5860,9 @@ som manuell aksept.
 
 **Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
 hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
-med v32). Ingen flate skriver eller viser nøkkelbilder ennå. Formulert på grunnlag av
+med v32). C1 er bygget (22.12.2026): sliden tegnes i et nøkkelbilde, med opasitet,
+forskyvning, bevegelse og skjult video (H). Ingen flate skriver nøkkelbilder
+ennå. Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6211,8 +6213,24 @@ nextDeadline(state): number | null
   endres ikke underveis. CSS-egenskapene som bærer opasiteten, settes på sonens
   ytterste boks, også for delene inni; ellers måler innholdstilpasningen på
   nytt.
-- Slidetittelens pille må få opasiteten med i skyggen, slik kortene alt har
-  (`--slaids-step-shadow-opacity`).
+- **Hver boks bærer sin tilstand.** Sonen til et innhold, tittelsonen og hver
+  pille på en inndeling er en `pose-box` (`elementPose.ts`): forskyvningen er
+  `translate`, og opasitetene er én egenskap per gruppe over innholdet, én for
+  innholdet selv og én per del. `slide.css` («Nøkkelbilder») ganger dem der de
+  tegnes. En gruppe tegner ingenting selv, så en endring på den er én animasjon
+  per boks i den, med samme start.
+- **Avstander legges sammen.** Forskyvningen inn til et nøkkelbilde animeres
+  som avstanden som gjenstår, lagt til boksens egen (`composite: add`). Da får
+  en gruppe og et kort i den hver sin varighet. Et element som er forankret til
+  en slidekant i begge nøkkelbildene, blir stående der når gruppen flyttes.
+- **En ny plan midt i en bevegelse** begynner i verdiene som vises, så ingenting
+  hopper. Samme plan tegnet på nytt fortsetter der den var.
+- **Skyggen følger det som vises.** Et sammenhengende kort kaster én skygge for
+  det tittelpanelet og innholdet har felles; er den ene tydeligst, kaster den
+  resten selv. Piller toner skyggen med seg.
+- **Delestreken** mellom to delfelt er aldri tydeligere enn det svakeste av dem.
+- Bare titler som er forskjøvet, måles for å tegnes (`poseMeasure.ts`). Rammene
+  til alt annet som kan forskyves, kommer fra geometrien.
 - **Uskarphet bak flater må overleve.** Målt i Chromium 159 (22.12.2026):
   `opacity`, `filter`, `clip-path` og `will-change: opacity` på en forfader
   fjerner `backdrop-filter`. `transform`, `overflow: hidden`/`clip`,
@@ -6325,7 +6343,8 @@ i flaten i første omgang (modellen har den uansett).
   Tallene er de prototypen er prøvd med, og kan justeres når eieren har kjent på
   dem.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
-- **Et drag** flytter elementet direkte (`setLiveOffset`, C), uten
+- **Et drag** flytter elementet direkte (`setLiveOffset` i
+  `src/ui/slide/poseMotion.ts`, C), uten
   dokumentversjon, lagring eller React-tegning per pekerbevegelse, og skriver
   én kommando når det slippes. Når draget står på grensen for å være helt
   utenfor sliden, lagres kantnavnet i stedet for tallet, så elementet også er

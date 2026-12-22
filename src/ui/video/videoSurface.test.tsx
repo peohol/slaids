@@ -15,6 +15,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import type { VideoMedia, VideoReference } from '../../domain/types'
 import { videoMedia } from '../../domain/video'
 import { VIDEO_PLAYER_PATH } from '../../video/playerOrigin'
+import { PoseDrawingProvider } from '../slide/usePoseDrawing'
 import { VideoPlaybackProvider, type VideoPlaybackCapability } from './VideoPlayback'
 import { VideoSurface, externalPlayerNoteText } from './VideoSurface'
 import { VIDEO_HOST_ALLOW, VIDEO_HOST_SANDBOX } from './VideoPlayerFrame'
@@ -244,6 +245,40 @@ describe('VideoSurface', () => {
     )
     expect(claimAutoplay).toHaveBeenCalledWith('a')
     expect(notAllowed.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('en video som er skjult i nøkkelbildet, starter ikke, og en som spiller, avsluttes', () => {
+    const video = media({ autoplay: true })
+    const reportAutoplayReady = vi.fn()
+    const claimAutoplay = vi.fn(() => true)
+    const reportCramped = vi.fn()
+    const shown = (hidden: boolean) => (
+      <PoseDrawingProvider
+        value={{ resolved: new Map([['a', { opacity: hidden ? 0 : 1, x: 0, y: 0, hidden }]]), box: () => null, part: () => ({}) }}
+      >
+        <VideoPlaybackProvider
+          value={capability({ allowedProviders: ['youtube'], autoplayChoice: 'a', reportAutoplayReady, claimAutoplay, reportCramped })}
+        >
+          <VideoSurface video={video} variant="zone" playKey="a" />
+        </VideoPlaybackProvider>
+      </PoseDrawingProvider>
+    )
+    const container = render(shown(true))
+    expect(reportAutoplayReady).not.toHaveBeenCalledWith('a', 'ready')
+    expect(claimAutoplay).not.toHaveBeenCalled()
+    expect(container.querySelector('iframe')).toBeNull()
+    // Knappene utenfor sonen hører til en video publikum ser.
+    boxSize = { width: 120, height: 60 }
+    rerender(shown(true))
+    expect(reportCramped).not.toHaveBeenCalledWith('a', video)
+    boxSize = { width: 640, height: 360 }
+
+    rerender(shown(false))
+    expect(claimAutoplay).toHaveBeenCalledOnce()
+    expect(container.querySelector('iframe')).not.toBeNull()
+
+    rerender(shown(true))
+    expect(container.querySelector('iframe')).toBeNull()
   })
 
   it('er «ennå ikke målt» til synligheten er kjent, så en senere video ikke tar plassen', () => {
