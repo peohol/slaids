@@ -85,6 +85,21 @@ test('sliden slettes med en gang, og tastaturet går videre til neste', { tag: '
   expect(await stripOrder(page)).toEqual(before.slice(0, 2))
 })
 
+test('etter blaing med piltastene slettes sliden som vises, ikke den man trykket på', { tag: '@omr-redigering' }, async ({ page }) => {
+  await createPresentation(page, 'Bla og slett')
+  await addSlides(page, 2)
+  const items = page.getByTestId('filmstrip-item')
+  await expect(items).toHaveCount(4)
+  const before = await stripOrder(page)
+
+  await items.nth(3).getByTestId('filmstrip-thumb').click()
+  await page.keyboard.press('ArrowUp')
+  await expect(items.nth(2).getByTestId('filmstrip-thumb')).toHaveAttribute('aria-current', 'true')
+  await page.keyboard.press('Delete')
+  await expect(items).toHaveCount(3)
+  expect(await stripOrder(page)).toEqual(before.filter((id) => id !== before[2]))
+})
+
 test('en side som ikke kan slettes, blir stående, og grunnen vises', { tag: '@omr-redigering' }, async ({ page }) => {
   await createPresentation(page, 'Forsiden blir')
   const items = page.getByTestId('filmstrip-item')
