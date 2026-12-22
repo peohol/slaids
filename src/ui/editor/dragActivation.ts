@@ -22,6 +22,7 @@
 import {
   PointerSensor,
   useSensor,
+  type Modifier,
   type PointerActivationConstraint,
   type PointerSensorOptions,
   type PointerSensorProps,
@@ -135,4 +136,18 @@ function releaseClickGuardOnNextInput(sensor: PointerSensor): void {
 export function useSurfacePointerSensor(): SensorDescriptor<PointerSensorOptions> {
   const options: PointerSensorOptions = { activationConstraint: DRAG_ACTIVATION.immediate.pointer }
   return useSensor(SurfacePointerSensor, options)
+}
+
+/**
+ * A row moves only up and down, and only as far as its list goes: it stops at
+ * the first place and the last instead of being carried on past them, where it
+ * would make what the list sits in scroll on for ever. The bounds are the
+ * list's own — the row's parent — and both rectangles are measured at the
+ * lift, so scrolling changes neither side of the comparison.
+ */
+export const withinTheList: Modifier = ({ transform, draggingNodeRect, containerNodeRect }) => {
+  if (!draggingNodeRect || !containerNodeRect) return { ...transform, x: 0 }
+  const highest = containerNodeRect.top - draggingNodeRect.top
+  const lowest = containerNodeRect.bottom - draggingNodeRect.bottom
+  return { ...transform, x: 0, y: Math.min(Math.max(transform.y, highest), lowest) }
 }

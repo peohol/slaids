@@ -8,6 +8,7 @@ import type { Result } from '../result'
 import type { ContentSlide, Keyframe, Presentation, SectionSlide } from '../types'
 import {
   clearHighlight,
+  hasDimmedContent,
   hideElements,
   highlightElements,
   revealElements,
@@ -232,6 +233,23 @@ describe('Opphev fremheving', () => {
     const fix = fixture([{ a: 0.3, b: 0.8, c: 0, G: 0.5 }, { a: 0.3 }])
     const deck = value(clearHighlight(fix.deck, { slideId: fix.slideId, keyframeId: 'k1' }))
     expect(opacities(fix, deck)).toEqual([{ a: 0.3, b: 0.8, c: 0, G: 0.5 }, { c: 0, G: 0.5 }, { a: 0.3 }])
+  })
+})
+
+describe('om noe er dempet', () => {
+  const dimmed = (state: Record<string, number>): boolean => {
+    const { deck, slideId } = fixture([state])
+    return hasDimmedContent(slideElements(deck.slides[1] as ContentSlide, deck.theme), keyframesOf(deck, slideId)[0])
+  }
+
+  it('gjelder bare synlig innhold, som er det Opphev fremheving endrer', () => {
+    expect(dimmed({})).toBe(false)
+    expect(dimmed({ b: 0.3 })).toBe(true)
+    // Skjult selv, og dempet inni en skjult gruppe.
+    expect(dimmed({ b: 0 })).toBe(false)
+    expect(dimmed({ G: 0, b: 0.3 })).toBe(false)
+    // Grupper, deler og slidetittelen dempes aldri av Fremhev.
+    expect(dimmed({ G: 0.3, title: 0.3, 'a.body': 0.3 })).toBe(false)
   })
 })
 

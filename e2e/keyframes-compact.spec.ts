@@ -39,6 +39,19 @@ test('et element velges, endres og spilles av uten tastatur', { tag: ['@omr-pres
   await page.getByTestId('undo').click()
   await expect(page.getByTestId('keyframe-ghost')).toHaveCount(0)
 
+  // Hurtigvalgene får plass i bredden, og er store nok til å treffe på.
+  const landing = page.getByTestId('keyframe-preset').getByText('Før landing')
+  await landing.scrollIntoViewIfNeeded()
+  await landing.click()
+  await expect(landing).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('undo').click()
+  const reveal = page.getByTestId('keyframe-command-reveal')
+  await reveal.scrollIntoViewIfNeeded()
+  await reveal.click()
+  await expect(page.getByTestId('keyframe-stage-badge')).toHaveText('Nøkkelbilde 2 av 6')
+  await page.getByTestId('undo').click()
+  await expect(page.getByTestId('keyframe-stage-badge')).toHaveText('Nøkkelbilde 1 av 5')
+
   await page.getByTestId('menu-button-keyframe-play').click()
   await page.getByRole('menuitem', { name: 'Spill fra start' }).click()
   await page.getByTestId('keyframe-play-next').click()

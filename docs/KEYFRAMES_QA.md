@@ -200,7 +200,7 @@ hendelser og redusert bevegelse er dekket, og `keyframes-share-auth.spec.ts`.
 | Video (H) | `keyframes-video.spec.ts`: en skjult video har ingen aktiv spiller, starter ikke og stopper når den skjules; aldri to aktive |
 | Mesh (H) | `keyframes-motion.spec.ts`: samme lag i DOM-en gjennom alle nøkkelbilder, og den beveger seg videre |
 | Sekvensen bygges i grensesnittet (O) | `keyframes-workspace.spec.ts`: alle sju nøkkelbildene laget med mus og tastatur, og det lagrede dokumentet holdt mot fasiten |
-| Avdekk tre kort (K) | `keyframes-workspace.spec.ts`: tre valg og tre trykk gir fire nøkkelbilder; antall trykk telles |
+| Avdekk tre kort (K) | `keyframes-shortcuts.spec.ts`: tre valg og tre trykk gir fire nøkkelbilder; antall trykk telles |
 | Redigering og avspilling er like (J, O) | `keyframes-workspace.spec.ts`: scenen, forhåndsvisningen og presentasjonen gir samme tilstand og samme bilde |
 | Tekst og soner kan ikke endres i flaten (J) | `keyframes-workspace.spec.ts`: skriving, drag og Delete på scenen endrer verken tekst eller soner |
 | Et drag er ett angresteg (J) | `keyframes-workspace.spec.ts`: 60 pekerbevegelser gir én ny versjon og én lagring; Escape gir ingen |
@@ -312,6 +312,10 @@ tegn som skrives, og to ganger når man bytter slide. Med 60 sider er det 60
 tegninger per tastetrykk. Det er ikke en følge av nøkkelbildene, men opptil 60
 innrykkede miniatyrer i tillegg gjør det merkbart dyrere. E1 bør derfor sørge for
 at miniatyrer som ikke er endret, ikke tegnes på nytt.
+
+**Rettet i E1.** Målt i ett dekk med 60 sider og én runde: å skrive ett tegn
+tegner 1 miniatyr (før 60), å bytte slide 2 (120), å åpne dekket 23 (180) og å
+åpne arbeidsflaten 0 (360).
 
 H legger til målinger for dra av element, utfolding og endring av ett
 nøkkelbilde når flaten finnes.

@@ -11,7 +11,6 @@ import { slideElements } from '../keyframes/elements'
 import { levelOf } from '../keyframes/levels'
 import { presetsRefusal } from '../keyframes/model'
 import {
-  BUILT_IN_PRESET_ID_PREFIX,
   isBuiltInPreset,
   keyframePresets,
   presetFitsLevel,
@@ -68,9 +67,6 @@ export function addKeyframePreset(
   input: Omit<KeyframePreset, 'id'> & { id?: string },
 ): Result<Presentation> {
   const preset = storedPreset({ ...input, id: input.id === undefined ? newKeyframePresetId() : input.id })
-  if (typeof preset.id === 'string' && preset.id.startsWith(BUILT_IN_PRESET_ID_PREFIX)) {
-    return err('INVALID_KEYFRAME_PRESET', 'Id-en er forbeholdt de innebygde hurtiginnstillingene.', { presetId: preset.id })
-  }
   return commitPresets(presentation, [...(presentation.keyframePresets ?? []), preset])
 }
 

@@ -156,6 +156,12 @@ layoutet er nestet.
 - opasitet, forskyvning, tittelpanel, justering og skrevet tekst gjelder dette
   nøkkelbildet, eller også de etterfølgende eller alle. Et element kan ha egen
   varighet, bevegelse og startforsinkelse
+- Avdekk, Skjul, Fremhev og Opphev fremheving lager nøkkelbildet selv og velger
+  det, så ett kort om gangen avdekkes med ett valg og ett trykk per kort. De kan
+  også endre det valgte nøkkelbildet
+- hurtiginnstillingene setter flere verdier med ett trykk. Egne lagres fra det
+  valgte elementet, med navn og valg av hva de omfatter, og kan endres og slettes
+  uten at det påvirker nøkkelbilder som finnes
 - uten valgt element viser flaten overgangen til nøkkelbildet. «Vis overgang»,
   «Spill fra start», «Spill herfra» og «Spill alt uten klikk» bruker den samme
   avspillingen som presentasjonsmodus
@@ -2351,7 +2357,7 @@ Regler som gjelder overalt:
 - Alt som lagres har `schemaVersion` og valideres med Zod ved innlasting.
 - Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) peker på innholds-id-er og
   delingsnoder, aldri på posisjon, og lagrer bare avvik fra slidens ordinære
-  utforming. Ingen kommando rydder dem selv: `reconcileKeyframes`
+  utforming. De redigeres i `src/ui/editor/keyframes/`. Ingen kommando rydder dem selv: `reconcileKeyframes`
   (`integrity.ts`) kjøres én gang per kommando i editorens `commit` og i Agent
   Cores `mutatePresentation`, og uten «før» ved innlasting.
 - `PagePoseProvider` gir sliden tilstanden, DOM-en står i den med en gang, og
