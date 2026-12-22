@@ -5870,7 +5870,8 @@ forskyvning, bevegelse og skjult video (H). C2 er bygget (22.12.2026):
 justeringen av slidetittel og tittelpanel, og tittelpanelet oppe og nede (H).
 C3 er bygget (22.12.2026): skriveeffekten (H).
 B1 og B2 er bygget (22.12.2026): kurvene, bevegelsesplanen, tilstandsmaskinen og
-spilleren (F og G). Ingen flate skriver nøkkelbilder ennå. Formulert på grunnlag av
+spilleren (F og G). D1 og E1 er bygget (22.12.2026):
+redigeringsflaten og filmstripen, bak adressebryteren (J). Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -6416,6 +6417,32 @@ Tidskontrollen i filmstripen og dra-og-slipp der avgjøres i E1.
   utenfor sliden, lagres kantnavnet i stedet for tallet, så elementet også er
   `hidden` uten måling. Dette gjelder bare drag; et tall skrevet i feltet
   lagres som tall. Escape avbryter.
+
+**Filmstripen, slik den er bygget (E1, 22.12.2026).**
+
+- Den aktive sliden er foldet ut bare mens flaten er det, og bare når sliden kan
+  ha nøkkelbilder. Uten nøkkelbilder står knappen «Nytt nøkkelbilde» der.
+  Merket i nummerraden viser antallet på alle slides, også når flaten er lukket.
+- Overgangen står mellom nøkkelbildet den kommer fra, og det den går inn til. Et
+  trykk på den velger nøkkelbildet og viser innstillingene for overgangen i
+  flaten. Plusstegnet samme sted setter inn mellom de to, og det øverste først.
+- Duplisering tar med overgangen. Flytting skjer ved å dra i miniatyren eller fra
+  menyen; et nøkkelbilde kan ikke dras ut av sliden. Hver operasjon er ett
+  angresteg og velger nøkkelbildet den gjaldt.
+- Pil opp fra det første nøkkelbildet går til forrige slides siste; pil ned fra
+  det siste går til neste slides første. Rullehjulet over scenen og sveip går
+  samme vei. Pilene virker også rett etter et trykk på en knapp i flaten, men
+  ikke fra tallfelt, menyer og faner.
+- Stripen følger det valgte, og under en forhåndsvisning det som spilles. Står
+  tastaturet i stripen, følger fokuset med. Delete gjelder derfor alltid det som
+  vises, også for slides.
+- På en liten skjerm er det plass til slideoversikten eller flaten, ikke begge.
+  Oversikten viser nøkkelbildene så lenge flaten er stilt på «Nøkkelbilder», og
+  et trykk på ett, eller på en overgang, lukker oversikten og åpner flaten der.
+  Miniatyrene er halvparten så brede som slidens.
+- **Tegning** (`FilmstripThumb.tsx`): en miniatyr tegnes først når den er høyst
+  ett synsfelt unna, og på nytt bare når noe som synes i den, er endret. Et
+  endret nøkkelbilde tegner bare sin egen miniatyr, og en endret overgang ingen.
 
 ### K. Hurtigkommandoer og hurtiginnstillinger
 

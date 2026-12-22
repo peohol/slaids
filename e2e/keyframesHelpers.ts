@@ -43,12 +43,9 @@ export async function playTo(page: Page, number: number, next = () => page.keybo
   }).toPass()
 }
 
-/** Velg det siste nøkkelbildet ved å spille dit og stoppe. */
+/** Velg det siste nøkkelbildet i filmstripen. */
 export async function selectLast(page: Page): Promise<void> {
   const [, count] = /av (\d+)/.exec((await badge(page).textContent())!)!
-  await page.getByTestId('keyframe-play-from-start').click()
-  await expect(badge(page)).toContainText('spilles av')
-  for (let number = 2; number <= Number(count); number += 1) await playTo(page, number)
-  await page.keyboard.press('Escape')
+  await page.getByTestId('keyframe-thumb').last().click()
   await expect(badge(page)).toHaveText(`Nøkkelbilde ${count} av ${count}`)
 }

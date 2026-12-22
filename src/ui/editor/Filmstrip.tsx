@@ -18,19 +18,21 @@ import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../../domain/constants'
 import { deleteSlide, duplicateSlide, moveSlide } from '../../domain/commands'
 import { describeError } from '../../domain/result'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
+import { canHaveKeyframes } from '../../domain/keyframes/elements'
+import { slideKeyframes } from '../../domain/keyframes/pose'
 import { authoredPage, type DeckPage } from '../../domain/pages'
 import { useEditorStore, useShownPresentation } from '../../state/store'
 import { notify } from '../../state/toast'
 import type { Presentation, Slide } from '../../domain/types'
-import { DeckPageView } from '../slide/DeckPageView'
-import { SlideProgressBar } from '../slide/SlideProgressBar'
-import { SlideView } from '../slide/SlideView'
-import { useContainerBox, type ContainerBox } from '../slide/useFitScale'
-import { anchorInside, useContextMenu, type MenuAnchor, type MenuEntry } from '../components/contextMenu'
+import { useContainerBox } from '../slide/useFitScale'
 import { Icon } from '../components/Icon'
 import { MenuButton } from '../components/MenuButton'
 import { slideMenu, type SlideMenuHandlers } from './contextMenu/slideMenu'
 import { FilmstripInsert } from './FilmstripInsert'
+import { STRIP_GAP, THUMB_WIDTH, centredScrollTop, keyframeWidth, stripLayout, type StripLayout } from './filmstripLayout'
+import { PagePicture, Thumb, ThumbRenderScope } from './FilmstripThumb'
+import { KeyframeList } from './keyframes/filmstrip/KeyframeList'
+import { useKeyframeWorkspace } from './keyframes/keyframeWorkspaceStore'
 import {
   NEW_PAGE_OPTIONS,
   insertionIndex,
@@ -40,79 +42,7 @@ import {
   placementText,
   type NewPageRequest,
 } from './pageKinds'
-
-/**
- * The desktop strip's thumbnail, and the narrowest one anywhere.
- *
- * It is a column beside the stage there, so its width is a constant: the strip
- * has exactly as much room as `--filmstrip-width` gives it, whatever the deck.
- */
-const THUMB_WIDTH = 168
-
-/** The space between entries. Set from here so the arithmetic below owns it. */
-const STRIP_GAP = 10
-
-/**
- * How much of the overview a single thumbnail may fill before the list starts
- * using columns instead.
- *
- * Not a taste: a page that fills the whole overview hides the fact that there
- * is anything under it, and the one thing a slide overview has to show is that
- * the deck goes on.
- */
-const MAX_THUMB_SHARE = 0.6
-
-export interface StripLayout {
-  columns: number
-  /** How wide each thumbnail is drawn, in CSS pixels. */
-  width: number
-}
-
-/**
- * The overview's shape, from the room it actually has.
- *
- * Upright, a phone's panel is narrower than one thumbnail's comfortable height
- * allows, so the answer is one column of full-width pages. On its side the same
- * panel is wide and short, and the same rule answers with four smaller ones.
- * Nothing here is a breakpoint or a device: it is the box, divided until a page
- * fits in it twice over.
- */
-export function stripLayout(box: ContainerBox): StripLayout {
-  // Nothing measured yet: the desktop's own column, which is also the answer
-  // for every surface until the observer reports one.
-  if (box.width <= 0 || box.height <= 0) return { columns: 1, width: THUMB_WIDTH }
-  const widest = box.height * MAX_THUMB_SHARE * (SLIDE_WIDTH / SLIDE_HEIGHT)
-  const perColumn = (columns: number): number => (box.width - STRIP_GAP * (columns - 1)) / columns
-  // Divide until a page is short enough to leave the next row showing — but
-  // never into columns narrower than the strip draws one.
-  let columns = 1
-  while (perColumn(columns) > widest && perColumn(columns + 1) >= THUMB_WIDTH) columns += 1
-  return { columns, width: perColumn(columns) }
-}
-
-/** Where a scroll box and one of its entries currently are, in CSS pixels. */
-export interface ScrollGeometry {
-  /** The box's current `scrollTop`. */
-  scrollTop: number
-  /** How much of the content the box shows at once (`clientHeight`). */
-  viewHeight: number
-  /** The whole content's height (`scrollHeight`). */
-  contentHeight: number
-  /** The entry's top, measured from the top of the box's visible area. */
-  itemTop: number
-  itemHeight: number
-}
-
-/**
- * The `scrollTop` that puts an entry in the middle of its scroll box — or as
- * near the middle as the box can get, when the entry is so close to either end
- * that centring it would mean scrolling past the content.
- */
-export function centredScrollTop(geometry: ScrollGeometry): number {
-  const { scrollTop, viewHeight, contentHeight, itemTop, itemHeight } = geometry
-  const target = scrollTop + itemTop + itemHeight / 2 - viewHeight / 2
-  return Math.min(Math.max(0, target), Math.max(0, contentHeight - viewHeight))
-}
+import { useEntryMenu, type EntryMenu } from './useEntryMenu'
 
 /**
  * Keeps the page being shown in the middle of the strip.
@@ -127,20 +57,35 @@ export function centredScrollTop(geometry: ScrollGeometry): number {
  * A page that moves while it is the shown one keeps its id, so the call that
  * moved it asks to be followed with the returned function. Only that call does:
  * a slide dragged past the shown one moves it too, but nobody asked to look.
+ *
+ * Mens nøkkelbilder redigeres, er det nøkkelbildet som vises som følges. Det
+ * følges også når det flyttes: det er alltid det valgte som er flyttet. Stripen
+ * blir lavere når flaten for dem foldes ut eller dras høyere, og da legges det
+ * i midten på nytt.
+ *
+ * Tastaturet følger med når det står på miniatyren som ble forlatt, så Delete
+ * etter en piltast gjelder det som vises, og ikke det man kom fra.
  */
-function useCentredActivePage(
+function useFollowedEntry(
   listRef: React.RefObject<HTMLDivElement | null>,
   activePageId: string | null,
+  activeKeyframe: { id: string; index: number } | null,
   layout: StripLayout,
+  /** Høyden på stripen når det som vises, også skal holdes i midten når den endres. */
+  height: number | null,
 ): () => void {
   const [request, setRequest] = useState(0)
-  const followed = useRef<{ pageId: string; request: number } | null>(null)
+  const keyframeId = activeKeyframe?.id ?? null
+  const place = activeKeyframe?.index ?? null
+  const followed = useRef<{ pageId: string; keyframeId: string | null; place: number | null; request: number } | null>(null)
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list || activePageId === null) return
-    const item = Array.from(list.querySelectorAll<HTMLElement>('[data-page-id]')).find(
-      (element) => element.dataset.pageId === activePageId,
-    )
+    const page = list.querySelector<HTMLElement>(`[data-page-id="${window.CSS.escape(activePageId)}"]`)
+    const item =
+      keyframeId === null
+        ? page
+        : (page?.parentElement?.querySelector<HTMLElement>(`[data-keyframe-id="${window.CSS.escape(keyframeId)}"]`) ?? page)
     if (!item) return
     const listBox = list.getBoundingClientRect()
     const itemBox = item.getBoundingClientRect()
@@ -152,46 +97,23 @@ function useCentredActivePage(
       itemHeight: itemBox.height,
     })
     const previous = followed.current
+    followed.current = { pageId: activePageId, keyframeId, place, request }
+    const turned =
+      previous !== null &&
+      (previous.pageId !== activePageId || (previous.keyframeId !== null && previous.keyframeId !== keyframeId))
     const moved =
-      previous !== null && (previous.pageId !== activePageId || previous.request !== request)
-    followed.current = { pageId: activePageId, request }
+      turned || (previous !== null && (previous.keyframeId !== keyframeId || previous.place !== place || previous.request !== request))
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     list.scrollTo({ top, behavior: moved && !still ? 'smooth' : 'instant' })
-  }, [listRef, activePageId, request, layout.columns, layout.width])
-  return () => setRequest((count) => count + 1)
-}
 
-/**
- * A page drawn at thumbnail size. Every strip entry uses this one box.
- *
- * The page inside is the full 1600 × 900 one, scaled — never a smaller variant
- * of it — so a thumbnail can no more misrepresent a slide in the overview than
- * it can in the strip.
- */
-function Thumb({ width, children }: { width: number; children: React.ReactNode }) {
-  // A picture of the page, not a second copy of it: the button it sits in is
-  // named by the page, and a screen reader reading every slide's words out of
-  // every thumbnail would bury that name. `inert` rather than only hidden, so
-  // what the page holds that could take focus — a link in its text — is not a
-  // tab stop inside the button either, where Enter would follow the link
-  // instead of opening the slide.
-  // Kortenes bakgrunnsuskarphet tegnes ikke i miniatyrene (§ 14.3): den koster
-  // mest der mange sider står samtidig, og synes knapt i denne størrelsen.
-  return (
-    <div
-      inert
-      data-surface-blur="off"
-      style={{
-        width: SLIDE_WIDTH,
-        height: SLIDE_HEIGHT,
-        transform: `scale(${width / SLIDE_WIDTH})`,
-        transformOrigin: 'top left',
-        pointerEvents: 'none',
-      }}
-    >
-      {children}
-    </div>
-  )
+    if (!turned) return
+    const left = list.querySelector(`[data-page-id="${window.CSS.escape(previous.pageId)}"]`)?.parentElement
+    const focused = document.activeElement
+    if (focused?.matches('.filmstrip__thumb') && left?.contains(focused)) {
+      item.querySelector<HTMLElement>('.filmstrip__thumb')?.focus({ preventScroll: true })
+    }
+  }, [listRef, activePageId, keyframeId, place, request, layout.columns, layout.width, height])
+  return () => setRequest((count) => count + 1)
 }
 
 /**
@@ -217,15 +139,27 @@ function Thumb({ width, children }: { width: number; children: React.ReactNode }
  * section moved up there with the menu becomes the front page — but a gesture
  * that could only ever be refused is not offered.
  */
+/** Antall tilstander på sliden, og hva de heter. */
+function statesOf(slide: Slide): { count: number; label: string; testId: string } | null {
+  const keyframes = canHaveKeyframes(slide) ? (slide.keyframes?.length ?? 0) : 0
+  if (keyframes > 0) {
+    return { count: keyframes, label: keyframes === 1 ? 'Ett nøkkelbilde' : `${keyframes} nøkkelbilder`, testId: 'filmstrip-keyframes' }
+  }
+  const steps = slide.kind === 'content' ? (slide.presentationSteps?.steps.length ?? 0) : 0
+  if (steps === 0) return null
+  return { count: steps, label: steps === 1 ? 'Ett presentasjonstrinn' : `${steps} presentasjonstrinn`, testId: 'filmstrip-steps' }
+}
+
 /**
- * Små merker i nummerraden (§ 24.1 I): en side som har sin egen overgang, og
- * hvor mange presentasjonstrinn en innholdsslide har. Ingenting for sider som
- * bare arver og ikke har trinn – det er de fleste, og de skal se ut som før.
+ * Små merker i nummerraden (§ 24.1 I, § 24.2 J): en side som har sin egen
+ * overgang, og hvor mange nøkkelbilder – eller presentasjonstrinn – den har.
+ * Ingenting for sider som bare arver og ikke har noen: det er de fleste, og de
+ * skal se ut som før.
  */
 function PresentationMarks({ slide }: { slide: Slide }) {
-  const steps = slide.kind === 'content' ? (slide.presentationSteps?.steps.length ?? 0) : 0
+  const states = statesOf(slide)
   const ownTransition = slide.transition !== undefined || (slide.kind === 'section' && slide.sectionTransition !== undefined)
-  if (steps === 0 && !ownTransition) return null
+  if (!states && !ownTransition) return null
   return (
     <span className="filmstrip__marks">
       {ownTransition && (
@@ -239,16 +173,10 @@ function PresentationMarks({ slide }: { slide: Slide }) {
           <Icon name="transition" size={12} />
         </span>
       )}
-      {steps > 0 && (
-        <span
-          className="filmstrip__mark"
-          data-testid="filmstrip-steps"
-          role="img"
-          aria-label={steps === 1 ? 'Ett presentasjonstrinn' : `${steps} presentasjonstrinn`}
-          title={steps === 1 ? 'Ett presentasjonstrinn' : `${steps} presentasjonstrinn`}
-        >
+      {states && (
+        <span className="filmstrip__mark" data-testid={states.testId} role="img" aria-label={states.label} title={states.label}>
           <Icon name="steps" size={12} />
-          {steps}
+          {states.count}
         </span>
       )}
     </span>
@@ -264,6 +192,7 @@ function SlideThumb({
   onSelect,
   menu,
   insert,
+  children,
 }: {
   slide: Slide
   /** Sliden slik den tegnes: den samme, eller et utkast av den mens et fyll dras (`useShownPresentation`). */
@@ -275,64 +204,41 @@ function SlideThumb({
   width: number
   onSelect: () => void
   /** The page's menu — see `slideMenu`. */
-  menu: PageMenu
+  menu: EntryMenu
   /** The gap above this slide, where a page can be put between it and the one
       before — when there is one to offer. See `FilmstripInsert`. */
   insert?: React.ReactNode
+  /** Nøkkelbildene under sliden, mens de redigeres. */
+  children?: React.ReactNode
 }) {
   const label = pageName(slide.kind, index)
   // Content slides are what the strip is mostly made of; the other kinds wear
   // a badge that says which they are.
   const badged = slide.kind !== 'content'
   const frontPage = index === 0
-  /** What last pressed the entry — see the context menu below. */
-  const pressedBy = useRef('mouse')
+  const entry = useEntryMenu(menu)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: slide.id,
     data: { kind: 'slide' },
     disabled: frontPage,
   })
 
+  const moving = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
+
   return (
     // The slot is what the sort measures, and what holds the gap above the
-    // entry: the entry itself clips, and the gap is outside it. The entry is
-    // what is drawn moving — no gap is offered while a slide is dragged, so the
+    // entry: the entry itself clips, and the gap is outside it. The entry, and
+    // the keyframes unfolded under it, are what is drawn moving — no gap is offered while a slide is dragged, so the
     // two are the same box whenever there is a transform to apply.
     <div ref={setNodeRef} className="filmstrip__slot">
       {insert}
       <div
         className={active ? 'filmstrip__item filmstrip__item--active' : 'filmstrip__item'}
-        style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+        style={moving}
         data-testid="filmstrip-item"
         data-slide-id={slide.id}
         data-page-id={slide.id}
-        // The page's own menu, wherever on the entry it is asked for. The
-        // editor's Shift+F10 leaves an entry to this handler — see `EditorView`.
-        data-page-menu=""
-        onPointerDownCapture={(event) => {
-          pressedBy.current = event.pointerType
-        }}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          // A finger resting on an entry is picking it up to move it, and the
-          // browser reports that same press as a context menu too: there the
-          // press keeps its meaning, and the menu is the visible button's.
-          if (pressedBy.current === 'touch') return
-          menu.open({ x: event.clientX, y: event.clientY }, false)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-            event.preventDefault()
-            menu.open(anchorInside(event.currentTarget), true)
-            return
-          }
-          // Delete – og Backspace, som er slettetasten på en Mac – sletter den
-          // valgte sliden, på samme måte som «Slett» i menyen.
-          if (isDeleteKey(event)) {
-            event.preventDefault()
-            if (!event.repeat) menu.remove()
-          }
-        }}
+        {...entry}
       >
         {/*
           The click is the handle's, not only the thumbnail's, so the number
@@ -379,18 +285,7 @@ function SlideThumb({
             {...(frontPage ? {} : attributes)}
           >
             <Thumb width={width}>
-              {drawn.kind === 'content' ? (
-                <SlideView slide={drawn}>
-                  {/* A thumbnail shows the page, indicator and all — see `DeckPageView`. */}
-                  <SlideProgressBar pageId={slide.id} />
-                </SlideView>
-              ) : (
-                /* A section, or the cover of an interactive slide: the same page
-                   the audience sees, indicator and all. Nothing here has an
-                   activation, so the cover's button is drawn inert — a thumbnail
-                   can show a miniapp and can never start one. */
-                <DeckPageView page={authoredPage(drawn)} />
-              )}
+              <PagePicture page={authoredPage(drawn)} />
             </Thumb>
           </button>
         </div>
@@ -409,25 +304,9 @@ function SlideThumb({
           entries={menu.entries}
         />
       </div>
+      {children && <div style={moving}>{children}</div>}
     </div>
   )
-}
-
-/** One page's menu, as the entry needs it: for its button, and at a place. */
-interface PageMenu {
-  /** Which menu this is, so its button can say whether it is the one open. */
-  owner: string
-  title: string
-  entries: () => MenuEntry[]
-  open: (anchor: MenuAnchor, keyboard: boolean) => void
-  /** Slett siden fra tastaturet – eller si hvorfor den ikke kan slettes. */
-  remove: () => void
-}
-
-/** Delete, eller Backspace, uten modifikatortaster. */
-function isDeleteKey(event: React.KeyboardEvent): boolean {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false
-  return event.key === 'Delete' || event.key === 'Backspace'
 }
 
 /** «Ny slide» is the strip's own button; the other kinds are in its menu. */
@@ -443,6 +322,7 @@ export function Filmstrip({
   onRequestDelete,
   onRequestNewPage,
   overview = false,
+  keyframes = false,
   onMoveToSandbox,
 }: {
   presentation: Presentation
@@ -468,6 +348,11 @@ export function Filmstrip({
    * a fixed width to work with; an overview has the screen.
    */
   overview?: boolean
+  /**
+   * Om nøkkelbildene til den valgte sliden redigeres (§ 24.2 J). Da er den
+   * foldet ut, med en miniatyr per nøkkelbilde under seg.
+   */
+  keyframes?: boolean
   onMoveToSandbox: (slideId: string) => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -490,7 +375,13 @@ export function Filmstrip({
     () => (shown && shown !== presentation ? new Map(shown.slides.map((slide) => [slide.id, slide])) : null),
     [shown, presentation],
   )
-  const followActivePage = useCentredActivePage(listRef, viewingDerivedId ?? currentSlideId, layout)
+  const shownKeyframeId = useKeyframeWorkspace((state) => (keyframes && state.slideId === currentSlideId ? (state.previewKeyframeId ?? state.keyframeId) : null))
+  const shownKeyframe = useMemo(() => {
+    const slide = shownKeyframeId === null ? undefined : presentation.slides.find(({ id }) => id === currentSlideId)
+    const index = slide ? slideKeyframes(slide).findIndex(({ id }) => id === shownKeyframeId) : -1
+    return shownKeyframeId === null || index < 0 ? null : { id: shownKeyframeId, index }
+  }, [presentation, currentSlideId, shownKeyframeId])
+  const followShown = useFollowedEntry(listRef, viewingDerivedId ?? currentSlideId, shownKeyframe, layout, keyframes ? box.height : null)
   const selectSlide = useEditorStore((state) => state.selectSlide)
   const selectAuthored = (slideId: string): void => {
     onSelectAuthored()
@@ -526,8 +417,6 @@ export function Filmstrip({
     () => presentation.slides.map((slide) => slide.id),
     [presentation.slides],
   )
-
-  const openMenu = useContextMenu((state) => state.open)
 
   /*
    * En slide som slettes med tastaturet, tar fokuset med seg. Når den er borte,
@@ -573,12 +462,11 @@ export function Filmstrip({
       return
     }
     selectAuthored(slideId)
-    followActivePage()
+    followShown()
   }
 
   /** One page's menu: built when it is opened, from the deck as it is then. */
-  const menuFor = (slide: Slide, index: number): PageMenu => {
-    const owner = `slide-menu-${slide.id}`
+  const menuFor = (slide: Slide, index: number): EntryMenu => {
     const handlers: SlideMenuHandlers = {
       move: (delta) => move(slide.id, index, delta),
       duplicate: () => duplicate(slide.id, index),
@@ -586,15 +474,10 @@ export function Filmstrip({
       toSandbox: () => onMoveToSandbox(slide.id),
       insertAfter: (kind) => onRequestNewPage({ kind, after: slide.id }),
     }
-    const build = () => slideMenu(presentation, index, handlers)
     return {
-      owner,
+      owner: `slide-menu-${slide.id}`,
       title: pageName(slide.kind, index),
-      entries: () => build().entries,
-      open: (anchor: MenuAnchor, keyboard: boolean) => {
-        const built = build()
-        openMenu({ anchor, title: built.title, entries: built.entries, keyboard, owner })
-      },
+      entries: () => slideMenu(presentation, index, handlers).entries,
       /*
        * Menyen gråer ut «Slett» og sier hvorfor når kommandoen ville nektet;
        * en tast har ingen grå knapp å vise, så den sier det samme som melding.
@@ -626,99 +509,109 @@ export function Filmstrip({
       aria-label="Slideoversikt"
       data-overview={overview ? '' : undefined}
     >
-      <div
-        className="filmstrip__list"
-        data-testid="filmstrip-list"
-        ref={listRef}
-        style={{
-          gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
-          gap: STRIP_GAP,
-          ['--strip-gap' as string]: `${STRIP_GAP}px`,
-        }}
-      >
-        {/*
-          The strategy has to match the shape the entries are actually in.
-          `verticalListSortingStrategy` assumes one column and moves the others
-          straight up and down past the dragged one; in the overview's grid
-          that is the wrong animation and the wrong drop target. `rectSorting`
-          makes no such assumption, and the strip is a grid of one column.
-        */}
-        <SortableContext
+      <ThumbRenderScope>
+        <div
+          className="filmstrip__list"
+          data-testid="filmstrip-list"
+          ref={listRef}
+          style={{
+            gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+            gap: STRIP_GAP,
+            ['--strip-gap' as string]: `${STRIP_GAP}px`,
+          }}
+        >
+          {/*
+            The strategy has to match the shape the entries are actually in.
+            `verticalListSortingStrategy` assumes one column and moves the others
+            straight up and down past the dragged one; in the overview's grid
+            that is the wrong animation and the wrong drop target. `rectSorting`
+            makes no such assumption, and the strip is a grid of one column.
+          */}
+          <SortableContext
             items={slideIds}
             strategy={layout.columns > 1 ? rectSortingStrategy : verticalListSortingStrategy}
           >
-            {presentation.slides.map((slide, index) => (
-              <SlideThumb
-                key={slide.id}
-                slide={slide}
-                drawn={drafts?.get(slide.id) ?? slide}
-                index={index}
-                active={slide.id === currentSlideId && viewingDerivedId === null}
-                width={layout.width}
-                onSelect={() => selectAuthored(slide.id)}
-                menu={menuFor(slide, index)}
-                insert={
-                  offersGaps && index > 0 ? (
-                    <FilmstripInsert
-                      {...gap(slide.id)}
-                      onChoose={(kind) => onRequestNewPage({ kind, before: slide.id })}
-                    />
-                  ) : undefined
-                }
-              />
-            ))}
-        </SortableContext>
-
-        {/*
-          De avledede sidene kommer etter de vanlige, så mellomrommet over den
-          første av dem er plassen etter siste vanlige slide — det samme
-          mellomrommet, på samme vilkår, som mellom to slides. En ny side som
-          settes inn der, er en vanlig side og havner foran alle avledede.
-        */}
-        {derived.map((page, index) => {
-          const isQr = page.kind === 'qr'
-          const label = isQr ? 'QR-side' : `Referanseslide ${index + 1}`
-          return (
-            <div key={page.id} className="filmstrip__slot">
-              {offersGaps && index === 0 && lastSlide && (
-                <FilmstripInsert
-                  {...gap(page.id)}
-                  onChoose={(kind) => onRequestNewPage({ kind, after: lastSlide.id })}
-                />
-              )}
-              <div
-                className={
-                  page.id === viewingDerivedId
-                    ? 'filmstrip__item filmstrip__item--active filmstrip__item--derived'
-                    : 'filmstrip__item filmstrip__item--derived'
-                }
-                data-testid={isQr ? 'filmstrip-qr' : 'filmstrip-derived'}
-                data-page-id={page.id}
-              >
-                <div className="filmstrip__index">
-                  <span className="filmstrip__number">{presentation.slides.length + index + 1}</span>
-                  <span className="filmstrip__badge">Avledet</span>
-                </div>
-                <button
-                  type="button"
-                  className="filmstrip__thumb"
-                  style={{ width: layout.width, height: (layout.width * SLIDE_HEIGHT) / SLIDE_WIDTH }}
-                  onClick={() => onSelectDerived(page.id)}
-                  aria-label={label}
-                  aria-current={page.id === viewingDerivedId ? 'true' : undefined}
+            {presentation.slides.map((slide, index) => {
+              const active = slide.id === currentSlideId && viewingDerivedId === null
+              const drawn = drafts?.get(slide.id) ?? slide
+              return (
+                <SlideThumb
+                  key={slide.id}
+                  slide={slide}
+                  drawn={drawn}
+                  index={index}
+                  active={active}
+                  width={layout.width}
+                  onSelect={() => selectAuthored(slide.id)}
+                  menu={menuFor(slide, index)}
+                  insert={
+                    offersGaps && index > 0 ? (
+                      <FilmstripInsert
+                        {...gap(slide.id)}
+                        onChoose={(kind) => onRequestNewPage({ kind, before: slide.id })}
+                      />
+                    ) : undefined
+                  }
                 >
-                  <Thumb width={layout.width}>
-                    <DeckPageView page={page} />
-                  </Thumb>
-                </button>
-                <p className="filmstrip__note">
-                  {isQr ? 'Genereres av Del' : 'Genereres fra referansene'}
-                </p>
+                  {keyframes && active && canHaveKeyframes(slide) && (
+                    <KeyframeList slide={slide} drawn={drawn} shownId={shownKeyframeId} width={keyframeWidth(layout.width, overview)} />
+                  )}
+                </SlideThumb>
+              )
+            })}
+          </SortableContext>
+
+          {/*
+            De avledede sidene kommer etter de vanlige, så mellomrommet over den
+            første av dem er plassen etter siste vanlige slide — det samme
+            mellomrommet, på samme vilkår, som mellom to slides. En ny side som
+            settes inn der, er en vanlig side og havner foran alle avledede.
+          */}
+          {derived.map((page, index) => {
+            const isQr = page.kind === 'qr'
+            const label = isQr ? 'QR-side' : `Referanseslide ${index + 1}`
+            return (
+              <div key={page.id} className="filmstrip__slot">
+                {offersGaps && index === 0 && lastSlide && (
+                  <FilmstripInsert
+                    {...gap(page.id)}
+                    onChoose={(kind) => onRequestNewPage({ kind, after: lastSlide.id })}
+                  />
+                )}
+                <div
+                  className={
+                    page.id === viewingDerivedId
+                      ? 'filmstrip__item filmstrip__item--active filmstrip__item--derived'
+                      : 'filmstrip__item filmstrip__item--derived'
+                  }
+                  data-testid={isQr ? 'filmstrip-qr' : 'filmstrip-derived'}
+                  data-page-id={page.id}
+                >
+                  <div className="filmstrip__index">
+                    <span className="filmstrip__number">{presentation.slides.length + index + 1}</span>
+                    <span className="filmstrip__badge">Avledet</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="filmstrip__thumb"
+                    style={{ width: layout.width, height: (layout.width * SLIDE_HEIGHT) / SLIDE_WIDTH }}
+                    onClick={() => onSelectDerived(page.id)}
+                    aria-label={label}
+                    aria-current={page.id === viewingDerivedId ? 'true' : undefined}
+                  >
+                    <Thumb width={layout.width}>
+                      <PagePicture page={page} />
+                    </Thumb>
+                  </button>
+                  <p className="filmstrip__note">
+                    {isQr ? 'Genereres av Del' : 'Genereres fra referansene'}
+                  </p>
+                </div>
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      </ThumbRenderScope>
       {/*
         The way to a new page. «Ny slide» is what is added most, so it is the
         button; a section and a miniapp are in the menu beside it, under the

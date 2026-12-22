@@ -2359,7 +2359,8 @@ Regler som gjelder overalt:
   `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved innlasting.
 - Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) skal erstatte trinnene. De
   lagrer bare avvik fra slidens ordinære utforming, avstemmes på de samme
-  stedene (`reconcileKeyframes`) og har ingen flate ennå. En slide har aldri
+  stedene (`reconcileKeyframes`) og redigeres bak adressebryteren
+  `?nokkelbilder` (`src/ui/editor/keyframes/`). En slide har aldri
   både trinn og nøkkelbilder. Begge tegnes likt: `PagePoseProvider` gir sliden
   tilstanden, DOM-en står i den med en gang, og bevegelsen dit er nettleserens
   animasjoner oppå (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én

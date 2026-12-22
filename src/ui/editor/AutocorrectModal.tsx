@@ -23,7 +23,6 @@ import {
   useSensors,
   type Announcements,
   type DragEndEvent,
-  type Modifier,
   type UniqueIdentifier,
 } from '@dnd-kit/core'
 import {
@@ -48,7 +47,7 @@ import {
 import { notify } from '../../state/toast'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
-import { useSurfacePointerSensor } from './dragActivation'
+import { useSurfacePointerSensor, withinTheList } from './dragActivation'
 
 const VISIBLE_SPACE = '␣'
 const showSpaces = (text: string): string => text.replace(/[ \u00A0]/g, VISIBLE_SPACE)
@@ -62,21 +61,6 @@ interface Row extends AutocorrectRule {
 let nextKey = 0
 const toRows = (rules: readonly AutocorrectRule[]): Row[] =>
   rules.map((rule) => ({ key: `rule-${nextKey++}`, from: showSpaces(rule.from), to: showSpaces(rule.to) }))
-
-/**
- * A rule moves only up and down, and only as far as the list goes: it stops at
- * the first place and the last instead of being carried on past them — below
- * the list, where it would make the dialog scroll on for ever, or up under the
- * dialog's heading. The bounds are the list's own (`ul`, the row's parent), and
- * both rectangles are measured at the lift, so scrolling the dialog changes
- * neither side of the comparison.
- */
-const withinTheList: Modifier = ({ transform, draggingNodeRect, containerNodeRect }) => {
-  if (!draggingNodeRect || !containerNodeRect) return { ...transform, x: 0 }
-  const highest = containerNodeRect.top - draggingNodeRect.top
-  const lowest = containerNodeRect.bottom - draggingNodeRect.bottom
-  return { ...transform, x: 0, y: Math.min(Math.max(transform.y, highest), lowest) }
-}
 
 const LIFT_INSTRUCTIONS =
   'Trykk mellomrom for å løfte regelen, flytt den med pil opp og ned, og trykk mellomrom igjen for å slippe den. Escape legger den tilbake.'

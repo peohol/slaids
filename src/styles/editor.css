@@ -901,6 +901,211 @@
   border-color: var(--chrome-border-strong);
 }
 
+/*
+ * Nøkkelbildene under den aktive sliden (§ 24.2 J): rykket inn, mindre enn
+ * slidens egen miniatyr, og bundet sammen av en strek der overgangene står.
+ */
+.filmstrip-keyframes {
+  --junction-line: 11px;
+  padding-left: 16px;
+}
+
+.filmstrip-keyframes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.filmstrip-keyframe {
+  position: relative;
+}
+
+.filmstrip-keyframe[data-dragging] {
+  z-index: 1;
+}
+
+.filmstrip-keyframe[data-dragging] .filmstrip-junction {
+  visibility: hidden;
+}
+
+.filmstrip-keyframe[data-dragging] .filmstrip-keyframe__item {
+  box-shadow: 0 6px 18px var(--chrome-shadow-strong);
+}
+
+.filmstrip-keyframe__item {
+  display: flex;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-md);
+  background: var(--chrome-bg-raised);
+  overflow: hidden;
+}
+
+.filmstrip-keyframe__item--shown {
+  border-color: var(--chrome-accent);
+  box-shadow: 0 0 0 1px var(--chrome-accent);
+}
+
+/* Nummeret over menyknappen, ved siden av miniatyren. */
+.filmstrip-keyframe__side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+/* I oversikten er det bredere ved siden av miniatyren enn det er høyt. */
+.filmstrip[data-overview] .filmstrip-keyframe__side {
+  flex-direction: row;
+  padding: 0 0 0 6px;
+}
+
+.filmstrip-keyframe__number {
+  min-width: 20px;
+  padding: 1px 3px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-text-dim);
+}
+
+.filmstrip-keyframe__item--shown .filmstrip-keyframe__number {
+  background: var(--chrome-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.filmstrip-keyframe__more {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  color: var(--chrome-text-dim);
+}
+
+.filmstrip-keyframe__thumb {
+  flex: none;
+  cursor: grab;
+}
+
+.filmstrip-keyframe__thumb:active {
+  cursor: grabbing;
+}
+
+/* Overgangen inn til nøkkelbildet under, og plassen der et nytt settes inn. */
+.filmstrip-junction {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 4px 0 calc(var(--junction-line) + 5px);
+}
+
+.filmstrip-junction::before {
+  content: '';
+  position: absolute;
+  left: var(--junction-line);
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--chrome-border-strong);
+}
+
+.filmstrip-junction__time {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--chrome-text-dim);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filmstrip-junction__time[data-auto] {
+  color: var(--chrome-accent-text);
+}
+
+.filmstrip-junction__time:hover {
+  background: var(--chrome-bg-hover);
+  color: var(--chrome-text);
+}
+
+/* Stille til pekeren er ved overgangen; alltid synlig der det ikke finnes en peker. */
+.filmstrip-junction__insert {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--chrome-border-strong);
+  border-radius: 50%;
+  background: var(--chrome-bg-raised);
+  color: var(--chrome-text-dim);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.filmstrip-junction:hover > .filmstrip-junction__insert,
+.filmstrip-junction__insert:focus-visible {
+  opacity: 1;
+}
+
+.filmstrip-junction__insert:hover {
+  border-color: var(--chrome-accent);
+  background: var(--chrome-accent);
+  color: #fff;
+}
+
+.filmstrip-keyframes__add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px dashed var(--chrome-border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--chrome-text-dim);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.filmstrip-keyframes__add:hover {
+  border-color: var(--chrome-accent);
+  color: var(--chrome-text);
+}
+
+:root[data-coarse='true'] .filmstrip-junction {
+  height: var(--touch-target);
+}
+
+:root[data-coarse='true'] .filmstrip-junction__time,
+:root[data-coarse='true'] .filmstrip-keyframes__add {
+  min-height: var(--touch-target);
+}
+
+:root[data-coarse='true'] .filmstrip-keyframe__more {
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+
+:root[data-coarse='true'] .filmstrip-junction__insert {
+  width: var(--touch-target);
+  height: var(--touch-target);
+  /* Hele flaten kan trykkes, men bare midten tegnes. */
+  border: 9px solid transparent;
+  background-clip: padding-box;
+  opacity: 1;
+}
+
 /* ----------------------------------------------------------------- *
  * Stage
  * ----------------------------------------------------------------- */
