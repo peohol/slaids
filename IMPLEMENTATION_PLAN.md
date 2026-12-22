@@ -5858,7 +5858,9 @@ som manuell aksept.
 
 ## 24.2\. Nøkkelbilder (22.12.2026)
 
-**Status: spesifisert 22.12.2026, ikke bygget.** Formulert på grunnlag av
+**Status: under bygging.** A1 er bygget (22.12.2026): datamodellen,
+hierarkiet, rammene, tilstanden, avstemmingen og kommandoene (A–E, og L til og
+med v32). Ingen flate skriver eller viser nøkkelbilder ennå. Formulert på grunnlag av
 eierens bestilling «Erstatt presentasjonstrinn med nøkkelbilder»
 (22.12.2026). Paragrafen er normativ for arbeidstrådene A–H og erstatter
 presentasjonstrinnene i § 24.1 når overgangen (PR S i N) er slått sammen.
@@ -5934,7 +5936,9 @@ type KeyframeEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'sprin
 - Nøkkelbilder inneholder aldri tekst, bilder, sonetrær eller andre
   innholdsdata, og leses aldri av geometri, innholdstilpasning,
   minimumsstørrelser eller fit-vakten.
-- En `motion` uten andre felt er lovlig: elementet har egen timing inn hit.
+- En `motion` uten andre felt er lovlig: elementet har egen timing inn hit. En
+  egen varighet på 300 ms er et valg og lagres; det gjør den ikke i `entry`,
+  der den er standarden.
 
 | Verdi | Standard | Lovlig |
 |---|---|---|
@@ -5954,7 +5958,8 @@ når en gruppe forsvinner (0,5 × 0,35 = 0,175, se D). Agentene får beskjed om 
 bruke steg på 10 %, men avvises ikke uten.
 Flaten viser slike verdier i hele prosent. Standardverdier lagres aldri. Alt dette står ett sted, `src/domain/keyframes/model.ts`.
 
-`keyframes` og `presentationSteps` kan aldri stå på samme slide. Miniapp-,
+`keyframes` og `presentationSteps` kan aldri stå på samme slide, og et dokument
+med begge er ugyldig. Miniapp-,
 video- og avledede slides har ingen nøkkelbilder.
 
 ### B. Elementer og referanser
@@ -5983,9 +5988,13 @@ valideringen og rendreren bruker den samme.
 - Delfeltets nøkkel har innholdets id foran, fordi eldre dekk kan ha kopier som
   deler delfelt-id.
 - **Ingen doble nivåer i grensesnittet.** Når to nivåer er samme visuelle
-  objekt, sier `slideElements` det (`sameAs`), og flaten viser ett nivå med
-  begge egenskapssettene: en beholder med ett delfelt, slidetittelen som ren
-  tekst, og en gruppe med bare ett element under seg. Lagringen er alltid på
+  objekt, sier `slideElements(slide, theme)` det (`sameAs`), og flaten viser ett
+  nivå med begge egenskapssettene. Elementet med `sameAs` vises ikke; det det
+  peker på, vises og bærer egenskapene de har felles: et enslig delfelt peker på
+  beholderen, teksten i en slidetittel uten pille på tittelen, og en gruppe med
+  bare ett element under seg på det elementet, så en verdi på et enslig kort
+  aldri gjelder et nytt kort i gruppen. Pekeren kan gå i flere ledd, og bare
+  `sameAs` avhenger av temaet. Lagringen er alltid på
   elementet egenskapen hører til, så et nytt delfelt eller et annet temavalg
   endrer ingen data.
 - Hva hver klasse støtter, står i én tabell (`ELEMENT_PROPERTIES`). En egenskap
@@ -6010,8 +6019,9 @@ interface ResolvedElement { opacity: number; x: number; y: number; hidden: boole
   nivåer med ulik varighet kan derfor ikke forenkles til én animasjon av
   produktet.
 - **`hidden` har én definisjon, og bare `resolvePose` avgjør den:** samlet
-  opasitet er 0, eller rammen flyttet med samlet forskyvning ligger helt utenfor
-  sliden. Rammene er en påkrevd inngang (`elementFrames`, E), så ingen kan spørre
+  opasitet er 0, rammen flyttet med samlet forskyvning ligger helt utenfor
+  sliden, eller elementet er et tittelpanel som er nede, eller teksten i det.
+  Et panel som er nede, beholder sine egne verdier. Rammene er en påkrevd inngang (`elementFrames`, E), så ingen kan spørre
   om et element er skjult uten dem. `SlidePose` alene sier ikke noe om det.
 - Et skjult element beholder plassen, men kan ikke trykkes, få fokus eller leses
   opp. Under en overgang tegnes elementet til den er ferdig, men det er
@@ -6027,16 +6037,19 @@ interface ResolvedElement { opacity: number; x: number; y: number; hidden: boole
 
 | Kommando | Regel |
 |---|---|
-| `insertKeyframe` | Etter et nøkkelbilde: kopi av **tilstanden** til det foregående, uten timing. Før det første: kopi av det første. På en slide uten nøkkelbilder: ett ordinært nøkkelbilde. |
+| `insertKeyframe` | `after`: et nøkkelbilde (utelatt: det siste), eller `null` for før det første. Kopi av **tilstanden** til det foregående, uten timing. Før det første: kopi av det første. På en slide uten nøkkelbilder: ett ordinært nøkkelbilde. |
 | `duplicateKeyframe` | Kopi med alt, også overgang og egen timing, rett etter |
 | `deleteKeyframe`, `moveKeyframe` | De andres tilstand er urørt. Overgangen følger nøkkelbildet sitt. Uten nøkkelbilder igjen fjernes feltet |
-| `setKeyframeEntry` | Start, ventetid, varighet og kurve; `null` per felt = standard |
-| `setElementValues` | Verdier for ett eller flere elementer. `scope`: `this`, `following` (dette og alle etter) eller `all`. Skriver bare egenskapene som er oppgitt, aldri andre |
+| `setKeyframeEntry` | Start, ventetid, varighet og kurve; `null` per felt = standard. Ventetiden forsvinner når starten blir et trykk |
+| `setElementValues` | Verdier for ett eller flere elementer. `scope`: `this`, `following` (dette og alle etter) eller `all`. Skriver bare egenskapene som er oppgitt, aldri andre; `null` = ordinær verdi. Tar tall og kantnavn, og begrenser tallene i hvert nøkkelbilde for seg |
 | `setElementMotion` | Egen varighet, kurve og forsinkelse, samme `scope`; `null` = følg nøkkelbildet |
-| `setKeyframes` | Erstatter hele sekvensen atomisk |
+| `setKeyframes` | Erstatter hele sekvensen atomisk. Bare tall som er nye, begrenses |
 
 Første kommando på en slide med trinn gjør trinnene om til nøkkelbilder (L) i
 samme angresteg. Hver kommando er ett angresteg, også på tvers av nøkkelbilder.
+En kommando som ikke endrer noe, gir samme dokumentobjekt tilbake. Avvisningene
+har kodene `INVALID_KEYFRAMES` (med `keyframeIndex` og `elementId`) og
+`KEYFRAME_NOT_FOUND`.
 
 **Avstemming.** `reconcileKeyframes(before, after)` kjøres én gang per kommando
 på samme steder som i dag (`commit` i `store.ts`, `mutatePresentation` i Agent
@@ -6083,7 +6096,9 @@ strukturendring på grunn av nøkkelbilder.
     publikum ser det. Kantforankring er nøyaktig begge steder.
 - For rammen `x, y, w, h` på en slide `W × H` går samlet forskyvning fra
   `−(x + w)` til `W − x` og fra `−(y + h)` til `H − y`. Et elements egne
-  grenser er disse minus forskyvningen over det, og 0 er alltid lov.
+  grenser er disse minus forskyvningen over det, og 0 er alltid lov. Grensene
+  rundes utover til hele px, og et kantnavn løses til nøyaktig den samme
+  grensen.
 - Et kantnavn løses til grensen på den aksen når sliden tegnes. Et tall
   begrenses når det settes, og på nytt når det tegnes; det lagrede tallet
   endres aldri av at geometrien endres.
@@ -6448,7 +6463,7 @@ prototypen er et grunnlag for vurderingen, ikke kode som slås sammen.
 
 | Tråd | Eier | Leveranser |
 |---|---|---|
-| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `commands/keyframes.ts`, id-kartene, `store.ts` og tilkoblingen av avstemmingen i `src/agent/presentation.ts`, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
+| **A** Datamodell | `types.ts`, `schema.ts`, `migrations.ts`, `src/domain/keyframes/` (`model`, `elements`, `elementIds`, `pose`, `offsets`, `integrity`, `fromSteps`, `types`), `contentNames.ts`, `commands/keyframes.ts`, id-kartene, `store.ts` og tilkoblingen av avstemmingen i `src/agent/presentation.ts`, `stepIntegrity.ts`, `presentationSteps.ts` | **A1**: A–E og L til og med v32, med typene i F, K og `MotionPlan` · **S**: overgangen, v33 |
 | **B** Motor og avspilling | `keyframes/easing.ts`, `keyframes/motion.ts`, `keyframePlayback.ts`, `presentationCursor.ts`, `PresentationPlayer.tsx`, `PageTransitionStage.tsx` | **B1**: kurver, plan og tilstandsmaskin (rene funksjoner) · **B2**: spilleren |
 | **C** Rendring | `src/ui/slide/**`, `slide.css`, videoflatens synlighet | **C1**: provider, opasitet, forskyvning, bevegelseslaget, video, måling av rammer, `setLiveOffset` · **C2**: slidetittel, inndelinger og tittelpaneler · **C3**: skriving |
 | **D** Redigeringsflate | `src/ui/editor/keyframes/**` unntatt filmstrip- og hurtigdelen, bunnflatens valg, tilkoblingen i `EditorView.tsx`, `src/ui/editor/steps/**` til S | **D0**: bryter, butikk, trefftesting, akselås · **D1**: scenen, hierarkiet og kontrollene |
@@ -6479,8 +6494,9 @@ referansesekvensen med bryteren på.
 Endrer vurderingen det lagrede formatet, gjør A det først, med en ny
 skjemaversjon hvis v32 er slått sammen. Overgangen i S får da neste nummer.
 
-**CI:** A legger `src/domain/keyframes/**` og `src/ui/editor/keyframes/**` inn i
-`scripts/ci-plan.mjs`, de første på nivå høy med området `presentasjon`.
+**CI:** `src/domain/keyframes/**` står i `scripts/ci-plan.mjs` på nivå høy, med
+området `presentasjon`. Den første PR-en med filer i `src/ui/editor/keyframes/**`
+(D0) legger mappen til samme område; en regel uten filer avvises av testene.
 Trådene kjører målrettede tester; hele pakken kjøres i A1, C1, S og H2.
 
 **Testkroker**, bindende for D, E og H:
