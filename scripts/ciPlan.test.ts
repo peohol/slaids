@@ -113,6 +113,7 @@ describe('classifyFile', () => {
       'src/domain/types.ts',
       'src/domain/schema.ts',
       'src/domain/migrations.ts',
+      'src/domain/keyframes/model.ts',
       'src/state/store.ts',
       'src/persistence/supabaseRepository.ts',
       // Innlogging, tilgang og deling
@@ -150,6 +151,7 @@ describe('classifyFile', () => {
   it('kobler ordinær appkode til områdegruppene', () => {
     expect(classifyFile('src/ui/editor/theme/ThemeWorkspace.tsx')).toMatchObject({ level: 'moderat', areas: ['tema'] })
     expect(classifyFile('src/ui/present/PresentView.tsx').areas).toEqual(['presentasjon'])
+    expect(classifyFile('src/domain/commands/keyframes.ts').areas).toEqual(['presentasjon'])
     expect(classifyFile('src/ui/editor/compact/CompactTopBar.tsx').areas).toEqual(['mobil'])
     expect(classifyFile('src/ui/library/LibraryView.tsx').areas).toEqual(['bibliotek'])
     expect(classifyFile('src/ui/video/VideoSurface.tsx').areas).toEqual(['media'])
