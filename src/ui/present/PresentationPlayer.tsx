@@ -63,8 +63,8 @@ import { PageTransitionStage } from './PageTransitionStage'
 import { slidePoseAt } from '../../domain/keyframes/pose'
 import type { MotionPlan } from '../../domain/keyframes/types'
 import { PagePoseProvider, type PagePose as PagePoseValue } from '../slide/SlideRenderContext'
-import { startPlayback } from './keyframePlayback'
-import { canAdvance, canRetreat, cursorAt, pageStepCount } from './presentationCursor'
+import { canGoNext, startPlayback } from './keyframePlayback'
+import { canRetreat, cursorAt, pageStepCount } from './presentationCursor'
 import { useKeyframePlayback } from './useKeyframePlayback'
 import { OWNS_ITS_PRESS, isPressOnOwner } from '../components/pressOwner'
 
@@ -206,12 +206,13 @@ export function PresentationPlayer({
   const citationLabels = useMemo(() => citationLabelsFor(deck), [deck])
   // All navigasjon og all klokke: `go` er én kommando, og alt annet kommer av seg selv.
   const {
-    playback: { phase, held, motion },
+    playback,
     cursor,
     plan,
     command: go,
     pageSettled,
   } = useKeyframePlayback(pages, (now) => startPlayback(cursorAt(startIndex, pages), pages, now))
+  const { phase, held, motion } = playback
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const scale = useFitScale(stageRef, 1)
@@ -603,7 +604,7 @@ export function PresentationPlayer({
             className="present-controls__btn"
             data-testid="present-next"
             aria-label="Neste side"
-            disabled={!canAdvance(cursor, pages)}
+            disabled={!canGoNext(playback, pages)}
             onClick={() => {
               go('next')
               showControls()

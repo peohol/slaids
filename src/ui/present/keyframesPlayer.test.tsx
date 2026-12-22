@@ -16,6 +16,7 @@ import { createPresentation, createSlide } from '../../domain/presentation'
 import { buildSharedSnapshot } from '../../domain/sharing'
 import { sectionAt } from '../../domain/testDecks'
 import type { ContentSlide, Presentation } from '../../domain/types'
+import { WorkspaceProvider } from '../workspace/WorkspaceContext'
 import { PresentationPlayer } from './PresentationPlayer'
 
 const card = createTitledCard('Svar')
@@ -37,6 +38,7 @@ const slide: ContentSlide = {
 let host: HTMLDivElement
 let root: Root
 let reducedMotion = false
+let touch = false
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -47,8 +49,9 @@ beforeEach(() => {
   } as unknown as typeof ResizeObserver
   vi.useFakeTimers()
   reducedMotion = false
+  touch = false
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('prefers-reduced-motion') && reducedMotion,
+    matches: (query.includes('prefers-reduced-motion') && reducedMotion) || (query.includes('pointer: coarse') && touch),
     media: query,
     addEventListener() {},
     removeEventListener() {},
@@ -65,10 +68,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mount(startIndex: number): void {
+function mount(startIndex: number, after: ContentSlide[] = [createSlide()]): void {
   const presentation = createPresentation({ title: 'Nøkkelbilder' })
-  const deck: Presentation = { ...presentation, slides: [sectionAt(presentation, 0), slide, createSlide()] }
-  act(() => root.render(<PresentationPlayer deck={buildSharedSnapshot(deck)} startIndex={startIndex} onExit={null} />))
+  const deck: Presentation = { ...presentation, shareQrPage: false, slides: [sectionAt(presentation, 0), slide, ...after] }
+  act(() =>
+    root.render(
+      <WorkspaceProvider>
+        <PresentationPlayer deck={buildSharedSnapshot(deck)} startIndex={startIndex} onExit={null} />
+      </WorkspaceProvider>,
+    ),
+  )
 }
 
 function press(key: string): string {
@@ -132,6 +141,20 @@ describe('nøkkelbilder i spilleren', () => {
     expect(press('ArrowLeft')).toBe('2:0 moving held')
     expect(wait(60_000)).toBe('2:0 rest held')
     expect(press('ArrowRight')).toBe('2:1 moving')
+  })
+
+  it('kan fullføre overgangen til det aller siste nøkkelbildet med knappen', () => {
+    touch = true
+    mount(1, [])
+    const next = host.querySelector<HTMLButtonElement>('[data-testid="present-next"]')!
+    press('End')
+    press('ArrowLeft')
+    wait(300)
+    expect(press('ArrowRight')).toBe('2:3 moving')
+    expect(next.disabled).toBe(false)
+    act(() => next.click())
+    expect(at()).toBe('2:3 rest')
+    expect(next.disabled).toBe(true)
   })
 
   it('etterlater ingen tidtakere når presentasjonen avsluttes midt i en serie', () => {

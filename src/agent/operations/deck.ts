@@ -63,6 +63,8 @@ import { interactiveByteSize } from '../../domain/interactive'
 import { computeSlideGeometry } from '../../domain/geometry'
 import { themeMetrics } from '../../domain/metrics'
 import { findSlide } from '../../domain/presentation'
+import { isKeyframeContent, slideElements } from '../../domain/keyframes/elements'
+import { keyframeCount } from '../../domain/keyframes/pose'
 import { isStepElement, stepCount } from '../../domain/presentationSteps'
 import { showsShareQrPage } from '../../domain/pages'
 import { deckCitationStyle } from '../../domain/references'
@@ -112,6 +114,14 @@ import {
 } from '../text'
 import { agentErr, agentOk, type AgentContext, type AgentResult } from '../types'
 import { themeView, type ThemeView } from './theme'
+import {
+  keyframeIndex,
+  keyframeRefSchema,
+  presetViews,
+  slideKeyframesView,
+  type KeyframePresetView,
+  type SlideKeyframesView,
+} from './keyframesView'
 import { checkedStep, presentationStepSchema, presentationStepsView, type PresentationStepsView } from './stepsView'
 import {
   deckTransitionView,
@@ -173,6 +183,8 @@ export interface ContentSlideSummary extends SlideSummaryBase {
   title: string
   /** Hvor mange presentasjonstrinn sliden har (§ 24.1); 0 = ingen. Se `set_presentation_steps`. */
   stepCount: number
+  /** Hvor mange nøkkelbilder sliden har (§ 24.2); 0 = ingen. Trinn telles som nøkkelbildene de tilsvarer. */
+  keyframeCount: number
 }
 
 export interface SectionSlideSummary extends SlideSummaryBase {
@@ -191,6 +203,8 @@ export interface SectionSlideSummary extends SlideSummaryBase {
   accentColor: Fill
   /** The page colour from here to the next section. */
   backgroundColor: Fill
+  /** Hvor mange nøkkelbilder inndelingen har (§ 24.2); 0 = ingen. */
+  keyframeCount: number
 }
 
 /**
@@ -305,6 +319,8 @@ export interface PresentationView {
    * er valgt. Se `set_transition` med `scope: 'deck'`.
    */
   transition: TransitionSettingView
+  /** Presentasjonens egne hurtiginnstillinger for nøkkelbilder (§ 24.2 K). */
+  keyframePresets: KeyframePresetView[]
   slideCount: number
   assetCount: number
   referenceCount: number
@@ -325,6 +341,7 @@ function summarizeSlide(slide: Slide, index: number, transition: TransitionView)
         subtitle: docToPlainText(slide.subtitle).trim(),
         accentColor: slide.accentColor,
         backgroundColor: slide.backgroundColor,
+        keyframeCount: keyframeCount(slide),
       }
     case 'interactive':
       return {
@@ -344,6 +361,7 @@ function summarizeSlide(slide: Slide, index: number, transition: TransitionView)
         hasTitle: slide.title !== null,
         title: docToPlainText(slide.title),
         stepCount: stepCount(slide),
+        keyframeCount: keyframeCount(slide),
       }
   }
 }
@@ -360,6 +378,7 @@ export function presentationView(presentation: Presentation): PresentationView {
     shareQrPage: showsShareQrPage(presentation),
     citationStyle: deckCitationStyle(presentation),
     transition: deckTransitionView(presentation),
+    keyframePresets: presetViews(presentation),
     slideCount: presentation.slides.length,
     assetCount: presentation.assets.length,
     referenceCount: presentation.references.length,
@@ -777,6 +796,12 @@ export interface ZoneInspection {
    */
   stepTargetId?: string
   /**
+   * Id-en sonen har i `elements` på sliden (§ 24.2 B): innholdets id, som følger
+   * innholdet når det flyttes, eller node-id-en til en delt sone. Mangler for
+   * luft, tomme soner og grupper av bare det.
+   */
+  elementId?: string
+  /**
    * Leaf only: the zone has no content object at all.
    *
    * Told apart from `contentKind: 'negative-space'` and `contentKind: 'note'`
@@ -866,7 +891,7 @@ export type SlideInspection =
   | InteractiveSlideInspection
   | VideoSlideInspection
 
-export interface ContentSlideInspection extends ContentSlideSummary {
+export interface ContentSlideInspection extends ContentSlideSummary, SlideKeyframesView {
   presentationId: string
   revision: string
   rootNodeId: string
@@ -889,7 +914,7 @@ export interface ContentSlideInspection extends ContentSlideSummary {
   presentationSteps: PresentationStepsView
 }
 
-export interface SectionSlideInspection extends SectionSlideSummary {
+export interface SectionSlideInspection extends SectionSlideSummary, SlideKeyframesView {
   presentationId: string
   revision: string
   /** Both lines as spans, for symmetry with a content slide's title. */
@@ -1045,7 +1070,7 @@ export function inspectContent(content: ZoneContent): ContentInspection {
 export const inspectSlide = defineOperation({
   name: 'inspect_slide',
   summary:
-    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for bakgrunnseffekter – opasitet, uskarphet og lysstyrke (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation.',
+    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for bakgrunnseffekter – opasitet, uskarphet og lysstyrke (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation. For vanlige slides og inndelinger også nøkkelbildene (`keyframes`), som sier hvordan sliden ser ut på bestemte tidspunkter i presentasjonen, og `elements`, alt de kan styre; presentasjonstrinn leses som nøkkelbildene de tilsvarer.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({
@@ -1054,6 +1079,11 @@ export const inspectSlide = defineOperation({
     step: presentationStepSchema.describe(
       'Valgfritt, bare for innholdsslides med trinn: tilstanden i dette trinnet (0 = utgangstilstanden) kommer med som presentationSteps.state.',
     ),
+    keyframe: keyframeRefSchema
+      .optional()
+      .describe(
+        'Valgfritt: id-en eller nummeret til et nøkkelbilde (1 er det første). Hvordan hvert element tegnes der, med alt over det regnet med, kommer med som keyframeState.',
+      ),
   }),
   async run(context, input): Promise<AgentResult<SlideInspection>> {
     const loaded = await loadPresentation(context, input.presentationId)
@@ -1073,6 +1103,8 @@ export const inspectSlide = defineOperation({
       const step = checkedStep(presentation, slide, input.step)
       if (!step.ok) return step
     }
+    const at = input.keyframe === undefined ? ok(undefined) : keyframeIndex(slide, input.keyframe)
+    if (!at.ok) return at
     const summary = summarizeSlide(slide, index, transitionView(presentation, slide.id)!)
     const revision = presentationRevision(presentation)
     if (slide.kind === 'section' && summary.kind === 'section') {
@@ -1082,6 +1114,7 @@ export const inspectSlide = defineOperation({
         revision,
         titleSpans: docToTitleSpans(slide.title),
         subtitleSpans: docToTitleSpans(slide.subtitle),
+        ...slideKeyframesView(presentation, slide, at.value),
       })
     }
     if (summary.kind === 'interactive' || summary.kind === 'video') {
@@ -1103,6 +1136,7 @@ export const inspectSlide = defineOperation({
       ...logoRowInspection(slide, presentation, context),
       zones: inspectZones(slide, presentation, context),
       presentationSteps: presentationStepsView(slide, input.step),
+      ...slideKeyframesView(presentation, slide, at.value),
     })
   },
 })
@@ -1130,7 +1164,8 @@ function inspectZones(
   }).rects
   const zones: ZoneInspection[] = []
   collectZones(slide.root, rects, fitContextFor(presentation), context, zones)
-  return zones
+  const elements = new Set(slideElements(slide).map((element) => element.id))
+  return zones.map((zone) => (elements.has(zone.nodeId) ? { ...zone, elementId: zone.nodeId } : zone))
 }
 
 function collectZones(
@@ -1182,6 +1217,7 @@ function collectZones(
     empty: false,
     availableContentKinds: kinds,
     ...(isStepElement(content) ? { stepTargetId: content.id } : {}),
+    ...(isKeyframeContent(content) ? { elementId: content.id } : {}),
     ...inspectContent(content),
     // See `ZoneInspection.reservedImageKinds`: only a zone that is waiting for a
     // file has a question to answer here, and each picture kind's own minimum
