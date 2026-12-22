@@ -22,7 +22,7 @@ import {
   seek,
   state,
 } from './keyframesMotion'
-import { decodePng, type Bitmap } from './png'
+import { decodePng, worstDifference, type Bitmap } from './png'
 import { presentView } from './stepsPlayer'
 import { SLIDE_TITLE_STYLES, TITLED_CARD_STYLES } from '../src/domain/constants'
 import { createTitledCard, createUntitledCard } from '../src/domain/content'
@@ -329,17 +329,6 @@ async function shot(page: Page, body: { x: number; y: number; width: number; hei
     height: Math.floor(Math.min(200, body.height - inset) * unit),
   }
   return decodePng(await page.screenshot({ clip, animations: 'allow' }))
-}
-
-function worstDifference(a: Bitmap, b: Bitmap): number {
-  let worst = 0
-  for (let x = 0; x < a.width; x += 1) {
-    for (let y = 0; y < a.height; y += 1) {
-      const [one, other] = [a.at(x, y), b.at(x, y)]
-      for (let channel = 0; channel < 3; channel += 1) worst = Math.max(worst, Math.abs(one[channel] - other[channel]))
-    }
-  }
-  return worst
 }
 
 /**

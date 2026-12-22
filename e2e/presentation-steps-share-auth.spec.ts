@@ -12,30 +12,14 @@
 
 import { expect, test } from './fixtures'
 import { watchForErrors } from './helpers'
+import { serveSharedDeck } from './sharedDeck'
 import { EXPECTED_TRANSITION_INTO, STEPS_DECK_PAGES, STEPS_IMAGE_SVG, buildStepsDeck, expectedPositions } from './stepsDeck'
 import { expectPosition, playerSettled, presentView, recordMotion } from './stepsPlayer'
-import { SUPABASE_E2E_URL, SupabaseStub } from './supabaseStub'
-import { serveVideoHost } from './videoHost'
-import { buildSharedSnapshot } from '../src/domain/sharing'
-
-const TOKEN = '7d2e3b4c-5e6f-4071-9b8c-0d1e2f3a4b5c'
 
 test('en delt presentasjon spiller de samme trinnene og overgangene som lokal visning', { tag: ['@pr', '@omr-deling'] }, async ({ page, context }) => {
   const guard = watchForErrors(page)
-  await new SupabaseStub().install(context)
-  await serveVideoHost(context, 'dist-e2e-supabase')
   const built = buildStepsDeck()
-  const snapshot = buildSharedSnapshot(built.deck)
-  await context.route(`${SUPABASE_E2E_URL}/functions/v1/slaids-share**`, (route) => {
-    const query = new URL(route.request().url()).searchParams
-    if (query.get('token') !== TOKEN) return route.fulfill({ status: 404, body: '' })
-    if (query.get('asset')) {
-      return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: STEPS_IMAGE_SVG, headers: { 'access-control-allow-origin': '*' } })
-    }
-    return route.fulfill({ status: 200, json: snapshot, headers: { 'access-control-allow-origin': '*' } })
-  })
-
-  await page.goto(`/s/${TOKEN}`)
+  await page.goto(await serveSharedDeck(context, built.deck, STEPS_IMAGE_SVG))
   await expect(presentView(page)).toBeVisible()
   // Den delte visningen slutter med QR-siden, som arver presentasjonens overgang.
   const qr = STEPS_DECK_PAGES.references + 1

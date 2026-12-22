@@ -100,6 +100,7 @@ function fullPresentation(): Presentation {
       },
     ],
     ideas: [{ id: 'i1', kind: 'idea', text: 'Husk å nevne budsjettet' }],
+    keyframePresets: [{ id: 'kp1', name: 'Min egen innstilling', elementClass: 'object', values: { opacity: 0.35 } }],
     assets: [asset(SHOWN_ASSET), asset(SANDBOX_ASSET), asset(ORPHAN_ASSET)],
   }
 }
@@ -144,6 +145,7 @@ describe('buildSharedSnapshot', () => {
     const json = JSON.stringify(snapshot)
     expect(json).not.toContain('Utkast som ikke er ferdig')
     expect(json).not.toContain('Husk å nevne budsjettet')
+    expect(json).not.toContain('Min egen innstilling')
     expect(json).not.toContain('fl_hemmelig')
     expect(json).not.toContain('owner')
   })
