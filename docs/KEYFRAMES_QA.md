@@ -306,6 +306,11 @@ før, fordi filmstripen nå viser et bilde av hvert nøkkelbilde og ruller mykt 
 det valgte. Skriptet bruker 22 ms av de 223; resten er nettleserens egen tegning
 mens den ruller.
 
+Animasjonen på 300 ms mellom to tilstander tar 49 ms av hovedtråden mot 30 før,
+fordelt på hele overgangen. Tegningene og skriptet er omtrent som før (2 tegninger,
+5 mot 3 ms), så økningen ligger i nettleserens eget arbeid med bevegelsen. Ved 2 s
+er forskjellen mindre (203 mot 187 ms). Raden har ikke noe tidskrav.
+
 ### Kravene
 
 | Krav | Grense | Resultat |
