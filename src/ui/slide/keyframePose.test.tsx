@@ -211,6 +211,18 @@ describe('titlene', () => {
   })
 })
 
+describe('uskrevet tekst', () => {
+  it('kan verken leses opp eller få fokus, men er der når skrivingen begynner', () => {
+    const { deck, ids } = build(({ b }) => [at('1', { [`${b}#title-text`]: { written: false } }), at('2', {})])
+    const text = (index: number) => box(show(deck, { pose: poseOf(deck, index), motion: null }), `${ids.b}#title-text`)
+    expect(text(0).dataset).toMatchObject({ elementState: 'visible', elementWritten: 'false' })
+    expect(text(0).hasAttribute('inert')).toBe(true)
+    expect(text(0).textContent).not.toBe('')
+    expect(text(1).dataset.elementWritten).toBeUndefined()
+    expect(text(1).hasAttribute('inert')).toBe(false)
+  })
+})
+
 describe('sprett for et tittelpanel og en justering', () => {
   const easings = (linearStops: boolean) => {
     vi.stubGlobal('CSS', { supports: (_: string, value: string) => linearStops || !value.startsWith('linear('), registerProperty: () => {} })
@@ -235,6 +247,24 @@ describe('sprett for et tittelpanel og en justering', () => {
 
   it('sender aldri linear() til en nettleser som ville avvist den', () => {
     expect(easings(false)).toEqual(['cubic-bezier(0, 0, 0.58, 1)'])
+  })
+})
+
+describe('en avbrutt bevegelse', () => {
+  // `spring` halvveis: 1,0874 speilet om 1, eller `ease-out` i en nettleser uten linear().
+  it.each([
+    [true, 0.9126],
+    [false, 0.6845],
+  ])('begynner der tittelpanelet er tegnet (linear() støttes: %s)', (linearStops, shown) => {
+    vi.stubGlobal('CSS', { supports: () => linearStops, registerProperty: () => {} })
+    const { deck, ids } = build(({ b }) => [at('1', { [`${b}#title`]: { panel: 'down' } }), at('2', {})])
+    const track = { elementId: `${ids.b}#title`, property: 'panel', delayMs: 0, durationMs: 400, easing: 'spring' } as const
+    show(deck, { pose: poseOf(deck, 1), motion: { totalMs: 400, tracks: [{ ...track, from: 'down', to: 'up' }] } })
+    for (const animation of running()) animation.currentTime = 200
+    show(deck, { pose: poseOf(deck, 0), motion: { totalMs: 400, tracks: [{ ...track, from: 'up', to: 'down' }] } })
+    const [panel] = running().filter(({ keyframes }) => '--slaids-panel-up' in keyframes[0])
+    expect(panel.keyframes[0]['--slaids-panel-up']).toBeCloseTo(shown, 3)
+    expect(panel.keyframes[1]['--slaids-panel-up']).toBe(0)
   })
 })
 

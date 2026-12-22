@@ -17,6 +17,8 @@
  *    stilarket regner plass, beskjæring, hjørner og skygge ut av.
  *  - **Justering** er en forskyvning av tittelen, og for en slidepille også av
  *    formen (`titleMotion.ts`).
+ *  - **Skriving** er en beskjæring av teksten, ett steg per tegn
+ *    (`textWriting.ts`).
  *
  * Kommer det en ny plan mens en spiller – «forrige» midt i en overgang –
  * begynner den der elementene faktisk er, så ingenting hopper. Det den nye ikke
@@ -27,19 +29,12 @@ import { trackEasingCss, trackProgress } from '../../domain/keyframes/easing'
 import { slideElements, type KeyframedSlide } from '../../domain/keyframes/elements'
 import type { Offset } from '../../domain/keyframes/offsets'
 import { hiddenInPlace } from '../../domain/keyframes/pose'
-import type { ElementId, ElementProperty, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
+import type { ElementId, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } from '../../domain/keyframes/types'
 import type { TextAlign } from '../../domain/types'
-import { PANEL_PROPERTY, levelProperty, poseBoxes, type PoseBox } from './elementPose'
+import { PANEL_PROPERTY, levelProperty, poseBoxes, writtenText, type PoseBox } from './elementPose'
 import type { TitleShapes } from './slideTitleShape'
+import { measureWriting, writingClips, writingKeyframes } from './textWriting'
 import { alignMix, cardTitleMoves, slideTitleMoves } from './titleMotion'
-
-/** Egenskapene laget beveger. */
-type MovedProperty = Exclude<ElementProperty, 'written'>
-type MovedTrack = Extract<PropertyTrack, { property: MovedProperty }>
-
-function isMoved(track: PropertyTrack): track is MovedTrack {
-  return track.property !== 'written'
-}
 
 /** Tilstanden bevegelsen begynner i: `pose` med startverdien i hvert spor. */
 export function poseBefore(pose: SlidePose, motion: MotionPlan): SlidePose {
@@ -106,16 +101,16 @@ type PropertyValue = PropertyTrack['from'] | null
 
 /** Et spor med endene som tall. */
 interface Segment {
-  track: MovedTrack
+  track: PropertyTrack
   from: Values
   to: Values
 }
 
-const segmentKey = ({ elementId, property }: MovedTrack): string => `${property} ${elementId}`
+const segmentKey = ({ elementId, property }: PropertyTrack): string => `${property} ${elementId}`
 
 /** Et spor som ble avbrutt: verdien det stod i, og hvor lenge det skulle vart til. */
 interface Interrupted {
-  track: MovedTrack
+  track: PropertyTrack
   value: Values
   remainingMs: number
 }
@@ -135,8 +130,8 @@ const AT_REST: ReadonlyMap<string, Interrupted> = new Map()
  * Det en avbrutt bevegelse ikke rakk, og som den nye ikke har noe spor for. Det
  * går rolig resten av veien, og er framme senest når den nye er ferdig.
  */
-function leftovers(motion: MotionPlan, start: ReadonlyMap<string, Interrupted>, target: (track: MovedTrack) => Values): Segment[] {
-  const planned = new Set(motion.tracks.filter(isMoved).map(segmentKey))
+function leftovers(motion: MotionPlan, start: ReadonlyMap<string, Interrupted>, target: (track: PropertyTrack) => Values): Segment[] {
+  const planned = new Set(motion.tracks.map(segmentKey))
   return [...start].flatMap(([key, { track, value, remainingMs }]): Segment[] => {
     if (planned.has(key) || remainingMs <= 0) return []
     const rest = { delayMs: 0, durationMs: Math.min(remainingMs, motion.totalMs), easing: 'ease-out' } as const
@@ -172,7 +167,7 @@ export class PoseMotionLayer {
       return (pose.get(id)?.[axis] ?? 0) - ((parent !== null && pose.get(parent)?.[axis]) || 0)
     }
     /** Verdien til egenskapen som tall. `resolved` er de samlede forskyvningene i den samme enden. */
-    const numbers = ({ property, elementId }: MovedTrack, value: PropertyValue, resolved: ResolvedPose): Values => {
+    const numbers = ({ property, elementId }: PropertyTrack, value: PropertyValue, resolved: ResolvedPose): Values => {
       switch (property) {
         case 'opacity':
           return [Number(value ?? 1)]
@@ -183,14 +178,16 @@ export class PoseMotionLayer {
           return [value === 'down' ? 0 : 1]
         case 'align':
           return alignMix((value as TextAlign | null) ?? elements.get(elementId)?.ordinaryAlign ?? 'center')
+        case 'written':
+          return [value === false ? 0 : 1]
       }
     }
-    const planned = scene.motion.tracks.filter(isMoved).map((track): Segment => ({
+    const planned = scene.motion.tracks.map((track): Segment => ({
       track,
       from: start.get(segmentKey(track))?.value ?? numbers(track, track.from, scene.from),
       to: numbers(track, track.to, scene.to),
     }))
-    const target = (track: MovedTrack) => numbers(track, scene.pose.get(track.elementId)?.[track.property] ?? null, scene.to)
+    const target = (track: PropertyTrack) => numbers(track, scene.pose.get(track.elementId)?.[track.property] ?? null, scene.to)
     const segments = [...planned, ...leftovers(scene.motion, start, target)]
     const animations = [...this.moves(scene, segments), ...this.holds(scene, segments, parents)]
     // Alle er laget i samme bilde og får derfor samme starttid.
@@ -212,10 +209,11 @@ export class PoseMotionLayer {
   /** Hver egenskap i bevegelsen, slik den tegnes akkurat nå. */
   private shown(): ReadonlyMap<string, Interrupted> {
     const elapsed = this.elapsed()
+    const linearStops = knowsLinearStops()
     return new Map(
       (this.playing?.segments ?? []).map(({ track, from, to }) => {
         const time = elapsed - track.delayMs
-        const progress = track.durationMs > 0 ? trackProgress(track, time / track.durationMs) : time >= 0 ? 1 : 0
+        const progress = track.durationMs > 0 ? trackProgress(track, time / track.durationMs, linearStops) : time >= 0 ? 1 : 0
         return [segmentKey(track), { track, value: from.map((value, index) => value + (to[index] - value) * progress), remainingMs: track.durationMs - time }]
       }),
     )
@@ -242,6 +240,11 @@ export class PoseMotionLayer {
         if (!title) return []
         const moves = title.matches('.card-header') ? cardTitleMoves(title, from, to) : slideTitleMoves(title, scene.titleShapes, from, to)
         return moves.map(({ element, keyframes, composite }) => animate(element, keyframes, composite))
+      }
+      if (property === 'written') {
+        const text = writtenText(elements.get(elementId))
+        const keyframes = text ? writingKeyframes(writingClips(measureWriting(text)), from[0], to[0]) : []
+        return text && keyframes.length > 0 ? [animate(text, keyframes, 'replace')] : []
       }
       return boxes.flatMap((box) => {
         const element = elements.get(box.id)
