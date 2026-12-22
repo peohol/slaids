@@ -1,10 +1,12 @@
 /**
- * Overganger og presentasjonstrinn i presentasjonsmodus (`IMPLEMENTATION_PLAN.md`
- * § 24.1), prøvd på testpresentasjonen i `stepsDeck.ts`.
+ * Overganger og eldre presentasjonstrinn i presentasjonsmodus
+ * (`IMPLEMENTATION_PLAN.md` § 24.1 og § 24.2 L), prøvd på testpresentasjonen i
+ * `stepsDeck.ts`: et dokument lagret i skjema v31, der trinnene gjøres om til
+ * nøkkelbilder ved innlasting.
  *
  * Forventningene er skrevet ut for hånd fra reglene, ikke regnet ut av
  * domenefunksjonen, så testen prøver både domenet og spilleren. Testkrokene
- * er de i § 24.1 K. Den offentlige visningen spilles med de samme
+ * er de i § 24.1 K og § 24.2 N. Den offentlige visningen spilles med de samme
  * forventningene i `presentation-steps-share-auth.spec.ts`.
  */
 
@@ -45,7 +47,7 @@ const P = STEPS_DECK_PAGES
 /** Importer testpresentasjonen og start visningen på forsiden. */
 async function presentStepsDeck(page: Page, built: StepsDeck = buildStepsDeck()): Promise<StepsDeck> {
   await serveVideoHost(page.context())
-  await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+  await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
   await expect(stage(page)).toBeVisible()
   await page.getByTestId('filmstrip-item').first().getByTestId('filmstrip-thumb').click()
   await page.getByTestId('present').click()
@@ -66,7 +68,7 @@ async function goToPage(page: Page, built: StepsDeck, target: number): Promise<v
   await expect(presentView(page)).toHaveAttribute('data-step', '0')
 }
 
-test.describe('presentasjonstrinn i presentasjonsmodus', () => {
+test.describe('eldre trinn i presentasjonsmodus', () => {
   test('fremover og bakover gir riktig side, trinn og tilstand for hvert element', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     const built = await presentStepsDeck(page)
@@ -351,46 +353,37 @@ test.describe('presentasjonstrinn i presentasjonsmodus', () => {
   })
 })
 
-test.describe('arbeidsflaten «Presentasjonstrinn»', () => {
-  test('forhåndsvisningen på scenen viser de samme tilstandene som presentasjonen, uten å flytte noe', { tag: '@omr-presentasjon' }, async ({ page }) => {
+test.describe('redigeringsflaten', () => {
+  test('scenen viser de samme tilstandene som presentasjonen, uten å flytte noe', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const guard = watchForErrors(page)
     const built = buildStepsDeck()
-    await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+    await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
     const viewport = page.getByTestId('stage-viewport')
-    const filmstrip = page.getByTestId('filmstrip-item')
 
     for (const target of [P.nested, P.backdrop, P.overrides]) {
-      await filmstrip.nth(target - 1).getByTestId('filmstrip-thumb').click()
+      await page.getByTestId('filmstrip-item').nth(target - 1).getByTestId('filmstrip-thumb').click()
       await motionSettled(stage(page))
-      // Vanlig redigering først: geometrien trinnene ikke skal endre.
+      // Vanlig redigering først: geometrien nøkkelbildene ikke skal endre.
       const editing = await slideZoneRects(stage(page))
-      if (!(await page.getByTestId('steps-workspace').isVisible())) {
-        await page.getByTestId('bottom-surface-steps').click()
-      }
+      await page.getByTestId('bottom-surface-keyframes').click()
       const positions = expectedPositions(built).filter((position) => position.page === target)
-      const rows = page.getByTestId('steps-workspace').getByTestId('steps-row')
-      await expect(rows, `side ${target}`).toHaveCount(positions.length)
-      // «Som publikum»: uten de stiplede omrissene over skjulte elementer.
-      const audience = page.getByTestId('steps-audience')
-      if ((await audience.getAttribute('aria-pressed')) !== 'true') await audience.click()
-      await expect(audience).toHaveAttribute('aria-pressed', 'true')
+      const thumbs = page.getByTestId('keyframe-thumb')
+      await expect(thumbs, `side ${target}`).toHaveCount(positions.length)
 
       for (const position of positions) {
-        await rows.nth(position.step).click()
-        await expect(viewport).toHaveAttribute('data-step-preview', String(position.step))
+        await thumbs.nth(position.step).click()
+        await expect(viewport).toHaveAttribute('data-keyframe-preview', String(position.step + 1))
         await motionSettled(stage(page))
-        const where = `side ${target}, rad ${position.step}`
+        const where = `side ${target}, nøkkelbilde ${position.step + 1}`
         expect(await readStepStates(stage(page), built), where).toEqual({ shown: drawnStates(position.shown), opacity: position.opacity })
         expect(await slideZoneRects(stage(page)), where).toEqual(editing)
-        // Filmstripen viser alltid hele sliden.
-        await expect(page.getByTestId('filmstrip').locator('[data-element-state]'), where).toHaveCount(0)
       }
-    }
 
-    // Sammenfoldet er det vanlig redigering igjen, med alt innhold.
-    await page.getByTestId('theme-workspace-collapse').click()
-    await expect(viewport).not.toHaveAttribute('data-step-preview')
-    await expect(page.locator('[data-element-state]')).toHaveCount(0)
+      // Sammenfoldet er det vanlig redigering igjen, med alt innhold.
+      await page.getByTestId('theme-workspace-collapse').click()
+      await expect(viewport).not.toHaveAttribute('data-keyframe-preview')
+      await expect(stage(page).locator('[data-element-state]')).toHaveCount(0)
+    }
     expect(guard.errors).toEqual([])
   })
 })
@@ -436,11 +429,11 @@ test.describe('eldre presentasjoner', () => {
 test.describe('statisk tegning', () => {
   test('editoren og miniatyrene viser alt innhold, uten trinntilstand', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = buildStepsDeck()
-    await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+    await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
     await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
     await motionSettled(stage(page))
     await expect(page.locator('[data-element-state]')).toHaveCount(0)
-    await expect(page.getByTestId('stage-viewport')).not.toHaveAttribute('data-step-preview')
+    await expect(page.getByTestId('stage-viewport')).not.toHaveAttribute('data-keyframe-preview')
     for (const text of ['Første poeng', 'Andre poeng', 'Løsningen']) await expect(stage(page).getByText(text)).toBeVisible()
     const opacities = await stage(page).evaluate((root) =>
       [...root.querySelectorAll('.slide-zone')].map((zone) => {
@@ -457,7 +450,7 @@ test.describe('statisk tegning', () => {
   test('duplisering av en slide med trinn gir kopien den samme sekvensen', { tag: '@omr-presentasjon' }, async ({ page }) => {
     const built = buildStepsDeck()
     await serveVideoHost(page.context())
-    await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+    await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
     await chooseSlideAction(page, P.nested - 1, 'duplicate-slide')
     await expect(page.getByTestId('filmstrip-item')).toHaveCount(P.cited + 1)
     await expect(page.getByTestId('filmstrip-item').nth(P.nested)).toHaveClass(/filmstrip__item--active/)
@@ -492,7 +485,7 @@ test.describe('statisk tegning', () => {
     await routeExportFonts(page)
     const built = buildStepsDeck()
     await serveVideoHost(page.context())
-    await openImportedDeck(page, built.deck, 'trinn.slaids', STEPS_DECK_FILES)
+    await openImportedDeck(page, built.stored, 'trinn.slaids', STEPS_DECK_FILES)
     // Sonenes plass, målt i editoren der alt vises.
     await page.getByTestId('filmstrip-item').nth(P.nested - 1).getByTestId('filmstrip-thumb').click()
     await motionSettled(stage(page))

@@ -1,10 +1,11 @@
 /**
- * Overganger og presentasjonstrinn i en offentlig delt presentasjon
- * (`IMPLEMENTATION_PLAN.md` § 24.1 G).
+ * Overganger og eldre presentasjonstrinn i en offentlig delt presentasjon
+ * (`IMPLEMENTATION_PLAN.md` § 24.1 G og § 24.2 L). Øyeblikksbildet er publisert
+ * før skjema v33, så trinnene gjøres om til nøkkelbilder når det åpnes.
  *
  * Kjører i `supabase-auth`-prosjektet, som `video-share-auth.spec.ts`: bare
  * Supabase-bygget har et delings-endepunkt, og her svares det med et
- * øyeblikksbilde bygget av de samme domenefunksjonene som publiserer det.
+ * øyeblikksbilde som det publiseringen lagret i skjema v31.
  * Testpresentasjonen spilles med nøyaktig de samme forventningene som i lokal
  * visning (`presentation-steps.spec.ts`), pluss QR-siden som bare den delte
  * visningen har.
@@ -16,10 +17,11 @@ import { serveSharedDeck } from './sharedDeck'
 import { EXPECTED_TRANSITION_INTO, STEPS_DECK_PAGES, STEPS_IMAGE_SVG, buildStepsDeck, expectedPositions } from './stepsDeck'
 import { expectPosition, playerSettled, presentView, recordMotion } from './stepsPlayer'
 
-test('en delt presentasjon spiller de samme trinnene og overgangene som lokal visning', { tag: ['@pr', '@omr-deling'] }, async ({ page, context }) => {
+test('en delt presentasjon spiller de samme nøkkelbildene og overgangene som lokal visning', { tag: ['@pr', '@omr-deling'] }, async ({ page, context }) => {
   const guard = watchForErrors(page)
   const built = buildStepsDeck()
-  await page.goto(await serveSharedDeck(context, built.deck, STEPS_IMAGE_SVG))
+  const { schemaVersion, slides } = built.stored
+  await page.goto(await serveSharedDeck(context, built.deck, STEPS_IMAGE_SVG, { schemaVersion, slides }))
   await expect(presentView(page)).toBeVisible()
   // Den delte visningen slutter med QR-siden, som arver presentasjonens overgang.
   const qr = STEPS_DECK_PAGES.references + 1

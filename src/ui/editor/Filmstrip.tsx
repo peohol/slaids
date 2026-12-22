@@ -19,6 +19,7 @@ import { deleteSlide, duplicateSlide, moveSlide } from '../../domain/commands'
 import { describeError } from '../../domain/result'
 import { HUMAN_EDIT } from '../../domain/commands/manualLayout'
 import { canHaveKeyframes } from '../../domain/keyframes/elements'
+import { keyframeCount } from '../../domain/keyframes/pose'
 import { slideKeyframes } from '../../domain/keyframes/pose'
 import { authoredPage, type DeckPage } from '../../domain/pages'
 import { useEditorStore, useShownPresentation } from '../../state/store'
@@ -139,27 +140,16 @@ function useFollowedEntry(
  * section moved up there with the menu becomes the front page — but a gesture
  * that could only ever be refused is not offered.
  */
-/** Antall tilstander på sliden, og hva de heter. */
-function statesOf(slide: Slide): { count: number; label: string; testId: string } | null {
-  const keyframes = canHaveKeyframes(slide) ? (slide.keyframes?.length ?? 0) : 0
-  if (keyframes > 0) {
-    return { count: keyframes, label: keyframes === 1 ? 'Ett nøkkelbilde' : `${keyframes} nøkkelbilder`, testId: 'filmstrip-keyframes' }
-  }
-  const steps = slide.kind === 'content' ? (slide.presentationSteps?.steps.length ?? 0) : 0
-  if (steps === 0) return null
-  return { count: steps, label: steps === 1 ? 'Ett presentasjonstrinn' : `${steps} presentasjonstrinn`, testId: 'filmstrip-steps' }
-}
-
 /**
  * Små merker i nummerraden (§ 24.1 I, § 24.2 J): en side som har sin egen
- * overgang, og hvor mange nøkkelbilder – eller presentasjonstrinn – den har.
- * Ingenting for sider som bare arver og ikke har noen: det er de fleste, og de
+ * overgang, og hvor mange nøkkelbilder den har. Ingenting for sider som bare arver og ikke har noen: det er de fleste, og de
  * skal se ut som før.
  */
 function PresentationMarks({ slide }: { slide: Slide }) {
-  const states = statesOf(slide)
+  const count = keyframeCount(slide)
+  const label = count === 1 ? 'Ett nøkkelbilde' : `${count} nøkkelbilder`
   const ownTransition = slide.transition !== undefined || (slide.kind === 'section' && slide.sectionTransition !== undefined)
-  if (!states && !ownTransition) return null
+  if (count === 0 && !ownTransition) return null
   return (
     <span className="filmstrip__marks">
       {ownTransition && (
@@ -173,10 +163,10 @@ function PresentationMarks({ slide }: { slide: Slide }) {
           <Icon name="transition" size={12} />
         </span>
       )}
-      {states && (
-        <span className="filmstrip__mark" data-testid={states.testId} role="img" aria-label={states.label} title={states.label}>
+      {count > 0 && (
+        <span className="filmstrip__mark" data-testid="filmstrip-keyframes" role="img" aria-label={label} title={label}>
           <Icon name="steps" size={12} />
-          {states.count}
+          {count}
         </span>
       )}
     </span>

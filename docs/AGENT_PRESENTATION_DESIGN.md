@@ -584,9 +584,9 @@ Repeter den samme visuelle grammatikken for like semantiske roller:
 
 Varier geometrien når innholdsrelasjonen endres. Et godt dekk trenger ikke at hver slide ser ulik ut, men det skal heller ikke falle tilbake til samme layout bare fordi den er enkel å produsere.
 
-## 12. Overganger og presentasjonstrinn
+## 12. Overganger og nøkkelbilder
 
-Overganger og presentasjonstrinn er pedagogiske verktøy for å styre publikums oppmerksomhet – ikke dekorasjon. Begge er av som standard, og et dekk uten dem er et godt dekk.
+Overganger og nøkkelbilder er pedagogiske verktøy for å styre publikums oppmerksomhet – ikke dekorasjon. Begge er av som standard, og et dekk uten dem er et godt dekk.
 
 ### Overganger mellom slides
 
@@ -597,30 +597,18 @@ Standard er momentant sideskift. En rolig `crossfade` eller `fade-through` (via 
 - Ikke gi enkeltslides egne overganger for effektens skyld. En overgang skal ikke legges merke til.
 - Slides med video skifter alltid momentant, og redusert bevegelse gjør alle skift momentane.
 
-### Presentasjonstrinn
-
-Et presentasjonstrinn er ett trykk på «neste» innenfor en vanlig innholdsslide. Et trinn kan avdekke, skjule eller fremheve hele kort, bilder og grupper av dem (en delt sone står for alt under den), eller oppheve fremhevingen. Flere handlinger i ett trinn skjer samtidig.
-
-Bruk trinn når de har en pedagogisk grunn:
-
-- **Gradvis avdekking** når publikum ellers ville lest foran det du sier: en rekke argumenter som bygger på hverandre, en prosess i steg, et spørsmål før svaret, en hypotese før resultatet.
-- **Fremheving** når én del av en kompleks slide skal diskuteres mens resten står som kontekst: ett kort i en sammenligning, én del av en figur med forklarende kort rundt. De andre synlige elementene tones ned.
-
-Bruk dem ikke:
-
-- på hver slide, eller for å avdekke hvert kort én for én når kortene uansett leses som én helhet;
-- som pynt, eller for å gjøre en enkel slide «levende»;
-- med lange varigheter – standardvarighetene er korte med vilje.
-
-Et skjult kort beholder plassen sin, så sliden må fortsatt være komponert som en helhet: det publikum ser i siste trinn er den samme sliden som i redigering, PDF og miniatyrer, der alt innhold alltid vises. Trinn påvirker aldri layout, fit eller formatering. Videoer og miniapper er ikke en del av trinnene.
-
-Les målene fra slidens inspeksjon før du skriver trinnene: et element er innholdets egen id (ikke sonens node-id), og en gruppe er id-en til en delt sone. Sjekk resultatet med en rendret forhåndsvisning av utgangstilstanden og av de viktigste trinnene.
-
 ### Nøkkelbilder
 
-Et nøkkelbilde sier hvordan hele sliden ser ut på ett tidspunkt. Slaids lager bevegelsen mellom dem, og publikum går videre med samme trykk som ellers. Nøkkelbilder erstatter presentasjonstrinnene. Du kan alt lese, forhåndsvise og kontrollere dem; verktøyene som lager og endrer dem, kommer i verktøylisten når redigeringsflaten i Slaids er byttet. Til da bruker du presentasjonstrinn, og bare på slides uten nøkkelbilder.
+Et nøkkelbilde sier hvordan hele sliden ser ut på ett tidspunkt. Slaids lager bevegelsen mellom dem, og publikum går videre med samme trykk som ellers. Vanlige slides og inndelinger kan ha nøkkelbilder; miniapper, videoslides og avledede sider kan ikke.
 
-Vurderingen er den samme som for trinn: bruk dem bare der rekkefølgen hjelper publikum.
+Bruk dem bare der rekkefølgen hjelper publikum:
+
+- **Gradvis avdekking** når publikum ellers ville lest foran det du sier: en rekke argumenter som bygger på hverandre, en prosess i steg, et spørsmål før svaret, en hypotese før resultatet.
+- **Fremheving** når én del av en kompleks slide skal diskuteres mens resten står som kontekst: ett kort i en sammenligning, én del av en figur med forklarende kort rundt.
+
+Ikke bruk dem på hver slide, for å avdekke kort én for én når de uansett leses som én helhet, eller for å gjøre en enkel slide «levende».
+
+Slik lager du dem:
 
 - **Få nøkkelbilder.** De fleste slides trenger ingen, og to–fire er som regel nok. Trenger en slide mange, er den ofte to slides.
 - **Hurtigkommandoene først.** Avdekk, skjul, fremhev og opphev fremheving dekker nesten alle behov, og de lager nøkkelbildene selv, også utgangstilstanden. Sett enkeltverdier bare når det er noe de ikke kan.
@@ -664,7 +652,7 @@ Unngå aktivt:
 - nested splits uten faktisk hierarki;
 - asymmetri uten semantisk grunn;
 - tekst lagt inn bare for å fylle tom plass;
-- presentasjonstrinn på hver slide, trinn som avdekker kort én for én uten pedagogisk grunn, eller ulike overganger slide for slide for effektens skyld;
+- nøkkelbilder på hver slide, avdekking av kort én for én uten pedagogisk grunn, eller ulike overganger slide for slide for effektens skyld;
 - mange nøkkelbilder på en slide, eller bevegelse, sprett og skriveeffekt som ikke viser publikum noe;
 - å levere en presentasjon som bare er strukturelt validert, uten at representative slides – særlig med egenprodusert SVG – faktisk er rendret og sett på.
 

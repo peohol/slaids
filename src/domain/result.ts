@@ -62,12 +62,6 @@ export type DomainErrorCode =
   /** En overgangsinnstilling Slaids ikke kan lagre (`domain/transitions.ts`). */
   | 'INVALID_TRANSITION'
   /**
-   * Presentasjonstrinn som bryter reglene i § 24.1 A (`presentationStepsRefusal`).
-   * `details` peker på `stepIndex`, `actionIndex` og `targetId` der det gjelder.
-   */
-  | 'INVALID_STEPS'
-  | 'STEP_NOT_FOUND'
-  /**
    * Nøkkelbilder som bryter reglene i § 24.2 A (`keyframesRefusal`). `details`
    * peker på `keyframeIndex` og `elementId` der det gjelder.
    */
@@ -158,8 +152,6 @@ export const ERROR_MESSAGES_NB: Record<DomainErrorCode, string> = {
   NEGATIVE_SPACE_CANNOT_MERGE:
     'Luften her kan ikke slås sammen med luften ved siden av uten å endre forholdet mellom sonene.',
   INVALID_TRANSITION: 'Overgangen kan ikke brukes.',
-  INVALID_STEPS: 'Presentasjonstrinnene er ugyldige.',
-  STEP_NOT_FOUND: 'Fant ikke trinnet.',
   INVALID_KEYFRAMES: 'Nøkkelbildene er ugyldige.',
   KEYFRAME_NOT_FOUND: 'Fant ikke nøkkelbildet.',
   INVALID_KEYFRAME_PRESET: 'Hurtiginnstillingen kan ikke brukes.',

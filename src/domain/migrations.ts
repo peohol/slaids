@@ -20,7 +20,8 @@ import { WHITE, normalizeHex } from './color'
 import { err, ok, type Result } from './result'
 import { CURRENT_SCHEMA_VERSION, contentSlideSchema, sectionSlideSchema, validatePresentation } from './schema'
 import { reconcileSlideKeyframes } from './keyframes/integrity'
-import { reconcileSlideSteps } from './stepIntegrity'
+import { stepsToKeyframes } from './keyframes/legacySteps'
+import { isRecord } from './record'
 import { emptyDoc, mergeAdjacentCitations, titleDoc, trimTrailingBlankLines } from './richdoc'
 import { newSlideId, newSubfieldId } from './ids'
 import { quantizeStoredRatios } from './ratios'
@@ -870,6 +871,27 @@ const migrate30to31: MigrationFn = (data) => ({ ...data, schemaVersion: 31 })
 const migrate31to32: MigrationFn = (data) => ({ ...data, schemaVersion: 32 })
 
 /**
+ * v33 (§ 24.2 L): presentasjonstrinnene blir nøkkelbilder, både i dekket og på
+ * parkerte slides, og `presentationSteps` finnes ikke lenger. Ingenting annet
+ * skrives om. Har en slide alt nøkkelbilder, er det dem den spilles av med.
+ */
+const migrate32to33: MigrationFn = (data) => ({
+  ...data,
+  schemaVersion: 33,
+  ...Object.fromEntries(
+    ['slides', 'sandboxSlides'].flatMap((key) => (Array.isArray(data[key]) ? [[key, data[key].map(withoutLegacySteps)]] : [])),
+  ),
+})
+
+function withoutLegacySteps(slide: unknown): unknown {
+  if (!isRecord(slide) || !('presentationSteps' in slide)) return slide
+  const { presentationSteps: _steps, ...rest } = slide
+  if (rest.keyframes !== undefined) return rest
+  const keyframes = stepsToKeyframes(slide)
+  return keyframes.length > 0 ? { ...rest, keyframes } : rest
+}
+
+/**
  * Et lagret tema i dagens form, reparert: felt fra før v28 gjøres om, og
  * manglende eller ugyldige verdier i feltene v28 innførte blir standard. Delt
  * av migreringen, `repairPresentation`, temamalene (`parseThemeTemplateContent`)
@@ -945,6 +967,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   29: migrate29to30,
   30: migrate30to31,
   31: migrate31to32,
+  32: migrate32to33,
 }
 
 export interface MigrationOptions {
@@ -1023,13 +1046,13 @@ export function repairPresentation(data: Raw, options: MigrationOptions = {}): R
 }
 
 /**
- * Avspillingen på én slide (§ 24.1), reparert ved innlasting.
+ * Avspillingen på én slide (§ 24.1 og § 24.2), reparert ved innlasting.
  *
  * Overgangsinnstillingene leses leniently (`repairedTransition`): en ugyldig
  * innstilling blir arv i stedet for å gjøre dokumentet uåpnelig – de er
- * avspillingspynt, ikke innhold. Presentasjonstrinnene og nøkkelbildene
- * avstemmes uten `before` (`reconcileSlideSteps`, `reconcileSlideKeyframes`):
- * det som gjelder noe som ikke finnes på sliden, fjernes.
+ * avspillingspynt, ikke innhold. Nøkkelbildene avstemmes uten `before`
+ * (`reconcileSlideKeyframes`): det som gjelder noe som ikke finnes på sliden,
+ * fjernes.
  * Bare en slide som ellers har gyldig form, avstemmes; en ødelagt slide
  * meldes av valideringen som før.
  */
@@ -1038,9 +1061,9 @@ function repairedSlidePlayback(slide: unknown): unknown {
   const raw = slide as Raw
   const keys = raw.kind === 'section' ? ['transition', 'sectionTransition'] : ['transition']
   const repaired = keys.reduce(withRepairedTransition, raw)
-  if (repaired.presentationSteps === undefined && repaired.keyframes === undefined) return repaired
+  if (repaired.keyframes === undefined) return repaired
   if (repaired.kind === 'content' && contentSlideSchema.safeParse(repaired).success) {
-    return reconcileSlideKeyframes(null, reconcileSlideSteps(null, repaired as unknown as ContentSlide))
+    return reconcileSlideKeyframes(null, repaired as unknown as ContentSlide)
   }
   if (repaired.kind === 'section' && sectionSlideSchema.safeParse(repaired).success) {
     return reconcileSlideKeyframes(null, repaired as unknown as SectionSlide)

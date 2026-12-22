@@ -10,7 +10,7 @@ krav, hva som ses etter for hånd, og ytelsen før endringen. Testkrokene er de 
 | **H1, denne planen** | Fasiten, testfordelingen og målingene av dagens nivå | Ferdig |
 | **H1, testdekket** | `e2e/keyframesDeck.ts` med forventningene, og `src/domain/keyframesTestDeck.test.ts` som holder domenet mot dem | Ferdig |
 | **Nettlesertestene** | Skrives mens B2, C1–C3, D1, E1 og F2 slås sammen, én fil per flate | Underveis |
-| **Port før S** | Referansesekvensen bygget og spilt med `?nokkelbilder` | Når alt over er slått sammen |
+| **Port før S** | Referansesekvensen bygget og spilt på `main` rett før S, med adressebryteren som S fjernet | Når alt over er slått sammen |
 | **H2** | Hele listen i «Sluttkontroll» | Etter S |
 
 ## Hvem tester hva
@@ -55,7 +55,7 @@ Side 12 er referanselisten, avledet av henvisningen på side 6. Gruppen på side
 må ha to elementer: Med bare ett er gruppen og elementet samme objekt
 (`sameAs`), og nivåene kan ikke prøves hver for seg.
 
-Testdekket for trinn (`e2e/stepsDeck.ts`) beholdes ved siden av.
+Testdekket med eldre trinn (`e2e/stepsDeck.ts`) står ved siden av.
 `expectedPositions` der er skrevet for hånd og blir fasiten for omregningen:
 `hidden` gir 0, `dimmed` gir faktoren sin, `visible` og `focused` gir 1.
 
@@ -235,21 +235,33 @@ som før, felt for felt) og **gjør om**, og til slutt lagring og ny innlasting.
 | Endre sonestørrelse og tema | Tallene er uendret; kantforankrede elementer er fortsatt akkurat utenfor |
 | Eksportere og importere presentasjonen | Samme nøkkelbilder og hurtiginnstillinger |
 
-## Testene for trinn
+## Eldre presentasjoner med trinn
 
-De beholdes til S som sikring for det som finnes i dag.
+`e2e/stepsDeck.ts` har testpresentasjonen fra presentasjonstrinnenes tid.
+`stored` er dokumentet slik det lå lagret i skjema v31, og `deck` er det samme
+lest i dag. `expectedPositions` er skrevet for hånd fra reglene i
+`IMPLEMENTATION_PLAN.md` § 24.1 C og er fasiten for omregningen.
 
-| Tester | C1 | S |
+| Side | Innhold | Overgang inn (forfra) |
 | --- | --- | --- |
-| `presentation-steps.spec.ts`, `-share-auth`, `-compact`, `stepsPlayer.ts` | Leser `data-element-state` i stedet for `data-step-state` | Beholdes med dekket migrert fra v31: sluttbildene skal være de samme. Det som gjelder trinnflaten, slettes |
-| `presentation-step-effects.spec.ts` | Samme bytte | Slås sammen med `keyframes-motion.spec.ts` |
-| `steps-workspace.spec.ts` | Uendret | Slettes når `keyframes-workspace.spec.ts` dekker flaten |
-| `stepsTestDeck.test.ts` (domene og agent) | Uendret | Omregningen holdes mot `expectedPositions` i `keyframesTestDeck.test.ts` allerede; delene som gjelder trinn, slettes |
-| `e2e/ytelse/nokkelbilder.maaling.ts` | `data-step` består | De to radene for arbeidsflaten åpner nøkkelbildeflaten i stedet for trinnflaten. Dekket er et v31-dokument og endres ikke |
+| 1 | Forside med animert mesh-gradient | – |
+| 2–5 | Inndelingen «Overganger» og tre slides: arvet, egen og ingen overgang | fade ut – fade inn, fade ut – fade inn, crossfade 800 ms, momentant |
+| 6 | Inndeling med animert mesh, uten egen overgang | crossfade (presentasjonen) |
+| 7 | Nøstet tre 2 × (1 + 2) med to grupper: avdekking av gruppe, samtidige avdekkinger, fremheving som erstattes, skjuling og oppheving | crossfade |
+| 8 | Tre gjennomsiktige kort med bakgrunnsuskarphet over mesh, slutter nedtonet | crossfade |
+| 9 | Eksplisitt utgangstilstand «synlig» og en momentan avdekking | crossfade |
+| 10–11 | Video med automatisk start, og miniapp | momentant |
+| 12–13 | Innholdsslide med referanse, og referansesiden | crossfade |
+| 14 | QR-side, bare i delt visning | crossfade (arvet) |
 
-`stepsDeck.ts` bygger i dag trinnene med appens typer. S fjerner dem, så dekket
-lagres da som et v31-dokument i testene, slik at migreringen fortsatt prøves på
-et ekte eldre dokument.
+| Test | Hva den holder mot fasiten |
+| --- | --- |
+| `src/domain/keyframesTestDeck.test.ts`, `src/domain/transitionsTestDeck.test.ts` | Tilstandene og overgangene domenet gir etter innlasting |
+| `src/agent/transitionsTestDeck.test.ts` | Overgangene satt med agentverktøyet |
+| `presentation-steps.spec.ts` | Avspilling begge veier, geometri, uskarphet, mesh, overganger midt i bevegelsen (også siden som forlates), video, miniapp, redusert bevegelse, duplisering og PDF |
+| `presentation-steps-share-auth.spec.ts` | Et delt øyeblikksbilde publisert før v33 |
+| `presentation-steps-compact.spec.ts` | Knapper, trykk og sveip på telefon |
+| `keyframes-dimming.spec.ts` | Hver tegnet del får nedtoningen nøyaktig én gang |
 
 ## Ytelse
 
@@ -333,8 +345,7 @@ kontrollen etter `REVIEW.md`.
 
 ## Port før S
 
-S slås ikke sammen før H har bekreftet dette i PR-en til S, med
-`?nokkelbilder` på:
+S slås ikke sammen før H har bekreftet dette i PR-en til S:
 
 1. Referansesekvensen er bygget gjennom flaten og lik fasiten.
 2. Den spilles riktig i flaten, i forhåndsvisningen, i presentasjonsmodus og delt.

@@ -28,3 +28,54 @@ export function levelOf(elements: readonly SlideElement[], id: ElementId): Slide
 export function propertyOwner(level: readonly SlideElement[], property: ElementProperty): SlideElement | undefined {
   return level.find((element) => ELEMENT_PROPERTIES[element.elementClass].includes(property))
 }
+
+/**
+ * Elementene egen bevegelse skrives på: alt som er samme objekt, fordi hver
+ * egenskap beveges med timingen til elementet som bærer den. En gruppe med ett
+ * barn utelates, så timingen ikke senere gjelder et nytt kort i gruppen.
+ */
+export function motionElements(levels: readonly (readonly SlideElement[])[]): ElementId[] {
+  return levels.flatMap((level) => level.filter((element, index) => index === 0 || element.kind !== 'group').map(({ id }) => id))
+}
+
+/** To elementer på samme nivå har fått hver sin verdi av den samme egenskapen. */
+export interface LevelConflict {
+  property: ElementProperty
+  elementId: ElementId
+  ownerId: ElementId
+}
+
+/**
+ * Verdiene skrevet på elementet som bærer hver egenskap, så to navn på samme
+ * objekt aldri gir den samme verdien to ganger: opasiteten til et element og
+ * det over det ganges. En egenskap nivået ikke har, blir stående der den er.
+ * Egen timing gjelder hele nivået (`motionElements`), så den styrer også en
+ * verdi som bæres av et annet element enn det som ble oppgitt. Et element som
+ * har fått sin egen, beholder den.
+ */
+export function valuesOnOwners<V extends { [P in ElementProperty]?: unknown } & { motion?: unknown }>(
+  elements: readonly SlideElement[],
+  states: Readonly<Record<ElementId, V>>,
+): { states: Record<ElementId, V> } | { conflict: LevelConflict } {
+  const placed: Record<ElementId, V> = {}
+  const timed: [ElementId, V['motion']][] = []
+  for (const [elementId, state] of Object.entries(states)) {
+    const level = levelOf(elements, elementId)
+    if (state.motion !== undefined) timed.push(...motionElements([level]).map((id): [ElementId, V['motion']] => [id, state.motion]))
+    placed[elementId] ??= {} as V
+    for (const [key, value] of Object.entries(state) as [keyof V & string, V[keyof V & string]][]) {
+      if (value === undefined) continue
+      const ownerId = key === 'motion' ? elementId : (propertyOwner(level, key as ElementProperty)?.id ?? elementId)
+      const owner = (placed[ownerId] ??= {} as V)
+      if (owner[key] !== undefined && key !== 'motion' && owner[key] !== value) {
+        return { conflict: { property: key as ElementProperty, elementId, ownerId } }
+      }
+      owner[key] = value
+    }
+  }
+  for (const [id, motion] of timed) {
+    const element = (placed[id] ??= {} as V)
+    if (element.motion === undefined) element.motion = motion
+  }
+  return { states: placed }
+}

@@ -1,10 +1,9 @@
 /**
  * Skjema v32: nøkkelbilder (§ 24.2 A og L).
  *
- * Det som er verdt å feste: et eldre dokument leses uendret med trinnene sine,
- * nøkkelbildene overlever lagring og deling, det som peker på noe som ikke
- * finnes ryddes ved innlasting, og et dokument med ugyldige verdier avvises
- * med stedet feilen står i stedet for å bli lest uten.
+ * Det som er verdt å feste: nøkkelbildene overlever lagring og deling, det som
+ * peker på noe som ikke finnes ryddes ved innlasting, og et dokument med
+ * ugyldige verdier avvises med stedet feilen står i stedet for å bli lest uten.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -50,18 +49,6 @@ function deckWithEverything() {
 }
 
 describe('skjema v32', () => {
-  it('er gjeldende versjon', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(32)
-  })
-
-  it('leser et v31-dokument uendret, med trinnene der de står', () => {
-    const { deck, slide, a } = keyframeTestDeck()
-    const stepped = { ...slide, presentationSteps: { steps: [{ id: 's1', actions: [{ kind: 'reveal' as const, targets: [a.id] }] }] } }
-    const old = { ...stored({ ...deck, slides: [deck.slides[0], stepped] }), schemaVersion: 31 }
-    const read = unwrap(migratePresentation(old))
-    expect(stored(read)).toEqual({ ...old, schemaVersion: 32 })
-  })
-
   it('lagrer og leser tilbake alt uendret', () => {
     const { deck } = deckWithEverything()
     expect(unwrap(migratePresentation(stored(deck)))).toEqual(deck)
@@ -84,15 +71,14 @@ describe('skjema v32', () => {
 
   it('avviser ugyldige verdier, og sier hvor de står', () => {
     const { deck, a } = deckWithEverything()
-    const issues = (keyframes: unknown, extra: object = {}) => {
+    const issues = (keyframes: unknown) => {
       const raw = stored(deck) as { slides: object[] }
-      raw.slides[1] = { ...raw.slides[1], keyframes, ...extra }
+      raw.slides[1] = { ...raw.slides[1], keyframes }
       return validatePresentation(raw).issues.map((issue) => issue.path)
     }
     expect(issues([{ id: 'k1', elements: { [a.id]: { opacity: 2 } } }])).toEqual([`slides.1.keyframes.0.elements.${a.id}`])
     expect(issues([{ id: 'k1', entry: { easing: 'bounce' } }])).toEqual(['slides.1.keyframes.0.entry.easing'])
     expect(issues([])).toEqual(['slides.1.keyframes'])
-    expect(issues([{ id: 'k1' }], { presentationSteps: { steps: [{ id: 's1', actions: [{ kind: 'reveal', targets: [a.id] }] }] } })).toEqual(['slides.1.keyframes'])
   })
 
   it('avviser ugyldige hurtiginnstillinger', () => {

@@ -22,7 +22,7 @@ export async function openKeyframes(
   const slide = deck.slides.find(({ id }) => id === built.slideIds[name])
   if (bare && slide && 'keyframes' in slide) delete slide.keyframes
   if (titleStyle) deck.theme.slideTitleStyle = titleStyle
-  await openImportedDeck(page, deck, 'nokkelbilder.slaids', IMAGE_FILES, '/?nokkelbilder')
+  await openImportedDeck(page, deck, 'nokkelbilder.slaids', IMAGE_FILES)
   await page.getByTestId('filmstrip-item').nth(KEYFRAMES_DECK_PAGES[name] - 1).getByTestId('filmstrip-thumb').click()
   await page.getByTestId('bottom-surface-keyframes').click()
   await motionSettled(themeWorkspace(page))

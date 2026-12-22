@@ -32,7 +32,7 @@ async function openSlide(page: Page, number: number): Promise<void> {
 
 async function openDeck(page: Page) {
   const { deck, elements } = buildKeyframesDeck()
-  await openImportedDeck(page, deck, 'nokkelbilder.slaids', {}, '/?nokkelbilder')
+  await openImportedDeck(page, deck, 'nokkelbilder.slaids')
   await openSlide(page, KEYFRAMES_DECK_PAGES.reference)
   await expect(slides(page).nth(KEYFRAMES_DECK_PAGES.reference - 1).getByRole('img', { name: '7 nøkkelbilder' })).toBeVisible()
   await expect(thumbs(page)).toHaveCount(0)

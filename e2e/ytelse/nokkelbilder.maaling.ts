@@ -166,11 +166,11 @@ for (let round = 1; round <= ROUNDS; round += 1) {
     keep(
       'Åpne arbeidsflaten',
       await cost(page, session, async () => {
-        await page.getByTestId('bottom-surface-steps').click()
-        await expect(page.getByTestId('steps-row').first()).toBeVisible()
+        await page.getByTestId('bottom-surface-keyframes').click()
+        await expect(page.getByTestId('keyframe-thumb').first()).toBeVisible()
       }),
     )
-    await page.getByTestId('steps-row').first().click()
+    await page.getByTestId('keyframe-thumb').first().click()
     await repeated(page, session, 'Velge neste tilstand i arbeidsflaten', async () => {
       await page.keyboard.press('ArrowDown')
     })

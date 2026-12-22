@@ -3,8 +3,7 @@
  * § 24.2 M).
  *
  * Alt er lest av de rene funksjonene i `domain/keyframes/`, de samme som
- * editoren, avspilleren og rendreren bruker. Ingen regel står her. En slide med
- * presentasjonstrinn leses som nøkkelbildene trinnene tilsvarer.
+ * editoren, avspilleren og rendreren bruker. Ingen regel står her.
  */
 
 import { z } from 'zod'

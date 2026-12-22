@@ -3,7 +3,7 @@ import { createSection, createSlide, defaultTheme } from '../presentation'
 import { titleDoc } from '../richdoc'
 import type { ContentSlide } from '../types'
 import { elementFrames, frameGeometry } from './offsets'
-import { keyframeCount, poseOf, resolvePose, slideKeyframes, slidePoseAt } from './pose'
+import { keyframeCount, poseOf, resolvePose, slidePoseAt } from './pose'
 import { keyframeTestDeck } from './testSlide'
 import type { Keyframe } from './types'
 
@@ -42,15 +42,6 @@ describe('slidePoseAt', () => {
     const slide = { ...createSlide(), title: titleDoc('Tittel') }
     expect(poseOf(slide, { elements: { __title__: { align: 'center' } } }).get('__title__')?.align).toBeNull()
     expect(poseOf(slide, { elements: { __title__: { align: 'left' } } }).get('__title__')?.align).toBe('left')
-  })
-
-  it('leser eldre trinn som nøkkelbilder, med samme liste hver gang', () => {
-    const { slide, a } = keyframeTestDeck()
-    const stepped: ContentSlide = { ...slide, presentationSteps: { steps: [{ id: 's1', actions: [{ kind: 'reveal', targets: [a.id] }] }] } }
-    expect(keyframeCount(stepped)).toBe(2)
-    expect(slideKeyframes(stepped)).toBe(slideKeyframes(stepped))
-    expect(slidePoseAt(stepped, 0)?.get(a.id)?.opacity).toBe(0)
-    expect(slidePoseAt(stepped, 1)?.get(a.id)?.opacity).toBe(1)
   })
 })
 

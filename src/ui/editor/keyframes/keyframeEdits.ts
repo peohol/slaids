@@ -83,15 +83,6 @@ export function currentValues(
  * Egen bevegelse
  * ------------------------------------------------------------------ */
 
-/**
- * Elementene egen bevegelse skrives på: alt som er samme objekt, fordi hver
- * egenskap beveges med timingen til elementet som bærer den. En gruppe med ett
- * barn utelates, så timingen ikke senere gjelder et nytt kort i gruppen.
- */
-export function motionElements(levels: readonly Level[]): ElementId[] {
-  return levels.flatMap((level) => level.filter((element, index) => index === 0 || element.kind !== 'group').map(({ id }) => id))
-}
-
 /** Hvordan ett nivå beveger seg inn til nøkkelbildet, og om det har noe eget. */
 export interface LevelMotion extends Required<ElementMotion> {
   own: boolean

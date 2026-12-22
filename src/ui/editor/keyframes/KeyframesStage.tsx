@@ -107,21 +107,21 @@ function Stage({ editing, paused = false, zoom, onZoomChange }: KeyframesStagePr
 
   const state = playing ? 'spilles av' : audience ? 'som publikum ser det' : null
   const badge = (
-    <div ref={badgeRef} tabIndex={-1} className="steps-stage-badge" role="status" data-testid="keyframe-stage-badge" data-playing={playing ? '' : undefined}>
+    <div ref={badgeRef} tabIndex={-1} className="kf-stage-badge" role="status" data-testid="keyframe-stage-badge" data-playing={playing ? '' : undefined}>
       <Icon name={playing ? 'play' : audience ? 'eye' : 'steps'} size={14} />
       <span>
         {keyframes.length === 0 ? 'Sliden slik den er, uten nøkkelbilder' : `${keyframeName(index)} av ${keyframes.length}`}
         {state && ` – ${state}`}
       </span>
       {!playing && audience && (
-        <span className="steps-stage-badge__controls">
+        <span className="kf-stage-badge__controls">
           <button type="button" className="btn btn--ghost btn--sm" data-testid="keyframe-audience-off" onClick={() => setAudience(false)}>
             Tilbake til redigering
           </button>
         </span>
       )}
       {playing && (
-        <span className="steps-stage-badge__controls">
+        <span className="kf-stage-badge__controls">
           {isManual(preview) && (
             <>
               <button type="button" className="btn btn--ghost btn--icon btn--sm" aria-label="Forrige nøkkelbilde" data-testid="keyframe-play-prev" onClick={previous}>

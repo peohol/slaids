@@ -2,15 +2,15 @@
  * Nøkkelbilder gjennom Agent Core (§ 24.2 M).
  *
  * Lesingen prøves mot fasiten i `e2e/keyframesDeck.ts`, som er regnet for hånd.
- * Skrivingen prøves mot dokumentet editorens kommandoer gir. De skrivende
- * verktøyene er ikke registrert ennå, så de kjøres med `executeOperation`, som
- * er den samme veien et registrert verktøy går.
+ * Skrivingen prøves mot dokumentet editorens kommandoer gir.
  */
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { EXPECTED_KEYFRAMES, KEYFRAMES_DECK_PAGES, buildKeyframesDeck, type ExpectedElement, type KeyframedPage } from '../../e2e/keyframesDeck'
-import { applyKeyframePreset, revealOneByOne, setPresentationSteps } from '../domain/commands'
+import { applyKeyframePreset, revealOneByOne } from '../domain/commands'
 import type { KeyframedSlide } from '../domain/keyframes/elements'
+import { TITLE_NODE_ID } from '../domain/geometry'
+import { motionPlan } from '../domain/keyframes/motion'
 import { BUILT_IN_KEYFRAME_PRESETS } from '../domain/keyframes/presets'
 import { slidePoseAt } from '../domain/keyframes/pose'
 import { keyframeTestDeck, testSlideOf } from '../domain/keyframes/testSlide'
@@ -30,7 +30,7 @@ import {
 import type { SlidePreviewView } from './operations/preview'
 import type { ValidationReport } from './operations/validation'
 import type { SlidePreviewRequest } from './preview'
-import { describeOperation, executeOperation, findOperation } from './registry'
+import { describeOperation, executeOperation, findOperation, unknownOperationError } from './registry'
 import { agentOperation, agentRefusal, closeTestDatabases, storedPresentation, testAgentContext } from './testDeck'
 import type { AgentContext, AgentError, AnyAgentOperation } from './types'
 
@@ -183,23 +183,6 @@ describe('inspect_slide og get_presentation', () => {
     ])
   })
 
-  it('leser presentasjonstrinn som nøkkelbildene de tilsvarer', async () => {
-    const context = testAgentContext()
-    const { deck, slide, a } = keyframeTestDeck()
-    const stepped = unwrap(setPresentationSteps(deck, { slideId: slide.id, steps: [{ id: 's1', actions: [{ kind: 'reveal', targets: [a.id] }] }] }))
-    await context.repository.savePresentation(stepped)
-    const base = { presentationId: deck.id, slideId: slide.id }
-    const inspected = await agentOperation<ContentSlideInspection>(context, 'inspect_slide', { ...base, keyframe: 1 })
-    expect(inspected.keyframes.map(({ keyframeId, description }) => [keyframeId, description])).toEqual([
-      [`${slide.id}#start`, 'Utgangstilstand: «A» er skjult'],
-      ['s1', 'Vis «A»'],
-    ])
-    expect(inspected.keyframeState?.elements.find((element) => element.elementId === a.id)).toMatchObject({ opacity: 0, hidden: true })
-    // Trinnene har sine egne varsler, så de kommer ikke to ganger.
-    const report = await agentOperation<ValidationReport>(context, 'validate_slide', base)
-    expect(report.keyframes).toEqual([])
-  })
-
   it('get_presentation teller nøkkelbilder og viser presentasjonens egne hurtiginnstillinger', async () => {
     const context = testAgentContext()
     const { deck } = buildKeyframesDeck()
@@ -323,15 +306,68 @@ describe('edit_keyframes', () => {
     expect(await stored()).toEqual([{ id: 'k1' }])
   })
 
-  it('gjør trinnene på en slide om til nøkkelbilder i samme kall', async () => {
-    const context = testAgentContext()
-    const { deck, slide, a, b } = keyframeTestDeck()
-    const stepped = unwrap(setPresentationSteps(deck, { slideId: slide.id, steps: [{ id: 's1', actions: [{ kind: 'reveal', targets: [a.id] }] }] }))
-    await context.repository.savePresentation(stepped)
-    await run(context, editKeyframesOperation, { presentationId: deck.id, slideId: slide.id, actions: [{ kind: 'hide', elementIds: [b.id] }] })
-    const stored = testSlideOf(await storedPresentation(context, deck.id))
-    expect(stored).not.toHaveProperty('presentationSteps')
-    expect(stored.keyframes!.map(({ elements }) => elements)).toEqual([{ [a.id]: { opacity: 0 } }, undefined, { [b.id]: { opacity: 0 } }])
+  it('skriver en verdi på elementet som bærer den når to er samme objekt, så den aldri ganges med seg selv', async () => {
+    const { b, edit, editRefused, stored, base, context } = await savedTestDeck([{ id: 'k1' }])
+    // Tittelteksten er samme objekt som tittelen i standardtemaet. Tittelen har ikke skriving, så den blir på teksten.
+    await edit({ kind: 'set-values', keyframe: 1, elements: { '__title__#text': { opacity: 0.5, written: false }, [b.id]: { opacity: 0.2 } } })
+    const placed = { '__title__': { opacity: 0.5 }, '__title__#text': { written: false }, [b.id]: { opacity: 0.2 } }
+    expect((await stored())![0].elements).toEqual(placed)
+    const twice = { '__title__': { opacity: 0.5 }, '__title__#text': { opacity: 0.4 } }
+    expect(await editRefused({ kind: 'set-values', keyframe: 1, elements: twice })).toMatchObject({
+      code: 'INVALID_KEYFRAMES',
+      details: { elementId: '__title__#text', ownerId: '__title__', actionIndex: 0 },
+    })
+    expect(await refused(context, setKeyframesOperation, { ...base, keyframes: [{}, { elements: twice }] })).toMatchObject({
+      code: 'INVALID_KEYFRAMES',
+      details: { elementId: '__title__#text', ownerId: '__title__', keyframeIndex: 1 },
+    })
+    // Den samme verdien to ganger er én verdi, og egen timing følger den.
+    await run(context, setKeyframesOperation, {
+      ...base,
+      keyframes: [
+        { elements: { '__title__': { opacity: 0.5 }, '__title__#text': { opacity: 0.5 } } },
+        { elements: { '__title__#text': { x: 40, motion: { durationMs: 900 } } } },
+      ],
+    })
+    expect((await stored())!.map(({ elements }) => elements)).toEqual([
+      { '__title__': { opacity: 0.5 } },
+      { '__title__': { x: 40, motion: { durationMs: 900 } }, '__title__#text': { motion: { durationMs: 900 } } },
+    ])
+  })
+})
+
+describe('egen timing på et element som er samme objekt som et annet', () => {
+  const text = `${TITLE_NODE_ID}#text`
+
+  it('styrer bevegelsen verdien har, og nullstilles for hele nivået', async () => {
+    const { edit, editRefused, context, base } = await savedTestDeck([{ id: 'k1' }, { id: 'k2' }])
+    const moves = async () => {
+      const shown = testSlideOf(await storedPresentation(context, base.presentationId))
+      return motionPlan(shown, 0, 1).tracks.map(({ elementId, property, durationMs }) => ({ elementId, property, durationMs }))
+    }
+    await edit({ kind: 'set-values', keyframe: 1, elements: { [text]: { opacity: 0 } } })
+    expect(await moves()).toEqual([{ elementId: TITLE_NODE_ID, property: 'opacity', durationMs: 300 }])
+    await edit({ kind: 'set-motion', keyframe: 2, elementIds: [text], motion: { durationMs: 2000 } })
+    expect(await moves()).toEqual([{ elementId: TITLE_NODE_ID, property: 'opacity', durationMs: 2000 }])
+    await edit({ kind: 'set-motion', keyframe: 2, elementIds: [text], motion: null })
+    expect(await moves()).toEqual([{ elementId: TITLE_NODE_ID, property: 'opacity', durationMs: 300 }])
+    expect(await editRefused({ kind: 'set-motion', keyframe: 2, elementIds: ['ukjent'], motion: { durationMs: 2000 } })).toMatchObject({
+      details: { elementId: 'ukjent', actionIndex: 0 },
+    })
+  })
+
+  it('gjelder også når den er satt i et annet nøkkelbilde enn verdien, med set_keyframes', async () => {
+    const { context, base, stored } = await savedTestDeck([{ id: 'k1' }])
+    const own = { durationMs: 2000 }
+    await run(context, setKeyframesOperation, {
+      ...base,
+      keyframes: [{ elements: { [text]: { opacity: 0 } } }, { elements: { [text]: { motion: own } } }, { elements: { [TITLE_NODE_ID]: { motion: { durationMs: 700 } }, [text]: { motion: own } } }],
+    })
+    expect((await stored())!.map(({ elements }) => elements)).toEqual([
+      { [TITLE_NODE_ID]: { opacity: 0 } },
+      { [TITLE_NODE_ID]: { motion: own }, [text]: { motion: own } },
+      { [TITLE_NODE_ID]: { motion: { durationMs: 700 } }, [text]: { motion: own } },
+    ])
   })
 })
 
@@ -438,7 +474,6 @@ describe('render_slide_preview og validate_slide', () => {
     expect((await render({ keyframe: 'k1' })).keyframe).toEqual({ keyframeId: 'k1', number: 1 })
 
     expect((await agentRefusal(context, 'render_slide_preview', { ...base, keyframe: 3 })).code).toBe('KEYFRAME_NOT_FOUND')
-    expect((await agentRefusal(context, 'render_slide_preview', { ...base, keyframe: 1, step: 0 })).code).toBe('INVALID_INPUT')
     expect(calls).toHaveLength(3)
   })
 
@@ -461,11 +496,16 @@ describe('render_slide_preview og validate_slide', () => {
 })
 
 describe('de skrivende verktøyene', () => {
-  it('er ikke tilgjengelige for agenter før nøkkelbildene erstatter trinnene (§ 24.2 N, S)', () => {
-    for (const operation of keyframeOperations) expect(findOperation(operation.name)).toBeNull()
+  it('er tilgjengelige, og det gamle verktøyet peker til dem', () => {
+    for (const operation of keyframeOperations) expect(findOperation(operation.name)).toBe(operation)
+    expect(findOperation('set_presentation_steps')).toBeNull()
+    const answer = unknownOperationError('set_presentation_steps')
+    expect(answer).toMatchObject({ code: 'UNKNOWN_OPERATION', details: { replacedBy: ['edit_keyframes', 'set_keyframes'] } })
+    expect(answer.message).toMatch(/edit_keyframes.*set_keyframes.*verktøylisten.*oppdateres/)
+    expect(unknownOperationError('finnes_ikke').details).not.toHaveProperty('replacedBy')
   })
 
-  it('kan publiseres slik MCP krever når de registreres', () => {
+  it('kan publiseres slik MCP krever', () => {
     for (const operation of keyframeOperations) {
       const { name, inputSchema, requiredScopes } = describeOperation(operation)
       expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/)

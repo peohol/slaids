@@ -12,7 +12,7 @@
  * Inndelingens og presentasjonens rader gjelder også andre slides. Radens navn
  * sier derfor hvilken inndeling det er, og linjen under hva den styrer.
  *
- * Gruppen står i bunnflaten (arbeidsflaten «Presentasjonstrinn») for alle
+ * Gruppen står i bunnflaten (arbeidsflaten «Nøkkelbilder») for alle
  * forfattede sidetyper. En avledet side har ingen egen innstilling, og da
  * tegnes ingenting; flaten forklarer det selv.
  */

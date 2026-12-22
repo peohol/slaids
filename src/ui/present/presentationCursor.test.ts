@@ -12,19 +12,14 @@ import {
   type PresentationCursor,
 } from './presentationCursor'
 
-/** En side med `steps` eldre trinn, som leses som nøkkelbilder; `null` er en inndeling uten. */
+/** En side med `steps` nøkkelbilder etter det første; `null` er en inndeling uten. */
 function pageWith(steps: number | null): DeckPage {
   if (steps === null) return authoredPage(createSection({ title: 'Del' }))
   const slide = createSlide()
   if (steps === 0) return authoredPage(slide)
   return authoredPage({
     ...slide,
-    presentationSteps: {
-      steps: Array.from({ length: steps }, (_, i) => ({
-        id: `st-${i}`,
-        actions: [{ kind: 'clear-highlight' as const }],
-      })),
-    },
+    keyframes: Array.from({ length: steps + 1 }, (_, i) => ({ id: `kf-${i}` })),
   })
 }
 
@@ -47,7 +42,7 @@ const DECKS: ReadonlyArray<ReadonlyArray<number | null>> = [
   [null, 0, 0],
 ]
 
-describe('fremover og bakover gjennom sider og trinn', () => {
+describe('fremover og bakover gjennom sider og nøkkelbilder', () => {
   it('besøker hver tilstand nøyaktig én gang fremover, og stopper på slutten', () => {
     for (const pages of DECKS.map(deckOf)) {
       let cursor = cursorAt(0, pages)
@@ -67,7 +62,7 @@ describe('fremover og bakover gjennom sider og trinn', () => {
     }
   })
 
-  it('går nøyaktig samme vei tilbake, og kommer til forrige side i dens siste trinn', () => {
+  it('går nøyaktig samme vei tilbake, og kommer til forrige side i dens siste nøkkelbilde', () => {
     for (const pages of DECKS.map(deckOf)) {
       let cursor = navigate(cursorAt(0, pages), 'last', pages).cursor
       const seen: Array<[number, number]> = [[cursor.page, cursor.step]]
@@ -100,7 +95,7 @@ describe('direkte navigasjon', () => {
   const pages = deckOf([null, 2, 3, 0, 2])
   const middle: PresentationCursor = { page: 2, step: 2 }
 
-  it('Home og hopp gir utgangstilstanden; End gir siste side i siste trinn – alltid uten overgang', () => {
+  it('Home og hopp gir første nøkkelbilde; End gir siste side i siste – alltid uten overgang', () => {
     expect(navigate(middle, 'first', pages)).toEqual({
       cursor: { page: 0, step: 0 },
       motion: { kind: 'page', from: 2, to: 0, direction: -1, adjacent: false },
@@ -126,7 +121,7 @@ describe('direkte navigasjon', () => {
       adjacent: false,
     })
     expect(navigate({ page: 3, step: 0 }, { goto: 4 }, pages).motion).toMatchObject({ adjacent: false })
-    // Samme side midt i trinnene: tilbake til utgangstilstanden.
+    // Samme side midt i nøkkelbildene: tilbake til det første.
     expect(navigate(middle, { goto: 2 }, pages)).toEqual({
       cursor: { page: 2, step: 0 },
       motion: { kind: 'step', page: 2, from: 2, to: 0 },
@@ -172,7 +167,7 @@ describe('raske og vilkårlige kommandoer', () => {
 })
 
 describe('når dekket endrer seg under publikum', () => {
-  it('flytter en markør forbi slutten inn i dekket, og et trinn som er borte til sidens siste', () => {
+  it('flytter en markør forbi slutten inn i dekket, og et nøkkelbilde som er borte til sidens siste', () => {
     expect(clampCursor({ page: 4, step: 3 }, deckOf([null, 2]))).toEqual({ page: 1, step: 2 })
     expect(clampCursor({ page: 1, step: 5 }, deckOf([null, 2, 0]))).toEqual({ page: 1, step: 2 })
   })

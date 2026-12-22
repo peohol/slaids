@@ -2,8 +2,6 @@
  * Redigeringsflaten «Nøkkelbilder» (IMPLEMENTATION_PLAN.md § 24.2 J): sliden på
  * scenen i det valgte nøkkelbildet, valg og drag rett på den, kontrollene under
  * og forhåndsvisningen.
- *
- * Flaten er bak `?nokkelbilder` til den erstatter «Presentasjonstrinn».
  */
 
 import { expect, test, type Page } from './fixtures'
@@ -32,10 +30,9 @@ async function drag(page: Page, from: [number, number], ...points: [number, numb
 }
 
 test.describe('redigeringsflaten for nøkkelbilder', () => {
-  test('står bak bryteren, deler flate med temaet, og gir vanlig redigering når den foldes sammen', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
+  test('deler flate med temaet, og gir vanlig redigering når den foldes sammen', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
     const watcher = watchForErrors(page)
     const { opacity } = await openKeyframes(page, 'opacity')
-    await expect(page.getByTestId('bottom-surface-steps')).toHaveCount(0)
     await expect(page.getByTestId('keyframe-stage-badge')).toHaveText('Nøkkelbilde 1 av 5')
 
     // Verken tekst eller soner kan endres på scenen.
@@ -50,10 +47,6 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     await expect(page.getByTestId('keyframe-marks')).toHaveCount(0)
     await expect(stage(page).locator('[contenteditable="true"]').first()).toBeVisible()
 
-    // Uten bryteren åpnes den samme presentasjonen med presentasjonstrinnene.
-    await page.goto('/')
-    await expect(page.getByTestId('bottom-surface-steps')).toBeVisible()
-    await expect(page.getByTestId('bottom-surface-keyframes')).toHaveCount(0)
     expect(watcher.errors).toEqual([])
   })
 

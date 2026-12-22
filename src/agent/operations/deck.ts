@@ -65,7 +65,6 @@ import { themeMetrics } from '../../domain/metrics'
 import { findSlide } from '../../domain/presentation'
 import { isKeyframeContent, slideElements } from '../../domain/keyframes/elements'
 import { keyframeCount } from '../../domain/keyframes/pose'
-import { isStepElement, stepCount } from '../../domain/presentationSteps'
 import { showsShareQrPage } from '../../domain/pages'
 import { deckCitationStyle } from '../../domain/references'
 import { presentationRevision } from '../../domain/revision'
@@ -122,7 +121,6 @@ import {
   type KeyframePresetView,
   type SlideKeyframesView,
 } from './keyframesView'
-import { checkedStep, presentationStepSchema, presentationStepsView, type PresentationStepsView } from './stepsView'
 import {
   deckTransitionView,
   transitionSettingView,
@@ -181,9 +179,7 @@ export interface ContentSlideSummary extends SlideSummaryBase {
   hasTitle: boolean
   /** The title as plain text; the stored form is rich text. */
   title: string
-  /** Hvor mange presentasjonstrinn sliden har (§ 24.1); 0 = ingen. Se `set_presentation_steps`. */
-  stepCount: number
-  /** Hvor mange nøkkelbilder sliden har (§ 24.2); 0 = ingen. Trinn telles som nøkkelbildene de tilsvarer. */
+  /** Hvor mange nøkkelbilder sliden har (§ 24.2); 0 = ingen. */
   keyframeCount: number
 }
 
@@ -360,7 +356,6 @@ function summarizeSlide(slide: Slide, index: number, transition: TransitionView)
         kind: 'content',
         hasTitle: slide.title !== null,
         title: docToPlainText(slide.title),
-        stepCount: stepCount(slide),
         keyframeCount: keyframeCount(slide),
       }
   }
@@ -789,13 +784,6 @@ export interface ZoneInspection {
   weights?: number[]
   childNodeIds?: string[]
   /**
-   * Id-en sonen har som mål for et presentasjonstrinn (§ 24.1): en delt sone
-   * er en gruppe med sin egen node-id, et kort eller bilde er innholdets id
-   * (som følger innholdet når det flyttes). Mangler for luft, tomme soner,
-   * notater og video, som aldri er mål.
-   */
-  stepTargetId?: string
-  /**
    * Id-en sonen har i `elements` på sliden (§ 24.2 B): innholdets id, som følger
    * innholdet når det flyttes, eller node-id-en til en delt sone. Mangler for
    * luft, tomme soner og grupper av bare det.
@@ -905,13 +893,6 @@ export interface ContentSlideInspection extends ContentSlideSummary, SlideKeyfra
    */
   logoSharesTitleRow?: boolean
   zones: ZoneInspection[]
-  /**
-   * Presentasjonstrinnene (§ 24.1): trinnene med beskrivelser, utgangstilstanden
-   * per element, målene som kan brukes og varsler – også når sliden ingen
-   * trinn har ennå, så målene kan leses før de skrives. Se
-   * `set_presentation_steps`.
-   */
-  presentationSteps: PresentationStepsView
 }
 
 export interface SectionSlideInspection extends SectionSlideSummary, SlideKeyframesView {
@@ -1070,15 +1051,12 @@ export function inspectContent(content: ZoneContent): ContentInspection {
 export const inspectSlide = defineOperation({
   name: 'inspect_slide',
   summary:
-    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for bakgrunnseffekter – opasitet, uskarphet og lysstyrke (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation. For vanlige slides og inndelinger også nøkkelbildene (`keyframes`), som sier hvordan sliden ser ut på bestemte tidspunkter i presentasjonen, og `elements`, alt de kan styre; presentasjonstrinn leses som nøkkelbildene de tilsvarer.',
+    'Strukturen i én slide: soner, sone-id-er, geometri, tekst og hva som ligger i dem – også kortenes farge eller gradient (`color`) og egne valg for bakgrunnseffekter – opasitet, uskarphet og lysstyrke (`surfaceEffects`), med de samme navnene set_zone_card tar. Det kortet ikke har valgt selv, følger temaets cardEffects fra get_presentation. For vanlige slides og inndelinger også nøkkelbildene (`keyframes`), som sier hvordan sliden ser ut på bestemte tidspunkter i presentasjonen, og `elements`, alt de kan styre.',
   mutates: false,
   scopes: ['presentations:read'],
   input: z.strictObject({
     presentationId: presentationIdSchema,
     slideId: slideIdSchema,
-    step: presentationStepSchema.describe(
-      'Valgfritt, bare for innholdsslides med trinn: tilstanden i dette trinnet (0 = utgangstilstanden) kommer med som presentationSteps.state.',
-    ),
     keyframe: keyframeRefSchema
       .optional()
       .describe(
@@ -1099,10 +1077,6 @@ export const inspectSlide = defineOperation({
       })
     }
 
-    if (input.step !== undefined) {
-      const step = checkedStep(presentation, slide, input.step)
-      if (!step.ok) return step
-    }
     const at = input.keyframe === undefined ? ok(undefined) : keyframeIndex(slide, input.keyframe)
     if (!at.ok) return at
     const summary = summarizeSlide(slide, index, transitionView(presentation, slide.id)!)
@@ -1135,7 +1109,6 @@ export const inspectSlide = defineOperation({
       ...(docToTitleAlign(slide.title) ? { titleAlign: docToTitleAlign(slide.title) } : {}),
       ...logoRowInspection(slide, presentation, context),
       zones: inspectZones(slide, presentation, context),
-      presentationSteps: presentationStepsView(slide, input.step),
       ...slideKeyframesView(presentation, slide, at.value),
     })
   },
@@ -1186,7 +1159,6 @@ function collectZones(
       axis: node.axis,
       weights: [...node.weights],
       childNodeIds: node.children.map((child) => child.id),
-      stepTargetId: node.id,
     })
     for (const child of node.children) collectZones(child, rects, fitContext, context, out)
     return
@@ -1216,7 +1188,6 @@ function collectZones(
     rect,
     empty: false,
     availableContentKinds: kinds,
-    ...(isStepElement(content) ? { stepTargetId: content.id } : {}),
     ...(isKeyframeContent(content) ? { elementId: content.id } : {}),
     ...inspectContent(content),
     // See `ZoneInspection.reservedImageKinds`: only a zone that is waiting for a

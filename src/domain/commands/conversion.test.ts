@@ -145,7 +145,7 @@ describe('convertContentKind never loses content', () => {
     expect(convertContentKind(card, 'untitled-card')).toBe(card)
   })
 
-  it('keeps the id across every conversion, so presentation steps keep the element (§ 24.1 D)', () => {
+  it('keeps the id across every conversion, so keyframes keep the element (§ 24.2 D)', () => {
     const card = createUntitledCard()
     for (const kind of ['container', 'titled-card', 'image', 'titled-image-card', 'negative-space', 'video'] as const) {
       expect(convertContentKind(card, kind).id).toBe(card.id)

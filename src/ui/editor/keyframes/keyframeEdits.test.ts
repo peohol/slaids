@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { motionElements } from '../../../domain/keyframes/levels'
 import { TITLE_NODE_ID } from '../../../domain/geometry'
 import { cardTitleElementId, cardTitleTextElementId, fieldElementId, titleTextElementId } from '../../../domain/keyframes/elementIds'
 import { slideElements } from '../../../domain/keyframes/elements'
@@ -15,7 +16,6 @@ import {
   forEach,
   levelMotion,
   motionCommand,
-  motionElements,
   ownersOf,
   pathTo,
   selectedLevels,

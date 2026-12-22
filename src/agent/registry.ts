@@ -17,6 +17,7 @@ import { deckOperations } from './operations/deck'
 import { fontOperations } from './operations/fonts'
 import { gradientOperations } from './operations/gradients'
 import { interactiveOperations } from './operations/interactive'
+import { editKeyframesOperation, keyframeOperations, setKeyframesOperation } from './operations/keyframes'
 import { layoutOperations } from './operations/layout'
 import { libraryOperations } from './operations/library'
 import { previewOperations } from './operations/preview'
@@ -24,7 +25,6 @@ import { referenceOperations } from './operations/references'
 import { sandboxOperations } from './operations/sandbox'
 import { sharingOperations } from './operations/sharing'
 import { slideOperations } from './operations/slides'
-import { stepOperations } from './operations/steps'
 import { themeOperations } from './operations/theme'
 import { themeTemplateOperations } from './operations/themeTemplates'
 import { transitionOperations } from './operations/transitions'
@@ -63,7 +63,7 @@ export const operations: readonly AnyAgentOperation[] = [
   ...contentOperations,
   ...sandboxOperations,
   ...transitionOperations,
-  ...stepOperations,
+  ...keyframeOperations,
   ...referenceOperations,
   ...sharingOperations,
   ...assetOperations,
@@ -123,18 +123,32 @@ export function describeOperation(operation: AnyAgentOperation): OperationDescri
   }
 }
 
+/** Operasjoner som er fjernet, og hva som gjelder i stedet. */
+const REPLACED_OPERATIONS: ReadonlyMap<string, { message: string; replacedBy: string[] }> = new Map([
+  [
+    'set_presentation_steps',
+    {
+      message:
+        'Presentasjonstrinn er erstattet av nøkkelbilder. Bruk edit_keyframes for å avdekke, skjule og fremheve, og set_keyframes for en hel sekvens. Ser du ikke dem, er verktøylisten din gammel og må oppdateres.',
+      replacedBy: [editKeyframesOperation.name, setKeyframesOperation.name],
+    },
+  ],
+])
+
 /**
  * What an unknown name is answered with.
  *
  * Exported because a transport needs the same answer before it has an operation
  * to work with, and the useful half is the list: an agent that misspelled a name
- * can see the real ones without a second request.
+ * can see the real ones without a second request. En agent med en gammel
+ * verktøyliste får vite hva som erstattet operasjonen den ba om.
  */
 export function unknownOperationError(name: string): AgentError {
+  const replaced = REPLACED_OPERATIONS.get(name)
   return {
     code: 'UNKNOWN_OPERATION',
-    message: `Slaids har ingen operasjon som heter «${name}».`,
-    details: { name, available: operations.map((entry) => entry.name) },
+    message: replaced?.message ?? `Slaids har ingen operasjon som heter «${name}».`,
+    details: { name, ...(replaced ? { replacedBy: replaced.replacedBy } : {}), available: operations.map((entry) => entry.name) },
   }
 }
 

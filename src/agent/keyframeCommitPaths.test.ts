@@ -1,7 +1,7 @@
 /**
  * Begge commit-veiene avstemmer nøkkelbildene (§ 24.2 D): editorens `commit`
  * og Agent Cores `mutatePresentation`. Innlastingen testes i
- * `domain/schemaV32.test.ts`. Samme oppsett som `stepCommitPaths.test.ts`.
+ * `domain/schemaV32.test.ts`.
  */
 
 import { afterEach, describe, expect, it } from 'vitest'

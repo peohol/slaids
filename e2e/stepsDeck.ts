@@ -1,14 +1,13 @@
 /**
- * Testpresentasjonen for overganger og presentasjonstrinn
- * (`docs/PRESENTATION_STEPS_QA.md`).
+ * Testpresentasjonen for overganger, og for presentasjonstrinn fra før
+ * nøkkelbildene erstattet dem.
  *
- * Bygget med appens egne domenefunksjoner, slik at dekket alltid følger
- * gjeldende skjema. Sidene har faste navn (`STEPS_DECK_PAGES`), og hvert
- * element et trinn kan peke på, har et fast navn i `StepsDeck.elements`, så
- * testene slipper å lete etter id-er.
- *
- * Overgangene og trinnene følger `IMPLEMENTATION_PLAN.md` § 24.1: et mål er
- * innholds-id-en til et element eller id-en til en delingsnode (gruppe).
+ * `stored` er dokumentet slik det lå lagret i skjema v31, med trinn, og `deck`
+ * er det samme lest i dag, der trinnene er nøkkelbilder (§ 24.2 L). Bygget med
+ * appens egne domenefunksjoner. Sidene har faste navn (`STEPS_DECK_PAGES`), og
+ * hvert element et trinn peker på, har et fast navn i `StepsDeck.targets`, så
+ * testene slipper å lete etter id-er. Et mål er innholds-id-en til et element
+ * eller id-en til en delingsnode (gruppe).
  *
  * Overgangene i dekket:
  *
@@ -24,8 +23,10 @@
 import { readFileSync } from 'node:fs'
 import { setSectionBackgroundColor } from '../src/domain/commands'
 import { createTitledCard, createUntitledCard, createImage } from '../src/domain/content'
+import type { LegacySteps } from '../src/domain/keyframes/legacySteps'
 import { createLeaf, createSplit } from '../src/domain/layout'
 import { animateMesh, startingMesh } from '../src/domain/meshEdit'
+import { migratePresentation } from '../src/domain/migrations'
 import {
   createInteractiveSlide,
   createPresentation,
@@ -38,13 +39,12 @@ import type {
   ContentSlide,
   LeafNode,
   Presentation,
-  PresentationSteps,
   RichDoc,
   Slide,
   SlideTransition,
-  StepAction,
 } from '../src/domain/types'
 import { videoMedia } from '../src/domain/video'
+import type { ArchivedDeck } from './deckArchive'
 import { IMAGE_ASSET, paragraphs, withDocs } from './deckParts'
 import { VIDEO_IDS } from './videoHost'
 
@@ -112,6 +112,9 @@ export interface StepsDeckTargets {
 }
 
 export interface StepsDeck {
+  /** Dokumentet slik det lå lagret i skjema v31, med trinn. */
+  stored: ArchivedDeck & Record<string, unknown>
+  /** Det samme dokumentet lest i dag. */
   deck: Presentation
   /** Slide-id per side som har en skrevet slide. */
   slideIds: Record<Exclude<keyof typeof STEPS_DECK_PAGES, 'references'>, string>
@@ -167,9 +170,9 @@ export function buildStepsDeck(): StepsDeck {
   }
   const t = targets
   let stepNumber = 0
-  const step = (...actions: StepAction[]) => ({ id: `st-test-${++stepNumber}`, actions })
+  const step = (...actions: LegacySteps['steps'][number]['actions']) => ({ id: `st-test-${++stepNumber}`, actions })
 
-  const withSteps = (slide: ContentSlide, presentationSteps: PresentationSteps): ContentSlide => ({ ...slide, presentationSteps })
+  const withSteps = (slide: ContentSlide, presentationSteps: LegacySteps): ContentSlide => Object.assign({ ...slide }, { presentationSteps })
   const withTransition = <S extends Slide>(slide: S, transition: SlideTransition): S => ({ ...slide, transition })
 
   const nested = withSteps(createSlide({ title: 'Nøstet sonetre', root: rootGroup }), {
@@ -255,8 +258,13 @@ export function buildStepsDeck(): StepsDeck {
     deck = colored.value
   }
 
+  const stored = { ...deck, schemaVersion: 31 }
+  const read = migratePresentation(JSON.parse(JSON.stringify(stored)))
+  if (!read.ok) throw new Error(read.error.message)
+
   return {
-    deck,
+    stored,
+    deck: read.value,
     slideIds: {
       cover: cover.id,
       transitionsSection: transitionsSection.id,
@@ -276,10 +284,10 @@ export function buildStepsDeck(): StepsDeck {
   }
 }
 
-/** Det et element viser i et trinn (§ 24.1 C). */
+/** Det et element viser i et trinn. */
 export type ElementShown = 'visible' | 'hidden' | 'dimmed' | 'focused'
 
-/** Trinnets tilstand slik sliden sier den som nøkkelbilde (`data-element-state`, § 24.2 N). */
+/** Tilstanden slik sliden sier den i nøkkelbildet trinnet er blitt til (`data-element-state`, § 24.2 N). */
 export const DRAWN_STATE = { visible: 'visible', focused: 'visible', dimmed: 'partial', hidden: 'hidden' } as const satisfies Record<ElementShown, string>
 export type DrawnState = (typeof DRAWN_STATE)[ElementShown]
 
@@ -301,7 +309,7 @@ export interface StepsPosition {
 
 /**
  * Alle posisjonene i testpresentasjonen, i fremoverrekkefølge, utledet for
- * hånd fra reglene i § 24.1 C (ikke fra domenefunksjonen, så testen prøver
+ * hånd fra reglene trinnene hadde (ikke fra domenefunksjonen, så testen prøver
  * den). Bakover er nøyaktig den omvendte rekkefølgen.
  */
 export function expectedPositions(built: StepsDeck): StepsPosition[] {

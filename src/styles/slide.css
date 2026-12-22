@@ -1814,7 +1814,7 @@ button.interactive-page__activate:focus-visible {
   opacity: 1;
   --slaids-rest-box: var(--slaids-factor, 1);
   --slaids-rest-part: var(--slaids-factor, 1);
-  --slaids-step-shadow-opacity: var(--slaids-factor, 1);
+  --slaids-shadow-opacity: var(--slaids-factor, 1);
 }
 
 /* Skjult for publikum: borte, og utenfor rekkevidde. Plassen står. */
@@ -1837,13 +1837,13 @@ button.interactive-page__activate:focus-visible {
 .pose-box :is(.card-header, .card-body) {
   opacity: var(--slaids-surface);
   --slaids-rest-part: 1;
-  --slaids-step-shadow-opacity: var(--slaids-shadow-share);
+  --slaids-shadow-opacity: var(--slaids-shadow-share);
 }
 
 .pose-box :is(.card-header, .card-body):has(.surface-layer--filter, .image-caption) {
   opacity: 1;
   --slaids-rest-part: var(--slaids-surface);
-  --slaids-step-shadow-opacity: calc(var(--slaids-surface) * var(--slaids-shadow-share));
+  --slaids-shadow-opacity: calc(var(--slaids-surface) * var(--slaids-shadow-share));
 }
 
 /*
@@ -1855,7 +1855,7 @@ button.interactive-page__activate:focus-visible {
 .pose-box [data-titled-style='joined'] {
   --slaids-whole: clamp(0, var(--slaids-panel-up, 1) * 5 - 4, 1);
   --slaids-body-corner: max(0px, var(--slaids-card-radius) - var(--slaids-panel-up, 1) * var(--slaids-panel-travel));
-  --slaids-step-shadow-opacity: calc(
+  --slaids-shadow-opacity: calc(
     var(--slaids-rest-box) * var(--slaids-whole) * min(var(--slaids-part-title, 1), var(--slaids-part-body, 1))
   );
 }

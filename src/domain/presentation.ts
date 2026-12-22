@@ -21,7 +21,6 @@ import { mapDeckSlides } from './deckSlides'
 import { cloneContentWithNewIds, cloneSubtreeWithNewIds, createLeaf } from './layout'
 import { mergeNegativeSpace } from './negativeSpace'
 import { remapKeyframes } from './keyframes/integrity'
-import { remapPresentationSteps } from './stepIntegrity'
 import { titleDoc } from './richdoc'
 import { CURRENT_SCHEMA_VERSION } from './schema'
 import type {
@@ -335,8 +334,8 @@ const SLIDE_CLONERS = {
 
 /**
  * Én slide kopiert, hvilken type den enn er, med hver identitet i den fornyet.
- * Innstillingene (overgangen) følger med, og presentasjonstrinnene og
- * nøkkelbildene gjelder kopiens elementer (§ 24.1 D, § 24.2 D).
+ * Innstillingene (overgangen) følger med, og nøkkelbildene gjelder kopiens
+ * elementer (§ 24.2 D).
  */
 export function cloneSlide(slide: Slide): Slide {
   switch (slide.kind) {
@@ -374,10 +373,7 @@ function cloneContentSlide(slide: ContentSlide): ContentSlide {
     title: slide.title ? structuredClone(slide.title) : null,
     root: cloneSubtreeWithNewIds(slide.root, ids),
   }
-  if (slide.keyframes) return { ...copy, keyframes: remapKeyframes(slide.keyframes, ids) }
-  return slide.presentationSteps
-    ? { ...copy, presentationSteps: remapPresentationSteps(slide.presentationSteps, ids) }
-    : copy
+  return slide.keyframes ? { ...copy, keyframes: remapKeyframes(slide.keyframes, ids) } : copy
 }
 
 export function findSlide(presentation: Presentation, slideId: string): Slide | null {

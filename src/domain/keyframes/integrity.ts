@@ -5,11 +5,24 @@
  *    spørsmål ved innlasting og i hver kommando, så den stoler ikke på at
  *    verdiene har riktig type: et kall over REST eller MCP er JSON.
  *  - `reconcileKeyframes(before, after)`: rydder tilstandene etter en hel
- *    kommando, så de bare gjelder elementer som finnes. Kjøres på de samme
- *    stedene som `reconcilePresentationSteps` (se `stepIntegrity.ts`), aldri i
- *    `withSlide`.
+ *    kommando, så de bare gjelder elementer som finnes. Ingen enkeltkommando
+ *    trenger å huske nøkkelbildene.
  *  - `remapKeyframes` og `withCopiedElementStates`: tilstandene på en kopi av
  *    en hel slide, og på en kopi av en sone på samme slide.
+ *
+ * **Commit-veiene** som avstemmer, én gang per kommando, mot dokumentet før den
+ * og når hele kommandoen er ferdig – aldri i `withSlide`, fordi en flytting som
+ * først tømmer kilden og så fyller målet, ellers ville mistet tilstanden
+ * underveis:
+ *
+ *  1. Editoren: `commit` i `src/state/store.ts`, som `run`, `runStructural` og
+ *     den holdte endringen ved brutt bildedeponering alle går gjennom.
+ *  2. Agent Core (REST og MCP): `mutatePresentation` i
+ *     `src/agent/presentation.ts`.
+ *  3. Innlasting: `repairPresentation` i `domain/migrations.ts`, uten `before`.
+ *
+ * Nye veier som skriver et dokument etter en kommando, skal gå gjennom en av
+ * disse. `keyframePaths.test.ts` og `keyframeCommitPaths.test.ts` prøver dem.
  */
 
 import { newKeyframeId } from '../ids'
@@ -62,10 +75,9 @@ export function keyframesRefusal(slide: KeyframedSlide, keyframes: readonly Chec
   return null
 }
 
-/** Sliden med `keyframes`, eller uten når listen er tom. En slide har aldri både dem og trinn. */
+/** Sliden med `keyframes`, eller uten når listen er tom. */
 export function withKeyframes<S extends KeyframedSlide>(slide: S, keyframes: readonly Keyframe[]): S {
   const { keyframes: _old, ...rest } = slide
-  if ('presentationSteps' in rest) delete rest.presentationSteps
   return (keyframes.length > 0 ? { ...rest, keyframes: [...keyframes] } : rest) as S
 }
 

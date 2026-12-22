@@ -120,36 +120,13 @@ layoutet er nestet.
 - editoren har ingen statuslinje: sidenummeret står i filmstripen, og
   hurtigtastene under Verktøy
 
-**Presentasjonstrinn** (§ 24.1)
+**Nøkkelbilder og overganger** (§ 24.1 og § 24.2)
 
-- den nederste flaten har et valg «Tema | Presentasjonstrinn»; høyde,
-  sammenfolding og kikk er felles, og valget huskes i nettleseren
-- «Presentasjonstrinn» viser først overgangen inn til siden, så en nummerert
-  trinnliste med «Utgangstilstand» øverst og en beskrivelse av hvert trinn.
-  Trinn legges til fra markeringen, dupliseres, flyttes og slettes
-- kort og bilder markeres ved å trykke på dem på sliden (Shift eller
-  «Marker flere» legger til, «Gruppen rundt» velger delingen over). Et trinn
-  har én eller flere samtidige handlinger – avdekk, skjul, fremhev, opphev
-  fremheving – med varighet («Momentant» er 0) og nedtoning for fremheving.
-  Utgangstilstanden kan settes per element: Automatisk, Synlig eller Skjult
-- mens flaten er åpen, viser scenen valgt rad med den ekte rendreren, med en
-  ramme og et merke («Trinn 2 av 4 – forhåndsvisning»); skjulte elementer står
-  som stiplede omriss, med mindre «Som publikum» er trykket inn.
-  Filmstripen viser aldri trinntilstand, og sammenfoldet flate er vanlig
-  redigering med alt innhold
-- «Spill av» blar gjennom trinnene med animasjon (piler, mellomrom, PageUp/
-  PageDown, knappene på merket; Escape stopper). Avspillingen stopper når
-  flaten foldes sammen eller «Tema» velges, og Enter eller mellomrom på en
-  knapp er et trykk på knappen, som i presentasjonsmodus
-- inndelinger, miniapper, videoslides og avledede sider har ingen trinn, og
-  flaten sier hvorfor; filmstripen merker sider med egen overgang og antall
-  trinn
-
-**Nøkkelbilder** (§ 24.2, bak `?nokkelbilder` til de erstatter trinnene)
-
-- «Nøkkelbilder» står da på plassen til «Presentasjonstrinn» i den nederste
-  flaten. Scenen viser sliden slik den er i det valgte nøkkelbildet, og verken
-  tekst eller soner kan endres der
+- den nederste flaten har et valg «Tema | Nøkkelbilder»; høyde, sammenfolding og
+  kikk er felles, og valget huskes i nettleseren. Mens «Nøkkelbilder» er foldet
+  ut, viser scenen sliden slik den er i det valgte nøkkelbildet, og verken tekst
+  eller soner kan endres der. Sammenfoldet er det vanlig redigering med alt
+  innhold
 - et trykk velger kortet, og et trykk til på samme sted går et nivå dypere;
   stien og «Alle elementer» når resten. Et drag flytter det valgte, fester seg
   til midten av sonen og låses til én akse med Shift
@@ -165,6 +142,12 @@ layoutet er nestet.
 - uten valgt element viser flaten overgangen til nøkkelbildet. «Vis overgang»,
   «Spill fra start», «Spill herfra» og «Spill alt uten klikk» bruker den samme
   avspillingen som presentasjonsmodus
+- filmstripen folder ut nøkkelbildene under den aktive sliden mens flaten er
+  åpen, og merker alltid sider med antall nøkkelbilder og egen overgang
+- overgangen inn til siden (ingen, toning eller fade ut – fade inn) settes for
+  sliden, inndelingen eller hele presentasjonen, også på sider som ikke kan ha
+  nøkkelbilder
+- eldre presentasjoner med presentasjonstrinn åpnes med trinnene som nøkkelbilder
 
 **Seksjoner**
 
@@ -890,9 +873,11 @@ museklikk eller databasetilgang:
 | `set_citation_style`                                                   | nummererte henvisninger eller forfatter–år, for én presentasjon |
 | `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
 | `set_transition`                                                       | overgangen mellom slides (ingen, krysstoning, toning via mørk bakgrunn) for presentasjonen, en inndeling eller én slide; `null` går tilbake til arv. `inspect_slide` og `get_presentation` viser eget valg, hva som gjelder og hvor det kommer fra |
-| `set_presentation_steps`                                               | presentasjonstrinnene på en innholdsslide (avdekk, skjul, fremhev, opphev fremheving), hele sekvensen på én gang; `inspect_slide` viser trinnene med beskrivelser, utgangstilstanden, målene (`stepTargetId`) og med `step` tilstanden i ett trinn |
-| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `steps` og `keyframes` presentasjonstrinn og nøkkelbilder som trolig ikke virker som ment |
-| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `step` slik den ser ut i ett presentasjonstrinn, med `keyframe` i ett nøkkelbilde, ellers med alt innhold |
+| `edit_keyframes`                                                       | nøkkelbilder på en slide eller inndeling med en liste handlinger, alle eller ingen: hurtigkommandoene (avdekk, skjul, fremhev, opphev fremheving), verdier, overgang og egen timing. `inspect_slide` viser nøkkelbildene med beskrivelser, elementene de kan styre, og med `keyframe` tilstanden i ett av dem |
+| `set_keyframes`                                                        | hele sekvensen av nøkkelbilder på en slide, på én gang; tom liste fjerner dem |
+| `manage_keyframe_presets`                                              | presentasjonens egne hurtiginnstillinger for nøkkelbilder |
+| `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `keyframes` nøkkelbilder som trolig ikke virker som ment |
+| `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `keyframe` slik den ser ut i ett nøkkelbilde, ellers med alt innhold |
 
 For bilder finnes det nøyaktig to dører inn, to steder et bilde kan stå, to
 operasjoner for å bestemme hvordan et bilde som fyller sonen er beskåret, og én
@@ -2353,22 +2338,22 @@ Regler som gjelder overalt:
 - Domene-, geometri- og repository-lagene er React-uavhengige, slik at REST- og
   MCP-API-et er bygget på nøyaktig de samme kommandoene som editoren.
 - Alt som lagres har `schemaVersion` og valideres med Zod ved innlasting.
-- Presentasjonstrinn (§ 24.1) peker på innholds-id-er og delingsnoder, aldri på
-  posisjon. Ingen kommando rydder dem selv: `reconcilePresentationSteps`
-  (`src/domain/stepIntegrity.ts`) kjøres én gang per kommando i editorens
-  `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved innlasting.
-- Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) skal erstatte trinnene. De
-  lagrer bare avvik fra slidens ordinære utforming, avstemmes på de samme
-  stedene (`reconcileKeyframes`) og redigeres bak adressebryteren
-  `?nokkelbilder` (`src/ui/editor/keyframes/`). En slide har aldri
-  både trinn og nøkkelbilder. Begge tegnes likt: `PagePoseProvider` gir sliden
-  tilstanden, DOM-en står i den med en gang, og bevegelsen dit er nettleserens
-  animasjoner oppå (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én
-  ren tilstandsmaskin (`src/ui/present/keyframePlayback.ts`). Beskrivelsene
+- Nøkkelbilder (§ 24.2, `src/domain/keyframes/`) peker på innholds-id-er og
+  delingsnoder, aldri på posisjon, og lagrer bare avvik fra slidens ordinære
+  utforming. De redigeres i `src/ui/editor/keyframes/`. Ingen kommando rydder
+  dem selv: `reconcileKeyframes` (`integrity.ts`) kjøres én gang per kommando i
+  editorens `commit` og i Agent Cores `mutatePresentation`, og uten «før» ved
+  innlasting.
+- `PagePoseProvider` gir sliden tilstanden, DOM-en står i den med en gang, og
+  bevegelsen dit er nettleserens animasjoner oppå
+  (`src/ui/slide/poseMotion.ts`). Når den spilles, avgjør én ren
+  tilstandsmaskin (`src/ui/present/keyframePlayback.ts`). Beskrivelsene
   (`describe.ts`) og varslene (`warnings.ts`) er domenekode, så editoren og
-  agentene sier det samme. Agentenes skrivende verktøy ligger ferdige i
-  `src/agent/operations/keyframes.ts`, men registreres først når nøkkelbildene
-  erstatter trinnene.
+  agentene sier det samme.
+- Presentasjonstrinnene fra før skjema v33 finnes ikke lenger i koden. Eldre
+  dokumenter, sikkerhetskopier og delte øyeblikksbilder får dem gjort om til
+  nøkkelbilder ved innlasting (`src/domain/keyframes/legacySteps.ts`), med
+  samme rekkefølge, tider og sluttbilder.
 - **Det finnes én slide-renderer.** Editoren, presentasjonsmodus, den delte
   visningen, filmstripen, den offscreen fit-målingen og agentens rendrede
   preview tegner alle `DeckPageView` under `src/styles/slide.css`. Previewet er
