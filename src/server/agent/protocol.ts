@@ -182,6 +182,8 @@ export const HTTP_STATUS: Record<ApiErrorCode, number> = {
   INVALID_TRANSITION: 422,
   INVALID_STEPS: 422,
   STEP_NOT_FOUND: 404,
+  INVALID_KEYFRAMES: 422,
+  KEYFRAME_NOT_FOUND: 404,
   // The request named a file that exists and a rule refused it, so it belongs
   // with the rest of `422` rather than with `409`: nothing raced, and reading
   // again changes nothing. The way forward is to stop showing the file.

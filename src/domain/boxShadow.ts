@@ -186,6 +186,27 @@ export function boxShadowReach(style: BoxShadow): number {
   )
 }
 
+/** Hvor langt utenfor hver side av flaten skyggen kan tegne, i logiske px. */
+export interface ShadowExtents {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Som `boxShadowReach`, per side: forskyvningen flytter skyggen bare én vei. */
+export function boxShadowExtents(style: BoxShadow): ShadowExtents {
+  const layers = shadowLayers(style)
+  const reach = (offset: (layer: ShadowLayer) => number) =>
+    Math.max(0, ...layers.map((layer) => offset(layer) + layer.spread + layer.blur))
+  return {
+    left: reach((layer) => -layer.offsetX),
+    right: reach((layer) => layer.offsetX),
+    top: reach((layer) => -layer.offsetY),
+    bottom: reach((layer) => layer.offsetY),
+  }
+}
+
 /** Skyggen et tema tegner: temaets egen, eller standardskyggen når temaet er fra før den kunne justeres. */
 export function themeBoxShadow(theme?: Partial<Pick<PresentationTheme, 'boxShadow'>>): BoxShadow {
   return theme?.boxShadow ?? DEFAULT_BOX_SHADOW
