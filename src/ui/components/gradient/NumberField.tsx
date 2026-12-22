@@ -14,8 +14,17 @@ import { formatNumber, parseNumber } from './format'
 
 export interface NumberFieldProps {
   label: string
-  value: number
+  /** `null`: feltet står tomt, fordi det ikke er ett tall å vise (flere valgte med ulike verdier). */
+  value: number | null
+  /** Skrives i feltet når det er tomt, som «ulik». */
+  placeholder?: string
   onCommit: (value: number) => void
+  /**
+   * Tar piltastene i stedet for `onCommit`, med endringen, når ett felt gjelder
+   * flere tall som skal endres hvert for seg. Er noe skrevet i feltet, regnes
+   * det fra det, som ellers.
+   */
+  onStep?: (delta: number) => void
   /** Skrives etter tallet, som «%» eller «°». */
   unit?: string
   step?: number
@@ -34,7 +43,9 @@ export interface NumberFieldProps {
 export function NumberField({
   label,
   value,
+  placeholder,
   onCommit,
+  onStep,
   unit,
   step = 1,
   disabled = false,
@@ -46,7 +57,7 @@ export function NumberField({
   const id = useId()
   /** Det som er skrevet i feltet og ikke lagret ennå; `null` viser verdien utenfra. */
   const [draft, setDraft] = useState<string | null>(null)
-  const text = draft ?? format(value)
+  const text = draft ?? (value === null ? '' : format(value))
   const input = useRef<HTMLInputElement>(null)
   const editing = draft !== null
 
@@ -78,6 +89,7 @@ export function NumberField({
           inputMode="decimal"
           aria-label={hideLabel ? label : undefined}
           value={text}
+          placeholder={placeholder}
           disabled={disabled}
           data-testid={testId}
           onChange={(event) => setDraft(event.target.value)}
@@ -92,9 +104,13 @@ export function NumberField({
             }
             if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
               event.preventDefault()
-              const current = parseNumber(text) ?? value
               const direction = event.key === 'ArrowUp' ? 1 : -1
               const size = event.shiftKey ? step * 10 : step
+              if (onStep && draft === null) {
+                onStep(direction * size)
+                return
+              }
+              const current = parseNumber(text) ?? value ?? 0
               commit(stepper ? stepper(current, direction, event.shiftKey) : current + direction * size)
             }
           }}

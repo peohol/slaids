@@ -114,9 +114,13 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `interactive-authoring.spec.ts` | – | media | Miniappmalene tegnes i alle temavarianter |
 | `interactive-security.spec.ts` | ja | media | Kjernen: miniapprammen har nøyaktig sandkassen og innholdspolicyen som er avtalt. Media: ingenting når ut av rammen, og den kan ikke navigeres |
 | `interactive.spec.ts` | ja | presentasjon, media | Kjernen: en miniapp kjører bare mellom Aktiver og Avslutt, og forsiden er en side som alle andre. Ellers miniapper i editoren og presentasjonen |
+| `keyframes-compact.spec.ts` | – | presentasjon, mobil | Redigeringsflaten for nøkkelbilder på liten skjerm: velge, skjule, angre og spille av uten tastatur |
 | `keyframes-dimming.spec.ts` | – | presentasjon | Nedtoning og skjuling av soner i nøkkelbilder: hver tegnet del får faktoren én gang |
+| `keyframes-player.spec.ts` | ja | presentasjon | Kjernen: et trykk under en overgang fullfører bare den, og rask blaing, hopp og avslutning midt i en automatisk serie etterlater ingenting. Presentasjon: hele testpresentasjonen spilt i takt med fasiten begge veier, og samme bilde spilt, spolt tilbake og med redusert bevegelse |
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |
+| `keyframes-share-auth.spec.ts` | ja | deling | Kjernen: en delt presentasjon spiller de samme nøkkelbildene som lokal visning |
 | `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
+| `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, og en slide uten nøkkelbilder |
 | `keyframes-writing.spec.ts` | – | presentasjon | Skriveeffekten: ett tegn om gangen i leserekkefølge, også i lister og tabeller, uten at linjene eller DOM-en endres |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |

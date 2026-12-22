@@ -14,7 +14,7 @@ const target = (
   parentId: string | null,
   [x, y, width, height]: [number, number, number, number],
   rest: Partial<HitTarget> = {},
-): HitTarget => ({ id, kind, parentId, sameAs: null, box: { x, y, width, height }, hidden: false, ...rest })
+): HitTarget => ({ id, kind, parentId, sameAs: null, box: { x, y, width, height }, home: { x, y, width, height }, name: id, hidden: false, ...rest })
 
 /** Tittel øverst, et bilde til venstre og et kort med tittel til høyre, de to siste i en gruppe. */
 const TARGETS: HitTarget[] = [
