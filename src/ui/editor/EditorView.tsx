@@ -177,6 +177,7 @@ import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContex
 import { useThemeWorkspace } from './theme/themeWorkspaceStore'
 import { ElementsPanel } from './keyframes/ElementsPanel'
 import { KeyframesStage } from './keyframes/KeyframesStage'
+import { arrivalKeyframe, neighbouringKeyframe } from './keyframes/filmstrip/keyframeNavigation'
 import { useKeyframeWorkspace } from './keyframes/keyframeWorkspaceStore'
 import { useKeyframeSync } from './keyframes/useKeyframeEditing'
 import { StepsStage } from './steps/StepsStage'
@@ -1170,6 +1171,9 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
    * intentionally remains on the authored slide while a generated page is on
    * screen, so `derivedView` keeps that authored anchor while the visible page
    * id determines where the next step goes.
+   *
+   * Mens nøkkelbildene redigeres, går veien gjennom dem først: sliden forlates
+   * fra det siste, eller bakover fra det første.
    */
   const stepDeck = useCallback(
     (delta: number) => {
@@ -1177,6 +1181,12 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       if (!visibleId) return
       const index = pages.findIndex((page) => page.id === visibleId)
       if (index < 0) return
+      const { keyframeId, selectKeyframe } = useKeyframeWorkspace.getState()
+      const keyframe = showKeyframesStage && slide ? neighbouringKeyframe(slide, keyframeId, delta) : null
+      if (keyframe) {
+        selectKeyframe(keyframe)
+        return
+      }
       const next = pages[index + delta]
       if (!next) return
 
@@ -1187,9 +1197,11 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       }
 
       setDerivedView(null)
+      const arrival = unfoldedSurface === 'keyframes' && next.kind === 'authored-slide' ? arrivalKeyframe(next.slide, delta) : null
+      if (arrival) selectKeyframe(arrival, next.id)
       useEditorStore.getState().selectSlide(next.id)
     },
-    [currentSlideId, pages, viewedDerivedPage],
+    [currentSlideId, pages, showKeyframesStage, slide, unfoldedSurface, viewedDerivedPage],
   )
 
   /** When the wheel gesture in progress last sent an event. See below. */
@@ -2025,7 +2037,10 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       if (target?.closest?.('[role="dialog"]')) return
       // Det samme gjelder temaflaten: fanene, høydehåndtaket og valgene der
       // har sine egne piltaster, og et trykk der skal ikke bla i dekket.
-      if (target?.closest?.('[data-theme-workspace]')) return
+      // Unntaket er pilene opp og ned mens nøkkelbildene redigeres: en vanlig
+      // knapp i flaten bruker dem ikke, og da går de gjennom nøkkelbildene.
+      const throughKeyframes = showKeyframesStage && target?.matches?.('button:not([role])') && /^Arrow(Up|Down)$/.test(event.key)
+      if (target?.closest?.('[data-theme-workspace]') && !throughKeyframes) return
 
       /*
        * Up and down move through the deck — but not over the shoulder of
@@ -2482,6 +2497,7 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         // than a column beside the stage, so its pages are drawn as big as the
         // panel allows. Same component, same commands.
         overview={compact}
+        keyframes={showKeyframesStage}
       />
     ),
     stage: stageNode,

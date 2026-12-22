@@ -141,7 +141,9 @@ export function centredScrollTop(geometry: ScrollGeometry): number {
  * a slide dragged past the shown one moves it too, but nobody asked to look.
  *
  * Mens nøkkelbilder redigeres, er det nøkkelbildet som vises som følges. Det
- * følges også når det flyttes: det er alltid det valgte som er flyttet.
+ * følges også når det flyttes: det er alltid det valgte som er flyttet. Stripen
+ * blir lavere når flaten for dem foldes ut eller dras høyere, og da legges det
+ * i midten på nytt.
  *
  * Tastaturet følger med når det står på miniatyren som ble forlatt, så Delete
  * etter en piltast gjelder det som vises, og ikke det man kom fra.
@@ -151,6 +153,8 @@ function useFollowedEntry(
   activePageId: string | null,
   activeKeyframe: { id: string; index: number } | null,
   layout: StripLayout,
+  /** Høyden på stripen når det som vises, også skal holdes i midten når den endres. */
+  height: number | null,
 ): () => void {
   const [request, setRequest] = useState(0)
   const keyframeId = activeKeyframe?.id ?? null
@@ -190,7 +194,7 @@ function useFollowedEntry(
     if (focused?.matches('.filmstrip__thumb') && left?.contains(focused)) {
       item.querySelector<HTMLElement>('.filmstrip__thumb')?.focus({ preventScroll: true })
     }
-  }, [listRef, activePageId, keyframeId, place, request, layout.columns, layout.width])
+  }, [listRef, activePageId, keyframeId, place, request, layout.columns, layout.width, height])
   return () => setRequest((count) => count + 1)
 }
 
@@ -459,7 +463,7 @@ export function Filmstrip({
     const index = slide ? slideKeyframes(slide).findIndex(({ id }) => id === shownKeyframeId) : -1
     return shownKeyframeId === null || index < 0 ? null : { id: shownKeyframeId, index }
   }, [presentation, currentSlideId, shownKeyframeId])
-  const followShown = useFollowedEntry(listRef, viewingDerivedId ?? currentSlideId, shownKeyframe, layout)
+  const followShown = useFollowedEntry(listRef, viewingDerivedId ?? currentSlideId, shownKeyframe, layout, keyframes ? box.height : null)
   const selectSlide = useEditorStore((state) => state.selectSlide)
   const selectAuthored = (slideId: string): void => {
     onSelectAuthored()

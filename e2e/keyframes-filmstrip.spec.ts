@@ -35,6 +35,9 @@ async function openDeck(page: Page): Promise<void> {
   await openImportedDeck(page, deck)
   await page.goto('/?nokkelbilder')
   await openSlide(page, KEYFRAMES_DECK_PAGES.reference)
+  await expect(slides(page).nth(KEYFRAMES_DECK_PAGES.reference - 1).getByRole('img', { name: '7 nøkkelbilder' })).toBeVisible()
+  await expect(thumbs(page)).toHaveCount(0)
+  await page.getByTestId('bottom-surface-keyframes').click()
   await expect(thumbs(page).first()).toBeVisible()
 }
 
@@ -73,6 +76,9 @@ test('den aktive sliden er foldet ut med ett bilde per nøkkelbilde, og overgang
   await page.getByTestId('keyframe-add').click()
   await expect(thumbs(page)).toHaveCount(1)
   await expectShown(page, 1)
+  // Sammenfoldet flate er vanlig redigering, uten nøkkelbilder i stripen.
+  await page.getByTestId('theme-workspace-collapse').click()
+  await expect(thumbs(page)).toHaveCount(0)
   expect(guard.errors).toEqual([])
 })
 
@@ -137,6 +143,7 @@ test('nøkkelbilder settes inn, dupliseres, flyttes og slettes, og hver handling
 })
 
 test('et nøkkelbilde dras til en ny plass uten at sliden flyttes', { tag: '@omr-presentasjon' }, async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
   await openDeck(page)
   const before = await order(page)
   const slideOrder = () => slides(page).evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.slideId))
@@ -155,7 +162,14 @@ test('et nøkkelbilde dras til en ny plass uten at sliden flyttes', { tag: '@omr
 
 test('pil opp og ned går gjennom nøkkelbildene og videre til neste slide', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
   await openDeck(page)
-  // Tastaturet står på sliden etter klikket, og følger nøkkelbildet som vises.
+  // Rett etter at flaten er åpnet, står tastaturet på knappen som åpnet den.
+  await page.keyboard.press('ArrowDown')
+  await expectShown(page, 2)
+  await page.keyboard.press('ArrowUp')
+  await expectShown(page, 1)
+
+  // Står det i stripen, følger det nøkkelbildet som vises.
+  await thumbs(page).first().click()
   for (let number = 2; number <= 7; number += 1) {
     await page.keyboard.press('ArrowDown')
     await expectShown(page, number)
@@ -173,14 +187,23 @@ test('pil opp og ned går gjennom nøkkelbildene og videre til neste slide', { t
   await expectSlide(page, KEYFRAMES_DECK_PAGES.reference)
   await expectShown(page, 7)
 
+  // Overgangen åpnes fra stripen, og i tallfeltet for den er pilene feltets egne.
+  await transitions(page).nth(2).click()
+  await expectShown(page, 4)
+  const field = page.getByTestId('keyframes-workspace').getByRole('spinbutton').or(page.getByTestId('keyframes-workspace').getByRole('textbox')).first()
+  await field.click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  await expectShown(page, 4)
+
   // I en meny går pilene mellom valgene.
-  await thumbs(page).nth(6).focus()
+  await thumbs(page).nth(3).focus()
   await page.keyboard.press('Shift+F10')
   await expect(page.getByRole('menu')).toBeVisible()
   await page.keyboard.press('ArrowDown')
-  await expectShown(page, 7)
+  await expectShown(page, 4)
   await page.keyboard.press('Escape')
-  await expectShown(page, 7)
+  await expectShown(page, 4)
 })
 
 test('en miniatyr langt unna synsfeltet tegnes først når den nærmer seg', { tag: '@omr-presentasjon' }, async ({ page }) => {
