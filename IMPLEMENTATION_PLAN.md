@@ -6026,12 +6026,16 @@ viktigste:
   fester seg innenfor 10 skjermpiksler der midten av elementet står på den
   loddrette eller vannrette midtlinjen i sonen det hører til. For innhold, som
   fyller sonen, er det forskyvning 0. Slidetittelen fester seg både på sin
-  ordinære plass og midt i tittelsonen. Hver akse fester seg for seg, og først
-  når draget har gått 4 skjermpiksler langs den; det som står på midten fra før,
-  holdes der. Dras flere samtidig, gjelder det nærmeste festet blant dem. Mens
-  draget er festet, vises midtlinjen gjennom hele sonen, i en annen farge enn
-  linjen for Shift-låsen. Festet gjelder det som vises og lagres, ikke den
-  oppsamlede bevegelsen, så elementet tar igjen pekeren når den går videre.
+  ordinære plass og midt i tittelsonen. Alle elementer fester seg også der
+  midten står på slidens loddrette eller vannrette midtlinje (eierens ønske
+  23.12.2026), regnet med forskyvningen fra gruppene rundt. Hver akse fester seg
+  for seg, og først når draget har gått 4 skjermpiksler langs den; det som står
+  på midten fra før, holdes der. Dras flere samtidig, gjelder det nærmeste
+  festet blant dem. Mens
+  draget er festet, vises midtlinjen gjennom hele sonen eller hele sliden, i en
+  annen farge enn linjen for Shift-låsen. Faller de to sammen, vises slidens.
+  Festet gjelder det som vises og lagres, ikke den oppsamlede bevegelsen, så
+  elementet tar igjen pekeren når den går videre.
   Tallfeltene fester seg ikke. Piltastene i dem flytter hvert valgt element fra der
   det selv står, med de samme målte grensene som et drag, og lagrer kantnavnet
   når kanten er nådd.
