@@ -5876,7 +5876,8 @@ nextDeadline(state): number | null
     (`--slaids-shadow-opacity`). Hver tegnet del får hver faktor nøyaktig én
     gang. En aksentpille med filter (§ 14.4) beholder også effekten sin: i
     delfeltet tones hver blokk for seg, og pillen lag for lag (filteret, fyllet
-    og teksten). Unntaket er en pille inne i en liste, et sitat eller en
+    og teksten). Kortet rundt tones da også lag for lag; en heldekkende flate
+    tegnes i det tilfellet som et lag. Unntaket er en pille inne i en liste, et sitat eller en
     tabell, som mister effekten mens den tones eller skrives. Flere nivåer kombineres med registrerte
     CSS-egenskaper, én per nivå, som ganges der de tegnes. En nestet opasitet
     på 0,5 × 0,5 er målt til 0,25 med hver sin varighet;

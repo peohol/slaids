@@ -10,7 +10,7 @@ import { Fragment, type ReactNode } from 'react'
 import { citationLabel } from '../../domain/references'
 import { parseFill } from '../../domain/fill'
 import { headingFillStyle } from './pillTokens'
-import { accentSurfaceMode, useAccentSurface } from './accentSurface'
+import { hasFilterPills, useAccentSurface } from './accentSurface'
 import { PILL_DOC_CLASS } from './elementPose'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
@@ -219,8 +219,8 @@ export function RichDocView({
   elementId?: ElementId
 }) {
   const drawing = usePoseContext()
-  const filtered = accentSurfaceMode(useAccentSurface().effect) === 'filter'
-  const pills = drawing !== null && filtered && doc.content?.some(({ type }) => type === 'heading') === true
+  const { theme } = useSlideRender()
+  const pills = drawing !== null && hasFilterPills(theme, doc)
   const classes = ['rich-doc', className, pills && PILL_DOC_CLASS].filter(Boolean).join(' ')
   return (
     <div className={classes} {...(elementId && drawing?.part(elementId))}>

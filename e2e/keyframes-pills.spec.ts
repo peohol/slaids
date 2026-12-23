@@ -17,10 +17,13 @@ import type { Keyframe } from '../src/domain/keyframes/types'
 import { createLeaf } from '../src/domain/layout'
 import { createSlide } from '../src/domain/presentation'
 import { NEUTRAL_THEME_SURFACE_EFFECTS } from '../src/domain/surfaceEffect'
+import { TITLED_CARD_STYLES, type TitledCardStyle } from '../src/domain/constants'
 import type { Presentation, RichDoc } from '../src/domain/types'
 
 const BACKGROUND = [0x44, 0x55, 0x66]
+const CARD = [0x55, 0x66, 0x77]
 const PILL = 1.5
+const hex = (color: readonly number[]) => `#${color.map((channel) => channel.toString(16)).join('')}`
 const KORT = 'kortet'
 const TEKST = `${KORT}#field:feltet`
 const STEP = 20
@@ -38,26 +41,34 @@ const DOC: RichDoc = {
   ],
 }
 
-/** `card` er lysstyrken til det gjennomsiktige kortet rundt. 1 er et kort som ikke tegner noe. */
-function pillDeck(card: number, keyframes: Keyframe[] | undefined, titled = false): Presentation {
-  const content = titled ? createTitledCard('Kort') : createUntitledCard()
+/** Kortet rundt pillene. Uten valg er det gjennomsiktig og tegner ingenting. */
+interface Card {
+  brightness?: number
+  opacity?: number
+  /** Utformingen av et kort med tittel, som alltid er hvitt. Uten er det et kort uten tittel i fargen `CARD`. */
+  titled?: TitledCardStyle
+  shadows?: boolean
+}
+
+function pillDeck({ brightness = 1, opacity = 0, titled, shadows = false }: Card, keyframes?: Keyframe[]): Presentation {
+  const content = titled ? createTitledCard('Kort') : createUntitledCard(hex(CARD))
   const subfields = [{ ...content.body.subfields[0], id: 'feltet', doc: DOC }]
   const deck = deckOf(
     { ...createSlide({ root: createLeaf({ ...content, id: KORT, body: { ...content.body, subfields } }) }), ...(keyframes && { keyframes }) },
     {
-      boxShadows: false,
+      boxShadows: shadows,
+      ...(titled && { titledCardStyle: titled }),
       progressIndicator: false,
       cardEffects: {
         ...NEUTRAL_THEME_SURFACE_EFFECTS,
-        card: { opacity: 0, blur: 0, brightness: card },
+        card: { opacity, blur: 0, brightness },
         accent: { opacity: 0, blur: 0, brightness: PILL },
       },
     },
   )
   const [cover, ...rest] = deck.slides
   if (cover.kind !== 'section') throw new Error('Dekket begynner ikke med en forside')
-  const backgroundColor = `#${BACKGROUND.map((channel) => channel.toString(16)).join('')}`
-  return { ...deck, slides: [{ ...cover, backgroundColor }, ...rest] }
+  return { ...deck, slides: [{ ...cover, backgroundColor: hex(BACKGROUND) }, ...rest] }
 }
 
 const slideOf = (page: Page) => presentView(page).locator('.present__page[data-role="current"] .slide')
@@ -78,6 +89,32 @@ async function pillColors(page: Page, index = 0, line = 0): Promise<{ left: numb
   return { left: at(points.left), right: at(points.right) }
 }
 
+/** Kortflaten like innenfor over- og underkanten, midt på, der verken tekst eller piller står. */
+async function cardColors(page: Page): Promise<{ top: number[]; bottom: number[] }> {
+  const bitmap = decodePng(await slideOf(page).screenshot({ animations: 'allow' }))
+  const [x, top, bottom] = await slideOf(page).evaluate((slide) => {
+    const origin = slide.getBoundingClientRect()
+    const box = (slide.querySelector('.card-body') ?? slide.querySelector('.zone-content--card'))!.getBoundingClientRect()
+    const inset = (6 * origin.width) / 1600
+    return [box.left + box.width / 2 - origin.left, box.top + inset - origin.top, box.bottom - inset - origin.top]
+  })
+  const at = (y: number) => bitmap.at(Math.floor(x), Math.floor(y)).slice(0, 3)
+  return { top: at(top), bottom: at(bottom) }
+}
+
+/** Hvor mange piksler som er synlig ulike i to like store bilder. */
+function differing(one: Bitmap, other: Bitmap): number {
+  expect([other.width, other.height]).toEqual([one.width, one.height])
+  let count = 0
+  for (let y = 0; y < one.height; y += 1) {
+    for (let x = 0; x < one.width; x += 1) {
+      const [a, b] = [one.at(x, y), other.at(x, y)]
+      if ([0, 1, 2].some((channel) => Math.abs(a[channel] - b[channel]) > 8)) count += 1
+    }
+  }
+  return count
+}
+
 /** Fargen til en pille med synligheten `shown` i et kort med lysstyrken `card` og den samme synligheten. */
 function expectColor(drawn: number[], card: number, shown: number, where: string): void {
   const fade = (from: number, factor: number) => from * (1 - shown) + Math.min(255, from * factor) * shown
@@ -86,18 +123,18 @@ function expectColor(drawn: number[], card: number, shown: number, where: string
 }
 
 test.describe('aksentpiller med effekt i nøkkelbilder', { tag: '@omr-presentasjon' }, () => {
-  for (const [name, card, titled] of [['uten kort', 1, false], ['i et gjennomsiktig kort', 1.25, false], ['i et gjennomsiktig kort med tittel', 1.25, true]] as const) {
+  for (const [name, card, titled] of [['uten kort', 1, undefined], ['i et gjennomsiktig kort', 1.25, undefined], ['i et gjennomsiktig kort med tittel', 1.25, 'joined']] as const) {
     test(`fargen er den samme mens pillen skrives, flyttes og tones (${name})`, async ({ page }) => {
       const watcher = watchForErrors(page)
       await present(
         page,
-        pillDeck(card, [
+        pillDeck({ brightness: card, titled }, [
           frame('uskrevet', { [TEKST]: { written: false } }),
           frame('skrevet', { [TEKST]: { motion: linear(STEPS * STEP) } }),
           frame('flyttet', { [KORT]: { x: 40, motion: linear(1000) } }),
           frame('nedtonet', { [KORT]: { x: 40, opacity: 0.5, motion: linear(1000) } }),
           frame('borte', { [KORT]: { x: 40, opacity: 0, motion: linear(1000) } }),
-        ], titled),
+        ]),
       )
       const check = async (shown: number, where: string) => {
         const { left, right } = await pillColors(page)
@@ -161,9 +198,63 @@ test.describe('aksentpiller med effekt i nøkkelbilder', { tag: '@omr-presentasj
     })
   }
 
+  for (const titled of [undefined, ...TITLED_CARD_STYLES]) {
+    for (const opacity of [1, 0.5]) {
+      const name = `${titled ? `kort med tittel, ${titled}` : 'kort uten tittel'}, ${opacity === 1 ? 'heldekkende' : 'gjennomsiktig uten filter'}`
+      test(`kortet bak pillen tones sammen med den (${name})`, async ({ page }) => {
+        await present(
+          page,
+          pillDeck({ opacity, titled }, [
+            frame('ordinær'),
+            frame('nedtonet', { [KORT]: { opacity: 0.5, motion: linear(1000) } }),
+            frame('borte', { [KORT]: { opacity: 0, motion: linear(1000) } }),
+          ]),
+        )
+        const fill = titled ? [255, 255, 255] : CARD
+        const check = async (shown: number, where: string) => {
+          const card = BACKGROUND.map((channel, index) => channel + (fill[index] - channel) * opacity * shown)
+          const pill = card.map((channel) => channel * (1 - shown) + Math.min(255, channel * PILL) * shown)
+          const close = (drawn: number[], expected: number[], part: string) =>
+            drawn.forEach((value, index) => expect(Math.abs(value - expected[index]), `${part}, ${where}: ${drawn} mot ${expected}`).toBeLessThanOrEqual(3))
+          const edges = await cardColors(page)
+          close(edges.top, card, 'kortet øverst')
+          close(edges.bottom, card, 'kortet nederst')
+          close((await pillColors(page)).left, pill, 'pillen')
+        }
+        await check(1, 'i ro')
+        await pressAndFreeze(page, 'ArrowRight')
+        for (const [ms, shown] of [[1, 1], [500, 0.75], [999, 0.5]]) {
+          await seek(page, ms)
+          await check(shown, `${ms} ms`)
+        }
+        await finish(page)
+        await check(0.5, 'nedtonet')
+        await pressAndFreeze(page, 'ArrowRight')
+        await seek(page, 500)
+        await check(0.25, 'på vei bort')
+      })
+    }
+  }
+
+  for (const titled of [undefined, ...TITLED_CARD_STYLES]) {
+    test(`et heldekkende kort med piller tegnes i ro som uten nøkkelbilder (${titled ?? 'uten tittel'})`, async ({ page }) => {
+      const card: Card = { opacity: 1, titled, shadows: true }
+      const [cover, ordinarySlide] = pillDeck(card).slides
+      const keyframed = pillDeck(card, [frame('ordinær')])
+      const view = await present(page, { ...keyframed, slides: [cover, ordinarySlide, keyframed.slides[1]] })
+      const shot = async () => decodePng(await slideOf(page).screenshot())
+      const before = await shot()
+      await page.keyboard.press('ArrowRight')
+      await expect(slideOf(page).locator('.rich-doc--pills')).toHaveCount(1)
+      await expect(view).not.toHaveAttribute('data-animating', /.*/)
+      // Kantpikslene langs kortet jevnes ut litt annerledes i et nøkkelbilde.
+      expect(differing(before, await shot()) / (before.width * before.height)).toBeLessThan(0.005)
+    })
+  }
+
   test('teksten står på nøyaktig samme sted med og uten nøkkelbilder', async ({ page }) => {
-    const [cover, ordinarySlide] = pillDeck(1.25, undefined).slides
-    const keyframedDeck = pillDeck(1.25, [frame('ordinær')])
+    const [cover, ordinarySlide] = pillDeck({ brightness: 1.25 }).slides
+    const keyframedDeck = pillDeck({ brightness: 1.25 }, [frame('ordinær')])
     const view = await present(page, { ...keyframedDeck, slides: [cover, ordinarySlide, keyframedDeck.slides[1]] })
     // Teksten med pillene. Kortets egen ytterkant jevnes ut litt annerledes i et nøkkelbilde.
     const shot = async () => decodePng(await slideOf(page).locator('.subfields').screenshot())
@@ -173,14 +264,6 @@ test.describe('aksentpiller med effekt i nøkkelbilder', { tag: '@omr-presentasj
     await expect(slideOf(page).locator('.rich-doc--pills')).toHaveCount(1)
     await expect(view).not.toHaveAttribute('data-animating', /.*/)
     const keyframed = await shot()
-    expect([keyframed.width, keyframed.height]).toEqual([ordinary.width, ordinary.height])
-    let different = 0
-    for (let y = 0; y < ordinary.height; y += 1) {
-      for (let x = 0; x < ordinary.width; x += 1) {
-        const [a, b] = [ordinary.at(x, y), keyframed.at(x, y)]
-        if ([0, 1, 2].some((channel) => Math.abs(a[channel] - b[channel]) > 8)) different += 1
-      }
-    }
-    expect(different).toBe(0)
+    expect(differing(ordinary, keyframed)).toBe(0)
   })
 })

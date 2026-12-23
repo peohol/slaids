@@ -20,6 +20,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import type { Fill } from '../../domain/fill'
 import type { SurfaceLayer } from '../../domain/surfaceContrast'
 import { accentEffect, surfaceLayers, type SurfaceEffect } from '../../domain/surfaceEffect'
+import type { PresentationTheme, RichDoc } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 
 /** Det en aksentpille tegnes over: slidens bakgrunn og flatene mellom den og pillen. */
@@ -61,6 +62,15 @@ export function accentSurfaceMode(effect: SurfaceEffect): AccentSurfaceMode | nu
   const plan = surfaceLayers(effect)
   if (!plan) return null
   return plan.filtered ? 'filter' : 'fill'
+}
+
+/**
+ * Om teksten har aksentpiller med filter. I et nøkkelbilde tones den da lag for
+ * lag, sammen med kortflaten den står på (`PILL_DOC_CLASS`). Piller inne i en
+ * liste, et sitat eller en tabell er ikke med (§ 24.2 H).
+ */
+export function hasFilterPills(theme: PresentationTheme, doc: RichDoc): boolean {
+  return accentSurfaceMode(accentEffect(theme)) === 'filter' && doc.content?.some(({ type }) => type === 'heading') === true
 }
 
 /** Attributtet sliden setter for aksentpillenes modus; ingenting når de er heldekkende. */

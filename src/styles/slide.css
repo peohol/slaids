@@ -224,7 +224,7 @@
   --slaids-window-above: 400px;
   --slaids-window-below: calc(
     max(0, var(--slaids-panel-up, 1) * 1000 - 999) *
-      max(0, 1 - 5 * var(--slaids-part-body, 1), var(--slaids-body-solid) * (5 * var(--slaids-part-body, 1) - 4)) *
+      max(0, 1 - 5 * var(--slaids-part-body, 1), var(--slaids-body-solid) * (5 * var(--slaids-rest-box, 1) * var(--slaids-part-body, 1) - 4)) *
       var(--slaids-header-reach)
   );
   position: relative;
@@ -1960,7 +1960,8 @@ button.interactive-page__activate:focus-visible {
   opacity: var(--slaids-rest-part);
 }
 
-.pose-box .surface-layer--filter ~ .surface-layer--fill {
+.pose-box .surface-layer--filter ~ .surface-layer--fill,
+.pose-box :has(.rich-doc--pills) > .surface-layer--fill {
   filter: opacity(var(--slaids-rest-part));
 }
 

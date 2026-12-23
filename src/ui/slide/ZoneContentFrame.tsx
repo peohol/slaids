@@ -42,7 +42,7 @@ import type {
 } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 import { pillTokenStyle } from './pillTokens'
-import { AccentBackdropProvider, accentSurfaceMode, type AccentBackdrop } from './accentSurface'
+import { AccentBackdropProvider, accentSurfaceMode, hasFilterPills, type AccentBackdrop } from './accentSurface'
 import { surfaceBackground, tabLayeredStyle } from './surfaceLayers'
 import { textLookStyle } from './textLook'
 import { dividerPoseStyle, fieldPoseStyle, type ElementAttributes } from './elementPose'
@@ -290,6 +290,13 @@ export function ZoneContentFrame({
   // Temaets effekter, med innholdets egne valg per egenskap (§ 14.3).
   const effects = effectiveSurfaceEffects(themeCardSurfaceEffects(theme), content)
 
+  /*
+   * Aksentpiller med filter i et nøkkelbilde: kortet kan ikke tones som én
+   * gruppe, så en heldekkende flate tegnes også som et lag som kan tones for seg.
+   */
+  const layeredBody =
+    drawing !== null && 'body' in content && content.body.subfields.some(({ doc }) => hasFilterPills(theme, doc))
+
   if (content.kind === 'negative-space') {
     /*
      * Deliberate air draws nothing — not a placeholder, not a border, not a
@@ -361,7 +368,7 @@ export function ZoneContentFrame({
   if (content.kind === 'untitled-card') {
     const text = surfaceText(content.backgroundColor, effects.card, colors.background)
     const layer = pillCardLayer(content, effects, colors.background)!
-    const surface = surfaceBackground(layer.fill, layer.effect, { shadow: zoneShadow(theme) })
+    const surface = surfaceBackground(layer.fill, layer.effect, { shadow: zoneShadow(theme), layered: layeredBody })
     const accent = cardAccentScope(theme, inheritedPillFill(content, colors.accent), layer, colors.background)
     return (
       <div
@@ -417,7 +424,7 @@ export function ZoneContentFrame({
   const bodyText = surfaceText(WHITE, effects.card, colors.background)
   const header = surfaceBackground(headerColor, drawnSurfaceEffect(effects.cardTitle, colors.background), {
     shadow: headerShadow,
-    layered: isTab && bodyLayered,
+    layered: isTab && (bodyLayered || layeredBody),
   })
   const headerBox =
     isTab && header.layered ? { ...headerLook, ...tabLayeredStyle(tokens.cardHeaderHeight, tokens.cardPadding) } : headerLook
@@ -504,6 +511,7 @@ export function ZoneContentFrame({
         <TitledCardBody
           look={look.body}
           layer={pillCardLayer(titled, effects, colors.background)!}
+          layered={layeredBody}
           text={bodyText}
           background={colors.background}
           pill={headerColor}
@@ -539,6 +547,7 @@ export function ZoneContentFrame({
 function TitledCardBody({
   look,
   layer,
+  layered,
   text,
   background,
   pill,
@@ -549,6 +558,8 @@ function TitledCardBody({
   look: CSSProperties
   /** Den hvite flaten slik den tegnes, med kortets effekt (`pillCardLayer`). */
   layer: SurfaceLayer
+  /** Tegn også en heldekkende flate som et lag. */
+  layered: boolean
   text: SurfaceText
   background: Fill
   /** Aksentpillenes farge i kortet: kortets tittelfarge. */
@@ -560,7 +571,7 @@ function TitledCardBody({
 }) {
   const { theme } = useSlideRender()
   const { boxShadow, ...rest } = look
-  const surface = surfaceBackground(layer.fill, layer.effect, { shadow: boxShadow })
+  const surface = surfaceBackground(layer.fill, layer.effect, { shadow: boxShadow, layered })
   const accent = cardAccentScope(theme, pill, layer, background)
   return (
     <div
