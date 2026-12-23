@@ -62,6 +62,8 @@ const NESTED: RichDoc = {
     ),
   ],
 }
+/** Det samme med en lang pille til slutt, så nettleseren har mye å tegne for hvert tegn. */
+const NESTED_LONG: RichDoc = { ...NESTED, content: [...(NESTED.content ?? []), block('blockquote', pill(LONG))] }
 /** Stegene som er tatt når alt før `value` er skrevet. */
 const nestedStepsBefore = (value: string): number => {
   const before = NESTED_TEXTS.slice(0, NESTED_TEXTS.indexOf(value))
@@ -305,7 +307,7 @@ test.describe('aksentpiller med effekt i nøkkelbilder', { tag: '@omr-presentasj
     })
   }
 
-  for (const [name, doc] of [['blokker', DOC], ['sitater og tabeller', NESTED]] as const) {
+  for (const [name, doc] of [['blokker', DOC], ['sitater og tabeller', NESTED_LONG]] as const) {
     test(`ingenting av teksten blinker mens den skrives og tones i vanlig fart (${name})`, async ({ page }) => {
       await present(
         page,
