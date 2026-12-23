@@ -257,7 +257,7 @@ function SlideThumb({
             <PresentationMarks slide={slide} />
             {!frontPage && (
               <span className="filmstrip__grip" aria-hidden="true" data-drag-activation="immediate">
-                <Icon name="grip" size={14} />
+                <Icon name="handle" size={14} />
               </span>
             )}
           </div>

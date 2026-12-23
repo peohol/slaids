@@ -740,12 +740,6 @@
   width: var(--strip-row);
   height: var(--strip-row);
   min-height: 0;
-  color: var(--chrome-text-dim);
-}
-
-.filmstrip__more:hover:not(:disabled),
-.filmstrip__more[aria-expanded='true'] {
-  color: var(--chrome-text);
 }
 
 :root[data-coarse='true'] .filmstrip__item {
@@ -756,7 +750,7 @@
 .filmstrip__grip,
 .autocorrect-rule__grip {
   margin-left: auto;
-  color: var(--chrome-text-dim);
+  color: var(--chrome-text);
   cursor: grab;
   padding: 2px;
   display: flex;
@@ -982,7 +976,6 @@
   width: 28px;
   height: 28px;
   min-height: 0;
-  color: var(--chrome-text-dim);
 }
 
 .filmstrip-keyframe__thumb {
