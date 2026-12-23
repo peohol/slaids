@@ -115,6 +115,42 @@ function differing(one: Bitmap, other: Bitmap): number {
   return count
 }
 
+/**
+ * Spill bevegelsen `key` starter i vanlig fart, og tell hvor mye som er tegnet
+ * av teksten i hvert bilde nettleseren viser. Et stillbilde med stoppet tid
+ * viser ikke et lag som mangler bare mens det tegnes på nytt. Annethvert punkt
+ * i hver retning holder.
+ */
+async function playedInk(page: Page, key: string): Promise<number[]> {
+  const area = await slideOf(page).locator('.rich-doc--pills').evaluate((text) => {
+    const { left, top, right, bottom } = text.getBoundingClientRect()
+    return { left: left / innerWidth, top: top / innerHeight, right: right / innerWidth, bottom: bottom / innerHeight }
+  })
+  const pictures: { at: number; data: string }[] = []
+  const client = await page.context().newCDPSession(page)
+  client.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    pictures.push({ at: metadata.timestamp ?? 0, data })
+    void client.send('Page.screencastFrameAck', { sessionId })
+  })
+  await client.send('Page.startScreencast', { format: 'png' })
+  await page.keyboard.press(key)
+  await expect(presentView(page)).toHaveAttribute('data-animating', /.*/)
+  await expect(presentView(page)).not.toHaveAttribute('data-animating', /.*/, { timeout: 15_000 })
+  await client.send('Page.stopScreencast')
+  await client.detach()
+  // Bildene pakkes hver for seg og kan komme i feil rekkefølge.
+  return pictures.sort((one, other) => one.at - other.at).map(({ data }) => {
+    const bitmap = decodePng(Buffer.from(data, 'base64'))
+    let ink = 0
+    for (let y = Math.ceil(area.top * bitmap.height); y < area.bottom * bitmap.height; y += 2) {
+      for (let x = Math.ceil(area.left * bitmap.width); x < area.right * bitmap.width; x += 2) {
+        if (bitmap.at(x, y).some((value, channel) => channel < 3 && Math.abs(value - BACKGROUND[channel]) > 3)) ink += 1
+      }
+    }
+    return ink
+  })
+}
+
 /** Fargen til en pille med synligheten `shown` i et kort med lysstyrken `card` og den samme synligheten. */
 function expectColor(drawn: number[], card: number, shown: number, where: string): void {
   const fade = (from: number, factor: number) => from * (1 - shown) + Math.min(255, from * factor) * shown
@@ -197,6 +233,27 @@ test.describe('aksentpiller med effekt i nøkkelbilder', { tag: '@omr-presentasj
       expect(watcher.errors).toEqual([])
     })
   }
+
+  test('ingenting av teksten blinker mens den skrives og tones i vanlig fart', async ({ page }) => {
+    await present(
+      page,
+      pillDeck({}, [
+        frame('uskrevet', { [TEKST]: { written: false } }),
+        frame('skrevet', { [TEKST]: { motion: linear(3000) } }),
+        frame('nedtonet', { [KORT]: { opacity: 0.5, motion: linear(1000) } }),
+      ]),
+    )
+    const written = await playedInk(page, 'ArrowRight')
+    expect(written.length, 'bilder av skrivingen').toBeGreaterThan(10)
+    // Det som er skrevet, blir stående: hvert bilde har minst like mye som det før.
+    const lost = written.filter((ink, index) => ink < Math.max(0, ...written.slice(0, index)) * 0.98)
+    expect(lost, `mangler tekst: ${written.join(' ')}`).toEqual([])
+    const faded = await playedInk(page, 'ArrowRight')
+    expect(faded.length, 'bilder av toningen').toBeGreaterThan(5)
+    // Et punkt helt i kanten av en bokstav kan falle under grensen når det er halvt tonet.
+    const whole = Math.max(...written)
+    expect(faded.filter((ink) => ink < whole * 0.9), `mangler tekst: ${faded.join(' ')}`).toEqual([])
+  })
 
   for (const titled of [undefined, ...TITLED_CARD_STYLES]) {
     for (const opacity of [1, 0.5]) {

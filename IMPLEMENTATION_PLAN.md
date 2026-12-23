@@ -5925,7 +5925,10 @@ nextDeadline(state): number | null
   (`textWriting.ts`). Er det en aksentpille med filter i teksten, beskjæres hver
   blokk og hvert lag i pillen for seg, så pillen har den samme fargen mens den
   skrives som etterpå. Kortet rundt en slik tekst klipper ikke med runde
-  hjørner: der følger Chromium bare omrisset av beskjæringen. En tabell skrives
+  hjørner: der følger Chromium bare omrisset av beskjæringen. Et lag
+  med bakgrunnseffekt får en maske så stor som beskjæringen, og er den stor,
+  blinker teksten mens den skrives. Beskjæringen går derfor bare så langt ut som
+  innholdet kan nå, og bare blokken som skrives, har en. En tabell skrives
   celle for celle. Skjermlesere får hele teksten fra første tegn. Mens den er
   uskrevet, kan den verken leses opp eller få fokus, som annet publikum ikke ser.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
