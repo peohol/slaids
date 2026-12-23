@@ -59,7 +59,7 @@ export interface SetSlideStartView {
 export const setSlideStartOperation = defineOperation({
   name: 'set_slide_start',
   summary:
-    'Velg om slides begynner ved et trykk (standard) eller av seg selv når alt på siden før er ferdig: siste nøkkelbilde, og en video eller miniapp som er i gang. `scope: deck` gjelder alle slides uten eget valg, også referansesidene og QR-siden; `scope: slide` gjelder at denne ene sliden begynner av seg selv etter den forrige. `start: null` fjerner valget på nivået. Skal hele presentasjonen gå uten trykk, må også nøkkelbildene ha `start: auto` (edit_keyframes). Forsidens eget valg har ingen virkning.',
+    'Velg om slides begynner ved et trykk (standard) eller av seg selv når alt på siden før er ferdig: siste nøkkelbilde, og en video eller miniapp som er i gang. `scope: deck` gjelder alle slides uten eget valg, også referansesidene og QR-siden; `scope: slide` gjelder at denne ene sliden begynner av seg selv etter den forrige. `start: null` fjerner valget på nivået. Skal hele presentasjonen gå uten trykk, må også nøkkelbildene ha `start: auto` (edit_keyframes). Forsidens eget valg har ingen virkning. Velg automatisk bare når brukeren ber om det; ellers styrer den som presenterer, takten.',
   mutates: true,
   scopes: ['presentations:write'],
   input: z.strictObject({
