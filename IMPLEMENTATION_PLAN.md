@@ -8921,6 +8921,17 @@ pluss `Referrer-Policy: no-referrer` som svarhoder. Hodene er poenget her:
 `<meta>`-taggene visningen setter selv virker først etter at JavaScript har
 kjørt, mens en crawler kan nøye seg med det første HTML-svaret.
 
+**Forhåndsvisning av lenken.** Chattetjenester (Teams, Slack, iMessage og
+lignende) lager et kort av tittelen og beskrivelsen i det første HTML-svaret. For
+en delingslenke er det den *publiserte* tittelen på presentasjonen, eller navnet
+på mappen, hentet gjennom `slaids-share`; en lenke som ikke virker, gir det
+generelle Slaids-kortet. `vercel.json` sender derfor forespørsler som ikke kommer
+fra en vanlig nettleser (ingen `Sec-Fetch-Dest`, eller en kjent
+forhåndsvisningstjeneste i `User-Agent`), til `api/share-page.ts`. Nettlesere får
+den statiske siden, så åpning av en delt presentasjon er ikke avhengig av den
+funksjonen. Svaret lagres ikke (`no-store`), men tjenestene kan selv beholde et
+kort de allerede har vist.
+
 ### Sidene i et dekk
 
 ```text

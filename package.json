@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && npm run build:app",
-    "build:app": "vite build && npm run build:agent-api",
+    "build:app": "vite build && npm run build:agent-api && npm run build:share-page",
     "build:agent-api": "vite build --config vite.agent-api.config.ts && node scripts/check-agent-bundle.mjs",
+    "build:share-page": "vite build --config vite.share-page.config.ts && node scripts/check-share-page-bundle.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

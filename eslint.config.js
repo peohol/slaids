@@ -15,8 +15,8 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       'coverage',
-      // Generated: the agent API bundled for the serverless runtime.
-      'src/server/generated/agentApi.js',
+      // Generated: the serverless functions bundled for the runtime.
+      'src/server/generated/*.js',
     ],
   },
   js.configs.recommended,

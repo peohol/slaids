@@ -34,6 +34,20 @@ export const SHARE_PATH_PREFIX = '/s/'
 export const FOLDER_SHARE_SEGMENT = 'f'
 
 /**
+ * Serverfunksjonen som svarer på en delingslenke når det ikke er en nettleser
+ * som spør, men en chattetjeneste som skal vise en forhåndsvisning av lenken.
+ * Se `src/server/share/sharePage.ts`. `vercel.json` sender forespørselen dit og
+ * gir resten av stien etter `/s/` med i `SHARE_PAGE_PATH_PARAM`.
+ */
+export const SHARE_PAGE_PATH = '/api/share-page'
+export const SHARE_PAGE_PATH_PARAM = '__sharePath'
+
+/** Delingslenken funksjonen er spurt om, slik `parseRoute` leser den. */
+export function sharePageRoute(requested: URL): AppRoute {
+  return parseRoute(`${SHARE_PATH_PREFIX}${requested.searchParams.get(SHARE_PAGE_PATH_PARAM) ?? ''}`)
+}
+
+/**
  * The agent REST API, versioned from the first day.
  *
  * It lives here with the other addresses rather than in `src/server/`, for the

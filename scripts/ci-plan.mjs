@@ -121,10 +121,12 @@ export const RULES = [
       'tsconfig.json',
       'vite.config.ts',
       'vite.agent-api.config.ts',
+      'vite.share-page.config.ts',
       'vercel.json',
       'index.html',
       'video-player.html',
       'scripts/check-agent-bundle.mjs',
+      'scripts/check-share-page-bundle.mjs',
       // Versjonsmerket i appbygget (sak #261).
       'scripts/appVersionPlugin.ts',
       'scripts/vercel-ignore-build.sh',

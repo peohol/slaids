@@ -50,7 +50,9 @@ import {
   AGENT_MCP_PATH,
   MCP_PROTECTED_RESOURCE_METADATA_PATH,
   PROTECTED_RESOURCE_METADATA_PATH,
+  SHARE_PAGE_PATH,
   canonicalMcpUrl,
+  sharePageRoute,
 } from '../../routing'
 import type { AgentAuditRecord, AgentAuditSink } from './audit'
 import { handleAgentRequest, type AgentApiDeps } from './handler'
@@ -61,8 +63,11 @@ const ROOT = process.cwd()
 const ORIGIN = 'https://slaids.example'
 const TOKEN = 'slaids_at_0123456789012345678901234567890123456789042'
 
+type HeaderCondition = NonNullable<Rewrite['has']>[number]
+type Rewrite = Parameters<typeof convertRewrites>[0][number]
+
 interface VercelConfig {
-  rewrites?: { source: string; destination: string }[]
+  rewrites?: Rewrite[]
   functions?: Record<
     string,
     { includeFiles?: string; excludeFiles?: string; maxDuration?: number }
@@ -120,6 +125,14 @@ function fillCaptures(destination: string, match: RegExpExecArray): string {
   })
 }
 
+/** Om forespørselen har headeren et `has`- eller `missing`-vilkår spør etter. */
+function holds(condition: HeaderCondition, headers: Record<string, string>): boolean {
+  if (condition.type !== 'header') throw new Error(`Testen kjenner ikke vilkåret «${condition.type}».`)
+  const value = headers[condition.key]
+  if (value === undefined) return false
+  return condition.value === undefined || new RegExp(`^${String(condition.value)}$`).test(value)
+}
+
 interface Routed {
   /** The file the platform would invoke, repo-relative. */
   file: string
@@ -134,17 +147,21 @@ interface Routed {
  * and only what is left over reaches the rewrites. The rewritten destination is
  * looked up the same way, and the incoming query survives the rewrite — all
  * three are facts this test would be worthless without, and all three are how
- * Vercel documents rewrites to behave.
+ * Vercel documents rewrites to behave. A rewrite may also ask about the
+ * request's headers (`has`/`missing`), whose values must match in full.
  */
-function routeOf(address: string): Routed | null {
+function routeOf(address: string, headers: Record<string, string> = {}): Routed | null {
   const requested = new URL(address, ORIGIN)
 
   const direct = functions.get(requested.pathname)
   if (direct) return { file: direct, url: requested }
 
   for (const route of convertRewrites(rewrites)) {
+    if ('handle' in route) continue
     const match = new RegExp(route.src ?? '').exec(requested.pathname)
     if (!match) continue
+    if (!(route.has ?? []).every((condition) => holds(condition, headers))) continue
+    if ((route.missing ?? []).some((condition) => holds(condition, headers))) continue
 
     const destination = new URL(fillCaptures(route.dest ?? '', match), ORIGIN)
     for (const [key, value] of requested.searchParams) destination.searchParams.append(key, value)
@@ -157,9 +174,9 @@ function routeOf(address: string): Routed | null {
 describe('adressene til agent-API-et', () => {
   it('serveres av én statisk funksjon, ikke av en catch-all plattformen utvider selv', () => {
     // Every file under `api/` becomes a public endpoint, so the list is the
-    // deployment's whole function surface — one entry, at the API's base path,
-    // with no `[...]` for the platform to expand on its own.
-    expect([...functions.keys()]).toEqual([AGENT_API_BASE_PATH])
+    // deployment's whole function surface — the API at its base path and the
+    // share page, with no `[...]` for the platform to expand on its own.
+    expect([...functions.keys()].sort()).toEqual([AGENT_API_BASE_PATH, SHARE_PAGE_PATH])
   })
 
   it.each([
@@ -216,7 +233,7 @@ describe('adressene til agent-API-et', () => {
   it('lister nøyaktig den filen som faktisk deployes', () => {
     // The `functions` key is matched against the source path, so a rename of
     // the entry point that forgot this line would silently drop the browser.
-    expect([...functions.values()]).toEqual(Object.keys(config.functions ?? {}))
+    expect([...functions.values()].sort()).toEqual(Object.keys(config.functions ?? {}).sort())
   })
 
   it.each([
@@ -229,6 +246,41 @@ describe('adressene til agent-API-et', () => {
     const spa = convertRewrites(rewrites).find((route) => route.dest === '/index.html')
     expect(spa).toBeDefined()
     expect(new RegExp(spa?.src ?? '').test(address)).toBe(false)
+  })
+})
+
+describe('delingslenkene', () => {
+  const SHARE_TOKEN = '3f2a1b0c-1111-4222-8333-444455556666'
+  const CHROME =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
+  /** iMessage henter lenken med Safaris motor, som sender `Sec-Fetch-Dest`. */
+  const IMESSAGE =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0'
+
+  it('gir en nettleser den statiske siden, uten å gå om en funksjon', () => {
+    expect(
+      routeOf(`/s/${SHARE_TOKEN}`, { 'sec-fetch-dest': 'document', 'user-agent': CHROME }),
+    ).toBeNull()
+  })
+
+  it.each([
+    ['Teams', { 'user-agent': 'Mozilla/5.0 (Windows NT 6.1; WOW64) SkypeUriPreview Preview/0.5 skype-url-preview@microsoft.com' }],
+    ['en ukjent tjeneste', { 'user-agent': CHROME }],
+    ['en tjeneste uten navn', {}],
+    ['iMessage', { 'sec-fetch-dest': 'document', 'user-agent': IMESSAGE }],
+  ])('sender %s til siden med tittelen, med lenken i behold', (_who, headers) => {
+    const deck = routeOf(`/s/${SHARE_TOKEN}`, headers)
+    expect(deck?.file).toBe(join('api', 'share-page.ts'))
+    expect(deck && sharePageRoute(deck.url)).toEqual({ kind: 'shared', token: SHARE_TOKEN })
+
+    const folder = routeOf(`/s/f/${SHARE_TOKEN}`, headers)
+    expect(folder?.file).toBe(join('api', 'share-page.ts'))
+    expect(folder && sharePageRoute(folder.url)).toEqual({ kind: 'shared-folder', token: SHARE_TOKEN })
+  })
+
+  it('rører ikke resten av appen', () => {
+    expect(routeOf('/')).toBeNull()
+    expect(routeOf('/oauth/consent')).toBeNull()
   })
 })
 

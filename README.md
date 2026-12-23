@@ -640,14 +640,19 @@ når man setter miljøvariabler:
 | begge               | Supabase-modus: innlogging kreves, deling tilgjengelig               |
 | nøyaktig én         | hard konfigurasjonsfeil – appen stopper og sier hvilken som mangler  |
 
-`vercel.json` gjør to ting til for delingsruten:
+`vercel.json` gjør tre ting til for delingsruten:
 
 - en SPA-rewrite, slik at en direkte forespørsel til `/s/<token>` – som Vercel
   ellers ville svart 404 på – serverer `index.html` og lar appen rute selv;
 - `X-Robots-Tag: noindex, nofollow` og `Referrer-Policy: no-referrer` som
   svarhoder på `/s/`. Den delte visningen setter de samme som `<meta>`, men det
   virker først etter at JavaScript har kjørt – en crawler kan nøye seg med det
-  første HTML-svaret.
+  første HTML-svaret;
+- to rewrites som sender chattetjenester (Teams, Slack, iMessage og lignende)
+  til `api/share-page.ts`, som setter presentasjonens eller mappens tittel inn i
+  HTML-en, så forhåndsvisningen av lenken viser den. Nettlesere sender
+  `Sec-Fetch-Dest` og får den statiske siden direkte. Se
+  `src/server/share/sharePage.ts`.
 
 SPA-rewriten er skrevet slik at den aldri kan svelge `/api/` eller `/assets/`,
 og agent-API-et har sin egen rewrite foran den – se «Ruting av agent-API-et».
@@ -2321,9 +2326,10 @@ src/
   routing.ts     hva en URL betyr: arbeidsområde eller /s/<token>
 
 api/
-  agent/v1.ts    Vercel-inngangen til hele agent-API-et, REST og MCP, og den
-                 eneste filen her: hver .ts-fil under api/ blir et offentlig
-                 endepunkt. Én statisk funksjon på /api/agent/v1; all logikk
+  share-page.ts  Vercel-inngangen til delingslenkene slik chattetjenester ser
+                 dem, med tittelen i HTML-en (src/server/share/)
+  agent/v1.ts    Vercel-inngangen til hele agent-API-et, REST og MCP. Hver
+                 .ts-fil under api/ blir et offentlig endepunkt. Én statisk funksjon på /api/agent/v1; all logikk
                  ligger i src/server/ og importeres som én ferdig bundel (se
                  «Servermiljø» og «Ruting av agent-API-et»)
 

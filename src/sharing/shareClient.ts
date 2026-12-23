@@ -11,7 +11,8 @@
  * the function is deployed with `verify_jwt = false`.
  */
 
-import type { Result } from '../domain/result'
+import { z } from 'zod'
+import { err, ok, type Result } from '../domain/result'
 import {
   parseSharedFolder,
   parseSharedSnapshot,
@@ -146,6 +147,36 @@ export function fetchSharedFolder(
     `folder=${encodeURIComponent(folderToken)}`,
     parseSharedFolder,
     'Mappen kunne ikke hentes akkurat nå.',
+    signal,
+  )
+}
+
+/** Navnet i et svar: `title` for en presentasjon, `name` for en mappe. */
+const titledSchema = z.union([
+  z.object({ title: z.string() }).transform((deck) => deck.title),
+  z.object({ name: z.string() }).transform((folder) => folder.name),
+])
+
+/**
+ * Bare tittelen på det en delingslenke viser: en presentasjon eller en mappe.
+ *
+ * For forhåndsvisningen av lenken, som ikke trenger resten. Innholdet
+ * valideres og migreres derfor ikke, slik det må når presentasjonen skal vises.
+ */
+export function fetchSharedTitle(
+  kind: 'presentation' | 'folder',
+  token: string,
+  signal?: AbortSignal,
+): Promise<ShareOutcome<string>> {
+  return askShareEndpoint(
+    kind === 'folder'
+      ? `folder=${encodeURIComponent(token)}`
+      : deckQuery({ kind: 'presentation', token }),
+    (body) => {
+      const parsed = titledSchema.safeParse(body)
+      return parsed.success ? ok(parsed.data) : err('INVALID_CONTENT', 'Svaret mangler en tittel.')
+    },
+    'Tittelen kunne ikke hentes akkurat nå.',
     signal,
   )
 }
