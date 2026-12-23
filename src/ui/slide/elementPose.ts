@@ -60,8 +60,17 @@ export const PANEL_PROPERTY = '--slaids-panel-up'
  */
 export const PILL_DOC_CLASS = 'rich-doc--pills'
 
+/**
+ * Klassen til et sitat eller en tabell med en slik pille i, og til hver del av
+ * tabellen. Den tones og beskjæres ikke selv, bare det som er i den.
+ */
+export const OPEN_CLASS = 'rd-open'
+
 /** Egenskapen beskjæringen av lagene i en slik pille står i mens den skrives. */
 export const WRITTEN_PROPERTY = '--slaids-written-clip'
+
+/** 1 når rammen til en åpen celle, eller merket til et åpent sitat, er skrevet. Ellers 0. */
+export const REACHED_PROPERTY = '--slaids-reached'
 
 /** En boks, og hva i hierarkiet som virker på den. */
 export interface PoseBox {

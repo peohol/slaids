@@ -898,8 +898,13 @@
  * `line-height` bestemmer hvor høyt i boksen tegnet står, og 0.8 setter det i
  * vater med første linje: midten av tegnet står på høyde med midten av de
  * store bokstavene, og tegnet rekker like langt over dem som under.
+ *
+ * Er det første en aksentpille med filter, er `::before` på den opptatt av
+ * filteret (`[data-accent-surface='filter']`). Da har sitatet selv tegnet, i
+ * innrykket og på høyde med den første linjen i pillen.
  */
-.rich-doc :is(blockquote, .rd-quote) > :first-child::before {
+.rich-doc :is(blockquote, .rd-quote) > :first-child:not([data-accent-surface='filter'] :is(h1, .rd-heading))::before,
+[data-accent-surface='filter'] .rich-doc :is(blockquote, .rd-quote):has(> :is(h1, .rd-heading):first-child)::before {
   --slaids-quote-mark-size: 3.4;
   content: '\201C';
   position: absolute;
@@ -914,6 +919,12 @@
   /* Tegnet viser at dette er et sitat; det er ikke en del av ordlyden. */
   color: color-mix(in srgb, currentColor 40%, transparent);
   pointer-events: none;
+}
+
+[data-accent-surface='filter'] .rich-doc :is(blockquote, .rd-quote):has(> :is(h1, .rd-heading):first-child)::before {
+  margin-top: calc(
+    (1.3 * var(--slaids-heading-font-size) + 4px - var(--slaids-body-line-height, 1.45) * 1em / var(--slaids-quote-mark-size)) / 2
+  );
 }
 
 .rich-doc :is(pre, .rd-pre) {
@@ -1986,31 +1997,54 @@ button.interactive-page__activate:focus-visible {
  * for lag: filteret, fyllet (også når det er en animert mesh, som har sin egen
  * dekkevne som stil) og teksten. Skrivingen beskjærer de samme lagene
  * (`textWriting.ts`). Tekstlaget er like stort som pillen, så beskjæringen
- * regnes fra samme hjørne i alle.
+ * regnes fra samme hjørne i alle. Et sitat eller en tabell med en pille i er
+ * åpen (`.rd-open`): det som er i den, tones hver for seg, og rammer og
+ * sitatmerke gjennom sin egen farge eller opasitet.
  */
 .pose-box .subfield:has(.rich-doc--pills) {
   opacity: 1;
   --slaids-rest-field: calc(var(--slaids-rest-part) * var(--slaids-field, 1));
 }
 
-.pose-box .rich-doc--pills > :not(.rd-heading),
-.pose-box .rich-doc--pills > .rd-heading > .rd-heading__text,
-.pose-box .rich-doc--pills > .rd-heading::before {
+.pose-box :is(.rich-doc--pills, .rd-open) > :not(.rd-heading, .rd-open),
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading > .rd-heading__text,
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading::before {
   opacity: var(--slaids-rest-field, 1);
 }
 
-.pose-box .rich-doc--pills > .rd-heading::after {
+/*
+ * En blokk som beskjæres, må være det boksen til sitattegnet i den regnes fra.
+ * Ellers tegner ikke Chromium tegnet igjen når beskjæringen åpner for det.
+ */
+.pose-box :is(.rich-doc--pills, .rd-open) > :not(.rd-heading, .rd-open) {
+  position: relative;
+}
+
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading::after {
   opacity: calc(var(--slaids-accent-opacity, 1) * var(--slaids-rest-field, 1));
 }
 
-.pose-box .rich-doc--pills > .rd-heading > .mesh-animation-layer {
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading > .mesh-animation-layer {
   filter: opacity(var(--slaids-rest-field, 1));
 }
 
-.pose-box .rich-doc--pills > .rd-heading::before,
-.pose-box .rich-doc--pills > .rd-heading::after,
-.pose-box .rich-doc--pills > .rd-heading > * {
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading::before,
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading::after,
+.pose-box :is(.rich-doc--pills, .rd-open) > .rd-heading > * {
   clip-path: var(--slaids-written-clip, none);
+}
+
+.pose-box :is(.rd-th, .rd-td).rd-open {
+  --slaids-frame: calc(var(--slaids-rest-field, 1) * var(--slaids-reached, 1));
+  border-color: rgba(128, 128, 128, calc(0.45 * var(--slaids-frame)));
+}
+
+.pose-box .rd-th.rd-open {
+  background: rgba(128, 128, 128, calc(0.18 * var(--slaids-frame)));
+}
+
+.pose-box .rd-quote.rd-open::before {
+  opacity: calc(var(--slaids-rest-field, 1) * var(--slaids-reached, 1));
 }
 
 /*

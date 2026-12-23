@@ -20,7 +20,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import type { Fill } from '../../domain/fill'
 import type { SurfaceLayer } from '../../domain/surfaceContrast'
 import { accentEffect, surfaceLayers, type SurfaceEffect } from '../../domain/surfaceEffect'
-import type { PresentationTheme, RichDoc } from '../../domain/types'
+import type { PresentationTheme, RichDoc, RichNode } from '../../domain/types'
 import { usePageColors, useSlideRender } from './SlideRenderContext'
 
 /** Det en aksentpille tegnes over: slidens bakgrunn og flatene mellom den og pillen. */
@@ -64,13 +64,20 @@ export function accentSurfaceMode(effect: SurfaceEffect): AccentSurfaceMode | nu
   return plan.filtered ? 'filter' : 'fill'
 }
 
+/** Det en pille kan stå i og likevel tones for seg. En liste er ikke med (§ 24.2 H). */
+const OPEN_NODES = new Set(['blockquote', 'table', 'tableRow', 'tableHeader', 'tableCell'])
+
+/** Om noden er en aksentpille, eller et sitat eller en tabell med en i seg. */
+export function hasPill({ type, content }: RichNode): boolean {
+  return type === 'heading' || (OPEN_NODES.has(type) && content?.some(hasPill) === true)
+}
+
 /**
  * Om teksten har aksentpiller med filter. I et nøkkelbilde tones den da lag for
- * lag, sammen med kortflaten den står på (`PILL_DOC_CLASS`). Piller inne i en
- * liste, et sitat eller en tabell er ikke med (§ 24.2 H).
+ * lag, sammen med kortflaten den står på (`PILL_DOC_CLASS`).
  */
 export function hasFilterPills(theme: PresentationTheme, doc: RichDoc): boolean {
-  return accentSurfaceMode(accentEffect(theme)) === 'filter' && doc.content?.some(({ type }) => type === 'heading') === true
+  return accentSurfaceMode(accentEffect(theme)) === 'filter' && doc.content?.some(hasPill) === true
 }
 
 /** Attributtet sliden setter for aksentpillenes modus; ingenting når de er heldekkende. */

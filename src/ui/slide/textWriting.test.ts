@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { UNWRITTEN_CLIP, WRITTEN_CLIP, blockClips, graphemes, writingClips, writingKeyframes, type WritingStep } from './textWriting'
+import { UNWRITTEN_CLIP, WRITTEN_CLIP, blockClips, graphemes, reachedStates, writingClips, writingKeyframes, type WritingStep } from './textWriting'
 
 const step = (left: number, top: number, right: number, bottom: number): WritingStep => ({ rect: { left, top, right, bottom }, edge: right, cell: null })
 /** En boks på 200 × 60. Det som stikker ut av den, får 100 på hver side. */
@@ -40,6 +40,12 @@ describe('stegene i skriveeffekten', () => {
       [UNWRITTEN_CLIP, UNWRITTEN_CLIP, WRITTEN_CLIP, WRITTEN_CLIP, WRITTEN_CLIP],
       [UNWRITTEN_CLIP, UNWRITTEN_CLIP, UNWRITTEN_CLIP, 'path("M-100 -100L6 -100L6 120L-100 120Z")', WRITTEN_CLIP],
     ])
+  })
+
+  it('rammen til en celle kommer med det første steget i cellen, og alt er nådd til slutt', () => {
+    expect(reachedStates(1, 3)).toEqual(['0', '0', '1', '1'])
+    // En tom celle til slutt har ingen egne steg.
+    expect(reachedStates(3, 3)).toEqual(['0', '0', '0', '1'])
   })
 
   it('kanten heller med kursiv skrift, om grunnlinjen', () => {
