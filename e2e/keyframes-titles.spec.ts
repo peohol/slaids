@@ -290,6 +290,8 @@ test.describe('titler i nøkkelbilder', { tag: '@omr-presentasjon' }, () => {
         await finish(page)
         await expect(state(page, 'kortet#title')).toHaveAttribute('data-element-state', 'visible')
         expect(await drawnAt(page, '.card-body')).toEqual(body)
+        // Heller ikke skyggen under panelet kommer til syne når bevegelsen er ferdig.
+        expect(worstDifference(closed, await shot(page, body)), 'innholdspanelets piksler i ro').toBeLessThanOrEqual(2)
         const rest = (await drawnAt(page, panel)).y
         for (const [t, y] of heights) expect(y, `panelet går aldri forbi plassen sin (${t * 100} %)`).toBeGreaterThanOrEqual(rest - 0.5)
         expect(heights.get(0)!, 'panelet kommer nedenfra').toBeGreaterThan(rest + 30)

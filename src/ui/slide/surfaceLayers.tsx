@@ -94,9 +94,8 @@ export function surfaceBackground(
  * fyll og dobbelt uskarphet. Det synlige av fanen, tittelens plass og høyde er
  * de samme. Fanen står aldri inn over innholdets avrundede øvre hjørner
  * (`cardTitleInset`), så dens rette underkant møter innholdets rette overkant,
- * og lagene dekker bare fanens egen boks. Fanens skygge faller da på sliden
- * under innholdet, som den ville gjort bak et gjennomsiktig kort, i stedet for
- * å tegne fanens underkant der.
+ * og lagene dekker bare fanens egen boks. Skyggen under fanen klippes samme sted
+ * (`.card-header-window` i `slide.css`).
  */
 export function tabLayeredStyle(headerHeight: number, padding: number): CSSProperties {
   return { height: headerHeight, padding: `0 ${padding}px`, marginBottom: 0 }

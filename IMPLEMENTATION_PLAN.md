@@ -3594,9 +3594,16 @@ De tre kortstilene:
   hjørneradius fra bodyens kanter (§ 13.3), møter dens rette underkant
   bodyens rette overkant, og lagene dekker nøyaktig fanens egen boks
   (`inset: 0`) uten maske. Silhuett, høyde, hjørner, tittelens tekstplass
-  og hit-testing er de samme som for en heldekkende fane; fanens skygge
-  faller på sliden under en gjennomsiktig body. Kontrolleres i en ekte
-  nettleser ved brøkdels skalering (`e2e/card-surface-lab.spec.ts`).
+  og hit-testing er de samme som for en heldekkende fane. Kontrolleres i en
+  ekte nettleser ved brøkdels skalering (`e2e/card-surface-lab.spec.ts`).
+- **Headerens skygge synes aldri gjennom bodyen** (Peder 23.12.2026), i `tab`
+  og `floating`, for tekst og bilde, i ro og i bevegelse (§ 24.2 H). Den
+  beskjæres ved bodyens overkant av vinduet rundt headeren
+  (`.card-header-window` i `slide.css`). I `floating` faller skyggen i gapet som
+  før. To unntak gir ingen synlig skygge gjennom noe: en heldekkende, helt synlig
+  kortflate skjuler skyggen selv, så den faller fritt på sidene; og er bodyen
+  skjult i et nøkkelbilde, står headeren alene med hele skyggen sin. Skyggen
+  bodyen selv kaster, er uendret.
 
 Filtre må ikke hente piksler fra andre slaider, appens grensesnitt eller
 redigeringsmarkeringer. Kontroller også at nabokort ikke gir utilsiktede
@@ -5887,8 +5894,9 @@ nextDeadline(state): number | null
   Innholdspanelet beholder størrelse og plass. I den sammenhengende utformingen
   får det runde øvre hjørner når panelet er nede, og skyggen følger det som
   vises. Beskjæringen er et vindu rundt headeren (`.card-header-window`) som
-  slutter ved innholdspanelets overkant. Er panelet helt oppe, beskjærer det
-  ingenting, og kortet tegnes som ellers.
+  slutter ved innholdspanelets overkant. Vinduet er det samme i kort uten
+  nøkkelbilder (§ 14.3), så skyggen under panelet ikke dukker opp når
+  bevegelsen er ferdig.
 - **Justering av tittelpanel.** Fyller panelet kortets bredde, står det stille,
   og teksten flyttes i det. Er det smalere, flyttes panelet med teksten i.
   Kortutformingen avgjør hvilket (`titledCardStyles`), og hjørnene følger
