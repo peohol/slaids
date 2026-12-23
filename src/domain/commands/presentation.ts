@@ -1,10 +1,10 @@
 /**
- * Kommandoene for overganger mellom slides (IMPLEMENTATION_PLAN.md § 24.1).
+ * Kommandoene for overganger mellom slides (IMPLEMENTATION_PLAN.md § 24.1) og
+ * for når slidene begynner (§ 24.3).
  *
- * Ingen av dem måles mot plass: overganger endrer verken geometri, fit eller
- * formatering, bare hva publikum ser under presentasjon. Editoren og Agent Core
+ * Ingen av dem måles mot plass: de endrer verken geometri, fit eller formatering, bare hva publikum ser under presentasjon. Editoren og Agent Core
  * bruker de samme kommandoene, og gyldigheten er den samme funksjonen som
- * valideringen ved innlasting (`transitionRefusal`).
+ * valideringen ved innlasting (`transitionRefusal`, `slideStartRefusal`).
  *
  * En innstilling eller verdi lik standard lagres som fravær, og en kommando som
  * ber om tilstanden dokumentet allerede har, svarer med det samme objektet – så
@@ -13,8 +13,9 @@
 
 import { findSectionSlide, findSlide, touch, withSlide } from '../presentation'
 import { err, ok, type Result } from '../result'
+import { slideStartRefusal, storedSlideStart } from '../slideStart'
 import { storedTransition, transitionRefusal } from '../transitions'
-import type { Presentation, Slide, SlideTransition } from '../types'
+import type { Presentation, Slide, SlideStart, SlideTransition } from '../types'
 
 function sameTransition(a: SlideTransition | undefined, b: SlideTransition | undefined): boolean {
   return a?.kind === b?.kind && a?.durationMs === b?.durationMs
@@ -27,14 +28,10 @@ function checkedTransition(transition: SlideTransition): Result<SlideTransition>
   return ok(storedTransition({ kind: transition.kind, ...(transition.durationMs === undefined ? {} : { durationMs: transition.durationMs }) }))
 }
 
-/** `owner` med feltet `key` satt til `transition`, eller uten feltet for `undefined`. */
-function withTransitionField<T extends object, K extends string>(
-  owner: T,
-  key: K,
-  transition: SlideTransition | undefined,
-): T {
+/** `owner` med feltet `key` satt til `value`, eller uten feltet for `undefined`. */
+function withField<T extends object, K extends string>(owner: T, key: K, value: object | undefined): T {
   const { [key]: _old, ...rest } = owner as Record<string, unknown>
-  return (transition ? { ...rest, [key]: transition } : rest) as T
+  return (value ? { ...rest, [key]: value } : rest) as T
 }
 
 /**
@@ -49,7 +46,7 @@ export function setDeckTransition(presentation: Presentation, transition: SlideT
     next = checked.value.kind === 'none' ? undefined : checked.value
   }
   if (sameTransition(presentation.transition, next)) return ok(presentation)
-  return ok(touch(withTransitionField(presentation, 'transition', next)))
+  return ok(touch(withField(presentation, 'transition', next)))
 }
 
 /**
@@ -74,7 +71,7 @@ export function setSectionTransition(
     next = checked.value
   }
   if (sameTransition(section.sectionTransition, next)) return ok(presentation)
-  return ok(withSlide(presentation, withTransitionField(section, 'sectionTransition', next)))
+  return ok(withSlide(presentation, withField(section, 'sectionTransition', next)))
 }
 
 /**
@@ -95,5 +92,38 @@ export function setSlideTransition(
     next = checked.value
   }
   if (sameTransition(slide.transition, next)) return ok(presentation)
-  return ok(withSlide(presentation, withTransitionField<Slide, 'transition'>(slide, 'transition', next)))
+  return ok(withSlide(presentation, withField<Slide, 'transition'>(slide, 'transition', next)))
+}
+
+/** Innstillingen i lagret form, `undefined` for fravær, eller avvisningen. */
+function checkedStart(start: SlideStart | null): Result<SlideStart | undefined> {
+  if (!start) return ok(undefined)
+  const refusal = slideStartRefusal(start)
+  return refusal ? err('INVALID_SLIDE_START', refusal, { start }) : ok(storedSlideStart(start))
+}
+
+function sameStart(a: SlideStart | undefined, b: SlideStart | undefined): boolean {
+  return a?.kind === b?.kind && a?.waitMs === b?.waitMs
+}
+
+/** Når slidene begynner, der de ikke har sitt eget valg. `null` og et trykk er det samme her, og lagres som fravær. */
+export function setDeckSlideStart(presentation: Presentation, start: SlideStart | null): Result<Presentation> {
+  const checked = checkedStart(start?.kind === 'click' && start.waitMs === undefined ? null : start)
+  if (!checked.ok) return checked
+  if (sameStart(presentation.slideStart, checked.value)) return ok(presentation)
+  return ok(touch(withField(presentation, 'slideStart', checked.value)))
+}
+
+/** Når én slide begynner, uansett type. `null` fjerner valget, så den følger presentasjonen igjen. */
+export function setSlideStart(
+  presentation: Presentation,
+  slideId: string,
+  start: SlideStart | null,
+): Result<Presentation> {
+  const slide = findSlide(presentation, slideId)
+  if (!slide) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.', { slideId })
+  const checked = checkedStart(start)
+  if (!checked.ok) return checked
+  if (sameStart(slide.start, checked.value)) return ok(presentation)
+  return ok(withSlide(presentation, withField<Slide, 'start'>(slide, 'start', checked.value)))
 }

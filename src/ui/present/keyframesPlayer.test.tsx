@@ -15,7 +15,7 @@ import { createLeaf } from '../../domain/layout'
 import { createPresentation, createSlide } from '../../domain/presentation'
 import { buildSharedSnapshot } from '../../domain/sharing'
 import { sectionAt } from '../../domain/testDecks'
-import type { ContentSlide, Presentation } from '../../domain/types'
+import type { ContentSlide, Presentation, SlideStart } from '../../domain/types'
 import { WorkspaceProvider } from '../workspace/WorkspaceContext'
 import { useSlideRender } from '../slide/SlideRenderContext'
 import type * as SlideViewModule from '../slide/SlideView'
@@ -86,9 +86,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mount(startIndex: number, after: ContentSlide[] = [createSlide()]): void {
+function mount(startIndex: number, after: ContentSlide[] = [createSlide()], slideStart?: SlideStart): void {
   const presentation = createPresentation({ title: 'Nøkkelbilder' })
-  const deck: Presentation = { ...presentation, shareQrPage: false, slides: [sectionAt(presentation, 0), slide, ...after] }
+  const deck: Presentation = { ...presentation, shareQrPage: false, slides: [sectionAt(presentation, 0), slide, ...after], ...(slideStart ? { slideStart } : {}) }
   act(() =>
     root.render(
       <WorkspaceProvider>
@@ -132,6 +132,24 @@ describe('nøkkelbilder i spilleren', () => {
     expect(wait(0)).toBe('2:3 moving')
     expect(wait(300)).toBe('2:3 rest')
     expect(wait(60_000)).toBe('2:3 rest')
+  })
+
+  it('går til neste slide av seg selv når presentasjonen er satt til det (§ 24.3)', () => {
+    mount(0, [createSlide(), { ...createSlide(), start: { kind: 'click' } }], { kind: 'auto', waitMs: 1500 })
+    expect(at()).toBe('1:0 waiting')
+    expect(wait(1500)).toBe('2:0 moving')
+    // Slideovergangen på 500 ms, så nøkkelbildene i sin egen takt til det som venter på et klikk.
+    expect(wait(500)).toBe('2:0 waiting')
+    expect(wait(200)).toBe('2:1 moving')
+    expect(wait(300)).toBe('2:1 rest')
+    expect(press('ArrowRight')).toBe('2:2 moving')
+    expect(wait(1000)).toBe('2:2 waiting')
+    expect(wait(0)).toBe('2:3 moving')
+    expect(wait(300)).toBe('2:3 waiting')
+    expect(wait(1499)).toBe('2:3 waiting')
+    // Uten overgang inn står sliden straks. Den neste har valgt å vente på et klikk.
+    expect(wait(1)).toBe('3:0 rest')
+    expect(wait(60_000)).toBe('3:0 rest')
   })
 
   it('venter til slideovergangen er ferdig før ventetiden begynner', () => {

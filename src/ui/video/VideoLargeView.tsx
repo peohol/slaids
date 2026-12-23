@@ -44,6 +44,7 @@ export function VideoLargeView({
             largeOpen: false,
             closeLarge: null,
             reportCramped: null,
+            reportPlaying: () => {},
             notify: setNotice,
           }
         : null,

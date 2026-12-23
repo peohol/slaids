@@ -28,10 +28,16 @@ let visibility: DocumentVisibilityState = 'visible'
 let sent: PlayerCommand[] = []
 let root: Root | null = null
 
+let channel: FakeChannel | null = null
+
 /** En kanal som bare noterer det Slaids sender til verten. */
 class FakeChannel {
+  constructor() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    channel = this
+  }
   port1 = {
-    onmessage: null as unknown,
+    onmessage: null as ((message: { data: unknown }) => void) | null,
     postMessage: (command: PlayerCommand) => sent.push(command),
     close: () => {},
   }
@@ -61,11 +67,11 @@ function setVisibility(next: DocumentVisibilityState): void {
 }
 
 /** Monterer spilleren; rammen er ikke koblet til før `frameLoaded()`. */
-function mount(play = true, video = media()) {
+function mount(play = true, video = media(), onIdleChange?: (idle: boolean) => void) {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  act(() => root?.render(<VideoPlayerFrame video={video} origin={ORIGIN} play={play} onFailure={() => {}} />))
+  act(() => root?.render(<VideoPlayerFrame video={video} origin={ORIGIN} play={play} onFailure={() => {}} onIdleChange={onIdleChange} />))
   const frame = container.querySelector('iframe')
   if (!frame?.contentWindow) throw new Error('ingen ramme')
   const init = vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(() => {})
@@ -110,6 +116,16 @@ describe('VideoPlayerFrame', () => {
     const player = mount(true, media(vimeo))
     player.frameLoaded()
     expect(sent).toEqual([expect.objectContaining({ type: 'load', source: vimeo, play: true })])
+  })
+
+  it('sier fra når videoen er ferdig, spiller igjen, eller ikke fikk starte', () => {
+    const idle: boolean[] = []
+    const player = mount(true, media(), (value) => idle.push(value))
+    player.frameLoaded()
+    const hears = (data: unknown) => act(() => channel!.port1.onmessage!({ data }))
+    for (const state of ['playing', 'paused', 'buffering', 'ended', 'playing']) hears({ type: 'state', state })
+    hears({ type: 'autoplay-blocked' })
+    expect(idle).toEqual([false, true, false, true])
   })
 
   it('pauser gjennom kanalen når fanen skjules etter oppkoblingen', () => {

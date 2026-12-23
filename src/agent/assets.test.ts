@@ -1003,6 +1003,7 @@ describe('get_presentation og inspect_slide', () => {
       title: '',
       // Overgangen arves (ingen valgt), og sliden har ingen nøkkelbilder.
       transition: { own: null, effective: { kind: 'none', durationMs: 0, source: 'default' } },
+      start: { own: null, effective: { kind: 'click' } },
       keyframeCount: 0,
     })
     // A description, not the document: no layout tree, no rich text, no sandbox.
