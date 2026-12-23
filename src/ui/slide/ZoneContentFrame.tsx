@@ -13,7 +13,7 @@ import {
   SUBFIELD_DIVIDER_THICKNESS,
 } from '../../domain/constants'
 import { CARD_TITLE_PART, subfieldPart } from '../../domain/fit'
-import { cardShadow, themeMetrics, zoneShadow, type ThemeMetrics } from '../../domain/metrics'
+import { cardShadow, cardShadowExtents, themeMetrics, zoneShadow, type ThemeMetrics } from '../../domain/metrics'
 import {
   accentEffect,
   drawnSurfaceEffect,
@@ -190,7 +190,7 @@ export function titledCardStyles(
         marginBottom: -CARD_RADIUS,
         borderRadius: `${CARD_RADIUS}px ${CARD_RADIUS}px 0 0`,
       },
-      body: { ...bodyCard, position: 'relative', zIndex: 1 },
+      body: bodyCard,
       bodyIsCard: true,
     }
   }
@@ -411,7 +411,7 @@ export function ZoneContentFrame({
    * En fane går ned bak innholdet. Er innholdet gjennomsiktig, ville fanens
    * farge ha synt gjennom det som en stripe, så fanen tegnes da med lag og
    * slutter ved innholdets overkant – også når den selv er heldekkende. Bildet
-   * i et bildekort er alltid heldekkende.
+   * i et bildekort har ingen effekt.
    */
   const bodyLayered = !isImage && surfaceLayers(effects.card) !== null
   const bodyText = surfaceText(WHITE, effects.card, colors.background)
@@ -471,11 +471,18 @@ export function ZoneContentFrame({
          * because `headerColor` already carries that fallback.
          */
         ...pillTokenStyle(headerColor),
+        /*
+         * Hvor langt headeren og skyggen dens når ned bak innholdet, og om det
+         * dekker dem (`.card-header-window`). Et bilde kan ha gjennomsiktige
+         * deler, og en tom bilderamme er halvt gjennomsiktig.
+         */
+        '--slaids-header-reach': `${CARD_RADIUS + cardShadowExtents(theme).bottom}px`,
+        '--slaids-body-solid': isImage || bodyLayered ? 0 : 1,
         ...(drawing && { '--slaids-panel-travel': `${tokens.cardBodyOffset}px` }),
       } as CSSProperties}
     >
-      {/* I et nøkkelbilde kan headeren trekkes ned bak innholdet; vinduet klipper den der (`slide.css`). */}
-      {drawing ? <div className="card-header-window">{cardHeader}</div> : cardHeader}
+      {/* Vinduet klipper headeren og skyggen dens der et gjennomsiktig innhold begynner (`slide.css`). */}
+      <div className="card-header-window">{cardHeader}</div>
       {titled.kind === 'titled-image-card' ? (
         /*
          * The picture *is* the body: no padding and no white beneath it, so the
@@ -486,12 +493,8 @@ export function ZoneContentFrame({
         <div
           className="card-body card-body--image"
           {...drawing?.part(cardBodyElementId(titled.id))}
-          style={{
-            position: look.body.position,
-            zIndex: look.body.zIndex,
-            // Bildet er kortets nedre halvdel og har ingen egen skygge der.
-            ...(drawing && !look.bodyIsCard ? look.body : null),
-          }}
+          // Bildet er kortets nedre halvdel og har ingen egen skygge der.
+          style={drawing && !look.bodyIsCard ? look.body : undefined}
         >
           <div className="fit-region" data-fit-region="">
             {renderImage(titled.image, look.bodyIsCard ? 'card' : 'body')}

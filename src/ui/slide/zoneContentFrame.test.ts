@@ -57,7 +57,6 @@ describe('titledCardStyles', () => {
   it('lar en fane gå én radius ned bak innholdet', () => {
     const tab = look('tab')
     expect(tab.header.marginBottom).toBe(-CARD_RADIUS)
-    expect(tab.body.zIndex).toBe(1)
   })
 
   it('holder en fane én hjørneradius fra hver kortkant, og aldri bredere enn innholdet minus to, i alle justeringer', () => {
