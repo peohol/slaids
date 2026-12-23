@@ -14,6 +14,6 @@ tmp
 # Supabase CLI scratch (link state, downloaded version markers)
 supabase/.temp
 
-# The agent API, bundled for the serverless runtime by `npm run build`.
-# Generated, never edited; `agentApi.d.ts` beside it is the committed half.
-src/server/generated/agentApi.js
+# The serverless functions, bundled for the runtime by `npm run build`.
+# Generated, never edited; the `.d.ts` files beside them are the committed half.
+src/server/generated/*.js
