@@ -297,8 +297,10 @@ describe('PageTransitionStage', () => {
   it('skifter momentant med redusert bevegelse, og sier hvor lenge overgangen ville vart', () => {
     reducedMotion = true
     draw()
+    const page = host.querySelector('[data-role="current"]')
     goTo(1, 0, { kind: 'crossfade', durationMs: 1000 })
     expect(layers()).toEqual(['current:b:0'])
+    expect(host.querySelector('[data-role="current"]'), 'byttet skjer i det samme laget').toBe(page)
     expect(reported).toEqual([])
     // Et hopp ville ikke hatt noen overgang uansett.
     goTo(3)

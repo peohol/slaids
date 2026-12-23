@@ -5329,6 +5329,9 @@ gjentas aldri i UI eller agent:
 | `crossfade` | 250 ms | 100–10 000 ms, hele ms |
 | `fade-through` | 400 ms totalt (halvt ut, halvt inn) | 100–10 000 ms |
 
+Den øvre grensen var 2000 ms før skjema v35. Versjonen skriver ikke om noe, men
+en eldre app avviser dokumentet i stedet for å korte lengre overganger.
+
 Overgangen `none` har aldri `durationMs`. Bytte av type fjerner varigheten, så
 den nye typen får sin standard.
 

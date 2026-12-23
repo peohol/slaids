@@ -892,6 +892,15 @@ const migrate32to33: MigrationFn = (data) => ({
  */
 const migrate33to34: MigrationFn = (data) => ({ ...data, schemaVersion: 34 })
 
+/**
+ * v34 → v35: overganger mellom slides kan vare opptil ti sekunder (§ 24.1 A).
+ *
+ * Ingenting skrives om. En eldre Slaids ville kortet en overgang på over to
+ * sekunder ved innlasting (`repairedTransition`) og lagret den slik;
+ * versjonsnummeret gjør at den avviser dokumentet i stedet.
+ */
+const migrate34to35: MigrationFn = (data) => ({ ...data, schemaVersion: 35 })
+
 function withoutLegacySteps(slide: unknown): unknown {
   if (!isRecord(slide) || !('presentationSteps' in slide)) return slide
   const { presentationSteps: _steps, ...rest } = slide
@@ -978,6 +987,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   31: migrate31to32,
   32: migrate32to33,
   33: migrate33to34,
+  34: migrate34to35,
 }
 
 export interface MigrationOptions {
