@@ -57,7 +57,6 @@ export type IconName =
   | 'download'
   | 'upload'
   | 'close'
-  | 'grip'
   | 'handle'
   | 'palette'
   | 'zones'
@@ -102,6 +101,20 @@ export type IconName =
   | 'steps'
   | 'eye'
   | 'transition'
+
+type Point = readonly [x: number, y: number]
+
+/**
+ * Prikker som bærer ikonet alene, tegnes fylt. Et punkt i strekens tykkelse
+ * blir én piksel i 15 px, og da forsvinner ikonet uansett hvilken farge det har.
+ */
+const dots = (points: readonly Point[]) => (
+  <g fill="currentColor" stroke="none">
+    {points.map(([x, y]) => (
+      <circle key={`${x}-${y}`} cx={x} cy={y} r={1.9} />
+    ))}
+  </g>
+)
 
 const PATHS: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -188,13 +201,8 @@ const PATHS: Record<IconName, React.ReactNode> = {
   download: <path d="M12 4v10M8 11l4 4 4-4M4 19h16" />,
   upload: <path d="M12 20V10M8 13l4-4 4 4M4 5h16" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
-  grip: <path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" />,
-  /* The grip as solid dots (⠿): a row that is moved only by it has to show it plainly. */
-  handle: (
-    <g fill="currentColor" stroke="none">
-      {[6, 12, 18].flatMap((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.9} />))}
-    </g>
-  ),
+  /* Håndtaket (⠿) som noe dras i. */
+  handle: dots([6, 12, 18].flatMap((y) => [9, 15].map((x): Point => [x, y]))),
   palette: <path d="M12 3a9 9 0 100 18c1.5 0 2-1 1.4-2-.7-1.2.2-2.5 1.6-2.5H18a3 3 0 003-3A9 9 0 0012 3zM7.5 10.5h.01M11 7.5h.01M15.5 9h.01" />,
   zones: <path d="M4 4h16v16H4zM4 12h16M12 4v8" />,
   text: <path d="M5 6h14M12 6v13M9 19h6" />,
@@ -243,7 +251,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   duplicate: <path d="M3 6h8v12H3zM13 6h8v12h-8zM17 10v4M15 12h4" />,
   /* Three columns of the same width. */
   equalize: <path d="M4 5h16v14H4zM9.33 5v14M14.67 5v14" />,
-  more: <path d="M6 12h.01M12 12h.01M18 12h.01" />,
+  more: dots([[5, 12], [12, 12], [19, 12]]),
   /* The whole presentation: a stack of pages, the front one in full. */
   deck: <path d="M8 4h12v9M5 7h12v9M3 10h11v10H3z" />,
   /* Aids to the work: a wrench. */

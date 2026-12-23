@@ -100,6 +100,7 @@ Valgt-utseendet tegnes fra `aria-pressed`, så skjermleseren og øyet får samme
 - 24 × 24, strek 1,7, `currentColor`. Fargelegges bare ved `tone` (`'content' | 'zone' | 'media'`).
 - Innholdstypene er ett system av to merker: **heltrukket bånd øverst = har tittel**, **linjer = tekst**, **ås under sol = bilde**. Kort uten tittel, kort med tittel, bilde og bildekort med tittel er de fire kombinasjonene og kan skilles i 15 px.
 - «Sett inn bilde fra fil» har eget ikon (ramme med pluss), så det aldri forveksles med innholdstypen «Bilde» (planens § 4.2).
+- Ikoner som bare er prikker (⋯ og ⠿), tegnes med fylte prikker, ikke med streken: et punkt i strekens tykkelse er én piksel i 15 px og synes nesten ikke.
 - Ikoner krymper aldri i en knapp med lang tekst (`.btn > .icon { flex: none }`).
 - Dekorative SVG-er er `aria-hidden`; navnet står på knappen.
 
@@ -138,7 +139,7 @@ En knapp som åpner en meny viser ikon, navn og en liten pil ned, og sier `aria-
 ### Bibliotek og slideoversikt (fra U5)
 
 - **Én direkte handling per oppføring.** Et presentasjonskort åpnes (hele flaten, og ordet «Åpne» står alltid synlig i valgtblå kontur, fylt ved hover/fokus); en mappe vises; en side i stripen velges. Alt annet ligger i en navngitt meny.
-- **«Flere handlinger»** er en menyknapp (`MenuButton`) med ⋯-ikon. Der det er plass står navnet («Flere handlinger» på kortet); i stripen og mappelisten er den bare ikonet (`.menu-button--icon`), med navnet i `aria-label` («Flere handlinger for slide 3») og verktøytipset. Den er dempet til den trengs, og ser trykket ut så lenge menyen er åpen.
+- **«Flere handlinger»** er en menyknapp (`MenuButton`) med ⋯-ikon. Der det er plass står navnet («Flere handlinger» på kortet); i stripen og mappelisten er den bare ikonet (`.menu-button--icon`), med navnet i `aria-label` («Flere handlinger for slide 3») og verktøytipset. Den har ingen egen flate før den trengs, men prikkene står i full tekstfarge, som håndtaket (⠿) ved siden av, og den ser trykket ut så lenge menyen er åpen.
 - **Høyreklikk og Shift+F10 er snarveier til den samme menyen**, aldri den eneste veien.
 - **Valgt side** sies tre ganger: blå ramme, nummeret som fylt blå merkelapp og `aria-current`.
 - **Ny side:** «Ny slide» er stripens brede knapp; de andre typene i menyen ved siden av. Over knappen står hvor siden havner, i stripens egen nummerering. Alle innganger til ny side bruker de samme oppføringene (`newPageEntries`).

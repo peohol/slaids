@@ -384,7 +384,7 @@ export function IdeasWindow({ open, onClose }: { open: boolean; onClose: () => v
       onClickCapture={drag.swallowClick}
       onClick={focusOnClick}
     >
-      <Icon name="grip" size={13} className="idea-grip" />
+      <Icon name="handle" size={13} className="idea-grip" />
       {renderText(idea, 'idea-text')}
       <button
         type="button"
@@ -431,7 +431,7 @@ export function IdeasWindow({ open, onClose }: { open: boolean; onClose: () => v
         onClickCapture={drag.swallowClick}
         onClick={focusOnClick}
       >
-        <Icon name="grip" size={13} className="idea-grip" />
+        <Icon name="handle" size={13} className="idea-grip" />
         <ColorSwatchButton
           className="idea-cat-color"
           value={category.color}
