@@ -28,6 +28,7 @@ let reported: (string | null)[] = []
 let settled: CursorMotion[] = []
 /** Sider med et bilde som venter på adressen sin. */
 let pending: string[] = []
+let skipped: number[] = []
 let at = { page: 0, step: 0, motion: { kind: 'none' } as CursorMotion }
 
 beforeEach(() => {
@@ -37,6 +38,7 @@ beforeEach(() => {
   reported = []
   settled = []
   pending = []
+  skipped = []
   at = { page: 0, step: 0, motion: { kind: 'none' } }
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') && reducedMotion, media: query }))
   host = document.createElement('div')
@@ -52,7 +54,10 @@ afterEach(() => {
 })
 
 const report = (kind: string | null) => reported.push(kind)
-const settle = (motion: CursorMotion) => settled.push(motion)
+const settle = (motion: CursorMotion, skippedMs: number) => {
+  settled.push(motion)
+  skipped.push(skippedMs)
+}
 
 function draw(transition: PlayedTransition = CROSSFADE) {
   act(() =>
@@ -289,11 +294,14 @@ describe('PageTransitionStage', () => {
     expect(reported).toEqual(['crossfade'])
   })
 
-  it('skifter momentant med redusert bevegelse', () => {
+  it('skifter momentant med redusert bevegelse, og sier hvor lenge overgangen ville vart', () => {
     reducedMotion = true
     draw()
-    goTo(1)
+    goTo(1, 0, { kind: 'crossfade', durationMs: 1000 })
     expect(layers()).toEqual(['current:b:0'])
     expect(reported).toEqual([])
+    // Et hopp ville ikke hatt noen overgang uansett.
+    goTo(3)
+    expect(skipped).toEqual([1000, 0])
   })
 })

@@ -128,6 +128,8 @@ import {
   type TransitionSettingView,
   type TransitionView,
 } from './transitions'
+import { effectiveSlideStart } from '../../domain/slideStart'
+import { slideStartSettingView, slideStartView, type SlideStartSettingView, type SlideStartView } from './slideStart'
 import type { Fill } from '../../domain/fill'
 
 /* ------------------------------------------------------------------ *
@@ -172,6 +174,8 @@ interface SlideSummaryBase {
   slideId: string
   index: number
   transition: TransitionView
+  /** Om sliden begynner ved et trykk eller av seg selv (§ 24.3). Se `set_slide_start`. */
+  start: SlideStartView
 }
 
 export interface ContentSlideSummary extends SlideSummaryBase {
@@ -315,6 +319,8 @@ export interface PresentationView {
    * er valgt. Se `set_transition` med `scope: 'deck'`.
    */
   transition: TransitionSettingView
+  /** Når slidene begynner, der de ikke har sitt eget valg (§ 24.3). Se `set_slide_start`. */
+  slideStart: SlideStartSettingView
   /** Presentasjonens egne hurtiginnstillinger for nøkkelbilder (§ 24.2 K). */
   keyframePresets: KeyframePresetView[]
   slideCount: number
@@ -325,8 +331,13 @@ export interface PresentationView {
   slides: SlideSummary[]
 }
 
-function summarizeSlide(slide: Slide, index: number, transition: TransitionView): SlideSummary {
-  const base = { slideId: slide.id, index, transition }
+function summarizeSlide(presentation: Presentation, slide: Slide, index: number): SlideSummary {
+  const base = {
+    slideId: slide.id,
+    index,
+    transition: transitionView(presentation, slide.id)!,
+    start: slideStartView(presentation, slide),
+  }
   switch (slide.kind) {
     case 'section':
       return {
@@ -373,12 +384,13 @@ export function presentationView(presentation: Presentation): PresentationView {
     shareQrPage: showsShareQrPage(presentation),
     citationStyle: deckCitationStyle(presentation),
     transition: deckTransitionView(presentation),
+    slideStart: slideStartSettingView(effectiveSlideStart(presentation)),
     keyframePresets: presetViews(presentation),
     slideCount: presentation.slides.length,
     assetCount: presentation.assets.length,
     referenceCount: presentation.references.length,
     sandboxCount: presentation.sandbox.length,
-    slides: presentation.slides.map((slide, index) => summarizeSlide(slide, index, transitionView(presentation, slide.id)!)),
+    slides: presentation.slides.map((slide, index) => summarizeSlide(presentation, slide, index)),
   }
 }
 
@@ -1079,7 +1091,7 @@ export const inspectSlide = defineOperation({
 
     const at = input.keyframe === undefined ? ok(undefined) : keyframeIndex(slide, input.keyframe)
     if (!at.ok) return at
-    const summary = summarizeSlide(slide, index, transitionView(presentation, slide.id)!)
+    const summary = summarizeSlide(presentation, slide, index)
     const revision = presentationRevision(presentation)
     if (slide.kind === 'section' && summary.kind === 'section') {
       return agentOk({

@@ -22,10 +22,6 @@ function unwrap<T>(result: { ok: boolean; value?: T; error?: unknown }): T {
 const asJson = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 describe('skjema v33', () => {
-  it('er gjeldende versjon', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(33)
-  })
-
   it.each([31, 32])('gjør om trinnene i et v%i-dokument, også på parkerte slides, og rører ikke resten', (schemaVersion) => {
     const { deck, slide, a } = keyframeTestDeck()
     const parked = keyframeTestDeck()
@@ -39,7 +35,7 @@ describe('skjema v33', () => {
     const read = unwrap(migratePresentation(asJson(old)))
     expect(asJson(read)).toEqual({
       ...asJson(deck),
-      schemaVersion: 33,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
       slides: asJson([
         deck.slides[0],
         { ...slide, keyframes: [{ id: `${slide.id}#start`, elements: { [a.id]: { opacity: 0 } } }, { id: 's1', entry: { durationMs: 150 } }] },

@@ -161,6 +161,7 @@ describe('å lese en interaktiv slide', () => {
       // Which design contract the app was written against: what it inherits.
       styleContract: 1,
       transition: { own: null, effective: { kind: 'none', durationMs: 0, source: 'default' } },
+      start: { own: null, effective: { kind: 'click' } },
     })
     expect(presentation.slideCount).toBe(3)
     expect(JSON.stringify(presentation)).not.toContain('<script>')

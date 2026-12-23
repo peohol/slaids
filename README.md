@@ -120,7 +120,7 @@ layoutet er nestet.
 - editoren har ingen statuslinje: sidenummeret står i filmstripen, og
   hurtigtastene under Verktøy
 
-**Nøkkelbilder og overganger** (§ 24.1 og § 24.2)
+**Nøkkelbilder og overganger** (§ 24.1–§ 24.3)
 
 - den nederste flaten har et valg «Tema | Nøkkelbilder»; høyde, sammenfolding og
   kikk er felles, og valget huskes i nettleseren. Mens «Nøkkelbilder» er foldet
@@ -147,6 +147,10 @@ layoutet er nestet.
 - overgangen inn til siden (ingen, toning eller fade ut – fade inn) settes for
   sliden, inndelingen eller hele presentasjonen, også på sider som ikke kan ha
   nøkkelbilder
+- «Sliden starter» velger om sliden venter på et trykk eller begynner av seg
+  selv når siden før er ferdig, for én slide eller hele presentasjonen. En video
+  eller miniapp som er i gang, får bli ferdig først. Med automatiske
+  nøkkelbilder kan hele presentasjonen gå uten et trykk
 - eldre presentasjoner med presentasjonstrinn åpnes med trinnene som nøkkelbilder
 
 **Seksjoner**
@@ -873,6 +877,7 @@ museklikk eller databasetilgang:
 | `set_citation_style`                                                   | nummererte henvisninger eller forfatter–år, for én presentasjon |
 | `delete_unused_assets`                                                 | sletter filer ingenting viser (sider, sandkasse, logo), referanse og bytes; vurderes på nytt i kallet |
 | `set_transition`                                                       | overgangen mellom slides (ingen, krysstoning, toning via mørk bakgrunn) for presentasjonen, en inndeling eller én slide; `null` går tilbake til arv. `inspect_slide` og `get_presentation` viser eget valg, hva som gjelder og hvor det kommer fra |
+| `set_slide_start`                                                      | om slides begynner ved et trykk eller av seg selv når siden før er ferdig, for presentasjonen eller én slide; `null` fjerner valget på nivået. `inspect_slide` og `get_presentation` viser eget valg og hva som gjelder |
 | `edit_keyframes`                                                       | nøkkelbilder på en slide eller inndeling med en liste handlinger, alle eller ingen: hurtigkommandoene (avdekk, skjul, fremhev, opphev fremheving), verdier, overgang og egen timing. `inspect_slide` viser nøkkelbildene med beskrivelser, elementene de kan styre, og med `keyframe` tilstanden i ett av dem |
 | `set_keyframes`                                                        | hele sekvensen av nøkkelbilder på en slide, på én gang; tom liste fjerner dem |
 | `manage_keyframe_presets`                                              | presentasjonens egne hurtiginnstillinger for nøkkelbilder |

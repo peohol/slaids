@@ -135,3 +135,35 @@ describe('usePlaybackCapability', () => {
     expect(h.current.claimAutoplay('a')).toBe(true)
   })
 })
+
+describe('om noe spiller (§ 24.3)', () => {
+  it('gjelder fra en merket video venter på å starte, til den er ferdig', () => {
+    const h = harness({ activation: 'p:1' })
+    act(() => h.current.allowExternal('youtube'))
+    expect(h.current.busy).toBe(false)
+    // Ny side med en merket video: umålt, så klar, så i gang, så ferdig.
+    h.update({ activation: 'p:2', autoplayKeys: ['a'] })
+    expect(h.current.busy).toBe(true)
+    act(() => h.current.reportAutoplayReady('a', 'ready'))
+    act(() => {
+      h.current.claimAutoplay('a')
+      h.current.reportPlaying('a', true)
+    })
+    expect(h.current.busy).toBe(true)
+    act(() => h.current.reportPlaying('a', false))
+    expect(h.current.busy).toBe(false)
+  })
+
+  it('gjelder ikke en merket video som ikke kan starte, eller som seeren ikke har tillatt', () => {
+    const h = harness({ activation: 'p:1', autoplayKeys: ['a'] })
+    expect(h.current.busy).toBe(false)
+    act(() => h.current.allowExternal('youtube'))
+    h.update({ activation: 'p:2', autoplayKeys: ['a'] })
+    act(() => h.current.reportAutoplayReady('a', 'not-ready'))
+    expect(h.current.busy).toBe(false)
+  })
+
+  it('gjelder så lenge en video står stort', () => {
+    expect(harness({ activation: 'p:1', largeOpen: true }).current.busy).toBe(true)
+  })
+})

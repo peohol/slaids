@@ -27,6 +27,7 @@ import { sharingOperations } from './operations/sharing'
 import { slideOperations } from './operations/slides'
 import { themeOperations } from './operations/theme'
 import { themeTemplateOperations } from './operations/themeTemplates'
+import { slideStartOperations } from './operations/slideStart'
 import { transitionOperations } from './operations/transitions'
 import { validationOperations } from './operations/validation'
 import { videoOperations } from './operations/video'
@@ -63,6 +64,7 @@ export const operations: readonly AnyAgentOperation[] = [
   ...contentOperations,
   ...sandboxOperations,
   ...transitionOperations,
+  ...slideStartOperations,
   ...keyframeOperations,
   ...referenceOperations,
   ...sharingOperations,

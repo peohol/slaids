@@ -47,6 +47,7 @@ import { boxShadowOrDefault, boxShadowRefusal, type BoxShadow } from './boxShado
 import { pickThemeFonts, themeFontsRefusal, type ThemeFonts } from './fonts'
 import type { LayoutNode, Presentation, RichNode, ZoneContentKind } from './types'
 import { CITATION_STYLES } from './citationStyle'
+import { SLIDE_START_KINDS, slideStartRefusal } from './slideStart'
 import { TRANSITION_KINDS, transitionRefusal } from './transitions'
 import { keyframesRefusal } from './keyframes/integrity'
 import {
@@ -58,7 +59,7 @@ import {
   presetsRefusal,
 } from './keyframes/model'
 
-export const CURRENT_SCHEMA_VERSION = 33
+export const CURRENT_SCHEMA_VERSION = 34
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -349,6 +350,14 @@ export const slideTransitionSchema = z
     if (refusal) context.addIssue({ code: 'custom', message: refusal, path: ['durationMs'] })
   })
 
+/** Når en slide begynner (§ 24.3). Reglene er `slideStartRefusal`. */
+export const slideStartSchema = z
+  .object({ kind: z.enum(SLIDE_START_KINDS), waitMs: z.number().optional() })
+  .superRefine((start, context) => {
+    const refusal = slideStartRefusal(start)
+    if (refusal) context.addIssue({ code: 'custom', message: refusal, path: ['waitMs'] })
+  })
+
 /**
  * Formen på nøkkelbilder og hurtiginnstillinger (§ 24.2 A og K). Reglene – at
  * elementene finnes og har egenskapene, og grensene for verdiene – er
@@ -405,6 +414,7 @@ export const contentSlideSchema = z.object({
   title: richDocSchema.nullable(),
   root: layoutNodeSchema,
   transition: slideTransitionSchema.optional(),
+  start: slideStartSchema.optional(),
   keyframes: z.array(keyframeSchema).optional(),
 })
 
@@ -423,6 +433,7 @@ export const sectionSlideSchema = z.object({
   accentColor: fillSchema,
   backgroundColor: fillSchema,
   transition: slideTransitionSchema.optional(),
+  start: slideStartSchema.optional(),
   sectionTransition: slideTransitionSchema.optional(),
   keyframes: z.array(keyframeSchema).optional(),
 })
@@ -451,6 +462,7 @@ export const interactiveSlideSchema = z.object({
      edit in `constants.ts` and not two that can disagree. */
   styleContract: z.literal([...INTERACTIVE_STYLE_CONTRACTS]),
   transition: slideTransitionSchema.optional(),
+  start: slideStartSchema.optional(),
 })
 
 /** En videoslide: bare videoen, ingen sonetre, tittel eller farger. */
@@ -459,6 +471,7 @@ export const videoSlideSchema = z.object({
   kind: z.literal('video'),
   video: videoMediaSchema,
   transition: slideTransitionSchema.optional(),
+  start: slideStartSchema.optional(),
 })
 
 export const slideSchema = z.discriminatedUnion('kind', [
@@ -620,6 +633,7 @@ export const presentationSchema = z.object({
   /* Valgfritt: fraværende er ingen overgang, slik alle dekk fra før v31
      skiftet side. Se `DeckSource.transition`. */
   transition: slideTransitionSchema.optional(),
+  slideStart: slideStartSchema.optional(),
   theme: themeSchema,
   /* At least one slide, and the first one is a section. The refinement is the
      runtime half of `DeckSlides`: it is the only place a stored document is

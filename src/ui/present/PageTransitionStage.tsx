@@ -91,9 +91,11 @@ export interface PageTransitionStageProps {
   /**
    * Meldes når sidebyttet `motion` står: når overgangen er ferdig eller
    * avbrutt, og med en gang når den aldri ble spilt. Først da begynner
-   * ventetiden før et automatisk nøkkelbilde (§ 24.2 G).
+   * ventetiden før et automatisk nøkkelbilde (§ 24.2 G) eller en automatisk
+   * side (§ 24.3). `skippedMs` er tiden en overgang utelatt på grunn av
+   * redusert bevegelse ville tatt, så rytmen kan bestå.
    */
-  onPageSettled?: (motion: CursorMotion) => void
+  onPageSettled?: (motion: CursorMotion, skippedMs: number) => void
 }
 
 export function PageTransitionStage({
@@ -111,6 +113,7 @@ export function PageTransitionStage({
   const [layer, setLayer] = useState(0)
   const stageRef = useRef<HTMLDivElement>(null)
   const { progress } = useSlideRender()
+  const [skippedMs, setSkippedMs] = useState(0)
 
   /*
    * Sidebyttet oppdages mens det tegnes, ikke i en effekt etterpå: den nye
@@ -120,7 +123,7 @@ export function PageTransitionStage({
   if (shown.motion !== motion || shown.page !== page || shown.step !== step) {
     if (shown.motion !== motion || shown.page?.id !== page?.id) {
       const leaving = shown.page
-      const played =
+      const asked =
         shown.motion !== motion &&
         motion.kind === 'page' &&
         motion.adjacent &&
@@ -128,14 +131,15 @@ export function PageTransitionStage({
         run === null &&
         leaving !== undefined &&
         page !== undefined &&
-        !prefersReducedMotion() &&
         !isInteractiveRuntimeActive()
           ? transitionBetween(motion.from, motion.to)
           : NO_TRANSITION
-      if (played.kind === 'none' || leaving === undefined) {
+      const reduced = prefersReducedMotion()
+      setSkippedMs(reduced && asked.kind !== 'none' ? asked.durationMs : 0)
+      if (reduced || asked.kind === 'none' || leaving === undefined) {
         setRun(null)
       } else {
-        setRun({ motion, from: { page: leaving, step: shown.step }, transition: played })
+        setRun({ motion, from: { page: leaving, step: shown.step }, transition: asked })
         setLayer(layer + 1)
       }
     }
@@ -185,8 +189,8 @@ export function PageTransitionStage({
 
   // En overgang som spilles, hører alltid til siste navigasjon (over), så uten en står siden.
   useLayoutEffect(() => {
-    if (!run && motion.kind === 'page') onPageSettled?.(motion)
-  }, [run, motion, onPageSettled])
+    if (!run && motion.kind === 'page') onPageSettled?.(motion, skippedMs)
+  }, [run, motion, skippedMs, onPageSettled])
 
   // Samme side i samme nøkkelbilde tegnes ikke på nytt når bare avspillingen skifter fase.
   const current = useMemo(() => page && renderPage(page, step, 'current'), [page, step, renderPage])

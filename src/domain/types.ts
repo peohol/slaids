@@ -408,6 +408,19 @@ export interface SlideTransition {
   durationMs?: number
 }
 
+/** Om en slide begynner ved et trykk, eller av seg selv når siden før er ferdig (§ 24.3). */
+export type SlideStartKind = 'click' | 'auto'
+
+/**
+ * Én lagret innstilling for når slides begynner. `waitMs` er hvor lenge siden
+ * før står etter at alt på den er ferdig, og lagres bare på `auto`, når den
+ * avviker fra standarden. Regler og arv står i `domain/slideStart.ts`.
+ */
+export interface SlideStart {
+  kind: SlideStartKind
+  waitMs?: number
+}
+
 /**
  * Overgangen *inn* til en forfattet slide ved fremovernavigasjon, når sliden
  * overstyrer det den ellers arver. Fraværende betyr arv: inndelingens, ellers
@@ -415,6 +428,8 @@ export interface SlideTransition {
  */
 export interface WithSlideTransition {
   transition?: SlideTransition
+  /** Når sliden begynner, når den overstyrer presentasjonens valg (§ 24.3). */
+  start?: SlideStart
 }
 
 /**
@@ -733,6 +748,11 @@ export interface DeckSource {
    * Publiseres med øyeblikksbildet, som resten av det publikum ser.
    */
   transition?: SlideTransition
+  /**
+   * Når slidene begynner, der de ikke har sitt eget valg (§ 24.3). Fraværende
+   * betyr ved et trykk. Publiseres med øyeblikksbildet.
+   */
+  slideStart?: SlideStart
 }
 
 /** Hvordan henvisninger vises. Se `DeckSource.citationStyle`. */

@@ -43,7 +43,7 @@ import { citationLabelsFor } from '../../domain/references'
 import type { DeckSource, VideoMedia } from '../../domain/types'
 import { deckLogoLayout } from '../../domain/logo'
 import { VIDEO_PROVIDER_LABELS, videoDisplayLabel, videoWatchUrl } from '../../domain/video'
-import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
+import { isInteractiveRuntimeActive, useInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { InteractiveSlideSurface } from '../interactive/InteractiveSlideSurface'
 import { SlideRenderProvider, type SlideRenderValue } from '../slide/SlideRenderContext'
 import { DeckPageView } from '../slide/DeckPageView'
@@ -58,6 +58,7 @@ import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
 import { themeFontStacks } from '../../domain/fonts'
+import { automaticStarts } from '../../domain/slideStart'
 import { deckTransitions, playedTransition } from '../../domain/transitions'
 import { PageTransitionStage } from './PageTransitionStage'
 import { slidePoseAt } from '../../domain/keyframes/pose'
@@ -224,6 +225,8 @@ export function PresentationPlayer({
     }),
     [deck, sectionColors, progress],
   )
+  // Sidene som begynner av seg selv når siden før er ferdig (§ 24.3).
+  const starts = useMemo(() => automaticStarts(deck, pages), [deck, pages])
   // All navigasjon og all klokke: `go` er én kommando, og alt annet kommer av seg selv.
   const {
     playback,
@@ -231,7 +234,12 @@ export function PresentationPlayer({
     plan,
     command: go,
     pageSettled,
-  } = useKeyframePlayback(pages, (now) => startPlayback(cursorAt(startIndex, pages), pages, now))
+    setBusy,
+  } = useKeyframePlayback(
+    pages,
+    (now) => startPlayback(cursorAt(startIndex, pages), pages, now, null, starts),
+    starts,
+  )
   const { phase, held, motion } = playback
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -385,6 +393,9 @@ export function PresentationPlayer({
     notify: notifyVideo,
     reportCramped,
   })
+  // En video eller miniapp får bli ferdig før neste side begynner av seg selv.
+  const busy = useInteractiveRuntimeActive() || videoPlayback.busy
+  useEffect(() => setBusy(busy), [busy, setBusy])
   // I sidens rekkefølge, så knappene står slik videoene gjør.
   const crampedHere = useMemo(() => {
     if (!page || cramped.activation !== activation) return []

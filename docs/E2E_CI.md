@@ -154,6 +154,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `sharing-auth.spec.ts` | ja | deling | Kjernen: Del-bryteren i Supabase-modus gir en lenke som virker, og når delingen slås av, forsvinner lenken, QR-siden og den offentlige visningen; den gamle lenken kommer ikke tilbake |
 | `sharing.spec.ts` | ja | deling | Kjernen: «Del» er avslått lokalt, og en delingsadresse går utenom innloggingen og viser ingen presentasjon. Deling: ødelagte adresser og mappedeling |
 | `shortcuts.spec.ts` | – | redigering | Hurtigtaster |
+| `slide-start.spec.ts` | ja | presentasjon, media | Kjernen: hele presentasjonen velges automatisk i editoren og spilles uten et trykk, en video får bli ferdig først, og et trykk bakover stanser den |
 | `slide-title-pill.spec.ts` | – | tema | Tittelpiller og kantpiller |
 | `slide-transition-pictures.spec.ts` | ja | presentasjon | Kjernen: bildene på siden som forlates, står i ro før og under krysstoning og ton via svart, og den nye siden har sitt før den synes |
 | `soft-minimum.spec.ts` | ja | – | Kjernen: en forminsket sone tegnes likt i redigering og presentasjon |

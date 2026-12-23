@@ -148,6 +148,8 @@ function PlayableVideo({
   const [session, setSession] = useState<Session | null>(null)
   /** Øker for hver start, så en ny start alltid er en ny spiller. */
   const [starts, setStarts] = useState(0)
+  /** Spilleren står, men videoen er ferdig. */
+  const [idle, setIdle] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const origin = capability.playerOrigin
   const phone = useMemo(() => isPhoneDevice(), [])
@@ -155,10 +157,11 @@ function PlayableVideo({
   /** Om videoen kan spilles inne i Slaids her, når det er plass. */
   const playable = video !== null && unplayable === null
   const roomy = video !== null && holdsPlayer(size, video.source.provider)
-  const { allowExternal, claimAutoplay, notify, reportAutoplayReady, reportCramped } = capability
+  const { allowExternal, claimAutoplay, notify, reportAutoplayReady, reportCramped, reportPlaying } = capability
 
   const start = useCallback(() => {
     setMessage(null)
+    setIdle(false)
     setStarts((count) => count + 1)
     setSession({ play: true })
   }, [])
@@ -248,6 +251,11 @@ function PlayableVideo({
   }, [activation, autoplayedIn, claimAutoplay, playKey])
 
   const live = running && !blocked ? session : null
+  const playing = live !== null && !idle
+  useEffect(() => {
+    reportPlaying(playKey, playing)
+    return () => reportPlaying(playKey, false)
+  }, [playKey, playing, reportPlaying])
   const compact = size !== null && Math.min(size.width, size.height) < COMPACT_CSS_PX
 
   return (
@@ -275,6 +283,7 @@ function PlayableVideo({
                 setMessage(failureMessage(failure, video.source.provider))
               }}
               onAutoplayBlocked={() => notify(AUTOPLAY_BLOCKED_MESSAGE)}
+              onIdleChange={setIdle}
             />
           )
         ) : (
