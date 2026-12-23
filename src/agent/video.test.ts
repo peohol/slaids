@@ -198,6 +198,7 @@ describe('å lese en videoslide', () => {
       kind: 'video',
       video: view.video,
       transition: { own: null, effective: { kind: 'none', durationMs: 0, source: 'default' } },
+      start: { own: null, effective: { kind: 'click' } },
     })
 
     const inspected = await agentOperation<VideoSlideInspection>(context, 'inspect_slide', {

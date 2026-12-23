@@ -3,7 +3,7 @@ import { createPresentation, createSlide } from '../presentation'
 import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../transitions'
 import { contentAt, sectionAt } from '../testDecks'
 import type { Presentation } from '../types'
-import { setDeckTransition, setSectionTransition, setSlideTransition } from './presentation'
+import { setDeckSlideStart, setDeckTransition, setSectionTransition, setSlideStart, setSlideTransition } from './presentation'
 
 function unwrap<T>(result: { ok: boolean; value?: T; error?: unknown }): T {
   if (!result.ok || result.value === undefined) throw new Error(`Forventet ok, fikk ${JSON.stringify(result.error)}`)
@@ -64,5 +64,43 @@ describe('overganger', () => {
     expect(result.ok ? null : result.error.code).toBe('NOT_A_SECTION_SLIDE')
     const missing = setSlideTransition(presentation, 'finnes-ikke', { kind: 'crossfade' })
     expect(missing.ok ? null : missing.error.code).toBe('SLIDE_NOT_FOUND')
+  })
+})
+
+describe('når slidene begynner', () => {
+  it('lagrer bare det som avviker fra standarden på 3 sekunder, og null følger presentasjonen igjen', () => {
+    const { presentation, slideId } = deck()
+    const auto = unwrap(setSlideStart(presentation, slideId, { kind: 'auto', waitMs: 3000 }))
+    expect(contentAt(auto, 1).start).toEqual({ kind: 'auto' })
+    const straight = unwrap(setSlideStart(auto, slideId, { kind: 'auto', waitMs: 0 }))
+    expect(contentAt(straight, 1).start).toEqual({ kind: 'auto', waitMs: 0 })
+    expect('start' in contentAt(unwrap(setSlideStart(straight, slideId, null)), 1)).toBe(false)
+  })
+
+  it('lagrer et trykk på dekket som fravær, men som ekte overstyring på en slide', () => {
+    const { presentation, slideId } = deck()
+    const auto = unwrap(setDeckSlideStart(presentation, { kind: 'auto', waitMs: 5000 }))
+    expect(auto.slideStart).toEqual({ kind: 'auto', waitMs: 5000 })
+    expect('slideStart' in unwrap(setDeckSlideStart(auto, { kind: 'click' }))).toBe(false)
+    expect(contentAt(unwrap(setSlideStart(auto, slideId, { kind: 'click' })), 1).start).toEqual({ kind: 'click' })
+  })
+
+  it('svarer med samme dokument når ingenting endres', () => {
+    const { presentation, slideId } = deck()
+    expect(unwrap(setDeckSlideStart(presentation, { kind: 'click' }))).toBe(presentation)
+    expect(unwrap(setSlideStart(presentation, slideId, null))).toBe(presentation)
+  })
+
+  it.each([
+    [{ kind: 'auto', waitMs: -1 }],
+    [{ kind: 'auto', waitMs: 600_001 }],
+    [{ kind: 'auto', waitMs: 1.5 }],
+    [{ kind: 'click', waitMs: 100 }],
+    [{ kind: 'snart' }],
+  ])('avviser %j på begge nivåer', (start) => {
+    const { presentation, slideId } = deck()
+    for (const result of [setSlideStart(presentation, slideId, start as never), setDeckSlideStart(presentation, start as never)]) {
+      expect(result.ok ? null : result.error.code).toBe('INVALID_SLIDE_START')
+    }
   })
 })

@@ -6,6 +6,11 @@
  * om en overgang pågår eller en ventetid løper, og om den automatiske
  * videreføringen er stanset. Hvor en kommando fører, avgjør `navigate`.
  *
+ * Etter det siste nøkkelbildet på en side kan også den neste siden begynne av
+ * seg selv (§ 24.3). Hvilke sider som gjør det, og hvor lenge siden før står,
+ * får maskinen utenfra (`SlideStarts`). Så lenge noe spiller på siden – en video
+ * eller en miniapp (`busy`) – begynner ikke den ventetiden.
+ *
  * Maskinen har ingen klokke. Den som bruker den, setter høyst én tidtaker fra
  * `nextDeadline` og kaster den ved hver ny tilstand. Hendelsen fra tidtakeren
  * bærer fristen den ble satt for, og slideovergangen melder fra med bevegelsen
@@ -37,6 +42,11 @@ export type PlaybackPhase =
   | { kind: 'moving'; until: number }
   | { kind: 'waiting'; until: number }
 
+/** Ventetiden i millisekunder per side-id, for sidene som begynner av seg selv. */
+export type SlideStarts = ReadonlyMap<string, number>
+
+export const NO_STARTS: SlideStarts = new Map()
+
 export interface Playback {
   cursor: PresentationCursor
   motion: CursorMotion
@@ -48,6 +58,8 @@ export interface Playback {
    * som ellers venter på klikk. `null` er ordinær avspilling.
    */
   clickWaitMs: number | null
+  /** Noe på siden spiller og skal få bli ferdig før neste side begynner av seg selv. */
+  busy: boolean
 }
 
 /** `now` og fristene er millisekunder på samme klokke (`performance.now()`). */
@@ -55,8 +67,10 @@ export type PlaybackEvent =
   | { kind: 'command'; command: NavigationCommand; now: number; reducedMotion?: boolean }
   /** Tidtakeren som ble satt for fristen `deadline`, gikk av. */
   | { kind: 'clock'; deadline: number; now: number; reducedMotion?: boolean }
-  /** Slideovergangen for `motion` er ferdig, eller ble aldri spilt. */
-  | { kind: 'page-settled'; motion: CursorMotion; now: number }
+  /** Slideovergangen for `motion` er ferdig, eller ble aldri spilt; `skippedMs` er tiden den da ville tatt. */
+  | { kind: 'page-settled'; motion: CursorMotion; now: number; skippedMs?: number }
+  /** En video eller miniapp på siden begynte (`busy`) eller er ferdig. */
+  | { kind: 'busy'; busy: boolean; now: number }
 
 const REST: PlaybackPhase = Object.freeze({ kind: 'rest' })
 
@@ -76,30 +90,44 @@ function movingKeyframe({ phase, motion }: Playback): boolean {
   return phase.kind === 'moving' && motion.kind === 'step'
 }
 
-/** Ventetiden før neste nøkkelbilde kommer av seg selv, eller `null` når det ikke gjør det. */
-function automaticWait(state: Playback, pages: readonly DeckPage[]): number | null {
+/** Ventetiden før neste nøkkelbilde eller neste side kommer av seg selv, eller `null` når det ikke skjer. */
+function automaticWait(state: Playback, pages: readonly DeckPage[], starts: SlideStarts): number | null {
   if (state.held) return null
-  const next = keyframeAt(pages, { page: state.cursor.page, step: state.cursor.step + 1 })
-  if (!next) return null
-  return next.entry?.start === 'auto' ? (next.entry.waitMs ?? 0) : state.clickWaitMs
+  const { page, step } = state.cursor
+  const next = keyframeAt(pages, { page, step: step + 1 })
+  if (next) return next.entry?.start === 'auto' ? (next.entry.waitMs ?? 0) : state.clickWaitMs
+  const nextPage = pages[page + 1]
+  return nextPage && !state.busy ? (starts.get(nextPage.id) ?? null) : null
 }
 
 /**
  * Bevegelsen er over, og nøkkelbildet står. Først her begynner ventetiden før
- * et automatisk nøkkelbilde. `skippedMs` er tiden en utelatt overgang ville
+ * et automatisk nøkkelbilde eller en automatisk side. `skippedMs` er tiden en utelatt overgang ville
  * tatt; den legges til, så rytmen består ved redusert bevegelse.
  */
-function arrived(state: Playback, pages: readonly DeckPage[], now: number, skippedMs = 0): Playback {
-  const wait = automaticWait(state, pages)
+function arrived(
+  state: Playback,
+  pages: readonly DeckPage[],
+  starts: SlideStarts,
+  now: number,
+  skippedMs = 0,
+): Playback {
+  const wait = automaticWait(state, pages, starts)
   return { ...state, phase: wait === null ? REST : { kind: 'waiting', until: now + skippedMs + wait } }
 }
 
 /** Markøren har flyttet seg med `state.motion`: spill bevegelsen, eller vis målet straks. */
-function moved(state: Playback, pages: readonly DeckPage[], now: number, reducedMotion: boolean): Playback {
+function moved(
+  state: Playback,
+  pages: readonly DeckPage[],
+  starts: SlideStarts,
+  now: number,
+  reducedMotion: boolean,
+): Playback {
   const { motion } = state
   if (motion.kind === 'page' && motion.adjacent) return { ...state, phase: { kind: 'moving', until: Infinity } }
   const { totalMs } = planFor(motion, pages)
-  if (totalMs === 0 || reducedMotion) return arrived(state, pages, now, totalMs)
+  if (totalMs === 0 || reducedMotion) return arrived(state, pages, starts, now, totalMs)
   return { ...state, phase: { kind: 'moving', until: now + totalMs } }
 }
 
@@ -115,12 +143,13 @@ function commanded(
   state: Playback,
   command: NavigationCommand,
   pages: readonly DeckPage[],
+  starts: SlideStarts,
   now: number,
   reducedMotion: boolean,
 ): Playback {
   // Et trykk fremover under en overgang mellom nøkkelbilder fullfører den. Markøren står.
   if (command === 'next' && movingKeyframe(state)) {
-    return arrived(state, pages, now)
+    return arrived(state, pages, starts, now)
   }
   const { cursor, motion } = navigate(state.cursor, command, pages)
   const held = holds(command)
@@ -128,35 +157,47 @@ function commanded(
     // Bare «neste» og «forrige» animeres mellom nøkkelbilder, også når et hopp ender hos naboen.
     const next = { ...state, cursor, motion, held }
     const steps = command === 'next' || command === 'prev'
-    return motion.kind === 'step' && !steps ? arrived(next, pages, now) : moved(next, pages, now, reducedMotion)
+    return motion.kind === 'step' && !steps ? arrived(next, pages, starts, now) : moved(next, pages, starts, now, reducedMotion)
   }
   // Ingen steder å gå. Et hopp hit begynner likevel på nytt, og «forrige» stanser en ventetid.
   if (command === 'next') return state
   if (command === 'prev') return state.held ? state : { ...state, held, phase: REST }
-  return arrived({ ...state, motion, held }, pages, now)
+  return arrived({ ...state, motion, held }, pages, starts, now)
 }
 
 /**
  * Neste tilstand. Samme objekt når hendelsen ikke endrer noe, så den som
  * tegner, slipper å tegne på nytt.
  */
-export function playback(state: Playback, event: PlaybackEvent, pages: readonly DeckPage[]): Playback {
+export function playback(
+  state: Playback,
+  event: PlaybackEvent,
+  pages: readonly DeckPage[],
+  starts: SlideStarts = NO_STARTS,
+): Playback {
   if (event.kind === 'command') {
-    return commanded(state, event.command, pages, event.now, event.reducedMotion ?? false)
+    return commanded(state, event.command, pages, starts, event.now, event.reducedMotion ?? false)
+  }
+  if (event.kind === 'busy') {
+    if (state.busy === event.busy) return state
+    const next = { ...state, busy: event.busy }
+    // Bare ventetiden før neste side avhenger av det; en bevegelse og nøkkelbildene går sin gang.
+    const betweenKeyframes = keyframeAt(pages, { ...state.cursor, step: state.cursor.step + 1 }) !== undefined
+    return state.phase.kind === 'moving' || betweenKeyframes ? next : arrived(next, pages, starts, event.now)
   }
   if (event.kind === 'page-settled') {
     const { motion, phase } = state
     const current = phase.kind === 'moving' && motion.kind === 'page' && motion === event.motion
-    return current ? arrived(state, pages, event.now) : state
+    return current ? arrived(state, pages, starts, event.now, event.skippedMs) : state
   }
   if (nextDeadline(state) !== event.deadline) return state
   // Dekket kan ha endret seg siden fristen ble satt.
   const cursor = clampCursor(state.cursor, pages)
   const here = cursor === state.cursor ? state : { ...state, cursor, motion: NO_MOTION }
-  if (state.phase.kind === 'moving') return arrived(here, pages, event.now)
-  if (automaticWait(here, pages) === null) return { ...here, phase: REST }
+  if (state.phase.kind === 'moving') return arrived(here, pages, starts, event.now)
+  if (automaticWait(here, pages, starts) === null) return { ...here, phase: REST }
   const next = navigate(cursor, 'next', pages)
-  return moved({ ...here, ...next }, pages, event.now, event.reducedMotion ?? false)
+  return moved({ ...here, ...next }, pages, starts, event.now, event.reducedMotion ?? false)
 }
 
 /** Når maskinen vil ha neste `clock`-hendelse, eller `null` når den ikke venter på tiden. */
@@ -174,6 +215,7 @@ export function startPlayback(
   pages: readonly DeckPage[],
   now: number,
   clickWaitMs: number | null = null,
+  starts: SlideStarts = NO_STARTS,
 ): Playback {
   const start: Playback = {
     cursor: clampCursor(cursor, pages),
@@ -181,8 +223,9 @@ export function startPlayback(
     phase: REST,
     held: false,
     clickWaitMs,
+    busy: false,
   }
-  return arrived(start, pages, now)
+  return arrived(start, pages, starts, now)
 }
 
 /**
@@ -199,7 +242,7 @@ export function playEntry(
   const held: Playback = { ...startPlayback(to, pages, now), phase: REST, held: true }
   if (to.step === 0) return held
   const motion: CursorMotion = { kind: 'step', page: to.page, from: to.step - 1, to: to.step }
-  return moved({ ...held, motion }, pages, now, reducedMotion)
+  return moved({ ...held, motion }, pages, NO_STARTS, now, reducedMotion)
 }
 
 /**

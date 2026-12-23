@@ -57,6 +57,7 @@ export function VideoPlayerFrame({
   unitsPerPixel = 1,
   onFailure,
   onAutoplayBlocked,
+  onIdleChange,
 }: {
   /** Bare leverandører med spiller-API; Google Drive har sin egen ramme (`DriveVideoFrame`). */
   video: VideoMedia & { source: HostVideoReference }
@@ -72,14 +73,16 @@ export function VideoPlayerFrame({
   unitsPerPixel?: number
   onFailure: (failure: PlayerFailure) => void
   onAutoplayBlocked?: () => void
+  /** Videoen spilte ferdig, eller fikk ikke starte av seg selv (`true`), eller spiller igjen (`false`). */
+  onIdleChange?: (idle: boolean) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const portRef = useRef<MessagePort | null>(null)
   const [state, setState] = useState<PlayerState | 'loading' | 'ready'>('loading')
   // Tilbakekallene leses ved hendelsen, ikke ved oppkoblingen.
-  const callbacks = useRef({ onFailure, onAutoplayBlocked })
+  const callbacks = useRef({ onFailure, onAutoplayBlocked, onIdleChange })
   useEffect(() => {
-    callbacks.current = { onFailure, onAutoplayBlocked }
+    callbacks.current = { onFailure, onAutoplayBlocked, onIdleChange }
   })
   const command = useRef<PlayerCommand>({
     type: 'load',
@@ -111,6 +114,8 @@ export function VideoPlayerFrame({
           return
         case 'state':
           setState(event.state)
+          if (event.state === 'ended') callbacks.current.onIdleChange?.(true)
+          if (event.state === 'playing') callbacks.current.onIdleChange?.(false)
           return
         case 'error':
           callbacks.current.onFailure({ kind: 'error', reason: event.reason })
@@ -120,6 +125,7 @@ export function VideoPlayerFrame({
           return
         case 'autoplay-blocked':
           callbacks.current.onAutoplayBlocked?.()
+          callbacks.current.onIdleChange?.(true)
           return
       }
     }

@@ -52,6 +52,8 @@ function capability(overrides: Partial<VideoPlaybackCapability> = {}): VideoPlay
     closeLarge: null,
     notify: vi.fn(),
     reportCramped: null,
+    reportPlaying: vi.fn(),
+    busy: false,
     ...overrides,
   }
 }

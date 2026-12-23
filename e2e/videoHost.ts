@@ -16,7 +16,8 @@
  *  - `Embed150xyz` / Vimeo `403403403` melder at innebygging er nektet;
  *  - `BlockAuto01` / Vimeo `401401401` melder at nettleseren stoppet
  *    automatisk avspilling;
- *  - alle andre er klare og spiller når de blir bedt om det.
+ *  - alle andre er klare og spiller når de blir bedt om det, og et trykk på den
+ *    falske YouTube-spilleren spiller videoen ferdig.
  *  - Vimeo `404404404` finnes ikke (oEmbed svarer 404).
  * Den falske Vimeo-spilleren skriver valgene den fikk på elementet sitt
  * (`data-options`), så en test kan se adresse, nøkkel og innebyggingsvalg, og
@@ -127,6 +128,7 @@ const FAKE_IFRAME_API = `
     box.setAttribute('data-fake-youtube', id)
     box.textContent = 'Falsk YouTube-spiller ' + id
     element.appendChild(box)
+    box.onclick = function () { events.onStateChange({ data: 0 }) }
     this.playVideo = function () {
       if (id === '${VIDEO_IDS.autoplayBlocked}') { events.onAutoplayBlocked(); return }
       events.onStateChange({ data: 1 })
