@@ -67,7 +67,7 @@ export function SlideStartGroup({ slideId }: { slideId: string }) {
                 value={own?.kind ?? 'inherit'}
                 testId="slide-start"
                 options={[{ value: 'inherit', label: 'Som presentasjonen' }, ...START_OPTIONS]}
-                onChange={(next) => setOwn(next === 'inherit' ? null : { kind: next })}
+                onChange={(next) => next !== (own?.kind ?? 'inherit') && setOwn(next === 'inherit' ? null : { kind: next })}
               />
               {own?.kind === 'auto' && <WaitField start={own} testId="slide-start-wait" onChange={setOwn} />}
               <p className="hint transition-row__source" data-testid="slide-start-summary">
@@ -83,7 +83,7 @@ export function SlideStartGroup({ slideId }: { slideId: string }) {
             value={deck.kind}
             testId="deck-slide-start"
             options={START_OPTIONS}
-            onChange={(kind) => setDeck({ kind })}
+            onChange={(kind) => kind !== deck.kind && setDeck({ kind })}
           />
           {deck.kind === 'auto' && <WaitField start={deck} testId="deck-slide-start-wait" onChange={setDeck} />}
           {waiting.length > 0 && (

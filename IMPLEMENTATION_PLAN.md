@@ -5786,7 +5786,7 @@ interface Playback {
 type PlaybackEvent =
   | { kind: 'command'; command: NavigationCommand; now; reducedMotion? }
   | { kind: 'clock'; deadline: number; now; reducedMotion? }   // fristen tidtakeren ble satt for
-  | { kind: 'page-settled'; motion: CursorMotion; now }        // slideovergangen for denne bevegelsen
+  | { kind: 'page-settled'; motion: CursorMotion; now; skippedMs? }   // slideovergangen for denne bevegelsen
   | { kind: 'busy'; busy: boolean; now }                       // en video eller miniapp begynte eller er ferdig
 startPlayback(cursor, pages, now, clickWaitMs?, starts?): Playback   // åpning, «Spill fra start», «Spill herfra»
 playEntry(cursor, pages, now, reducedMotion?): Playback        // «Vis overgang»: spiller den ene og blir stående
@@ -6381,7 +6381,8 @@ som begynner av seg selv, og ventetiden før hver (`automaticStarts`).
   holder siden til den lukkes.
 - En miniapp er i gang fra den startes til den avsluttes. Står bare forsiden der,
   går presentasjonen videre.
-- Redusert bevegelse endrer ikke rytmen; det samme gjelder som i § 24.2 G.
+- Redusert bevegelse endrer ikke rytmen: tiden en utelatt overgang mellom
+  nøkkelbilder eller slides ville tatt, legges til ventetiden (§ 24.2 G).
 - Forhåndsvisningen i editoren gjelder én slide og går aldri videre til neste.
 - Lokal og delt visning er samme spiller.
 

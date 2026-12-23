@@ -29,8 +29,8 @@ export interface KeyframePlayback {
   /** Bevegelsen som skal vises nå: det samme objektet så lenge den spilles. */
   plan: MotionPlan | null
   command: (command: NavigationCommand) => void
-  /** Scenen melder at sidebyttet `motion` står. */
-  pageSettled: (motion: CursorMotion) => void
+  /** Scenen melder at sidebyttet `motion` står, og hvor lang en utelatt overgang ville vært. */
+  pageSettled: (motion: CursorMotion, skippedMs?: number) => void
   /** Noe på siden spiller (`true`), så neste side venter med å begynne av seg selv (§ 24.3). */
   setBusy: (busy: boolean) => void
 }
@@ -68,8 +68,8 @@ export function useKeyframePlayback(
     [pages, starts],
   )
   const pageSettled = useCallback(
-    (motion: CursorMotion) =>
-      dispatch({ event: { kind: 'page-settled', motion, now: performance.now() }, pages, starts }),
+    (motion: CursorMotion, skippedMs = 0) =>
+      dispatch({ event: { kind: 'page-settled', motion, now: performance.now(), skippedMs }, pages, starts }),
     [pages, starts],
   )
   const setBusy = useCallback(

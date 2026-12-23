@@ -255,4 +255,14 @@ describe('nøkkelbilder i spilleren', () => {
     expect(wait(999)).toBe('2:2 waiting')
     expect(wait(1)).toBe('2:3 rest')
   })
+
+  it('regner med en utelatt slideovergang i ventetiden ved redusert bevegelse', () => {
+    reducedMotion = true
+    mount(0, [createSlide()], { kind: 'auto', waitMs: 1500 })
+    // Overgangen på 500 ms vises ikke, men nøkkelbildet kommer når det ellers ville ha kommet.
+    expect(wait(1500)).toBe('2:0 waiting')
+    expect(host.querySelector('[data-role="leaving"]')).toBeNull()
+    expect(wait(500 + 199)).toBe('2:0 waiting')
+    expect(wait(1)).toBe('2:1 rest')
+  })
 })

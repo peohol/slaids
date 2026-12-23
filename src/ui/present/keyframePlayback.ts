@@ -67,8 +67,8 @@ export type PlaybackEvent =
   | { kind: 'command'; command: NavigationCommand; now: number; reducedMotion?: boolean }
   /** Tidtakeren som ble satt for fristen `deadline`, gikk av. */
   | { kind: 'clock'; deadline: number; now: number; reducedMotion?: boolean }
-  /** Slideovergangen for `motion` er ferdig, eller ble aldri spilt. */
-  | { kind: 'page-settled'; motion: CursorMotion; now: number }
+  /** Slideovergangen for `motion` er ferdig, eller ble aldri spilt; `skippedMs` er tiden den da ville tatt. */
+  | { kind: 'page-settled'; motion: CursorMotion; now: number; skippedMs?: number }
   /** En video eller miniapp på siden begynte (`busy`) eller er ferdig. */
   | { kind: 'busy'; busy: boolean; now: number }
 
@@ -188,7 +188,7 @@ export function playback(
   if (event.kind === 'page-settled') {
     const { motion, phase } = state
     const current = phase.kind === 'moving' && motion.kind === 'page' && motion === event.motion
-    return current ? arrived(state, pages, starts, event.now) : state
+    return current ? arrived(state, pages, starts, event.now, event.skippedMs) : state
   }
   if (nextDeadline(state) !== event.deadline) return state
   // Dekket kan ha endret seg siden fristen ble satt.

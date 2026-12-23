@@ -63,6 +63,11 @@ describe('SlideStartGroup', () => {
     expect(deck().slides[1].start).toEqual({ kind: 'auto', waitMs: 500 })
     expect(text('slide-start-summary')).toBe('Starter automatisk etter 0,5 s.')
 
+    // Å velge det som alt er valgt, endrer verken ventetiden eller angreloggen.
+    choose('slide-start', 'auto')
+    choose('deck-slide-start', 'auto')
+    expect(deck().slides[1].start).toEqual({ kind: 'auto', waitMs: 500 })
+
     choose('slide-start', 'inherit')
     expect('start' in deck().slides[1]).toBe(false)
     expect(text('slide-start-summary')).toBe('Starter automatisk etter 3 s.')

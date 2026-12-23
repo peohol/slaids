@@ -48,8 +48,8 @@ class Player {
     return this.at
   }
   /** Slideovergangen melder fra. */
-  settle(motion = this.state.motion): string {
-    this.state = playback(this.state, { kind: 'page-settled', motion, now: this.now }, this.pages, this.starts)
+  settle(motion = this.state.motion, skippedMs?: number): string {
+    this.state = playback(this.state, { kind: 'page-settled', motion, now: this.now, skippedMs }, this.pages, this.starts)
     return this.at
   }
   /** En video eller miniapp på siden begynner eller er ferdig. */
@@ -351,6 +351,14 @@ describe('slides som begynner av seg selv', () => {
     expect(player.wait(1)).toBe('2.0 moving')
     expect(player.settle()).toBe('2.0 rest')
     expect(player.wait(600_000)).toBe('2.0 rest')
+  })
+
+  it('holder rytmen når slideovergangen er utelatt', () => {
+    const player = automatic([plainPage(), plainPage(), plainPage()], 3000)
+    player.wait(3000)
+    expect(player.settle(undefined, 1000)).toBe('1.0 waiting')
+    expect(player.wait(3999)).toBe('1.0 waiting')
+    expect(player.wait(1)).toBe('2.0 moving')
   })
 
   it('venter på et nøkkelbilde som starter ved klikk, og går så videre', () => {
