@@ -10,8 +10,8 @@ import { Fragment, type ReactNode } from 'react'
 import { citationLabel } from '../../domain/references'
 import { parseFill } from '../../domain/fill'
 import { headingFillStyle } from './pillTokens'
-import { hasFilterPills, useAccentSurface } from './accentSurface'
-import { PILL_DOC_CLASS } from './elementPose'
+import { hasFilterPills, hasPill, useAccentSurface } from './accentSurface'
+import { OPEN_CLASS, PILL_DOC_CLASS } from './elementPose'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
 import type { ElementId } from '../../domain/keyframes/types'
@@ -115,12 +115,20 @@ function alignStyle(node: RichNode, field: DocField): React.CSSProperties {
   return { textAlign: drawnAlign(node.attrs?.textAlign, alignableBlockOf(node.type, field)) }
 }
 
-function renderNodes(nodes: RichNode[] | undefined, field: DocField): ReactNode {
+/**
+ * `layered` gjelder en tekst som tones lag for lag (`PILL_DOC_CLASS`): pillene
+ * i den får teksten i sitt eget lag, og et sitat eller en tabell med piller er
+ * åpen (`OPEN_CLASS`).
+ */
+function renderNodes(nodes: RichNode[] | undefined, field: DocField, layered = false): ReactNode {
   if (!nodes) return null
-  return nodes.map((node, index) => <RichNodeView key={index} node={node} field={field} />)
+  return nodes.map((node, index) => <RichNodeView key={index} node={node} field={field} layered={layered} />)
 }
 
-function RichNodeView({ node, field }: { node: RichNode; field: DocField }): ReactNode {
+function RichNodeView({ node, field, layered }: { node: RichNode; field: DocField; layered: boolean }): ReactNode {
+  /** Klassen til et sitat eller en del av en tabell, og innholdet. En åpen tabell er åpen i alle celler. */
+  const open = layered && (node.type.startsWith('table') ? node.type !== 'table' || hasPill(node) : hasPill(node))
+  const className = (name: string) => (open ? `${name} ${OPEN_CLASS}` : name)
   switch (node.type) {
     case 'text':
       return <Fragment>{applyMarks(node, node.text ?? '')}</Fragment>
@@ -140,7 +148,7 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
      * given a colour keeps it.
      */
     case 'heading':
-      return <HeadingView node={node} field={field} layered={false} />
+      return <HeadingView node={node} field={field} layered={layered} />
     case 'bulletList':
       return <ul className="rd-ul">{renderNodes(node.content, field)}</ul>
     case 'orderedList':
@@ -148,7 +156,7 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
     case 'listItem':
       return <li className="rd-li">{renderNodes(node.content, field)}</li>
     case 'blockquote':
-      return <blockquote className="rd-quote">{renderNodes(node.content, field)}</blockquote>
+      return <blockquote className={className('rd-quote')}>{renderNodes(node.content, field, open)}</blockquote>
     case 'codeBlock':
       return (
         <pre className="rd-pre">
@@ -163,16 +171,16 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
       return <SlaidsImage node={node} />
     case 'table':
       return (
-        <table className="rd-table">
-          <tbody>{renderNodes(node.content, field)}</tbody>
+        <table className={className('rd-table')}>
+          <tbody className={open ? OPEN_CLASS : undefined}>{renderNodes(node.content, field, open)}</tbody>
         </table>
       )
     case 'tableRow':
-      return <tr>{renderNodes(node.content, field)}</tr>
+      return <tr className={open ? OPEN_CLASS : undefined}>{renderNodes(node.content, field, open)}</tr>
     case 'tableHeader':
-      return <th className="rd-th">{renderNodes(node.content, field)}</th>
+      return <th className={className('rd-th')}>{renderNodes(node.content, field, open)}</th>
     case 'tableCell':
-      return <td className="rd-td">{renderNodes(node.content, field)}</td>
+      return <td className={className('rd-td')}>{renderNodes(node.content, field, open)}</td>
     default:
       return <Fragment>{renderNodes(node.content, field)}</Fragment>
   }
@@ -224,15 +232,7 @@ export function RichDocView({
   const classes = ['rich-doc', className, pills && PILL_DOC_CLASS].filter(Boolean).join(' ')
   return (
     <div className={classes} {...(elementId && drawing?.part(elementId))}>
-      {pills
-        ? doc.content?.map((node, index) =>
-            node.type === 'heading' ? (
-              <HeadingView key={index} node={node} field={field} layered />
-            ) : (
-              <RichNodeView key={index} node={node} field={field} />
-            ),
-          )
-        : renderNodes(doc.content, field)}
+      {renderNodes(doc.content, field, pills)}
     </div>
   )
 }

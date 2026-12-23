@@ -118,7 +118,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `keyframes-dimming.spec.ts` | – | presentasjon | Nedtoning og skjuling av soner i nøkkelbilder: hver tegnet del får faktoren én gang |
 | `keyframes-filmstrip-compact.spec.ts` | – | presentasjon, mobil | Nøkkelbildene i slideoversikten på telefon og i et smalt vindu, og veien derfra til flaten |
 | `keyframes-filmstrip.spec.ts` | ja | presentasjon | Kjernen: nøkkelbildene under den aktive sliden, innsetting, duplisering, flytting og sletting med angring, og pil opp og ned videre til neste slide. Ellers drag, og at miniatyrer langt unna ikke tegnes |
-| `keyframes-pills.spec.ts` | – | presentasjon | Aksentpiller med bakgrunnseffekt: samme farge mens de skrives, flyttes og tones, som når de står stille |
+| `keyframes-pills.spec.ts` | – | presentasjon | Aksentpiller med bakgrunnseffekt, også i sitater og tabeller: samme farge mens de skrives, flyttes og tones, som når de står stille |
 | `keyframes-player.spec.ts` | ja | presentasjon | Kjernen: et trykk under en overgang fullfører bare den, og rask blaing, hopp og avslutning midt i en automatisk serie etterlater ingenting. Presentasjon: hele testpresentasjonen spilt i takt med fasiten begge veier, og samme bilde spilt, spolt tilbake og med redusert bevegelse |
 | `keyframes-reference.spec.ts` | ja | presentasjon | Kjernen: referansesekvensen på sju nøkkelbilder bygges i redigeringsflaten, lagres som fasiten, tåler én enkelt endring uten at noe annet endres, og har tilstanden i fasiten på scenen, i forhåndsvisningen og i presentasjonen |
 | `keyframes-rendering.spec.ts` | – | presentasjon | Nøkkelbilder på sliden: samlet opasitet, skygge, uskarphet og forskyvning, i ro og midt i bevegelsen |

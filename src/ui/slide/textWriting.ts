@@ -12,16 +12,20 @@
  * En beskjæring på tekstboksen ville tatt bakgrunnseffekten fra aksentpillene i
  * den: de ville endret farge idet siste tegn var skrevet. Med slike piller
  * (`PILL_DOC_CLASS`) beskjæres derfor hver blokk for seg, og en pille lag for
- * lag (`WRITTEN_PROPERTY`).
+ * lag (`WRITTEN_PROPERTY`). Et sitat eller en tabell med en pille i er åpen
+ * (`OPEN_CLASS`): blokkene i den beskjæres hver for seg, og rammen til en celle
+ * og merket til et sitat kommer når skrivingen når dem (`REACHED_PROPERTY`).
  */
 
-import { PILL_DOC_CLASS, WRITTEN_PROPERTY } from './elementPose'
+import { OPEN_CLASS, PILL_DOC_CLASS, REACHED_PROPERTY, WRITTEN_PROPERTY } from './elementPose'
 
 /** Det som avdekkes samlet, selv om det er bygget av flere tegn eller ingen. */
 const WHOLE = '.rd-citation, .rd-image-wrapper, .rd-hr'
 /** Det som har et merke foran teksten sin: et punkt, et tall eller et sitattegn. */
 const MARKED = '.rd-li, .rd-quote'
 const CELL = '.rd-th, .rd-td'
+/** Det i en åpen del som er tegnet av den selv: en ramme eller et sitattegn. */
+const REACHED = `${CELL}, .rd-quote`
 
 /** Hvor langt utenfor boksen sin noe i en tekst kan tegnes (px): et sitattegn, en skygge, en bokstav. */
 const OVERHANG = 100
@@ -160,8 +164,11 @@ function extentIn(text: HTMLElement): (rect: DOMRect) => Extent {
   })
 }
 
-/** Mål stegene i `within`, i px av boksen til `text`. */
-export function measureWriting(text: HTMLElement, within: Node = text): WritingStep[] {
+/**
+ * Mål stegene i `text`, i px av boksen dens. `starts` får hvor mange steg som er
+ * tatt når skrivingen når hvert element.
+ */
+export function measureWriting(text: HTMLElement, starts?: Map<Element, number>): WritingStep[] {
   const extent = extentIn(text)
   const steps: WritingStep[] = []
   let cell: TableCell | null = null
@@ -187,6 +194,7 @@ export function measureWriting(text: HTMLElement, within: Node = text): WritingS
       return
     }
     if (!(node instanceof HTMLElement)) return
+    starts?.set(node, steps.length)
     if (node.matches(WHOLE)) {
       add(node.getBoundingClientRect())
       return
@@ -202,7 +210,7 @@ export function measureWriting(text: HTMLElement, within: Node = text): WritingS
     node.childNodes.forEach(visit)
     cell = outer
   }
-  visit(within)
+  visit(text)
   return steps
 }
 
@@ -253,21 +261,42 @@ interface WritingMove {
   keyframes: Keyframe[]
 }
 
+/** Om skrivingen har nådd noe som begynner i steget `start`, etter hvert av de `count` stegene. Etter det siste er alt nådd. */
+export const reachedStates = (start: number, count: number): string[] =>
+  Array.from({ length: count + 1 }, (_, taken) => (taken > start || taken === count ? '1' : '0'))
+
+/** Delene av teksten i leserekkefølge: hver blokk, og foran innholdet sitt de åpne sitatene og delene av en tabell. */
+const partsOf = (parent: Element): HTMLElement[] =>
+  [...parent.children].flatMap((part) =>
+    part instanceof HTMLElement ? (part.matches(`.${OPEN_CLASS}`) ? [part, ...partsOf(part)] : [part]) : [],
+  )
+
 /** Animasjonene som skriver `text` fra andelen `from` til andelen `to`. Alle har samme tid. */
 export function writingMoves(text: HTMLElement, from: number, to: number): WritingMove[] {
   const extent = extentIn(text)
-  const measured = (element: HTMLElement): WritingBlock => ({ box: extent(element.getBoundingClientRect()), steps: measureWriting(text, element) })
-  const move = (element: HTMLElement, clips: readonly string[], property?: string): WritingMove[] => {
-    const keyframes = writingKeyframes(clips, from, to, property)
+  const boxOf = (element: HTMLElement): Extent => extent(element.getBoundingClientRect())
+  const starts = new Map<Element, number>()
+  const steps = measureWriting(text, starts)
+  const move = (element: HTMLElement, states: readonly string[], property?: string): WritingMove[] => {
+    const keyframes = writingKeyframes(states, from, to, property)
     return keyframes.length > 0 ? [{ element, keyframes }] : []
   }
-  if (!text.matches(`.${PILL_DOC_CLASS}`)) {
-    const { box, steps } = measured(text)
-    return move(text, writingClips(steps, box))
-  }
-  const blocks = [...text.children].filter((block) => block instanceof HTMLElement)
-  const clips = blockClips(blocks.map(measured))
-  const moves = blocks.flatMap((block, index) => move(block, clips[index], block.matches('.rd-heading') ? WRITTEN_PROPERTY : undefined))
+  if (!text.matches(`.${PILL_DOC_CLASS}`)) return move(text, writingClips(steps, boxOf(text)))
+
+  const parts = partsOf(text)
+  const open = parts.filter((part) => part.matches(`.${OPEN_CLASS}`))
+  const blocks = parts.filter((part) => !open.includes(part))
+  const clips = blockClips(
+    blocks.map((block, index) => {
+      const own = steps.slice(starts.get(block), index + 1 < blocks.length ? starts.get(blocks[index + 1]) : undefined)
+      // En blokk inne i en celle beskjæres som en vanlig blokk.
+      return { box: boxOf(block), steps: block.closest(CELL) ? own.map((step) => ({ ...step, cell: null })) : own }
+    }),
+  )
+  const moves = [
+    ...blocks.flatMap((block, index) => move(block, clips[index], block.matches('.rd-heading') ? WRITTEN_PROPERTY : undefined)),
+    ...open.filter((part) => part.matches(REACHED)).flatMap((part) => move(part, reachedStates(starts.get(part)!, steps.length), REACHED_PROPERTY)),
+  ]
   // Tekstboksen selv er beskåret når teksten er uskrevet i målet.
   return moves.length > 0 ? [{ element: text, keyframes: [{ clipPath: 'none' }, { clipPath: 'none' }] }, ...moves] : []
 }
