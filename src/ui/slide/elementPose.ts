@@ -53,16 +53,6 @@ export const fieldProperty = (index: number): string => `--slaids-part-field-${i
 /** Hvor langt oppe tittelpanelet i boksen er: 1 er oppe, 0 er helt bak innholdet. */
 export const PANEL_PROPERTY = '--slaids-panel-up'
 
-/**
- * Klassen til en tekst med aksentpiller som har filter mot det bak seg (§ 14.4).
- * Opasitet og beskjæring på en forfader ville tatt effekten fra dem, så
- * stilarket og skrivingen legger begge deler på lagene i hver pille.
- */
-export const PILL_DOC_CLASS = 'rich-doc--pills'
-
-/** Egenskapen beskjæringen av lagene i en slik pille står i mens den skrives. */
-export const WRITTEN_PROPERTY = '--slaids-written-clip'
-
 /** En boks, og hva i hierarkiet som virker på den. */
 export interface PoseBox {
   /** Innholdet eller tittellinjen boksen er. */
