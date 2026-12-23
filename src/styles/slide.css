@@ -1838,8 +1838,9 @@ button.interactive-page__activate:focus-visible {
  *
  * Opasitet på et element gjør det til en egen gruppe for `backdrop-filter`
  * under seg, og uskarpheten ser da bare det som er tegnet inni gruppen. Et
- * «bakteppe» her er et filterlag (§ 14.3) eller en bildetekst (som har sin
- * egen uskarphet). Hver flate gjør derfor ett av to:
+ * «bakteppe» her er et filterlag (§ 14.3), en bildetekst (som har sin egen
+ * uskarphet) eller en tekst med aksentpiller som har filter (§ 14.4,
+ * `.rich-doc--pills`). Hver flate gjør derfor ett av to:
  *
  *  - Uten bakteppe under seg får den faktoren sin som opasitet, og delene inni
  *    har ingenting igjen å bære.
@@ -1861,7 +1862,7 @@ button.interactive-page__activate:focus-visible {
   --slaids-rest-part: 1;
 }
 
-.pose-box:has(.surface-layer--filter, .image-caption) {
+.pose-box:has(.surface-layer--filter, .image-caption, .rich-doc--pills) {
   opacity: 1;
   --slaids-rest-box: var(--slaids-factor, 1);
   --slaids-rest-part: var(--slaids-factor, 1);
@@ -1891,7 +1892,7 @@ button.interactive-page__activate:focus-visible {
   --slaids-shadow-opacity: var(--slaids-shadow-share);
 }
 
-.pose-box :is(.card-header, .card-body):has(.surface-layer--filter, .image-caption) {
+.pose-box :is(.card-header, .card-body):has(.surface-layer--filter, .image-caption, .rich-doc--pills) {
   opacity: 1;
   --slaids-rest-part: var(--slaids-surface);
   --slaids-shadow-opacity: calc(var(--slaids-surface) * var(--slaids-shadow-share));
@@ -1965,6 +1966,54 @@ button.interactive-page__activate:focus-visible {
 
 .pose-box :is(.subfield, .subfield-divider) {
   opacity: calc(var(--slaids-rest-part) * var(--slaids-field, 1));
+}
+
+/*
+ * Et delfelt med slike aksentpiller tones blokk for blokk, og hver pille lag
+ * for lag: filteret, fyllet (også når det er en animert mesh, som har sin egen
+ * dekkevne som stil) og teksten. Skrivingen beskjærer de samme lagene
+ * (`textWriting.ts`). Tekstlaget er like stort som pillen, så beskjæringen
+ * regnes fra samme hjørne i alle.
+ */
+.pose-box .subfield:has(.rich-doc--pills) {
+  opacity: 1;
+  --slaids-rest-field: calc(var(--slaids-rest-part) * var(--slaids-field, 1));
+}
+
+.pose-box .rich-doc--pills > :not(.rd-heading),
+.pose-box .rich-doc--pills > .rd-heading > .rd-heading__text,
+.pose-box .rich-doc--pills > .rd-heading::before {
+  opacity: var(--slaids-rest-field, 1);
+}
+
+.pose-box .rich-doc--pills > .rd-heading::after {
+  opacity: calc(var(--slaids-accent-opacity, 1) * var(--slaids-rest-field, 1));
+}
+
+.pose-box .rich-doc--pills > .rd-heading > .mesh-animation-layer {
+  filter: opacity(var(--slaids-rest-field, 1));
+}
+
+.pose-box .rich-doc--pills > .rd-heading::before,
+.pose-box .rich-doc--pills > .rd-heading::after,
+.pose-box .rich-doc--pills > .rd-heading > * {
+  clip-path: var(--slaids-written-clip, none);
+}
+
+/*
+ * Chromium følger bare omrisset, ikke formen, når et filterlag beskjæres inne i
+ * noe som selv klipper med runde hjørner: det uskrevne av pillen ville vist
+ * seg. Kortet trenger ikke klippe her. Lagene har de samme hjørnene, og hvert
+ * delfelt klipper sitt eget innhold. `!important` fordi kortet klipper som stil.
+ */
+.pose-box :is(.zone-content--card, .card-body):has(.rich-doc--pills) {
+  overflow: visible !important;
+}
+
+.rd-heading__text {
+  display: block;
+  margin: -2px -14px;
+  padding: 2px 14px;
 }
 
 .pose-box .image-caption {

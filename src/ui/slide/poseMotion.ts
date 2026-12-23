@@ -33,7 +33,7 @@ import type { ElementId, MotionPlan, PropertyTrack, ResolvedPose, SlidePose } fr
 import type { TextAlign } from '../../domain/types'
 import { PANEL_PROPERTY, levelProperty, poseBoxes, writtenText, type PoseBox } from './elementPose'
 import type { TitleShapes } from './slideTitleShape'
-import { measureWriting, writingClips, writingKeyframes } from './textWriting'
+import { writingMoves } from './textWriting'
 import { alignMix, cardTitleMoves, slideTitleMoves } from './titleMotion'
 
 /** Tilstanden bevegelsen begynner i: `pose` med startverdien i hvert spor. */
@@ -243,8 +243,7 @@ export class PoseMotionLayer {
       }
       if (property === 'written') {
         const text = writtenText(elements.get(elementId))
-        const keyframes = text ? writingKeyframes(writingClips(measureWriting(text)), from[0], to[0]) : []
-        return text && keyframes.length > 0 ? [animate(text, keyframes, 'replace')] : []
+        return text ? writingMoves(text, from[0], to[0]).map((move) => animate(move.element, move.keyframes, 'replace')) : []
       }
       return boxes.flatMap((box) => {
         const element = elements.get(box.id)

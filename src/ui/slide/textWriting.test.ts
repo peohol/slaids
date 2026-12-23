@@ -26,6 +26,15 @@ describe('stegene i skriveeffekten', () => {
     expect(clips[4]).toBe(WRITTEN_CLIP)
   })
 
+  it('en blokk i teksten beskjæres i de samme stegene, regnet fra sitt eget hjørne', () => {
+    const steps = [step(0, 0, 10, 20), step(0, 30, 10, 50)]
+    expect(writingClips(steps, { left: 4, top: 30 })).toEqual([
+      UNWRITTEN_CLIP,
+      'path("M-4004 -4030L3996 -4030L3996 -5L-4004 -5Z")',
+      WRITTEN_CLIP,
+    ])
+  })
+
   it('kanten heller med kursiv skrift, om grunnlinjen', () => {
     // Grunnlinjen er 80 % ned, altså i 16 på den første linjen. Kanten der er 10.
     const italic = [step(0, 0, 10, 20), step(10, 0, 20, 20), step(0, 30, 10, 50)].map((one) => ({ ...one, italic: true }))

@@ -8,7 +8,14 @@
  * før bevegelsen begynner, så linjebrytningen og skriften er de samme i alle
  * steg. Et bilde, en henvisning, en skillelinje og et punktmerke er ett steg
  * hver.
+ *
+ * En beskjæring på tekstboksen ville tatt bakgrunnseffekten fra aksentpillene i
+ * den: de ville endret farge idet siste tegn var skrevet. Med slike piller
+ * (`PILL_DOC_CLASS`) beskjæres derfor hver blokk for seg, og en pille lag for
+ * lag (`WRITTEN_PROPERTY`).
  */
+
+import { PILL_DOC_CLASS, WRITTEN_PROPERTY } from './elementPose'
 
 /** Det som avdekkes samlet, selv om det er bygget av flere tegn eller ingen. */
 const WHOLE = '.rd-citation, .rd-image-wrapper, .rd-hr'
@@ -84,9 +91,15 @@ function linesOf(steps: readonly WritingStep[]): Line[] {
 
 const px = (value: number): number => Math.round(value * 100) / 100
 
+/** Hjørnet beskjæringen regnes fra, i px av tekstboksen. */
+export type Origin = Pick<Extent, 'left' | 'top'>
+const TEXT_BOX: Origin = { left: 0, top: 0 }
+
 /** Feltet som flate, med høyre kant i `rightAt(y)` når den heller. */
-const area = ({ left, top, right, bottom }: Extent, rightAt = (_y: number) => right): string =>
-  `M${px(left)} ${px(top)}L${px(rightAt(top))} ${px(top)}L${px(rightAt(bottom))} ${px(bottom)}L${px(left)} ${px(bottom)}Z`
+const area = ({ left, top, right, bottom }: Extent, origin = TEXT_BOX, rightAt = (_y: number) => right): string => {
+  const corners = [[left, top], [rightAt(top), top], [rightAt(bottom), bottom], [left, bottom]]
+  return `M${corners.map(([x, y]) => `${px(x - origin.left)} ${px(y - origin.top)}`).join('L')}Z`
+}
 
 const clip = (areas: readonly string[]): string => `path("${areas.join('')}")`
 
@@ -96,9 +109,9 @@ export const WRITTEN_CLIP = clip([area({ left: -FAR, top: -FAR, right: FAR, bott
 
 /**
  * Beskjæringen etter hvert steg. Den første er uskrevet, og den siste er hele
- * teksten.
+ * teksten. `origin` er hjørnet til boksen som beskjæres.
  */
-export function writingClips(steps: readonly WritingStep[]): string[] {
+export function writingClips(steps: readonly WritingStep[], origin: Origin = TEXT_BOX): string[] {
   const lines = linesOf(steps)
   const clips = [UNWRITTEN_CLIP]
   lines.forEach((line, index) => {
@@ -115,11 +128,11 @@ export function writingClips(steps: readonly WritingStep[]): string[] {
     const written = [
       ...(cell ? [{ left: -FAR, top: -FAR, right: FAR, bottom: cell.table.top }, ...cell.before] : []),
       { ...column, bottom: top },
-    ].flatMap((extent) => (extent.bottom > extent.top ? [area(extent)] : []))
+    ].flatMap((extent) => (extent.bottom > extent.top ? [area(extent, origin)] : []))
     const current = { ...column, top: Math.max(column.top, top - OVERLAP), bottom }
     line.edges.forEach((edge, at) => {
       const whole = at === line.edges.length - 1
-      clips.push(clip([...written, whole ? area(current) : area(current, (y) => edge.x + (edge.y - y) * edge.slant)]))
+      clips.push(clip([...written, whole ? area(current, origin) : area(current, origin, (y) => edge.x + (edge.y - y) * edge.slant)]))
     })
   })
   if (steps.length > 0) clips[clips.length - 1] = WRITTEN_CLIP
@@ -185,15 +198,35 @@ export function measureWriting(text: HTMLElement): WritingStep[] {
  * et steg, er en bevegelse snudd der, og tegnet den holdt på med, er steget den
  * alt er på vei fra.
  */
-export function writingKeyframes(clips: readonly string[], from: number, to: number): Keyframe[] {
+export function writingKeyframes(clips: readonly string[], from: number, to: number, property = 'clipPath'): Keyframe[] {
   const last = clips.length - 1
   const direction = Math.sign(to - from)
   const start = direction * Math.ceil(px(direction * from * last))
   const count = Math.abs(Math.round(to * last) - start)
   if (count === 0) return []
   return Array.from({ length: count + 1 }, (_, index) => ({
-    clipPath: clips[start + index * direction],
+    [property]: clips[start + index * direction],
     offset: index / count,
     easing: 'step-end',
   }))
+}
+
+/** Animasjonene som skriver `text` fra andelen `from` til andelen `to`. Alle har samme tid. */
+export function writingMoves(text: HTMLElement, from: number, to: number): { element: HTMLElement; keyframes: Keyframe[] }[] {
+  const steps = measureWriting(text)
+  if (!text.matches(`.${PILL_DOC_CLASS}`)) {
+    const keyframes = writingKeyframes(writingClips(steps), from, to)
+    return keyframes.length > 0 ? [{ element: text, keyframes }] : []
+  }
+  const box = text.getBoundingClientRect()
+  const unit = box.width / text.offsetWidth || 1
+  const blocks = [...text.children].flatMap((block) => {
+    if (!(block instanceof HTMLElement)) return []
+    const { left, top } = block.getBoundingClientRect()
+    const clips = writingClips(steps, { left: (left - box.left) / unit, top: (top - box.top) / unit })
+    const keyframes = writingKeyframes(clips, from, to, block.matches('.rd-heading') ? WRITTEN_PROPERTY : 'clipPath')
+    return keyframes.length > 0 ? [{ element: block, keyframes }] : []
+  })
+  // Tekstboksen selv er beskåret når teksten er uskrevet i målet.
+  return blocks.length > 0 ? [{ element: text, keyframes: [{ clipPath: 'none' }, { clipPath: 'none' }] }, ...blocks] : []
 }
