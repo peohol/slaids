@@ -18,7 +18,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createInteractiveSlide, createPresentation } from '../../domain/presentation'
 import { buildSharedSnapshot } from '../../domain/sharing'
 import { sectionAt } from '../../domain/testDecks'
-import type { Presentation } from '../../domain/types'
+import type { Presentation, SlideStart } from '../../domain/types'
 import { resetInlinedFontCache } from '../../fonts/inlineFaces'
 import { isInteractiveRuntimeActive } from '../../state/interactiveRuntime'
 import { EXIT_LABEL } from '../interactive/InteractiveRuntime'
@@ -100,13 +100,13 @@ async function settle(): Promise<void> {
  * still asynchronous, and the press below is a press by somebody who has had
  * time to aim.
  */
-async function mount(onExit: ((slideId: string) => void) | null): Promise<HTMLElement> {
+async function mount(onExit: ((slideId: string) => void) | null, slideStart?: SlideStart): Promise<HTMLElement> {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   // The shared view's deck is a snapshot, not the private document.
-  const shared = buildSharedSnapshot(deck())
+  const shared = buildSharedSnapshot({ ...deck(), ...(slideStart ? { slideStart } : {}) })
   act(() => root!.render(<PresentationPlayer deck={shared} shareUrl={null} onExit={onExit} />))
   await settle()
   return container!
@@ -172,6 +172,19 @@ describe('en interaktiv slide i spilleren, uten vei ut (den delte visningen)', (
     expect(pageOf(host)).toBe(2)
     expect(document.activeElement?.getAttribute('data-testid')).toBe('activate-interactive')
     press('ArrowRight')
+    expect(pageOf(host)).toBe(3)
+  })
+
+  it('får kjøre ferdig før neste slide begynner av seg selv (§ 24.3)', async () => {
+    const host = await mount(null, { kind: 'auto', waitMs: 80 })
+    const elapse = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+    await toInteractivePage()
+    click(host, 'activate-interactive')
+    await elapse(200)
+    expect(pageOf(host)).toBe(2)
+    click(host, 'exit-interactive')
+    expect(pageOf(host)).toBe(2)
+    await elapse(200)
     expect(pageOf(host)).toBe(3)
   })
 

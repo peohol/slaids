@@ -31,6 +31,7 @@ import { storedCitationStyle } from './citationStyle'
 import { cardSurfaceEffectsOrNeutral, themeSurfaceEffectsOrNeutral } from './surfaceEffect'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, themeFontsOrDefault } from './fonts'
 import { boxShadowOrDefault } from './boxShadow'
+import { repairedSlideStart } from './slideStart'
 import { repairedTransition } from './transitions'
 import { logoSettingsWithDefaults } from './logo'
 import {
@@ -883,6 +884,14 @@ const migrate32to33: MigrationFn = (data) => ({
   ),
 })
 
+/**
+ * v33 → v34: slides som begynner av seg selv (§ 24.3).
+ *
+ * Feltene er valgfrie, og fravær er et trykk, som før, så ingenting skrives inn.
+ * Versjonsnummeret verner valgene mot en eldre Slaids, som i v31.
+ */
+const migrate33to34: MigrationFn = (data) => ({ ...data, schemaVersion: 34 })
+
 function withoutLegacySteps(slide: unknown): unknown {
   if (!isRecord(slide) || !('presentationSteps' in slide)) return slide
   const { presentationSteps: _steps, ...rest } = slide
@@ -968,6 +977,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   30: migrate30to31,
   31: migrate31to32,
   32: migrate32to33,
+  33: migrate33to34,
 }
 
 export interface MigrationOptions {
@@ -1021,7 +1031,7 @@ export function repairPresentation(data: Raw, options: MigrationOptions = {}): R
   const slides = asArray(repaired.slides).map(repairedSlidePlayback)
   const front = (slides[0] ?? {}) as Raw
   return {
-    ...withRepairedTransition(repaired, 'transition'),
+    ...withRepaired(withRepaired(repaired, 'transition', repairedTransition), 'slideStart', repairedSlideStart),
     /* The front page is rebuilt rather than refused, for the same reason the
        theme's colours are coerced: a deck whose first slide is not a section is
        one the schema refuses, and an otherwise perfectly readable document
@@ -1048,7 +1058,7 @@ export function repairPresentation(data: Raw, options: MigrationOptions = {}): R
 /**
  * Avspillingen på én slide (§ 24.1 og § 24.2), reparert ved innlasting.
  *
- * Overgangsinnstillingene leses leniently (`repairedTransition`): en ugyldig
+ * Overgangen og starten leses leniently (`repairedTransition`, `repairedSlideStart`): en ugyldig
  * innstilling blir arv i stedet for å gjøre dokumentet uåpnelig – de er
  * avspillingspynt, ikke innhold. Nøkkelbildene avstemmes uten `before`
  * (`reconcileSlideKeyframes`): det som gjelder noe som ikke finnes på sliden,
@@ -1060,7 +1070,11 @@ function repairedSlidePlayback(slide: unknown): unknown {
   if (!slide || typeof slide !== 'object' || Array.isArray(slide)) return slide
   const raw = slide as Raw
   const keys = raw.kind === 'section' ? ['transition', 'sectionTransition'] : ['transition']
-  const repaired = keys.reduce(withRepairedTransition, raw)
+  const repaired = withRepaired(
+    keys.reduce((owner, key) => withRepaired(owner, key, repairedTransition), raw),
+    'start',
+    repairedSlideStart,
+  )
   if (repaired.keyframes === undefined) return repaired
   if (repaired.kind === 'content' && contentSlideSchema.safeParse(repaired).success) {
     return reconcileSlideKeyframes(null, repaired as unknown as ContentSlide)
@@ -1072,11 +1086,11 @@ function repairedSlidePlayback(slide: unknown): unknown {
 }
 
 /** `owner` med feltet `key` reparert, eller uten det når det ikke kan leses. */
-function withRepairedTransition(owner: Raw, key: string): Raw {
+function withRepaired(owner: Raw, key: string, repair: (value: unknown) => object | undefined): Raw {
   if (!(key in owner)) return owner
   const { [key]: stored, ...rest } = owner
-  const transition = repairedTransition(stored)
-  return transition ? { ...rest, [key]: transition } : rest
+  const value = repair(stored)
+  return value ? { ...rest, [key]: value } : rest
 }
 
 function clampScale(

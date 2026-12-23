@@ -3,8 +3,9 @@
  * på scenen, eller på overgangen til nøkkelbildet når ingenting er det.
  *
  * Overgangen inn til selve sliden (`TransitionGroup`) er en annen enn den
- * mellom nøkkelbildene. Den står ved det første nøkkelbildet, der sliden
- * kommer inn, og er det eneste valget på slider uten nøkkelbilder.
+ * mellom nøkkelbildene. Den og valget av når sliden starter
+ * (`SlideStartGroup`) står ved det første nøkkelbildet, der sliden kommer inn,
+ * og er det eneste som kan velges på slides uten nøkkelbilder.
  */
 
 import { useEffect, useRef } from 'react'
@@ -15,6 +16,7 @@ import type { ElementId } from '../../../domain/keyframes/types'
 import { useEditorStore } from '../../../state/store'
 import { Icon } from '../../components/Icon'
 import { MenuButton } from '../../components/MenuButton'
+import { SlideStartGroup } from '../SlideStartGroup'
 import { ThemeGroup } from '../theme/ThemeGroup'
 import { useThemeShell } from '../theme/themeWorkspaceContext'
 import { useThemeWorkspace } from '../theme/themeWorkspaceStore'
@@ -37,7 +39,7 @@ export function KeyframesWorkspace({ derivedPage }: { derivedPage: boolean }) {
       <div className="kf-workspace" data-testid="keyframes-workspace" data-kind="derived">
         <p className="hint kf-workspace__why">
           Denne siden lages automatisk av Slaids. Den har ingen nøkkelbilder og ingen egen overgang; den arver
-          overgangen fra inndelingen den hører til og fra presentasjonen.
+          overgangen fra inndelingen den hører til og fra presentasjonen, og starter slik presentasjonen sier.
         </p>
       </div>
     )
@@ -46,6 +48,7 @@ export function KeyframesWorkspace({ derivedPage }: { derivedPage: boolean }) {
     return (
       <div className="theme-workspace__groups" data-testid="keyframes-workspace" data-kind="none">
         <TransitionGroup slideId={slideId} />
+        <SlideStartGroup slideId={slideId} />
         <ThemeGroup id="keyframes-none" title="Nøkkelbilder">
           <p className="hint kf-workspace__why">
             Miniapper og videoslider styrer selv hva som skjer på dem, så de har ingen nøkkelbilder. Overgangen inn til
@@ -70,6 +73,7 @@ export function KeyframesWorkspace({ derivedPage }: { derivedPage: boolean }) {
           <>
             {keyframe ? <FirstKeyframe /> : <EmptyState editing={editing} />}
             <TransitionGroup slideId={slideId} />
+            <SlideStartGroup slideId={slideId} />
           </>
         )}
         <ElementsGroup editing={editing} />

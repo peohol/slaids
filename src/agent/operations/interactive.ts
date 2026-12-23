@@ -168,7 +168,7 @@ async function resolveSource(input: {
 }
 
 /** What an agent gets back after writing a slide: where it is, and what it holds. */
-export interface InteractiveSlideView extends SlidePlacement, Omit<InteractiveSlideSummary, 'index' | 'transition'> {}
+export interface InteractiveSlideView extends SlidePlacement, Omit<InteractiveSlideSummary, 'index' | 'transition' | 'start'> {}
 
 /* ------------------------------------------------------------------ *
  * add_interactive_slide

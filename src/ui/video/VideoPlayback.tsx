@@ -74,6 +74,13 @@ export interface VideoPlaybackCapability {
    * sted for dem; da står knappene i plassholderen.
    */
   reportCramped: ((key: string, video: VideoMedia | null) => void) | null
+  /** En video melder at den spiller (også på pause), og at den er ferdig eller avsluttet. */
+  reportPlaying: (key: string, playing: boolean) => void
+  /**
+   * En video spiller, står stort, eller er i ferd med å starte av seg selv. Så
+   * lenge begynner ikke neste side av seg selv (§ 24.3).
+   */
+  busy: boolean
 }
 
 const VideoPlaybackContext = createContext<VideoPlaybackCapability | null>(null)

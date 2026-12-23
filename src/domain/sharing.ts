@@ -116,9 +116,10 @@ export function buildSharedSnapshot(
     // Alltid skrevet ut, også nummerert: delingsfunksjonen bruker eierens valg
     // bare for en kopi publisert før valget fulgte presentasjonen.
     citationStyle: deckCitationStyle(published),
-    // Presentasjonens standardovergang (§ 24.1 G); slidenes egne overganger og
-    // nøkkelbilder står i slidene. Fraværende er ingen overgang, som før.
+    // Presentasjonens standardovergang (§ 24.1 G) og når slidene begynner (§ 24.3);
+    // slidenes egne valg og nøkkelbilder står i slidene.
     ...(published.transition ? { transition: published.transition } : {}),
+    ...(published.slideStart ? { slideStart: published.slideStart } : {}),
     publishedAt,
   }
   // The same defensive round-trip the repository does before a write: what
@@ -152,6 +153,7 @@ const envelopeSchema = z.object({
   shareQrPage: z.boolean().optional(),
   /* Valideres av presentasjonsskjemaet sammen med resten av dekket. */
   transition: z.unknown().optional(),
+  slideStart: z.unknown().optional(),
   assets: z.unknown(),
 })
 
@@ -183,6 +185,7 @@ export function parseSharedSnapshot(input: unknown): Result<SharedPresentationSn
     slides: parsed.slides,
     references: parsed.references,
     ...(parsed.transition === undefined ? {} : { transition: parsed.transition }),
+    ...(parsed.slideStart === undefined ? {} : { slideStart: parsed.slideStart }),
     sandbox: [],
     ideas: [],
     assets: parsed.assets,
@@ -203,6 +206,7 @@ export function parseSharedSnapshot(input: unknown): Result<SharedPresentationSn
     ...(parsed.citationStyle ? { citationStyle: parsed.citationStyle } : {}),
     ...(parsed.shareQrPage === false ? { shareQrPage: false } : {}),
     ...(deck.transition ? { transition: deck.transition } : {}),
+    ...(deck.slideStart ? { slideStart: deck.slideStart } : {}),
     assets: deck.assets,
     publishedAt: parsed.publishedAt,
   })

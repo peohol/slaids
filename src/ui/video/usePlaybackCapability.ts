@@ -108,6 +108,23 @@ export function usePlaybackCapability({
       ? firstReady(autoplayKeys, readiness)
       : null
 
+  const [playing, setPlaying] = useState<readonly string[]>(NONE)
+  const reportPlaying = useCallback(
+    (key: string, plays: boolean) =>
+      setPlaying((current) => {
+        if (current.includes(key) === plays) return current
+        return plays ? [...current, key] : current.filter((each) => each !== key)
+      }),
+    [],
+  )
+  // Umålt regnes med: en video som skal starte av seg selv, skal ikke rekke å bli bladd forbi.
+  const autoplayPending =
+    activation !== null &&
+    allowedProviders.length > 0 &&
+    claimed !== activation &&
+    autoplayKeys.some((key) => (readiness[key] ?? 'unknown') !== 'not-ready')
+  const busy = largeOpen || playing.length > 0 || autoplayPending
+
   return useMemo(
     () => ({
       playerOrigin,
@@ -123,6 +140,8 @@ export function usePlaybackCapability({
       closeLarge,
       notify,
       reportCramped,
+      reportPlaying,
+      busy,
     }),
     [
       activation,
@@ -130,6 +149,7 @@ export function usePlaybackCapability({
       allowedProviders,
       autoplayChoice,
       autoplayProviders,
+      busy,
       claimAutoplay,
       closeLarge,
       largeOpen,
@@ -138,6 +158,7 @@ export function usePlaybackCapability({
       playerOrigin,
       reportAutoplayReady,
       reportCramped,
+      reportPlaying,
     ],
   )
 }

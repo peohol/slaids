@@ -99,7 +99,7 @@ export async function playDeckForward(page: Page, built: KeyframesDeck): Promise
       // Uten ventetid går den rett videre.
       if (next?.waitMs !== 0) expect(arrived, `${name}, i nøkkelbilde ${to}`).toBe(`${number}:${to} ${next?.waitMs ? 'waiting' : 'rest'}`)
     }
-    // Det siste nøkkelbildet går aldri videre av seg selv.
+    // Uten valget i § 24.3 venter neste side på et trykk.
     expect(await after(page, 60_000)).toBe(`${number}:${entries.length + 1} rest`)
     await press(page, 'ArrowRight')
   }

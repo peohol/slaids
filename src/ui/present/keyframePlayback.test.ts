@@ -4,7 +4,7 @@ import type { Keyframe, KeyframeEntry } from '../../domain/keyframes/types'
 import { createLeaf } from '../../domain/layout'
 import { authoredPage, type DeckPage } from '../../domain/pages'
 import { createSection, createSlide } from '../../domain/presentation'
-import { canGoNext, nextDeadline, playback, playEntry, playingPlan, startPlayback, type Playback } from './keyframePlayback'
+import { canGoNext, nextDeadline, playback, playEntry, playingPlan, startPlayback, type Playback, type SlideStarts } from './keyframePlayback'
 import type { NavigationCommand } from './presentationCursor'
 
 const CLICK: KeyframeEntry = {}
@@ -30,8 +30,13 @@ const plainPage = (): DeckPage => authoredPage(createSection({ title: 'Del' }))
 class Player {
   now = 1000
   state: Playback
-  constructor(readonly pages: readonly DeckPage[], start = { page: 0, step: 0 }, readonly reducedMotion = false) {
-    this.state = startPlayback(start, pages, this.now)
+  constructor(
+    readonly pages: readonly DeckPage[],
+    start = { page: 0, step: 0 },
+    readonly reducedMotion = false,
+    readonly starts: SlideStarts = new Map(),
+  ) {
+    this.state = startPlayback(start, pages, this.now, null, starts)
   }
   /** Side, nøkkelbilde, fase og om videreføringen er stanset, i kort form. */
   get at(): string {
@@ -39,12 +44,17 @@ class Player {
     return `${cursor.page}.${cursor.step} ${phase.kind}${held ? ' held' : ''}`
   }
   press(command: NavigationCommand): string {
-    this.state = playback(this.state, { kind: 'command', command, now: this.now, reducedMotion: this.reducedMotion }, this.pages)
+    this.state = playback(this.state, { kind: 'command', command, now: this.now, reducedMotion: this.reducedMotion }, this.pages, this.starts)
     return this.at
   }
   /** Slideovergangen melder fra. */
-  settle(motion = this.state.motion): string {
-    this.state = playback(this.state, { kind: 'page-settled', motion, now: this.now }, this.pages)
+  settle(motion = this.state.motion, skippedMs?: number): string {
+    this.state = playback(this.state, { kind: 'page-settled', motion, now: this.now, skippedMs }, this.pages, this.starts)
+    return this.at
+  }
+  /** En video eller miniapp på siden begynner eller er ferdig. */
+  busy(busy: boolean): string {
+    this.state = playback(this.state, { kind: 'busy', busy, now: this.now }, this.pages, this.starts)
     return this.at
   }
   /** La tiden gå, med én tidtaker om gangen, slik spilleren gjør. */
@@ -52,7 +62,7 @@ class Player {
     const end = this.now + ms
     for (let deadline = nextDeadline(this.state); deadline !== null && deadline <= end; deadline = nextDeadline(this.state)) {
       this.now = deadline
-      this.state = playback(this.state, { kind: 'clock', deadline, now: deadline, reducedMotion: this.reducedMotion }, this.pages)
+      this.state = playback(this.state, { kind: 'clock', deadline, now: deadline, reducedMotion: this.reducedMotion }, this.pages, this.starts)
     }
     this.now = end
     return this.at
@@ -319,5 +329,91 @@ describe('vilkårlige trykk', () => {
     p.wait(1_000_000)
     expect(p.state.phase.kind).toBe('rest')
     expect(p.state.cursor.page).toBe(page)
+  })
+})
+
+describe('slides som begynner av seg selv', () => {
+  /** Alle sidene unntatt den første begynner av seg selv, `waitMs` etter at den før er ferdig. */
+  const automatic = (pages: readonly DeckPage[], waitMs: number): Player =>
+    new Player(pages, undefined, false, new Map(pages.slice(1).map(({ id }) => [id, waitMs])))
+
+  it('går gjennom hele dekket uten et trykk, og stopper på siste side', () => {
+    const player = automatic([plainPage(), pageOf(auto(100, 300)), plainPage()], 2000)
+    expect(player.at).toBe('0.0 waiting')
+    expect(player.wait(1999)).toBe('0.0 waiting')
+    expect(player.wait(1)).toBe('1.0 moving')
+    // Slideovergangen er scenens: ventetiden begynner når den melder seg ferdig.
+    expect(player.wait(5000)).toBe('1.0 moving')
+    expect(player.settle()).toBe('1.0 waiting')
+    expect(player.wait(100)).toBe('1.1 moving')
+    // 2000 ms fra bevegelsen er ferdig, ikke fra den begynte.
+    expect(player.wait(300 + 1999)).toBe('1.1 waiting')
+    expect(player.wait(1)).toBe('2.0 moving')
+    expect(player.settle()).toBe('2.0 rest')
+    expect(player.wait(600_000)).toBe('2.0 rest')
+  })
+
+  it('holder rytmen når slideovergangen er utelatt', () => {
+    const player = automatic([plainPage(), plainPage(), plainPage()], 3000)
+    player.wait(3000)
+    expect(player.settle(undefined, 1000)).toBe('1.0 waiting')
+    expect(player.wait(3999)).toBe('1.0 waiting')
+    expect(player.wait(1)).toBe('2.0 moving')
+  })
+
+  it('venter på et nøkkelbilde som starter ved klikk, og går så videre', () => {
+    const player = automatic([pageOf(CLICK), plainPage()], 500)
+    expect(player.at).toBe('0.0 rest')
+    expect(player.wait(60_000)).toBe('0.0 rest')
+    expect(player.press('next')).toBe('0.1 moving')
+    expect(player.wait(300 + 500)).toBe('1.0 moving')
+  })
+
+  it('går bare til siden som er valgt automatisk', () => {
+    const pages = [plainPage(), plainPage(), plainPage()]
+    const player = new Player(pages, undefined, false, new Map([[pages[2].id, 0]]))
+    expect(player.at).toBe('0.0 rest')
+    player.press('next')
+    expect(player.settle()).toBe('1.0 waiting')
+    expect(player.wait(0)).toBe('2.0 moving')
+  })
+
+  it('stanser når foredragsholderen går bakover, og fortsetter når hen går fremover', () => {
+    const player = automatic([plainPage(), plainPage(), plainPage()], 1000)
+    player.wait(1000)
+    player.settle()
+    expect(player.press('prev')).toBe('0.0 moving held')
+    expect(player.settle()).toBe('0.0 rest held')
+    expect(player.wait(60_000)).toBe('0.0 rest held')
+    expect(player.press('next')).toBe('1.0 moving')
+    expect(player.settle()).toBe('1.0 waiting')
+  })
+
+  it('et trykk fremover under ventetiden går straks, uten at tidtakeren går av etterpå', () => {
+    const player = automatic([plainPage(), plainPage(), plainPage()], 1000)
+    player.wait(400)
+    expect(player.press('next')).toBe('1.0 moving')
+    player.settle()
+    expect(player.wait(999)).toBe('1.0 waiting')
+  })
+
+  it('lar en video eller miniapp bli ferdig, og begynner ventetiden først da', () => {
+    const player = automatic([plainPage(), plainPage()], 1000)
+    player.wait(900)
+    expect(player.busy(true)).toBe('0.0 rest')
+    expect(player.wait(60_000)).toBe('0.0 rest')
+    expect(player.busy(false)).toBe('0.0 waiting')
+    expect(player.wait(999)).toBe('0.0 waiting')
+    expect(player.wait(1)).toBe('1.0 moving')
+  })
+
+  it('lar nøkkelbildene gå sin gang mens en video spiller, men ikke neste side', () => {
+    const player = automatic([pageOf(auto(200, 300)), plainPage()], 0)
+    player.wait(100)
+    expect(player.busy(true)).toBe('0.0 waiting')
+    expect(player.wait(100)).toBe('0.1 moving')
+    expect(player.wait(60_000)).toBe('0.1 rest')
+    expect(player.busy(false)).toBe('0.1 waiting')
+    expect(player.wait(0)).toBe('1.0 moving')
   })
 })

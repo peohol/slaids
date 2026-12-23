@@ -113,7 +113,7 @@ function hasVideoField(input: VideoInput): boolean {
 }
 
 /** Det en agent får tilbake etter å ha skrevet en videoslide: hvor den er, og hva den viser. */
-export interface VideoSlideView extends SlidePlacement, Omit<VideoSlideSummary, 'index' | 'transition'> {}
+export interface VideoSlideView extends SlidePlacement, Omit<VideoSlideSummary, 'index' | 'transition' | 'start'> {}
 
 function slideView(presentation: Presentation, slideId: string): VideoSlideView | null {
   const slide = findVideoSlide(presentation, slideId)

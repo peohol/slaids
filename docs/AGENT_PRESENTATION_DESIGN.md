@@ -597,6 +597,14 @@ Standard er momentant sideskift. En rolig `crossfade` eller `fade-through` (via 
 - Ikke gi enkeltslides egne overganger for effektens skyld. En overgang skal ikke legges merke til.
 - Slides med video skifter alltid momentant, og redusert bevegelse gjør alle skift momentane.
 
+### Slides som begynner av seg selv
+
+En slide venter på et trykk som standard. Med `set_slide_start` kan den i stedet begynne når alt på siden før er ferdig, for én slide eller hele presentasjonen.
+
+- La den som presenterer, styre takten. Velg automatisk bare når brukeren ber om det, for eksempel til en skjerm uten foredragsholder.
+- Gi publikum tid til å lese siden før. Standarden på tre sekunder passer til lite tekst; en tettere side trenger mer.
+- Skal alt gå uten trykk, må også nøkkelbildene ha automatisk start.
+
 ### Nøkkelbilder
 
 Et nøkkelbilde sier hvordan hele sliden ser ut på ett tidspunkt. Slaids lager bevegelsen mellom dem, og publikum går videre med samme trykk som ellers. Vanlige slides og inndelinger kan ha nøkkelbilder; miniapper, videoslides og avledede sider kan ikke.

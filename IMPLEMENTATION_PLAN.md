@@ -5497,7 +5497,8 @@ enkel navigasjon, stabile overganger.
 
 Utenfor denne omgangen: animert sonegeometri, skriftstørrelse, farge, rotasjon
 og zoom; animasjon av enkeltord eller tekstutvalg; egne kurver; tradisjonell
-tidslinje; PDF-side per nøkkelbilde; automatisk videreføring til neste slide.
+tidslinje; PDF-side per nøkkelbilde. (Automatisk videreføring til neste slide
+kom i § 24.3.)
 Bakgrunn, logo og fremdriftsindikator er som før i alle nøkkelbilder.
 
 **Hva som er låst, og hva som er åpent.** A–I, K og M–O er låst når denne
@@ -5780,15 +5781,17 @@ interface Playback {
   phase: { kind: 'rest' } | { kind: 'moving'; until: number } | { kind: 'waiting'; until: number }
   held: boolean                               // automatisk videreføring er stanset
   clickWaitMs: number | null                  // satt når sekvensen spilles uten trykk
+  busy: boolean                               // en video eller miniapp er i gang (§ 24.3)
 }
 type PlaybackEvent =
   | { kind: 'command'; command: NavigationCommand; now; reducedMotion? }
   | { kind: 'clock'; deadline: number; now; reducedMotion? }   // fristen tidtakeren ble satt for
-  | { kind: 'page-settled'; motion: CursorMotion; now }        // slideovergangen for denne bevegelsen
-startPlayback(cursor, pages, now, clickWaitMs?): Playback      // åpning, «Spill fra start», «Spill herfra»
+  | { kind: 'page-settled'; motion: CursorMotion; now; skippedMs? }   // slideovergangen for denne bevegelsen
+  | { kind: 'busy'; busy: boolean; now }                       // en video eller miniapp begynte eller er ferdig
+startPlayback(cursor, pages, now, clickWaitMs?, starts?): Playback   // åpning, «Spill fra start», «Spill herfra»
 playEntry(cursor, pages, now, reducedMotion?): Playback        // «Vis overgang»: spiller den ene og blir stående
 playingPlan(state, pages): MotionPlan | null                   // det rendreren skal vise nå
-playback(state, event, pages): Playback
+playback(state, event, pages, starts?): Playback               // `starts`: sidene som begynner av seg selv (§ 24.3)
 nextDeadline(state): number | null
 ```
 
@@ -5798,7 +5801,7 @@ nextDeadline(state): number | null
 | Neste i ro eller under ventetid | Neste nøkkelbilde, ellers neste slide. `held` oppheves |
 | Forrige, når som helst | Forrige nøkkelbilde, ellers forrige slides siste. `held` settes |
 | Overgangen er ferdig, og neste nøkkelbilde er automatisk | `waiting` i `waitMs`, så videre, med mindre `held` |
-| Siste nøkkelbilde | Stopper. Aldri automatisk til neste slide |
+| Siste nøkkelbilde | Stopper, med mindre neste slide begynner av seg selv (§ 24.3) |
 | Slide kommer inn forfra | Nøkkelbilde 1. Automatisk ventetid begynner når slideovergangen er ferdig |
 | Slide kommer inn bakfra, `End`, hopp til et bestemt nøkkelbilde | Riktig tilstand uten animasjon, og `held` |
 | `Home`, hopp til en slide | Nøkkelbilde 1 uten animasjon, automatisk videreføring som normalt |
@@ -6314,6 +6317,90 @@ Deretter endres bare forskyvningen i nøkkelbilde 4, og alt annet er uendret.
   aktive tegnes bare miniatyrene i og nær synsfeltet.
 - Redusert bevegelse, stor skjerm, telefon (avspilling) og tastatur.
 - Editoren, REST og MCP gir samme dokument for samme endring.
+
+---
+
+## 24.3\. Slides som begynner av seg selv (23.12.2026)
+
+**Status: bygget (23.12.2026).** Eierens bestilling: neste slide skal kunne
+begynne automatisk når det siste nøkkelbildet i den forrige er ferdig, så hele
+presentasjonen kan gå av seg selv når man ønsker det.
+
+### A. Valget
+
+- Valget ligger på sliden som *kommer*, som overgangen (§ 24.1) og et
+  nøkkelbildes `start` (§ 24.2): `click` venter på et trykk, `auto` begynner av
+  seg selv når siden før er ferdig.
+- To nivåer: slidens eget valg, ellers presentasjonens, ellers `click`.
+  Inndelingene har ikke noe eget nivå.
+- `waitMs` er hvor lenge siden før står etter at alt på den er ferdig, 0–600 000
+  ms. Standarden er 3000 ms, ikke 0: en slide uten nøkkelbilder er ferdig idet
+  den kommer inn og ville ellers blinket forbi.
+- Avledede sider (referanser og QR-siden) følger presentasjonens valg. Forsidens
+  eget valg har ingen virkning; den vises når presentasjonen åpnes.
+- Nøkkelbilder som venter på et trykk, venter fortsatt. Skal alt gå uten trykk,
+  må også de være automatiske, og editoren sier hvilke slides det gjelder.
+
+### B. Datamodell
+
+Skjemaversjon **34**, med bare valgfrie felter. En eldre presentasjon åpnes
+uendret, og alt venter på et trykk som før.
+
+```ts
+type SlideStartKind = 'click' | 'auto'
+interface SlideStart { kind: SlideStartKind; waitMs?: number }  // lagres bare når den avviker fra 3000
+
+DeckSource.slideStart?: SlideStart       // mangler = click
+Slide.start?: SlideStart                 // alle fire slags slides; mangler = følger presentasjonen
+```
+
+Regler, grenser, lagret form, reparasjon og arv ligger i
+`src/domain/slideStart.ts`. En ugyldig lagret verdi blir arv ved innlasting.
+Kommandoene er `setDeckSlideStart` og `setSlideStart`; `null` fjerner valget på
+nivået. En ugyldig verdi avvises med `INVALID_SLIDE_START` (422). Et duplikat
+beholder slidens valg. Delte presentasjoner får valgene med i øyeblikksbildet.
+
+### C. Avspilling
+
+Den samme tilstandsmaskinen som i § 24.2 G avgjør det. Den får vite hvilke sider
+som begynner av seg selv, og ventetiden før hver (`automaticStarts`).
+
+| Hendelse | Resultat |
+|---|---|
+| Siste nøkkelbilde er ferdig, og neste side er `auto` | `waiting` i `waitMs`, så neste side med sin overgang |
+| En side uten nøkkelbilder er kommet inn | Som over; tiden løper fra slideovergangen er ferdig |
+| En video eller miniapp er i gang på siden (`busy`) | Neste side venter. Hele `waitMs` begynner når den er ferdig |
+| Neste under ventetiden | Neste side straks |
+| Forrige, eller `End` | `held`: ingenting går av seg selv før neste trykk fremover |
+| Siste side | Blir stående. Ingen gjentakelse |
+
+- En video er i gang fra den startes til den er ferdig eller lukkes, også på
+  pause. Stor visning holder siden til den lukkes. En video som skal starte av seg selv,
+  regnes med fra siden kommer inn. Får den ikke starte, holder den ikke
+  presentasjonen igjen. Google Drive melder ikke når en video er ferdig, så den
+  holder siden til den lukkes.
+- En miniapp er i gang fra den startes til den avsluttes. Står bare forsiden der,
+  går presentasjonen videre.
+- Redusert bevegelse endrer ikke rytmen: tiden en utelatt overgang mellom
+  nøkkelbilder eller slides ville tatt, legges til ventetiden (§ 24.2 G).
+- Forhåndsvisningen i editoren gjelder én slide og går aldri videre til neste.
+- Lokal og delt visning er samme spiller.
+
+### D. Editoren
+
+Gruppen «Sliden starter» står ved siden av «Overgang» i flaten «Nøkkelbilder»,
+også for slides som ikke kan ha nøkkelbilder. Den har én rad for sliden («Som
+presentasjonen», «Ved klikk», «Automatisk») og én for hele presentasjonen («Ved
+klikk», «Automatisk»), med ventetiden i sekunder når valget er automatisk. Er
+presentasjonens valg automatisk, lister gruppen slidene der nøkkelbilder fortsatt
+venter på et trykk. Filmstripen merker slides som begynner av seg selv.
+
+### E. Agentene
+
+`set_slide_start` skriver valget for presentasjonen (`scope: deck`) eller én slide
+(`scope: slide`) over de samme kommandoene. `inspect_slide` og `get_presentation`
+viser eget valg og det som gjelder, alltid med ventetiden for `auto`. En agent
+lar presentasjonen gå av seg selv bare når brukeren har bedt om det.
 
 ---
 
@@ -10055,7 +10142,8 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
   `add_reference`, `update_reference`, `delete_reference`, `upload_asset`,
   `create_svg_asset`, `set_zone_asset`, `add_interactive_slide`,
   `set_interactive_slide`, `set_transition` (§ 24.1 J), `set_keyframes`,
-  `edit_keyframes`, `manage_keyframe_presets` (§ 24.2 M).
+  `edit_keyframes`, `manage_keyframe_presets` (§ 24.2 M), `set_slide_start`
+  (§ 24.3 E).
 - En interaktiv slide (§ 8.7) listes og inspiseres med navn, filnavn og
   `htmlByteSize`, aldri med kilden; de to operasjonene tar kilden inn gjennom
   den samme døren som opplastingsdialogen, og `render_slide_preview` tegner

@@ -24,7 +24,9 @@ import { slideKeyframes } from '../../domain/keyframes/pose'
 import { authoredPage, type DeckPage } from '../../domain/pages'
 import { useEditorStore, useShownPresentation } from '../../state/store'
 import { notify } from '../../state/toast'
-import type { Presentation, Slide } from '../../domain/types'
+import { CLICK_START, effectiveSlideStart } from '../../domain/slideStart'
+import type { Presentation, Slide, SlideStart } from '../../domain/types'
+import { describeSlideStart } from './SlideStartGroup'
 import { useContainerBox } from '../slide/useFitScale'
 import { Icon } from '../components/Icon'
 import { MenuButton } from '../components/MenuButton'
@@ -141,17 +143,24 @@ function useFollowedEntry(
  * that could only ever be refused is not offered.
  */
 /**
- * Små merker i nummerraden (§ 24.1 I, § 24.2 J): en side som har sin egen
- * overgang, og hvor mange nøkkelbilder den har. Ingenting for sider som bare arver og ikke har noen: det er de fleste, og de
- * skal se ut som før.
+ * Små merker i nummerraden (§ 24.1 I, § 24.2 J, § 24.3): en side som har sin egen
+ * overgang eller begynner av seg selv, og hvor mange nøkkelbilder den har.
+ * Ingenting for alle andre: det er de fleste, og de skal se ut som før.
  */
-function PresentationMarks({ slide }: { slide: Slide }) {
+function PresentationMarks({ slide, start }: { slide: Slide; start: SlideStart }) {
   const count = keyframeCount(slide)
   const label = count === 1 ? 'Ett nøkkelbilde' : `${count} nøkkelbilder`
   const ownTransition = slide.transition !== undefined || (slide.kind === 'section' && slide.sectionTransition !== undefined)
-  if (count === 0 && !ownTransition) return null
+  const automatic = start.kind === 'auto'
+  const startLabel = `Starter ${describeSlideStart(start)}`
+  if (count === 0 && !ownTransition && !automatic) return null
   return (
     <span className="filmstrip__marks">
+      {automatic && (
+        <span className="filmstrip__mark" data-testid="filmstrip-start" role="img" aria-label={startLabel} title={startLabel}>
+          <Icon name="play" size={12} />
+        </span>
+      )}
       {ownTransition && (
         <span
           className="filmstrip__mark"
@@ -176,6 +185,7 @@ function PresentationMarks({ slide }: { slide: Slide }) {
 function SlideThumb({
   slide,
   drawn,
+  start,
   index,
   active,
   width,
@@ -187,6 +197,8 @@ function SlideThumb({
   slide: Slide
   /** Sliden slik den tegnes: den samme, eller et utkast av den mens et fyll dras (`useShownPresentation`). */
   drawn: Slide
+  /** Når sliden begynner. Forsiden vises først, så den begynner aldri av seg selv. */
+  start: SlideStart
   index: number
   active: boolean
   /** How wide the thumbnail is drawn — a column on the desktop, the overview's
@@ -254,7 +266,7 @@ function SlideThumb({
           <div className="filmstrip__index">
             <span className="filmstrip__number">{index + 1}</span>
             {badged && <span className="filmstrip__badge">{pageKindName(slide.kind, index)}</span>}
-            <PresentationMarks slide={slide} />
+            <PresentationMarks slide={slide} start={start} />
             {!frontPage && (
               <span className="filmstrip__grip" aria-hidden="true" data-drag-activation="immediate">
                 <Icon name="handle" size={14} />
@@ -529,6 +541,7 @@ export function Filmstrip({
                   key={slide.id}
                   slide={slide}
                   drawn={drawn}
+                  start={index === 0 ? CLICK_START : effectiveSlideStart(presentation, slide)}
                   index={index}
                   active={active}
                   width={layout.width}
