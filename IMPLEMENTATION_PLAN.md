@@ -5495,9 +5495,10 @@ Bakgrunn, logo og fremdriftsindikator er som før i alle nøkkelbilder.
 
 **Hva som er låst, og hva som er åpent.** A–I, K og M–O er låst når denne
 paragrafen er slått sammen. J (redigeringsflaten) skiller mellom det
-bestillingen avgjør, og utformingen, som er åpen til eieren har vurdert den
-interaktive prototypen. Endringer i det låste går gjennom tråd A og føres inn
-her før noen bygger på dem.
+bestillingen avgjør, og utformingen, som ble valgt etter at eieren hadde vurdert
+en interaktiv prototype. Prototypen er slettet etter at nøkkelbilder kom i
+appen; denne paragrafen og koden er fasit. Endringer i det låste går gjennom
+tråd A og føres inn her før noen bygger på dem.
 
 ### Begreper
 
@@ -5960,8 +5961,7 @@ viktigste:
 
 **Valgt etter at eieren har vurdert prototypen** (D1):
 
-- Prototypen (`prototypes/keyframes`) er fasit for plassering, ordlyd og
-  utseende. Kontrollene står som grupper side om side, slik temaflaten gjør det.
+- Kontrollene står som grupper side om side, slik temaflaten gjør det.
   Uten valgt element gjelder de overgangen til nøkkelbildet, med element gjelder
   de elementet, så flaten aldri viser begge deler samtidig.
 - Det sekundære valget «Bruk på» står som en meny i hver gruppe.
@@ -6004,7 +6004,7 @@ viktigste:
   drag ikke fått valgt akse. Låsen skifter først når vinduet har minst 5
   slide-px bevegelse og den andre aksen er minst 1,8 ganger så stor. Posisjonen
   langs aksen man forlater, står. Å trykke eller slippe Shift midt i et drag gir
-  ingen hopp. Tallene er de prototypen er prøvd med.
+  ingen hopp. Tallene er prøvd i praksis i prototypen.
 - Under 4 skjermpiksler er et trykk, over er det et drag.
 - **Magnetisk feste** (`dragOffset.ts`, eierens ønske etter prototypen): et drag
   fester seg innenfor 10 skjermpiksler der midten av elementet står på den
@@ -6205,7 +6205,7 @@ skriver også på elementet flaten viser.
 
 Én eier per fil. Den som trenger en endring i en annens fil, avtaler den med
 eieren. Bare A øker skjemaversjonen. Prototypetråden endrer ikke `src/`;
-prototypen er et grunnlag for vurderingen, ikke kode som slås sammen.
+prototypen er et grunnlag for vurderingen, ikke kode appen bygger på.
 
 | Tråd | Eier | Leveranser |
 |---|---|---|
