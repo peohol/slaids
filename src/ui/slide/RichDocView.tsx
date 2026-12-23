@@ -10,7 +10,8 @@ import { Fragment, type ReactNode } from 'react'
 import { citationLabel } from '../../domain/references'
 import { parseFill } from '../../domain/fill'
 import { headingFillStyle } from './pillTokens'
-import { useAccentSurface } from './accentSurface'
+import { hasFilterPills, useAccentSurface } from './accentSurface'
+import { PILL_DOC_CLASS } from './elementPose'
 import { alignableBlockOf, drawnAlign, inlineImageOf, type DocField } from '../../domain/richdoc'
 import type { RichDoc, RichMark, RichNode } from '../../domain/types'
 import type { ElementId } from '../../domain/keyframes/types'
@@ -139,7 +140,7 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
      * given a colour keeps it.
      */
     case 'heading':
-      return <HeadingView node={node} field={field} />
+      return <HeadingView node={node} field={field} layered={false} />
     case 'bulletList':
       return <ul className="rd-ul">{renderNodes(node.content, field)}</ul>
     case 'orderedList':
@@ -184,10 +185,13 @@ function RichNodeView({ node, field }: { node: RichNode; field: DocField }): Rea
  */
 /**
  * En overskrift. Med egen farge velges teksten mot pillen der den står – over
- * kortet rundt når aksentformateringen er gjennomsiktig (§ 14.4).
+ * kortet rundt når aksentformateringen er gjennomsiktig (§ 14.4). `layered`
+ * gir teksten sitt eget lag, like stort som pillen, så den kan tones og
+ * beskjæres sammen med lagene bak seg (`PILL_DOC_CLASS`).
  */
-function HeadingView({ node, field }: { node: RichNode; field: DocField }) {
+function HeadingView({ node, field, layered }: { node: RichNode; field: DocField; layered: boolean }) {
   const surface = useAccentSurface()
+  const text = renderNodes(node.content, field)
   const color = parseFill(node.attrs?.color)
   return (
     <h1
@@ -197,7 +201,7 @@ function HeadingView({ node, field }: { node: RichNode; field: DocField }) {
         ...alignStyle(node, field),
       }}
     >
-      {renderNodes(node.content, field)}
+      {layered ? <span className="rd-heading__text">{text}</span> : text}
     </h1>
   )
 }
@@ -215,9 +219,20 @@ export function RichDocView({
   elementId?: ElementId
 }) {
   const drawing = usePoseContext()
+  const { theme } = useSlideRender()
+  const pills = drawing !== null && hasFilterPills(theme, doc)
+  const classes = ['rich-doc', className, pills && PILL_DOC_CLASS].filter(Boolean).join(' ')
   return (
-    <div className={className ? `rich-doc ${className}` : 'rich-doc'} {...(elementId && drawing?.part(elementId))}>
-      {renderNodes(doc.content, field)}
+    <div className={classes} {...(elementId && drawing?.part(elementId))}>
+      {pills
+        ? doc.content?.map((node, index) =>
+            node.type === 'heading' ? (
+              <HeadingView key={index} node={node} field={field} layered />
+            ) : (
+              <RichNodeView key={index} node={node} field={field} />
+            ),
+          )
+        : renderNodes(doc.content, field)}
     </div>
   )
 }

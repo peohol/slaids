@@ -5881,8 +5881,11 @@ nextDeadline(state): number | null
     hver del: på filterlaget selv, på delene som ikke har bakteppe under seg, og
     ganget inn i fyllet ved siden av et filterlag. Skygger tones gjennom fargen
     (`--slaids-shadow-opacity`). Hver tegnet del får hver faktor nøyaktig én
-    gang. En aksentpille med effekt inne i et kort mister sin egen uskarphet
-    mens kortet er nedtonet; det er godtatt. Flere nivåer kombineres med registrerte
+    gang. En aksentpille med filter (§ 14.4) beholder også effekten sin: i
+    delfeltet tones hver blokk for seg, og pillen lag for lag (filteret, fyllet
+    og teksten). Kortet rundt tones da også lag for lag; en heldekkende flate
+    tegnes i det tilfellet som et lag. Unntaket er en pille inne i en liste, et sitat eller en
+    tabell, som mister effekten mens den tones eller skrives. Flere nivåer kombineres med registrerte
     CSS-egenskaper, én per nivå, som ganges der de tegnes. En nestet opasitet
     på 0,5 × 0,5 er målt til 0,25 med hver sin varighet;
   - beskjæring av tittelpaneler er `overflow: clip`, aldri `clip-path` på en
@@ -5919,10 +5922,15 @@ nextDeadline(state): number | null
   en henvisning i teksten er ett steg. Teksten måles én gang før start, og
   verken DOM, linjebrytning eller skriftstørrelse endres underveis.
   Tekstboksen beskjæres langs målte tegnkanter, ett bilde i animasjonen per steg
-  (`textWriting.ts`); en aksentpille med uskarphet mister den da mens teksten
-  skrives, og det er godtatt. En tabell skrives celle for celle. Skjermlesere
-  får hele teksten fra første tegn. Mens den er uskrevet, kan den verken leses
-  opp eller få fokus, som annet publikum ikke ser.
+  (`textWriting.ts`). Er det en aksentpille med filter i teksten, beskjæres hver
+  blokk og hvert lag i pillen for seg, så pillen har den samme fargen mens den
+  skrives som etterpå. Kortet rundt en slik tekst klipper ikke med runde
+  hjørner: der følger Chromium bare omrisset av beskjæringen. Et lag
+  med bakgrunnseffekt får en maske så stor som beskjæringen, og er den stor,
+  blinker teksten mens den skrives. Beskjæringen går derfor bare så langt ut som
+  innholdet kan nå, og bare blokken som skrives, har en. En tabell skrives
+  celle for celle. Skjermlesere får hele teksten fra første tegn. Mens den er
+  uskrevet, kan den verken leses opp eller få fokus, som annet publikum ikke ser.
 - **Video.** Opasitet og forskyvning gjelder rammen rundt spilleren. En video
   som er `hidden`, kan ikke starte, ha lyd eller ta imot trykk. Blir den skjult
   mens den spiller, stoppes den idet overgangen begynner. Er den åpen i den store
