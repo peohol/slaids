@@ -6843,9 +6843,10 @@ span.theme-shadow__color {
 
 /*
  * Overganger mellom slides (`PageTransitionStage`, § 24.1 B). Den levende
- * siden står alltid i sitt eget lag uten opasitet eller filter; en overgang
- * legger en inert kopi av siden som forlates, og ved «ton via svart» et slør
- * i presentasjonsflatens egen nøytrale farge, over den.
+ * siden står alltid i sitt eget lag uten opasitet eller filter; over den ligger
+ * siden som forlates, inert, og ved «ton via svart» et slør i
+ * presentasjonsflatens egen nøytrale farge. Ingen av dem toner mens
+ * `data-waiting` står: den nye siden har ikke bildene sine ennå.
  */
 .present__pages,
 .present__page {
@@ -6865,12 +6866,12 @@ span.theme-shadow__color {
   z-index: 1;
 }
 
-.present__pages[data-transition='crossfade'] > .present__page[data-role='leaving'] {
+.present__pages[data-transition='crossfade']:not([data-waiting]) > .present__page[data-role='leaving'] {
   animation: present-crossfade-out var(--present-transition-ms, 250ms) ease-in-out forwards;
 }
 
-/* Kopien står til sløret dekker den helt, midtveis, og forsvinner da. */
-.present__pages[data-transition='fade-through'] > .present__page[data-role='leaving'] {
+/* Siden som forlates, står til sløret dekker den helt, midtveis, og forsvinner da. */
+.present__pages[data-transition='fade-through']:not([data-waiting]) > .present__page[data-role='leaving'] {
   animation: present-through-hide var(--present-transition-ms, 400ms) step-end forwards;
 }
 
@@ -6878,6 +6879,9 @@ span.theme-shadow__color {
   z-index: 2;
   background: var(--present-ground);
   opacity: 0;
+}
+
+.present__pages:not([data-waiting]) > .present__veil {
   animation: present-through-veil var(--present-transition-ms, 400ms) linear forwards;
 }
 

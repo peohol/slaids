@@ -37,14 +37,10 @@ function deck(): Presentation {
 }
 
 describe('skjema v34', () => {
-  it('er gjeldende versjon', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(34)
-  })
-
   it('leser et v33-dokument uendret: hver slide venter på et trykk', () => {
     const old = { ...asJson(createPresentation({ title: 'Gammel' })), schemaVersion: 33 }
     const read = unwrap(migratePresentation(asJson(old)))
-    expect(asJson(read)).toEqual({ ...old, schemaVersion: 34 })
+    expect(asJson(read)).toEqual({ ...old, schemaVersion: CURRENT_SCHEMA_VERSION })
     expect(automaticStarts(read, deckPages(read)).size).toBe(0)
   })
 

@@ -126,7 +126,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `keyframes-shortcuts.spec.ts` | ja | presentasjon | Kjernen: tre kort avdekkes med tre valg og tre trykk, og en hurtiginnstilling brukes, lagres, endres og slettes. Presentasjon: fremheving, og hvilke innstillinger som passer det valgte |
 | `keyframes-titles.spec.ts` | – | presentasjon | Titler i nøkkelbilder: alle skifter av justering for slidetittel og tittelpanel, og tittelpanelet opp og ned bak et gjennomsiktig innhold |
 | `keyframes-video.spec.ts` | – | presentasjon, media | En video som er skjult eller utenfor sliden i nøkkelbildet, har ingen spiller, starter ikke av seg selv, og det er aldri to spillere |
-| `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, en slide uten nøkkelbilder, og at tekst og soner ikke kan endres på scenen |
+| `keyframes-workspace.spec.ts` | ja | presentasjon | Kjernen: et element velges og dras på scenen, kontrollene endrer det valgte nøkkelbildet, varighetene stilles i sekunder (tregere med Shift), og forhåndsvisningen blar. Presentasjon: flere valgte, tittel og egen timing, sekvensen uten trykk mot presentasjonsmodus, en slide uten nøkkelbilder, og at tekst og soner ikke kan endres på scenen |
 | `keyframes-writing.spec.ts` | – | presentasjon | Skriveeffekten: ett tegn om gangen i leserekkefølge, også i lister og tabeller, uten at linjene eller DOM-en endres |
 | `library-folder-select-layout.spec.ts` | – | bibliotek | Mappevelgeren i et smalt kort |
 | `library.spec.ts` | ja | bibliotek | Kjernen: opprette, åpne og liste en presentasjon; den åpne presentasjonen og sliden huskes etter omlasting; biblioteket beholder mappe, rulleposisjon og liste etter editoren |
@@ -157,6 +157,7 @@ Tabellen under har én rad per testfil. «Kjerne» sier om filen har tester i kj
 | `shortcuts.spec.ts` | – | redigering | Hurtigtaster |
 | `slide-start.spec.ts` | ja | presentasjon, media | Kjernen: hele presentasjonen velges automatisk i editoren og spilles uten et trykk, en video får bli ferdig først, og et trykk bakover stanser den |
 | `slide-title-pill.spec.ts` | – | tema | Tittelpiller og kantpiller |
+| `slide-transition-pictures.spec.ts` | ja | presentasjon | Kjernen: bildene på siden som forlates, står i ro før og under krysstoning og ton via svart, og den nye siden har sitt før den synes |
 | `soft-minimum.spec.ts` | ja | – | Kjernen: en forminsket sone tegnes likt i redigering og presentasjon |
 | `split-flow.spec.ts` | ja | redigering | Kjernen: delingsdialogen redder nøstet innhold til sandkassen, og ett angresteg tar hele endringen |
 | `split-preview.spec.ts` | – | – | Forhåndsvisningen i delingsdialogen |

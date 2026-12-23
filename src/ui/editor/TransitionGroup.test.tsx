@@ -12,8 +12,7 @@ import { createPresentation, createSection, createSlide } from '../../domain/pre
 import { docToPlainText } from '../../domain/richdoc'
 import type { Presentation, Slide } from '../../domain/types'
 import { useEditorStore } from '../../state/store'
-import { TRANSITION_DEFAULT_MS, TRANSITION_MAX_MS, TRANSITION_MIN_MS } from '../../domain/transitions'
-import { TransitionGroup, durationSteps } from './TransitionGroup'
+import { TransitionGroup } from './TransitionGroup'
 
 const store = useEditorStore.getState
 const deck = () => store().presentation!
@@ -84,14 +83,14 @@ describe('TransitionGroup', () => {
 
     choose('deck', 'crossfade')
     expect(deck().transition).toEqual({ kind: 'crossfade' })
-    expect(inScope('transition-source', 'slide').textContent).toBe('Arver krysstoning, 250 ms fra presentasjonen.')
+    expect(inScope('transition-source', 'slide').textContent).toBe('Arver krysstoning, 0,25 s fra presentasjonen.')
 
     choose('section', 'fade-through')
     const section = slideAt(2)
     expect(section.kind === 'section' && section.sectionTransition).toEqual({ kind: 'fade-through' })
     expect(governing()).toEqual(['section'])
     expect(inScope('transition-source', 'slide').textContent).toBe(
-      'Arver ton via svart, 400 ms fra inndelingen «Metode».',
+      'Arver ton via svart, 0,4 s fra inndelingen «Metode».',
     )
 
     choose('slide', 'none')
@@ -113,7 +112,7 @@ describe('TransitionGroup', () => {
     const number = inScope('transition-duration', 'slide').querySelector('input[type="text"], input[inputmode]')
     expect(number).not.toBeNull()
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(number, '600')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(number, '0,6')
       number!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => void number!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
@@ -125,10 +124,10 @@ describe('TransitionGroup', () => {
     choose('slide', 'crossfade')
     const id = slideAt(1).id
     act(() => store().showPreview((current) => setSlideTransition(current, id, { kind: 'crossfade', durationMs: 800 })))
-    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('800 ms')
+    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('0,8 s')
     expect(slideAt(1).transition).toEqual({ kind: 'crossfade' })
     act(() => store().showPreview(null))
-    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('250 ms')
+    expect(container!.querySelector('[data-testid="transition-summary"]')!.textContent).toContain('0,25 s')
   })
 
   it('kaller forsidens del «Første del», og lar ikke forsidens egen overgang endres fordi den aldri spilles', () => {
@@ -165,7 +164,7 @@ describe('TransitionGroup', () => {
     expect(described('slide')).toEqual([inScope('transition-source', 'slide').textContent])
   })
 
-  it('godtar en lovlig varighet mellom bryterens trinn uten å kalle den eldre, og lagrer et skrevet tall som det er', () => {
+  it('godtar en lovlig varighet mellom bryterens trinn og lagrer et skrevet tall som det er', () => {
     const id = slideAt(1).id
     act(
       () =>
@@ -173,15 +172,34 @@ describe('TransitionGroup', () => {
     )
     mount(id)
     const duration = inScope('transition-duration', 'slide')
-    expect(duration.textContent).not.toContain('Eldre verdi')
     const number = duration.querySelector('input:not([type="range"])') as HTMLInputElement
-    expect(number.value).toBe('350')
+    expect(number.value).toBe('0,35')
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(number, '355')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(number, '0,355')
       number.dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => void number.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
     expect(slideAt(1).transition).toEqual({ kind: 'crossfade', durationMs: 355 })
+  })
+
+  it('stiller varigheten i sekunder, fra 0,1 til 10 i steg på 0,1, og holder et skrevet tall innenfor', () => {
+    mount(slideAt(1).id)
+    choose('slide', 'crossfade')
+    const [slider, number] = inScope('transition-duration', 'slide').querySelectorAll('input')
+    // Bryteren regner i millisekunder og sier sekunder.
+    expect([slider.min, slider.max, slider.step]).toEqual(['100', '10000', '100'])
+    expect(slider.getAttribute('aria-valuetext')).toBe('0,25 s')
+    const write = (text: string) => {
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(number, text)
+        number.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      act(() => void number.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+      return slideAt(1).transition?.durationMs
+    }
+    expect(write('10')).toBe(10_000)
+    expect(write('12')).toBe(10_000)
+    expect(write('0')).toBe(100)
   })
 
   it('lagrer aldri et drag på en annen slide enn den det begynte på', () => {
@@ -194,7 +212,7 @@ describe('TransitionGroup', () => {
       inScope('transition-duration', 'slide').querySelector('input[type="range"]') as HTMLInputElement
     act(() => void slider().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider(), '10')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider(), '1000')
       slider().dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => root!.render(<TransitionGroup slideId={second} />))
@@ -206,16 +224,5 @@ describe('TransitionGroup', () => {
   it('tegner ingenting for en side som ikke er en forfattet slide', () => {
     mount('__share_qr__')
     expect(container!.innerHTML).toBe('')
-  })
-})
-
-describe('durationSteps', () => {
-  it('går fra nedre til øvre grense, stigende, og har standardene med', () => {
-    const steps = durationSteps()
-    expect(steps[0]).toBe(TRANSITION_MIN_MS)
-    expect(steps.at(-1)).toBe(TRANSITION_MAX_MS)
-    expect([...steps].sort((a, b) => a - b)).toEqual(steps)
-    expect(new Set(steps).size).toBe(steps.length)
-    for (const ms of Object.values(TRANSITION_DEFAULT_MS)) expect(steps).toContain(ms)
   })
 })

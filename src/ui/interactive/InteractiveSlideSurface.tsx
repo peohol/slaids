@@ -101,11 +101,18 @@ function isLive(session: Session | null, slide: InteractiveSlide): session is Se
 export function InteractiveSlideSurface({
   slide,
   scale,
+  canStart = true,
   children,
 }: {
   slide: InteractiveSlide
   /** How the design space is scaled on screen; the runtime's chrome needs it. */
   scale: number
+  /**
+   * Usann på en side som er på vei ut i en sideovergang: forsiden står som før,
+   * men ingenting kan startes, heller ikke av et trykk som fortsatt venter på
+   * skriftene.
+   */
+  canStart?: boolean
   /** The cover, drawn by whoever draws pages. */
   children: ReactNode
 }) {
@@ -133,7 +140,7 @@ export function InteractiveSlideSurface({
   const restoreFocus = useRef(false)
   // A different file is a different app: whatever was running is not it, and
   // the runtime below unmounts on the very render that changed the slide.
-  const live = isLive(session, slide) ? session : null
+  const live = canStart && isLive(session, slide) ? session : null
 
   // Miniappenes stilkontrakt har to skrifter: titlenes og brødtekstens.
   const headingFont = themeFont(theme, 'titles')
@@ -241,7 +248,7 @@ export function InteractiveSlideSurface({
   const activation = useMemo<InteractiveActivation>(() => ({ activate }), [activate])
 
   return (
-    <InteractiveActivationProvider value={activation}>
+    <InteractiveActivationProvider value={canStart ? activation : null}>
       <div
         ref={hostRef}
         className="interactive-surface"

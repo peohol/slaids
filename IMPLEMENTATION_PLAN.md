@@ -5326,8 +5326,11 @@ gjentas aldri i UI eller agent:
 
 | Verdi | Standard | Lovlig |
 |---|---|---|
-| `crossfade` | 250 ms | 100–2000 ms, hele ms |
-| `fade-through` | 400 ms totalt (halvt ut, halvt inn) | 100–2000 ms |
+| `crossfade` | 250 ms | 100–10 000 ms, hele ms |
+| `fade-through` | 400 ms totalt (halvt ut, halvt inn) | 100–10 000 ms |
+
+Den øvre grensen var 2000 ms før skjema v35. Versjonen skriver ikke om noe, men
+en eldre app avviser dokumentet i stedet for å korte lengre overganger.
 
 Overgangen `none` har aldri `durationMs`. Bytte av type fjerner varigheten, så
 den nye typen får sin standard.
@@ -5354,26 +5357,30 @@ navigasjon. Bakover brukes overgangen til siden med høyest indeks av de to,
 i motsatt retning. Overgang spilles bare mellom nabosider (indeksforskjell
 1). Home, End, direkte hopp og første visning er momentane.
 
-- `crossfade`: den inerte kopien av utgående side ligger over den levende
+- `crossfade`: den utgående siden ligger inert over den levende
   inngående og toner fra opasitet 1 til 0. Bildet er `(1−t)·A + t·B` uten
   mørk dupp, og den levende siden får aldri opasitet på en forfader (se § 24.2 H),
   så nøkkelbilder og bakgrunnsuskarphet på siden publikum skal se er
-  urørt. Kopien kan miste uskarpheten mens den toner ut; det er godtatt.
+  urørt. Den utgående kan miste uskarpheten mens den toner ut; det er godtatt.
 - `fade-through`: et slør i presentasjonsflatens nøytrale farge (`.present`,
-  den samme mørke flaten som i dag) toner inn over kopien i første halvdel,
-  kopien fjernes midtveis, og sløret toner ut over den levende siden i andre
-  halvdel. Ingen av sidene får opasitet. Ingen hvit eller lys ramme, ingen
+  den samme mørke flaten som i dag) toner inn over den utgående siden i første
+  halvdel, den utgående fjernes midtveis, og sløret toner ut over den levende
+  siden i andre halvdel. Ingen av sidene får opasitet. Ingen hvit eller lys ramme, ingen
   bilder som popper inn under inntoningen.
 - Momentant i stedet, uansett innstilling: `prefers-reduced-motion`, når en
   av de to sidene har video (`pageVideos(page).length > 0`), når en miniapp
   kjører, og når en ny navigasjon kommer mens en overgang pågår (den løpende
   avsluttes momentant, og målet vises; indeksen venter aldri på en
   animasjon).
-- Den utgående siden tegnes som en inert kopi med `DeckPageView`, uten
-  avspillingskapabilitet og uten `InteractiveSlideSurface`, så det aldri
-  finnes to aktive spillere eller miniapper. Den inngående siden er den
-  eneste som får kapabiliteten, akkurat som i dag.
-- Kopien tegnes, ved både `crossfade` og `fade-through`, stille i
+- Den utgående siden er det samme laget publikum allerede ser på, ikke en ny
+  tegning, og den inngående får et nytt lag under. Ingenting på den utgående
+  siden lastes eller monteres på nytt, så den blinker ikke før toningen. Den er
+  inert, uten avspillingskapabilitet, og en miniapp kan ikke startes på den, så
+  det aldri finnes to aktive spillere eller miniapper. Den inngående siden er
+  den eneste som får kapabiliteten.
+- Toningen begynner når bildene på den inngående siden er lastet og dekodet,
+  men venter høyst 400 ms på dem. Imens står den utgående siden urørt.
+- Den utgående siden tegnes, ved både `crossfade` og `fade-through`, stille i
   nøkkelbildet den ble forlatt i, uendret under hele overgangen. Den inngående
   siden tegnes i nøkkelbildet den kommer inn i (det første fremover, det siste
   bakover), også uten animasjon. Skjult innhold blinker dermed aldri fram, og
@@ -5958,6 +5965,10 @@ viktigste:
   Forskyvning: dra på sliden, tall for x og y, fire hurtigvalg for kantene og
   tilbakestilling.
 - Sekundært valg per egenskap: bare dette, dette og etterfølgende, eller alle.
+- Varighet stilles i sekunder, både for nøkkelbilder og for overganger mellom
+  slides: en glidebryter over hele det lovlige spennet i steg på 0,1 s, og et
+  tallfelt. Holdes Shift mens glidebryteren dras, går den en femtedel så fort,
+  og å slippe Shift gir ikke et hopp.
 - Egen timing på et element er tydelig merket og kan nullstilles.
 - Skjulte elementer har diskrete, stiplede omriss, som kan slås av for å se
   nøyaktig det publikum ser.

@@ -22,7 +22,7 @@ import { fillCss, type Fill } from '../../domain/fill'
 import { themeMetrics, zoneShadow } from '../../domain/metrics'
 import type { ElementId } from '../../domain/keyframes/types'
 import type { CaptionPosition, ImageCaption, ImagePanel } from '../../domain/types'
-import { useAssetUrl } from '../../state/assetSource'
+import { ASSET_PENDING_ATTRIBUTE, useAssetUrl } from '../../state/assetSource'
 import { Icon } from '../components/Icon'
 import { RichDocView } from './RichDocView'
 import { useSlideRender } from './SlideRenderContext'
@@ -158,7 +158,13 @@ export function PanelImage({
       </div>
     )
   }
-  if (!url) return <div className="image-panel__empty">Laster bilde …</div>
+  if (!url) {
+    return (
+      <div className="image-panel__empty" {...{ [ASSET_PENDING_ATTRIBUTE]: '' }}>
+        Laster bilde …
+      </div>
+    )
+  }
   return (
     <img
       className="image-panel__img"
