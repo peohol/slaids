@@ -4,8 +4,8 @@
  * (`dragOffset.ts`) satt sammen.
  *
  * Alle elementene flyttes like langt, og hele utvalget fester seg når ett av
- * dem står på midten. Hvert element stanser ved sin egen grense, akkurat helt
- * utenfor sliden.
+ * dem står på midten av sonen sin eller av sliden. Hvert element stanser ved
+ * sin egen grense, akkurat helt utenfor sliden.
  */
 
 import { computeSectionGeometry, computeSlideGeometry, TITLE_NODE_ID } from '../../../domain/geometry'
@@ -25,7 +25,7 @@ import type { ElementId, ElementValues, HorizontalEdge, SlidePose, VerticalEdge 
 import { NO_SHADOW } from '../../../domain/metrics'
 import type { Rect } from '../../../domain/types'
 import { moveAxisDrag, startAxisDrag, type AxisDrag, type DragAxis, type DragPoint } from './axisLock'
-import { draggedOffset, snapStop, snapStops, wakes } from './dragOffset'
+import { draggedOffset, slideMiddleStop, SLIDE_AREA, snapStop, snapStops, wakes } from './dragOffset'
 
 export interface DraggedElement {
   id: ElementId
@@ -35,6 +35,8 @@ export interface DraggedElement {
   limits: OffsetLimits
   /** Bevegelsene som setter elementet på midten av sonen eller på den ordinære plassen. */
   stops: Record<DragAxis, readonly number[]>
+  /** Bevegelsen som setter elementet på midten av sliden. */
+  slideStop: Record<DragAxis, number>
   /** Sonen midtlinjene tegnes i, der den står nå. */
   zone: Rect
 }
@@ -106,6 +108,7 @@ export function startStageDrag(
         px,
         limits,
         stops: { x: snapStops('x', px.x, box, zone), y: snapStops('y', px.y, box, zone) },
+        slideStop: { x: slideMiddleStop('x', px.x, box, above.x), y: slideMiddleStop('y', px.y, box, above.y) },
         zone: shifted(zone, above),
       },
     ]
@@ -152,26 +155,34 @@ export interface DraggedTo {
   px: Offset
   /** Avstanden fra der nøkkelbildet setter det. */
   live: Offset
-  /** Retningene elementet står på midten i, og sonen det er midten av. */
-  middles: readonly DragAxis[]
-  zone: Rect
+  /** Midtlinjene elementet står på, og området hver av dem går gjennom: sliden eller sonen. */
+  middles: readonly { axis: DragAxis; area: Rect }[]
 }
 
 export function draggedTo({ elements, scale, pointer, awake }: StageDrag): DraggedTo[] {
   const travel = (axis: DragAxis): number => {
     const moved = axis === 'x' ? pointer.dx : pointer.dy
     // Et element som er forankret ved en kant, holdes der til draget går tydelig bort fra den.
-    const stops = elements.flatMap(({ stops, stored }) => (typeof stored[axis] === 'string' ? [0, ...stops[axis]] : stops[axis]))
+    const stops = elements.flatMap(({ stops, slideStop, stored }) => [
+      ...(typeof stored[axis] === 'string' ? [0] : []),
+      ...stops[axis],
+      slideStop[axis],
+    ])
     return snapStop(moved, stops, scale, awake[axis]) ?? moved
   }
   const delta = { x: travel('x'), y: travel('y') }
-  return elements.map(({ id, stored, px, limits, stops, zone }) => {
+  return elements.map(({ id, stored, px, limits, stops, slideStop, zone }) => {
     const values = {
       x: draggedOffset('x', { stored: stored.x, px: px.x }, delta.x, limits.x),
       y: draggedOffset('y', { stored: stored.y, px: px.y }, delta.y, limits.y),
     }
     const at = { x: offsetInPixels(values.x, limits.x), y: offsetInPixels(values.y, limits.y) }
     const live = { x: at.x - px.x, y: at.y - px.y }
-    return { id, values, px: at, live, middles: AXES.filter((axis) => stops[axis].includes(live[axis])), zone }
+    // Faller midtlinjene sammen, gjelder slidens: den går også gjennom hele sonen.
+    const middles = AXES.flatMap((axis) => {
+      if (live[axis] === slideStop[axis]) return [{ axis, area: SLIDE_AREA }]
+      return stops[axis].includes(live[axis]) ? [{ axis, area: zone }] : []
+    })
+    return { id, values, px: at, live, middles }
   })
 }
