@@ -130,7 +130,8 @@ async function playedInk(page: Page, key: string): Promise<number[]> {
   const client = await page.context().newCDPSession(page)
   client.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
     pictures.push({ at: metadata.timestamp ?? 0, data })
-    void client.send('Page.screencastFrameAck', { sessionId })
+    // Et bilde kan komme idet opptaket stoppes. Da er det ingen igjen å kvittere til.
+    client.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
   })
   await client.send('Page.startScreencast', { format: 'png' })
   await page.keyboard.press(key)
