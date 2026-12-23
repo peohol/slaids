@@ -44,14 +44,14 @@ describe('et drag', () => {
   it('holder høyden mens elementet dras bortover, og fester seg i den når den først er rørt', () => {
     const from = start({ [a.id]: { y: 8 } }, [a.id])
     expect(draggedTo(drag(from, [[200, 2]]))[0].values).toEqual({ x: 200, y: 10 })
-    expect(draggedTo(drag(from, [[200, -5]]))[0]).toMatchObject({ values: { x: 200, y: 0 }, middles: ['y'] })
+    expect(draggedTo(drag(from, [[200, -5]]))[0]).toMatchObject({ values: { x: 200, y: 0 }, middles: [{ axis: 'y' }] })
     // Våken resten av draget, også når bevegelsen er nesten tilbake.
     expect(draggedTo(drag(from, [[200, 20], [200, 1]]))[0].values.y).toBe(0)
   })
 
   it('tar igjen pekeren når den går forbi midten', () => {
     const from = start({ [a.id]: { x: 100 } }, [a.id])
-    expect(draggedTo(drag(from, [[-95, 40]]))[0]).toMatchObject({ values: { x: 0, y: 40 }, middles: ['x'] })
+    expect(draggedTo(drag(from, [[-95, 40]]))[0]).toMatchObject({ values: { x: 0, y: 40 }, middles: [{ axis: 'x' }] })
     expect(draggedTo(drag(from, [[-95, 40], [-115, 40]]))[0]).toMatchObject({ values: { x: -15, y: 40 }, middles: [] })
   })
 
@@ -75,7 +75,7 @@ describe('et drag', () => {
   it('flytter flere like langt, hver til sin egen grense, og fester alle når ett er på midten', () => {
     const from = start({ [a.id]: { x: 50 }, [b.id]: { x: 200 } }, [a.id, b.id])
     const [first, second] = draggedTo(drag(from, [[-53, 100]]))
-    expect(first).toMatchObject({ values: { x: 0, y: 100 }, middles: ['x'] })
+    expect(first).toMatchObject({ values: { x: 0, y: 100 }, middles: [{ axis: 'x' }] })
     expect(second).toMatchObject({ values: { x: 150, y: 100 }, middles: [] })
   })
 
@@ -89,14 +89,53 @@ describe('et drag', () => {
     // Målt 300 px bred helt til venstre: midten er 198, sonens er 800.
     const measured = new Map([[TITLE_NODE_ID, { x: 48, y: 48, width: 300, height: 90 }]])
     const from = start({}, [TITLE_NODE_ID], { measured })
-    expect(draggedTo(drag(from, [[595, 0]]))[0]).toMatchObject({ values: { x: 602 }, middles: ['x', 'y'] })
+    expect(draggedTo(drag(from, [[595, 0]]))[0]).toMatchObject({ values: { x: 602 }, middles: [{ axis: 'x' }, { axis: 'y' }] })
     expect(draggedTo(drag(from, [[300, 0], [7, 0]]))[0].values.x).toBe(0)
   })
 
-  it('tegner sonen der gruppen rundt står', () => {
+  it('tegner midtlinjen i sonen der gruppen rundt står', () => {
+    // B og C deler høyden til A, 679 px, med 48 px luft mellom seg.
     const [to] = draggedTo(start({ [group.id]: { x: 40, y: -20 } }, [b.id]))
-    const [still] = draggedTo(start({}, [b.id]))
-    expect(to.zone).toEqual({ ...still.zone, x: still.zone.x + 40, y: still.zone.y - 20 })
+    const area = { x: 824 + 40, y: 163 - 20, width: 728, height: (679 - 48) / 2 }
+    expect(to.middles).toEqual([{ axis: 'x', area }, { axis: 'y', area }])
+  })
+
+  describe('mot slidens midtlinjer', () => {
+    const area = { x: 0, y: 0, width: 1600, height: 900 }
+
+    it('fester midten av elementet på midten av sliden, hver akse for seg', () => {
+      // Midten av A er 412 × 502,5. Til 800 × 450 er det 388 bortover og 52 oppover i hele piksler.
+      const from = start({}, [a.id])
+      expect(draggedTo(drag(from, [[380, 200]]))[0]).toMatchObject({ values: { x: 388, y: 200 }, middles: [{ axis: 'x', area }] })
+      expect(draggedTo(drag(from, [[200, -60]]))[0]).toMatchObject({ values: { x: 200, y: -52 }, middles: [{ axis: 'y', area }] })
+      const [both] = draggedTo(drag(from, [[396, -45]]))
+      expect(both.values).toEqual({ x: 388, y: -52 })
+      expect(both.middles).toEqual([{ axis: 'x', area }, { axis: 'y', area }])
+      expect(draggedTo(drag(from, [[377, 200]]))[0]).toMatchObject({ values: { x: 377 }, middles: [] })
+    })
+
+    it('regner fra der elementet står, og holder det som står der fra før', () => {
+      const from = start({ [a.id]: { x: 300, y: -52 } }, [a.id])
+      expect(draggedTo(drag(from, [[85, 2]]))[0].values).toEqual({ x: 388, y: -52 })
+    })
+
+    it('tar med forskyvningen fra gruppen rundt', () => {
+      // Midten av B er 1188, og gruppen har flyttet den til 1228: 428 px til venstre.
+      const from = start({ [group.id]: { x: 40 } }, [b.id])
+      expect(draggedTo(drag(from, [[-425, 200]]))[0]).toMatchObject({ values: { x: -428, y: 200 }, middles: [{ axis: 'x', area }] })
+    })
+
+    it('fester hele utvalget når ett av elementene er på midten', () => {
+      const [first, second] = draggedTo(drag(start({}, [a.id, b.id]), [[-385, 200]]))
+      expect(first).toMatchObject({ values: { x: -388 }, middles: [] })
+      expect(second).toMatchObject({ values: { x: -388 }, middles: [{ axis: 'x', area }] })
+    })
+
+    it('viser slidens linje der den faller sammen med sonens', () => {
+      const measured = new Map([[TITLE_NODE_ID, { x: 48, y: 48, width: 300, height: 90 }]])
+      const [to] = draggedTo(drag(start({}, [TITLE_NODE_ID], { measured }), [[600, 100]]))
+      expect(to).toMatchObject({ values: { x: 602, y: 100 }, middles: [{ axis: 'x', area }] })
+    })
   })
 })
 

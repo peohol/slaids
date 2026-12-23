@@ -4,7 +4,7 @@
  * og forhåndsvisningen.
  */
 
-import { expect, test, type Page } from './fixtures'
+import { expect, test, type Locator, type Page } from './fixtures'
 import { clickSlide, slidePoint, stage, watchForErrors } from './helpers'
 import { KEYFRAMES_DECK_PAGES } from './keyframesDeck'
 import { element, openKeyframes, path, playTo, row, selectLast, selected, viewport } from './keyframesHelpers'
@@ -145,6 +145,33 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     expect(await placeOf(page, opacity.card)).toEqual(home)
     await expect(page.getByTestId('undo')).toBeDisabled()
     await expect(selected(page)).toHaveAttribute('data-target', opacity.card)
+  })
+
+  test('et drag fester seg også til slidens midtlinjer', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
+    const { opacity } = await openKeyframes(page, 'opacity')
+    /** Midten av boksen på skjermen, i slide-px. */
+    const middleOf = async (target: Locator): Promise<{ x: number; y: number }> => {
+      const origin = await slidePoint(page, 0, 0)
+      const unit = ((await slidePoint(page, 1000, 0)).x - origin.x) / 1000
+      const box = (await target.boundingBox())!
+      return { x: (box.x + box.width / 2 - origin.x) / unit, y: (box.y + box.height / 2 - origin.y) / unit }
+    }
+    const card = element(page, opacity.card)
+    const start = await middleOf(card)
+    const from: [number, number] = [200, 316]
+
+    // Slipp 5 px unna midten av sliden i begge retninger: kortet legger seg midt på.
+    await drag(page, from, [from[0] + 800 - start.x + 5, from[1] + 450 - start.y - 5])
+    const lines = page.getByTestId('keyframe-middle')
+    await expect(lines).toHaveCount(2)
+    const slide = (await stage(page).boundingBox())!
+    expect((await page.locator('.kf-middle[data-axis="x"]').boundingBox())!.height).toBeCloseTo(slide.height, 0)
+    expect((await page.locator('.kf-middle[data-axis="y"]').boundingBox())!.width).toBeCloseTo(slide.width, 0)
+    await page.mouse.up()
+    const middle = await middleOf(card)
+    expect(Math.abs(middle.x - 800)).toBeLessThanOrEqual(1)
+    expect(Math.abs(middle.y - 450)).toBeLessThanOrEqual(1)
+    await expect(lines).toHaveCount(0)
   })
 
   test('tekst og soner kan ikke endres på scenen', { tag: '@omr-presentasjon' }, async ({ page }) => {
