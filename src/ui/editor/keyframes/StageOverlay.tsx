@@ -84,14 +84,14 @@ export function StageOverlay({ targets, scale, selection, hover, drag, onChoose 
           )
         )
       })}
-      {drag?.to.flatMap(({ id, middles, zone }) =>
-        middles.map((axis) => (
+      {drag?.to.flatMap(({ id, middles }) =>
+        middles.map(({ axis, area }) => (
           <div
             key={`${id}-${axis}`}
             className="kf-middle"
             data-axis={axis}
             data-testid="keyframe-middle"
-            style={middlePlace(axis, zone, boxOf(byId.get(id)!), scale)}
+            style={middlePlace(axis, area, boxOf(byId.get(id)!), scale)}
           />
         )),
       )}
@@ -115,13 +115,13 @@ const clamp = (value: number, min: number, max: number): number => Math.min(Math
 
 /**
  * Midtlinjen elementet har festet seg til langs `axis`, på tvers av den. Den
- * går gjennom midten av elementet og hele sonen, og helt fram til elementet
- * når det står utenfor sonen den andre veien.
+ * går gjennom midten av elementet og hele området den er midten av (sonen eller
+ * sliden), og helt fram til elementet når det står utenfor det den andre veien.
  */
-function middlePlace(axis: DragAxis, zone: Rect, box: Rect, scale: number): CSSProperties {
+function middlePlace(axis: DragAxis, area: Rect, box: Rect, scale: number): CSSProperties {
   const span = (start: 'x' | 'y', size: 'width' | 'height') => {
-    const from = Math.min(zone[start], box[start])
-    return { from: from * scale, length: (Math.max(zone[start] + zone[size], box[start] + box[size]) - from) * scale }
+    const from = Math.min(area[start], box[start])
+    return { from: from * scale, length: (Math.max(area[start] + area[size], box[start] + box[size]) - from) * scale }
   }
   if (axis === 'x') {
     const { from, length } = span('y', 'height')

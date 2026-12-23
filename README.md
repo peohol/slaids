@@ -129,7 +129,7 @@ layoutet er nestet.
   innhold
 - et trykk velger kortet, og et trykk til på samme sted går et nivå dypere;
   stien og «Alle elementer» når resten. Et drag flytter det valgte, fester seg
-  til midten av sonen og låses til én akse med Shift
+  til midten av sonen og av sliden, og låses til én akse med Shift
 - opasitet, forskyvning, tittelpanel, justering og skrevet tekst gjelder dette
   nøkkelbildet, eller også de etterfølgende eller alle. Et element kan ha egen
   varighet, bevegelse og startforsinkelse
