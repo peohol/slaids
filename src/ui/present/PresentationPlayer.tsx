@@ -53,7 +53,7 @@ import { useWorkspace } from '../workspace/WorkspaceContext'
 import { Icon } from '../components/Icon'
 import { usePlaybackCapability } from '../video/usePlaybackCapability'
 import { VideoLargeView } from '../video/VideoLargeView'
-import { VideoPlaybackProvider } from '../video/VideoPlayback'
+import { VideoPlaybackProvider, useVideoPlayback } from '../video/VideoPlayback'
 import { externalPlayerNote } from '../video/VideoSurface'
 import { canPlayInSlaids } from '../video/videoPlayers'
 import { useMeshAnimation } from '../mesh/useMeshAnimation'
@@ -100,10 +100,10 @@ function endedASelection(host: HTMLElement | null): boolean {
  * with it any app that was running, which is the only way a page turn can
  * happen while one runs: not from here, but from the deck changing underneath.
  */
-function PlayerPage({ page, step, motion, scale }: PlayerPageProps) {
+function PlayerPage({ page, step, motion, scale, role }: PlayerPageProps) {
   if (page.kind === 'authored-slide' && page.slide.kind === 'interactive') {
     return (
-      <InteractiveSlideSurface key={page.id} slide={page.slide} scale={scale}>
+      <InteractiveSlideSurface key={page.id} slide={page.slide} scale={scale} canStart={role === 'current'}>
         <DeckPageView page={page} />
       </InteractiveSlideSurface>
     )
@@ -126,6 +126,7 @@ interface PlayerPageProps {
   /** Bevegelsen inn til nøkkelbildet mens den spilles, ellers `null`. */
   motion: MotionPlan | null
   scale: number
+  role: PlayerPageRole
 }
 
 /**
@@ -137,7 +138,7 @@ interface PlayerPageProps {
  * bare stil på elementene – siden monteres ikke på nytt, så en mesh-gradient i
  * den løper videre.
  */
-function PagePose({ page, step, motion, children }: Omit<PlayerPageProps, 'scale'> & { children: React.ReactNode }) {
+function PagePose({ page, step, motion, children }: Omit<PlayerPageProps, 'scale' | 'role'> & { children: React.ReactNode }) {
   const slide = page.kind === 'authored-slide' ? page.slide : null
   const pose = useMemo(() => slide && slidePoseAt(slide, step), [slide, step])
   const value = useMemo((): PagePoseValue | null => pose && { pose, motion }, [pose, motion])
@@ -147,10 +148,19 @@ function PagePose({ page, step, motion, children }: Omit<PlayerPageProps, 'scale
 /** Hvilken rolle en side har i scenen: den som vises, eller den som er på vei ut under en overgang. */
 export type PlayerPageRole = 'current' | 'leaving'
 
+/** Bare siden som vises, får spillerens avspillingskapabilitet; den som forlates, kan aldri starte en video. */
+function RolePlayback({ role, children }: { role: PlayerPageRole; children: React.ReactNode }) {
+  const playback = useVideoPlayback()
+  return <VideoPlaybackProvider value={role === 'leaving' ? null : playback}>{children}</VideoPlaybackProvider>
+}
+
 /**
- * Tegn én side i et gitt nøkkelbilde. Sideovergangen tegner den utgående siden med
- * `'leaving'`: bare tegningen i det nøkkelbildet, uten miniappflate og uten
- * animasjon, så det aldri finnes to sider som kan starte noe (§ 24.1 B).
+ * Tegn én side i et gitt nøkkelbilde. En sideovergang tegner siden som forlates
+ * med `'leaving'`: stille i nøkkelbildet den ble forlatt i, og uten å kunne
+ * starte en video eller en miniapp (§ 24.1 B).
+ *
+ * Begge rollene tegnes med de samme komponentene. Da beholder siden elementene
+ * sine når den går fra å vises til å forlates, og et bilde på den lastes aldri på nytt.
  */
 export function renderPlayerPage(
   page: DeckPage,
@@ -158,19 +168,18 @@ export function renderPlayerPage(
   role: PlayerPageRole,
   options: { motion: MotionPlan | null; scale: number },
 ): React.ReactNode {
-  // Sidens beholder er felles for begge roller, så testkrokene i § 24.1 K finnes alltid.
+  const leaving = role === 'leaving'
   return (
-    <div className="present__page" data-role={role} inert={role === 'leaving' ? true : undefined}>
-      {role === 'leaving' ? (
-        // Uten avspillingskapabilitet: den utgående siden kan aldri starte en spiller.
-        <VideoPlaybackProvider value={null}>
-          <PagePose page={page} step={step} motion={null}>
-            <DeckPageView page={page} />
-          </PagePose>
-        </VideoPlaybackProvider>
-      ) : (
-        <PlayerPage page={page} step={step} motion={options.motion} scale={options.scale} />
-      )}
+    <div className="present__page" data-role={role} inert={leaving ? true : undefined}>
+      <RolePlayback role={role}>
+        <PlayerPage
+          page={page}
+          step={step}
+          motion={leaving ? null : options.motion}
+          scale={options.scale}
+          role={role}
+        />
+      </RolePlayback>
     </div>
   )
 }

@@ -58,7 +58,7 @@ describe('skjema v31', () => {
     raw.slides[1].transition = { kind: 'none', durationMs: 200 }
     const read = unwrap(migratePresentation(raw))
     expect('transition' in read).toBe(false)
-    expect((read.slides[0] as SectionSlide).sectionTransition).toEqual({ kind: 'crossfade', durationMs: 2000 })
+    expect((read.slides[0] as SectionSlide).sectionTransition).toEqual({ kind: 'crossfade', durationMs: 10_000 })
     expect(read.slides[1].transition).toEqual({ kind: 'none' })
   })
 

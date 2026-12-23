@@ -9,8 +9,8 @@ import type { Presentation } from '../../../domain/types'
 import { useEditorStore } from '../../../state/store'
 import { NumberField } from '../../components/gradient/NumberField'
 import { Icon, type IconName } from '../../components/Icon'
-import { sliderGestureProps } from '../../components/sliderGesture'
 import { usePresentationSlider } from '../../components/surface/usePresentationSlider'
+import { useFineSlider } from '../../components/useFineSlider'
 import { EASING_LABELS, seconds } from './labels'
 
 /** Verdiene er forskjellige for det som er valgt. */
@@ -89,6 +89,7 @@ export function DraftSlider({
     (presentation, next) => command(next ?? rest)(presentation),
     { value, target },
   )
+  const drag = useFineSlider(slider, { min, max, step })
   const at = Math.min(max, Math.max(min, value ?? rest))
   const filled = value === undefined ? 0 : ((at - min) / (max - min)) * 100
   return (
@@ -103,22 +104,21 @@ export function DraftSlider({
       value={at}
       style={{ background: `linear-gradient(to right, var(--chrome-accent) ${filled}%, var(--chrome-swatch-edge) ${filled}%)` }}
       data-testid={testId}
-      onChange={(event) => slider.onAdjust(Number(event.target.value))}
-      {...sliderGestureProps(slider)}
+      title="Hold Shift mens du drar for å gå saktere"
+      {...drag}
     />
   )
 }
 
-/** Glidebryteren går til to sekunder; lengre tider skrives i feltet. */
-const SLIDER_MAX_MS = 2000
 const SLIDER_STEP_MS = 100
 const DURATIONS_MS = [0, 300, 600, 1000, 2000]
 
-/** Et tall i sekunder som lagres i millisekunder, holdt innenfor `max`. */
+/** Et tall i sekunder som lagres i millisekunder, holdt innenfor `min` og `max`. */
 export function SecondsField({
   label,
   hideLabel,
   value,
+  min = 0,
   max,
   onCommit,
   testId,
@@ -126,6 +126,7 @@ export function SecondsField({
   label: string
   hideLabel?: boolean
   value: number | undefined
+  min?: number
   max: number
   onCommit: (ms: number) => void
   testId: string
@@ -139,26 +140,31 @@ export function SecondsField({
       unit="s"
       step={0.1}
       testId={testId}
-      onCommit={(next) => onCommit(Math.round(Math.min(max, Math.max(0, next * 1000))))}
+      onCommit={(next) => onCommit(Math.round(Math.min(max, Math.max(min, next * 1000))))}
     />
   )
 }
 
+/** Varigheten på en bevegelse eller en overgang: glidebryter og tallfelt i sekunder, over de samme grensene. */
 export function DurationControl({
   value,
+  min = 0,
   max,
   historyLabel,
   target,
   command,
   choices = false,
+  testId = 'keyframe-duration',
 }: {
   value: number | undefined
+  min?: number
   max: number
   historyLabel: string
   target: string
   command: Command<number>
   /** Vis hurtigvalgene under. */
   choices?: boolean
+  testId?: string
 }) {
   const run = useEditorStore((state) => state.run)
   const set = (ms: number): void => void run(historyLabel, command(ms))
@@ -169,17 +175,17 @@ export function DurationControl({
         <DraftSlider
           label="Varighet"
           value={value}
-          rest={0}
-          min={0}
-          max={SLIDER_MAX_MS}
+          rest={min}
+          min={min}
+          max={max}
           step={SLIDER_STEP_MS}
           text={seconds}
           historyLabel={historyLabel}
           target={target}
           command={command}
-          testId="keyframe-duration-slider"
+          testId={`${testId}-slider`}
         />
-        <SecondsField label="Varighet" hideLabel value={value} max={max} onCommit={set} testId="keyframe-duration" />
+        <SecondsField label="Varighet" hideLabel value={value} min={min} max={max} onCommit={set} testId={testId} />
       </div>
       {choices && (
         <div className="kf-quick">

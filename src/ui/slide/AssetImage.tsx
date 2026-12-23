@@ -7,7 +7,7 @@
  * and the public share endpoint in a shared deck.
  */
 
-import { useAssetUrl } from '../../state/assetSource'
+import { ASSET_PENDING_ATTRIBUTE, useAssetUrl } from '../../state/assetSource'
 
 /**
  * An image inside a text flow.
@@ -17,7 +17,7 @@ import { useAssetUrl } from '../../state/assetSource'
  */
 export function InlineAssetImage({ assetId, alt }: { assetId: string | null; alt?: string }) {
   const url = useAssetUrl(assetId)
-  if (!url) return <span className="rd-image rd-image--pending" aria-label={alt} />
+  if (!url) return <span className="rd-image rd-image--pending" aria-label={alt} {...{ [ASSET_PENDING_ATTRIBUTE]: '' }} />
   // Not draggable, for the reason `PanelImage` gives: the browser's own image
   // drag would take over a press meant for the zone around it.
   return <img className="rd-image" src={url} alt={alt ?? ''} draggable={false} />

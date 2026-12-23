@@ -84,6 +84,9 @@ export function useAssetSource(): AssetUrlSource {
   return useContext(AssetSourceContext)
 }
 
+/** Merker plassen til et bilde som venter på adressen sin (`useAssetUrl` ga `null`). */
+export const ASSET_PENDING_ATTRIBUTE = 'data-asset-pending'
+
 export function useAssetUrl(assetId: string | null): string | null {
   const source = useAssetSource()
   const [entry, setEntry] = useState<{ key: string; url: string } | null>(null)

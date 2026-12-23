@@ -155,6 +155,8 @@ export async function frozenTransition<T>(
   // Merket settes i samme bilde som kopien av siden som forlates.
   await expect(view).toHaveAttribute('data-transition', kind)
   await expect(view).toHaveAttribute('data-animating', /.*/)
+  // Toningen begynner når den nye siden har bildene sine.
+  await expect(view.locator('.present__pages[data-waiting]')).toHaveCount(0)
   const measured: T[] = []
   for (const fraction of TRANSITION_FRACTIONS) {
     const frozen = await page.evaluate((at) => {

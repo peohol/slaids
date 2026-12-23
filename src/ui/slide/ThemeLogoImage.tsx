@@ -6,12 +6,13 @@
  * headless renderingen, så den står på samme sted overalt.
  */
 
-import { useAssetUrl } from '../../state/assetSource'
+import { ASSET_PENDING_ATTRIBUTE, useAssetUrl } from '../../state/assetSource'
 import type { Rect } from '../../domain/types'
 
 export function ThemeLogoImage({ assetId, rect }: { assetId: string; rect: Rect | null }) {
   const url = useAssetUrl(rect ? assetId : null)
-  if (!rect || !url) return null
+  if (!rect) return null
+  if (!url) return <span hidden {...{ [ASSET_PENDING_ATTRIBUTE]: '' }} />
   return (
     <img
       className="slide-logo"

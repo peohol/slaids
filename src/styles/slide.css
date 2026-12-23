@@ -1551,6 +1551,18 @@ button.interactive-page__activate:focus-visible {
   transition-timing-function: ease-in-out;
 }
 
+/*
+ * I en sideovergang tegnes den nye siden i et nytt lag (`PageTransitionStage`),
+ * og indikatoren der har ingen tidligere bredde. Den får bredden fra siden som
+ * forlates. Uten en overgang er variabelen ikke satt, og da glir ingenting inn.
+ * `!important` fordi den endelige bredden står som inline-stil.
+ */
+@starting-style {
+  .slide-progress__fill {
+    width: var(--slide-progress-from) !important;
+  }
+}
+
 /* Logoen i temaet (§ 15.2). Plassen og størrelsen er regnet ut på forhånd, så
    bildet bare fyller rammen sin uten å endre formen. */
 .slide-logo {

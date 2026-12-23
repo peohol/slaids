@@ -24,7 +24,7 @@ export const TRANSITION_DEFAULT_MS: Readonly<Record<Exclude<SlideTransitionKind,
 
 /** Grensene en lagret overgangsvarighet holdes innenfor, i hele millisekunder. */
 export const TRANSITION_MIN_MS = 100
-export const TRANSITION_MAX_MS = 2000
+export const TRANSITION_MAX_MS = 10_000
 
 /** Om en verdi er en av overgangstypene. */
 export function isTransitionKind(value: unknown): value is SlideTransitionKind {

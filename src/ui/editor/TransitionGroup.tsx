@@ -22,7 +22,6 @@ import { setDeckTransition, setSectionTransition, setSlideTransition } from '../
 import type { Result } from '../../domain/result'
 import { docToPlainText } from '../../domain/richdoc'
 import {
-  TRANSITION_DEFAULT_MS,
   TRANSITION_KINDS,
   TRANSITION_MAX_MS,
   TRANSITION_MIN_MS,
@@ -33,7 +32,8 @@ import {
 } from '../../domain/transitions'
 import type { Presentation, SectionSlide, SlideTransition, SlideTransitionKind } from '../../domain/types'
 import { useEditorStore, useShownPresentation } from '../../state/store'
-import { RangeControl } from '../components/controls/RangeControl'
+import { DurationControl } from './keyframes/controls'
+import { seconds } from './keyframes/labels'
 import { ThemeGroup } from './theme/ThemeGroup'
 
 export const TRANSITION_KIND_LABELS: Readonly<Record<SlideTransitionKind, string>> = {
@@ -42,27 +42,14 @@ export const TRANSITION_KIND_LABELS: Readonly<Record<SlideTransitionKind, string
   'fade-through': 'Ton via svart',
 }
 
-/**
- * Varighetene glidebryteren går langs, fra domenets nedre til øvre grense:
- * fint inndelt der forskjellene merkes, grovere oppover. Standardene er alltid
- * med, så «tilbake til standard» er et trinn på skalaen.
- */
-export function durationSteps(min = TRANSITION_MIN_MS, max = TRANSITION_MAX_MS): number[] {
-  const steps = new Set<number>([min, max, ...Object.values(TRANSITION_DEFAULT_MS)])
-  for (let ms = min; ms <= max; ms += ms < 300 ? 50 : ms < 1000 ? 100 : 250) steps.add(ms)
-  return [...steps].filter((ms) => ms >= min && ms <= max).sort((a, b) => a - b)
-}
-
-const DURATION_STEPS: readonly number[] = durationSteps()
-
 const INHERIT = 'inherit'
 
 type Scope = 'slide' | 'section' | 'deck'
 
-/** «krysstoning, 250 ms» eller «ingen overgang». */
+/** «krysstoning, 0,25 s» eller «ingen overgang». */
 export function describeTransition({ transition }: Pick<ResolvedTransition, 'transition'>): string {
   const label = TRANSITION_KIND_LABELS[transition.kind].toLowerCase()
-  return transition.kind === 'none' ? 'ingen overgang' : `${label}, ${transition.durationMs} ms`
+  return transition.kind === 'none' ? 'ingen overgang' : `${label}, ${seconds(transition.durationMs)}`
 }
 
 function sectionName(section: SectionSlide, front: boolean): string {
@@ -169,13 +156,11 @@ function TransitionRow({ scope, label, level, governs, source, subject, inert = 
       </div>
       {own && own.kind !== 'none' && !inert && (
         <div data-testid="transition-duration" data-scope={scope}>
-          <RangeControl
-            label="Varighet"
+          <DurationControl
             value={transitionDuration(own)}
-            unit="ms"
-            steps={DURATION_STEPS}
-            offScale="exact"
-            command={(presentation, durationMs) => set(presentation, { kind: own.kind, durationMs })}
+            min={TRANSITION_MIN_MS}
+            max={TRANSITION_MAX_MS}
+            command={(durationMs) => (presentation) => set(presentation, { kind: own.kind, durationMs })}
             target={`${history}-duration:${subject}`}
             historyLabel={`${history}-duration`}
             testId={`transition-duration-${scope}`}

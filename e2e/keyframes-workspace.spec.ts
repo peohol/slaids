@@ -4,7 +4,7 @@
  * og forhåndsvisningen.
  */
 
-import { expect, test, type Page } from './fixtures'
+import { expect, test, type Locator, type Page } from './fixtures'
 import { clickSlide, slidePoint, stage, watchForErrors } from './helpers'
 import { KEYFRAMES_DECK_PAGES } from './keyframesDeck'
 import { element, openKeyframes, path, playTo, row, selectLast, selected, viewport } from './keyframesHelpers'
@@ -206,6 +206,56 @@ test.describe('redigeringsflaten for nøkkelbilder', () => {
     await selectLast(page)
     await expect(viewport(page)).toHaveAttribute('data-keyframe-preview', '5')
     await expect(page.getByTestId('keyframe-opacity-value')).toHaveText('80 %')
+  })
+
+  test('varighetene stilles i sekunder opp til ti, og Shift gjør draget tregere uten hopp', { tag: ['@pr', '@omr-presentasjon'] }, async ({ page }) => {
+    await openKeyframes(page, 'opacity')
+    /** Dra håndtaket fra midten av bryteren, `coarse` px uten Shift, så `fine` med og `after` uten. Gir verdien etter hvert ledd. */
+    const dragThumb = async (slider: Locator, field: Locator, [coarse, fine, after]: [number, number, number]) => {
+      await field.fill('5')
+      await field.press('Enter')
+      await expect(slider).toHaveValue('5000')
+      const box = (await slider.boundingBox())!
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      const seen: number[] = []
+      const to = async (dx: number) => {
+        // Nedenfor bryteren: draget er nettleserens til knappen slippes.
+        await page.mouse.move(x + dx, y + 30, { steps: 8 })
+        seen.push(Number(await slider.inputValue()))
+      }
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await to(coarse)
+      await page.keyboard.down('Shift')
+      await to(coarse + fine)
+      await page.keyboard.up('Shift')
+      await to(coarse + fine + after)
+      await page.mouse.up()
+      await expect(slider).toHaveValue(String(seen.at(-1)))
+      return { seen, msPerPx: 10_000 / box.width }
+    }
+
+    const check = async (slider: Locator, field: Locator) => {
+      const { seen, msPerPx } = await dragThumb(slider, field, [20, 50, 10])
+      const [coarse, fine, after] = seen
+      // Et halvt trinn slingring i hver ende, og håndtakets bredde i nettleserens eget drag.
+      expect(Math.abs(coarse - 5000 - 20 * msPerPx)).toBeLessThan(300)
+      expect(Math.abs(fine - coarse - (50 * msPerPx) / 5)).toBeLessThanOrEqual(100)
+      expect(Math.abs(after - fine - 10 * msPerPx)).toBeLessThanOrEqual(100)
+      expect(after % 100, 'steg på 0,1 s').toBe(0)
+      await expect(field).toHaveValue(String(after / 1000).replace('.', ','))
+      await field.fill('10')
+      await field.press('Enter')
+      await expect(slider).toHaveValue('10000')
+    }
+
+    const slide = page.locator('[data-testid="transition-row"][data-scope="slide"]')
+    await slide.getByTestId('transition-kind').selectOption('crossfade')
+    await expect(slide.getByTestId('transition-duration-slide')).toHaveValue('0,25')
+    await check(slide.getByTestId('transition-duration-slide-slider'), slide.getByTestId('transition-duration-slide'))
+
+    await selectLast(page)
+    await check(page.getByTestId('keyframe-duration-slider'), page.getByTestId('keyframe-duration'))
   })
 
   test('piltastene i X flytter en tittel ved kanten inn på sliden, én piksel om gangen', { tag: '@omr-presentasjon' }, async ({ page }) => {

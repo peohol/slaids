@@ -162,13 +162,13 @@ afterEach(() => {
   expect(isInteractiveRuntimeActive()).toBe(false)
 })
 
-function surface(presentation: Presentation): React.ReactNode {
+function surface(presentation: Presentation, canStart = true): React.ReactNode {
   const slide = appSlide(presentation)
   const [, page] = deckPages(presentation)
   return provider(
     presentation,
     false,
-    <InteractiveSlideSurface slide={slide} scale={0.5}>
+    <InteractiveSlideSurface slide={slide} scale={0.5} canStart={canStart}>
       <DeckPageView page={page} />
     </InteractiveSlideSurface>,
   )
@@ -431,6 +431,25 @@ describe('flaten som kan starte appen', () => {
     expect(srcdoc).toContain('data:font/woff2;base64,')
     expect(srcdoc).not.toContain('fonts.gstatic.com')
     click(host, 'exit-interactive')
+  })
+
+  it('starter ingenting på en side som forlates, heller ikke et trykk som venter på skriften', async () => {
+    const faces = gate()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      await faces.held
+      return fontFile(String(input))
+    })
+    const presentation = deck()
+    const host = render(presentation)
+    click(host, 'activate-interactive')
+    // Siden forlates i en sideovergang mens trykket venter.
+    act(() => root!.render(surface(presentation, false)))
+    faces.open()
+    await settle()
+    expect(frameOf(host)).toBeNull()
+    expect(host.querySelector('[data-testid="activate-interactive"]')).toBeNull()
+    expect(host.querySelector('[data-testid="activate-interactive-inert"]')).not.toBeNull()
+    expect(isInteractiveRuntimeActive()).toBe(false)
   })
 
   it('starter aldri i forrige temas skrift etter et fontbytte', async () => {

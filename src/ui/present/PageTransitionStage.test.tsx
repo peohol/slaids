@@ -4,9 +4,9 @@
  *
  * Sidene her er bare navnet og nøkkelbildet sitt; hvordan en ekte side tegnes, er
  * `renderPlayerPage`s sak. Det som prøves, er regelen: den levende siden står
- * først hele tiden, bare en ny navigasjon til en naboside legger en kopi av
- * siden som forlates – i nøkkelbildet den ble forlatt i – over den, og et nytt
- * bytte midt i en overgang avbryter den.
+ * først hele tiden, bare en ny navigasjon til en naboside beholder siden som
+ * forlates – i nøkkelbildet den ble forlatt i – over den, og et nytt bytte midt
+ * i en overgang avbryter den.
  */
 
 import { act } from 'react'
@@ -26,6 +26,8 @@ let root: Root
 let reducedMotion = false
 let reported: (string | null)[] = []
 let settled: CursorMotion[] = []
+/** Sider med et bilde som venter på adressen sin. */
+let pending: string[] = []
 let at = { page: 0, step: 0, motion: { kind: 'none' } as CursorMotion }
 
 beforeEach(() => {
@@ -34,6 +36,7 @@ beforeEach(() => {
   reducedMotion = false
   reported = []
   settled = []
+  pending = []
   at = { page: 0, step: 0, motion: { kind: 'none' } }
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') && reducedMotion, media: query }))
   host = document.createElement('div')
@@ -59,7 +62,9 @@ function draw(transition: PlayedTransition = CROSSFADE) {
         step={at.step}
         motion={at.motion}
         renderPage={(page, step, role) => (
-          <div className="present__page" data-role={role} data-page={page.id} data-step={step} />
+          <div className="present__page" data-role={role} data-page={page.id} data-step={step}>
+            {pending.includes(page.id) && <span data-asset-pending="" />}
+          </div>
         )}
         transitionBetween={() => transition}
         onTransitionChange={report}
@@ -103,7 +108,7 @@ describe('PageTransitionStage', () => {
     expect(reported).toEqual([])
   })
 
-  it('legger kopien av siden som forlates, i nøkkelbildet den ble forlatt i, over den nye', () => {
+  it('legger siden som forlates, i nøkkelbildet den ble forlatt i, over den nye', () => {
     draw()
     goTo(0, 2)
     goTo(1)
@@ -113,11 +118,71 @@ describe('PageTransitionStage', () => {
     expect(reported).toEqual(['crossfade'])
   })
 
-  it('tegner kopien bakover i nøkkelbildet den hadde, og den forrige siden i sitt siste', () => {
+  it('beholder siden bakover i nøkkelbildet den hadde, og den forrige siden i sitt siste', () => {
     at = { page: 2, step: 0, motion: { kind: 'none' } }
     draw()
     goTo(1, 3)
     expect(layers()).toEqual(['current:b:3', 'leaving:c:0'])
+  })
+
+  it('beholder elementet publikum ser på når siden forlates, og det nye når overgangen er ferdig', () => {
+    draw()
+    const page = (role: string) => host.querySelector(`[data-role="${role}"]`)
+    const first = page('current')
+    goTo(1)
+    expect(page('leaving')).toBe(first)
+    const second = page('current')
+    act(() => vi.advanceTimersByTime(250))
+    expect(page('current')).toBe(second)
+    goTo(2)
+    expect(page('leaving')).toBe(second)
+    act(() => vi.advanceTimersByTime(250))
+    // Uten overgang skjer byttet i det samme laget, så indikatoren kan gli.
+    const third = page('current')
+    goTo(3, 0, NO_TRANSITION)
+    expect(page('current')).toBe(third)
+  })
+
+  it('begynner toningen først når den nye siden har bildene sine', async () => {
+    draw()
+    pending = ['b']
+    goTo(1)
+    expect(stage().dataset.waiting).toBe('')
+    expect(reported).toEqual(['crossfade'])
+    act(() => vi.advanceTimersByTime(300))
+    expect(layers()).toEqual(['current:b:0', 'leaving:a:0'])
+    pending = []
+    draw()
+    await act(async () => {})
+    expect(stage().dataset.waiting).toBeUndefined()
+    act(() => vi.advanceTimersByTime(249))
+    expect(layers()).toHaveLength(2)
+    expect(settled).toEqual([])
+    act(() => vi.advanceTimersByTime(1))
+    expect(layers()).toEqual(['current:b:0'])
+    expect(settled).toEqual([at.motion])
+  })
+
+  it('venter høyst 400 ms på et bilde som ikke kommer, og et nytt bytte avbryter ventingen', () => {
+    draw()
+    pending = ['b', 'd']
+    goTo(1)
+    act(() => vi.advanceTimersByTime(399))
+    expect(stage().dataset.waiting).toBe('')
+    act(() => vi.advanceTimersByTime(1))
+    expect(stage().dataset.waiting).toBeUndefined()
+    act(() => vi.advanceTimersByTime(250))
+    expect(layers()).toEqual(['current:b:0'])
+    goTo(2)
+    act(() => vi.advanceTimersByTime(250))
+    goTo(3)
+    expect(stage().dataset.waiting).toBe('')
+    goTo(2)
+    expect(stage().dataset.waiting).toBeUndefined()
+    expect(layers()).toEqual(['current:c:0'])
+    act(() => vi.advanceTimersByTime(5_000))
+    expect(layers()).toEqual(['current:c:0'])
+    expect(reported.at(-1)).toBeNull()
   })
 
   it('avslutter overgangen etter sin egen varighet, uten å vente på en animasjonshendelse', () => {
