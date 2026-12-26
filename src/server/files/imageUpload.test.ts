@@ -323,7 +323,8 @@ describe('gjentatte og samtidige kall', () => {
 describe('metadata', () => {
   it('fjernes også når serveren ikke kan behandle bildet, og retningen beholdes', async () => {
     const slide = await slideWithZones(1)
-    slide.context.processRaster = () => Promise.reject(new Error('Bildet er for stort til å behandles på serveren.'))
+    const process = vi.fn(() => Promise.reject(new Error('Bildet er for stort til å behandles på serveren.')))
+    slide.context.processRaster = process
     vi.spyOn(console, 'error').mockImplementationOnce(() => undefined)
     files.set(
       'ferie',
@@ -331,11 +332,14 @@ describe('metadata', () => {
         await sharp(files.get('rød') as Uint8Array)
           .withExif({ IFD0: { Model: 'Lommekamera' }, IFD3: { GPSLatitude: '59/1 54/1 0/1' } })
           .withMetadata({ orientation: 6 })
-          .jpeg()
+          .png()
           .toBuffer(),
       ),
     )
     const receipt = await agentOperation<UploadedImage>(slide.context, 'upload_image', call(slide, 0, 'ferie'))
+    // Uten forsøket er det ikke reserveveien som er prøvd.
+    expect(process).toHaveBeenCalledOnce()
+    expect(receipt.mimeType).toBe('image/png')
     const saved = await slide.context.repository.getAsset(receipt.assetId)
     const bytes = await blobToBytes(saved!.blob)
     expect(Buffer.from(files.get('ferie')!).includes('Lommekamera')).toBe(true)
