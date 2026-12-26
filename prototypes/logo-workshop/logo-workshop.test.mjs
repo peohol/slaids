@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { concepts, families, originalValues } from './js/concepts/index.mjs'
-import { bounds, CANVAS, place } from './js/geometry/measure.mjs'
-import { completeIdentity, defaultIdentity, identityIcon, identityLockup, identityMark, measures } from './js/identity/identity.mjs'
+import { bounds, CANVAS, flatten, place } from './js/geometry/measure.mjs'
+import { completeIdentity, defaultIdentity, FITS, identityIcon, identityLockup, identityMark, measures } from './js/identity/identity.mjs'
 import { contrast, palettes, SURFACES } from './js/identity/palettes.mjs'
 import { LETTERINGS, typefaces, WEIGHTS } from './js/identity/typefaces.mjs'
 import { file, lockup, symbol, wordmark } from './js/render.mjs'
@@ -101,13 +101,27 @@ test('alle skrifter gir hele logoer ved alle ytterverdier', () => {
   for (const { id: typeface } of typefaces) {
     for (const [letters] of LETTERINGS) {
       for (const [weight] of WEIGHTS) {
-        for (const extreme of ['value', 'min', 'max']) {
-          const identity = completeIdentity({ typeface, letters, weight, ...Object.fromEntries(measures.map((measure) => [measure.key, measure[extreme]])) })
+        for (const [extreme, fit] of [['value', 'free'], ['min', 'free'], ['max', 'free'], ...FITS.slice(1).map(([key]) => ['max', key])]) {
+          const identity = completeIdentity({ fit, typeface, letters, weight, ...Object.fromEntries(measures.map((measure) => [measure.key, measure[extreme]])) })
           const art = identityLockup(identity, 'light')
           assertInside(art, `${typeface} ${letters} ${weight} ${extreme}`)
           assert.equal(art.paths.length, art.fills.length)
         }
       }
+    }
+  }
+})
+
+test('navnet flukter nøyaktig med symbolet når det står på linje eller i full høyde', () => {
+  for (const { id: typeface } of typefaces) {
+    for (const [fit, ruler, letter] of [['line', 2, 3], ['full', 0, 1]]) {
+      const { paths } = identityLockup(completeIdentity({ typeface, letters: 'slaids', fit }), 'light')
+      const mark = bounds(paths.slice(0, 2))
+      // Prikken i i-en er ikke med: bare stammen som står på grunnlinjen.
+      const rings = flatten(paths[2 + letter]).filter((ring) => ring.some(([, y]) => Math.abs(y - mark.y1) < EDGE))
+      assert.ok(rings.length > 0, `${typeface} ${fit} står ikke på underkanten`)
+      const top = Math.min(...rings.flat().map(([, y]) => y))
+      assert.ok(Math.abs(top - (mark.y0 + (ruler * mark.height) / 5)) < EDGE * 2, `${typeface} ${fit}`)
     }
   }
 })

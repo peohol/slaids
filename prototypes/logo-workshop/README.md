@@ -30,6 +30,7 @@ gjelder bare det prosjektet, og ber søkemotorer om å holde seg unna.
 | `js/state/exchange.mjs` | JSON inn og ut, og Markdown til Claude |
 | `js/ui/` | Galleri, detaljvisning, sammenligning, omgivelser og farge og skrift |
 | `tools/lag_bokstaver.py` | Lager `js/identity/glyphs.mjs` fra åpne skrifter |
+| `tools/lag_logofiler.mjs` | Lager ferdige logofiler (SVG, PNG, app-ikon og faneikon) av en kombinasjon |
 | `css/` | Verkstedet (`workshop.css`) og modellene av nettleser, mobil og Slaids (`surroundings.css`) |
 
 ## Regler for forslagene

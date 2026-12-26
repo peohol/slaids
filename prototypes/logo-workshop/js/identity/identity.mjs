@@ -7,7 +7,8 @@
  * @property {string} typeface
  * @property {'Slaids' | 'slaids'} letters
  * @property {0 | 1 | 2} weight
- * @property {number} size      Versalhøyden, i ruter av symbolet (som er 5 ruter høyt)
+ * @property {'free' | 'line' | 'full'} fit  Hvordan navnet står mot symbolet, se `FITS`
+ * @property {number} size      Versalhøyden når `fit` er 'free', i ruter av symbolet (som er 5 ruter høyt)
  * @property {number} space     Avstanden fra symbolet til navnet, i ruter
  * @property {number} tracking  Ekstra bokstavavstand, i prosent av versalhøyden
  * @property {boolean} [blend]     Overgang mellom fargene, når det avviker fra paletten
@@ -15,7 +16,7 @@
  */
 import { conceptById } from '../concepts/index.mjs'
 import { control } from '../concepts/controls.mjs'
-import { bounds, place } from '../geometry/measure.mjs'
+import { bounds, flatten, place } from '../geometry/measure.mjs'
 import { rect } from '../geometry/shapes.mjs'
 import { symbol } from '../render.mjs'
 import { COLOR_ROLES, paletteById, palettes, SURFACES } from './palettes.mjs'
@@ -27,6 +28,9 @@ const mark = symbol(conceptById(SYMBOL_ID), {})
 const markBox = bounds(mark.paths)
 /** Én rute i symbolet. Alle avstander i logoen måles i den. */
 const UNIT = markBox.height / 5
+
+/** Navnet mot symbolet. De to siste gir størrelsen selv, så kantene flukter nøyaktig. */
+export const FITS = [['free', 'Midtstilt'], ['line', 'På linje'], ['full', 'Full høyde']]
 
 export const measures = [
   control('size', 'Navnets størrelse', 2.5, 1.5, 4, 0.1, ' ruter'),
@@ -40,6 +44,7 @@ export const defaultIdentity = {
   typeface: typefaces[0].id,
   letters: 'Slaids',
   weight: 1,
+  fit: 'free',
   ...Object.fromEntries(measures.map(({ key, value }) => [key, value])),
 }
 
@@ -63,6 +68,7 @@ export function completeIdentity(raw = {}) {
     typeface: (typefaceById(raw.typeface) ?? typefaces[0]).id,
     letters: allowed(raw.letters, LETTERINGS, defaultIdentity.letters),
     weight: allowed(raw.weight, WEIGHTS, defaultIdentity.weight),
+    fit: allowed(raw.fit, FITS, defaultIdentity.fit),
     ...Object.fromEntries(measures.map((measure) => [measure.key, number(measure)])),
     ...(typeof raw.blend === 'boolean' && raw.blend !== Boolean(palette.blend) && { blend: raw.blend }),
     ...(Object.keys(colors).length && { colors }),
@@ -90,19 +96,36 @@ export function identityIcon(identity, surface = 'brand') {
   return { ...art, paths: [rect(0, 0, art.width, art.height), ...art.paths], fills: [colorsOn(identity, surface).ground, ...art.fills] }
 }
 
-/** Symbolet og navnet. Navnet står midt på symbolet, målt på versalhøyden. */
+/** Høyden på små bokstaver, målt på den rette stammen i «i», uten prikken. */
+const xHeight = ({ i }) => Math.max(...flatten(i).filter((ring) => ring.some(([, y]) => y === 0)).flat().map(([, y]) => -y))
+const ascender = ({ l }) => -bounds([l]).y0
+
+/**
+ * Versalhøyde og grunnlinje i ruter, regnet fra toppen av symbolet.
+ *
+ * - `free`: valgt størrelse, midt på symbolet målt på versalhøyden.
+ * - `line`: står på underkanten av symbolet, og små bokstaver når opp til underkanten av øvre form.
+ * - `full`: står på underkanten av symbolet, og l og d når opp til overkanten.
+ */
+function placement({ fit, size }, glyphs) {
+  if (fit === 'line') return { cap: 3000 / xHeight(glyphs), baseline: 5 }
+  if (fit === 'full') return { cap: 5000 / ascender(glyphs), baseline: 5 }
+  return { cap: size, baseline: 2.5 + size / 2 }
+}
+
+/** Symbolet og navnet. */
 export function identityLockup(identity, surface) {
-  const { letters, weight, size, space, tracking } = identity
+  const { letters, weight, space, tracking } = identity
   const typeface = typefaceById(identity.typeface)
   const { glyphs, words } = typeface.weights[weight]
-  const scale = (size * UNIT) / 1000
+  const { cap, baseline } = placement(identity, glyphs)
+  const scale = (cap * UNIT) / 1000
   const track = typeface.tracking + tracking * 10
   const start = bounds([glyphs[letters[0]]]).x0
   const margin = UNIT / 2
   const textX = margin + markBox.width + space * UNIT
-  const baseline = margin + markBox.height / 2 + (size * UNIT) / 2
   const name = [...letters].map((character, i) =>
-    place(glyphs[character], { scale, dx: textX + (words[letters][i] + i * track - start) * scale, dy: baseline }))
+    place(glyphs[character], { scale, dx: textX + (words[letters][i] + i * track - start) * scale, dy: margin + baseline * UNIT }))
   return {
     paths: [...mark.paths.map((d) => place(d, { dx: margin - markBox.x0, dy: margin - markBox.y0 })), ...name],
     fills: [...markFills(identity, surface, margin, margin, markBox.width), ...name.map(() => colorsOn(identity, surface).text)],
@@ -118,12 +141,13 @@ export function describeIdentity(identity) {
   const palette = paletteById(identity.palette)
   const typeface = typefaceById(identity.typeface)
   const label = (options, value) => options.find(([option]) => option === value)[1]
-  const changed = measures.filter(({ key, value }) => identity[key] !== value)
+  const changed = measures.filter(({ key, value }) => identity[key] !== value && !(key === 'size' && identity.fit !== 'free'))
   return [
     `${palette.id} ${palette.name}`,
     `${typeface.id} ${typeface.name}`,
     `«${identity.letters}»`,
     identity.weight !== defaultIdentity.weight && `${label(WEIGHTS, identity.weight).toLowerCase()} vekt`,
+    identity.fit !== 'free' && `navnet ${label(FITS, identity.fit).toLowerCase()} mot symbolet`,
     ...changed.map(({ key, label: text, unit }) => `${text.toLowerCase()} ${decimal(identity[key])}${unit}`),
     identity.blend !== undefined && (identity.blend ? 'med overgang mellom fargene' : 'uten overgang mellom fargene'),
     ...SURFACES.flatMap(([surface, text]) =>

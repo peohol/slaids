@@ -4,7 +4,7 @@
  * det man ser, alltid er en hel logo.
  */
 import {
-  blends, colorsOn, completeIdentity, defaultIdentity, describeIdentity, identityIcon, identityLockup, identityMark, measures, SYMBOL_ID,
+  blends, colorsOn, completeIdentity, defaultIdentity, describeIdentity, FITS, identityIcon, identityLockup, identityMark, measures, SYMBOL_ID,
 } from '../identity/identity.mjs'
 import { COLOR_ROLES, contrast, paletteById, palettes, SURFACES } from '../identity/palettes.mjs'
 import { LETTERINGS, typefaceById, typefaces, WEIGHTS } from '../identity/typefaces.mjs'
@@ -176,8 +176,9 @@ export function renderProfile(container) {
           h('h2', {}, 'Navnet'),
           h('div', { class: 'row row--wrap' },
             choice('Bokstaver', LETTERINGS, now.letters, (letters) => setIdentity({ letters })),
-            choice('Vekt', WEIGHTS, now.weight, (weight) => setIdentity({ weight }))),
-          measures.map((measure) => sliderRow(measure, (key) => currentIdentity()[key], (key, value) => setIdentity({ [key]: value }, 'draft')))),
+            choice('Vekt', WEIGHTS, now.weight, (weight) => setIdentity({ weight })),
+            choice('Navnet mot symbolet', FITS, now.fit, (fit) => setIdentity({ fit }))),
+          measures.filter(({ key }) => key !== 'size' || now.fit === 'free').map((measure) => sliderRow(measure, (key) => currentIdentity()[key], (key, value) => setIdentity({ [key]: value }, 'draft')))),
 
         h('section', { class: 'panel' },
           h('h2', {}, 'Egne farger'),
