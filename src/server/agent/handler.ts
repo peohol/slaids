@@ -69,8 +69,8 @@
  * string for some operations and a body for others would make the contract two
  * contracts, and the catalogue publishes one.
  *
- * The answer is JSON for every operation but one. `render_slide_preview`
- * produces a picture, and a picture is answered as itself: the PNG as the body,
+ * The answer is JSON for every operation but two. `render_slide_preview` and
+ * `get_image` produce a picture, and a picture is answered as itself: the file as the body,
  * with `Content-Type` saying so, rather than a few hundred kilobytes of base64
  * inside an envelope the caller then has to unwrap. Nothing about the contract
  * changes — `Accept: application/json` still gets the ordinary envelope, with

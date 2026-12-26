@@ -107,9 +107,14 @@ export async function optimizeRaster(
     // asked for; the metadata alone may still be worth dropping.
   }
 
-  const stripped = stripRasterMetadata(bytes, mimeType)
-  const clean = stripped ? validated(stripped) : null
+  const clean = withoutRasterMetadata(file)
   return clean ? { kind: 'stripped', file: clean } : { kind: 'unchanged', reason: 'no-gain' }
+}
+
+/** De samme pikslene uten metadata, eller `null` når det ikke er noe å fjerne. Pakker ikke ut bildet. */
+export function withoutRasterMetadata({ bytes, mimeType }: RasterFile): RasterFile | null {
+  const stripped = stripRasterMetadata(bytes, mimeType)
+  return stripped ? validated(stripped) : null
 }
 
 /**

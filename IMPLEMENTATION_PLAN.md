@@ -9625,7 +9625,8 @@ en hel slide, uansett hvor liten sonen er nå, så utsnitt, zoom og layout kan
 endres etterpå uten at bildet må lages på nytt. Et bilde i ChatGPTs vanlige
 størrelse beholder derfor alle pikslene sine, og bare beholderen endres. En fil
 som alt er komprimert med tap, komprimeres ikke på nytt. Kan serveren ikke
-behandle filen, lagres den som den er; er den ødelagt, avvises den.
+behandle filen, for eksempel fordi den er over 25 megapiksler, lagres den i full
+størrelse, men uten metadata som sted og kamera. Er den ødelagt, avvises den.
 
 **Plasseringen** er `placeZoneImage`, den samme kommandoen som når brukeren
 slipper en fil i en sone. Innholdstype, korttittel, utsnitt, ekte bildetekst og
@@ -9649,6 +9650,19 @@ samme skillet i `details.transfer`. Er sonen i bildeplanen, følger oppføringen
 id, nummer og status og antallet som gjenstår med. `aiGenerated` sier at bildet er
 laget av en bildegenerator, og lagres på filen. Bildepaneler har ikke alternativ
 tekst, så operasjonen tar ikke imot det.
+
+### Se et bilde som alt er i presentasjonen
+
+`get_image` svarer med ett rasterbilde, uten sliden rundt: en nedskalert kopi med
+lengste side på 1024 piksler når ikke noe annet er bedt om, som image-blokk over
+MCP og binært over REST. `render_slide_preview` viser hvordan bildet tar seg ut på
+sliden; dette viser selve bildet, til å kontrollere motivet og til å se på det før
+det lages på nytt. Bare filer presentasjonen selv fører opp, kan leses, og
+vektorfiler henvises til forhåndsvisningen av sliden.
+
+At modellen ser bildet, betyr ikke at bildeverktøyet i klienten kan bruke det som
+referanse. MCP beskriver ikke det siste, og dokumentasjonen til OpenAI sier det
+ikke. Verktøyet lover det derfor ikke; det må prøves i den ekte klienten.
 
 Første støttede rasterformater bør være:
 
@@ -10267,7 +10281,7 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
   sonene, og den ferdige seriebriefen — leveransen agenten gir brukeren ordrett), `inspect_slide`,
   `list_assets`, `list_sandbox_items`, `validate_slide`,
   `validate_presentation`.
-- Lesing (forts.): `get_sharing`, `render_slide_preview`.
+- Lesing (forts.): `get_sharing`, `render_slide_preview`, `get_image`.
 - Skriving: `create_presentation`, `set_presentation_title`,
   `set_image_context`, `set_share_qr_page`, `plan_deck_images`, `create_folder`, `rename_folder`,
   `delete_folder`, `move_presentation`, `duplicate_presentation`, `delete_presentation`,
