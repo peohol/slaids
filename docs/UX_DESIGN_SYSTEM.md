@@ -19,6 +19,7 @@ Slaids er et presisjonsverktøy: sider bygges av soner med eksakte forhold. Gren
 
 - **Farge betyr funksjon, aldri pynt.** Tre blekkfarger skiller verktøyfamiliene; alt annet er nøytralt.
 - **Blått betyr «valgt».** Sliden tegner allerede valgt sone blå, så verktøylinjen, inspektøren og menyene sier «denne» med samme farge.
+- **Logoens blågrønt betyr «gjør dette», og «her er Slaids».** Det brukes på primærknappen overalt og på valg og fokus i innloggingen og biblioteket, der det ikke finnes noen slide. På sliden brukes det ikke: det ligger for nær standardbakgrunnen og blekkfargen for innhold.
 - **Én dristig ting:** i sonemodus får verktøylinjens underkant sonefargen. Modusen kan leses fra hele skjermen, ikke bare fra bryteren. Innholdsmodus, normaltilstanden, har ingen strek.
 - **Tilstand leses uten farge.** Valgt har både kant og flate, deaktivert er falmet, fokus er en ring. Testet i gråtoner.
 
@@ -46,7 +47,9 @@ Slaids er et presisjonsverktøy: sider bygges av soner med eksakte forhold. Gren
 | `--chrome-accent` | `#3386f7` / `#3b7ff0` | Valgt kant, fokusring (minst 3:1 mot flatene); også valgt sone på scenen (`--zone-outline-selected`) |
 | `--chrome-accent-soft` | blå 18 % / 13 % | Valgt flate |
 | `--chrome-accent-text` | `#cfe0ff` / `#1a4fa8` | Tekst på valgt flate |
-| `--chrome-primary` | `#2f6fe0` | Primærknapp; hvit tekst 4,7:1 (før: 3,2:1) |
+| `--chrome-primary` | `#0d7c8f` / `#0a6b7c` | Primærknapp, i logoens blågrønne; hvit tekst 4,9:1 / 6,2:1 |
+
+I innloggingen (`.auth`) og biblioteket (`:root:has(.library)`, så menyer og dialoger følger med) er de tre aksenttokenene blågrønne: `#138b9c` / `#0b8799`, flaten 22 % / 13 % av den, og teksten `#c4eef5` / `#0a5361`. `chromeTokens.test.ts` holder dem til de samme kontrastkravene.
 
 ### Blekkfarger (funksjonsfamilier)
 
@@ -84,9 +87,9 @@ Inter (eller systemets sans) beholdes. Skala: `--text-xs` 11,5, `--text-sm` 12,5
 | --- | --- | --- |
 | Hover | Lysere flate | `:hover` |
 | Trykket | Enda lysere flate mens trykket varer | `:active` |
-| **Valgt** | Blå kant + blå flate + lys tekst; i menyer og lister også en hake til høyre | `aria-pressed="true"` (knapper), `aria-checked` (menyer) |
+| **Valgt** | Blå kant + blå flate + lys tekst (blågrønn i innloggingen og biblioteket); i menyer og lister også en hake til høyre | `aria-pressed="true"` (knapper), `aria-checked` (menyer) |
 | Deaktivert | Falmet; blekkfargen faller tilbake til tekstfarge. Grunnen står som tekst under raden (inspektør, kompakt) eller i verktøytipset; en knapp som bare har verktøytipset, er `aria-disabled` (`unavailable()`), så den kan fokuseres og grunnen nås med tastatur og skjermleser | `:disabled`, `[aria-disabled='true']` |
-| Fokus | Blå ring med avstand, oppå alle andre tilstander | `:focus-visible` |
+| Fokus | Ring i valgfargen, med avstand, oppå alle andre tilstander | `:focus-visible` |
 | Høy kontrast | Systemets farger; valgt og menyens tastaturmarkør får `Highlight`-ramme | `forced-colors` |
 
 Valgt-utseendet tegnes fra `aria-pressed`, så skjermleseren og øyet får samme svar. `pressedButton()` i `src/ui/components/pressed.ts` setter attributtet og den eldre klassen `.btn--active` fra én verdi.

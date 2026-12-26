@@ -18,7 +18,10 @@
  *                        in a toolbar, so a status can't be read as a function.
  *
  * Selection is blue because the stage already draws the selected zone blue;
- * the toolbar and the slide say «this one» in the same colour.
+ * the toolbar and the slide say «this one» in the same colour. The logo's
+ * blue-green is for what you do (the primary button) and for the pages without
+ * a slide, sign-in and the library: on a slide it would lie too close to the
+ * default background and to the content ink.
  */
 /*
  * Light and dark: every colour token is written once, as
@@ -65,9 +68,9 @@
   --chrome-accent: light-dark(#3b7ff0, #3386f7);
   --chrome-accent-soft: light-dark(rgba(59, 127, 240, 0.13), rgba(51, 134, 247, 0.18));
   --chrome-accent-text: light-dark(#1a4fa8, #cfe0ff);
-  /* Darker than the accent so white text on it clears 4.5:1 (4.7:1). */
-  --chrome-primary: #2f6fe0;
-  --chrome-primary-hover: #2862cc;
+  /* The logo's blue-green; white text on it clears 4.5:1 (6.2:1 and 4.9:1). */
+  --chrome-primary: light-dark(#0a6b7c, #0d7c8f);
+  --chrome-primary-hover: light-dark(#08596a, #0b6a7b);
   --chrome-focus-ring: 0 0 0 2px var(--chrome-bg), 0 0 0 4px var(--chrome-accent);
 
   /*
@@ -148,6 +151,19 @@
    * would otherwise be sized for a mouse; the desktop keeps its compact rows.
    */
   --touch-target: 44px;
+}
+
+/*
+ * Innloggingen og biblioteket har ingen slide, så der er også valg og fokus i
+ * logoens blågrønne farge. Biblioteket setter den på roten, så menyene og
+ * dialogene som ligger utenfor det i siden, får den samme. Innloggingen setter
+ * den bare på seg selv: den kan ligge over en åpen editor.
+ */
+:root:has(.library),
+.auth {
+  --chrome-accent: light-dark(#0b8799, #138b9c);
+  --chrome-accent-soft: light-dark(rgba(11, 135, 153, 0.13), rgba(19, 139, 156, 0.22));
+  --chrome-accent-text: light-dark(#0a5361, #c4eef5);
 }
 
 /* The reader's own choice in «Utseende», over the operating system's. */
@@ -283,6 +299,10 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--chrome-accent);
   outline-offset: 2px;
+}
+
+input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--chrome-accent);
 }
 
 /* ----------------------------------------------------------------- *
