@@ -4,9 +4,8 @@
  * Three claims are worth pinning, because each of them is a way the workflow
  * could quietly do the wrong thing rather than fail:
  *
- *  - **the numbering is the brief's own.** Writing the plan stamps the
- *    placeholder caption, the brief section and the panel's deposit number from
- *    one pass, so the file the dialog calls picture 3 cannot land in the zone
+ *  - **the numbering is the brief's own.** The brief section and
+ *    the panel's deposit number come from one numbering, so the file the dialog calls picture 3 cannot land in the zone
  *    the brief calls picture 2;
  *  - **nothing is guessed.** A set is read as numbered only when it is a
  *    complete, unambiguous 1‥N; `01.png`, `bilde1.png` and `1-final.png` are
@@ -19,12 +18,12 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { syncImagePlaceholders } from './commands/imagePlan'
 import { setImagePlan, type NewPlannedImage } from './imagePlanFixture'
 import {
   abandonImageDeposit,
   completeImageDeposit,
   openImageDeposit,
+  syncImageDeposit,
 } from './commands/imageDeposit'
 import { setContentKind, setImageAsset } from './commands/content'
 import { deleteLayoutNode } from './commands/layout'
@@ -122,8 +121,8 @@ describe('åpning av deponeringen', () => {
 
   it('gir hvert bilde det samme nummeret som briefen bruker', () => {
     const { deck } = pendingDeck()
-    // The one claim the whole workflow rests on: the number on the panel, the
-    // number in the brief and the number in the placeholder are one number.
+    // The one claim the whole workflow rests on: the number on the panel and
+    // the number in the brief are one number.
     for (const image of resolveImagePlan(deck)) {
       const slot = depositSlots(deck).find((candidate) => candidate.nodeId === image.nodeId)
       expect(slot?.index).toBe(image.number)
@@ -133,8 +132,7 @@ describe('åpning av deponeringen', () => {
   it('er idempotent: et dekk som allerede er stemplet kommer uendret tilbake', () => {
     const { deck } = pendingDeck()
     expect(openImageDeposit(deck)).toBe(deck)
-    const synced = syncImagePlaceholders(deck)
-    expect(synced.ok && synced.value).toBe(deck)
+    expect(syncImageDeposit(deck)).toBe(deck)
   })
 
   it('fjerner deponeringen når dekket ikke planlegger bilder lenger', () => {
@@ -386,24 +384,6 @@ describe('fullføring', () => {
     // The numbers are gone: the deck is an ordinary deck again.
     expect(depositSlots(done.value)).toEqual([])
     expect(depositIsOpen(done.value)).toBe(false)
-  })
-
-  it('tar tilbake plassholderteksten når filen lander', () => {
-    const { deck } = pendingDeck()
-    const ready = withAssets(deck, ['a_1', 'a_2', 'a_3'])
-    const done = completeImageDeposit(ready, [
-      { index: 1, assetId: 'a_1' },
-      { index: 2, assetId: 'a_2' },
-      { index: 3, assetId: 'a_3' },
-    ])
-    expect(done.ok).toBe(true)
-    if (!done.ok) return
-    const slide = done.value.slides[1]
-    if (slide.kind !== 'content' || slide.root.kind !== 'split') throw new Error('Forventet split')
-    for (const child of slide.root.children) {
-      if (child.kind !== 'leaf' || !child.content || !('image' in child.content)) continue
-      expect(child.content.image.caption).toBeNull()
-    }
   })
 
   it('avvises når settet ikke er nøyaktig 1..N', () => {

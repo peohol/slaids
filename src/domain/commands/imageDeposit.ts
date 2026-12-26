@@ -16,10 +16,7 @@
  * deck.
  *
  * Where the numbering comes from is not decided here. It is `resolveImagePlan`'s
- * deck-order numbering, the same one that stamps the placeholder captions and
- * heads each section of the brief, which is why `openImageDeposit` is called
- * from inside `syncImagePlaceholders`: one pass, one numbering, three things
- * that say it.
+ * deck-order numbering, the same one that heads each section of the brief.
  */
 
 import {
@@ -41,11 +38,10 @@ import type { StructuralOptions } from './types'
  * Stamp the deck's planned picture zones with the numbers the brief uses.
  *
  * Pure and idempotent: a deck already stamped comes back identical, so the
- * caller decides whether anything happened. Called from
- * `syncImagePlaceholders`, which is the one pass that reconciles a moved deck
- * with the plan written for it — so a re-plan, a dragged slide or simply
- * opening the brief brings the numbers, the placeholders and the brief back
- * into line together.
+ * caller decides whether anything happened. Nummereringen er dekkets rekkefølge,
+ * og dekket fortsetter å flytte på seg etter at planen er skrevet. Derfor kjøres
+ * den samlet når planen skrives og når briefen åpnes (`syncImageDeposit`), i
+ * stedet for i hver kommando som kan flytte en slide.
  *
  * Four outcomes, and the first two are about what «final» is allowed to mean:
  *
@@ -84,6 +80,12 @@ export function openImageDeposit(presentation: Presentation): Presentation {
   const deposit: ImageDeposit | undefined =
     numbers.size === 0 ? undefined : { status: 'pending', expectedCount: numbers.size }
   return withDeposit(stamped, deposit)
+}
+
+/** `openImageDeposit` som en endring av dokumentet: tidsstemplet når noe er endret. */
+export function syncImageDeposit(presentation: Presentation): Presentation {
+  const synced = openImageDeposit(presentation)
+  return synced === presentation ? presentation : touch(synced)
 }
 
 /**
@@ -155,8 +157,8 @@ export interface DepositPlacement {
  * number once — and only then does anything move.
  *
  * Each file lands through `setImageAsset`, the same command the upload dialog
- * uses, so a placeholder caption is taken back and the fit guard is asked in
- * exactly the way it is for a picture chosen by hand.
+ * uses, so the fit guard is asked in exactly the way it is for a picture chosen
+ * by hand.
  */
 export function completeImageDeposit(
   presentation: Presentation,

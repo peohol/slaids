@@ -571,8 +571,7 @@ export interface PlannedImageView {
    */
   status: PlannedImageStatus
   /**
-   * 1‥N in deck order: the number the brief's section heading and the zone's
-   * placeholder caption say. Den er til å lese, og endrer seg når slides flyttes.
+   * 1‥N in deck order: the number the brief's section heading says. Den er til å lese, og endrer seg når slides flyttes.
    * `null` når bildet ikke har noen sone.
    */
   number: number | null
@@ -785,8 +784,8 @@ export const planDeckImages = defineOperation({
   name: 'plan_deck_images',
   summary:
     'Opprett og endre oppføringer i bildeplanen: én oppføring per planlagt bilde. Send bare det som skal legges til eller endres. Oppføringer og felter kallet ikke nevner, blir stående, også når bildet er på plass – planen er arbeidsgrunnlaget for å fortsette senere og for å lage et bilde på nytt. ' +
-    'Slaids gir hver oppføring en fast id, nummererer bildene i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri og setter plassholder-bildeteksten «Sett inn bilde N her» i hver ufylte bildesone. ' +
-    'Med `replace: true` merkes et bilde som er på plass, for utskifting. Et kall uten `images` endrer ingenting i planen, men retter nummer og plassholdertekster etter at slides er flyttet. ' +
+    'Slaids gir hver oppføring en fast id, nummererer bildene i dekkets rekkefølge, og måler aspect ratio fra hver sones faktiske geometri. ' +
+    'Med `replace: true` merkes et bilde som er på plass, for utskifting. ' +
     'Svaret er `images` med det Slaids utledet: sone, aspect ratio, status og id for hvert bilde. Dette kallet er et mellomsteg: `workflow` sier hva som skal gjøres nå, og om bildearbeidet er ferdig. ' +
     IMAGE_PLAN_RULE,
   mutates: true,

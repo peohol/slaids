@@ -9,7 +9,6 @@ import { createLeaf, createSplit } from './layout'
 import { migratePresentation } from './migrations'
 import { createPresentation, createSlide } from './presentation'
 import { presentationRevision } from './revision'
-import { CURRENT_SCHEMA_VERSION } from './schema'
 import type { ContentSlide, Presentation } from './types'
 
 const TEXTS = { subject: 'Et motiv', composition: 'Midtstilt', requirements: '', avoid: '' }
@@ -41,10 +40,6 @@ function read(old: unknown): Presentation {
 }
 
 describe('skjema v36', () => {
-  it('er gjeldende versjon', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(36)
-  })
-
   it('knytter gamle oppføringer til innholdet, og beholder beskrivelsen når sonen er borte', () => {
     const { old, slide, right } = v35()
     const deck = read(old)

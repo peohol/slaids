@@ -1032,16 +1032,14 @@ deponeringen gjelder bare bildene som mangler eller er merket for utskifting.
 
 Agenten reserverer en sone ved å gi den innholdstypen `image` eller
 `titled-image-card` uten fil, og beskriver motivet i bildeplanen. Slaids
-nummererer bildene i dekkets rekkefølge, måler aspect ratio fra sonens faktiske
-geometri og skriver plassholderteksten «Sett inn bilde 3 her» i sonen. Aspect ratio skrives aldri i fritekst av agenten.
+nummererer bildene i dekkets rekkefølge og måler aspect ratio fra sonens faktiske
+geometri. Aspect ratio skrives aldri i fritekst av agenten.
 
 Det samme kallet åpner **bildedeponeringen**, for en bruker som vil legge inn
 filene selv. Det ser slik ut:
 
-1. Presentasjonen åpnes, og en dialog forteller at den har *N* bildeplasser som
-   kan fylles automatisk. Enten «Generer og legg inn bilder», eller «Gå til
-   editoren» – det siste avslutter ingenting, og knappen for bildebriefen fører
-   tilbake hit når som helst.
+1. Bildesonene som venter, er vanlige tomme bildesoner. «Bildebrief» i menyen
+   «Presentasjon» åpner bestillingen.
 2. Bildebriefen vises: den felles bildekonteksten øverst, og under den hele
    bestillingen som én tekst med «Kopier bildebrief». Ett fold ned ligger listen
    over de enkelte bildene, med «Kopier prompt» på hver rad — til å lage ett
@@ -1058,7 +1056,7 @@ filene selv. Det ser slik ut:
    bilder er på plass: færre, og flere kan legges til; flere, og de overskytende
    må fjernes først.
 5. Alle filene lastes opp, hvert bilde havner i den sonen det ble bestilt for,
-   og plassholderteksten forsvinner. Hele settet går inn atomisk.
+   og hele settet går inn atomisk.
 
 **Slaids gjetter aldri på en rekkefølge.** Bare et komplett og entydig sett med
 basenavnene `1` til *N* slår på automatisk nummermodus. `01.png`, `bilde1.png`,

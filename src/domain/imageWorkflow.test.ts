@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { registerAsset } from './commands/assets'
 import { setContentKind, setImageAsset } from './commands/content'
 import { completeImageDeposit } from './commands/imageDeposit'
-import { syncImagePlaceholders } from './commands/imagePlan'
+import { syncImageDeposit } from './commands/imageDeposit'
 import { deleteSlide, setImageContext } from './commands/slides'
 import { setImagePlan, type NewPlannedImage } from './imagePlanFixture'
 import { createImage } from './content'
@@ -260,13 +260,12 @@ describe('et dekk med noen av bildene på plass', () => {
 
   it('bestiller og deponerer bare bildene som gjenstår, med numrene de hadde', () => {
     const deck = withFile(awaiting(3), 1)
-    const synced = syncImagePlaceholders(deck)
-    if (!synced.ok) throw new Error(synced.error.message)
-    expect(synced.value.imageDeposit?.expectedCount).toBe(2)
-    expect(depositSlots(synced.value).map((slot) => slot.index)).toEqual([1, 3])
-    expect(depositIsOpen(synced.value)).toBe(true)
+    const synced = syncImageDeposit(deck)
+    expect(synced.imageDeposit?.expectedCount).toBe(2)
+    expect(depositSlots(synced).map((slot) => slot.index)).toEqual([1, 3])
+    expect(depositIsOpen(synced)).toBe(true)
 
-    const brief = composeImageBrief(synced.value) ?? ''
+    const brief = composeImageBrief(synced) ?? ''
     expect(brief).toMatch(/^Lag nøyaktig 2 separate bilder/)
     expect(brief.match(/^BILDE .*$/gm)).toEqual(['BILDE 1', 'BILDE 3'])
     expect(brief).not.toContain(MOTIFS[1])

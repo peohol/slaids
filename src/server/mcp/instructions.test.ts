@@ -530,10 +530,9 @@ describe('raster og vektor', () => {
     expect(policy).toMatch(/for liten til noe bilde/i)
   })
 
-  it('lar Slaids stemple plassholderteksten, i stedet for at agenten skriver den', () => {
-    const policy = IMAGE_PLACEHOLDER_POLICY.join(' ')
-    expect(policy).toMatch(/Sett inn bilde 1 her/)
-    expect(policy).toMatch(/Ikke skriv slike plassholdere for hånd/i)
+  it('holder arbeidsinstrukser ute av presentasjonen', () => {
+    expect(IMAGE_PLACEHOLDER_POLICY.join(' ')).toMatch(/aldri instrukser om bildene inn i presentasjonen/i)
+    expect(agentSurface()).not.toMatch(/Sett inn bilde \S+ her/)
   })
 
   it('har ikke en eneste rest av per-bilde-løkken igjen på flaten', () => {
@@ -554,7 +553,6 @@ describe('raster og vektor', () => {
 
   it('bevarer nummereringen fra planlagt bilde til bildeplass', () => {
     expect(IMAGE_PLAN_RULE).toMatch(/nummererer dem i dekkets rekkefølge/i)
-    expect(IMAGE_PLACEHOLDER_POLICY.join(' ')).toMatch(/følger nummereringen i bildeplanen/i)
   })
 
   it('sier at agenten ikke skriver nummer eller formater selv', () => {
@@ -733,7 +731,7 @@ describe('den gamle notat-/bildeprompt-flyten er borte fra alt agenten og lesere
     const surface = agentSurface()
     for (const text of [guide, surface]) {
       expect(text).toMatch(/bildeplan/i)
-      expect(text).toMatch(/Sett inn bilde 1 her/)
+      expect(text).not.toMatch(/Sett inn bilde \S+ her/)
       expect(text).toMatch(/felles bildekontekst/i)
     }
     // And the guide shows the generated templates, so a reader can recognise

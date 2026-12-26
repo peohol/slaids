@@ -16,11 +16,9 @@
  *    takes its number with it, and that is what makes a broken deposit
  *    something this module can *see* rather than something a user discovers
  *    afterwards.
- *  - **The numbering is the brief's own.** `syncImagePlaceholders` stamps the
- *    placeholder captions, the deposit numbers and the brief from one pass over
- *    `resolveImagePlan`, so «Sett inn bilde 3 her», «BILDE 3 AV 7» and picture
- *    3 are the same 3 by construction. There is no second numbering to keep in
- *    step.
+ *  - **The numbering is the brief's own.** `syncImageDeposit` stamps the deposit
+ *    numbers from `resolveImagePlan`, the numbering the brief is composed from,
+ *    so «BILDE 3 AV 7» and picture 3 are the same 3 by construction.
  *  - **There are exactly two ways to say the order, and neither is a guess.**
  *    Either the files are called `1`, `2`, `3` … — a complete, unambiguous
  *    1‥N — and the names *are* the order; or they are called whatever the

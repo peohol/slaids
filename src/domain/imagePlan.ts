@@ -183,16 +183,6 @@ function approximateRatio(value: number): [number, number] {
  * Reading the plan back against the deck
  * ------------------------------------------------------------------ */
 
-/** The placeholder caption a reserved picture zone carries until its file arrives. */
-export function placeholderCaption(number: number): string {
-  return `Sett inn bilde ${number} her`
-}
-
-/** Whether a caption is one Slaids wrote, and may therefore take back. */
-export function isPlaceholderCaption(text: string): boolean {
-  return /^sett inn bilde \d+ her$/i.test(text.trim())
-}
-
 /**
  * Hvor et planlagt bilde står, utledet av dekket hver gang noen spør.
  *
@@ -206,7 +196,7 @@ export type PlannedImageStatus = 'missing' | 'placed' | 'replace' | 'detached'
 
 /** Et planlagt bilde med en bildesone på en slide. */
 export interface ResolvedPlannedImage {
-  /** 1‥N in deck order. The number the placeholder caption says. */
+  /** 1‥N in deck order. The number the brief and the deposit use. */
   number: number
   /** What the finished file is called, without its extension. The number. */
   fileNameStem: string
@@ -224,8 +214,6 @@ export interface ResolvedPlannedImage {
   status: Exclude<PlannedImageStatus, 'detached'>
   /** Bildet sonen viser nå, eller `null` når den venter på et. */
   assetId: string | null
-  /** What the zone's caption says today, as plain text. `null` when it has none. */
-  caption: string | null
 }
 
 /** Om det skal lages en fil til dette bildet: sonen er tom, eller bildet skal byttes ut. */
@@ -284,7 +272,6 @@ export function resolveImagePlan(presentation: Presentation): ResolvedPlannedIma
         orientation: orientationOf(aspect),
         status: !panel.assetId ? 'missing' : panel.replacementWanted ? 'replace' : 'placed',
         assetId: panel.assetId,
-        caption: panel.caption ? docToPlainText(panel.caption.doc) : null,
       })
     }
   })
@@ -358,7 +345,6 @@ export type ImagePlanIssueCode =
   /** The prompt claims a shape the zone does not have. */
   | 'ASPECT_MISMATCH'
   /** The number on the slide and the number in the brief have come apart. */
-  | 'PLACEHOLDER_STALE'
   /** Two entries describe what amounts to the same picture. */
   | 'NEAR_DUPLICATE'
   /** Pictures are planned and the deck has no shared visual context. */
@@ -529,8 +515,6 @@ export function checkImagePlan(presentation: Presentation): ImagePlanIssue[] {
   const awaited = resolved.filter(imageIsAwaited)
   for (const image of awaited) {
     issues.push(...aspectIssues(image))
-    const stale = placeholderIssue(image)
-    if (stale) issues.push(stale)
     issues.push(...crossReferenceIssues(image))
   }
   issues.push(...duplicateIssues(resolved))
@@ -588,39 +572,6 @@ function excerpt(subject: string): string {
 
 function quoted(phrases: readonly string[]): string {
   return phrases.map((phrase) => `«${phrase}»`).join(', ')
-}
-
-/**
- * The number on the slide against the number in the brief.
- *
- * Stamping happens when the plan is written; the numbering is deck order, and
- * the deck keeps moving afterwards — a slide dragged in the filmstrip, a zone
- * split, a planned zone cleared. Every one of those renumbers the brief and
- * leaves the captions saying what they said before, and an author reading
- * «Sett inn bilde 2 her» while the brief calls that picture 1 puts the file in
- * the wrong zone.
- *
- * Asked here, once, rather than re-stamped inside each structural command:
- * there are a dozen ways a deck can move under a plan and only one place that
- * can see the result. It also catches the ones no command could — a caption
- * deleted by hand, a document imported from elsewhere. `syncImagePlaceholders`
- * is the repair, and it is one call.
- *
- * A caption the author wrote is not stale: it was never Slaids' to number.
- */
-function placeholderIssue(image: ResolvedPlannedImage): ImagePlanIssue | null {
-  if (image.status !== 'missing') return null
-  const wanted = placeholderCaption(image.number)
-  const current = image.caption?.trim() ?? ''
-  if (current === wanted) return null
-  if (current !== '' && !isPlaceholderCaption(current)) return null
-  return {
-    code: 'PLACEHOLDER_STALE',
-    message: `Sonen til bilde ${image.number} sier ${
-      current === '' ? 'ingenting' : `«${current}»`
-    }, mens briefen kaller bildet ${image.number}. Kall skriveverktøyet for bildeplanen uten endringer, så settes plassholderteksten riktig.`,
-    ...about(image),
-  }
 }
 
 function aspectIssues(image: ResolvedPlannedImage): ImagePlanIssue[] {

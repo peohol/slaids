@@ -163,7 +163,7 @@ describe('et bilde fra klienten til en sone', () => {
     expect(everything).not.toMatch(/hemmelig|oaiusercontent\.com\/|file-rød/)
   })
 
-  it('beholder korttittel og bildeplan, og tar bort plassholderteksten', async () => {
+  it('beholder korttittel og bildeplan, og lar resten av bildene vente', async () => {
     const slide = await slideWithZones(2)
     await titledCard(slide, 0, 'Afarensis')
     await titledCard(slide, 1, 'Boisei')
@@ -179,9 +179,6 @@ describe('et bilde fra klienten til en sone', () => {
         avoid: '',
       })),
     })
-    const before = await contentOf(slide, 1)
-    expect(before && docToPlainText(imagePanelOf(before)!.caption!.doc)).toBe('Sett inn bilde 2 her')
-
     expect((await upload(slide, 1, 'blå')).imagePlan).toEqual({
       imagePlanId: expect.any(String),
       number: 2,
@@ -193,8 +190,6 @@ describe('et bilde fra klienten til en sone', () => {
     if (after?.kind !== 'titled-image-card') throw new Error('Kortet mistet typen sin.')
     expect(docToPlainText(after.title)).toBe('Boisei')
     expect(imagePanelOf(after)?.caption).toBeFalsy()
-    const waiting = await contentOf(slide, 0)
-    expect(waiting && docToPlainText(imagePanelOf(waiting)!.caption!.doc)).toBe('Sett inn bilde 1 her')
     expect((await upload(slide, 0, 'rød')).imagePlan).toMatchObject({ number: 1, remaining: 0 })
   })
 
