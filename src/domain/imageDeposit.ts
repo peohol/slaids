@@ -75,7 +75,7 @@ export interface DepositSlot {
   index: number
   slideId: string
   nodeId: string
-  /** Whether a file is already in it. A deposit overwrites it either way. */
+  /** Whether the picture is in place. A deposit overwrites it either way. */
   filled: boolean
 }
 
@@ -98,7 +98,7 @@ export function depositSlots(presentation: Presentation): DepositSlot[] {
         index: panel.depositIndex,
         slideId: slide.id,
         nodeId: leaf.id,
-        filled: panel.assetId !== null,
+        filled: panel.assetId !== null && !panel.replacementWanted,
       })
     }
   }
@@ -107,12 +107,13 @@ export function depositSlots(presentation: Presentation): DepositSlot[] {
 
 /**
  * Whether the user can still deposit files: pending, and the numbered zones
- * still spell out exactly 1‥N.
+ * are still the ones it was opened with.
  *
  * The one question a structural edit can change the answer to, and the reason
- * the numbers are stored on the elements: a zone deleted, emptied, converted to
- * text or duplicated all show up here as a set that is no longer 1‥N, without
- * this module having to know which edit did it.
+ * the numbers are stored on the elements: a zone deleted, emptied or converted
+ * to text shows up here as a set that is one short, without this module having
+ * to know which edit did it. Tallene er bildenes egne numre i planen, så de er
+ * 1‥N når alle bildene mangler, og for eksempel 2 og 5 når bare de gjenstår.
  *
  * One predicate rather than a «pending» flag and an «intact» flag beside it:
  * the two are only ever asked together, and a caller holding the first without
@@ -123,7 +124,7 @@ export function depositIsOpen(presentation: Presentation): boolean {
   if (!deposit || deposit.status !== 'pending' || deposit.expectedCount < 1) return false
   const slots = depositSlots(presentation)
   if (slots.length !== deposit.expectedCount) return false
-  return slots.every((slot, position) => slot.index === position + 1)
+  return new Set(slots.map((slot) => slot.index)).size === slots.length
 }
 
 /**
@@ -166,7 +167,7 @@ export interface DepositImage {
 export function depositImages(presentation: Presentation): DepositImage[] {
   const planned = new Map(
     resolveImagePlan(presentation).map((image) => [
-      imageZoneKey(image.plan.slideId, image.plan.nodeId),
+      imageZoneKey(image.slideId, image.nodeId),
       image,
     ]),
   )
@@ -240,7 +241,7 @@ export interface DepositReview {
   files: DepositFileVerdict[]
   /** Numbers that have a file. */
   present: number[]
-  /** Numbers 1‥N with nothing for them yet. */
+  /** Expected numbers with nothing for them yet. */
   missing: number[]
   /**
    * Exactly N usable files, each with a number of its own, nothing rejected.
@@ -269,7 +270,7 @@ function isPictureFileName(fileName: string): boolean {
  * The numbers the file names spell out, or `null` when they do not spell any.
  *
  * All or nothing, deliberately. A set is read as numbered only when it is
- * exactly N files whose names are `1`‥`N`, each once — so `1.png, 2.jpg,
+ * exactly the expected files, named by their numbers, each once — so `1.png, 2.jpg,
  * 3.webp` is a numbering and `1.png, bilde2.png, 3.webp` is not a numbering
  * with a defect in it. Anything less than complete is a set of ordinary names,
  * and the person is asked for the order instead of being told two of their
@@ -279,13 +280,13 @@ function isPictureFileName(fileName: string): boolean {
  * same numbering as `1.png, 2.jpg, 3.webp`, because a file picker and an
  * operating system sort a folder however they like.
  */
-function numberedOrder(fileNames: readonly string[], expectedCount: number): number[] | null {
-  if (expectedCount < 1 || fileNames.length !== expectedCount) return null
+function numberedOrder(fileNames: readonly string[], expected: readonly number[]): number[] | null {
+  if (expected.length < 1 || fileNames.length !== expected.length) return null
   const numbers: number[] = []
   const seen = new Set<number>()
   for (const name of fileNames) {
     const number = imageFileNumber(name)
-    if (number === null || number < 1 || number > expectedCount || seen.has(number)) return null
+    if (number === null || !expected.includes(number) || seen.has(number)) return null
     seen.add(number)
     numbers.push(number)
   }
@@ -301,18 +302,21 @@ function numberedOrder(fileNames: readonly string[], expectedCount: number): num
  * which files are pictures at all, whether the names say the order, and which
  * number each file will become.
  *
- * In `'manual'` mode the answer is the position: the first usable file is
- * picture 1, the second picture 2, and so on. That is the person's own
+ * `expected` er numrene på bildene som mangler, i stigende rekkefølge
+ * (`depositSlots`). Når bare noen av bildene gjenstår, er de ikke 1‥N.
+ *
+ * In `'manual'` mode the answer is the position: the first usable file is the
+ * first picture that is expected, the second the next one, and so on. That is the person's own
  * arrangement, because the caller keeps the list in the order they dragged it
  * into — there is nothing here to sort, and sorting would be Slaids overruling
  * the one thing it asked them for.
  */
 export function reviewDepositFiles(
   fileNames: readonly string[],
-  expectedCount: number,
+  expected: readonly number[],
 ): DepositReview {
   const pictures = fileNames.filter(isPictureFileName)
-  const numbers = numberedOrder(pictures, expectedCount)
+  const numbers = numberedOrder(pictures, expected)
   const mode: DepositOrderMode = numbers ? 'numbered' : 'manual'
 
   let position = 0
@@ -321,19 +325,15 @@ export function reviewDepositFiles(
     const place = position
     position += 1
     if (numbers) return { name, index: numbers[place], problem: null }
-    if (place >= expectedCount) return { name, index: null, problem: 'EXCESS' }
-    return { name, index: place + 1, problem: null }
+    if (place >= expected.length) return { name, index: null, problem: 'EXCESS' }
+    return { name, index: expected[place], problem: null }
   })
 
   const claimed = new Set(
     files.flatMap((file) => (file.problem === null && file.index !== null ? [file.index] : [])),
   )
-  const present: number[] = []
-  const missing: number[] = []
-  for (let index = 1; index <= expectedCount; index += 1) {
-    if (claimed.has(index)) present.push(index)
-    else missing.push(index)
-  }
+  const present = expected.filter((index) => claimed.has(index))
+  const missing = expected.filter((index) => !claimed.has(index))
 
   return {
     mode,
@@ -341,7 +341,7 @@ export function reviewDepositFiles(
     present,
     missing,
     ready:
-      expectedCount > 0 &&
+      expected.length > 0 &&
       missing.length === 0 &&
       files.every((file) => file.problem === null),
   }

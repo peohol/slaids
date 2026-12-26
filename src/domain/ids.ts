@@ -31,6 +31,7 @@ export const newSandboxId = () => createId('sb')
 export const newKeyframeId = () => createId('kf')
 export const newKeyframePresetId = () => createId('kp')
 export const newAssetId = () => createId('a')
+export const newPlannedImageId = () => createId('pi')
 export const newTemplateId = () => createId('t')
 export const newThemeTemplateId = () => createId('tt')
 /** En utgave av logoen i en temamal: bare små bokstaver og tall, som databasens regel krever. */

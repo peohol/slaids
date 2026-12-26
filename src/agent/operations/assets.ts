@@ -40,6 +40,7 @@ import {
 import { deleteAssetFile, storeAsset, type StoredAssetResult } from '../assetStore'
 import {
   assetIdSchema,
+  aiGeneratedSchema,
   assetNameSchema,
   defineOperation,
   dispositionSchema,
@@ -62,6 +63,7 @@ const uploadAssetInput = z.strictObject({
   presentationId: presentationIdSchema,
   expectedRevision: expectedRevisionSchema,
   name: assetNameSchema,
+  aiGenerated: aiGeneratedSchema.optional(),
   content: fileContentSchema.describe(
     `${CONTENT_DESCRIPTION} In-process kan en kaller også sende bytes eller en Blob.`,
   ),
@@ -78,6 +80,7 @@ const uploadAssetTransportInput = z.strictObject({
   presentationId: presentationIdSchema,
   expectedRevision: expectedRevisionSchema,
   name: assetNameSchema,
+  aiGenerated: aiGeneratedSchema.optional(),
   content: transportFileContentSchema.describe(CONTENT_DESCRIPTION),
 })
 
@@ -100,6 +103,7 @@ export const uploadAsset = defineOperation({
       presentationId: input.presentationId,
       expectedRevision: input.expectedRevision,
       name: input.name,
+      aiGenerated: input.aiGenerated,
       bytes: bytes.value,
     })
   },

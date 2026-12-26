@@ -19,14 +19,15 @@ import { describe, expect, it } from 'vitest'
 import { registerAsset } from './commands/assets'
 import { setContentKind, setImageAsset } from './commands/content'
 import { completeImageDeposit } from './commands/imageDeposit'
-import { setImagePlan } from './commands/imagePlan'
-import { setImageContext } from './commands/slides'
+import { syncImagePlaceholders } from './commands/imagePlan'
+import { deleteSlide, setImageContext } from './commands/slides'
+import { setImagePlan, type NewPlannedImage } from './imagePlanFixture'
 import { createImage } from './content'
 import { createLeaf, createSplit } from './layout'
 import { createPresentation } from './presentation'
 import { titleDoc } from './richdoc'
-import { depositSlots } from './imageDeposit'
-import { checkImagePlan, resolveImagePlan, type PlannedImage } from './imagePlan'
+import { depositIsOpen, depositSlots } from './imageDeposit'
+import { checkImagePlan, composeImageBrief, resolveImagePlan } from './imagePlan'
 import {
   composeImageWorkflowStatus,
   IMAGE_WORKFLOW_COMPLETION_CRITERIA,
@@ -78,7 +79,7 @@ function deckOfPictures(count: number): {
   }
 }
 
-function entry(slideId: string, nodeId: string, subject: string): PlannedImage {
+function entry(slideId: string, nodeId: string, subject: string): NewPlannedImage {
   return {
     slideId,
     nodeId,
@@ -89,7 +90,7 @@ function entry(slideId: string, nodeId: string, subject: string): PlannedImage {
   }
 }
 
-function planned(deck: Presentation, entries: PlannedImage[]): Presentation {
+function planned(deck: Presentation, entries: NewPlannedImage[]): Presentation {
   const written = setImagePlan(deck, entries)
   if (!written.ok) throw new Error(written.error.message)
   return written.value
@@ -119,8 +120,8 @@ function withFile(deck: Presentation, index: number, prefix = 'a'): Presentation
   })
   if (!registered.ok) throw new Error(registered.error.message)
   const filled = setImageAsset(registered.value, {
-    slideId: image.plan.slideId,
-    nodeId: image.plan.nodeId,
+    slideId: image.slideId,
+    nodeId: image.nodeId,
     assetId: id,
   })
   if (!filled.ok) throw new Error(filled.error.message)
@@ -249,7 +250,7 @@ describe('en plan med funn', () => {
      * order pictures the deck already has.
      */
     const deck = deposited(awaiting(2))
-    const broken = setImageContext(deck, null)
+    const broken = deleteSlide(deck, resolveImagePlan(deck)[0].slideId)
     expect(broken.ok).toBe(true)
     if (!broken.ok) return
     const status = composeImageWorkflowStatus(broken.value)
@@ -291,31 +292,30 @@ describe('bildene er i dekket', () => {
   })
 })
 
-describe('en plan som beskriver bilder dekket allerede har', () => {
-  it('ber om at planen skrives om, i stedet for å bestille dem på nytt', () => {
+describe('et dekk med noen av bildene på plass', () => {
+  it('venter på resten, med planen som den er', () => {
     const deck = withFile(awaiting(3), 1)
     const status = composeImageWorkflowStatus(deck)
-    expect(status.stage).toBe('plan-outdated')
+    expect(status.stage).toBe('awaiting-images')
+    expect(status.plannedImageCount).toBe(3)
     expect(status.complete).toBe(false)
     expect(status.depositedImageCount).toBe(1)
     expect(status.awaitingFileCount).toBe(2)
-    expect(status.nextAction).toMatch(/har alt en fil/i)
-    expect(status.remainingSteps[0]).toMatch(/Skriv bildeplanen på nytt/i)
+    expect(status.nextAction).toMatch(/2 av 3 planlagte bilder gjenstår/)
   })
 
-  it('er i orden igjen når planen bare holder sonene som venter', () => {
+  it('bestiller og deponerer bare bildene som gjenstår, med numrene de hadde', () => {
     const deck = withFile(awaiting(3), 1)
-    const remaining = resolveImagePlan(deck).filter((image) => !image.filled)
-    const rewritten = planned(
-      deck,
-      remaining.map((image) => entry(image.plan.slideId, image.plan.nodeId, image.plan.subject)),
-    )
-    const status = composeImageWorkflowStatus(rewritten)
-    expect(status.stage).toBe('awaiting-images')
-    expect(status.plannedImageCount).toBe(2)
-    // And the deposit now expects two files, not three.
-    expect(rewritten.imageDeposit?.expectedCount).toBe(2)
-    expect(depositSlots(rewritten).map((slot) => slot.index)).toEqual([1, 2])
+    const synced = syncImagePlaceholders(deck)
+    if (!synced.ok) throw new Error(synced.error.message)
+    expect(synced.value.imageDeposit?.expectedCount).toBe(2)
+    expect(depositSlots(synced.value).map((slot) => slot.index)).toEqual([1, 3])
+    expect(depositIsOpen(synced.value)).toBe(true)
+
+    const brief = composeImageBrief(synced.value) ?? ''
+    expect(brief).toMatch(/^Lag nøyaktig 2 separate bilder/)
+    expect(brief.match(/^BILDE .*$/gm)).toEqual(['BILDE 1', 'BILDE 3'])
+    expect(brief).not.toContain(MOTIFS[1])
   })
 })
 
@@ -324,8 +324,8 @@ describe('en sone som slutter å være en bildesone', () => {
     const deck = awaiting(3)
     const image = resolveImagePlan(deck)[1]
     const converted = setContentKind(deck, {
-      slideId: image.plan.slideId,
-      nodeId: image.plan.nodeId,
+      slideId: image.slideId,
+      nodeId: image.nodeId,
       kind: 'untitled-card',
     })
     expect(converted.ok).toBe(true)
@@ -349,7 +349,7 @@ describe('deponeringen som er forlatt eller lukket', () => {
     expect(status.nextAction).toMatch(/én sone om gangen/i)
   })
 
-  it('ber om at planen skrives på nytt når deponeringen er lukket', () => {
+  it('sier hvordan deponeringen åpnes igjen når den er lukket', () => {
     const deck = awaiting(2)
     const closed: Presentation = {
       ...deck,
@@ -357,7 +357,7 @@ describe('deponeringen som er forlatt eller lukket', () => {
     }
     const status = composeImageWorkflowStatus(closed)
     expect(status.stage).toBe('awaiting-images')
-    expect(status.nextAction).toMatch(/Skriv bildeplanen på nytt før briefen gis videre/i)
+    expect(status.nextAction).toMatch(/Kall skriveverktøyet for bildeplanen før briefen gis videre/i)
   })
 })
 

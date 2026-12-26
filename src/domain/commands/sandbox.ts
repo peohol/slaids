@@ -9,6 +9,7 @@ import { newSandboxId } from '../ids'
 import { cloneContentWithNewIds, findLeaf, replaceNode } from '../layout'
 import { mapTreeContent } from '../docs'
 import { imagePanelOf, withDepositIndex, withImagePanel } from '../content'
+import { withCopiedPlanEntries } from '../plannedImages'
 import { touch, withSlide } from '../presentation'
 import { err, ok, type Result } from '../result'
 import { fitContextFor, guardFit } from './fitGuard'
@@ -131,9 +132,9 @@ export function duplicateSandboxItem(
 ): Result<Presentation> {
   const item = presentation.sandbox.find((entry) => entry.id === itemId)
   if (!item) return err('SANDBOX_ITEM_NOT_FOUND', 'Fant ikke elementet i sandkassen.')
-  return ok(
-    touch(appendToSandbox(presentation, [cloneContentWithNewIds(item.content)], item.note)),
-  )
+  const ids = new Map<string, string>()
+  const copy = cloneContentWithNewIds(item.content, ids)
+  return ok(touch(appendToSandbox(withCopiedPlanEntries(presentation, ids), [copy], item.note)))
 }
 
 export function addContentToSandbox(

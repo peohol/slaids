@@ -19,7 +19,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { setImagePlan, syncImagePlaceholders } from './commands/imagePlan'
+import { syncImagePlaceholders } from './commands/imagePlan'
+import { setImagePlan, type NewPlannedImage } from './imagePlanFixture'
 import {
   abandonImageDeposit,
   completeImageDeposit,
@@ -44,7 +45,7 @@ import {
   reviewDepositFiles,
 } from './imageDeposit'
 import { imageFileNumber, resolveImagePlan } from './imagePlan'
-import type { AssetRef, PlannedImage, Presentation } from './types'
+import type { AssetRef, Presentation } from './types'
 
 const CONTEXT = 'Fotorealistiske rekonstruksjoner, naturlig dagslys, ingen tekst i bildene.'
 
@@ -61,7 +62,7 @@ function threeZones(): { deck: Presentation; slideId: string; nodeIds: string[] 
   return { deck, slideId: deck.slides[1].id, nodeIds: leaves.map((leaf) => leaf.id) }
 }
 
-function entry(slideId: string, nodeId: string, subject: string): PlannedImage {
+function entry(slideId: string, nodeId: string, subject: string): NewPlannedImage {
   return {
     slideId,
     nodeId,
@@ -123,7 +124,7 @@ describe('åpning av deponeringen', () => {
     // The one claim the whole workflow rests on: the number on the panel, the
     // number in the brief and the number in the placeholder are one number.
     for (const image of resolveImagePlan(deck)) {
-      const slot = depositSlots(deck).find((candidate) => candidate.nodeId === image.plan.nodeId)
+      const slot = depositSlots(deck).find((candidate) => candidate.nodeId === image.nodeId)
       expect(slot?.index).toBe(image.number)
     }
   })
@@ -234,7 +235,7 @@ describe('filnavnene', () => {
 
 describe('rekkefølgen leses av filnavnene når de faktisk sier den', () => {
   it('plasserer 1, 2, 3 der de hører hjemme', () => {
-    const review = reviewDepositFiles(['1.png', '2.jpg', '3.webp'], 3)
+    const review = reviewDepositFiles(['1.png', '2.jpg', '3.webp'], [1, 2, 3])
     expect(review.mode).toBe('numbered')
     expect(review.files.map((file) => file.index)).toEqual([1, 2, 3])
     expect(review.present).toEqual([1, 2, 3])
@@ -248,7 +249,7 @@ describe('rekkefølgen leses av filnavnene når de faktisk sier den', () => {
      * not a fact about the pictures, and this is the case the numbering exists
      * for: the names carry the answer, so the arrangement cannot change it.
      */
-    const review = reviewDepositFiles(['3.webp', '1.png', '2.jpg'], 3)
+    const review = reviewDepositFiles(['3.webp', '1.png', '2.jpg'], [1, 2, 3])
     expect(review.mode).toBe('numbered')
     expect(review.files.map((file) => file.index)).toEqual([3, 1, 2])
     expect(review.ready).toBe(true)
@@ -257,17 +258,17 @@ describe('rekkefølgen leses av filnavnene når de faktisk sier den', () => {
   it('krever et komplett og entydig sett, aldri en delvis lesning', () => {
     // One name short of complete is not a numbering with a hole in it: it is a
     // set of ordinary names, and the person is asked for the order instead.
-    expect(reviewDepositFiles(['1.png', '3.webp'], 3).mode).toBe('manual')
+    expect(reviewDepositFiles(['1.png', '3.webp'], [1, 2, 3]).mode).toBe('manual')
     // Two files claiming the same number say nothing either.
-    expect(reviewDepositFiles(['1.jpg', '1.png', '2.png'], 3).mode).toBe('manual')
+    expect(reviewDepositFiles(['1.jpg', '1.png', '2.png'], [1, 2, 3]).mode).toBe('manual')
     // And a number outside the range is not this deck's numbering.
-    expect(reviewDepositFiles(['1.png', '2.png', '9.png'], 3).mode).toBe('manual')
+    expect(reviewDepositFiles(['1.png', '2.png', '9.png'], [1, 2, 3]).mode).toBe('manual')
   })
 })
 
 describe('rekkefølgen er brukerens når filnavnene ikke sier den', () => {
   it('tar imot tre vilkårlig navngitte filer og plasserer dem etter posisjon', () => {
-    const review = reviewDepositFiles(['IMG_4821.png', 'padmasambhava.webp', 'Screenshot.jpg'], 3)
+    const review = reviewDepositFiles(['IMG_4821.png', 'padmasambhava.webp', 'Screenshot.jpg'], [1, 2, 3])
     expect(review.mode).toBe('manual')
     expect(review.files.map((file) => file.index)).toEqual([1, 2, 3])
     expect(review.files.every((file) => file.problem === null)).toBe(true)
@@ -277,12 +278,12 @@ describe('rekkefølgen er brukerens når filnavnene ikke sier den', () => {
   it('lar omrokering endre hvilken fil som blir bilde 1', () => {
     const picked = ['IMG_4821.png', 'padmasambhava.webp', 'Screenshot.jpg']
     const moved = [picked[2], picked[0], picked[1]]
-    expect(reviewDepositFiles(moved, 3).files.map((file) => file.name)).toEqual(moved)
-    expect(reviewDepositFiles(moved, 3).files.map((file) => file.index)).toEqual([1, 2, 3])
+    expect(reviewDepositFiles(moved, [1, 2, 3]).files.map((file) => file.name)).toEqual(moved)
+    expect(reviewDepositFiles(moved, [1, 2, 3]).files.map((file) => file.index)).toEqual([1, 2, 3])
     // Position is the picture number, so the same three files in another order
     // are three different placements.
-    expect(reviewDepositFiles(picked, 3).files[0].name).not.toBe(
-      reviewDepositFiles(moved, 3).files[0].name,
+    expect(reviewDepositFiles(picked, [1, 2, 3]).files[0].name).not.toBe(
+      reviewDepositFiles(moved, [1, 2, 3]).files[0].name,
     )
   })
 
@@ -292,7 +293,7 @@ describe('rekkefølgen er brukerens når filnavnene ikke sier den', () => {
      * broken file either. Guessing would put a picture on the wrong slide;
      * rejecting would refuse a perfectly ordinary delivery.
      */
-    const review = reviewDepositFiles(['01.png', 'bilde1.png', '1-final.png'], 3)
+    const review = reviewDepositFiles(['01.png', 'bilde1.png', '1-final.png'], [1, 2, 3])
     expect(review.mode).toBe('manual')
     expect(review.files.every((file) => file.problem === null)).toBe(true)
     expect(review.files.map((file) => file.index)).toEqual([1, 2, 3])
@@ -300,7 +301,7 @@ describe('rekkefølgen er brukerens når filnavnene ikke sier den', () => {
   })
 
   it('går til manuell rekkefølge for en blanding som ikke utgjør 1..N', () => {
-    const review = reviewDepositFiles(['1.png', 'slide2.jpg', '3.webp'], 3)
+    const review = reviewDepositFiles(['1.png', 'slide2.jpg', '3.webp'], [1, 2, 3])
     expect(review.mode).toBe('manual')
     // And then `1.png` is simply the first file, not «picture 1 by name».
     expect(review.files.map((file) => file.index)).toEqual([1, 2, 3])
@@ -310,14 +311,14 @@ describe('rekkefølgen er brukerens når filnavnene ikke sier den', () => {
 
 describe('antallet filer', () => {
   it('er ikke klart med færre enn N, og sier hvilke som mangler', () => {
-    const review = reviewDepositFiles(['IMG_1.png', 'IMG_2.png'], 3)
+    const review = reviewDepositFiles(['IMG_1.png', 'IMG_2.png'], [1, 2, 3])
     expect(review.present).toEqual([1, 2])
     expect(review.missing).toEqual([3])
     expect(review.ready).toBe(false)
   })
 
   it('er ikke klart med flere enn N, og navngir de overskytende', () => {
-    const review = reviewDepositFiles(['a.png', 'b.png', 'c.png', 'd.png'], 3)
+    const review = reviewDepositFiles(['a.png', 'b.png', 'c.png', 'd.png'], [1, 2, 3])
     expect(review.files.map((file) => file.problem)).toEqual([null, null, null, 'EXCESS'])
     expect(review.files.map((file) => file.index)).toEqual([1, 2, 3, null])
     expect(review.ready).toBe(false)
@@ -325,12 +326,12 @@ describe('antallet filer', () => {
 
   it('er klart igjen når den overskytende filen er fjernet', () => {
     const picked = ['a.png', 'b.png', 'c.png', 'd.png']
-    expect(reviewDepositFiles(picked, 3).ready).toBe(false)
-    expect(reviewDepositFiles(picked.slice(0, 3), 3).ready).toBe(true)
+    expect(reviewDepositFiles(picked, [1, 2, 3]).ready).toBe(false)
+    expect(reviewDepositFiles(picked.slice(0, 3), [1, 2, 3]).ready).toBe(true)
   })
 
   it('avviser en fil som ikke er et bilde, uten å la den ta en bildeplass', () => {
-    const review = reviewDepositFiles(['a.png', 'notat.txt', 'b.png', 'c.png'], 3)
+    const review = reviewDepositFiles(['a.png', 'notat.txt', 'b.png', 'c.png'], [1, 2, 3])
     expect(review.files.map((file) => file.problem)).toEqual([null, 'TYPE', null, null])
     // The text file occupies nothing: the three pictures still get 1, 2 and 3.
     expect(review.files.map((file) => file.index)).toEqual([1, null, 2, 3])
@@ -340,9 +341,9 @@ describe('antallet filer', () => {
   })
 
   it('er aldri klart uten en eneste plass å fylle', () => {
-    expect(reviewDepositFiles([], 3).ready).toBe(false)
-    expect(reviewDepositFiles([], 0).ready).toBe(false)
-    expect(reviewDepositFiles(['a.png'], 0).ready).toBe(false)
+    expect(reviewDepositFiles([], [1, 2, 3]).ready).toBe(false)
+    expect(reviewDepositFiles([], []).ready).toBe(false)
+    expect(reviewDepositFiles(['a.png'], []).ready).toBe(false)
   })
 })
 

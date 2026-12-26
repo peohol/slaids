@@ -633,3 +633,6 @@ export const PLANNED_IMAGE_FIELD_LABELS: Record<PlannedImageField, string> = {
  * going to execute in one go anyway.
  */
 export const MAX_PLANNED_IMAGES = 60
+
+/** Et serienavn er en kort merkelapp, ikke en beskrivelse. */
+export const MAX_IMAGE_SERIES_CHARS = 80

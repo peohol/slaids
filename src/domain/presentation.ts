@@ -252,19 +252,29 @@ export function duplicatePresentationDocument(
   const assetIds = new Map(source.assets.map((asset) => [asset.id, newAssetId()]))
   const title = options.title?.trim() || copyTitleFor(source.title)
 
+  // Hvor innholdet ble av i kopien, så bildeplanen følger med over på det.
+  const ids = new Map<string, string>()
+  const slides = cloneSlides(source.slides, ids)
+
   const copy: Presentation = {
     ...source,
     id: newPresentationId(),
     title,
     createdAt: now,
     updatedAt: now,
-    slides: cloneSlides(source.slides),
+    slides,
     sandbox: source.sandbox.map((item) => ({
       ...item,
       id: newSandboxId(),
-      content: cloneContentWithNewIds(item.content),
+      content: cloneContentWithNewIds(item.content, ids),
     })),
-    sandboxSlides: source.sandboxSlides?.map(cloneContentSlide),
+    sandboxSlides: source.sandboxSlides?.map((slide) => cloneContentSlide(slide, ids)),
+  }
+  if (source.imagePlan) {
+    copy.imagePlan = source.imagePlan.map((entry) => ({
+      ...entry,
+      contentId: (entry.contentId !== null && ids.get(entry.contentId)) || null,
+    }))
   }
 
   // Last, and over the whole document: the remap has to reach the sandbox and
@@ -321,13 +331,12 @@ export function summarize(
 }
 
 /** Every slide copied, with every identity inside it made new. */
-function cloneSlides(slides: DeckSlides): DeckSlides {
-  return mapDeckSlides(slides, SLIDE_CLONERS)
+function cloneSlides(slides: DeckSlides, ids: Map<string, string>): DeckSlides {
+  return mapDeckSlides(slides, { ...SLIDE_CLONERS, content: (slide) => cloneContentSlide(slide, ids) })
 }
 
 const SLIDE_CLONERS = {
   section: cloneSection,
-  content: cloneContentSlide,
   interactive: cloneInteractiveSlide,
   video: (slide: VideoSlide): VideoSlide => ({ ...slide, id: newSlideId(), video: cloneVideoMedia(slide.video) }),
 }
@@ -335,14 +344,14 @@ const SLIDE_CLONERS = {
 /**
  * Én slide kopiert, hvilken type den enn er, med hver identitet i den fornyet.
  * Innstillingene (overgangen) følger med, og nøkkelbildene gjelder kopiens
- * elementer (§ 24.2 D).
+ * elementer (§ 24.2 D). `ids` fylles med hvilken id hver av originalens fikk.
  */
-export function cloneSlide(slide: Slide): Slide {
+export function cloneSlide(slide: Slide, ids?: Map<string, string>): Slide {
   switch (slide.kind) {
     case 'section':
       return SLIDE_CLONERS.section(slide)
     case 'content':
-      return SLIDE_CLONERS.content(slide)
+      return cloneContentSlide(slide, ids)
     case 'interactive':
       return SLIDE_CLONERS.interactive(slide)
     case 'video':
@@ -365,8 +374,7 @@ function cloneSection(slide: SectionSlide): SectionSlide {
   }
 }
 
-function cloneContentSlide(slide: ContentSlide): ContentSlide {
-  const ids = new Map<string, string>()
+function cloneContentSlide(slide: ContentSlide, ids = new Map<string, string>()): ContentSlide {
   const copy: ContentSlide = {
     ...slide,
     id: newSlideId(),

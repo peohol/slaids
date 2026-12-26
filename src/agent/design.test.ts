@@ -1227,9 +1227,10 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     const partial = await ok<ImageBriefView>(context, 'get_image_brief', {
       presentationId: brief.presentationId,
     })
-    // Some zones filled and some not is a plan that no longer describes what it
-    // claims to: the brief would order a picture the deck already has.
-    expect(partial.workflow.stage).toBe('plan-outdated')
+    // Planen står, og bestillingen gjelder bare det ene bildet som mangler.
+    expect(partial.workflow.stage).toBe('awaiting-images')
+    expect(partial.images.map((image) => image.status)).toEqual(['placed', 'placed', 'missing'])
+    expect(partial.brief).toMatch(/^Lag nøyaktig 1 bilde/)
     expect(partial.workflow.complete).toBe(false)
     expect(partial.workflow.depositedImageCount).toBe(2)
 
@@ -1279,7 +1280,7 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     expect(brief.issues.length).toBeGreaterThan(0)
     expect(brief.workflow.stage).toBe('plan-needs-repair')
     expect(brief.workflow.complete).toBe(false)
-    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/skriv bildeplanen på nytt/i)
+    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/bare oppføringene som skal endres/i)
     expect(brief.workflow.remainingSteps.join(' ')).toMatch(/seriebrief/i)
   })
 

@@ -18,7 +18,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { abandonImageDeposit, addSlide, setImagePlan } from '../../domain/commands'
+import { abandonImageDeposit, addSlide } from '../../domain/commands'
+import { setImagePlan } from '../../domain/imagePlanFixture'
 import { createImage } from '../../domain/content'
 import { createLeaf, createSplit } from '../../domain/layout'
 import { createPresentation } from '../../domain/presentation'
@@ -591,7 +592,7 @@ describe('ImageDepositModal – rekkefølgen fra brukeren', () => {
     const single = setImagePlan(deck, [
       {
         slideId: deck.slides[1].id,
-        nodeId: resolveImagePlan(deck)[0].plan.nodeId,
+        nodeId: resolveImagePlan(deck)[0].nodeId,
         subject: SUBJECTS[0],
         composition: 'Sentrert motiv, rolig bakgrunn.',
         requirements: '',

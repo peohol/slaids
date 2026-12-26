@@ -35,6 +35,7 @@ import {
   checkImagePlan,
   composeImageBrief,
   composeImageGenerationPrompt,
+  imageIsAwaited,
   imageZoneKey,
   resolveImagePlan,
 } from '../../domain/imagePlan'
@@ -98,6 +99,7 @@ export function ImageBriefModal({
   )
   const issues = useMemo(() => (presentation ? checkImagePlan(presentation) : []), [presentation])
   const images = useMemo(() => (presentation ? resolveImagePlan(presentation) : []), [presentation])
+  const awaited = images.filter(imageIsAwaited)
   /*
    * One order per picture, for the fold-down repair. Composed by the domain, so
    * a picture ordered again on its own is ordered from the same fields the
@@ -195,15 +197,19 @@ export function ImageBriefModal({
             <Icon name="copy" size={15} /> Kopier bildebrief
           </button>
         </>
+      ) : awaited.length === 0 ? (
+        <p className="hint" data-testid="image-brief-modal-done">
+          Alle de planlagte bildene er på plass.
+        </p>
       ) : (
         <>
           <p className="hint" data-testid="image-brief-modal-how">
             Slik gjør du det: kopier teksten under, lim den inn i én samtale — gjerne en ny — og la
             den samtalen bare handle om å lage bilder. Bestillingen ber om{' '}
-            {images.length === 1 ? 'ett bilde' : `${images.length} separate bilder`}, med riktig
-            aspect ratio på hvert av dem. Lagre {images.length === 1 ? 'bildet' : 'bildene'} som{' '}
-            {images.length === 1 ? 'en egen fil' : 'separate filer'}, og legg{' '}
-            {images.length === 1 ? 'den' : 'dem'} inn her etterpå.
+            {awaited.length === 1 ? 'ett bilde' : `${awaited.length} separate bilder`}, med riktig
+            aspect ratio på hvert av dem. Lagre {awaited.length === 1 ? 'bildet' : 'bildene'} som{' '}
+            {awaited.length === 1 ? 'en egen fil' : 'separate filer'}, og legg{' '}
+            {awaited.length === 1 ? 'den' : 'dem'} inn her etterpå.
           </p>
           <textarea
             className="editorial-text editorial-text--generated"
@@ -227,8 +233,8 @@ export function ImageBriefModal({
       {ready && (
         <p className="hint" data-testid="image-brief-modal-next">
           Når bildene er laget, trykk «Bildene er klare» og slipp alle filene inn på én gang. Heter
-          de <code>1</code>, <code>2</code>, <code>3</code> … havner de riktig av seg selv; heter de
-          noe annet, drar du dem i riktig rekkefølge.
+          de det samme som bildenumrene, havner de riktig av seg selv; heter de noe annet, drar du
+          dem i riktig rekkefølge.
         </p>
       )}
 
@@ -277,7 +283,7 @@ export function ImageBriefModal({
           <ol className="deposit-list" data-testid="image-brief-modal-list">
             {images.map((image) => {
               const prompt = prompts.get(image.number) ?? ''
-              const key = imageZoneKey(image.plan.slideId, image.plan.nodeId)
+              const key = imageZoneKey(image.slideId, image.nodeId)
               return (
                 <li key={key} className="deposit-row">
                   <span className="deposit-row__mark" aria-hidden="true">
@@ -289,7 +295,8 @@ export function ImageBriefModal({
                     </strong>
                     <span className="hint">{image.plan.subject}</span>
                     <span className="hint">På sliden «{image.slideLabel}»</span>
-                    {image.filled && <span className="hint">Bildet ligger allerede i sonen</span>}
+                    {image.status === 'placed' && <span className="hint">Bildet er på plass</span>}
+                    {image.status === 'replace' && <span className="hint">Bildet skal byttes ut</span>}
                   </span>
                   <button
                     type="button"

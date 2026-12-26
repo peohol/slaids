@@ -21,7 +21,9 @@ import {
   removeNode,
   replaceNode,
 } from '../layout'
+import { imagePanelOf } from '../content'
 import { withCopiedElementStates } from '../keyframes/integrity'
+import { withCopiedPlanEntries, withPlanEntryMoved } from '../plannedImages'
 import { touch, withSlide } from '../presentation'
 import { quantizeRatios } from '../ratios'
 import { err, ok, type Result } from '../result'
@@ -407,7 +409,9 @@ export function duplicateLayoutNode(
   }
 
   const root = replaceNode(slide.root, parent.id, { ...parent, weights, children })
-  const next = touch(withSlide(presentation, withCopiedElementStates({ ...slide, root }, ids)))
+  const next = touch(
+    withSlide(withCopiedPlanEntries(presentation, ids), withCopiedElementStates({ ...slide, root }, ids)),
+  )
   const guarded = guardFit(
     presentation,
     next,
@@ -527,7 +531,12 @@ export function setZoneContent(
     : { presentation, movedToSandbox: [], discarded: [] }
 
   const root = replaceNode(slide.root, leaf.id, { ...leaf, content: input.content })
-  const next = touch(withSlide(disposed.presentation, { ...slide, root }))
+  // Et bilde som erstattes av et annet i samme sone, er fortsatt det planlagte bildet.
+  const kept =
+    leaf.content && input.content && imagePanelOf(leaf.content) && imagePanelOf(input.content)
+      ? withPlanEntryMoved(disposed.presentation, leaf.content.id, input.content.id)
+      : disposed.presentation
+  const next = touch(withSlide(kept, { ...slide, root }))
 
   if (input.content) {
     const geometry = geometryFor(presentation, input.geometry)
@@ -690,7 +699,12 @@ function transferZoneContent(
   const targetRoot = replaceNode(refreshedTarget.value.root, to.id, { ...to, content: placed })
   // På samme slide får kopien originalens nøkkelbilder (§ 24.2 D). På en annen
   // slide er ingen av id-ene i kartet i bruk, så innholdet er ordinært der.
-  next = touch(withSlide(next, withCopiedElementStates({ ...refreshedTarget.value, root: targetRoot }, ids)))
+  next = touch(
+    withSlide(
+      withCopiedPlanEntries(next, ids),
+      withCopiedElementStates({ ...refreshedTarget.value, root: targetRoot }, ids),
+    ),
+  )
 
   // Moving citation-bearing content between slides changes first-occurrence
   // order, and copying it adds an occurrence, so the label this very content

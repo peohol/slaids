@@ -415,6 +415,7 @@ async function optimized(
     height: result.height,
     isVector: false,
     contentHash: await hashBytes(result.bytes),
+    ...(ref.aiGenerated ? { aiGenerated: true as const } : {}),
   }
   return {
     kind: 'optimized',

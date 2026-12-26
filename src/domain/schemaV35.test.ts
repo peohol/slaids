@@ -28,11 +28,6 @@ function deck(): Presentation {
 }
 
 describe('skjema v35', () => {
-  it('er gjeldende versjon, og dokumenter lagres med den', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(35)
-    expect(deck().schemaVersion).toBe(35)
-  })
-
   it('leser varigheter over to sekunder uendret, også i en delt presentasjon', () => {
     const stored = deck()
     expect(migratePresentation(asJson(stored))).toEqual({ ok: true, value: stored })
@@ -46,7 +41,7 @@ describe('skjema v35', () => {
   it('endrer bare versjonsnummeret i et v34-dokument', () => {
     const old = { ...asJson(deck()), transition: { kind: 'crossfade', durationMs: 2000 }, schemaVersion: 34 }
     const read = migratePresentation(asJson(old))
-    expect(read.ok && asJson(read.value)).toEqual({ ...old, schemaVersion: 35 })
+    expect(read.ok && asJson(read.value)).toEqual({ ...old, schemaVersion: CURRENT_SCHEMA_VERSION })
   })
 
   it('åpnes ikke av en app som er én versjon eldre enn dokumentet', () => {

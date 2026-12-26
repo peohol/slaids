@@ -24,6 +24,8 @@
 
 import { z } from 'zod'
 import { deckAssetIds } from './commands/assets'
+import { withoutReplacementMark } from './content'
+import { mapPresentationContent } from './docs'
 import { withoutDepositNumbers } from './imageDeposit'
 import { migratePresentation } from './migrations'
 import { showsShareQrPage } from './pages'
@@ -93,13 +95,14 @@ const PLACEHOLDER_ID = 'shared'
  * an unfilled picture panel carries while the deck waits for its files. It is
  * internal bookkeeping about work in progress, so the slides are stripped of it
  * on the way out — by the same function that writes it, so «never published»
- * is a property of one traversal rather than a promise two files make.
+ * is a property of one traversal rather than a promise two files make. Merket
+ * for at et bilde skal byttes ut, er av samme slag og fjernes samme sted.
  */
 export function buildSharedSnapshot(
   presentation: Presentation,
   publishedAt: string = new Date().toISOString(),
 ): SharedPresentationSnapshot {
-  const published = withoutDepositNumbers(presentation)
+  const published = mapPresentationContent(withoutDepositNumbers(presentation), withoutReplacementMark)
   const shownAssetIds = deckAssetIds(published)
   const snapshot: SharedPresentationSnapshot = {
     format: SHARED_SNAPSHOT_FORMAT,
@@ -109,7 +112,10 @@ export function buildSharedSnapshot(
     theme: published.theme,
     slides: published.slides,
     references: splitReferences(published).used,
-    assets: published.assets.filter((asset) => shownAssetIds.has(asset.id)),
+    // Opphavet er arbeidskopiens opplysning, som bildeplanen.
+    assets: published.assets
+      .filter((asset) => shownAssetIds.has(asset.id))
+      .map(({ aiGenerated: _origin, ...asset }) => asset),
     // Publikums valg, ikke arbeidskopiens: uten QR-siden slutter den delte
     // presentasjonen der den redigerte gjør. Bare «av» skrives.
     ...(showsShareQrPage(published) ? {} : { shareQrPage: false }),

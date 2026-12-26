@@ -44,6 +44,7 @@
 
 import { geometryForDeck } from './logo'
 import {
+  MAX_IMAGE_SERIES_CHARS,
   MAX_PLANNED_IMAGES,
   MAX_PLANNED_IMAGE_FIELD_CHARS,
   PLANNED_IMAGE_FIELDS,
@@ -55,40 +56,12 @@ import {
 import { computeSlideGeometry } from './geometry'
 import { IMAGE_FILE_EXTENSION_LIST } from './imageBytes'
 import { panelFrame } from './imageOptimization'
-import { collectLeaves } from './layout'
+import { collectContent, collectLeaves } from './layout'
 import { themeMetrics } from './metrics'
 import { docToPlainText } from './richdoc'
 import { imagePanelOf } from './content'
+import type { PlannedImage } from './plannedImages'
 import type { Presentation, Rect, Size, ZoneContent } from './types'
-
-/**
- * One picture somebody is going to make, and the zone it is being made for.
- *
- * Stored addressed by slide and zone, and by nothing else: the zone *is* what
- * decides the shape, what carries the placeholder the author reads, and what
- * the finished file eventually lands in, so a second *stored* name for it would
- * be one more thing to keep in step. The number the brief and the deposit use
- * is deck order, derived in one pass — see `resolveImagePlan`.
- *
- * The four text fields are the four sections of a picture's entry in the brief.
- * They are separate rather than one blob because each one is checked, shown and
- * reasoned about separately: the motif is what must differ between pictures,
- * the framing is what must match the zone's shape, and what to avoid is the
- * part that has to stay local to one picture rather than leak into the deck's
- * shared context.
- */
-export interface PlannedImage {
-  slideId: string
-  nodeId: string
-  /** What the picture shows. Required: the one field that must differ between pictures. */
-  subject: string
-  /** Framing, crop, camera angle, necessary negative space. Required. */
-  composition: string
-  /** What has to be depicted correctly for the picture to be usable. */
-  requirements: string
-  /** What must not appear in *this* picture. Never the deck's shared context. */
-  avoid: string
-}
 
 /* ------------------------------------------------------------------ *
  * The file a planned picture comes back as
@@ -220,12 +193,27 @@ export function isPlaceholderCaption(text: string): boolean {
   return /^sett inn bilde \d+ her$/i.test(text.trim())
 }
 
+/**
+ * Hvor et planlagt bilde står, utledet av dekket hver gang noen spør.
+ *
+ *  - `missing`: sonen venter på bildet;
+ *  - `placed`: bildet er på plass;
+ *  - `replace`: et bilde er på plass, men skal byttes ut;
+ *  - `detached`: oppføringen har ingen bildesone på en slide lenger. Sonen er
+ *    slettet, parkert i sandkassen eller gjort om til noe annet.
+ */
+export type PlannedImageStatus = 'missing' | 'placed' | 'replace' | 'detached'
+
+/** Et planlagt bilde med en bildesone på en slide. */
 export interface ResolvedPlannedImage {
   /** 1‥N in deck order. The number the placeholder caption says. */
   number: number
   /** What the finished file is called, without its extension. The number. */
   fileNameStem: string
   plan: PlannedImage
+  /** Hvor bildesonen er nå. */
+  slideId: string
+  nodeId: string
   /** What the slide is called, so the author can find the zone again. */
   slideLabel: string
   /** The rectangle the picture itself fills — a titled card's header removed. */
@@ -233,37 +221,45 @@ export interface ResolvedPlannedImage {
   aspect: number
   aspectRatio: string
   orientation: ImageOrientation
-  /** Whether the file has arrived. A filled zone keeps its number. */
-  filled: boolean
+  status: Exclude<PlannedImageStatus, 'detached'>
+  /** Bildet sonen viser nå, eller `null` når den venter på et. */
+  assetId: string | null
   /** What the zone's caption says today, as plain text. `null` when it has none. */
   caption: string | null
 }
 
+/** Om det skal lages en fil til dette bildet: sonen er tom, eller bildet skal byttes ut. */
+export function imageIsAwaited(image: ResolvedPlannedImage): boolean {
+  return image.status !== 'placed'
+}
+
 /**
- * Every planned picture, in deck order, with its zone resolved.
+ * Every planned picture with a zone, in deck order.
  *
  * Deck order rather than the order the entries were written in, because the
  * numbering is what ties the brief to the placeholders the author reads on the
  * slides: «bilde 3» has to be the third one you meet going through the deck, or
  * the mapping is something only the plan knows.
  *
- * Entries whose zone has gone — a deleted slide, a re-split tree — are left out
- * rather than numbered, and `checkImagePlan` is what says so. A brief with a
- * gap in its numbering is worse than a brief that is one picture short.
+ * Et bilde beholder nummeret når filen er på plass, så «bilde 5» er det samme
+ * bildet før og etter at bilde 1 til 4 er satt inn. Oppføringer uten sone har
+ * ikke noe nummer; dem finner `detachedPlannedImages`.
  */
 export function resolveImagePlan(presentation: Presentation): ResolvedPlannedImage[] {
   const plan = presentation.imagePlan ?? []
   if (plan.length === 0) return []
-  const byZone = new Map(plan.map((entry) => [imageZoneKey(entry.slideId, entry.nodeId), entry]))
+  const byContent = new Map(plan.map((entry) => [entry.contentId, entry]))
   const tokens = themeMetrics(presentation.theme)
   const options = geometryForDeck(presentation)
   const resolved: ResolvedPlannedImage[] = []
 
   presentation.slides.forEach((slide, index) => {
     if (slide.kind !== 'content') return
+    const planned = collectLeaves(slide.root).filter((leaf) => leaf.content && byContent.has(leaf.content.id))
+    if (planned.length === 0) return
     const geometry = computeSlideGeometry(slide, options)
-    for (const leaf of collectLeaves(slide.root)) {
-      const entry = byZone.get(imageZoneKey(slide.id, leaf.id))
+    for (const leaf of planned) {
+      const entry = leaf.content && byContent.get(leaf.content.id)
       if (!entry || !leaf.content) continue
       // A zone that has stopped being a picture zone is not a picture with a
       // problem — it is a plan entry with nothing to number. `checkImagePlan`
@@ -275,23 +271,52 @@ export function resolveImagePlan(presentation: Presentation): ResolvedPlannedIma
       const frame = panelFrame(leaf.content, rect, tokens.cardBodyOffset)
       const aspect = frame.height > 0 ? frame.width / frame.height : 1
       const number = resolved.length + 1
-      const aspectRatio = aspectRatioLabel(frame)
-      const orientation = orientationOf(aspect)
       resolved.push({
         number,
         fileNameStem: imageFileNameStem(number),
         plan: entry,
+        slideId: slide.id,
+        nodeId: leaf.id,
         slideLabel: slideLabel(slide.title, index),
         frame,
         aspect,
-        aspectRatio,
-        orientation,
-        filled: Boolean(panel.assetId),
+        aspectRatio: aspectRatioLabel(frame),
+        orientation: orientationOf(aspect),
+        status: !panel.assetId ? 'missing' : panel.replacementWanted ? 'replace' : 'placed',
+        assetId: panel.assetId,
         caption: panel.caption ? docToPlainText(panel.caption.doc) : null,
       })
     }
   })
   return resolved
+}
+
+export interface DetachedPlannedImage {
+  plan: PlannedImage
+  /** Bildesonen er parkert i sandkassen, og oppføringen er i bruk igjen når den legges tilbake. */
+  inSandbox: boolean
+}
+
+/** Oppføringene som ikke har noen bildesone på en slide nå. */
+export function detachedPlannedImages(
+  presentation: Presentation,
+  resolved: readonly ResolvedPlannedImage[] = resolveImagePlan(presentation),
+): DetachedPlannedImage[] {
+  const attached = new Set(resolved.map((image) => image.plan.id))
+  const detached = (presentation.imagePlan ?? []).filter((entry) => !attached.has(entry.id))
+  if (detached.length === 0) return []
+  const parked = new Set(
+    [
+      ...presentation.sandbox.map((item) => item.content),
+      ...(presentation.sandboxSlides ?? []).flatMap((slide) => collectContent(slide.root)),
+    ]
+      .filter((content) => imagePanelOf(content) !== null)
+      .map((content) => content.id),
+  )
+  return detached.map((plan) => ({
+    plan,
+    inSandbox: plan.contentId !== null && parked.has(plan.contentId),
+  }))
 }
 
 /** One zone's address as a map key. Exported so no caller invents a second one. */
@@ -348,6 +373,8 @@ export interface ImagePlanIssue {
   message: string
   /** Which planned picture it is about, when it is about one. */
   number?: number
+  /** Oppføringen det gjelder, når den finnes. */
+  imagePlanId?: string
   slideId?: string
   nodeId?: string
 }
@@ -475,23 +502,19 @@ export function checkImagePlan(presentation: Presentation): ImagePlanIssue[] {
   const issues: ImagePlanIssue[] = []
   const planned = presentation.imagePlan ?? []
 
-  for (const entry of planned) {
-    const found = resolved.some(
-      (image) => image.plan.slideId === entry.slideId && image.plan.nodeId === entry.nodeId,
-    )
-    if (found) continue
+  // Parkert er et valg noen har tatt, ikke en feil i planen.
+  for (const { plan, inSandbox } of detachedPlannedImages(presentation, resolved)) {
+    if (inSandbox) continue
     issues.push({
       code: 'ZONE_GONE',
-      message:
-        'Bildeplanen peker på en sone som ikke finnes lenger, eller som ikke er en bildesone. Fjern oppføringen eller lag sonen på nytt.',
-      slideId: entry.slideId,
-      nodeId: entry.nodeId,
+      message: `Bildet «${excerpt(plan.subject)}» har ingen bildesone lenger. Knytt oppføringen til en ny bildesone, eller fjern den fra bildeplanen.`,
+      imagePlanId: plan.id,
     })
   }
 
-  const plannedKeys = new Set(planned.map((entry) => imageZoneKey(entry.slideId, entry.nodeId)))
+  const plannedContent = new Set(planned.map((entry) => entry.contentId))
   for (const zone of reservedImageZones(presentation)) {
-    if (plannedKeys.has(imageZoneKey(zone.slideId, zone.nodeId))) continue
+    if (plannedContent.has(zone.content.id)) continue
     issues.push({
       code: 'ZONE_NOT_PLANNED',
       message:
@@ -501,7 +524,10 @@ export function checkImagePlan(presentation: Presentation): ImagePlanIssue[] {
     })
   }
 
-  for (const image of resolved) {
+  // Et bilde som er på plass, skal ikke bestilles, så teksten bak det er ikke
+  // lenger noe å rette. Skal det lages på nytt, er det `replace` og telles her.
+  const awaited = resolved.filter(imageIsAwaited)
+  for (const image of awaited) {
     issues.push(...aspectIssues(image))
     const stale = placeholderIssue(image)
     if (stale) issues.push(stale)
@@ -510,7 +536,7 @@ export function checkImagePlan(presentation: Presentation): ImagePlanIssue[] {
   issues.push(...duplicateIssues(resolved))
 
   const context = (presentation.imageContext ?? '').trim()
-  if (resolved.length > 0 && context === '') {
+  if (awaited.length > 0 && context === '') {
     issues.push({
       code: 'MISSING_CONTEXT',
       message:
@@ -522,7 +548,7 @@ export function checkImagePlan(presentation: Presentation): ImagePlanIssue[] {
        skal ha samme uttrykk» is the phrasing that heading asks for. What is
        still wrong there is describing *one* picture's motif — see
        `contextOverreachIssues`. */
-    issues.push(...contextOverreachIssues(context, resolved))
+    issues.push(...contextOverreachIssues(context, awaited))
   }
   return issues
 }
@@ -544,11 +570,20 @@ function crossReferenceIssues(image: ResolvedPlannedImage): ImagePlanIssue[] {
       message: `Bilde ${image.number} beskriver seg selv i forhold til de andre bildene: ${quoted(
         referenced,
       )}. Feltene går ordrett inn i seksjonen «BILDE ${image.number}» i bildebriefen, og den seksjonen skal beskrive ett motiv som står på egne ben – en henvisning til et annet nummer er nettopp det som gjør at bildegeneratoren slår to motiver sammen i stedet for å lage to filer. Den samme teksten er også hele bestillingen når bildet lages om igjen alene. Skriv motivet, komposisjonen og kravene slik at de står alene. Gjelder det hele serien, hører det hjemme i den felles bildekonteksten.`,
-      number: image.number,
-      slideId: image.plan.slideId,
-      nodeId: image.plan.nodeId,
+      ...about(image),
     },
   ]
+}
+
+/** Hvilket bilde et funn gjelder, og hvor det står. */
+function about({ number, plan, slideId, nodeId }: ResolvedPlannedImage) {
+  return { number, imagePlanId: plan.id, slideId, nodeId }
+}
+
+/** Begynnelsen av et motiv, nok til å kjenne det igjen. */
+function excerpt(subject: string): string {
+  const text = subject.trim().replace(/\s+/g, ' ')
+  return text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text
 }
 
 function quoted(phrases: readonly string[]): string {
@@ -574,7 +609,7 @@ function quoted(phrases: readonly string[]): string {
  * A caption the author wrote is not stale: it was never Slaids' to number.
  */
 function placeholderIssue(image: ResolvedPlannedImage): ImagePlanIssue | null {
-  if (image.filled) return null
+  if (image.status !== 'missing') return null
   const wanted = placeholderCaption(image.number)
   const current = image.caption?.trim() ?? ''
   if (current === wanted) return null
@@ -583,10 +618,8 @@ function placeholderIssue(image: ResolvedPlannedImage): ImagePlanIssue | null {
     code: 'PLACEHOLDER_STALE',
     message: `Sonen til bilde ${image.number} sier ${
       current === '' ? 'ingenting' : `«${current}»`
-    }, mens briefen kaller bildet ${image.number}. Skriv bildeplanen på nytt, så settes plassholderteksten riktig.`,
-    number: image.number,
-    slideId: image.plan.slideId,
-    nodeId: image.plan.nodeId,
+    }, mens briefen kaller bildet ${image.number}. Kall skriveverktøyet for bildeplanen uten endringer, så settes plassholderteksten riktig.`,
+    ...about(image),
   }
 }
 
@@ -599,9 +632,7 @@ function aspectIssues(image: ResolvedPlannedImage): ImagePlanIssue[] {
     issues.push({
       code: 'ASPECT_MISMATCH',
       message: `Bilde ${image.number} er beskrevet som ${term.orientation}, men sonen er ${image.orientation} (${image.aspectRatio}). Skriv om motivet, eller planlegg sonene på nytt.`,
-      number: image.number,
-      slideId: image.plan.slideId,
-      nodeId: image.plan.nodeId,
+      ...about(image),
     })
     break
   }
@@ -614,9 +645,7 @@ function aspectIssues(image: ResolvedPlannedImage): ImagePlanIssue[] {
     issues.push({
       code: 'ASPECT_MISMATCH',
       message: `Bilde ${image.number} nevner forholdet ${match[1]}:${match[2]}, men sonen er ${image.aspectRatio}. Bildebriefen oppgir sonens eget format, så de to sier nå forskjellige ting.`,
-      number: image.number,
-      slideId: image.plan.slideId,
-      nodeId: image.plan.nodeId,
+      ...about(image),
     })
     break
   }
@@ -628,13 +657,12 @@ function duplicateIssues(resolved: readonly ResolvedPlannedImage[]): ImagePlanIs
   const words = resolved.map((image) => significantWords(image.plan.subject))
   for (let i = 0; i < resolved.length; i += 1) {
     for (let j = i + 1; j < resolved.length; j += 1) {
+      if (!imageIsAwaited(resolved[i]) && !imageIsAwaited(resolved[j])) continue
       if (jaccard(words[i], words[j]) < DUPLICATE_SIMILARITY) continue
       issues.push({
         code: 'NEAR_DUPLICATE',
         message: `Bilde ${resolved[i].number} og bilde ${resolved[j].number} beskriver nesten det samme motivet. To bilder som skal vise forskjellige ting må beskrives forskjellig.`,
-        number: resolved[j].number,
-        slideId: resolved[j].plan.slideId,
-        nodeId: resolved[j].plan.nodeId,
+        ...about(resolved[j]),
       })
     }
   }
@@ -664,9 +692,7 @@ function contextOverreachIssues(
     issues.push({
       code: 'CONTEXT_OVERREACH',
       message: `Den felles bildekonteksten gjentar motivet til bilde ${image.number}. Konteksten skal si hvordan bildene ser ut, ikke hva ett av dem viser.`,
-      number: image.number,
-      slideId: image.plan.slideId,
-      nodeId: image.plan.nodeId,
+      ...about(image),
     })
   }
   return issues
@@ -805,13 +831,20 @@ const MISSING_CONTEXT_TEXT =
  * N pictures. The deposit asks the person for the order when it needs it; it
  * never needs the brief to have asked for it.
  *
- * `null` when the deck plans no pictures. A brief for nothing is a message with
+ * Bare bildene som gjenstår, er med: de som mangler, og de som skal byttes ut.
+ * De beholder numrene sine, så «bilde 5» er det samme bildet her, i sonen og i
+ * deponeringen, også når resten alt er på plass.
+ *
+ * `null` when no picture is awaited. A brief for nothing is a message with
  * «lag nøyaktig 0 bilder» at the top of it.
  */
 export function composeImageBrief(presentation: Presentation): string | null {
-  const images = resolveImagePlan(presentation)
+  const planned = resolveImagePlan(presentation)
+  const images = planned.filter(imageIsAwaited)
   if (images.length === 0) return null
   const count = images.length
+  // «Bilde 5 av 2» ville ikke gitt mening når bare noen av bildene gjenstår.
+  const total = count === planned.length ? ` AV ${count}` : ''
   const context = (presentation.imageContext ?? '').trim() || MISSING_CONTEXT_TEXT
   const single = count === 1
 
@@ -827,7 +860,7 @@ export function composeImageBrief(presentation: Presentation): string | null {
    */
   const sections = images.map((image) =>
     [
-      `BILDE ${image.number} AV ${count}`,
+      `BILDE ${image.number}${total}`,
       `Aspect ratio: ${image.aspectRatio} (${image.orientation})`,
       ...PLANNED_IMAGE_FIELDS.flatMap((field) =>
         section(PLANNED_IMAGE_SECTION_HEADINGS[field], image.plan[field]),
@@ -852,7 +885,7 @@ export function composeImageBrief(presentation: Presentation): string | null {
           'Ikke lag collage, kontaktark, storyboard, diptyk, split-screen,',
           'før/etter-paneler eller ett bredt bilde som viser flere av motivene samtidig,',
           'med mindre dette uttrykkelig står i beskrivelsen av akkurat det bildet.',
-          'Bilde 1 skal bare vise motivet til bilde 1, bilde 2 bare motivet til bilde 2 osv.',
+          `Bilde ${images[0].number} skal bare vise motivet til bilde ${images[0].number}, bilde ${images[1].number} bare motivet til bilde ${images[1].number} osv.`,
         ]),
     '',
     'Aspect ratio for hvert bilde er spesifisert eksplisitt.',
@@ -909,9 +942,10 @@ export function plannedImagesRefusal(entries: readonly PlannedImage[]): string |
   }
   const seen = new Set<string>()
   for (const entry of entries) {
-    const key = imageZoneKey(entry.slideId, entry.nodeId)
-    if (seen.has(key)) return 'To bildeoppføringer peker på den samme sonen.'
-    seen.add(key)
+    if (entry.contentId !== null) {
+      if (seen.has(entry.contentId)) return 'To bildeoppføringer peker på den samme sonen.'
+      seen.add(entry.contentId)
+    }
     /* Derived, not restated: which fields are required is
        `REQUIRED_PLANNED_IMAGE_FIELDS`, and the same list is what the agent's
        input schema and the persisted document's schema ask. A field added to
@@ -924,6 +958,9 @@ export function plannedImagesRefusal(entries: readonly PlannedImage[]): string |
       if (entry[name].length > MAX_PLANNED_IMAGE_FIELD_CHARS) {
         return `Hvert felt i en bildeoppføring kan være inntil ${MAX_PLANNED_IMAGE_FIELD_CHARS} tegn.`
       }
+    }
+    if ((entry.series?.length ?? 0) > MAX_IMAGE_SERIES_CHARS) {
+      return `Et serienavn kan være inntil ${MAX_IMAGE_SERIES_CHARS} tegn.`
     }
   }
   return null

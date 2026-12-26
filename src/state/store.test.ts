@@ -9,13 +9,13 @@ import {
   deleteLayoutNode,
   deleteSlide,
   setContentKind,
-  setImagePlan,
   moveSlide,
   setInteractiveSlideHtml,
   setSlideTitle,
   setTheme,
   splitLeaf,
 } from '../domain/commands'
+import { setImagePlan } from '../domain/imagePlanFixture'
 import { docToPlainText, titleDoc } from '../domain/richdoc'
 import { depositIsOpen } from '../domain/imageDeposit'
 import { err, ok } from '../domain/result'

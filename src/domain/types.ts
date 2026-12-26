@@ -13,7 +13,7 @@ import type { Fill } from './fill'
 import type { ThemeFonts } from './fonts'
 import type { IdeaRow } from './ideas'
 import type { ImageDeposit } from './imageDeposit'
-import type { PlannedImage } from './imagePlan'
+import type { PlannedImage } from './plannedImages'
 import type { KeyframePreset, WithKeyframes } from './keyframes/types'
 import type { SurfaceEffectOverrides, ThemeSurfaceEffects } from './surfaceEffect'
 import type {
@@ -183,6 +183,14 @@ export interface ImagePanel {
    * `domain/imageDeposit.ts`.
    */
   depositIndex?: number
+  /**
+   * Bildet som vises her, skal byttes ut med et nytt.
+   *
+   * Står på panelet, som `depositIndex`, og følger derfor med når det flyttes.
+   * Merket gjelder bare filen som vises nå: `setImageAsset` fjerner det når en
+   * annen fil settes inn. Mangler ellers, og publiseres aldri.
+   */
+  replacementWanted?: true
 }
 
 /**
@@ -670,10 +678,10 @@ export interface SandboxItem {
 export type { Idea, IdeaCategory, IdeaRow } from './ideas'
 
 /**
- * One planned picture: see `domain/imagePlan.ts`, which owns the rules about
- * what the entries mean and how they become a brief.
+ * One planned picture: see `domain/plannedImages.ts`, and `domain/imagePlan.ts`
+ * for how the entries are read back against the deck and become a brief.
  */
-export type { PlannedImage } from './imagePlan'
+export type { PlannedImage } from './plannedImages'
 
 /**
  * The state of the deck's image deposit: see `domain/imageDeposit.ts`, which
@@ -702,6 +710,11 @@ export interface AssetRef {
    * good as one written today, and a stale value is harmless.
    */
   contentHash?: string
+  /**
+   * Bildet er laget av en bildegenerator, slik den som lastet det opp, har
+   * oppgitt. Mangler når ingen har sagt det; da er opphavet ukjent, ikke avklart.
+   */
+  aiGenerated?: true
 }
 
 /**

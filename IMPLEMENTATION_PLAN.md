@@ -548,8 +548,9 @@ tom liste betyr at sonen er blitt for liten til noe bilde i det hele tatt.
 
 ```ts
 interface PlannedImage {
-  slideId: string
-  nodeId: string
+  id: string
+  contentId: string | null
+  series?: string
   subject: string
   composition: string
   requirements: string
@@ -559,13 +560,60 @@ interface PlannedImage {
 interface Presentation {
   imagePlan?: PlannedImage[]
 }
+
+interface ImagePanel {
+  replacementWanted?: true
+}
+
+interface AssetRef {
+  aiGenerated?: true
+}
 ```
 
-- **Lagret adressert av sone, ikke av en lagret id.** Sonen bestemmer formatet,
-  bærer plassholderen forfatteren leser, og er der den ferdige filen havner. En
-  lagret id ved siden av ville vært én ting mer å holde i takt. Oppføringens
-  Nummeret briefen og deponeringen bruker er dekkets rekkefølge, avledet i én
-  pass av `resolveImagePlan` — ikke et felt som kan komme ut av takt.
+**Planen er et varig arbeidsgrunnlag** (`src/domain/plannedImages.ts`, skjema v36).
+En oppføring blir stående når bildet er på plass. En ny samtale kan derfor lese
+hva som er laget og hva som gjenstår, og ett bilde kan lages på nytt fra den
+samme beskrivelsen lenge etterpå.
+
+- **`id` er fast.** Det er den en oppføring endres, regenereres og fjernes med.
+  Nummeret briefen og deponeringen bruker, er dekkets rekkefølge, avledet i én
+  gjennomgang av `resolveImagePlan`. Det endrer seg når slides flyttes, og er
+  aldri en identifikator.
+- **Oppføringen peker på innholdet i sonen, ikke på sliden og sonen.** Innholdets
+  id følger med når en slide flyttes, når innholdet dras til en annen sone, når
+  det parkeres i sandkassen og når sonen bytter bildetype. Planen kan derfor ikke
+  peke på et annet sted enn der bildet er.
+- **`series`** er et navn. Bilder med samme navn er en serie.
+- **Status lagres ikke, den leses av dekket:**
+
+  | `status` | Betyr |
+  | --- | --- |
+  | `missing` | Bildesonen venter på en fil. |
+  | `placed` | Sonen viser en fil. |
+  | `replace` | Sonen viser en fil som er merket for utskifting. |
+  | `detached` | Oppføringen har ingen bildesone på en slide. Svaret sier om innholdet ligger i sandkassen. |
+
+- **Merket for utskifting er det ene valget som ikke kan utledes.** Det står på
+  bildepanelet og forsvinner når en annen fil settes inn, uansett hvem som gjør
+  det. Bildet blir stående til det skjer. Optimalisering av den samme filen
+  beholder merket.
+- **`aiGenerated`** står på filen og settes bare når den som laster opp, sier at
+  bildet er laget av en bildegenerator. Optimaliseringen tar det med videre.
+- **Verken merket eller opphavet publiseres.** `buildSharedSnapshot` fjerner
+  begge, og planen er ikke med.
+
+Hva som skjer med oppføringen når noen redigerer:
+
+| Handling | Planen |
+| --- | --- |
+| Sliden eller innholdet flyttes, eller sonen bytter bildetype | Samme oppføring, nytt nummer og eventuelt nytt målt format |
+| Et nytt bildeinnhold tar plassen til det gamle i sonen | Oppføringen følger med til det nye |
+| Slide, sone, innhold eller sandkasseelement kopieres | Kopien får sin egen oppføring med ny id og samme beskrivelse |
+| Presentasjonen dupliseres | Hele planen følger med, med samme id-er |
+| Brukeren bytter bildet selv | `placed` med den nye filen; beskrivelsen står |
+| Bildet fjernes fra sonen | `missing` |
+| Sonen slettes, tømmes eller blir tekst | `detached`; beskrivelsen står, og oppføringen kan knyttes til en ny sone |
+
 - **Fire felt, ikke ett.** Hvert felt er én seksjon i prompten — og i briefen —
   og kontrolleres hver for seg: motivet er det som må skille to bilder fra hverandre,
   komposisjonen er det som må passe sonens form, og «unngå» er det som må bli
@@ -574,9 +622,12 @@ interface Presentation {
   er hele poenget: en agent som beskrev formen i prosa mens sonen hadde en annen
   form, var nettopp feilen denne modellen erstatter.
 
-Planen skrives hel om gangen (`setImagePlan`, agentens `plan_deck_images`), fordi
-nummereringen er en egenskap ved *settet*: en oppføring lagt til alene ville
-renummerert alt etter seg likevel.
+**En liten endring er et lite kall.** `updateImagePlan`, agentens
+`plan_deck_images`, legger til, retter, flytter og fjerner enkeltoppføringer. Det
+kallet ikke nevner, står som det sto, og hele kallet lagres samlet eller ikke i
+det hele tatt. Oppføringen finnes med id, eller med sonen den gjelder.
+`get_image_brief` leser hele planen, bare det som gjenstår (`remainingOnly`), eller
+enkeltbilder med en ferdig bestilling for hvert (`imagePlanIds`).
 
 ### Plassholderen på sliden
 
@@ -599,7 +650,7 @@ fortsatt ikke fanget en bildetekst noen slettet for hånd. I stedet spør
 briefen (`PLACEHOLDER_STALE`), og `syncImagePlaceholders` er reparasjonen: ett
 idempotent kall som bringer et hvilket som helst dekk i orden igjen. Editorens
 bildebrief-dialog kjører det når den åpnes, så forfatteren aldri ser et utdatert
-nummer; agenten skriver bildeplanen på nytt.
+nummer; agenten kaller `plan_deck_images` uten endringer.
 
 **To av de fire feltene er påkrevd**, og hvilke to er én regel
 (`REQUIRED_PLANNED_IMAGE_FIELDS`) som tre flater leser:
@@ -617,7 +668,7 @@ derfor bare de seksjonene som faktisk sier noe: en overskrift over «(ikke beskr
 instruks om å tegne ingenting spesielt.
 
 Regelen håndheves tre steder, og ingen av dem gjentar den: `plan_deck_images`
-sitt skjema, `setImagePlan`, og `plannedImageSchema` ved persistens leser alle
+sitt skjema, `updateImagePlan`, og `plannedImageSchema` ved persistens leser alle
 `REQUIRED_PLANNED_IMAGE_FIELDS` og avleder påkrevd/valgfritt fra den. Det er
 poenget — et felt som flyttes inn i eller ut av listen endrer alle tre grensene
 samtidig, i stedet for to av dem og en kommentar. Briefens seksjoner er avledet
@@ -820,16 +871,13 @@ lenger som om det vet at et bilde er laget.
 | `stage` | `complete` | Betyr |
 | --- | --- | --- |
 | `no-planned-images` | ✓ | Dekket planlegger ingen rasterbilder. Ingenting utestående. |
-| `plan-needs-repair` | ✗ | `checkImagePlan` har funn. Planen rettes og skrives på nytt først. |
-| `plan-outdated` | ✗ | Noen planlagte bildesoner har alt en fil, og andre ikke. Briefen bestiller hele planen, så slik den står bestiller den bilder dekket allerede har. |
-| `awaiting-images` | ✗ | Planen er i orden, og leveransen står igjen: gi brukeren briefen. |
-| `images-in-deck` | ✓ | Hver planlagt bildesone har fått en fil. |
+| `plan-needs-repair` | ✗ | `checkImagePlan` har funn. Oppføringene funnene peker på, rettes først. |
+| `awaiting-images` | ✗ | Planen er i orden, og bilder mangler eller skal byttes ut: gi brukeren briefen. |
+| `images-in-deck` | ✓ | Hver planlagt bildesone har fått en fil, og ingen er merket for utskifting. |
 
 Rekkefølgen på grenene er designet. Planens egne kontroller leses først, så et
 dekk med ventende bildesoner og ingen plan i det hele tatt — som planlegger null
-bilder — ikke kan rapportere den billigste feilen som en leveranse. `plan-outdated`
-kommer før ferdig-grenene av samme grunn: en plan som holder en ferdig sone er en
-plan som ikke lenger beskriver det den påstår.
+bilder — ikke kan rapportere den billigste feilen som en leveranse.
 
 **`images-in-deck` sier ikke at filen i sonen viser motivet som ble bestilt.** Det
 sier at hver planlagt sone holder en fil, og at ingenting dekket kan se er
@@ -864,16 +912,13 @@ at leveransen er gjort», og den krevde et stadium som visste at filene var
 overlevert — noe Slaids ikke kan vite, siden bildene lages i en annen samtale. Det
 er derfor ett utestående stadium og ett sett gale avslutninger for det.
 
-#### Hvorfor `plan-outdated` finnes
+#### Bestillingen gjelder det som gjenstår
 
-Briefen bestiller hele planen, og deponeringen venter én fil per planlagt
-oppføring. En plan som beholder en sone som allerede har fil, bestiller derfor et
-bilde dekket har, og ber brukeren om en fil å overskrive det med. Veien ut er å
-skrive planen på nytt med bare sonene som fortsatt venter — den samme
-reparasjonen deponeringens egen nummerering trenger.
-
-Et dekk der *alle* planlagte soner har fil er noe annet, og det er `images-in-deck`:
-der er planen oppfylt, ikke utdatert.
+Briefen og deponeringen omfatter bare bildene som er `missing` eller `replace`,
+med numrene de har i planen. Mangler bilde 2 og 5 av sju, bestiller briefen
+«BILDE 2» og «BILDE 5», og deponeringen venter to filer. Et bilde som er på
+plass, blir aldri bestilt på nytt uten at noen har bedt om det, og planen trenger
+ikke skrives om når et bilde kommer på plass.
 
 ### Kontrollene
 
@@ -882,13 +927,16 @@ ingen av delene kan svare på alene:
 
 | Kode | Hva den fanger |
 | --- | --- |
-| `ZONE_GONE` | En oppføring peker på en sone som ikke finnes lenger, eller ikke er en bildesone. |
+| `ZONE_GONE` | Oppføringen har ingen bildesone lenger. Ligger innholdet i sandkassen, er det ikke et funn. |
 | `ZONE_NOT_PLANNED` | En bildesone venter på en fil uten at noen oppføring beskriver den. |
 | `ASPECT_MISMATCH` | Beskrivelsen oppgir et annet format enn sonen har — som et uttrykkelig formatuttrykk eller som et forholdstall skrevet inn i teksten. Positur og fasong («stående helfigur», «liggende skjelett», «kvadratisk steinplate») beskriver motivet og telles ikke. |
 | `NEAR_DUPLICATE` | To oppføringer beskriver i praksis samme motiv. |
 | `PLACEHOLDER_STALE` | Nummeret på sliden og nummeret i briefen har kommet fra hverandre. |
 | `MISSING_CONTEXT` | Det planlegges bilder uten felles bildekontekst. |
 | `CONTEXT_OVERREACH` | Den felles konteksten gjentar motivet til ett enkelt bilde og overstyrer det. |
+
+Funnene bærer `imagePlanId`. Kontrollene av teksten gjelder bare bilder som
+gjenstår, så et ferdig bilde ikke kan holde resten av arbeidet igjen.
 
 Strukturelle feil — ukjent sone, en sone som ikke er en bildesone, to oppføringer
 på samme sone — avvises av kommandoen i stedet, og ingenting skrives. Det er ikke
@@ -970,7 +1018,7 @@ deponeringen bærer ikke nummeret sitt tilbake når det plasseres igjen.
 **Nummeret bor på elementet, ikke i en liste ved siden av.** Et manifest på
 presentasjonsnivå ville fortsatt navngitt en sone som er borte; et tall på
 panelet forsvinner med sonen. Det er nettopp det som gjør et brutt oppsett til
-noe `depositIsOpen` kan *se* — settet av numre er ikke lenger 1‥N — uten at
+noe `depositIsOpen` kan *se* — settet av numre er ikke lenger komplett — uten at
 noen kommando må rapportere det selv.
 
 **Nummereringen er briefens egen.** `syncImagePlaceholders` stempler
@@ -986,8 +1034,11 @@ sier hvilken:
 
 | `mode` | Hva som er autoritativt | Når |
 | --- | --- | --- |
-| `numbered` | nummeret i filnavnet | filnavnene utgjør nøyaktig `1`…`N`, hver én gang |
+| `numbered` | nummeret i filnavnet | filnavnene utgjør nøyaktig numrene som gjenstår, hver én gang |
 | `manual` | posisjonen brukeren har dratt filen til | alt annet |
+
+Mangler alle bildene, er numrene som gjenstår `1`…`N`, og det er slik eksemplene
+under er skrevet. Gjenstår bare bilde 2 og 5, er de `2` og `5`.
 
 Den første er den opprinnelige protokollen: `1.png`, `2.jpg`, `3.webp` — et tall,
 et punktum, en støttet filendelse, ingenting annet. Den ene instruksen som
@@ -9594,10 +9645,10 @@ registrert, fjernes av `resolveAmbiguousRegistration`.
 
 **Kvitteringen** skiller mellom `received`, `stored` og `placed`, og bærer
 størrelsene før og etter, mål, `deduplicated` og `revision`. En feil bærer det
-samme skillet i `details.transfer`. Er sonen i bildeplanen, følger nummeret og
-antallet som gjenstår med. Bildepaneler har ikke alternativ tekst, og
-bildeplanens oppføringer har ingen egen id; operasjonen tar derfor imot ingen av
-delene.
+samme skillet i `details.transfer`. Er sonen i bildeplanen, følger oppføringens
+id, nummer og status og antallet som gjenstår med. `aiGenerated` sier at bildet er
+laget av en bildegenerator, og lagres på filen. Bildepaneler har ikke alternativ
+tekst, så operasjonen tar ikke imot det.
 
 Første støttede rasterformater bør være:
 
@@ -10212,8 +10263,8 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
   `operations/` er selve operasjonene.
 - Lesing: `list_presentations`, `list_folders`, `get_presentation` (som også
   bærer temaet, `sandboxCount` og den felles bildekonteksten), `get_image_brief`
-  (bildeplanen slik den står, kontrollene mot sonene, og den ferdige
-  seriebriefen — leveransen agenten gir brukeren ordrett), `inspect_slide`,
+  (bildeplanen slik den står eller bare det som gjenstår, kontrollene mot
+  sonene, og den ferdige seriebriefen — leveransen agenten gir brukeren ordrett), `inspect_slide`,
   `list_assets`, `list_sandbox_items`, `validate_slide`,
   `validate_presentation`.
 - Lesing (forts.): `get_sharing`, `render_slide_preview`.

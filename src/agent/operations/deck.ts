@@ -26,15 +26,21 @@ import {
   createDeck,
   fitContextFor,
   setImageContext,
-  setImagePlan,
   setPresentationTitle,
+  updateImagePlan,
 } from '../../domain/commands'
 import type { ImageDeposit } from '../../domain/imageDeposit'
 import {
   checkImagePlan,
   composeImageBrief,
+  composeImageGenerationPrompt,
+  detachedPlannedImages,
+  imageIsAwaited,
   resolveImagePlan,
+  type ImagePlanIssue,
+  type PlannedImageStatus,
 } from '../../domain/imagePlan'
+import type { PlannedImage } from '../../domain/plannedImages'
 import {
   composeImageWorkflowStatus,
   type ImageWorkflowStatus,
@@ -50,6 +56,7 @@ import {
 import {
   DEFAULT_VERTICAL_ALIGN,
   MAX_IMAGE_CONTEXT_CHARS,
+  MAX_IMAGE_SERIES_CHARS,
   MAX_PLANNED_IMAGES,
   MAX_PLANNED_IMAGE_FIELD_CHARS,
   REQUIRED_PLANNED_IMAGE_FIELDS,
@@ -553,24 +560,35 @@ export const setImageContextOperation = defineOperation({
 /** One planned picture as an agent reads it back: what it says, and what Slaids measured. */
 export interface PlannedImageView {
   /**
-   * 1‥N in deck order: the number the brief's section heading, the zone's
-   * placeholder caption and the deposit's own slot all say.
-   *
-   * Derived in one pass from the deck, never from the order the entries were
-   * written in — see `resolveImagePlan`. It is the only identity a planned
-   * picture has, and the only one it needs: the brief is one text ordering all
-   * of them, and the deposit places file 3 in the zone stamped 3.
+   * Den faste id-en. Det er den en oppføring endres, regenereres og fjernes med;
+   * den følger bildet når slides og soner flyttes.
    */
-  number: number
-  slideId: string
-  nodeId: string
+  imagePlanId: string
+  /**
+   * Hvor bildet står nå: `missing` venter på en fil, `placed` er på plass,
+   * `replace` skal byttes ut, og `detached` har ingen bildesone på en slide.
+   */
+  status: PlannedImageStatus
+  /**
+   * 1‥N in deck order: the number the brief's section heading and the zone's
+   * placeholder caption say. Den er til å lese, og endrer seg når slides flyttes.
+   * `null` når bildet ikke har noen sone.
+   */
+  number: number | null
+  slideId: string | null
+  nodeId: string | null
   /** What the slide is called, so a reader can find the zone. */
-  slideLabel: string
+  slideLabel: string | null
   /** Measured from the zone, never from the text. See `domain/imagePlan.ts`. */
-  aspectRatio: string
-  orientation: string
-  /** Whether the file has arrived. A filled zone keeps its number. */
-  filled: boolean
+  aspectRatio: string | null
+  orientation: string | null
+  series: string | null
+  /** Bildet som vises i sonen nå. Det er denne `replaceAssetId` skal navngi. */
+  assetId: string | null
+  /** Bare med når bildet er oppgitt å være laget av en bildegenerator. */
+  aiGenerated?: true
+  /** Bare med for `detached`: bildesonen ligger i sandkassen og kan legges tilbake. */
+  inSandbox?: boolean
   /**
    * The entry's own texts — **on a read, and not on the write that stored them.**
    *
@@ -579,14 +597,16 @@ export interface PlannedImageView {
    * caller does not already have the answer to. Reading the plan back is
    * different — a later session repairing an entry has to see what it says — so
    * the read carries them.
-   *
-   * Never the source for the text somebody generates from either way: that is
-   * `brief`, composed by Slaids from the whole plan at once.
    */
   subject?: string
   composition?: string
   requirements?: string
   avoid?: string
+  /**
+   * Hele bestillingen for akkurat dette bildet, når det ble bedt om med id:
+   * felles bildekontekst, motivet og det målte formatet, uten de andre bildene.
+   */
+  prompt?: string
 }
 
 /**
@@ -612,6 +632,7 @@ export interface ImageBriefView {
   workflow: ImageWorkflowStatus
   /** The shared visual context, or `null` when the deck has none. */
   imageContext: string | null
+  /** Hvor mange bilder planen har i alt, uansett hvor mange som er med i `images`. */
   imageCount: number
   images: PlannedImageView[]
   /**
@@ -621,10 +642,10 @@ export interface ImageBriefView {
    * `IMAGE_PLAN_RULE`. Everything in it names a slide or a picture and says
    * what to change.
    */
-  issues: { code: string; message: string; number?: number; slideId?: string; nodeId?: string }[]
+  issues: ImagePlanIssue[]
   /**
    * **The deliverable.** The deck's whole picture order as one text, or `null`
-   * when the deck plans no pictures.
+   * when no picture is awaited. Den gjelder bare bildene som gjenstår.
    *
    * Always present rather than opt-in, because it is what the raster flow
    * produces: the agent finishes the deck, writes the plan, and hands this over
@@ -655,38 +676,71 @@ export interface ImageBriefView {
 interface ImageBriefViewOptions {
   /** The entries' own texts. On the read, not on the write that stored them. */
   fields?: boolean
+  /** Bare bildene som mangler eller skal byttes ut. */
+  remainingOnly?: boolean
+  /** Bare disse oppføringene, hver med sin egen bestilling i stedet for seriebriefen. */
+  imagePlanIds?: readonly string[]
 }
 
 function imageBriefView(
   presentation: Presentation,
   options: ImageBriefViewOptions = {},
 ): ImageBriefView {
-  const images = resolveImagePlan(presentation)
+  const { fields, remainingOnly, imagePlanIds } = options
+  const resolved = resolveImagePlan(presentation)
+  const texts = ({ subject, composition, requirements, avoid }: PlannedImage) =>
+    fields ? { subject, composition, requirements, avoid } : {}
+  const aiGenerated = new Set(
+    presentation.assets.filter((asset) => asset.aiGenerated).map((asset) => asset.id),
+  )
+
+  const attached = resolved
+    .filter((image) => !remainingOnly || imageIsAwaited(image))
+    .map(
+      (image): PlannedImageView => ({
+        imagePlanId: image.plan.id,
+        status: image.status,
+        number: image.number,
+        slideId: image.slideId,
+        nodeId: image.nodeId,
+        slideLabel: image.slideLabel,
+        aspectRatio: image.aspectRatio,
+        orientation: image.orientation,
+        series: image.plan.series ?? null,
+        assetId: image.assetId,
+        ...(image.assetId && aiGenerated.has(image.assetId) ? { aiGenerated: true as const } : {}),
+        ...texts(image.plan),
+        ...(imagePlanIds ? { prompt: composeImageGenerationPrompt(image, presentation.imageContext ?? '') } : {}),
+      }),
+    )
+  const detached = (remainingOnly ? [] : detachedPlannedImages(presentation, resolved)).map(
+    ({ plan, inSandbox }): PlannedImageView => ({
+      imagePlanId: plan.id,
+      status: 'detached',
+      number: null,
+      slideId: null,
+      nodeId: null,
+      slideLabel: null,
+      aspectRatio: null,
+      orientation: null,
+      series: plan.series ?? null,
+      assetId: null,
+      inSandbox,
+      ...texts(plan),
+    }),
+  )
+
   return {
     presentationId: presentation.id,
     revision: presentationRevision(presentation),
     workflow: composeImageWorkflowStatus(presentation),
     imageContext: presentation.imageContext ?? null,
-    imageCount: images.length,
-    images: images.map((image) => ({
-      number: image.number,
-      slideId: image.plan.slideId,
-      nodeId: image.plan.nodeId,
-      slideLabel: image.slideLabel,
-      aspectRatio: image.aspectRatio,
-      orientation: image.orientation,
-      filled: image.filled,
-      ...(options.fields
-        ? {
-            subject: image.plan.subject,
-            composition: image.plan.composition,
-            requirements: image.plan.requirements,
-            avoid: image.plan.avoid,
-          }
-        : {}),
-    })),
+    imageCount: presentation.imagePlan?.length ?? 0,
+    images: [...attached, ...detached].filter(
+      (image) => !imagePlanIds || imagePlanIds.includes(image.imagePlanId),
+    ),
     issues: checkImagePlan(presentation),
-    brief: composeImageBrief(presentation),
+    brief: imagePlanIds ? null : composeImageBrief(presentation),
     deposit: presentation.imageDeposit ? { ...presentation.imageDeposit } : null,
   }
 }
@@ -715,21 +769,31 @@ const PLANNED_IMAGE_FIELD_PROSE: Record<PlannedImageField, string> = {
     'Hva som ikke skal forekomme i akkurat dette bildet – aldri dekkets felles kontekst. Tom utelates fra briefen.',
 }
 
+/**
+ * Et tekstfelt i en endring. Det er alltid valgfritt i kallet, siden en endring
+ * bare nevner det som skal bli annerledes; beskrivelsen sier hva en ny oppføring
+ * ikke kan mangle, og kommandoen avviser den som gjør det.
+ */
 function plannedImageField(name: PlannedImageField) {
-  const bounded = z.string().max(MAX_PLANNED_IMAGE_FIELD_CHARS)
   const required = REQUIRED_PLANNED_IMAGE_FIELDS.includes(name)
+  const bounded = z.string().max(MAX_PLANNED_IMAGE_FIELD_CHARS)
   const field = required
-    ? bounded.refine((value) => !plannedImageFieldIsBlank(value), {
-        message: 'Feltet kan ikke være tomt',
-      })
+    ? bounded.refine((value) => !plannedImageFieldIsBlank(value), { message: 'Feltet kan ikke være tomt' })
     : bounded
-  return field.describe(`${required ? 'Påkrevd.' : 'Valgfri.'} ${PLANNED_IMAGE_FIELD_PROSE[name]}`)
+  return field
+    .optional()
+    .describe(`${required ? 'Påkrevd i en ny oppføring.' : 'Valgfri.'} ${PLANNED_IMAGE_FIELD_PROSE[name]}`)
 }
+
+const imagePlanIdSchema = z.string().min(1).describe('Id-en til en oppføring i bildeplanen, slik den står i `images`.')
 
 export const planDeckImages = defineOperation({
   name: 'plan_deck_images',
   summary:
-    'Skriv hele bildeplanen for presentasjonen: én oppføring per bildesone som venter på en fil. Slaids nummererer bildene i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri, setter plassholder-bildeteksten «Sett inn bilde N her» i hver ufylte bildesone, og setter sammen den ferdige seriebriefen for hele dekket. Hele planen sendes hver gang – en tom liste fjerner den. Svaret er `images` med det Slaids utledet – nummer, sone og aspect ratio – og `brief`: den ferdige teksten brukeren skal ha. Briefen er leveransen, og den gis videre ordrett. Dette kallet er et mellomsteg, aldri en ferdig leveranse: `workflow` sier hvor rasterflyten står, hva som skal gjøres nå, og om oppgaven kan avsluttes i det hele tatt. ' +
+    'Opprett og endre oppføringer i bildeplanen: én oppføring per planlagt bilde. Send bare det som skal legges til eller endres. Oppføringer og felter kallet ikke nevner, blir stående, også når bildet er på plass – planen er arbeidsgrunnlaget for å fortsette senere og for å lage et bilde på nytt. ' +
+    'Slaids gir hver oppføring en fast id, nummererer bildene i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri, setter plassholder-bildeteksten «Sett inn bilde N her» i hver ufylte bildesone, og setter sammen den ferdige seriebriefen for bildene som gjenstår. ' +
+    'Med `replace: true` merkes et bilde som er på plass, for utskifting. Et kall uten `images` endrer ingenting i planen, men retter nummer og plassholdertekster etter at slides er flyttet. ' +
+    'Svaret er `images` med det Slaids utledet, og `brief`: den ferdige teksten brukeren skal ha. Briefen er leveransen, og den gis videre ordrett. Dette kallet er et mellomsteg, aldri en ferdig leveranse: `workflow` sier hvor rasterflyten står, hva som skal gjøres nå, og om oppgaven kan avsluttes i det hele tatt. ' +
     IMAGE_PLAN_RULE,
   mutates: true,
   scopes: ['presentations:write'],
@@ -739,22 +803,57 @@ export const planDeckImages = defineOperation({
     images: z
       .array(
         z.strictObject({
-          slideId: slideIdSchema,
-          nodeId: nodeIdSchema.describe(
-            'Sonen bildet skal ligge i. Den må allerede være `image` eller `titled-image-card`.',
-          ),
+          imagePlanId: imagePlanIdSchema
+            .optional()
+            .describe(
+              'Oppføringen som skal endres. Utelat den for en ny oppføring; gjelder en oppføring alt sonen, er det den som endres.',
+            ),
+          slideId: slideIdSchema.optional().describe('Sliden bildesonen står på. Påkrevd i en ny oppføring.'),
+          nodeId: nodeIdSchema
+            .optional()
+            .describe(
+              'Sonen bildet skal ligge i. Den må allerede være `image` eller `titled-image-card`. Sammen med imagePlanId knyttes oppføringen til denne sonen i stedet.',
+            ),
           subject: plannedImageField('subject'),
           composition: plannedImageField('composition'),
           requirements: plannedImageField('requirements'),
           avoid: plannedImageField('avoid'),
+          series: z
+            .string()
+            .trim()
+            .max(MAX_IMAGE_SERIES_CHARS)
+            .nullable()
+            .optional()
+            .describe(
+              'Kort navn på serien bildet hører til. Bilder med samme navn er en serie som skal ha samme uttrykk. `null` tar bildet ut av serien.',
+            ),
+          replace: z
+            .boolean()
+            .optional()
+            .describe(
+              '`true` når bildet som er på plass, skal byttes ut. Det blir stående til et nytt settes inn. `false` angrer.',
+            ),
         }),
       )
       .max(MAX_PLANNED_IMAGES)
-      .describe('Hele bildeplanen. Rekkefølgen her betyr ingenting – nummereringen følger dekket.'),
+      .default([])
+      .describe('Oppføringene som skal legges til eller endres. Rekkefølgen betyr ingenting – nummereringen følger dekket.'),
+    removeImagePlanIds: z
+      .array(imagePlanIdSchema)
+      .max(MAX_PLANNED_IMAGES)
+      .default([])
+      .describe('Oppføringer som skal ut av planen. Bildesonen og bildet i den røres ikke.'),
   }),
   run(context, input): Promise<AgentResult<ImageBriefView>> {
     return mutatePresentation(context, input, (presentation) => {
-      const written = setImagePlan(presentation, input.images, structuralOptions(context))
+      const written = updateImagePlan(
+        presentation,
+        {
+          changes: input.images.map(({ imagePlanId, ...change }) => ({ ...change, id: imagePlanId })),
+          removeIds: input.removeImagePlanIds,
+        },
+        structuralOptions(context),
+      )
       if (!written.ok) return written
       return ok({ presentation: written.value, value: imageBriefView(written.value) })
     })
@@ -764,14 +863,28 @@ export const planDeckImages = defineOperation({
 export const getImageBrief = defineOperation({
   name: 'get_image_brief',
   summary:
-    'Les dekkets bildeplan slik den står nå, og hent den ferdige seriebriefen. `brief` er hele bildebestillingen som én tekst: antallet, reglene om at hvert nummer er én separat bildefil, den felles bildekonteksten og én nummerert seksjon per bilde med aspect ratio og motiv. Den er leveransen til brukeren, og den gis videre ordrett – ikke oppsummert, ikke delt opp, ikke skrevet om. `images` er den samme planen strukturert, med nummer, sone, aspect ratio og de fire tekstfeltene, til reparasjon og kontroll. Svaret har også kontrollene mot sonene – en tom `issues`-liste betyr at bildeplanen er klar, ikke at oppgaven er ferdig; det svarer `workflow` på.',
+    'Les dekkets bildeplan slik den står nå, og hent den ferdige seriebriefen. `images` er planen strukturert, med fast id, status, sone, aspect ratio, serie, bildet som vises, og de fire tekstfeltene. `remainingOnly` gir bare bildene som mangler eller skal byttes ut. Med `imagePlanIds` får du bare de oppføringene, hver med `prompt`: hele bestillingen for det ene bildet, til å lage det på nytt. ' +
+    '`brief` er bestillingen for alle bildene som gjenstår som én tekst: antallet, reglene om at hvert nummer er én separat bildefil, den felles bildekonteksten og én nummerert seksjon per bilde med aspect ratio og motiv. Den er leveransen til brukeren, og den gis videre ordrett – ikke oppsummert, ikke delt opp, ikke skrevet om. Svaret har også kontrollene mot sonene – en tom `issues`-liste betyr at bildeplanen er klar, ikke at oppgaven er ferdig; det svarer `workflow` på.',
   mutates: false,
   scopes: ['presentations:read'],
-  input: z.strictObject({ presentationId: presentationIdSchema }),
+  input: z.strictObject({
+    presentationId: presentationIdSchema,
+    remainingOnly: z
+      .boolean()
+      .default(false)
+      .describe('Bare bildene som mangler eller skal byttes ut. Resten av planen telles fortsatt i `workflow`.'),
+    imagePlanIds: z
+      .array(imagePlanIdSchema)
+      .min(1)
+      .max(MAX_PLANNED_IMAGES)
+      .optional()
+      .describe('Bare disse oppføringene, med en ferdig bestilling for hvert bilde i `prompt`.'),
+  }),
   async run(context, input): Promise<AgentResult<ImageBriefView>> {
     const loaded = await loadPresentation(context, input.presentationId)
     if (!loaded.ok) return loaded
-    return ok(imageBriefView(loaded.value, { fields: true }))
+    const { remainingOnly, imagePlanIds } = input
+    return ok(imageBriefView(loaded.value, { fields: true, remainingOnly, imagePlanIds }))
   },
 })
 

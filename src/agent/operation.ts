@@ -129,6 +129,10 @@ export const assetIdSchema = z.string().min(1).describe('Id-en til en fil i pres
 
 export const ASSET_NAME_MAX_LENGTH = 200
 
+export const aiGeneratedSchema = z
+  .boolean()
+  .describe('`true` når bildet er laget av en bildegenerator. Slaids kan ikke se det selv, og lagrer det du oppgir. Utelat når du ikke vet.')
+
 export const assetNameSchema = z
   .string()
   .trim()

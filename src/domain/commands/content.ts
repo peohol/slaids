@@ -201,13 +201,32 @@ export function setImageAsset(
       input.assetId !== null &&
       panel.caption !== null &&
       isPlaceholderCaption(docToPlainText(panel.caption.doc))
+    // Merket gjaldt bildet som sto her, og det er borte nå.
+    const { replacementWanted: _replaced, ...kept } = panel
     return ok({
-      ...panel,
+      ...kept,
       assetId: input.assetId,
       ...(placeholderGone ? { caption: null } : {}),
     })
   })
   return written
+}
+
+/**
+ * Merk bildet som vises, for utskifting, eller ta merket bort.
+ *
+ * Bildet blir stående til et nytt settes inn; `setImageAsset` fjerner merket da.
+ */
+export function setImageReplacementWanted(
+  presentation: Presentation,
+  input: { wanted: boolean } & ZoneContentTarget,
+): Result<Presentation> {
+  return updateImagePanel(presentation, input, (panel) => {
+    if (input.wanted === Boolean(panel.replacementWanted)) return ok(panel)
+    if (!panel.assetId) return err('TARGET_EMPTY', 'Sonen har ikke noe bilde å bytte ut. Den venter allerede på et.')
+    const { replacementWanted: _was, ...rest } = panel
+    return ok(input.wanted ? { ...rest, replacementWanted: true } : rest)
+  })
 }
 
 /**
