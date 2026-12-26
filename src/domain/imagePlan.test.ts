@@ -10,8 +10,6 @@
  *  - the count, the numbering and the aspect ratios are *derived*, so a brief
  *    cannot say seven and list six, and cannot describe a shape the zone does
  *    not have;
- *  - the placeholder caption on the slide and the number in the brief come out
- *    of the same call, so they cannot mean different pictures;
  *  - the checks are asked of plan, zones and geometry at once, which is the one
  *    question an agent re-reading its own prompt cannot answer.
  *
@@ -23,12 +21,13 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { syncImagePlaceholders, updateImagePlan } from './commands/imagePlan'
+import { syncImageDeposit } from './commands/imageDeposit'
+import { depositSlots } from './imageDeposit'
+import { updateImagePlan } from './commands/imagePlan'
 import { setImagePlan, type NewPlannedImage } from './imagePlanFixture'
-import { setContentKind, setImageAsset, setImageCaption } from './commands/content'
+import { setContentKind, setImageCaption } from './commands/content'
 import { moveSlide } from './commands/slides'
 import { setImageContext } from './commands/slides'
-import { registerAsset } from './commands/assets'
 import { createImage, createTitledImageCard } from './content'
 import { createLeaf, createSplit } from './layout'
 import { createPresentation } from './presentation'
@@ -41,10 +40,8 @@ import {
   checkImagePlan,
   composeImageBrief,
   composeImageGenerationPrompt,
-  isPlaceholderCaption,
   orientationOf,
   panelAspectRatio,
-  placeholderCaption,
   resolveImagePlan,
   IMAGE_PROMPT_SECTION_HEADINGS,
   PLANNED_IMAGE_SECTION_HEADINGS,
@@ -197,79 +194,22 @@ describe('bildeplanen mot dekket', () => {
     expect(resolved.map((image) => image.nodeId)).toEqual(nodeIds)
   })
 
-  it('stempler plassholderteksten med det samme nummeret briefen bruker', () => {
-    const { deck, slideId, nodeIds } = threeColumns()
-    const written = planned(
-      deck,
-      nodeIds.map((nodeId, index) => entry(slideId, nodeId, `Motiv nummer ${index + 1}, en art.`)),
-    )
-
-    for (const [index, nodeId] of nodeIds.entries()) {
-      expect(captionAt(written, nodeId)).toBe(placeholderCaption(index + 1))
-    }
-    const brief = composeImageBrief(written) ?? ''
-    expect(brief).toContain('BILDE 1 AV 3')
-    expect(brief).toContain('BILDE 3 AV 3')
-  })
-
-  it('rører aldri en bildetekst forfatteren selv har skrevet', () => {
+  it('skriver ingenting på sliden, og rører aldri en bildetekst', () => {
     const { deck, slideId, nodeIds } = threeColumns()
     const authored = setImageCaption(deck, {
       slideId,
       nodeId: nodeIds[0],
       doc: titleDoc('Lucy, 3,2 millioner år'),
     })
-    expect(authored.ok).toBe(true)
-    if (!authored.ok) return
-
-    const written = planned(authored.value, [
-      entry(slideId, nodeIds[0], 'Australopithecus afarensis i helfigur.'),
-      entry(slideId, nodeIds[1], 'Homo erectus i halvfigur.'),
-    ])
-    expect(captionAt(written, nodeIds[0])).toBe('Lucy, 3,2 millioner år')
-    expect(captionAt(written, nodeIds[1])).toBe(placeholderCaption(2))
-  })
-
-  it('tar plassholderen bort igjen når filen kommer', () => {
-    const { deck, slideId, nodeIds } = threeColumns()
-    const written = planned(deck, [entry(slideId, nodeIds[0], 'Homo erectus i helfigur.')])
-    expect(captionAt(written, nodeIds[0])).toBe(placeholderCaption(1))
-
-    const withAsset = registerAsset(written, {
-      id: 'a1',
-      name: 'erectus.png',
-      mimeType: 'image/png',
-      byteSize: 10,
-      width: 800,
-      height: 1000,
-      isVector: false,
-    })
-    expect(withAsset.ok).toBe(true)
-    if (!withAsset.ok) return
-
-    const filled = setImageAsset(withAsset.value, {
-      slideId,
-      nodeId: nodeIds[0],
-      assetId: 'a1',
-    })
-    expect(filled.ok).toBe(true)
-    if (!filled.ok) return
-    // The instruction has been carried out; leaving it would print it over the
-    // finished deck.
-    expect(captionAt(filled.value, nodeIds[0])).toBe('')
-    // And the picture keeps its number, so the brief is still readable.
-    expect(resolveImagePlan(filled.value)[0].number).toBe(1)
-  })
-
-  it('fjerner en plassholder fra en sone som ikke lenger er planlagt', () => {
-    const { deck, slideId, nodeIds } = threeColumns()
-    const two = planned(deck, [
-      entry(slideId, nodeIds[0], 'Australopithecus afarensis i helfigur.'),
-      entry(slideId, nodeIds[1], 'Homo erectus i halvfigur.'),
-    ])
-    const one = planned(two, [entry(slideId, nodeIds[0], 'Australopithecus afarensis i helfigur.')])
-    expect(captionAt(one, nodeIds[0])).toBe(placeholderCaption(1))
-    expect(captionAt(one, nodeIds[1])).toBe('')
+    if (!authored.ok) throw new Error(authored.error.message)
+    const written = planned(
+      authored.value,
+      nodeIds.map((nodeId, index) => entry(slideId, nodeId, `Motiv nummer ${index + 1}, en art.`)),
+    )
+    expect(nodeIds.map((nodeId) => captionAt(written, nodeId))).toEqual(['Lucy, 3,2 millioner år', '', ''])
+    const brief = composeImageBrief(written) ?? ''
+    expect(brief).toContain('BILDE 1 AV 3')
+    expect(brief).toContain('BILDE 3 AV 3')
   })
 
   it('avviser en oppføring som peker på noe annet enn en bildesone', () => {
@@ -317,7 +257,7 @@ describe('bildeplanen mot dekket', () => {
   })
 })
 
-describe('nummeret på sliden mot nummeret i briefen', () => {
+describe('nummeret i deponeringen mot nummeret i briefen', () => {
   /** Two planned pictures, one per slide, so the deck's order is what numbers them. */
   function twoSlides() {
     const base = createPresentation({ title: 'To slides' })
@@ -339,90 +279,20 @@ describe('nummeret på sliden mot nummeret i briefen', () => {
     return { deck: written, first: first.id, second: second.id }
   }
 
-  function captionOnAnySlide(deck: Presentation, nodeId: string): string | null {
-    for (const slide of deck.slides) {
-      if (slide.kind !== 'content' || slide.root.kind !== 'leaf') continue
-      if (slide.root.id !== nodeId) continue
-      const content = slide.root.content
-      if (!content || !('image' in content)) return ''
-      return content.image.caption ? docToPlainText(content.image.caption.doc) : ''
-    }
-    return null
-  }
-
-  it('melder fra når slidene er flyttet og plassholderne har blitt hengende igjen', () => {
+  it('følger dekkets rekkefølge når slides er flyttet, med ett idempotent kall', () => {
     const { deck, first, second } = twoSlides()
-    expect(captionOnAnySlide(deck, first)).toBe(placeholderCaption(1))
-
-    // Dragging a slide in the filmstrip renumbers the brief — the numbering is
-    // deck order — while the captions keep saying what they said. That is the
-    // one way an author puts a generated file into the wrong zone.
     const moved = moveSlide(deck, 's2', 1)
-    expect(moved.ok).toBe(true)
-    if (!moved.ok) return
-
+    if (!moved.ok) throw new Error(moved.error.message)
     expect(resolveImagePlan(moved.value).map((image) => image.nodeId)).toEqual([second, first])
-    expect(captionOnAnySlide(moved.value, second)).toBe(placeholderCaption(2))
 
-    const stale = checkImagePlan(moved.value).filter((issue) => issue.code === 'PLACEHOLDER_STALE')
-    expect(stale.map((issue) => issue.nodeId).sort()).toEqual([first, second].sort())
-  })
-
-  it('rettes opp av én idempotent kommando', () => {
-    const { deck, first, second } = twoSlides()
-    const moved = moveSlide(deck, 's2', 1)
-    expect(moved.ok).toBe(true)
-    if (!moved.ok) return
-
-    const synced = syncImagePlaceholders(moved.value)
-    expect(synced.ok).toBe(true)
-    if (!synced.ok) return
-
-    expect(captionOnAnySlide(synced.value, second)).toBe(placeholderCaption(1))
-    expect(captionOnAnySlide(synced.value, first)).toBe(placeholderCaption(2))
-    expect(checkImagePlan(synced.value)).toEqual([])
-
-    // Idempotent: a deck already in line comes back untouched, so running it on
-    // every open of the dialog cannot churn the document.
-    const again = syncImagePlaceholders(synced.value)
-    expect(again.ok).toBe(true)
-    if (again.ok) expect(again.value).toBe(synced.value)
-  })
-
-  it('melder fra når plassholderen er slettet for hånd', () => {
-    const { deck, first } = twoSlides()
-    const removed = setImageCaption(deck, { slideId: 's1', nodeId: first, remove: true })
-    expect(removed.ok).toBe(true)
-    if (!removed.ok) return
-
-    // No command could have caught this one — which is why the check is asked
-    // of the document rather than re-stamped inside the structural commands.
-    const stale = checkImagePlan(removed.value).find((issue) => issue.code === 'PLACEHOLDER_STALE')
-    expect(stale?.nodeId).toBe(first)
-  })
-
-  it('regner ikke en bildetekst forfatteren skrev som utdatert', () => {
-    const { deck, first } = twoSlides()
-    const authored = setImageCaption(deck, {
-      slideId: 's1',
-      nodeId: first,
-      doc: titleDoc('Lucy, 3,2 millioner år'),
-    })
-    expect(authored.ok).toBe(true)
-    if (!authored.ok) return
-    expect(checkImagePlan(authored.value)).toEqual([])
+    const synced = syncImageDeposit(moved.value)
+    expect(depositSlots(synced).map((slot) => slot.nodeId)).toEqual([second, first])
+    expect(checkImagePlan(synced)).toEqual([])
+    // Et dekk som alt er i takt, kommer uendret tilbake.
+    expect(syncImageDeposit(synced)).toBe(synced)
   })
 })
 
-/*
- * The brief, which is now the internal half.
- *
- * Everything below still holds — an author copies this text out of the editor's
- * brief dialog, and documentation and debugging read it — and it is precisely
- * because it counts the pictures, numbers them and lists every motif that it is
- * no longer what a generation call carries. See `prompten for ett bilde` below
- * for what does.
- */
 describe('seriebriefen', () => {
   it('teller bildene i stedet for å oppgi et tall, og sier at de er separate filer', () => {
     const { deck, slideId, nodeIds } = threeColumns()
@@ -960,16 +830,6 @@ describe('kontrollene', () => {
 
     const written = planned(withContext.value, [entry(slideId, nodeIds[0], subject)])
     expect(checkImagePlan(written).map((issue) => issue.code)).toContain('CONTEXT_OVERREACH')
-  })
-})
-
-describe('plassholderteksten', () => {
-  it('kjennes igjen uansett nummer, og aldri på noe forfatteren skrev', () => {
-    expect(isPlaceholderCaption('Sett inn bilde 1 her')).toBe(true)
-    expect(isPlaceholderCaption('  sett inn bilde 12 her ')).toBe(true)
-    expect(isPlaceholderCaption('Sett inn bilde her')).toBe(false)
-    expect(isPlaceholderCaption('Lucy, 3,2 millioner år')).toBe(false)
-    expect(isPlaceholderCaption('Sett inn bilde 1 her, gjerne i farger')).toBe(false)
   })
 })
 

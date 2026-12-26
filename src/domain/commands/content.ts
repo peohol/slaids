@@ -33,11 +33,9 @@ import {
 import { areWeightsValid, resolveOptions } from '../geometry'
 import { zoneKindRefusal } from '../contentSize'
 import { findLeaf, findNode, replaceNode } from '../layout'
-import { isPlaceholderCaption } from '../imagePlan'
 import {
   CITATION_NODE,
   collectDocAssetIds,
-  docToPlainText,
   emptyDoc,
   imageNode,
   isDocEmpty,
@@ -178,16 +176,7 @@ function updateImagePanel(
   )
 }
 
-/**
- * Point a picture panel at a file, or clear it. Never changes the crop.
- *
- * The one thing it does besides that is take back a placeholder caption. A zone
- * planned for a picture carries «Sett inn bilde 3 her» until the picture
- * arrives; the instruction has been carried out the moment it does, and leaving
- * it there would print it over the finished deck. A caption the author wrote is
- * left alone — see `isPlaceholderCaption`, which is the same test the plan
- * writes placeholders by, so nothing else can be mistaken for one.
- */
+/** Point a picture panel at a file, or clear it. Never changes the crop or the caption. */
 export function setImageAsset(
   presentation: Presentation,
   input: { assetId: string | null } & ZoneContentTarget,
@@ -197,17 +186,9 @@ export function setImageAsset(
   }
   const written = updateImagePanel(presentation, input, (panel) => {
     if (panel.assetId === input.assetId) return ok(panel)
-    const placeholderGone =
-      input.assetId !== null &&
-      panel.caption !== null &&
-      isPlaceholderCaption(docToPlainText(panel.caption.doc))
     // Merket gjaldt bildet som sto her, og det er borte nå.
     const { replacementWanted: _replaced, ...kept } = panel
-    return ok({
-      ...kept,
-      assetId: input.assetId,
-      ...(placeholderGone ? { caption: null } : {}),
-    })
+    return ok({ ...kept, assetId: input.assetId })
   })
   return written
 }

@@ -429,7 +429,7 @@ describe('formen reglene ber om, på det samme stoffet', () => {
     expect(reserved.reservedImageKinds).toEqual(['image', 'titled-image-card'])
   })
 
-  it('stempler plassholderteksten i sonen når bildeplanen skrives', async () => {
+  it('nummererer i dekkets rekkefølge, og skriver ingenting i sonene, når bildeplanen skrives', async () => {
     const context = freshContext()
     const slide = await slideWithThreeZones(context)
 
@@ -451,51 +451,14 @@ describe('formen reglene ber om, på det samme stoffet', () => {
     })
 
     // The numbering follows the deck, not the order the entries were sent in:
-    // «bilde 1» has to be the first one you meet going through the slides, or
-    // the placeholder on the slide and the brief mean different pictures.
+    // «bilde 1» has to be the first one you meet going through the slides.
     expect(brief.images.map((image) => image.nodeId)).toEqual([
       slide.columnIds[0],
       slide.columnIds[1],
     ])
+    // Sonene er vanlige tomme bildesoner: ingen instruks står på sliden.
     const all = await zones(context, slide)
-    expect(captionOf(zoneOf(all, slide.columnIds[0]))).toBe('Sett inn bilde 1 her')
-    expect(captionOf(zoneOf(all, slide.columnIds[1]))).toBe('Sett inn bilde 2 her')
-  })
-
-  it('tar bort plassholderen igjen når filen kommer', async () => {
-    const context = freshContext()
-    const slide = await slideWithThreeZones(context)
-    const column = slide.columnIds[0]
-
-    await ok(context, 'set_zone_card', {
-      presentationId: slide.presentationId,
-      slideId: slide.slideId,
-      nodeId: column,
-      kind: 'image',
-    })
-    await ok(context, 'plan_deck_images', {
-      presentationId: slide.presentationId,
-      images: [planned(slide.slideId, column, 'Rekonstruksjon av Homo erectus i helfigur.')],
-    })
-    expect(captionOf(zoneOf(await zones(context, slide), column))).toBe('Sett inn bilde 1 her')
-
-    const asset = await ok<{ assetId: string }>(context, 'create_svg_asset', {
-      presentationId: slide.presentationId,
-      name: 'rekonstruksjon',
-      svgMarkup: '<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#0af"/></svg>',
-    })
-    await ok(context, 'set_zone_asset', {
-      presentationId: slide.presentationId,
-      slideId: slide.slideId,
-      nodeId: column,
-      assetId: asset.assetId,
-    })
-
-    // The instruction has been carried out, so it stops being printed over the
-    // finished deck.
-    const zone = zoneOf(await zones(context, slide), column)
-    expect(zone.image?.assetId).toBe(asset.assetId)
-    expect(zone.image?.caption).toBeUndefined()
+    for (const nodeId of slide.columnIds.slice(0, 2)) expect(captionOf(zoneOf(all, nodeId))).toBeFalsy()
   })
 
   it('genererer én samlet brief med antall, format og motiv per bilde', async () => {

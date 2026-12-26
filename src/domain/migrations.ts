@@ -926,6 +926,42 @@ const migrate35to36: MigrationFn = (data) => {
   }
 }
 
+/**
+ * v36 → v37: bildesoner som venter på et bilde, bærer ikke lenger «Sett inn bilde
+ * N her» som bildetekst. Slaids skrev den, og den var synlig i presentasjonen.
+ * Bare en bildetekst som er nøyaktig denne instruksen, fjernes.
+ */
+const migrate36to37: MigrationFn = (data) => ({
+  ...data,
+  schemaVersion: 37,
+  slides: withoutPlaceholderCaptions(data.slides),
+  sandbox: withoutPlaceholderCaptions(data.sandbox),
+  ...(data.sandboxSlides === undefined
+    ? {}
+    : { sandboxSlides: withoutPlaceholderCaptions(data.sandboxSlides) }),
+})
+
+const PLACEHOLDER_CAPTION = /^sett inn bilde \d+ her$/i
+
+function withoutPlaceholderCaptions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutPlaceholderCaptions)
+  if (!isRecord(value)) return value
+  const next = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, withoutPlaceholderCaptions(child)]),
+  )
+  const { caption } = next
+  if ('assetId' in next && isRecord(caption) && PLACEHOLDER_CAPTION.test(rawText(caption.doc).trim())) {
+    next.caption = null
+  }
+  return next
+}
+
+/** All teksten i et lagret tekstdokument, uten formatering. */
+function rawText(node: unknown): string {
+  if (!isRecord(node)) return ''
+  return typeof node.text === 'string' ? node.text : asArray(node.content).map(rawText).join('')
+}
+
 function collectZoneContentIds(slideId: string, node: unknown, into: Map<string, string>): void {
   if (!isRecord(node)) return
   if (isRecord(node.content) && typeof node.content.id === 'string') {
@@ -1022,6 +1058,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   33: migrate33to34,
   34: migrate34to35,
   35: migrate35to36,
+  36: migrate36to37,
 }
 
 export interface MigrationOptions {

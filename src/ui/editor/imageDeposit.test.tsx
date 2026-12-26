@@ -29,7 +29,7 @@ import { realImages } from '../../domain/testImages'
 import { DexieSlaidsRepository } from '../../persistence/dexieRepository'
 import { SlaidsDatabase } from '../../persistence/db'
 import { setRepositoryOverride } from '../../persistence/activeRepository'
-import { depositIsOpen } from '../../domain/imageDeposit'
+import { depositIsOpen, withoutDepositNumbers } from '../../domain/imageDeposit'
 import {
   composeImageBrief,
   composeImageGenerationPrompt,
@@ -38,7 +38,6 @@ import {
 import type { Presentation } from '../../domain/types'
 import { useEditorStore } from '../../state/store'
 import { ImageBriefModal } from './ImageBriefModal'
-import { ImageDepositIntroModal } from './ImageDepositIntroModal'
 import { ImageDepositModal } from './ImageDepositModal'
 
 let container: HTMLDivElement | null = null
@@ -345,24 +344,6 @@ async function dragRow(
   await settle()
 }
 
-describe('ImageDepositIntroModal', () => {
-  it('tilbyr begge veiene videre, og sier hvor mange bilder det gjelder', () => {
-    const choices: string[] = []
-    render(
-      <ImageDepositIntroModal
-        expectedCount={3}
-        onGenerate={() => choices.push('generate')}
-        onEdit={() => choices.push('edit')}
-      />,
-    )
-    expect(find('[data-testid="image-deposit-intro"]').textContent).toContain('3 bilder')
-
-    click('[data-testid="image-deposit-intro-edit"]')
-    click('[data-testid="image-deposit-intro-generate"]')
-    expect(choices).toEqual(['edit', 'generate'])
-  })
-})
-
 describe('ImageBriefModal', () => {
   it('viser hele bestillingen som én tekst, og fører videre til deponering', () => {
     const deck = pendingDeck()
@@ -474,6 +455,18 @@ describe('ImageBriefModal', () => {
       'BILDE 1 AV 3',
     )
     expect(document.querySelector('[data-testid="image-brief-modal-deposit"]')).toBeNull()
+    expect(find('[data-testid="image-brief-modal-how"]').textContent).toContain('rett i hver bildesone')
+  })
+
+  it('åpner en fullført deponering igjen når dekket venter på bilder', () => {
+    useEditorStore.getState().setPresentation({
+      ...withoutDepositNumbers(pendingDeck()),
+      imageDeposit: { status: 'completed', expectedCount: 3 },
+    })
+    render(<ImageBriefModal onClose={() => {}} onDeposit={() => {}} />)
+
+    expect(find('[data-testid="image-brief-modal-deposit"]').textContent).toContain('Bildene er klare')
+    expect(find('[data-testid="image-brief-modal-how"]').textContent).toContain('inn her etterpå')
   })
 })
 

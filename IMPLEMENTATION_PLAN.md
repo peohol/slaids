@@ -610,28 +610,15 @@ enkeltbilder med en ferdig bestilling for hvert (`imagePlanIds`). En ukjent id e
 en feil, ikke et tomt svar. Med `includeBrief` følger hele bestillingen med som én
 tekst.
 
-### Plassholderen på sliden
+### En ventende bildesone på sliden
 
-Når planen skrives, stempler Slaids bildeteksten «Sett inn bilde N her» i hver
-ufylt bildesone, med N fra dekkets rekkefølge. Den forsvinner av seg selv når
-`setImageAsset` legger en fil i sonen: instruksen er utført i det øyeblikket, og
-å la den stå ville trykket den over det ferdige dekket.
-
-En bildetekst forfatteren selv har skrevet røres aldri — verken skrevet over
-eller fjernet. Bare en tekst Slaids selv skrev (`isPlaceholderCaption`) tas
-tilbake, og det er den samme testen plassholderne skrives etter, så ingenting
-annet kan forveksles med en.
-
-**Nummereringen er dekkets rekkefølge, og dekket fortsetter å flytte på seg.**
-En slide dratt i filmstripen renummererer briefen mens bildetekstene står igjen
-med det de sa. Å stemple på nytt inne i hver kommando som kan flytte en slide
-eller en sone ville vært en regel et dusin kallsteder må huske — og den ville
-fortsatt ikke fanget en bildetekst noen slettet for hånd. I stedet spør
-`checkImagePlan` dokumentet om nummeret på sliden stemmer med nummeret i
-briefen (`PLACEHOLDER_STALE`), og `syncImagePlaceholders` er reparasjonen: ett
-idempotent kall som bringer et hvilket som helst dekk i orden igjen. Editorens
-bildebrief-dialog kjører det når den åpnes, så forfatteren aldri ser et utdatert
-nummer; agenten kaller `plan_deck_images` uten endringer.
+En sone som venter på et bilde, er en vanlig tom bildesone. Mens innhold
+redigeres, viser den bildeikonet, «Trykk her for å sette inn et bilde.» og
+sonens sideforhold; alle andre steder bare ikonet. **Ingen arbeidsinstruks blir
+en del av presentasjonens innhold.** Slaids skrev tidligere «Sett inn bilde N her»
+som bildetekst i hver sone, og den fulgte med til publikum når et bilde manglet.
+Skjema v37 fjerner bildetekster som er nøyaktig den instruksen. Alle andre
+bildetekster er forfatterens og røres ikke.
 
 **To av de fire feltene er påkrevd**, og hvilke to er én regel
 (`REQUIRED_PLANNED_IMAGE_FIELDS`) som tre flater leser:
@@ -901,7 +888,6 @@ ingen av delene kan svare på alene:
 | `ZONE_NOT_PLANNED` | En bildesone venter på en fil uten at noen oppføring beskriver den. |
 | `ASPECT_MISMATCH` | Beskrivelsen oppgir et annet format enn sonen har — som et uttrykkelig formatuttrykk eller som et forholdstall skrevet inn i teksten. Positur og fasong («stående helfigur», «liggende skjelett», «kvadratisk steinplate») beskriver motivet og telles ikke. |
 | `NEAR_DUPLICATE` | To oppføringer beskriver i praksis samme motiv. |
-| `PLACEHOLDER_STALE` | Nummeret på sliden og nummeret i briefen har kommet fra hverandre. |
 | `MISSING_CONTEXT` | Det planlegges bilder uten felles bildekontekst. |
 | `CONTEXT_OVERREACH` | Den felles konteksten gjentar motivet til ett enkelt bilde og overstyrer det. |
 
@@ -990,13 +976,15 @@ panelet forsvinner med sonen. Det er nettopp det som gjør et brutt oppsett til
 noe `depositIsOpen` kan *se* — settet av numre er ikke lenger komplett — uten at
 noen kommando må rapportere det selv.
 
-**Nummereringen er briefens egen.** `syncImagePlaceholders` stempler
-bildeteksten, deponeringsnummeret og briefseksjonen i én og samme gjennomgang av
-`resolveImagePlan`. «Sett inn bilde 3 her», «BILDE 3 AV 7» og `3.png` er derfor
-det samme 3 av konstruksjon, og det finnes ingen andre nummerering å holde i
-takt. Deponeringen åpnes av å skrive bildeplanen — det er ingenting en agent må
-skru på i tillegg — og `plan_deck_images`/`get_image_brief` rapporterer
-tilstanden i `deposit`.
+**Nummereringen er briefens egen.** `syncImageDeposit` stempler numrene fra
+`resolveImagePlan`, som briefen også er satt sammen av, så «BILDE 3 AV 7» og
+`3.png` er det samme 3. Nummeret er dekkets rekkefølge, og slides kan flyttes
+etter at planen er skrevet. Derfor kjøres synkroniseringen når planen skrives og
+når bildebriefen åpnes, og den er idempotent. Den samme synkroniseringen åpner
+deponeringen når dekket venter på bilder. Det er ingenting en agent må skru på i
+tillegg, og `plan_deck_images`/`get_image_brief` rapporterer tilstanden i
+`deposit`. Er deponeringen forlatt, sier briefen at bildene legges rett i hver
+bildesone.
 
 **Det er to måter å si rekkefølgen på, og ingen tredje.** `DepositReview.mode`
 sier hvilken:
@@ -1119,10 +1107,10 @@ som er der hele livssyklusen står.
 
 ### Editoren, når dekket venter
 
-- Ved åpning sier en dialog hva som mangler, og tilbyr to veier: bildebriefen
-  eller editoren. Å velge editoren avslutter **ingenting** — det lukker en
-  dialog. Knappen for bildebriefen fører tilbake til flyten når som helst, så
-  lenge grunnlaget er gyldig.
+- Dekket åpner rett i editoren, uten dialog. Bildene kommer normalt fra agenten
+  (§ 7.2), så et dekk som venter, er et vanlig dekk med tomme bildesoner.
+  Bildebriefen i menyen «Presentasjon» er veien for den som vil lage og legge inn
+  bildene selv.
 - «Bildene er klare» åpner deponeringsdialogen: dra-og-slipp eller filvelger, og
   hver valgt fil som et ekte miniatyrbilde med nummeret den får. Én linje sier
   hvor rekkefølgen kom fra — lest av filnavnene `1`–N, eller brukerens egen — og
@@ -9593,7 +9581,7 @@ størrelse, men uten metadata som sted og kamera. Er den ødelagt, avvises den.
 
 **Plasseringen** er `placeZoneImage`, den samme kommandoen som når brukeren
 slipper en fil i en sone. Innholdstype, korttittel, utsnitt, ekte bildetekst og
-nøkkelbilder beholdes, og plassholderteksten forsvinner. Registreringen og
+nøkkelbilder beholdes. Registreringen og
 plasseringen lagres i samme skriving, og sonen kontrolleres både før filen hentes
 og på et ferskt dokument rett før lagringen.
 

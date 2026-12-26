@@ -32,7 +32,7 @@ import {
 import { FIT_TOLERANCE, MAX_IMAGE_CONTEXT_CHARS, SLIDE_TITLE_STYLES, TITLED_CARD_STYLES } from '../constants'
 import { FONT_SCALE_RANGE, SPACING_RANGE } from '../metrics'
 import { withCopiedPlanEntries } from '../plannedImages'
-import { syncImagePlaceholders } from './imagePlan'
+import { syncImageDeposit } from './imageDeposit'
 import type { StructuralOptions } from './types'
 import {
   cloneSlide,
@@ -491,9 +491,9 @@ export function setImageContext(
   if (value.trim() === '') {
     if (current === '') return ok(presentation)
     const { imageContext: _removed, ...rest } = presentation
-    return reconcile(touch(rest))
+    return ok(syncImageDeposit(touch(rest)))
   }
-  return reconcile(touch({ ...presentation, imageContext: value }))
+  return ok(syncImageDeposit(touch({ ...presentation, imageContext: value })))
 }
 
 /**
@@ -510,24 +510,6 @@ export function setShareQrPage(presentation: Presentation, show: boolean): Resul
     return ok(touch(rest))
   }
   return ok(touch({ ...presentation, shareQrPage: false }))
-}
-
-/**
- * The deck brought back into line after the shared context moved.
- *
- * The context is part of *every* picture's order — `imagePlanItemId` covers it
- * — so rewriting it re-identifies every planned picture at once: bindings that
- * answered for the old orders stop answering, and the pictures in those zones
- * become pictures made for something the deck no longer asks for.
- *
- * `syncImagePlaceholders` is this codebase's one idempotent reconciliation
- * pass, and it is what reopens the deposit for a deck that needs pictures
- * again. Without this call the shared context could be rewritten on a finished
- * deck, the workflow would ask for replacements, and the deposit would still be
- * closed — the agent told to hand over files nothing could receive.
- */
-function reconcile(presentation: Presentation): Result<Presentation> {
-  return syncImagePlaceholders(presentation)
 }
 
 /**

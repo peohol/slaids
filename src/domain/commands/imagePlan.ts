@@ -1,25 +1,14 @@
 /**
- * Writing the deck's picture plan, and keeping the placeholders in step with it.
+ * Endrer dekkets bildeplan og holder bildedeponeringen i takt med den.
  *
- * The plan itself is metadata — nothing on a slide depends on it — but one
- * thing on the slides does: the caption a waiting picture zone carries, which
- * says «Sett inn bilde 3 her» and has to mean the same 3 the brief does. That
- * is why writing the plan is a command rather than a field assignment. The
- * numbering is derived from deck order (`resolveImagePlan`), so the only way
- * the caption and the brief can agree is for the same call to produce both.
- *
- * Captions the author wrote are never touched. Only a caption Slaids itself
- * wrote — `isPlaceholderCaption` — is rewritten or taken away, which is the
- * same rule that lets a finished picture drop its placeholder when the file
- * lands in the zone (see `setImageAsset`).
+ * Planen er arbeidsmateriale og vises aldri på en slide. En bildesone som venter,
+ * er en vanlig tom bildesone, så ingen instruks til den som lager bildene kan bli
+ * stående i presentasjonen.
  */
 
 import { imagePanelOf } from '../content'
-import { collectLeaves, findLeaf } from '../layout'
+import { findLeaf } from '../layout'
 import {
-  imageZoneKey,
-  isPlaceholderCaption,
-  placeholderCaption,
   plannedImagesRefusal,
   resolveImagePlan,
 } from '../imagePlan'
@@ -27,11 +16,10 @@ import type { PlannedImageField } from '../constants'
 import { newPlannedImageId } from '../ids'
 import { withImagePlan, type PlannedImage } from '../plannedImages'
 import { findContentSlide, touch } from '../presentation'
-import { openImageDeposit } from './imageDeposit'
-import { docToPlainText, titleDoc } from '../richdoc'
+import { syncImageDeposit } from './imageDeposit'
 import { err, ok, type Result } from '../result'
 import type { Presentation } from '../types'
-import { setImageCaption, setImageReplacementWanted } from './content'
+import { setImageReplacementWanted } from './content'
 import type { StructuralOptions } from './types'
 
 /**
@@ -62,7 +50,7 @@ export interface UpdateImagePlanInput {
  *
  * Alt i ett kall lagres samlet eller ikke i det hele tatt, og det kallet ikke
  * nevner, står som det sto. Et kall uten endringer er også gyldig: det bringer
- * plassholdertekstene og deponeringsnumrene i takt med et dekk som er flyttet på.
+ * deponeringsnumrene i takt med et dekk som er flyttet på.
  *
  * Every zone named has to be a picture zone today. That is an argument error
  * rather than something `checkImagePlan` reports later, because an entry for a
@@ -123,7 +111,7 @@ export function updateImagePlan(
   // A call that changed nothing writes nothing — the same contract
   // `setImageContext` keeps, and what stops a re-read of the current plan from
   // moving `updatedAt` under an editor that is autosaving.
-  return syncImagePlaceholders(marked.value, options)
+  return ok(syncImageDeposit(marked.value))
 }
 
 /** Innholdet i sonen endringen navngir, eller `null` når den ikke navngir noen. */
@@ -191,91 +179,4 @@ function markReplacements(
     current = marked.value
   }
   return ok(current)
-}
-
-/**
- * Bring every picture zone's placeholder caption in line with the plan.
- *
- * Three cases, and the third is the one that makes the other two safe:
- *
- *  - a planned zone with no file gets `Sett inn bilde N her`;
- *  - a zone that is no longer planned, or has its file, loses a placeholder;
- *  - a caption the author wrote is left exactly as it is, in both directions.
- *
- * `setImageAsset` applies the same reasoning to one zone when a file lands in
- * it, through the same `isPlaceholderCaption` test — so there is one definition
- * of «a caption Slaids may take back», and two places that honour it.
- *
- * Exported as the repair for `PLACEHOLDER_STALE`. The numbering is deck order,
- * and the deck keeps moving after a plan is written — a slide dragged in the
- * filmstrip renumbers the brief while the captions keep saying what they said.
- * Re-stamping inside every command that can move a slide or a zone would be a
- * rule a dozen call sites have to remember; this is one idempotent call that
- * brings any deck back into line, and `checkImagePlan` is what notices it is
- * needed.
- */
-export function syncImagePlaceholders(
-  presentation: Presentation,
-  options: StructuralOptions = {},
-): Result<Presentation> {
-  const wanted = new Map<string, string>()
-  for (const image of resolveImagePlan(presentation)) {
-    if (image.status !== 'missing') continue
-    wanted.set(imageZoneKey(image.slideId, image.nodeId), placeholderCaption(image.number))
-  }
-
-  let current = presentation
-  let changed = false
-  for (const slide of presentation.slides) {
-    if (slide.kind !== 'content') continue
-    for (const leaf of collectLeaves(slide.root)) {
-      const panel = leaf.content ? imagePanelOf(leaf.content) : null
-      if (!panel) continue
-      const caption = panel.caption
-      const existing = caption ? docToPlainText(caption.doc).trim() : ''
-      const target = wanted.get(imageZoneKey(slide.id, leaf.id))
-      const ours = caption !== null && isPlaceholderCaption(existing)
-
-      if (target !== undefined) {
-        // A caption somebody wrote wins: they said something about this picture
-        // that a placeholder would throw away.
-        if (caption && !ours) continue
-        if (ours && existing === target) continue
-        const written = setImageCaption(current, {
-          slideId: slide.id,
-          nodeId: leaf.id,
-          doc: titleDoc(target),
-          ...options,
-        })
-        if (!written.ok) return written
-        current = written.value
-        changed = true
-      } else if (ours) {
-        const written = setImageCaption(current, {
-          slideId: slide.id,
-          nodeId: leaf.id,
-          remove: true,
-          ...options,
-        })
-        if (!written.ok) return written
-        current = written.value
-        changed = true
-      }
-    }
-  }
-
-  /*
-   * The deposit numbers are stamped from the same pass, and that is the whole
-   * reason they can be trusted: «Sett inn bilde 3 her», «BILDE 3 AV 7» in the
-   * brief and the file called `3.png` are one numbering, written once. A deck
-   * whose deposit is already completed or abandoned is left alone — see
-   * `openImageDeposit`.
-   */
-  const stamped = openImageDeposit(current)
-
-  // `setImageCaption` touches the document on every write it makes, so a
-  // changed deck is already saved. An unchanged one comes back identical, and
-  // the caller decides whether anything else it did is worth a save.
-  if (stamped !== current) return ok(changed ? stamped : touch(stamped))
-  return ok(changed ? current : presentation)
 }

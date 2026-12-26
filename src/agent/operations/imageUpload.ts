@@ -148,7 +148,7 @@ export const uploadImage = defineOperation({
   name: 'upload_image',
   summary:
     'Last opp én ferdig bildefil fra samtalen og sett den inn i en bestemt sone, i ett kall. Filen overføres av klienten i feltet file, uten base64. ' +
-    'Sonen må være tom eller ha innholdstypen `image` eller `titled-image-card`; innholdstype, korttittel, bildetekst, utsnitt og nøkkelbilder beholdes, og en automatisk plassholdertekst fjernes. En tom sone blir et `image`. ' +
+    'Sonen må være tom eller ha innholdstypen `image` eller `titled-image-card`; innholdstype, korttittel, bildetekst, utsnitt og nøkkelbilder beholdes. En tom sone blir et `image`. ' +
     'Slaids kontrollerer filen, fjerner metadata og lagrer den i passende størrelse; ikke krymp eller komprimer den først. ' +
     'Ett bilde per kall, og kallene kan komme rett etter hverandre. Feiler eller avbrytes et kall, send det samme på nytt: et bilde som alt er på plass, settes ikke inn to ganger. ' +
     'Et bilde som alt vises i sonen, byttes bare når replaceAssetId navngir det. ' +

@@ -168,9 +168,7 @@ import { editorShortcutFor, splitAxisFor } from './editorShortcuts'
 import { AutocorrectModal } from './AutocorrectModal'
 import { TemplateModal } from './TemplateModal'
 import { TextToolbar } from './TextToolbar'
-import { depositIsWaiting } from '../../domain/imageDeposit'
 import { ImageBriefModal } from './ImageBriefModal'
-import { ImageDepositIntroModal } from './ImageDepositIntroModal'
 import { ImageDepositModal } from './ImageDepositModal'
 import { ThemeWorkspace } from './theme/ThemeWorkspace'
 import { ThemeWorkspaceScope, useLeaveTheme } from './theme/themeWorkspaceContext'
@@ -240,10 +238,10 @@ const WHEEL_STEP_DEADZONE = 4
 const WHEEL_GESTURE_GAP_MS = 150
 
 /**
- * Where the deck's picture errand is: explaining itself, handing over the
- * brief, taking the files back, or nowhere — the ordinary editor.
+ * Where the deck's picture errand is: handing over the brief, taking the files
+ * back, or nowhere — the ordinary editor.
  */
-type ImageStep = null | 'intro' | 'brief' | 'deposit'
+type ImageStep = null | 'brief' | 'deposit'
 
 interface EditorViewProps {
   presentationId: string
@@ -441,16 +439,6 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
       // Temaflaten står alltid nederst, sammenfoldet; et nettopp opprettet
       // dekk åpner med den foldet ut (§ 15.1, § 15.6 A).
       useThemeWorkspace.getState().attach(loaded, openTheme)
-      /*
-       * A deck that is waiting for its pictures says so as it opens.
-       *
-       * Here rather than in an effect on the document, because this is the
-       * act of opening — the one moment the question belongs to. Declining is
-       * not a decision, so the deck asks again next time it is opened, and it
-       * stops asking the moment the pictures are in, which is the only thing
-       * that actually settles it.
-       */
-      if (depositIsWaiting(loaded)) setImageStep('intro')
     },
     [setLoading, setPresentation],
   )
@@ -490,21 +478,6 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
 
   // Temaflaten hører til denne editoren: den følger ikke med ut i biblioteket.
   useEffect(() => () => useThemeWorkspace.getState().detach(), [])
-
-  /**
-   * How many pictures the deck is still waiting for, or 0.
-   *
-   * `depositIsWaiting` rather than «has a deposit»: a deck whose zones have all
-   * been filled by hand is finished, and offering to fill them again would be
-   * offering to redo somebody's work.
-   */
-  const depositCount = useMemo(
-    () =>
-      presentation && depositIsWaiting(presentation)
-        ? (presentation.imageDeposit?.expectedCount ?? 0)
-        : 0,
-    [presentation],
-  )
 
   useEffect(() => {
     const controller = startAutosave(
@@ -2646,13 +2619,6 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
         currentSlide={contentSlide}
         onApplyTemplate={createSlideFromTemplate}
       />
-      {imageStep === 'intro' && depositCount > 0 && (
-        <ImageDepositIntroModal
-          expectedCount={depositCount}
-          onGenerate={() => setImageStep('brief')}
-          onEdit={() => setImageStep(null)}
-        />
-      )}
       {imageStep === 'brief' && (
         <ImageBriefModal
           onClose={() => setImageStep(null)}
@@ -2756,8 +2722,8 @@ function EditorSurface({ presentationId, onClose, onOpen, openThemeOnLoad = fals
 
       <ConfirmDialog
         open={depositBreak !== null}
-        title="Avslutte den automatiske bildeinnsettingen?"
-        message="Denne endringen fjerner en av bildeplassene presentasjonen venter på. Da kan ikke bildene lenger legges inn samlet, og du må sette inn hvert bilde selv. Det kan ikke gjøres om."
+        title="Fjerne en sone som venter på et bilde?"
+        message="Presentasjonen venter på bildet i denne sonen. Fortsetter du, kan bildene som mangler, ikke lenger legges inn samlet fra bildebriefen. De kan fortsatt settes inn ett for ett, av deg eller av ChatGPT."
         confirmLabel="Fortsett likevel"
         onConfirm={confirmDepositBreak}
         onCancel={cancelDepositBreak}

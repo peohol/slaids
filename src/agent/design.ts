@@ -449,7 +449,7 @@ export const IMAGE_PLACEHOLDER_POLICY: readonly string[] = [
   'Reserver sonen ved å sette innholdstypen til `image` eller `titled-image-card` uten fil. Sonen venter da på bildet, har en bildesones minstestørrelse, og `reservedImageKinds` i inspeksjonen sier hvilke bildetyper rektangelet faktisk rommer. En tom liste betyr at sonen er blitt for liten til noe bilde.',
   'Bruk `titled-image-card` når bildet er ett navngitt medlem i en serie eller katalog, og `image` når bildet står alene og bærer sitt eget budskap.',
   'Selve motivet skriver du ikke inn i sonen. Det hører hjemme i dekkets bildeplan, én oppføring per bildesone, og planen er det du lager bildet etter.',
-  'Når bildeplanen skrives, får hver ufylte bildesone automatisk en plassholder-bildetekst – «Sett inn bilde 1 her», «Sett inn bilde 2 her» og så videre – som følger nummereringen i bildeplanen. Bildeteksten forsvinner av seg selv når filen legges inn. Ikke skriv slike plassholdere for hånd.',
+  'En ventende bildesone vises som en vanlig tom bildesone. Skriv aldri instrukser om bildene inn i presentasjonen, verken som bildetekst, korttittel eller brødtekst.',
 ]
 
 /**

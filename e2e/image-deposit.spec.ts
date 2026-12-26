@@ -1,12 +1,12 @@
 /**
- * Handing a deck its pictures, from the dialog that opens with it to the files
- * landing in the zones.
+ * Handing a deck its pictures by hand, from the brief to the files landing in the
+ * zones.
  *
  * The deck is seeded through a `.slaids` archive rather than built by clicking,
  * because an image plan is written by an agent and has no editor surface — the
  * same reason `image-brief.spec.ts` gives for not planning pictures through the
  * UI. Everything *after* the deck exists is the product, and that is what is
- * driven here: the dialog that explains the deck, the numbered brief, the file
+ * driven here: the empty zones, the numbered brief, the file
  * names being checked rather than guessed at, and the pictures ending up in the
  * zones they were ordered for.
  *
@@ -132,10 +132,14 @@ async function dragPicture(page: Page, from: number, to: number): Promise<void> 
   await page.mouse.up()
 }
 
-/** Whether the brief still offers to take the finished files. */
-async function expectDepositOffered(page: Page, offered: boolean): Promise<void> {
+async function openBrief(page: Page): Promise<void> {
   await chooseFromToolbarMenu(page, 'presentation', 'open-image-brief')
   await expect(page.getByTestId('image-brief-modal')).toBeVisible()
+}
+
+/** Whether the brief still offers to take the finished files. */
+async function expectDepositOffered(page: Page, offered: boolean): Promise<void> {
+  await openBrief(page)
   const button = page.getByTestId('image-brief-modal-deposit')
   if (offered) await expect(button).toBeVisible()
   else await expect(button).toBeHidden()
@@ -160,11 +164,12 @@ test.describe('bildedeponering', () => {
     await expect(page.getByTestId('presentation-card')).toHaveCount(1)
     await page.getByTestId('open-presentation').first().click()
 
-    // The deck says what it is missing, without the user having to find out.
-    const intro = page.getByTestId('image-deposit-intro')
-    await expect(intro).toBeVisible()
-    await expect(intro).toContainText('3 bilder')
-    await page.getByTestId('image-deposit-intro-generate').click()
+    // Dekket åpner rett i editoren, og sonene som venter, er vanlige tomme
+    // bildesoner uten arbeidsinstrukser.
+    await expect(page.getByTestId('editor')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(stage(page)).not.toContainText('Sett inn bilde')
+    await openBrief(page)
 
     // The brief is the whole order for the series, as one text to copy: this is
     // what a person pastes into a conversation that from that point makes
@@ -219,15 +224,10 @@ test.describe('bildedeponering', () => {
 
     // Three pictures, in three zones, on the slide itself.
     await expect(stage(page).locator('img.image-panel__img')).toHaveCount(3)
-    // And the placeholders Slaids wrote are gone, rather than printed over the
-    // finished deck.
-    await expect(stage(page)).not.toContainText('Sett inn bilde')
 
     await waitForSaved(page)
     await page.reload()
     await expect(page.getByTestId('editor')).toBeVisible()
-    // The deposit is over: opening the deck again asks nothing.
-    await expect(page.getByTestId('image-deposit-intro')).toBeHidden()
     await expect(stage(page).locator('img.image-panel__img')).toHaveCount(3)
 
     expect(guard.errors).toEqual([])
@@ -244,12 +244,6 @@ test.describe('bildedeponering', () => {
       buffer: archiveOf(pendingDeck()),
     })
     await page.getByTestId('open-presentation').first().click()
-    await expect(page.getByTestId('image-deposit-intro')).toBeVisible()
-
-    // Going to the editor is not a decision about the deposit: the brief still
-    // offers to take the files.
-    await page.getByTestId('image-deposit-intro-edit').click()
-    await expect(page.getByTestId('image-deposit-intro')).toBeHidden()
     await expectDepositOffered(page, true)
 
     // Deleting a numbered picture zone is the change that cannot be survived.
@@ -259,7 +253,7 @@ test.describe('bildedeponering', () => {
     await page.getByTestId('inspector-action-delete').click()
 
     const warning = page.getByTestId('confirm-dialog')
-    await expect(warning).toContainText('automatiske bildeinnsettingen')
+    await expect(warning).toContainText('venter på et bilde')
 
     // Cancelling changes nothing at all: the zone is still there, and so is the
     // deposit.
@@ -277,7 +271,6 @@ test.describe('bildedeponering', () => {
     await waitForSaved(page)
     await page.reload()
     await expect(page.getByTestId('editor')).toBeVisible()
-    await expect(page.getByTestId('image-deposit-intro')).toBeHidden()
     await expectDepositOffered(page, false)
 
     expect(guard.errors).toEqual([])
@@ -307,7 +300,7 @@ test.describe('bildedeponering med vilkårlige filnavn', () => {
       buffer: archiveOf(pendingDeck()),
     })
     await page.getByTestId('open-presentation').first().click()
-    await page.getByTestId('image-deposit-intro-generate').click()
+    await openBrief(page)
     await page.getByTestId('image-brief-modal-deposit').click()
 
     // Three real pictures, under the names a generator would have given them.
@@ -363,12 +356,10 @@ test.describe('bildedeponering med vilkårlige filnavn', () => {
     // The three pictures are in the deck, in the arrangement that was dragged.
     const images = stage(page).locator('img.image-panel__img')
     await expect(images).toHaveCount(3)
-    await expect(stage(page)).not.toContainText('Sett inn bilde')
 
     await waitForSaved(page)
     await page.reload()
     await expect(page.getByTestId('editor')).toBeVisible()
-    await expect(page.getByTestId('image-deposit-intro')).toBeHidden()
     await expect(stage(page).locator('img.image-panel__img')).toHaveCount(3)
     expect(guard.errors).toEqual([])
   })
@@ -384,7 +375,7 @@ test.describe('bildedeponering med vilkårlige filnavn', () => {
       buffer: archiveOf(pendingDeck()),
     })
     await page.getByTestId('open-presentation').first().click()
-    await page.getByTestId('image-deposit-intro-generate').click()
+    await openBrief(page)
     await page.getByTestId('image-brief-modal-deposit').click()
 
     // `01.png` is not picture 1, and it is not an error either: it is a file

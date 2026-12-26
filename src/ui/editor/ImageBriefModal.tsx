@@ -29,7 +29,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_IMAGE_CONTEXT_CHARS } from '../../domain/constants'
-import { setImageContext, syncImagePlaceholders } from '../../domain/commands'
+import { setImageContext, syncImageDeposit } from '../../domain/commands'
 import { depositIsWaiting } from '../../domain/imageDeposit'
 import {
   checkImagePlan,
@@ -39,6 +39,7 @@ import {
   imageZoneKey,
   resolveImagePlan,
 } from '../../domain/imagePlan'
+import { ok as success } from '../../domain/result'
 import { COPIED_FEEDBACK_MS, copyToClipboard } from '../components/clipboard'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
@@ -78,19 +79,10 @@ export function ImageBriefModal({
     }
   }, [])
 
-  /*
-   * Bring the slides' placeholder captions back in line with the brief, once,
-   * as the dialog opens.
-   *
-   * The numbering is deck order and the deck keeps moving after a plan is
-   * written — a slide dragged in the filmstrip renumbers the brief while the
-   * captions keep saying what they said. This is the one screen where the two
-   * are read together, so it is the honest place to reconcile them, and it is
-   * the app's job rather than the author's. Idempotent: a deck already in line
-   * comes back unchanged and nothing is saved.
-   */
+  // Numrene i deponeringen er dekkets rekkefølge, og slides kan være flyttet siden
+  // planen ble skrevet. Er alt i takt, skrives ingenting.
   useEffect(() => {
-    run('image-placeholders', (current) => syncImagePlaceholders(current))
+    run('image-deposit-numbers', (current) => success(syncImageDeposit(current)))
   }, [run])
 
   const brief = useMemo(
@@ -209,7 +201,7 @@ export function ImageBriefModal({
             {awaited.length === 1 ? 'ett bilde' : `${awaited.length} separate bilder`}, med riktig
             aspect ratio på hvert av dem. Lagre {awaited.length === 1 ? 'bildet' : 'bildene'} som{' '}
             {awaited.length === 1 ? 'en egen fil' : 'separate filer'}, og legg{' '}
-            {awaited.length === 1 ? 'den' : 'dem'} inn her etterpå.
+            {awaited.length === 1 ? 'den' : 'dem'} inn {ready ? 'her' : 'rett i hver bildesone'} etterpå.
           </p>
           <textarea
             className="editorial-text editorial-text--generated"

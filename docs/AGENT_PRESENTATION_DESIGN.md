@@ -227,7 +227,7 @@ Slaids lager ingen rasterbilder. Agenten lager dem selv, med bildeverktøyet i s
 
 Planen er **varig**. En oppføring blir stående når bildet er på plass, har en fast id, og følger bildet når slides og soner flyttes. Senere endringer sendes som bare den oppføringen og de feltene det gjelder. Skal et ferdig bilde lages på nytt, merkes det med `replace: true`, og `get_image_brief` med `imagePlanIds` gir bestillingen for akkurat det bildet. I en ny samtale viser `remainingOnly` hva som gjenstår.
 
-Slaids nummererer bildene i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri og setter plassholder-bildeteksten i hver ufylt bildesone — «Sett inn bilde 1 her», «Sett inn bilde 2 her» og så videre. Plassholderen forsvinner av seg selv når filen legges inn i sonen.
+Slaids nummererer bildene i dekkets rekkefølge og måler aspect ratio fra hver sones faktiske geometri. En ventende bildesone vises som en vanlig tom bildesone, og instrukser om bildene skrives aldri inn i presentasjonen.
 
 Bildene lages først når bildesonene er stabile: innhold, citations, validering, reparasjoner og den visuelle QA-en som kan endre sonene, er gjort ferdig. Endres formen på en sone etterpå, leses formatet på nytt før bildet lages.
 
@@ -287,11 +287,11 @@ En bruker som har bildene fra et annet sted, kan legge inn alle på én gang. Ka
 
 Brukeren møter dette slik:
 
-1. Presentasjonen åpnes, og en dialog forklarer at den har *N* bildeplasser som kan fylles automatisk. To valg: **«Generer og legg inn bilder»** eller **«Gå til editoren»**. Å velge editoren avslutter ingenting — knappen for bildebriefen øverst i editoren står der hele tiden.
+1. Bildesonene som venter, er vanlige tomme bildesoner. **«Bildebrief»** i menyen «Presentasjon» åpner bestillingen.
 2. Bildebriefen vises: den felles bildekonteksten øverst, og under den hele bestillingen som én tekst med en **«Kopier bildebrief»**-knapp. Ett fold ned ligger listen over de enkelte bildene, med «Kopier prompt» på hver rad — til å lage ett bilde om igjen.
 3. Bildene lages i den samtalen briefen limes inn i, og lagres som separate filer. Heter de `1`, `2`, `3` … opp til *N*, leser Slaids rekkefølgen av navnene. Formatene kan gjerne være forskjellige: `1.png`, `2.jpg`, `3.webp`.
 4. «Bildene er klare» åpner deponeringsdialogen. Filene dras inn eller velges, og hver av dem vises som et ekte miniatyrbilde med nummeret den får. Sier ikke filnavnene rekkefølgen, går dialogen over i **manuell rekkefølge**: bildene dras i riktig rekkefølge, posisjon 1 er bildeplass 1, og en enkel bekreftelse bekrefter arrangementet. **«Fullfør»** er deaktivert til nøyaktig *N* brukbare bilder er på plass.
-5. Når deponeringen fullføres, lastes alle filene opp, hvert bilde havner i sonen det ble bestilt for, plassholderteksten forsvinner, og statusen settes til `completed`.
+5. Når deponeringen fullføres, lastes alle filene opp, hvert bilde havner i sonen det ble bestilt for, og statusen settes til `completed`.
 
 **De to måtene å angi rekkefølge på, og ingen tredje.** Enten utgjør filnavnene et komplett og entydig sett `1`…`N` — og da er navnene rekkefølgen, uansett hvilken rekkefølge filene ble valgt, droppet eller returnert i — eller de gjør det ikke, og da er det brukeren som sier den. Slaids gjetter aldri: `01.png`, `bilde1.png`, `1-final.png` og `slide2.jpg` er vanlige filnavn, ikke ødelagte tall, og de går inn i den manuelle rekkefølgen som alt annet. Å gjette ville satt et bilde på feil slide; å avvise dem ville avvist en helt ordinær leveranse.
 
@@ -418,7 +418,6 @@ Slaids sjekker planen mot dekket og melder fra om:
 - en beskrivelse som oppgir et annet format enn sonen faktisk har — enten som et uttrykkelig formatuttrykk («panorama», «stående utsnitt», «liggende format», «portrettformat») eller som et skrevet forholdstall som ikke stemmer;
 - en tekst som viser til de andre bildene («samme utsnitt som forrige bilde», «alle bildene skal ha samme stil») — hvert nummer skal beskrive ett motiv som står på egne ben;
 - to oppføringer som i praksis beskriver samme motiv;
-- en plassholdertekst på sliden som ikke lenger sier det samme nummeret som briefen — det skjer når slides flyttes etter at planen ble skrevet, og rettes med et kall til `plan_deck_images` uten endringer;
 - planlagte bilder uten felles bildekontekst;
 - en felles bildekontekst som gjentar motivet til ett enkelt bilde.
 
