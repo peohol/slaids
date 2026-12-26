@@ -416,15 +416,19 @@ async function findStored(
   image: ReceivedImage,
   shown: string | null,
 ): Promise<AssetRef | null> {
-  const assets = [...presentation.assets].sort((a, b) => Number(b.id === shown) - Number(a.id === shown))
-  const candidates = { ...presentation, assets }
+  const inZone = presentation.assets.filter((asset) => asset.id === shown)
   const versions = [
     { ...image.stored, hash: image.storedHash },
     ...(image.stored === image.original ? [] : [{ ...image.original, hash: image.originalHash }]),
   ]
-  for (const { bytes, mimeType, hash } of versions) {
-    const found = await findIdenticalAsset(context.repository, candidates, { bytes, mimeType, hash })
-    if (found) return found.ref
+  // Begge utgavene prøves mot bildet i sonen før noen av dem prøves mot resten:
+  // presentasjonen kan ha den ene et annet sted og den andre her.
+  for (const assets of [inZone, presentation.assets]) {
+    for (const { bytes, mimeType, hash } of versions) {
+      const candidates = { ...presentation, assets }
+      const found = await findIdenticalAsset(context.repository, candidates, { bytes, mimeType, hash })
+      if (found) return found.ref
+    }
   }
   return null
 }

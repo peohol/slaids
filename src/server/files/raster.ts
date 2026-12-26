@@ -17,9 +17,10 @@ import { readTraits, UnreadableImageError, type RasterProcess } from '../../doma
 
 /**
  * Det største bildet serveren pakker ut. Fire byte per piksel gjør dette til
- * 160 MB, og et bilde kan være langt større utpakket enn filen antyder.
+ * 100 MB, og et bilde kan være langt større utpakket enn filen antyder. Et
+ * større bilde lagres som det er, og kan gjøres mindre i editoren.
  */
-export const MAX_DECODED_PIXELS = 40_000_000
+export const MAX_DECODED_PIXELS = 25_000_000
 
 async function loadSharp() {
   const { default: sharp } = await import('sharp')

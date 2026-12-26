@@ -245,6 +245,19 @@ describe('gjentatte og samtidige kall', () => {
     expect(await upload(slide, 0, 'rød')).toMatchObject({ assetId: plain.assetId, deduplicated: true, placed: true })
   })
 
+  it('kjenner igjen originalen i sonen selv om den optimaliserte utgaven ligger i en annen', async () => {
+    const slide = await slideWithZones(2)
+    await upload(slide, 0, 'rød')
+    const zone = { presentationId: slide.presentationId, slideId: slide.slideId, nodeId: slide.zones[1] }
+    const plain = await agentOperation<{ assetId: string }>(slide.context, 'upload_asset', {
+      presentationId: slide.presentationId,
+      name: 'rød.png',
+      content: { encoding: 'bytes', data: files.get('rød') as Uint8Array },
+    })
+    await agentOperation(slide.context, 'set_zone_asset', { ...zone, assetId: plain.assetId })
+    expect(await upload(slide, 1, 'rød')).toMatchObject({ assetId: plain.assetId, alreadyPlaced: true })
+  })
+
   it('får alle bildene på plass når de lastes opp samtidig', async () => {
     const slide = await slideWithZones(PICTURES.length)
     const receipts = await Promise.all(PICTURES.map((picture, zone) => upload(slide, zone, picture)))
