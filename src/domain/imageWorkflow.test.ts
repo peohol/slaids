@@ -1,18 +1,7 @@
 /**
- * Where the picture work stands, and the failures that answer went through.
- *
- * The first failure was a turn that ended: an agent wrote a plan for eight
- * pictures, read an answer whose `issues` list was empty, and told the user the
- * presentation was created. Every rule about generating pictures was in that
- * answer as prose. What was not in it was the one fact that mattered.
- *
- * The second was the fix growing a lifecycle it could not observe. A filled
- * picture zone is the user's deposit, never the agent's generation — so the
- * status learned to read stored *bindings* an agent wrote down about pictures
- * Slaids never saw, and those bindings were exactly as cheap to produce by
- * copying the plan as by making the pictures. They are gone. The only thing
- * this module reports on now is what the deck can see: a plan, and whether the
- * zones it names hold files.
+ * Hvor bildearbeidet står, lest av det dekket kan se: en plan, og om sonene den
+ * gjelder, holder filer. Feilen dette vokter mot, var en agent som skrev en plan
+ * for åtte bilder, leste en tom `issues`-liste og meldte presentasjonen ferdig.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -161,40 +150,14 @@ describe('en fersk bildeplan er ikke ferdig arbeid', () => {
     expect(status.depositedImageCount).toBe(0)
   })
 
-  it('navngir seriebriefen som neste handling, i samme arbeidsøkt', () => {
-    const status = composeImageWorkflowStatus(awaiting(8))
-    expect(status.nextAction).toMatch(/mellomsteg, ikke leveransen/i)
-    expect(status.nextAction).toMatch(/seriebrief/i)
-    expect(status.nextAction).toMatch(/ordrett/i)
-    expect(status.nextAction).toMatch(/samme arbeidsøkt/i)
-    expect(status.remainingSteps[0]).toMatch(/Hent den ferdige seriebriefen/i)
-  })
-
-  it('ber aldri agenten generere et bilde selv, eller hente én jobb om gangen', () => {
-    /*
-     * The loop this replaces, asserted as the absence it has to be. Its whole
-     * shape — a job fetched from Slaids, a call, a binding reported back, the
-     * next job — is what a host client's image tool did not survive, and an
-     * instruction that still described any part of it would send an agent
-     * straight back into it.
-     */
+  it('ber agenten lage og laste opp bildene selv, og aldri brukeren', () => {
     const status = composeImageWorkflowStatus(awaiting(8))
     const instructions = [status.nextAction, ...status.remainingSteps].join(' ')
-    expect(instructions).not.toMatch(/bildejobb|get_next_image_job/i)
-    expect(instructions).not.toMatch(/koblingskontroll|verify_image_handoff/i)
-    expect(instructions).not.toMatch(/ett kall per|én jobb om gangen|enkeltvis/i)
-    expect(instructions).not.toMatch(/manifest|sha-256|avtrykk/i)
-    expect(instructions).not.toMatch(/generer .*bilde/i)
-    // What it does say is that the brief goes to the user, whole.
-    expect(instructions).toMatch(/Ikke del den opp/i)
-    expect(instructions).toMatch(/bildedeponeringen/i)
-  })
-
-  it('sier at bildene lages utenfor Slaids og legges inn av brukeren', () => {
-    const status = composeImageWorkflowStatus(awaiting(3))
-    expect(status.nextAction).toMatch(/utenfor Slaids/i)
-    expect(status.nextAction).toMatch(/brukerens steg/i)
-    expect(status.nextAction).toMatch(/venter du aldri på/i)
+    expect(instructions).toMatch(/ditt eget bildeverktøy/i)
+    expect(instructions).toMatch(/last opp hvert bilde rett i sonen sin/i)
+    expect(instructions).toMatch(/én selvstendig bildefil per motiv/i)
+    expect(instructions).toMatch(/kontroller kvitteringen/i)
+    expect(instructions).not.toMatch(/brukeren|seriebrief|deponer/i)
   })
 
   it('gir de samme stoppkriteriene som agentinstruksen er bygget av', () => {
@@ -203,8 +166,6 @@ describe('en fersk bildeplan er ikke ferdig arbeid', () => {
     // delivery comes to satisfy one of them.
     expect(status.completionCriteria).toBe(IMAGE_WORKFLOW_COMPLETION_CRITERIA)
     expect(status.forbiddenClosings).toBe(IMAGE_WORKFLOW_FORBIDDEN_CLOSINGS)
-    expect(status.forbiddenClosings.join(' ')).toMatch(/Bildeplanen er klar/)
-    expect(status.forbiddenClosings.join(' ')).toMatch(/Ikke vent på at brukeren deponerer/)
   })
 
   it('åpner deponeringen samtidig, så brukeren har et sted å legge filene', () => {
@@ -228,7 +189,7 @@ describe('et dekk uten planlagte bilder', () => {
 })
 
 describe('en plan med funn', () => {
-  it('ber om reparasjonen først, og briefen etterpå', () => {
+  it('ber om reparasjonen først, og bildene etterpå', () => {
     const deck = awaiting(2)
     const stripped = setImageContext(deck, null)
     expect(stripped.ok).toBe(true)
@@ -239,16 +200,10 @@ describe('en plan med funn', () => {
     expect(status.stage).toBe('plan-needs-repair')
     expect(status.complete).toBe(false)
     expect(status.remainingSteps[0]).toMatch(/Rett det `issues` peker på/i)
-    // And the delivery is still owed after the repair, in the same session.
-    expect(status.remainingSteps.join(' ')).toMatch(/seriebrief/i)
+    expect(status.remainingSteps.join(' ')).toMatch(/bildeverktøy/i)
   })
 
-  it('ber ikke om en brief for en plan som ikke venter på noe', () => {
-    /*
-     * A deck whose pictures are all in place and whose plan has a finding is a
-     * repair, not a delivery: asking for the brief would be asking the user to
-     * order pictures the deck already has.
-     */
+  it('ber ikke om bilder for en plan som ikke venter på noe', () => {
     const deck = deposited(awaiting(2))
     const broken = deleteSlide(deck, resolveImagePlan(deck)[0].slideId)
     expect(broken.ok).toBe(true)
@@ -261,7 +216,7 @@ describe('en plan med funn', () => {
 })
 
 describe('bildene er i dekket', () => {
-  it('er den ene tilstanden som kan si ferdig, og den er brukerens deponering', () => {
+  it('er den ene tilstanden som kan si ferdig', () => {
     const deck = deposited(awaiting(3))
     const status = composeImageWorkflowStatus(deck)
     expect(status.stage).toBe('images-in-deck')
@@ -270,8 +225,7 @@ describe('bildene er i dekket', () => {
     expect(status.awaitingFileCount).toBe(0)
     expect(status.remainingSteps).toEqual([])
     expect(status.forbiddenClosings).toEqual([])
-    // The one caveat that survives: Slaids never saw the picture itself.
-    expect(status.nextAction).toMatch(/ser aldri selve bildet/i)
+    expect(status.nextAction).toMatch(/Slaids kan ikke vurdere motivet/i)
   })
 
   it('kan ikke nås av noe et kall sier, bare av filer i sonene', () => {
@@ -333,31 +287,6 @@ describe('en sone som slutter å være en bildesone', () => {
     const status = composeImageWorkflowStatus(converted.value)
     expect(status.stage).toBe('plan-needs-repair')
     expect(checkImagePlan(converted.value).map((issue) => issue.code)).toContain('ZONE_GONE')
-  })
-})
-
-describe('deponeringen som er forlatt eller lukket', () => {
-  it('sier hva brukeren skal gjøre i stedet, når den ikke åpner igjen', () => {
-    const deck = awaiting(2)
-    const abandoned: Presentation = {
-      ...deck,
-      imageDeposit: { status: 'abandoned', expectedCount: 2 },
-    }
-    const status = composeImageWorkflowStatus(abandoned)
-    expect(status.stage).toBe('awaiting-images')
-    expect(status.nextAction).toMatch(/forlatt for dette dekket/i)
-    expect(status.nextAction).toMatch(/én sone om gangen/i)
-  })
-
-  it('sier hvordan deponeringen åpnes igjen når den er lukket', () => {
-    const deck = awaiting(2)
-    const closed: Presentation = {
-      ...deck,
-      imageDeposit: { status: 'completed', expectedCount: 2 },
-    }
-    const status = composeImageWorkflowStatus(closed)
-    expect(status.stage).toBe('awaiting-images')
-    expect(status.nextAction).toMatch(/Kall skriveverktøyet for bildeplanen før briefen gis videre/i)
   })
 })
 

@@ -60,9 +60,9 @@
  *    prompts for near-square zones, motifs described in one place and shape in
  *    another, and a brief nobody could paste anywhere. Notes are gone. A picture
  *    is planned as a real picture zone plus an entry in `domain/imagePlan.ts`,
- *    the aspect ratio is measured off the zone rather than described, and the
- *    deck's one brief is generated from the plan — see `IMAGE_PLACEHOLDER_POLICY`
- *    and `IMAGE_BRIEF_RULE`.
+ *    and the aspect ratio is measured off the zone rather than described — see
+ *    `IMAGE_PLACEHOLDER_POLICY` and `IMAGE_BRIEF_RULE`. Agenten lager bildene selv
+ *    og laster dem opp; se `RASTER_WORKFLOW_RULE`.
  *
  * `ZONE_SELF_CHECK` and `DECK_SELF_CHECK` are the other half of that, and they
  * end deliberately: a checklist with no stopping point is a revision loop, and
@@ -381,20 +381,30 @@ export const IMAGE_USAGE_RULE = `Still bildespørsmålet på hver enkelt slide: 
 export const IMAGE_POLICY_SUMMARY =
   'Vektor og raster er ikke samme verktøy, og SVG er aldri en alternativ slide-motor. Ikoner, grafer, plott, diagrammer, flytskjemaer, kart der vektor passer og enkle skjematiske forklaringsfigurer skal være SVG, og skal forbli SVG. Illustrasjonsbilder er normalvalget rasterbilder – mennesker, dyr, natur, bygninger, miljøer, gjenstander, historiske scener og andre motiver som først og fremst skal illustrere, ikke diagrammatisere – og skal ikke erstattes av SVG bare fordi SVG kan produseres direkte.'
 
-/** The fixed raster planning and hand-off contract. */
-export const RASTER_WORKFLOW_RULE =
-  'Slaids-agent-API-et lager ikke rasterbilder; det er et bevisst arkitekturvalg, ikke en manglende funksjon som skal oppdages. Ikke undersøk om Slaids eller vertsklienten «har en bildegenerator» før du planlegger. Rasterflyten er alltid: reserver ekte bildesoner, skriv bildeplan og felles bildekontekst, og la Slaids sette sammen den ferdige seriebriefen for hele dekket. Dette er standardflyten, ikke en fallback eller nødløsning. Har dekket planlagte rasterbilder, skal de bestilles – det gjelder alltid når brukerbestillingen forutsetter bilder for å være oppfylt, også formuleringer som «med bilder», «bruk bilder» eller «bilder i hvert steg», men planlagte bildesoner er i seg selv nok. Et planlagt rastermotiv blir ikke noe annet av at filen lages utenfor Slaids: det skal fortsatt være raster, og ikke erstattes av en hjemmelaget erstatning eller et abstrakt diagram. Selve bildene lages i en egen samtale som fra det punktet bare er en bildegenereringsoppgave – briefen er det brukeren limer inn der – og filene kommer inn i dekket gjennom brukerens bildedeponering i nettleseren. Du genererer ingen bilder selv, og du veksler aldri mellom presentasjonsarbeid og bildegenerering. Briefen skal vente til presentasjonstilstanden er endelig: en bildeplan lest mens det fortsatt gjenstår citations, innholdsendringer, validering eller reparasjoner, eller visuell QA som kan endre bildesonene, er foreløpig, og briefen fra den er feil. Når de stegene er ferdige og bildesonene er stabile, les bildeplanen på nytt fra den endelige presentasjonstilstanden, og gi brukeren `brief` ordrett som én sammenhengende tekst. At planen finnes i verktøyresponsen er ikke en overlevering; leveransen er først gjort når briefen faktisk står i svaret til brukeren, sammen med hva hun skal gjøre med den. Ikke endre bildeplanen etterpå; skjer det likevel, hent briefen på nytt og gi den oppdaterte teksten.'
-
 /**
- * Unntaket fra den faste rasterflyten, mens den direkte overføringen prøves ut.
+ * Standardflyten for rasterbilder: agenten lager dem selv og laster dem opp.
  *
- * Standardflyten over gjelder til overføringen er bekreftet i en reell test
- * (`IMPLEMENTATION_PLAN.md` §44, «Direkte bildeoverføring»). Regelen er derfor
- * bundet til at brukeren ber om det, og sier hvilke av de andre reglene som da
- * ikke gjelder – ellers ville agenten hatt to motstridende ordrer.
+ * Hver av reglene under svarer på ett spørsmål, så ingen av dem gjentar en annen:
+ * hvem som lager bildene og når, hvordan de grupperes, hvordan de kommer inn i
+ * sonen, hva som skal kontrolleres, og hva som skjer når noe stopper.
  */
-export const DIRECT_IMAGE_UPLOAD_RULE =
-  'Ber brukeren uttrykkelig om at du selv lager bildene og laster dem opp i denne samtalen, gjelder det foran seriebriefen og bildedeponeringen, og bare da. Lag ett bilde om gangen med klientens eget bildeverktøy, tilpasset sonens aspect ratio og dekkets felles bildekontekst, og last det opp direkte til sonen med verktøyet som har et eget filfelt, før du går videre til neste. Legg ved selve filen; skriv aldri base64, en filsti eller en adresse. Et bilde er på plass når svaret sier `placed: true`, ikke før. Feiler et kall, send det samme på nytt, og lag ikke bildet på nytt når filen fortsatt finnes. Brukeren skal da verken få `brief` eller bes om å deponere filer, og `workflow` i bildeplanen gjelder den andre flyten. Klarer ikke klienten å levere filen, si det som det er og bruk standardflyten for bildene som gjenstår.'
+export const RASTER_WORKFLOW_RULE =
+  'Slaids lager ikke rasterbilder. Du lager dem selv i denne samtalen med ditt eget bildeverktøy, og laster dem opp rett i sonene. Dette er standardflyten når bestillingen forutsetter bilder, også formuleringer som «med bilder», «bruk bilder» eller «bilder i hvert steg», og når dekket har planlagte bildesoner. Gjennomfør den uten at brukeren må kopiere prompter, håndtere filer eller bekrefte underveis. Rekkefølgen er: gjør innhold, layout, citations, validering og reparasjoner ferdig, så bildesonene er stabile; skriv felles bildekontekst og bildeplan; rett det kontrollene peker på; lag bildene puljevis; last opp og kontroller hvert bilde; se til slutt på de gjengitte slidene. Endres en bildesones form etterpå, les formatet på nytt før bildet lages.'
+
+export const IMAGE_SERIES_RULE =
+  'Avgjør selv hvilke bilder som hører sammen: samme uttrykk, miljø, tidsperiode, gjennomgående personer eller gjenstander, kameravinkel, lys, illustrasjonstype, format og faglig sammenheng. Gi dem samme serienavn i planen, og lag dem i samme pulje, uavhengig av rekkefølgen på slidene. Normalt er 3–5 bilder en god pulje, opptil 10 når motivene er enkle og bildeverktøyet klarer det, og færre når motivene er krevende. Hvert motiv skal bli én selvstendig bildefil, aldri en kollasj, et kontaktark eller et rutenett. Etabler ett gjennomtenkt uttrykk og hold det gjennom alle seriene. Er kontinuiteten særlig viktig, lag ett representativt bilde først og bygg resten på det, med bildet som referanse når bildeverktøyet ditt støtter det og ellers med en presis beskrivelse av det som skal gå igjen. Uttrykket skal være felles; motiv og komposisjon skal variere.'
+
+export const IMAGE_UPLOAD_RULE =
+  'Last opp ett bilde per kall med verktøyet som har et eget filfelt, til den sliden og sonen planen oppgir – aldri etter nummer alene. Legg ved selve filen; skriv aldri base64, en filsti eller en adresse. Oppgi at bildet er laget av en bildegenerator. Bildet er på plass når kvitteringen sier `placed: true`, ikke før. Feiler et kall, send det samme på nytt, og lag ikke bildet på nytt når filen fortsatt finnes. Skal et bilde byttes, merk det i planen og oppgi bildet som skal erstattes.'
+
+export const IMAGE_QUALITY_RULE =
+  'Kontroller i to trinn. Bildefilen, før du laster opp: viser den riktig motiv, er den faglig og anatomisk plausibel, er de eksplisitte kravene oppfylt, passer utsnittet sonens format, er uttrykket i tråd med serien, er bildene som skal være forskjellige, faktisk forskjellige, og er den fri for utilsiktet tekst, vannmerker og andre artefakter? Den gjengitte sliden, etterpå: står bildet i riktig sone, er noe viktig beskåret eller dekket, og virker det sammen med innholdet? Juster fokuspunktet når utsnittet er feil. Lag eller last opp bare de bildene som ikke holder.'
+
+export const IMAGE_INTERRUPTION_RULE =
+  'Stopper arbeidet – bildekvoten er brukt opp, filoverføringen svikter eller noe annet – er det som er lastet opp, trygt, og bildeplanen viser hva som gjenstår. Si kort hva som er ferdig, hva som mangler og hvorfor, og at arbeidet kan fortsette senere, også i en ny samtale. Når det fortsetter, les bare bildene som gjenstår, sammen med den felles bildekonteksten, og se gjerne på et ferdig bilde fra samme serie først. Lag aldri ferdige bilder på nytt, og gi ikke brukeren en bildebestilling bare fordi noe stoppet midlertidig.'
+
+export const IMAGE_EXPORT_RULE =
+  'Bildebeskrivelsene kan hentes ut som én ferdig bestilling (`brief`) når brukeren uttrykkelig ber om dem, eller når klienten ikke kan lage bilder eller overføre filer. Be da om den når du leser bildeplanen, gi den ordrett, og si at filene kan legges inn i Slaids fra bildebriefen i editoren eller rett i hver bildesone.'
 
 /** The vector half, on the tool that writes markup. */
 export const VECTOR_POLICY: readonly string[] = [
@@ -410,7 +420,8 @@ export const RASTER_POLICY: readonly string[] = [
   'Illustrasjonsbilder er normalvalget rasterbilder, ikke SVG: mennesker, dyr, natur, bygninger, arkitektur, miljøer og interiører, mat, gjenstander, produkter, historiske scener, rekonstruerte situasjoner og andre motiver som skal illustrere rikt eller stemningsbærende, ikke diagrammatisere.',
   'Fotografiske, naturtro, kunstneriske eller visuelt komplekse illustrasjoner skal normalt være rasterbilder laget av en egnet bildegenerator.',
   'Ikke lever en hjemmelaget, rasterisert SVG i stedet for et slikt bilde. En enkel vektortegning er ikke en akseptabel erstatning for et illustrasjonsbilde, uansett om motivet er et menneske, et bygg, et produkt, en historisk scene eller et annet konkret motiv.',
-  'Hvor rasterfilen senere produseres endrer ikke medievalget: et planlagt rastermotiv skal fortsatt være raster og skal ikke erstattes av en hjemmelaget SVG eller et abstrakt diagram bare fordi rasterfilen produseres utenfor Slaids.',
+  'Informasjon som krever nøyaktige tall, forløp eller geometriske relasjoner, er ikke en jobb for en bildegenerator. Den tegnes som vektor.',
+  'Et planlagt rastermotiv skal fortsatt være raster når bildet er vanskelig å lage: det erstattes ikke av en hjemmelaget SVG eller et abstrakt diagram.',
 ]
 
 /* ------------------------------------------------------------------ *
@@ -437,7 +448,7 @@ export const IMAGE_PLACEHOLDER_POLICY: readonly string[] = [
   'Avgjør først om sliden trenger bilde i det hele tatt, og hva bildet skal gjøre. Planlegg deretter sonetreet slik at bildesonen faktisk passer motivet: et stående motiv trenger en høy sone, en vid scene en bred sone. Passer ikke sonens format til motivet, skal sonene planlegges på nytt – ikke motivet presses inn i feil rektangel.',
   'Reserver sonen ved å sette innholdstypen til `image` eller `titled-image-card` uten fil. Sonen venter da på bildet, har en bildesones minstestørrelse, og `reservedImageKinds` i inspeksjonen sier hvilke bildetyper rektangelet faktisk rommer. En tom liste betyr at sonen er blitt for liten til noe bilde.',
   'Bruk `titled-image-card` når bildet er ett navngitt medlem i en serie eller katalog, og `image` når bildet står alene og bærer sitt eget budskap.',
-  'Selve motivet skriver du ikke inn i sonen. Det hører hjemme i dekkets bildeplan, én oppføring per bildesone, og planen er det Slaids bygger den ferdige seriebriefen fra.',
+  'Selve motivet skriver du ikke inn i sonen. Det hører hjemme i dekkets bildeplan, én oppføring per bildesone, og planen er det du lager bildet etter.',
   'Når bildeplanen skrives, får hver ufylte bildesone automatisk en plassholder-bildetekst – «Sett inn bilde 1 her», «Sett inn bilde 2 her» og så videre – som følger nummereringen i bildeplanen. Bildeteksten forsvinner av seg selv når filen legges inn. Ikke skriv slike plassholdere for hånd.',
 ]
 
@@ -451,78 +462,33 @@ export const IMAGE_PLACEHOLDER_POLICY: readonly string[] = [
  * when the two are concatenated, which is a failure `checkImagePlan` looks for
  * by name.
  *
- * It is printed once, under its own heading, at the top of the brief: the whole
- * series is one task, so «this is how all of them should look» is exactly the
- * right thing to say there, and saying it once is what keeps it from being
- * repeated nine times in nine slightly different ways.
+ * Teksten følger dekket, ikke samtalen: den holder uttrykket samlet når flere
+ * puljer, eller en ny samtale, lager resten av bildene.
  */
 export const IMAGE_BRIEF_RULE =
-  'Den felles bildekonteksten beskriver hvordan bildene i dekket skal se ut – uttrykk, realismegrad, lyssetting, kontrast, tidsperiode, miljø, bakgrunnskarakter, detaljnivå, fargeholdning, komposisjonsprinsipper, hvordan mennesker, dyr og gjenstander fremstilles, og hva som konsekvent skal unngås – og aldri hva et enkelt bilde skal vise. Skriv den før eller sammen med bildeplanen. Slaids setter den inn som «FELLES BILDEKONTEKST» øverst i seriebriefen, én gang for hele serien; motivene kommer fra bildeplanen, og formatene måles av Slaids ut fra sonene. Her er det i orden å si at noe gjelder hele serien – «alle bildene skal ha samme fotorealistiske uttrykk» er nettopp det overskriften er til for. Det som ikke hører hjemme her, er hva ett enkelt bilde skal vise; det står i den oppføringens egne felter, og en oppføring skal på sin side ikke vise til de andre bildene. Du skriver aldri briefen selv, og du oppgir aldri aspect ratio i fritekst.'
+  'Den felles bildekonteksten beskriver hvordan bildene i dekket skal se ut – uttrykk, realismegrad, lyssetting, kontrast, tidsperiode, miljø, bakgrunnskarakter, detaljnivå, fargeholdning, komposisjonsprinsipper, hvordan mennesker, dyr og gjenstander fremstilles, og hva som konsekvent skal unngås – og aldri hva et enkelt bilde skal vise. Skriv den før eller sammen med bildeplanen. Den gjelder hver gang et bilde i dekket lages, også når arbeidet fortsetter i en ny samtale eller ett bilde lages på nytt, så skriv den presist nok til at uttrykket kan gjenskapes. Motivene kommer fra bildeplanen, og formatene måles av Slaids ut fra sonene. Her er det i orden å si at noe gjelder hele serien, som «alle bildene skal ha samme fotorealistiske uttrykk». Det som ikke hører hjemme her, er hva ett enkelt bilde skal vise; det står i den oppføringens egne felter, og en oppføring skal på sin side ikke vise til de andre bildene. Oppgi aldri aspect ratio i fritekst.'
 
 /**
- * What the generated brief guarantees, and therefore what is left to check.
+ * Hva som står i planen, og hva Slaids selv regner ut.
  *
- * On the tool that writes the plan. The count, the numbering, the aspect ratios
- * and the finished brief are Slaids' own — an agent that restates them in prose
- * is adding a second, weaker copy. What is genuinely the agent's is the part no
+ * On the tool that writes the plan. The numbering and the aspect ratios are
+ * Slaids' own — an agent that restates them in prose is adding a second,
+ * weaker copy. What is genuinely the agent's is the part no
  * template can derive: whether two motifs are actually different things, and
  * whether the shape a motif needs is the shape the zone has.
  */
 export const IMAGE_PLAN_RULE =
-  'Bildeplanen har én oppføring per planlagt bilde, med motiv, komposisjon og utsnitt, faglige krav, og hva som skal unngås i akkurat det bildet. Slaids teller bildene, nummererer dem i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri og setter sammen den ferdige seriebriefen – så du skal verken skrive antall, nummer, formater eller regler om separate bilder inn i teksten din. Motiv og komposisjon er påkrevd i hver oppføring: motivet er det som skiller to bilder fra hverandre, og komposisjonen er det sonens format kontrolleres mot. Faglige krav og «unngå» er valgfrie, og briefen utelater dem når de er tomme. Skriv motivene slik at to bilder som skal vise forskjellige ting faktisk beskrives forskjellig, og slik at komposisjonen passer sonens format. Planen er varig: en oppføring blir stående når bildet er på plass, og briefen bestiller bare bildene som mangler eller er merket for utskifting. Skal noe endres, send bare den oppføringen og de feltene det gjelder, aldri hele planen på nytt. Oppføringen har en fast id og følger bildesonen når slides og soner flyttes; nummeret er bare til å lese og følger dekkets rekkefølge. Hører bilder sammen, gi dem samme serienavn. Les kontrollene i svaret og rett det de peker på; er listen tom, er bildeplanen klar – ikke ferdig som leveranse. Leveransen er `brief`, gitt til brukeren ordrett. Svarets `workflow` sier hva som gjenstår.'
+  'Bildeplanen har én oppføring per planlagt bilde, med motiv, komposisjon og utsnitt, faglige krav, og hva som skal unngås i akkurat det bildet. Slaids nummererer dem i dekkets rekkefølge og måler aspect ratio fra hver sones faktiske geometri, så skriv verken nummer eller format inn i teksten din. Motiv og komposisjon er påkrevd i hver oppføring: motivet er det som skiller to bilder fra hverandre, og komposisjonen er det sonens format kontrolleres mot. Faglige krav og «unngå» er valgfrie. Skriv motivene slik at to bilder som skal vise forskjellige ting faktisk beskrives forskjellig, og slik at komposisjonen passer sonens format. Planen er varig: en oppføring blir stående når bildet er på plass, så bildet kan lages på nytt og arbeidet fortsette i en ny samtale. Skal noe endres, send bare den oppføringen og de feltene det gjelder, aldri hele planen på nytt. Oppføringen har en fast id og følger bildesonen når slides og soner flyttes; nummeret er bare til å lese og følger dekkets rekkefølge. Hører bilder sammen, gi dem samme serienavn. Les kontrollene i svaret og rett det de peker på; er listen tom, er planen klar til å lage bilder etter. Leveransen er bildene på plass i dekket. Svarets `workflow` sier hva som gjenstår.'
 
 /**
- * How the plan is carried out, once the pictures are actually being made.
+ * Regelen som gjør planen til et steg og ikke en leveranse.
  *
- * `IMAGE_PLAN_RULE` says what goes *into* the plan. This says what comes out of
- * it, and both of the failures behind it are worth naming because the second
- * one overturned the answer to the first.
- *
- * The first: Slaids planned eight pictures, the answer carried both the
- * structured `images` list and the composed brief, and the host client sent the
- * brief on as a single image-generation job. One storyboard came back — eight
- * motifs on one canvas, one file, nothing the deposit could place. The answer
- * to that was to stop showing anyone the whole plan and hand out one composed
- * prompt at a time, with the agent looping back to Slaids between the pictures.
- *
- * The second: that loop does not survive contact with a host client's image
- * tool. Alternating between ordinary deck work and image generation — fetch a
- * job, generate, report, fetch the next — turned out to be the unreliable part,
- * and no amount of machinery around the loop made it reliable. What does work
- * is the thing the first failure was blamed on, stated properly: **one
- * image-generation task that produces N separate files.**
- *
- * So the distinction this rule turns on is not «one picture at a time» but:
- *
- *  - one generation task, N separate image files — wanted;
- *  - N generation tasks with other work between them — not wanted.
- *
- * The brief is written for exactly that: it opens by counting the files, gives
- * one numbered section per picture, and closes by asking for them as separate
- * files. Which makes the agent's part small and strict — hand the text over
- * whole, to the user, and do not generate anything itself.
+ * Listene den slutter med, er domenets egne: den stående instruksen og dette
+ * dekkets eget svar må være den samme listen.
  */
-export const IMAGE_GENERATION_RULE =
-  'Bildene lages ikke av deg og ikke i denne samtalen. Når dekket er ferdig og bildeplanen er skrevet, er leveransen én ting: `brief` fra bildeplanen, gitt til brukeren ordrett som én sammenhengende tekst hun kan kopiere. Briefen er satt sammen av Slaids av antallet, nummereringen, de målte aspect ratio-ene, den felles bildekonteksten og hvert enkelt motiv – du skriver den aldri selv, forkorter den ikke, deler den ikke opp og oppsummerer den ikke. Si samtidig hva den er til: den limes inn i én samtale – gjerne en ny – som fra det punktet bare er en bildegenereringsoppgave, og den oppgaven skal gi nøyaktig like mange separate bildefiler som planen har oppføringer. Det er skillet som betyr noe: én bildeoppgave som produserer N separate bilder er det som fungerer, mens N bildeoppgaver med annet arbeid mellom seg ikke gjør det. Ikke kall et bildegenereringsverktøy selv, ikke be om ett bilde om gangen, og ikke veksle mellom presentasjonsarbeid og bildegenerering. Når bildene er laget, legger brukeren dem inn i Slaids med bildedeponeringen: filer som heter `1`, `2`, `3` … havner på riktig plass av seg selv, og ellers ordner hun dem selv i deponeringsdialogen. Kommer flere motiver likevel tilbake som ett bilde, eller mangler ett bilde, er veien videre at brukeren åpner bildeplanen i Slaids og trykker «Kopier prompt» på det ene bildet – da får hun en selvstendig prompt for akkurat det motivet, uten å måtte bestille hele serien på nytt.'
-
-/**
- * The rule that makes the plan a step rather than a delivery.
- *
- * Everything else in this flow describes how to do the work well. This one says
- * that the work is not over, and it exists because that turned out to be the
- * part no other rule covered: an agent asked for an illustrated talk built the
- * deck, wrote the plan, and stopped — with an answer that described the picture
- * work as something that would happen rather than something it had done.
- *
- * The lists it ends with are the domain's own, imported from where the deck's
- * status is computed: the standing instruction and this deck's own answer must
- * be the same list, or a delivery can satisfy one of them.
- */
-export const IMAGE_WORKFLOW_CONTINUATION_RULE = `Bildeplanen er aldri et sluttpunkt. Den er et mellomsteg: har dekket planlagte rasterbilder, skal seriebriefen hentes og gis til brukeren i den samme arbeidsøkten, uten å vente på en ny brukerbeskjed. Hva som er neste handling, sier alltid \`workflow.nextAction\` og \`workflow.stage\` – ikke antagelsen om at en skrevet plan betyr «ferdig». Er stadiet \`plan-needs-repair\`, skal planen først bringes i orden slik \`nextAction\` sier. Er det \`awaiting-images\`, er planen i orden og leveransen står igjen: gi brukeren \`brief\` ordrett, og si hva hun gjør med den. «I samme samtale» betyr ikke før resten av presentasjonsarbeidet er ferdig: fullfør innhold, citations, validering/reparasjoner og visuell QA først, les så bildeplanen fra den endelige tilstanden, og gi briefen videre. Svaret fra bildeplanen og fra lesningen av den bærer \`workflow\` med dekkets egen status. \`complete\` svarer for **dokumentet** – at bildene faktisk ligger i dekket – og blir bare sann av at brukeren deponerer filene. Den er derfor aldri en kvittering for arbeidet ditt, og \`complete: false\` er aldri i seg selv en beskjed om at du skylder noe: det er \`remainingSteps\` som sier hva som gjenstår for deg. Er den listen tom, er du ferdig. Er den ikke tom, gjør du det den sier, og avslutter når **det** er gjort – ikke når listen blir tom, for den blir ikke tom av noe du gjør: det er brukerens deponering som endrer dekket, og å vente på den er aldri ditt arbeid. Slaids ser aldri et generert bilde, og lagrer ingen påstand om at ett finnes: si at briefen er klar og hva brukeren skal gjøre, aldri at bildene er laget, generert eller kontrollert. Meld aldri et dekk ferdig uten å si at bildene ikke er på plass ennå og hvordan de legges inn. Oppgaven er først fullført når alt dette er sant: ${IMAGE_WORKFLOW_COMPLETION_CRITERIA.join(
+export const IMAGE_WORKFLOW_CONTINUATION_RULE = `Lesning og skriving av bildeplanen svarer med \`workflow\`: \`stage\` og \`nextAction\` sier hva som skal gjøres nå, og \`remainingSteps\` hva som gjenstår. Er stadiet \`plan-needs-repair\`, rettes planen først. Er det \`awaiting-images\`, mangler bilder, og du fortsetter i samme arbeidsøkt uten å vente på en ny brukerbeskjed. \`complete\` blir true når hvert planlagte bilde er på plass i dekket. Slaids kan ikke se om motivet er riktig; det må du kontrollere. Oppgaven er fullført når dette er sant: ${IMAGE_WORKFLOW_COMPLETION_CRITERIA.join(
   ' ',
-)} ${IMAGE_WORKFLOW_FORBIDDEN_CLOSINGS.join(
-  ' ',
-)} Blir du faktisk blokkert, navngi blokkeringen konkret – hvilket kall, hvilken feil – i stedet for å levere planen som om den var leveransen.`
+)} ${IMAGE_WORKFLOW_FORBIDDEN_CLOSINGS.join(' ')} Blir du blokkert, navngi blokkeringen konkret: hvilket kall, hvilken feil.`
 
 /* ------------------------------------------------------------------ *
  * Sources: the reference system, not an authored bibliography slide
@@ -591,13 +557,14 @@ export const DECK_SELF_CHECK: readonly string[] = [
   'Har semantisk like elementer fått lik visuell behandling gjennom hele presentasjonen?',
   'Passer fargevalgene til temaene og strukturen, og bærer de mening i stedet for å være dekorasjon?',
   'Har flere slides falt tilbake til det samme standardmønsteret uten god grunn?',
-  'Er bildeplanen i samsvar med sonene: én oppføring per bildesone som venter på en fil, og ingen sone uten oppføring?',
+  'Er bildeplanen i samsvar med sonene: én oppføring per planlagt bilde, og ingen ventende sone uten oppføring?',
   'Stemmer hvert planlagt motiv med formatet på sonen det skal ligge i?',
   'Er to planlagte bilder blitt så like at de i praksis beskriver nesten samme motiv?',
+  'Er hvert planlagte bilde på plass, og har jeg sett på det både som fil og på sliden?',
 ]
 
 /** The stopping point, said once and on purpose. */
 export const SELF_CHECK_STOP =
-  'Når kontrollpunktene er besvart, det du fant er rettet og du har gjort det `workflow.remainingSteps` krever av deg, er **ditt** arbeid ferdig: ikke start en ny forbedringsrunde uten at det er kommet en ny instruks eller et nytt funn – dette er en sluttkontroll, ikke en åpen sløyfe. Det er `remainingSteps` som avgjør det, ikke `complete` alene: `complete` er et faktum om dokumentet – at bildene faktisk ligger i dekket – og dit kommer de bare gjennom brukerens deponering, ikke gjennom noe du kan utføre. I `no-planned-images` og `images-in-deck` er listen tom, og da er både du og dekket ferdig. I `awaiting-images` er den ikke tom, og da gjenstår leveransen: gi brukeren seriebriefen ordrett og si hva hun gjør med den. Da har du gjort ditt, mens bildene fortsatt mangler i dekket – og da skal du verken si at presentasjonen er ferdig eller vente på at brukeren deponerer bildene. Si hva som gjenstår og hvem som gjør det, slik `nextAction` beskriver.'
+  'Når kontrollpunktene er besvart, det du fant er rettet og `workflow.remainingSteps` er tom, er arbeidet ferdig: ikke start en ny forbedringsrunde uten at det er kommet en ny instruks eller et nytt funn – dette er en sluttkontroll, ikke en åpen sløyfe. I `no-planned-images` og `images-in-deck` er listen tom, og bildearbeidet er ferdig. I `awaiting-images` mangler bilder, og presentasjonen er ikke ferdig: fortsett, eller si hva som mangler og hvorfor hvis noe hindrer deg.'
 
 export const DESIGN_DOCS_PATH = 'docs/AGENT_PRESENTATION_DESIGN.md'

@@ -44,9 +44,12 @@ import {
   CONTENT_KIND_RULE,
   DECK_SELF_CHECK,
   DESIGN_DOCS_PATH,
-  DIRECT_IMAGE_UPLOAD_RULE,
+  IMAGE_EXPORT_RULE,
+  IMAGE_INTERRUPTION_RULE,
+  IMAGE_QUALITY_RULE,
+  IMAGE_SERIES_RULE,
+  IMAGE_UPLOAD_RULE,
   IMAGE_BRIEF_RULE,
-  IMAGE_GENERATION_RULE,
   IMAGE_PLACEHOLDER_POLICY,
   IMAGE_PLAN_RULE,
   IMAGE_POLICY_SUMMARY,
@@ -111,10 +114,13 @@ const NORMATIVE = [
   IMAGE_USAGE_RULE,
   IMAGE_POLICY_SUMMARY,
   RASTER_WORKFLOW_RULE,
-  DIRECT_IMAGE_UPLOAD_RULE,
+  IMAGE_EXPORT_RULE,
+  IMAGE_INTERRUPTION_RULE,
+  IMAGE_QUALITY_RULE,
+  IMAGE_SERIES_RULE,
+  IMAGE_UPLOAD_RULE,
   IMAGE_BRIEF_RULE,
   IMAGE_PLAN_RULE,
-  IMAGE_GENERATION_RULE,
   REFERENCE_SYSTEM_RULE,
   VISUAL_QA_RULE,
   SELF_CHECK_STOP,
@@ -382,27 +388,62 @@ describe('raster og vektor', () => {
     expect(surface).toMatch(/bildegenerator/)
   })
 
-  it('gjør rasterplanen til standard i stedet for availability-fallback', () => {
-    const surface = agentSurface()
-    expect(surface).toContain(RASTER_WORKFLOW_RULE)
+  it('lar agenten lage og laste opp bildene selv som standardflyten', () => {
+    expect(MCP_INSTRUCTIONS).toContain(RASTER_WORKFLOW_RULE)
+    expect(RASTER_WORKFLOW_RULE).toMatch(/Du lager dem selv i denne samtalen/i)
     expect(RASTER_WORKFLOW_RULE).toMatch(/standardflyten/i)
-    expect(RASTER_WORKFLOW_RULE).toMatch(/ikke en fallback eller nødløsning/i)
-    expect(RASTER_WORKFLOW_RULE).toMatch(/gjennom brukerens bildedeponering/i)
+    expect(RASTER_WORKFLOW_RULE).toMatch(/uten at brukeren må kopiere prompter, håndtere filer eller bekrefte underveis/i)
+    expect(IMAGE_UPLOAD_RULE).toMatch(/ett bilde per kall/i)
+    expect(IMAGE_UPLOAD_RULE).toMatch(/aldri etter nummer alene/i)
+    expect(IMAGE_UPLOAD_RULE).toMatch(/aldri base64/i)
     // Slaids lager ikke bilder og kaller ingen bildetjeneste, og sier det rett ut.
-    expect(agentSurface()).toMatch(/ingen egen bildegenerering og ingen bilde-API, og planlegger ingen/i)
-    // Filoverføring finnes nå, så ingenting skal si at den ikke gjør det.
-    expect(agentSurface()).not.toMatch(/filbro/i)
-    expect(RASTER_WORKFLOW_RULE).toMatch(/en egen samtale som fra det punktet bare er en bildegenereringsoppgave/i)
-    expect(RASTER_WORKFLOW_RULE).toMatch(/veksler aldri mellom presentasjonsarbeid og bildegenerering/i)
-    expect(surface).not.toMatch(/Mangler du en rastergenerator|har du ingen[^.]*bildegenerator/i)
-    expect(RASTER_POLICY.join(' ')).not.toMatch(/si tydelig fra om begrensningen/i)
+    expect(MCP_INSTRUCTIONS).toMatch(/Slaids har ingen egen bildegenerering/i)
   })
 
-  it('lar brukeren be om direkte opplasting, uten at det blir standardflyten', () => {
-    expect(MCP_INSTRUCTIONS).toContain(DIRECT_IMAGE_UPLOAD_RULE)
-    expect(DIRECT_IMAGE_UPLOAD_RULE).toMatch(/uttrykkelig om at du selv lager bildene/i)
-    expect(DIRECT_IMAGE_UPLOAD_RULE).toMatch(/og bare da/i)
-    expect(DIRECT_IMAGE_UPLOAD_RULE).toMatch(/aldri base64/i)
+  it('sier ingenting som motsier det: brukeren er aldri den som lager eller flytter bildene', () => {
+    const surface = agentSurface()
+    for (const retired of [
+      /Bildene lages ikke av deg/i,
+      /genererer ingen bilder selv/i,
+      /Ikke kall et bildegenereringsverktøy/i,
+      /veksler aldri mellom presentasjonsarbeid og bildegenerering/i,
+      /lime[rs]? (den )?inn i én samtale/i,
+      /brukerens (bilde)?deponering/i,
+      /bildedeponeringen/i,
+      /seriebrief/i,
+      /Kopier prompt/i,
+      /utenfor Slaids/i,
+    ]) {
+      expect(surface, `${retired}`).not.toMatch(retired)
+    }
+  })
+
+  it('beholder uthentingen av beskrivelsene, bare for den som ber om det eller ikke har verktøyene', () => {
+    expect(IMAGE_EXPORT_RULE).toMatch(/når brukeren uttrykkelig ber om dem/i)
+    expect(IMAGE_EXPORT_RULE).toMatch(/når klienten ikke kan lage bilder eller overføre filer/i)
+    expect(IMAGE_INTERRUPTION_RULE).toMatch(/gi ikke brukeren en bildebestilling bare fordi noe stoppet midlertidig/i)
+  })
+
+  it('gir puljestørrelser som veiledning, og aldri flere motiver i én fil', () => {
+    expect(IMAGE_SERIES_RULE).toMatch(/Normalt er 3–5 bilder/i)
+    expect(IMAGE_SERIES_RULE).toMatch(/opptil 10/i)
+    expect(IMAGE_SERIES_RULE).toMatch(/én selvstendig bildefil, aldri en kollasj, et kontaktark eller et rutenett/i)
+    expect(IMAGE_SERIES_RULE).toMatch(/når bildeverktøyet ditt støtter det/i)
+  })
+
+  it('skiller kontroll av bildefilen fra kontroll av den gjengitte sliden', () => {
+    expect(IMAGE_QUALITY_RULE).toMatch(/Bildefilen, før du laster opp/i)
+    expect(IMAGE_QUALITY_RULE).toMatch(/Den gjengitte sliden, etterpå/i)
+    expect(IMAGE_QUALITY_RULE).toMatch(/bare de bildene som ikke holder/i)
+  })
+
+  it('lar et avbrudd fortsette der det slapp', () => {
+    expect(IMAGE_INTERRUPTION_RULE).toMatch(/les bare bildene som gjenstår/i)
+    expect(IMAGE_INTERRUPTION_RULE).toMatch(/Lag aldri ferdige bilder på nytt/i)
+  })
+
+  it('holder presis informasjon unna bildegeneratoren', () => {
+    expect(RASTER_POLICY.join(' ')).toMatch(/nøyaktige tall, forløp eller geometriske relasjoner, er ikke en jobb for en bildegenerator/i)
   })
 
   it('sier at Slaids-agent-API-et ikke lager rasterbilder, uten å love at det aldri skjer', () => {
@@ -411,7 +452,7 @@ describe('raster og vektor', () => {
     expect(agentSurface()).not.toMatch(/kommer ikke til å|aldri kommer til/i)
   })
 
-  it('krever bildebrief også når bare ett generert rasterbilde er planlagt', () => {
+  it('krever felles bildekontekst også når bare ett rasterbilde er planlagt', () => {
     // The trigger, on the surface an agent actually reads. It lived only in the
     // guide, which meant the rule that decides *whether* to write a brief was
     // reachable only from the contract of the call that writes one.
@@ -490,59 +531,9 @@ describe('raster og vektor', () => {
   })
 
   it('lar Slaids stemple plassholderteksten, i stedet for at agenten skriver den', () => {
-    // The caption and the brief have to say the same number, and the only way
-    // to guarantee that is for one call to produce both.
     const policy = IMAGE_PLACEHOLDER_POLICY.join(' ')
     expect(policy).toMatch(/Sett inn bilde 1 her/)
     expect(policy).toMatch(/Ikke skriv slike plassholdere for hånd/i)
-  })
-
-  it('gjør hele serien til én bildeoppgave som gir N separate filer', () => {
-    /*
-     * The distinction the whole flow turns on, on the surface an agent reads.
-     * One generation task producing N files works; N generation tasks with
-     * other work between them does not — that was the loop, and a host
-     * client's image tool did not survive it.
-     */
-    expect(agentSurface()).toContain(IMAGE_GENERATION_RULE)
-    expect(IMAGE_GENERATION_RULE).toMatch(/Bildene lages ikke av deg og ikke i denne samtalen/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(
-      /én bildeoppgave som produserer N separate bilder er det som fungerer/i,
-    )
-    expect(IMAGE_GENERATION_RULE).toMatch(
-      /N bildeoppgaver med annet arbeid mellom seg ikke gjør det/i,
-    )
-    expect(IMAGE_GENERATION_RULE).toMatch(/Ikke kall et bildegenereringsverktøy selv/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(/ikke be om ett bilde om gangen/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(
-      /ikke veksle mellom presentasjonsarbeid og bildegenerering/i,
-    )
-  })
-
-  it('leverer briefen ordrett, ikke som agentens egen oppsummering', () => {
-    // The brief is composed by Slaids from the plan, and a summary of it is a
-    // different order for the same pictures.
-    expect(IMAGE_GENERATION_RULE).toMatch(/gitt til brukeren ordrett som én sammenhengende tekst/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(
-      /du skriver den aldri selv, forkorter den ikke, deler den ikke opp og oppsummerer den ikke/i,
-    )
-    expect(IMAGE_GENERATION_RULE).toMatch(/limes inn i én samtale/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(
-      /nøyaktig like mange separate bildefiler som planen har oppføringer/i,
-    )
-  })
-
-  it('sier hvordan bildene kommer inn i dekket, og at det er brukerens steg', () => {
-    expect(IMAGE_GENERATION_RULE).toMatch(/bildedeponeringen/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(/`1`, `2`, `3`/)
-    expect(IMAGE_GENERATION_RULE).toMatch(/ordner hun dem selv i deponeringsdialogen/i)
-    expect(agentSurface()).toMatch(/venter aldri på deponeringen|aldri ditt arbeid/i)
-  })
-
-  it('navngir veien videre når ett bilde kommer feil ut, uten å bestille serien på nytt', () => {
-    expect(IMAGE_GENERATION_RULE).toMatch(/«Kopier prompt»/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(/selvstendig prompt for akkurat det motivet/i)
-    expect(IMAGE_GENERATION_RULE).toMatch(/uten å måtte bestille hele serien på nytt/i)
   })
 
   it('har ikke en eneste rest av per-bilde-løkken igjen på flaten', () => {
@@ -558,34 +549,25 @@ describe('raster og vektor', () => {
     expect(surface).not.toMatch(/slaids-bilder\.json|contentHash/)
     expect(surface).not.toMatch(/koblingskontroll/i)
     expect(surface).not.toMatch(/bildejobb/i)
-    expect(surface).not.toMatch(/ett kall per bilde|én jobb om gangen/i)
     expect(surface).not.toMatch(/awaiting-generation|awaiting-deposit|all-reported/)
   })
 
   it('bevarer nummereringen fra planlagt bilde til bildeplass', () => {
-    // The plan numbers the pictures in deck order, the brief heads each section
-    // with that number, and the deposit fills the zone stamped with it. One
-    // numbering, written once.
     expect(IMAGE_PLAN_RULE).toMatch(/nummererer dem i dekkets rekkefølge/i)
     expect(IMAGE_PLACEHOLDER_POLICY.join(' ')).toMatch(/følger nummereringen i bildeplanen/i)
   })
 
-  it('sier at agenten ikke skriver seriebriefen, antallet eller formatene selv', () => {
-    // Everything derived is Slaids'. An aspect ratio an agent states in prose is
-    // exactly what makes brief and zone disagree.
-    expect(IMAGE_PLAN_RULE).toMatch(/Slaids teller bildene/i)
+  it('sier at agenten ikke skriver nummer eller formater selv', () => {
+    // An aspect ratio an agent states in prose is exactly what makes picture
+    // and zone disagree.
     expect(IMAGE_PLAN_RULE).toMatch(/måler aspect ratio fra hver sones faktiske geometri/i)
-    expect(IMAGE_PLAN_RULE).toMatch(/verken skrive antall, nummer, formater/i)
-    expect(IMAGE_PLAN_RULE).toMatch(/setter sammen den ferdige seriebriefen/i)
+    expect(IMAGE_PLAN_RULE).toMatch(/skriv verken nummer eller format/i)
     expect(IMAGE_BRIEF_RULE).toMatch(/aldri hva et enkelt bilde skal vise/i)
-    expect(IMAGE_BRIEF_RULE).toMatch(/du oppgir aldri aspect ratio i fritekst/i)
-    // The shared context is printed once, under its own heading, for the series.
-    expect(IMAGE_BRIEF_RULE).toMatch(/«FELLES BILDEKONTEKST» øverst i seriebriefen, én gang/i)
+    expect(IMAGE_BRIEF_RULE).toMatch(/Oppgi aldri aspect ratio i fritekst/i)
   })
 
   it('lar planen stå når bilder kommer på plass, og ber om små endringer', () => {
     expect(IMAGE_PLAN_RULE).toMatch(/en oppføring blir stående når bildet er på plass/i)
-    expect(IMAGE_PLAN_RULE).toMatch(/bestiller bare bildene som mangler eller er merket for utskifting/i)
     expect(IMAGE_PLAN_RULE).toMatch(/aldri hele planen på nytt/i)
   })
 

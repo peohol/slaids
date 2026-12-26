@@ -415,113 +415,92 @@ den.
 
 ---
 
-## 7.2\. Bildekontekst, bildeplan og seriebrief
+## 7.2\. Bildekontekst, bildeplan og bildeproduksjon
 
-Slaids-agent-API-et genererer ikke rasterfiler; det er et bevisst skille mellom
-presentasjonsplanlegging og bildegenerering. Arbeidsflyten for rasterbilder er
-alltid den samme: agenten reserverer bildesonene, skriver bildeplan og felles
-bildekontekst, og Slaids setter sammen den ferdige **seriebriefen** for hele
-dekket. **Bildeplanen er et mellomsteg, aldri en ferdig leveranse.** Har dekket
-planlagte rasterbilder, skal de bestilles — det gjelder alltid når
-brukerbestillingen forutsetter bilder for å være oppfylt, også formuleringer som
-«med bilder», «bruk bilder» eller «bilder i hvert steg», men planlagte
-bildesoner er i seg selv nok.
+Slaids lager ikke rasterbilder og har ingen bilde-API, og planlegger ingen – sak
+#89 er lukket som `not planned`. **Agenten lager bildene selv**, med
+bildeverktøyet i sin egen klient, og laster dem rett opp i sonene med
+`upload_image` (§44, «Direkte bildeoverføring»). Slaids planlegger, måler, mottar,
+lagrer, plasserer og kontrollerer.
 
-Briefen gis videre fra en **endelig** bildeplan, etter at citations, øvrige
-innholdsendringer, validering/reparasjoner og visuell QA som kan endre
-bildesonene er ferdige. En plan lest tidligere i arbeidsflyten er foreløpig, og
-briefen fra den er feil. Når bildesonene er stabile, leser agenten planen på nytt
-fra den endelige presentasjonstilstanden og gir brukeren `brief` **ordrett**, som
-én sammenhengende tekst. At planen finnes i verktøyresponsen er ikke en
-overlevering; leveransen er først gjort når briefen faktisk står i svaret til
-brukeren, sammen med hva hun skal gjøre med den. Endres bildeplanen etterpå,
-hentes briefen på nytt. Slaids har ingen egen bildegenerering og ingen bilde-API,
-og planlegger ingen — issue #89 er lukket som `not planned`.
+Dette er standardflyten når brukerbestillingen forutsetter bilder for å være
+oppfylt, også formuleringer som «med bilder», «bruk bilder» eller «bilder i hvert
+steg», og når dekket har planlagte bildesoner. **Bildeplanen er et mellomsteg,
+aldri en ferdig leveranse.** Leveransen er bildene på plass i dekket. Brukeren
+skal ikke kopiere prompter, håndtere filer eller bekrefte underveis.
 
-**Unntaket** er at brukeren uttrykkelig ber agenten lage bildene selv og laste
-dem opp. Da legges hvert bilde direkte i sonen sin med `upload_image` (§44,
-«Direkte bildeoverføring»), og verken briefen eller deponeringen brukes. Dette
-er et tilvalg til overføringen er bekreftet i en reell test i ChatGPT.
+Rekkefølgen:
 
-### Én bildeoppgave, N separate filer
+1. innhold, layout, citations, validering og reparasjoner gjøres ferdig, så
+   bildesonene er stabile;
+2. den felles bildekonteksten og bildeplanen skrives, og funnene i `issues` rettes;
+3. bildene lages puljevis, kontrolleres som filer, lastes opp og kontrolleres
+   mot kvitteringen;
+4. de gjengitte slidene ses på, og utsnitt og svake bilder rettes.
 
-Skillet som avgjør alt i dette kapittelet er ikke «ett bilde om gangen» mot
-«alle på én gang». Det er:
+Reglene agenten får, bor i `src/agent/design.ts`, én regel per spørsmål:
+`RASTER_WORKFLOW_RULE` (hvem og når), `IMAGE_SERIES_RULE` (puljer og uttrykk),
+`IMAGE_UPLOAD_RULE` (opplasting), `IMAGE_QUALITY_RULE` (kontroll),
+`IMAGE_INTERRUPTION_RULE` (avbrudd) og `IMAGE_EXPORT_RULE` (beskrivelser på
+forespørsel).
 
-- **én bildegenereringsoppgave som produserer N separate bildefiler** — ønsket;
-- **N bildegenereringsoppgaver med annet arbeid mellom seg** — ikke ønsket.
+### Puljer, og én fil per motiv
 
-Begge feilene er observert, og den andre overstyrte svaret på den første.
+Bilder som hører sammen i uttrykk, miljø, personer, lys eller faglig sammenheng,
+får samme `series` og lages i samme pulje, uavhengig av slidenes rekkefølge.
+**Normalt er 3–5 bilder en god pulje, opptil 10 når motivene er enkle.** Tallene
+er veiledning til agenten og finnes ikke som en grense i koden: hva som er riktig,
+avhenger av motivene og bildeverktøyet.
 
-**Den første:** en plan på åtte bilder ble sendt videre som én jobb, og det som
-kom tilbake var ett storyboard — åtte motiv på ett lerret, én fil, ingen
-nummerering, ingenting bildedeponeringen kunne plassere. Svaret på den var å
-slutte å vise noen hele planen: Slaids delte ut én ferdig, selvstendig prompt om
-gangen, agenten meldte koblingen tilbake etter hvert bilde, og neste jobb fantes
-først når den forrige var meldt.
+**Hvert motiv er én selvstendig bildefil.** En plan på åtte bilder ble en gang
+sendt videre som én jobb og kom tilbake som ett storyboard: åtte motiver på ett
+lerret, og ingenting som kunne plasseres. Derfor sier regelen uttrykkelig at en
+pulje aldri er en kollasj, et kontaktark eller et rutenett.
 
-**Den andre:** den løkken. Å veksle mellom ordinært agentarbeid og
-bildegenerering — hent jobb, generer, meld, hent neste — viste seg å være den
-upålitelige delen i praksis, og maskineriet som ble bygget rundt den
-(genereringsrekkefølge som egen tilstand, bindingsdata, manifest, avtrykk,
-workflow-stadier for meldte bilder) gjorde den ikke mer pålitelig. Det gjorde
-den bare vanskeligere å forstå, og det lot dekket bære påstander om bilder Slaids
-aldri hadde sett.
+Er kontinuiteten særlig viktig, lages ett representativt bilde først. Det brukes
+som referanse **når bildeverktøyet støtter det**, og ellers som grunnlag for en
+presis beskrivelse. `get_image` lar agenten se på et bilde som alt er i dekket,
+men ingen dokumentasjon sier at bildeverktøyet i ChatGPT kan bruke det som
+referanse, og regelen lover det ikke.
 
-Det som fungerer er det første problemet løst ordentlig: **én oppgave, N filer.**
-Seriebriefen er skrevet for nettopp det. Den åpner med å telle filene, gjentar
-tallet i hver seksjonstittel («BILDE 3 AV 8»), og avslutter med å be om dem som
-separate filer. Reglene under åpningslinjen svarer på den ordinære oppførselen
-til en bildegenerator som får en nummerert liste: ett bredt bilde med alle
-motivene ved siden av hverandre.
+### To kontroller
 
-Agentens del er liten og streng:
+Bildefilen kontrolleres før opplasting: motiv, faglig og anatomisk plausibilitet,
+eksplisitte krav, utsnitt, uttrykk og artefakter. Den gjengitte sliden
+kontrolleres etterpå: riktig sone, ingenting viktig beskåret eller dekket, og
+samspill med innholdet. Det første kan bare den som ser filen svare på, det andre
+bare den som ser sliden. Bare bildene som ikke holder, lages eller lastes opp på
+nytt.
 
-- briefen gis **ordrett**, som én tekst — ikke forkortet, ikke delt opp, ikke
-  oppsummert til agentens egen bestilling;
-- agenten kaller ikke et bildegenereringsverktøy selv, ber ikke om ett bilde om
-  gangen, og veksler ikke mellom presentasjonsarbeid og bildegenerering;
-- brukeren limer briefen inn i **én samtale** — gjerne en ny — som fra det
-  punktet bare er en bildegenereringsoppgave.
+### Avbrudd og gjenopptakelse
 
-En egen samtale gir isolasjonen ingen instruks kan gi: den har ingen annen
-kontekst enn bestillingen, og bestillingen sier selv, i første linje, i hver
-seksjonstittel og i siste linje, at N bilder betyr N separate filer.
+Hvert bilde lagres og plasseres for seg. Stopper arbeidet, fordi kvoten er brukt
+opp eller overføringen svikter, ligger de ferdige bildene i dekket, og planen
+viser hva som gjenstår. Agenten sier kort hva som er ferdig, hva som mangler og
+hvorfor. En ny samtale leser `get_image_brief` med `remainingOnly` og den felles
+bildekonteksten, og fortsetter der den forrige slapp. Et midlertidig stopp gir
+aldri en bildebestilling til brukeren.
 
-### Briefen bærer ingen Slaids-bokføring
+### Når klienten ikke kan lage eller overføre bilder
 
-Den kopierbare teksten er optimalisert for én ting: at en bildegenerator lager
-den komplette serien riktig. Alt annet er støy som forteller leseren at oppgaven
-er administrasjon i stedet for N bilder.
+`upload_image` krever en klient som kan legge ved en fil i et verktøykall. En
+klient uten det, eller uten bildeverktøy, og en bruker som uttrykkelig ber om
+beskrivelsene, får dem samlet: `get_image_brief` med `includeBrief: true` svarer
+med **seriebriefen** i `brief`. Uten den parameteren er feltet ikke med, og
+`plan_deck_images` svarer aldri med det, så briefen kan ikke bli leveransen ved
+et uhell. Filene legges da inn med bildedeponeringen (§ 7.3) eller rett i hver
+sone. En klient som har filen, men ikke filvedlegg, kan bruke `upload_asset` og
+`set_zone_asset`.
 
-Derfor er ingenting av dette i briefen: bildeplan-id-er, slide- eller sone-id-er,
-filnavn, «skal brukes på slide …», manifest- eller hashinstrukser, bindingsdata,
-«ett kall per bilde», eller beskjed om å komme tilbake til Slaids mellom bildene.
-Nummeret er den eneste identifikatoren serien trenger, og det er der fordi hver
-seksjon skal kunne kjennes igjen som ett bilde.
-
-Bildenummeret, sonen og slideetiketten blir liggende strukturert i `images` ved
-siden av briefen, der de hører hjemme: de svarer på spørsmål Slaids og agenten
-har, ikke spørsmål en bildegenerator har. `composeImageBrief` har en test som
+**Briefen bærer ingen Slaids-bokføring:** ingen id-er for bildeplan, slide eller
+sone, ingen filnavn, og ingen beskjed om å komme tilbake til Slaids mellom
+bildene. Nummeret er der fordi hver seksjon skal kunne kjennes igjen som ett
+bilde. Resten ligger strukturert i `images`. `composeImageBrief` har en test som
 holder hver enkelt av disse ute av teksten.
 
-### Fallbacken: ett enkelt bilde om igjen
-
-Kommer ett av bildene feil ut, eller mangler det, er svaret ikke å bestille hele
-serien på nytt. Brukeren åpner bildeplanen i editoren, finner bildet, trykker
-**«Kopier prompt»** og limer den ene prompten inn i en ny, tom samtale. Den står
-alene og sier ingenting om de andre, så det som kommer tilbake er det ene bildet.
-
-**Den kopierbare prompten er selvstendig.** Den kommer fra
-`composeImageGenerationPrompt`, satt sammen av de samme feltene seriebriefen
-bruker for det bildet — samme bestilling, uttrykt for en samtale som bare skal
-lage ett bilde. Én compose-funksjon, så serien og reparasjonen ikke kan beskrive
-det samme bildet forskjellig.
-
-**Intern bildeplan og brukerens genereringsprompt er to ting.** Slaids trenger
-fortsatt bildenummer, `slideId`, `nodeId`, slideetikett og deponeringsmetadata —
-men ingenting av det skal inn i teksten brukeren limer inn. Editoren viser
-nummeret og sliden på raden, som orientering, og kopierer bare prompten.
+**Prompten for ett bilde er selvstendig.** Den kommer fra
+`composeImageGenerationPrompt`, satt sammen av de samme feltene briefen bruker.
+Agenten får den med `imagePlanIds`, og editoren kopierer den med «Kopier prompt».
 
 ### Bildesonen er reservasjonen
 
@@ -627,8 +606,9 @@ Hva som skjer med oppføringen når noen redigerer:
 kallet ikke nevner, står som det sto, og hele kallet lagres samlet eller ikke i
 det hele tatt. Oppføringen finnes med id, eller med sonen den gjelder.
 `get_image_brief` leser hele planen, bare det som gjenstår (`remainingOnly`), eller
-enkeltbilder med en ferdig bestilling for hvert (`imagePlanIds`). En ukjent id er en feil,
-ikke et tomt svar.
+enkeltbilder med en ferdig bestilling for hvert (`imagePlanIds`). En ukjent id er
+en feil, ikke et tomt svar. Med `includeBrief` følger hele bestillingen med som én
+tekst.
 
 ### Plassholderen på sliden
 
@@ -714,11 +694,10 @@ Motivene hører hjemme i bildeplanen.
 
 ### Prompten for ett bilde genereres
 
-Seriebriefen er hovedflyten. `composeImageGenerationPrompt` er **reparasjonen**:
-ett bilde bestilt på nytt, alene, når bilde 5 kom feil ut eller aldri kom. Det er
-teksten editorens «Kopier prompt» legger på utklippstavlen, og den komponeres i
-domenet slik at serien og reparasjonen ikke kan beskrive det samme bildet
-forskjellig.
+`composeImageGenerationPrompt` er bestillingen for **ett** bilde, alene. Det er den
+agenten får for et bilde den navngir med `imagePlanIds`, og det er teksten
+editorens «Kopier prompt» legger på utklippstavlen. Den komponeres i domenet, så
+den og seriebriefen ikke kan beskrive det samme bildet forskjellig.
 
 Den ser **én** oppføring. Den inneholder dekkets felles bildekontekst som ren
 stil- og kvalitetsinstruks, oppføringens eget motiv, komposisjon, faglige krav og
@@ -756,10 +735,11 @@ er avledet av briefens (`IMAGE_PROMPT_SECTION_HEADINGS`), med nettopp den ene
 forskjellen skrevet der den gjøres.
 
 
-### Seriebriefen genereres: leveransen
+### Seriebriefen genereres på forespørsel
 
-`composeImageBrief` setter sammen hele bestillingen som én tekst, og det er den
-teksten agenten gir brukeren. Alt i den er avledet: antallet er lengden på
+`composeImageBrief` setter sammen hele bestillingen som én tekst, for en bruker
+som ber om den og for en klient som ikke kan lage eller overføre bilder selv. Det
+er den samme teksten editorens bildebrief viser. Alt i den er avledet: antallet er lengden på
 listen, nummereringen er listens egen rekkefølge, og hvert aspect ratio er målt
 fra sonen bildet skal fylle. En brief som sier «lag 7 bilder» og lister seks er
 en brief som produserer seks, eller åtte — her er tallet, nummereringen og listen
@@ -853,10 +833,9 @@ svaret fra `plan_deck_images` og `get_image_brief`.
 
 #### Det eneste dekket kan observere
 
-**Slaids ser aldri en generert bildefil, og er aldri i rommet når en lages.**
-Bildene lages i en samtale Slaids ikke er med i, og de kommer inn gjennom
-*brukerens* deponering i nettleseren. Det finnes derfor nøyaktig én observerbar
-hendelse i hele flyten: at en bildesone holder en fil.
+**Slaids er aldri med når et bilde lages, og kan ikke vurdere hva det viser.** Det
+finnes derfor nøyaktig én observerbar hendelse i hele flyten: at en bildesone
+holder en fil, enten agenten lastet den opp eller brukeren la den inn.
 
 Alt denne modulen rapporterer er avledet av det ene faktumet og av planen. Det er
 korreksjonen dette kapittelet bærer. Dekket lagret tidligere hva agenten *sa* den
@@ -873,7 +852,7 @@ lenger som om det vet at et bilde er laget.
 | --- | --- | --- |
 | `no-planned-images` | ✓ | Dekket planlegger ingen rasterbilder. Ingenting utestående. |
 | `plan-needs-repair` | ✗ | `checkImagePlan` har funn. Oppføringene funnene peker på, rettes først. |
-| `awaiting-images` | ✗ | Planen er i orden, og bilder mangler eller skal byttes ut: gi brukeren briefen. |
+| `awaiting-images` | ✗ | Planen er i orden, og bilder mangler eller skal byttes ut: lag dem og last dem opp. |
 | `images-in-deck` | ✓ | Hver planlagt bildesone har fått en fil, og ingen er merket for utskifting. |
 
 Rekkefølgen på grenene er designet. Planens egne kontroller leses først, så et
@@ -882,36 +861,26 @@ bilder — ikke kan rapportere den billigste feilen som en leveranse.
 
 **`images-in-deck` sier ikke at filen i sonen viser motivet som ble bestilt.** Det
 sier at hver planlagt sone holder en fil, og at ingenting dekket kan se er
-utestående. Slaids ser aldri et bilde, så et bilde byttet for hånd etterpå er
-ikke til å skille fra det som ble deponert — bildene skal ses gjennom i tillegg,
-og hver terminal tilstand sier det.
+utestående. Agenten skal ha sett på hvert bilde både som fil og på sliden, og
+`nextAction` minner om det.
 
 #### Feltene agenten leser
 
-- **`complete`** er en påstand om *dokumentet*: de planlagte bildene ligger
-  faktisk i dekket. Den kan bare bli sann av at brukeren deponerer filene. Den er
-  derfor aldri en kvittering for agentens arbeid, og `complete: false` er aldri i
-  seg selv en beskjed om at agenten skylder noe.
+- **`complete`** er en påstand om *dokumentet*: hvert planlagte bilde ligger
+  faktisk i dekket. Den blir sann av opplastingene, ikke av noe agenten sier.
 - **`nextAction`** sier hva som skal gjøres nå, med dekkets egne tall i seg.
-- **`remainingSteps`** er det stoppet avgjøres på. Er listen tom, er agenten
-  ferdig. Er den ikke tom, gjør agenten det den sier og avslutter når **det** er
-  gjort — ikke når listen blir tom, for den blir ikke tom av noe agenten gjør:
-  det er brukerens deponering som endrer dekket, og den venter agenten aldri på.
-  Stegene i leveransestadiene er: hent briefen, gi den ordrett til brukeren, og
-  si hva hun skal gjøre med den.
+- **`remainingSteps`** er arbeidet som gjenstår. Er bilder utestående, er det
+  stegene i produksjonen: les det som gjenstår, lag en pulje, se på bildene, last
+  dem opp, og fortsett til ingen gjenstår. Listen er tom når bildene er på plass.
 - **`completionCriteria`** er hva fullført krever, og listen er den samme
   `IMAGE_WORKFLOW_COMPLETION_CRITERIA` agentinstruksen er bygget av. To kopier av
   en definisjon av ferdig er nettopp hvordan en leveranse kommer til å oppfylle
-  den ene av dem.
-- **`forbiddenClosings`** navngir avslutningene som er gale: «presentasjonen er
-  opprettet» uten at briefen er gitt, «bildeplanen er klar», å be om en ny
-  brukerbeskjed, å vente på deponeringen, å skrive briefen om til sin egen
-  oppsummering, og å påstå at bildene er laget eller kontrollert.
-
-Én liste med forbudte avslutninger, ikke to. Det fantes en egen liste for «etter
-at leveransen er gjort», og den krevde et stadium som visste at filene var
-overlevert — noe Slaids ikke kan vite, siden bildene lages i en annen samtale. Det
-er derfor ett utestående stadium og ett sett gale avslutninger for det.
+  den ene av dem. Et avbrudd er dekket der: de ferdige bildene ligger i dekket, og
+  brukeren har fått vite hva som mangler.
+- **`forbiddenClosings`** navngir avslutningene som er gale: å melde
+  presentasjonen ferdig mens bilder mangler, å stoppe ved bildeplanen, å gi
+  arbeidet med prompter og filer til brukeren, å gi en bildebestilling ingen har
+  bedt om, og å si at et bilde er på plass før kvitteringen sier det.
 
 #### Bestillingen gjelder det som gjenstår
 
@@ -944,7 +913,7 @@ på samme sone — avvises av kommandoen i stedet, og ingenting skrives. Det er 
 et dekk med et problem i; det er et kall som mente en annen sone.
 
 En tom kontrolliste er sluttpunktet for *planarbeidet*, ikke for bildearbeidet:
-den betyr at planen er klar til bildegenerering. Hvor selve bildearbeidet står,
+den betyr at bildene kan lages etter planen. Hvor selve bildearbeidet står,
 svarer `workflow` på. Det finnes ingen åpen forbedringssløyfe etter at begge er
 ferdige.
 
@@ -952,9 +921,8 @@ ferdige.
 
 Én knapp, «Bildebrief», åpner én dialog med begge halvdelene: den felles
 konteksten som et redigerbart felt, og den genererte seriebriefen under den med
-kopier-knappen. Kopier-knappen kopierer *briefen*, ikke feltet over den — det er
-ærendet dialogen finnes for, og hele bestillingen limt inn i én samtale er hele
-flyten. Kontrollene listes under briefen, fordi en brief som ikke lenger stemmer
+kopier-knappen. Dialogen er veien for en forfatter som vil lage bildene et annet
+sted. Kopier-knappen kopierer *briefen*, ikke feltet over den. Kontrollene listes under briefen, fordi en brief som ikke lenger stemmer
 med sonene er nettopp den briefen noen er i ferd med å lime inn.
 
 Ett fold ned ligger de samme bildene som en nummerert liste — nummer, format,
@@ -984,10 +952,10 @@ teksten.
 
 ## 7.3\. Bildedeponering
 
-Briefen er bestillingen. En vertsklient kan sende den direkte til
-bildegenerering. Når filene er produsert, er deponeringen returen: brukeren
-legger bildene inn samlet, og hver fil havner i sonen den ble bestilt for uten at
-noen må pare fil mot sone for hånd.
+Deponeringen er veien inn for en bruker som har bildene fra et annet sted.
+Standardflyten er at agenten laster dem opp (§ 7.2). Brukeren legger bildene inn
+samlet, og hver fil havner i sonen den ble bestilt for uten at noen må pare fil
+mot sone for hånd.
 
 ```ts
 type ImageDepositStatus = 'pending' | 'completed' | 'abandoned'
@@ -9586,19 +9554,13 @@ generate_image(prompt)
 
 som sender prompten videre til OpenAI, Anthropic eller en annen bildeleverandør.
 
-Hvis en KI-agent allerede kan generere et bilde i sitt eget miljø — for eksempel direkte i en chat — kan agenten sende den ferdige bildefilen til Slaids med `upload_asset`.
+Agenten lager bildet i sitt eget miljø og sender den ferdige filen til Slaids. Det er standardflyten (§ 7.2). Hvilken vei filen går, følger av hva klienten kan:
 
-Flyten er:
-
-```text
-agenten genererer eller skaffer bildet
-              ↓
-         upload_asset
-              ↓
-           assetId
-              ↓
-       set_zone_asset
-```
+| Klienten kan | Vei |
+| --- | --- |
+| legge ved en fil i et verktøykall (ChatGPT) | `upload_image`: overføring, lagring og plassering i ett kall |
+| sende bytes selv (REST, eller en MCP-klient med små filer) | `upload_asset` → `assetId` → `set_zone_asset` |
+| ingen av delene | `get_image_brief` med `includeBrief`, og brukeren legger inn filene i editoren |
 
 Slaids er dermed **mottaker, validerer, lagrer og renderer** bildet, men er ikke bildeleverandør.
 
@@ -10279,7 +10241,7 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
 - Lesing: `list_presentations`, `list_folders`, `get_presentation` (som også
   bærer temaet, `sandboxCount` og den felles bildekonteksten), `get_image_brief`
   (bildeplanen slik den står eller bare det som gjenstår, kontrollene mot
-  sonene, og den ferdige seriebriefen — leveransen agenten gir brukeren ordrett), `inspect_slide`,
+  sonene, og med `includeBrief` den ferdige seriebriefen), `inspect_slide`,
   `list_assets`, `list_sandbox_items`, `validate_slide`,
   `validate_presentation`.
 - Lesing (forts.): `get_sharing`, `render_slide_preview`, `get_image`.
