@@ -20,6 +20,9 @@
  * `light-dark(<light>, <dark>)` is checked once per half, against the surfaces
  * of the same half.
  *
+ * Sign-in and the library draw selection and focus in the logo's blue-green
+ * instead of blue; those accent tokens are held to the same contrast rules.
+ *
  * Disabled text (`--chrome-text-faint`) is exempt by the same criterion, and
  * the pressed surface only lasts while a press does, so text is not held to it.
  *
@@ -41,6 +44,8 @@ import { contrastRatio, hexToRgb } from '../domain/color'
 const css = readFileSync(fileURLToPath(new URL('./global.css', import.meta.url)), 'utf8')
 const rootStart = css.indexOf(':root {')
 const root = css.slice(rootStart, css.indexOf('}', rootStart))
+const brandStart = css.indexOf(':root:has(.library),\n.auth {')
+const brand = css.slice(brandStart, css.indexOf('}', brandStart))
 
 type Scheme = 'lys' | 'mørk'
 const SCHEMES: readonly Scheme[] = ['lys', 'mørk']
@@ -63,8 +68,8 @@ function args(call: string): string[] {
 }
 
 /** A token's value in one appearance: one half of `light-dark()`, or the value itself. */
-function token(name: string, scheme: Scheme): string {
-  const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(root)
+function token(name: string, scheme: Scheme, block = root): string {
+  const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(block)
   if (!match) throw new Error(`global.css har ikke --${name}.`)
   const value = match[1].trim()
   if (!value.startsWith('light-dark(')) return value
@@ -72,15 +77,15 @@ function token(name: string, scheme: Scheme): string {
   return scheme === 'lys' ? light : dark
 }
 
-function hex(name: string, scheme: Scheme): string {
-  const value = token(name, scheme)
+function hex(name: string, scheme: Scheme, block = root): string {
+  const value = token(name, scheme, block)
   if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`--${name} er ikke en hex-farge: ${value}`)
   return value
 }
 
 /** An `rgba()` token painted over an opaque surface, as the browser composites it. */
-function over(name: string, surface: string, scheme: Scheme): string {
-  const match = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(token(name, scheme))
+function over(name: string, surface: string, scheme: Scheme, block = root): string {
+  const match = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(token(name, scheme, block))
   const base = hexToRgb(surface)
   if (!match || !base) throw new Error(`--${name} er ikke en rgba-farge over en hex-flate.`)
   const alpha = Number(match[4])
@@ -94,10 +99,10 @@ function over(name: string, surface: string, scheme: Scheme): string {
 const SURFACES = ['chrome-bg', 'chrome-bg-raised', 'chrome-bg-inset', 'chrome-bg-hover'] as const
 
 /** Every surface text sits on, by name, with the selected one composited. */
-function textSurfaces(scheme: Scheme): Array<[string, string]> {
+function textSurfaces(scheme: Scheme, accentBlock = root): Array<[string, string]> {
   return [
     ...SURFACES.map((name): [string, string] => [name, hex(name, scheme)]),
-    ['valgt flate', over('chrome-accent-soft', hex('chrome-bg-raised', scheme), scheme)],
+    ['valgt flate', over('chrome-accent-soft', hex('chrome-bg-raised', scheme), scheme, accentBlock)],
   ]
 }
 
@@ -145,6 +150,33 @@ describe.each(SCHEMES)('app-chromens fargetokener, %s', (scheme) => {
       expect(contrastRatio('#ffffff', hex(name, scheme))).toBeGreaterThanOrEqual(4.5)
     },
   )
+})
+
+describe.each(SCHEMES)('merkefargen i innloggingen og biblioteket, %s', (scheme) => {
+  it('gir lesbar tekst på hver flate, også den valgte (minst 4,5:1)', () => {
+    // Den valgte mappen ligger rett på bakgrunnen, ikke på en hevet flate.
+    const selectedFolder = over('chrome-accent-soft', hex('chrome-bg', scheme), scheme, brand)
+    const surfaces = [...textSurfaces(scheme, brand), ['valgt mappe', selectedFolder]]
+    for (const [surface, value] of surfaces) {
+      const texts = [
+        ['chrome-accent-text', hex('chrome-accent-text', scheme, brand)],
+        ['chrome-text', hex('chrome-text', scheme)],
+        ['chrome-text-dim', hex('chrome-text-dim', scheme)],
+      ]
+      for (const [name, text] of texts) {
+        expect(contrastRatio(text, value), `${name} på ${surface}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('skiller valg og fokus fra flatene (minst 3:1)', () => {
+    for (const surface of ['chrome-bg', 'chrome-bg-raised', 'chrome-bg-inset']) {
+      expect(
+        contrastRatio(hex('chrome-accent', scheme, brand), hex(surface, scheme)),
+        `chrome-accent på ${surface}`,
+      ).toBeGreaterThanOrEqual(3)
+    }
+  })
 })
 
 /** Machado et al. (2009), severity 1.0, applied to linear RGB. */
