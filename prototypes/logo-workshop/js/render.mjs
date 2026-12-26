@@ -1,0 +1,97 @@
+/*
+ * Fra forslag til SVG. Alt grensesnittet, eksporten og forhåndsvisningene
+ * viser, kommer herfra, så en logo ser lik ut overalt.
+ *
+ * `paint` er det eneste stedet farge settes. Paletter, gradienter og
+ * animasjon kan senere legges til der, fordi hver flate er sin egen sti.
+ */
+import { completeValues, originalValues } from './concepts/index.mjs'
+import { neutralWordmark } from './concepts/neutral-wordmark.mjs'
+import { bounds, CANVAS, optics, place } from './geometry/measure.mjs'
+import { num } from './geometry/shapes.mjs'
+
+/** @typedef {{ paths: string[], width: number, height: number }} Artwork */
+
+const originalOptics = new Map()
+const opticsOf = (concept) => {
+  if (!originalOptics.has(concept.id)) originalOptics.set(concept.id, optics(concept.draw(originalValues(concept))))
+  return originalOptics.get(concept.id)
+}
+
+/**
+ * Symbolet på et kvadratisk lerret på 256 × 256. En justert variant får
+ * originalens skala, så justeringen synes, men den går aldri utenfor lerretet.
+ *
+ * @returns {Artwork}
+ */
+export function symbol(concept, values) {
+  const paths = concept.draw(completeValues(concept, values))
+  const { centre, largestScale } = optics(paths)
+  const scale = Math.min(opticsOf(concept).scale, largestScale)
+  const at = { scale, dx: CANVAS / 2 - centre[0] * scale, dy: CANVAS / 2 - centre[1] * scale }
+  return { paths: paths.map((d) => place(d, at)), width: CANVAS, height: CANVAS }
+}
+
+/** Flytter stier inn i en ramme med luft rundt og gitt høyde på selve tegningen. */
+function framed(paths, inkHeight, margin) {
+  const box = bounds(paths)
+  const scale = inkHeight / box.height
+  return {
+    paths: paths.map((d) => place(d, { scale, dx: margin - box.x0 * scale, dy: margin - box.y0 * scale })),
+    width: Math.ceil(box.width * scale + 2 * margin),
+    height: Math.round(inkHeight + 2 * margin),
+  }
+}
+
+/** Et eget ordmerke for de typografiske forslagene, ellers null. */
+export function wordmark(concept, values) {
+  return concept.wordmark ? framed(concept.wordmark(completeValues(concept, values)), 200, 28) : null
+}
+
+const LOCKUP = { height: 256, cap: 92, space: 44 }
+
+/** Symbolet ved siden av produktnavnet i nøytral skrift. */
+export function lockup(concept, values) {
+  const mark = symbol(concept, values)
+  const box = bounds(mark.paths)
+  const name = bounds(neutralWordmark)
+  const scale = LOCKUP.cap / 100
+  const margin = 20
+  const textX = margin + box.width + LOCKUP.space
+  // Navnet står midt på symbolet, målt på versalhøyden.
+  const baseline = (box.y0 + box.y1) / 2 + LOCKUP.cap / 2
+  return {
+    paths: [
+      ...mark.paths.map((d) => place(d, { dx: margin - box.x0 })),
+      place(neutralWordmark.join(''), { scale, dx: textX - name.x0 * scale, dy: baseline }),
+    ],
+    width: Math.ceil(textX + name.width * scale + margin),
+    height: LOCKUP.height,
+  }
+}
+
+/** Det forslaget først og fremst er: ordmerket hvis det har et, ellers symbolet. */
+export const primary = (concept, values) => wordmark(concept, values) ?? symbol(concept, values)
+
+/** Slik forslaget ser ut sammen med navnet. Et ordmerke er allerede navnet. */
+export const withName = (concept, values) => wordmark(concept, values) ?? lockup(concept, values)
+
+const paint = (paths, color) => paths.map((d) => `<path fill="${color}" d="${d}"/>`).join('')
+
+/** SVG til bruk i siden. Arver tekstfargen og er pynt for skjermlesere. */
+export const inline = ({ paths, width, height }) =>
+  `<svg viewBox="0 0 ${num(width)} ${num(height)}" aria-hidden="true" focusable="false">${paint(paths, 'currentColor')}</svg>`
+
+const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+/** En selvstendig SVG-fil. */
+export function file({ paths, width, height }, { title, color = '#000000', background = null }) {
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(width)} ${num(height)}" width="${num(width)}" height="${num(height)}" role="img" aria-labelledby="title">`,
+    `  <title id="title">${escape(title)}</title>`,
+    ...(background ? [`  <rect width="${num(width)}" height="${num(height)}" fill="${background}"/>`] : []),
+    ...paths.map((d) => `  <path fill="${color}" d="${d}"/>`),
+    '</svg>',
+    '',
+  ].join('\n')
+}

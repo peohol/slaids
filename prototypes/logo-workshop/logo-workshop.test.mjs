@@ -1,0 +1,100 @@
+/*
+ * Kjøres med `node --test prototypes/logo-workshop/logo-workshop.test.mjs` (ikke en del av Slaids' egne tester).
+ * Passer på det som ikke synes før det er for sent: ID-er, ytterverdier og filformatet.
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { concepts, families, originalValues } from './js/concepts/index.mjs'
+import { bounds, CANVAS } from './js/geometry/measure.mjs'
+import { file, lockup, symbol, wordmark } from './js/render.mjs'
+import { fromJson, merge, toJson, toMarkdown } from './js/state/exchange.mjs'
+import { emptyFeedback } from './js/state/store.mjs'
+
+const EDGE = 0.01
+
+function assertInside({ paths, width, height }, what) {
+  assert.ok(paths.length > 0, `${what} er tom`)
+  for (const d of paths) assert.doesNotMatch(d, /NaN|Infinity|undefined/, what)
+  const box = bounds(paths)
+  assert.ok(box.x0 >= -EDGE && box.y0 >= -EDGE && box.x1 <= width + EDGE && box.y1 <= height + EDGE, `${what} stikker utenfor`)
+}
+
+test('hvert forslag har unik ID i en kjent familie, og alle tekster', () => {
+  assert.equal(new Set(concepts.map(({ id }) => id)).size, concepts.length)
+  assert.equal(new Set(concepts.map(({ name }) => name)).size, concepts.length)
+  for (const { id, family, name, idea, strengths, weaknesses, controls } of concepts) {
+    assert.match(id, /^[A-Z]\d{2}$/)
+    assert.ok(families.some((f) => f.id === family), id)
+    for (const text of [name, idea, strengths, weaknesses]) assert.ok(text?.trim(), id)
+    assert.ok(controls.length > 0, id)
+    for (const { key, value, min, max } of controls) assert.ok(value >= min && value <= max, `${id} ${key}`)
+  }
+})
+
+test('alle kombinasjoner av ytterverdier gir hele tegninger på lerretet', () => {
+  for (const concept of concepts) {
+    const original = originalValues(concept)
+    const combinations = concept.controls.reduce(
+      (all, { key, min, max }) => all.flatMap((values) => [values, { ...values, [key]: min }, { ...values, [key]: max }]),
+      [original],
+    )
+    for (const values of combinations) {
+      const what = `${concept.id} ${JSON.stringify(values)}`
+      const mark = symbol(concept, values)
+      assert.equal(mark.width, CANVAS)
+      assertInside(mark, what)
+      assertInside(lockup(concept, values), `${what} med navn`)
+      if (concept.wordmark) assertInside(wordmark(concept, values), `${what} ordmerke`)
+    }
+  }
+})
+
+test('den eksporterte SVG-filen har bare fylte flater', () => {
+  const svg = file(symbol(concepts[0], {}), { title: 'A & B <c>' })
+  assert.match(svg, /<title id="title">A &amp; B &lt;c&gt;<\/title>/)
+  assert.doesNotMatch(svg, /stroke|mask|clip-path|<image|<text/)
+})
+
+const [first, second] = concepts
+const sample = () => ({
+  ...emptyFeedback(),
+  verdicts: { [first.id]: { favorite: true, rating: 4, comment: 'Fin\nform' }, [second.id]: { rejected: true }, [`${first.id}-v2`]: { rating: 5 } },
+  variants: [{ id: `${first.id}-v2`, concept: first.id, values: { ...originalValues(first), [first.controls[0].key]: first.controls[0].max } }],
+  drafts: { [second.id]: { [second.controls[0].key]: second.controls[0].min } },
+  highest: { [first.id]: 2 },
+})
+
+test('en eksportert fil gir de samme tilbakemeldingene tilbake', () => {
+  const { feedback, unknown } = fromJson(toJson(sample()))
+  assert.equal(unknown, 0)
+  assert.deepEqual(feedback, sample())
+  assert.deepEqual(merge(emptyFeedback(), feedback), sample())
+  assert.deepEqual(merge(sample(), feedback), sample())
+})
+
+test('en ulik variant med samme ID får neste nummer, og vurderingen følger med', () => {
+  const incoming = sample()
+  incoming.variants[0].values[first.controls[0].key] = first.controls[0].min
+  const merged = merge(sample(), incoming)
+  assert.deepEqual(merged.variants.map(({ id }) => id), [`${first.id}-v2`, `${first.id}-v3`])
+  assert.equal(merged.highest[first.id], 3)
+  assert.equal(merged.verdicts[`${first.id}-v3`].rating, 5)
+})
+
+test('fremmede og ødelagte filer avvises med forklaring', () => {
+  assert.throws(() => fromJson('{'), /gyldig JSON/)
+  assert.throws(() => fromJson('{"a":1}'), /ikke eksportert/)
+  const odd = JSON.stringify({ format: 'slaids-logoverksted', version: 1, verdicts: { Z99: { rating: 3 }, [first.id]: { rating: 9 } }, variants: [null, { id: 'x' }] })
+  const { feedback, unknown } = fromJson(odd)
+  assert.equal(unknown, 3)
+  assert.deepEqual(feedback, emptyFeedback())
+})
+
+test('teksten til Claude har med vurdering, kommentar og verdier', () => {
+  const text = toMarkdown(sample())
+  assert.match(text, new RegExp(`### ${first.id} .*favoritt.*4 av 5`))
+  assert.match(text, /> Fin\n> form/)
+  assert.match(text, /## Forkastet/)
+  assert.match(text, /```json/)
+  assert.match(toMarkdown(emptyFeedback()), /Ingen forslag er vurdert ennå/)
+})
