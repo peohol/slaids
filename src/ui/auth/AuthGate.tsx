@@ -12,6 +12,7 @@
 import { useEffect, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useSessionStore, type AccessStatus, type SessionStatus } from '../../state/session'
+import { SlaidsLogo } from '../components/SlaidsLogo'
 import { SignInView } from './SignInView'
 import { throttleWithTrailing } from './throttle'
 
@@ -191,7 +192,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <main className="auth" data-testid="auth-misconfigured">
         <div className="auth__card">
-          <h1 className="auth__title">Slaids</h1>
+          <h1 className="auth__title">
+            <SlaidsLogo height={36} />
+          </h1>
           <p className="error-text" role="alert">
             {error ?? 'Supabase-oppsettet er ufullstendig.'}
           </p>
@@ -204,7 +207,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <main className="auth" data-testid="auth-unavailable">
         <div className="auth__card">
-          <h1 className="auth__title">Slaids</h1>
+          <h1 className="auth__title">
+            <SlaidsLogo height={36} />
+          </h1>
           <p className="error-text" role="alert">
             {error ?? 'Fikk ikke kontakt med Supabase.'}
           </p>

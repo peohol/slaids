@@ -34,6 +34,8 @@ export default defineConfig({
     ssr: 'src/server/agent/index.ts',
     outDir: 'src/server/generated',
     emptyOutDir: false,
+    // Ikonene i `public/` hører til siden, ikke til serverfunksjonen.
+    copyPublicDir: false,
     target: 'node20',
     // Readable on purpose. This is a server bundle nobody downloads, and a
     // stack trace from production is worth more than the bytes.

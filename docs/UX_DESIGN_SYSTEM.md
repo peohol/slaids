@@ -107,6 +107,12 @@ Valgt-utseendet tegnes fra `aria-pressed`, så skjermleseren og øyet får samme
 - Ikoner krymper aldri i en knapp med lang tekst (`.btn > .icon { flex: none }`).
 - Dekorative SVG-er er `aria-hidden`; navnet står på knappen.
 
+### Logoen
+
+- Slaids' egen logo tegnes av `SlaidsLogo`, i fargene `--logo-from`, `--logo-to` og `--logo-name`. Den brukes med navn på innloggingen, i biblioteket og på en delt mappe, og som symbol alene i tilbakeknappen i editorens hovedlinje. Det kompakte skallet har bare pilen, så tittelen får plassen.
+- La det være minst én rute luft rundt logoen (en femdel av symbolets høyde). Under 20 px høyde brukes symbolet uten navn.
+- Faneikonet og ikonene til mobilens hjemskjerm er ferdige filer i `public/`, pekt på fra `index.html` og `manifest.webmanifest`.
+
 ### Menyknapp (fra U2)
 
 En knapp som åpner en meny viser ikon, navn og en liten pil ned, og sier `aria-haspopup="menu"` og `aria-expanded`. Menyen er appens ene kontekstmeny åpnet under knappen, så tastatur, fokusretur og plassering er de samme som overalt. Et nytt trykk på knappen lukker menyen. Viser knappen et valg (innholdstypen), står gjeldende valg som knappens tekst og som avhaket linje i menyen. Komponenten er felles (`src/ui/components/MenuButton.tsx`) og brukes også av inspektørens «Innholdstype». Når hovedlinjen blir smal, viker etikettene i fast rekkefølge (sekundære → menynavn → modusnavn) og ikonene blir stående; navnet ligger fortsatt i `aria-label` og verktøytipset.

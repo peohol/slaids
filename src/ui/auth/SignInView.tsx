@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSessionStore } from '../../state/session'
 import { authSessionStorage } from '../../supabase/authStorage'
 import type { AuthFailure } from '../../supabase/authErrors'
+import { SlaidsLogo } from '../components/SlaidsLogo'
 import {
   RESEND_COOLDOWN_SECONDS,
   SIGN_IN_CODE_LENGTH,
@@ -169,7 +170,7 @@ export function SignInView({ resume }: { resume?: ResumeSignIn } = {}) {
     return (
       <Root className="auth" data-testid="sign-in">
         <form className="auth__card" onSubmit={submitEmail} noValidate>
-          <h1 className="auth__title">{resume ? 'Logg inn igjen' : 'Slaids'}</h1>
+          <h1 className="auth__title">{resume ? 'Logg inn igjen' : <SlaidsLogo height={36} />}</h1>
           <p className="auth__subtitle">
             {resume
               ? 'Innloggingen din er utløpt eller avsluttet. Endringene dine er tatt vare på, og lagres så snart du er logget inn igjen.'
