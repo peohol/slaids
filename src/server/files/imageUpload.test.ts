@@ -325,7 +325,7 @@ describe('metadata', () => {
     const slide = await slideWithZones(1)
     const process = vi.fn(() => Promise.reject(new Error('Bildet er for stort til å behandles på serveren.')))
     slide.context.processRaster = process
-    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined)
+    const logg = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     files.set(
       'ferie',
       new Uint8Array(
@@ -337,6 +337,7 @@ describe('metadata', () => {
       ),
     )
     const receipt = await agentOperation<UploadedImage>(slide.context, 'upload_image', call(slide, 0, 'ferie'))
+    logg.mockRestore()
     // Uten forsøket er det ikke reserveveien som er prøvd.
     expect(process).toHaveBeenCalledOnce()
     expect(receipt.mimeType).toBe('image/png')
