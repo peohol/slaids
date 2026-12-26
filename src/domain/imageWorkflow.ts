@@ -30,7 +30,7 @@
  * before the file is in the deck.
  */
 
-import { checkImagePlan, resolveImagePlan } from './imagePlan'
+import { checkImagePlan, imageIsAwaited, resolveImagePlan } from './imagePlan'
 import type { Presentation } from './types'
 
 /**
@@ -51,7 +51,6 @@ export type ImageWorkflowStage =
   | 'plan-needs-repair'
   | 'awaiting-images'
   | 'images-in-deck'
-  | 'plan-outdated'
 
 /** How far the deck's raster flow has got, derived rather than remembered. */
 export interface ImageWorkflowStatus {
@@ -66,9 +65,9 @@ export interface ImageWorkflowStatus {
    */
   complete: boolean
   plannedImageCount: number
-  /** Planned entries whose zone holds a file. A fact about the deposit. */
+  /** Planned entries whose picture is in place. */
   depositedImageCount: number
-  /** Planned entries whose zone is still empty: what the brief asks for. */
+  /** Planned entries that wait for a picture, or for a new one: what the brief asks for. */
   awaitingFileCount: number
   /** What happens next, named as an action rather than as a state. */
   nextAction: string
@@ -151,7 +150,7 @@ const DELIVERY_STEPS: readonly string[] = [
  * not open for.
  *
  * Writing the image plan is what reconciles a deck — `syncImagePlaceholders`
- * stamps the numbers and reopens the deposit — and `setImagePlan` and
+ * stamps the numbers and reopens the deposit — and `updateImagePlan` and
  * `setImageContext` both run it. Everything else that can re-identify an order
  * does not: a moved slide changes an entry's number, a re-split zone changes
  * its measured shape, and either leaves a deck that needs pictures with a
@@ -170,9 +169,9 @@ function depositNote(presentation: Presentation): string {
      an instruction the system refuses to carry out. The way in is the ordinary
      one, a zone at a time. */
   if (status === 'abandoned') {
-    return ' Bildedeponeringen er forlatt for dette dekket og åpner ikke igjen, uansett hvor mange ganger bildeplanen skrives. Bildene settes inn én sone om gangen i stedet – si det til brukeren i stedet for å vise til deponeringen.'
+    return ' Bildedeponeringen er forlatt for dette dekket og åpner ikke igjen, uansett hva som endres i bildeplanen. Bildene settes inn én sone om gangen i stedet – si det til brukeren i stedet for å vise til deponeringen.'
   }
-  return ' Skriv bildeplanen på nytt før briefen gis videre, slik at Slaids åpner bildedeponeringen for filene – uten den har brukeren ingen steg å legge dem inn i.'
+  return ' Kall skriveverktøyet for bildeplanen før briefen gis videre, gjerne uten endringer, slik at Slaids åpner bildedeponeringen for filene – uten den har brukeren ingen steg å legge dem inn i.'
 }
 
 /**
@@ -183,14 +182,13 @@ function depositNote(presentation: Presentation): string {
  *
  * The order of the branches is the design. The plan's own checks come first, so
  * a deck with picture zones waiting and no plan at all — which plans zero
- * pictures — cannot report the cheapest mistake available as a delivery. A plan
- * with files in some of its zones and not others comes next: it no longer
- * describes what it claims to, and the brief composed from it would order a
- * picture that is already in the deck.
+ * pictures — cannot report the cheapest mistake available as a delivery. Et dekk
+ * med noen av bildene på plass venter på resten: briefen og deponeringen gjelder
+ * bare dem, så planen kan stå som den er.
  */
 export function composeImageWorkflowStatus(presentation: Presentation): ImageWorkflowStatus {
   const images = resolveImagePlan(presentation)
-  const deposited = images.filter((image) => image.filled).length
+  const deposited = images.filter((image) => !imageIsAwaited(image)).length
   const counts = {
     plannedImageCount: images.length,
     depositedImageCount: deposited,
@@ -216,9 +214,9 @@ export function composeImageWorkflowStatus(presentation: Presentation): ImageWor
     return status(
       'plan-needs-repair',
       false,
-      'Rett først det `issues` peker på, og skriv bildeplanen på nytt – tomme kontroller er en del av stoppkriteriet. Hent deretter den ferdige seriebriefen og gi den til brukeren i den samme arbeidsøkten.',
+      'Rett først det `issues` peker på i bildeplanen – tomme kontroller er en del av stoppkriteriet. Hent deretter den ferdige seriebriefen og gi den til brukeren i den samme arbeidsøkten.',
       [
-        'Rett det `issues` peker på, og skriv bildeplanen på nytt.',
+        'Rett det `issues` peker på i bildeplanen. Send bare oppføringene som skal endres.',
         ...(counts.awaitingFileCount > 0 ? DELIVERY_STEPS : []),
       ],
     )
@@ -238,38 +236,16 @@ export function composeImageWorkflowStatus(presentation: Presentation): ImageWor
     return status(
       'images-in-deck',
       true,
-      `Alle ${images.length} planlagte bildesoner har fått en fil. Rasterflyten er ferdig. Slaids ser aldri selve bildet, så dette er så langt dekket kan svare: se gjennom bildene i tillegg.`,
+      `Alle ${images.length} planlagte bilder er på plass. Rasterflyten er ferdig. Slaids ser aldri selve bildet, så dette er så langt dekket kan svare: se gjennom bildene i tillegg.`,
       [],
       [],
-    )
-  }
-
-  /*
-   * Some zones have their picture and some do not, which is a plan that no
-   * longer describes what it claims to.
-   *
-   * The brief is the whole plan, and the deposit expects one file per planned
-   * zone — so a plan that keeps a finished zone in it orders a picture that is
-   * already in the deck and asks the user for a file to overwrite it with. The
-   * way out is to rewrite the plan with the zones that are actually waiting,
-   * which is the same repair the deposit's own numbering needs.
-   */
-  if (deposited > 0) {
-    return status(
-      'plan-outdated',
-      false,
-      `${deposited} av ${images.length} planlagte bildesoner har alt en fil. Briefen bestiller hele planen, og deponeringen venter én fil per planlagt oppføring, så slik den står nå ber den om bilder dekket allerede har. Skriv bildeplanen på nytt med bare de bildesonene som fortsatt venter på en fil, og hent briefen etterpå.`,
-      [
-        'Skriv bildeplanen på nytt med bare de bildesonene som fortsatt venter på en fil.',
-        ...DELIVERY_STEPS,
-      ],
     )
   }
 
   return status(
     'awaiting-images',
     false,
-    `Bildeplanen er i orden, og ${images.length === 1 ? 'det ene bildet' : `alle ${images.length} bildene`} mangler fortsatt. Bildeplanen er et mellomsteg, ikke leveransen: hent den ferdige seriebriefen og gi den til brukeren ordrett i denne samme arbeidsøkten, sammen med hva hun gjør med den. Bildene lages utenfor Slaids, og å legge dem inn er brukerens steg i nettleseren – det venter du aldri på.${depositNote(
+    `Bildeplanen er i orden, og ${counts.awaitingFileCount} av ${images.length} planlagte bilder gjenstår. Bildeplanen er et mellomsteg, ikke leveransen: hent den ferdige seriebriefen og gi den til brukeren ordrett i denne samme arbeidsøkten, sammen med hva hun gjør med den. Bildene lages utenfor Slaids, og å legge dem inn er brukerens steg i nettleseren – det venter du aldri på.${depositNote(
       presentation,
     )}`,
     DELIVERY_STEPS,

@@ -707,7 +707,7 @@ function commit(
  * Hold a change back when it would end the deck's image deposit.
  *
  * Asked of the *prospective* document rather than of the command that produced
- * it: the question is only ever "are the numbered zones still 1‥N afterwards",
+ * it: the question is only ever "are the numbered zones still complete afterwards",
  * and that has one answer however the deck got there. A deck with no open
  * deposit is never held, so this costs a cheap predicate on the commands of
  * decks that have nothing to lose.
@@ -721,7 +721,8 @@ function holdDepositBreak(
   label: string,
 ): boolean {
   if (next === current) return false
-  if (!depositIsOpen(current) || depositIsOpen(next)) return false
+  // Er det siste bildet satt inn, er deponeringen ferdig, ikke brutt.
+  if (!depositIsOpen(current) || depositIsOpen(next) || next.imageDeposit?.status === 'completed') return false
   set({ pendingDepositBreak: { presentation: next, label } })
   return true
 }

@@ -48,6 +48,8 @@ export interface StoreAssetInput {
    * to `create_svg_asset` than "unknown file type".
    */
   declaredKind?: 'svg'
+  /** Avsenderen har oppgitt at bildet er laget av en bildegenerator. */
+  aiGenerated?: boolean
 }
 
 export interface StoredAssetResult {
@@ -141,6 +143,7 @@ export async function prepareAsset(
     height: size.height,
     isVector,
     contentHash: hash,
+    ...(input.aiGenerated ? { aiGenerated: true as const } : {}),
   }
   try {
     await context.repository.putAsset(input.presentationId, ref, bytesToBlob(bytes, ref.mimeType))

@@ -901,6 +901,39 @@ const migrate33to34: MigrationFn = (data) => ({ ...data, schemaVersion: 34 })
  */
 const migrate34to35: MigrationFn = (data) => ({ ...data, schemaVersion: 35 })
 
+/**
+ * v35 → v36: en oppføring i bildeplanen har en fast id og peker på innholdet i
+ * bildesonen (`contentId`) i stedet for på sliden og sonen.
+ *
+ * Id-en lages av sonens id. Et dokument migreres hver gang det leses, helt til
+ * noen lagrer det, og en tilfeldig id ville gitt det en ny revisjon hver gang.
+ * En oppføring uten sone beholder beskrivelsen og får `contentId: null`.
+ */
+const migrate35to36: MigrationFn = (data) => {
+  const next = { ...data, schemaVersion: 36 }
+  if (!Array.isArray(data.imagePlan)) return next
+  const contentIds = new Map<string, string>()
+  for (const slide of [...asArray(data.slides), ...asArray(data.sandboxSlides)]) {
+    if (isRecord(slide)) collectZoneContentIds(String(slide.id), slide.root, contentIds)
+  }
+  return {
+    ...next,
+    imagePlan: data.imagePlan.filter(isRecord).map(({ slideId, nodeId, ...entry }) => ({
+      ...entry,
+      id: `pi_${String(nodeId)}`,
+      contentId: contentIds.get(`${String(slideId)}::${String(nodeId)}`) ?? null,
+    })),
+  }
+}
+
+function collectZoneContentIds(slideId: string, node: unknown, into: Map<string, string>): void {
+  if (!isRecord(node)) return
+  if (isRecord(node.content) && typeof node.content.id === 'string') {
+    into.set(`${slideId}::${String(node.id)}`, node.content.id)
+  }
+  for (const child of asArray(node.children)) collectZoneContentIds(slideId, child, into)
+}
+
 function withoutLegacySteps(slide: unknown): unknown {
   if (!isRecord(slide) || !('presentationSteps' in slide)) return slide
   const { presentationSteps: _steps, ...rest } = slide
@@ -988,6 +1021,7 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
   32: migrate32to33,
   33: migrate33to34,
   34: migrate34to35,
+  35: migrate35to36,
 }
 
 export interface MigrationOptions {

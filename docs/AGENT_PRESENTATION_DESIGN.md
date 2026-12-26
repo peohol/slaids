@@ -225,6 +225,8 @@ Rasterbilder følger én standardflyt uansett hvor filene senere produseres. Age
 4. **Legg bildet inn i dekkets bildeplan** — én oppføring per bildesone, med motiv, komposisjon og utsnitt, faglige krav, og hva som skal unngås i akkurat det bildet. Motiv og komposisjon er påkrevd — motivet er det som skiller to bilder fra hverandre, og komposisjonen er det sonens format kontrolleres mot. Faglige krav og «unngå» er valgfrie, og briefen utelater dem når de er tomme.
 5. **Skriv dekkets felles bildekontekst** så snart minst ett rasterbilde planlegges — også om det bare er ett.
 
+Planen er **varig**. En oppføring blir stående når bildet er på plass, har en fast id, og følger bildet når slides og soner flyttes. Senere endringer sendes som bare den oppføringen og de feltene det gjelder. Skal et ferdig bilde lages på nytt, merkes det med `replace: true`, og `get_image_brief` med `imagePlanIds` gir bestillingen for akkurat det bildet. I en ny samtale viser `remainingOnly` hva som gjenstår.
+
 Slaids gjør resten: nummererer bildene i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri, setter plassholder-bildeteksten i hver ufylt bildesone — «Sett inn bilde 1 her», «Sett inn bilde 2 her» og så videre — og setter sammen den ferdige **seriebriefen** for hele dekket. Plassholderen forsvinner av seg selv når filen legges inn i sonen, så den blir aldri stående over det ferdige dekket.
 
 Bildeplanen skal være endelig før briefen gis videre. Fullfør først citations, øvrige innholdsendringer, validering og reparasjoner og den visuelle QA-en som kan endre bildesonene. Når bildesonene er stabile, les bildeplanen på nytt fra den endelige presentasjonstilstanden, og gi brukeren `brief` ordrett — én sammenhengende tekst hun kan kopiere. Det er leveransen for rasterbildene. Slaids har ingen egen bildegenerering og ingen bilde-API, og planlegger ingen.
@@ -274,10 +276,9 @@ Derfor svarer `plan_deck_images` og `get_image_brief` med `workflow`: hvor raste
 Stadiene:
 
 - **`no-planned-images`** — dekket planlegger ingen rasterbilder. Ferdig.
-- **`plan-needs-repair`** — `checkImagePlan` har funn. Kontrollene leses før enhver ferdig-gren, så reserverte bildesoner uten bildeplan, eller planfeil i et dekk der hver sone har fil, kan ikke rapporteres som en leveranse. Feilen rettes, planen skrives på nytt, og så gis briefen videre.
-- **`plan-outdated`** — noen av de planlagte bildesonene har alt en fil. Briefen bestiller hele planen, og deponeringen venter én fil per planlagt oppføring, så slik planen står bestiller den bilder dekket allerede har. Skriv planen på nytt med bare sonene som fortsatt venter.
-- **`awaiting-images`** — planen er i orden, og leveransen står igjen: gi brukeren briefen.
-- **`images-in-deck`** — hver planlagt bildesone har fått en fil. Ferdig.
+- **`plan-needs-repair`** — `checkImagePlan` har funn. Kontrollene leses før enhver ferdig-gren, så reserverte bildesoner uten bildeplan, eller planfeil i et dekk der hver sone har fil, kan ikke rapporteres som en leveranse. Oppføringene funnene peker på, rettes, og så gis briefen videre.
+- **`awaiting-images`** — planen er i orden, og noen bilder mangler eller skal byttes ut: gi brukeren briefen. Den bestiller bare de bildene.
+- **`images-in-deck`** — hver planlagt bildesone har fått en fil, og ingen er merket for utskifting. Ferdig.
 
 Det finnes to gyldige stopp, og ingen andre: brukeren har uttrykkelig bedt om å stoppe, eller det foreligger en konkret teknisk blokkering som navngis — hvilket kall, hvilken feil.
 
@@ -421,12 +422,12 @@ Begge malene bor i `src/domain/imagePlan.ts` og er dekket av tester. Utdragene o
 
 Slaids sjekker planen mot dekket og melder fra om:
 
-- en bildeoppføring som peker på en sone som ikke finnes lenger, eller ikke er en bildesone;
+- en bildeoppføring som ikke har noen bildesone lenger, verken på en slide eller i sandkassen;
 - en bildesone som venter på en fil uten at noen oppføring beskriver den;
 - en beskrivelse som oppgir et annet format enn sonen faktisk har — enten som et uttrykkelig formatuttrykk («panorama», «stående utsnitt», «liggende format», «portrettformat») eller som et skrevet forholdstall som ikke stemmer;
 - en tekst som viser til de andre bildene («samme utsnitt som forrige bilde», «alle bildene skal ha samme stil») — hvert nummer skal beskrive ett motiv som står på egne ben;
 - to oppføringer som i praksis beskriver samme motiv;
-- en plassholdertekst på sliden som ikke lenger sier det samme nummeret som briefen — det skjer når slides flyttes etter at planen ble skrevet, og rettes ved å skrive bildeplanen på nytt;
+- en plassholdertekst på sliden som ikke lenger sier det samme nummeret som briefen — det skjer når slides flyttes etter at planen ble skrevet, og rettes med et kall til `plan_deck_images` uten endringer;
 - planlagte bilder uten felles bildekontekst;
 - en felles bildekontekst som gjentar motivet til ett enkelt bilde.
 
@@ -697,7 +698,7 @@ Når første hele utkast står:
 1. Har semantisk like elementer fått lik visuell behandling gjennom hele presentasjonen?
 2. Passer fargevalgene til temaene og strukturen, og bærer de mening i stedet for å være dekorasjon?
 3. Har flere slides falt tilbake til det samme standardmønsteret uten god grunn?
-4. Er bildeplanen i samsvar med sonene: én oppføring per bildesone som venter på en fil, og ingen sone uten oppføring?
+4. Er bildeplanen i samsvar med sonene: én oppføring per planlagt bilde, og ingen ventende sone uten oppføring?
 5. Stemmer hvert planlagt motiv med formatet på sonen det skal ligge i?
 6. Er to planlagte bilder blitt så like at de i praksis beskriver nesten samme motiv?
 

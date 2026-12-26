@@ -191,6 +191,14 @@ export function withDepositIndex(panel: ImagePanel, index: number | null): Image
   return panel.depositIndex === index ? panel : { ...panel, depositIndex: index }
 }
 
+/** Innholdet uten merket for at bildet i det skal byttes ut. */
+export function withoutReplacementMark(content: ZoneContent): ZoneContent {
+  const panel = imagePanelOf(content)
+  if (!panel?.replacementWanted) return content
+  const { replacementWanted: _mark, ...rest } = panel
+  return withImagePanel(content, rest)
+}
+
 /**
  * Where a caption may hang, per content kind.
  *

@@ -59,6 +59,13 @@ const PROBLEM_TEXT: Record<DepositFileProblem, string> = {
   EXCESS: 'Det er flere bilder enn presentasjonen har plass til. Fjern de som ikke skal inn.',
 }
 
+/** Numrene slik de leses: `1–7` når de er sammenhengende, ellers `2, 5, 6`. */
+function numberList(numbers: readonly number[]): string {
+  const last = numbers.at(-1)
+  const consecutive = numbers.length > 2 && numbers.every((number, at) => number === numbers[0] + at)
+  return consecutive ? `${numbers[0]}–${last}` : numbers.join(', ')
+}
+
 export function ImageDepositModal({ onClose }: { onClose: () => void }) {
   const presentation = useEditorStore((state) => state.presentation)
   const replaceDocument = useEditorStore((state) => state.replaceDocument)
@@ -73,10 +80,13 @@ export function ImageDepositModal({ onClose }: { onClose: () => void }) {
 
   const images = useMemo(() => (presentation ? depositImages(presentation) : []), [presentation])
   const expected = images.length
+  /* Bildenes egne numre. Er noen av bildene alt på plass, er de ikke 1 til N. */
+  const numbers = useMemo(() => images.map((image) => image.index), [images])
+  const [first = 1, second = 2] = numbers
 
   const review = useMemo(
-    () => reviewDepositFiles(files.map((file) => file.name), expected),
-    [files, expected],
+    () => reviewDepositFiles(files.map((file) => file.name), numbers),
+    [files, numbers],
   )
 
   useEffect(() => {
@@ -349,19 +359,19 @@ export function ImageDepositModal({ onClose }: { onClose: () => void }) {
       <p className="hint" data-testid="image-deposit-order" data-mode={review.mode}>
         {files.length === 0 ? (
           <>
-            Heter filene <code>1</code>, <code>2</code>, <code>3</code> … opp til {expected}, leser
-            Slaids rekkefølgen av navnene. Heter de noe annet, setter du rekkefølgen selv etterpå.
+            Heter filene det samme som bildenumrene ({numberList(numbers)}), leser Slaids rekkefølgen av
+            navnene. Heter de noe annet, setter du rekkefølgen selv etterpå.
             Formatene kan gjerne være forskjellige.
           </>
         ) : review.mode === 'numbered' ? (
           <>
-            Rekkefølgen er lest fra filnavnene 1–{expected}. Rekkefølgen du valgte filene i betyr
+            Rekkefølgen er lest fra filnavnene {numberList(numbers)}. Rekkefølgen du valgte filene i betyr
             ingenting.
           </>
         ) : (
           <>
             Filnavnene angir ikke rekkefølgen. Dra bildene i riktig rekkefølge — det øverste blir
-            bilde 1, det neste bilde 2, og så videre.
+            bilde {first}{numbers.length > 1 && `, det neste bilde ${second}, og så videre`}.
           </>
         )}
       </p>
@@ -507,7 +517,7 @@ export function ImageDepositModal({ onClose }: { onClose: () => void }) {
             disabled={busy}
             onChange={(event) => setAcknowledgedFor(event.target.checked ? orderKey : null)}
           />{' '}
-          Rekkefølgen stemmer: bildet øverst er bilde 1, det neste bilde 2, og så videre.
+          Rekkefølgen stemmer: bildet øverst er bilde {first}, det neste bilde {second}, og så videre.
         </label>
       )}
     </Modal>

@@ -27,9 +27,10 @@ import {
   depositSlots,
   restampDepositNumbers,
   withoutDepositNumbers,
+  type DepositSlot,
   type ImageDeposit,
 } from '../imageDeposit'
-import { resolveImagePlan, imageZoneKey } from '../imagePlan'
+import { imageIsAwaited, imageZoneKey, resolveImagePlan } from '../imagePlan'
 import { touch } from '../presentation'
 import { err, ok, type Result } from '../result'
 import type { Presentation } from '../types'
@@ -59,9 +60,10 @@ import type { StructuralOptions } from './types'
  *    reopening for no reason — not a deck that genuinely has new pictures
  *    coming. `awaitsPictures` is that difference, asked of the deck rather than
  *    assumed;
- *  - a deck that **plans no pictures** loses its deposit and every number on
+ *  - a deck that **awaits no pictures** loses its deposit and every number on
  *    its panels — there is nothing to deposit;
- *  - anything else is stamped 1‥N in deck order and marked `pending`.
+ *  - ellers får sonene som venter på et bilde, bildets eget nummer i planen, og
+ *    deponeringen er `pending`. Bilder som er på plass, er ikke med.
  */
 export function openImageDeposit(presentation: Presentation): Presentation {
   const current = presentation.imageDeposit
@@ -69,8 +71,8 @@ export function openImageDeposit(presentation: Presentation): Presentation {
   if (current?.status === 'completed' && !awaitsPictures(presentation)) return presentation
 
   const numbers = new Map(
-    resolveImagePlan(presentation).map((image) => [
-      imageZoneKey(image.plan.slideId, image.plan.nodeId),
+    resolveImagePlan(presentation).filter(imageIsAwaited).map((image) => [
+      imageZoneKey(image.slideId, image.nodeId),
       image.number,
     ]),
   )
@@ -107,6 +109,36 @@ export function abandonImageDeposit(presentation: Presentation): Result<Presenta
   )
 }
 
+/**
+ * Dokumentet etter at bildet i én sone er satt inn for seg: nummeret er levert.
+ *
+ * Uten dette ville deponeringen fortsatt bedt om bildet, og skrevet over det
+ * som nettopp ble satt inn. Var det det siste, er deponeringen ferdig.
+ *
+ * Plassen leses av `before`, fordi nummeret forsvinner med det gamle bildet når
+ * hele innholdet i sonen byttes. Er bildet fortsatt merket for utskifting, for
+ * eksempel fordi den samme filen ble satt inn igjen, beholdes plassen.
+ */
+export function withoutDepositSlot(
+  before: Presentation,
+  presentation: Presentation,
+  zone: { slideId: string; nodeId: string },
+): Presentation {
+  const deposit = presentation.imageDeposit
+  const inZone = (slot: DepositSlot) => slot.slideId === zone.slideId && slot.nodeId === zone.nodeId
+  const slots = depositSlots(presentation)
+  if (deposit?.status !== 'pending' || !depositSlots(before).some(inZone)) return presentation
+  if (slots.some((slot) => inZone(slot) && !slot.filled)) return presentation
+  const numbers = new Map(slots.map((slot) => [imageZoneKey(slot.slideId, slot.nodeId), slot.index]))
+  numbers.delete(imageZoneKey(zone.slideId, zone.nodeId))
+  return withDeposit(
+    restampDepositNumbers(presentation, (slideId, nodeId) => numbers.get(imageZoneKey(slideId, nodeId)) ?? null),
+    numbers.size === 0
+      ? { ...deposit, status: 'completed' }
+      : { ...deposit, expectedCount: Math.max(0, deposit.expectedCount - 1) },
+  )
+}
+
 /** One file, and the number it was made for. */
 export interface DepositPlacement {
   index: number
@@ -119,8 +151,8 @@ export interface DepositPlacement {
  * One call for the whole set, deliberately: a deposit that landed halfway is
  * the state this workflow exists to prevent, and the way to not have it is to
  * refuse before the first write rather than to unwind after the third. So the
- * placements are checked against the deck's own numbered zones first — exactly
- * 1‥N, each once — and only then does anything move.
+ * placements are checked against the deck's own numbered zones first — each
+ * number once — and only then does anything move.
  *
  * Each file lands through `setImageAsset`, the same command the upload dialog
  * uses, so a placeholder caption is taken back and the fit guard is asked in
@@ -145,7 +177,7 @@ export function completeImageDeposit(
   if (byIndex.size !== slots.length || slots.some((slot) => !byIndex.has(slot.index))) {
     return err(
       'INVALID_ARGUMENT',
-      `Deponeringen må inneholde nøyaktig ett bilde for hvert nummer fra 1 til ${slots.length}.`,
+      `Deponeringen må inneholde nøyaktig ett bilde for hvert av numrene ${slots.map((slot) => slot.index).join(', ')}.`,
     )
   }
 
@@ -176,8 +208,7 @@ export function completeImageDeposit(
  * not a deck that genuinely has new pictures coming.
  */
 function awaitsPictures(presentation: Presentation): boolean {
-  const planned = resolveImagePlan(presentation)
-  return planned.length > 0 && planned.some((image) => !image.filled)
+  return resolveImagePlan(presentation).some(imageIsAwaited)
 }
 
 /** The document with a deposit, or with none. Absent means «never had one». */

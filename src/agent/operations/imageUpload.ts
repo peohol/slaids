@@ -28,7 +28,7 @@ import { MAX_ASSET_BYTES } from '../../domain/constants'
 import { imagePanelOf } from '../../domain/content'
 import { newAssetId } from '../../domain/ids'
 import { planIncoming, renameForMimeType } from '../../domain/imageOptimization'
-import { resolveImagePlan } from '../../domain/imagePlan'
+import { imageIsAwaited, resolveImagePlan, type PlannedImageStatus } from '../../domain/imagePlan'
 import { reconcileKeyframes } from '../../domain/keyframes/integrity'
 import { findLeaf } from '../../domain/layout'
 import { findContentSlide } from '../../domain/presentation'
@@ -40,6 +40,7 @@ import { bytesToBlob } from '../../persistence/blob'
 import { deleteAssetFile, resolveAmbiguousRegistration } from '../assetStore'
 import {
   ASSET_NAME_MAX_LENGTH,
+  aiGeneratedSchema,
   assetIdSchema,
   assetNameSchema,
   defineOperation,
@@ -97,6 +98,7 @@ const uploadImageInput = z.strictObject({
     .describe(
       'Bare når bildet i sonen skal byttes ut: id-en til bildet som vises der nå. Er det et annet bilde der, avvises kallet i stedet for å overskrive det.',
     ),
+  aiGenerated: aiGeneratedSchema.optional(),
   expectedRevision: expectedRevisionSchema.describe(
     'Revisjonen kallet bygger på. Utelat den når du laster opp flere bilder etter hverandre; en opptatt sone overskrives uansett ikke.',
   ),
@@ -132,8 +134,8 @@ export interface UploadedImage {
   alreadyPlaced: boolean
   /** Bildet som ble byttet ut. Filen finnes fortsatt i presentasjonen. */
   replacedAssetId: string | null
-  /** Bildets nummer i bildeplanen og hvor mange som gjenstår. `null` når sonen ikke er i planen. */
-  imagePlan: { number: number; remaining: number } | null
+  /** Oppføringen i bildeplanen og hvor mange bilder som gjenstår. `null` når sonen ikke er i planen. */
+  imagePlan: { imagePlanId: string; number: number; status: PlannedImageStatus; remaining: number } | null
   revision: string
 }
 
@@ -301,6 +303,7 @@ async function place(
     height: image.stored.height,
     isVector: false,
     contentHash: image.storedHash,
+    ...(input.aiGenerated ? { aiGenerated: true as const } : {}),
   }
   const upload: Upload = { ref, written: false }
 
@@ -461,7 +464,7 @@ function receipt(
   outcome: { deduplicated: boolean; alreadyPlaced: boolean },
 ): UploadedImage {
   const plan = resolveImagePlan(presentation)
-  const planned = plan.find(({ plan: entry }) => entry.slideId === input.slideId && entry.nodeId === input.nodeId)
+  const planned = plan.find((image) => image.slideId === input.slideId && image.nodeId === input.nodeId)
   return {
     success: true,
     presentationId: input.presentationId,
@@ -482,7 +485,12 @@ function receipt(
     ...outcome,
     replacedAssetId: outcome.alreadyPlaced ? null : (input.replaceAssetId ?? null),
     imagePlan: planned
-      ? { number: planned.number, remaining: plan.filter((entry) => !entry.filled).length }
+      ? {
+          imagePlanId: planned.plan.id,
+          number: planned.number,
+          status: planned.status,
+          remaining: plan.filter(imageIsAwaited).length,
+        }
       : null,
     revision: presentationRevision(presentation),
   }

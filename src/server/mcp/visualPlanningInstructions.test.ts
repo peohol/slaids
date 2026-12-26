@@ -134,12 +134,7 @@ describe('visual media planning instructions', () => {
 
     it('navngir hva stadiene krever, og hvilket som er reparasjon', () => {
       expect(MCP_INSTRUCTIONS).toMatch(/`plan-needs-repair`/)
-      expect(MCP_INSTRUCTIONS).toMatch(/`plan-outdated`/)
       expect(MCP_INSTRUCTIONS).toMatch(/`awaiting-images`/)
-      // A planned zone that already has a file is a plan to rewrite, because
-      // the brief orders the whole plan.
-      expect(MCP_INSTRUCTIONS).toMatch(/bare de sonene som fortsatt venter/i)
-      expect(MCP_INSTRUCTIONS).toMatch(/bestiller briefen bilder dekket allerede har/i)
     })
 
     it('lister fullføringskriteriene, alle sammen', () => {

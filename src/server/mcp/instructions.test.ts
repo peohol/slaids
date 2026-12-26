@@ -52,7 +52,6 @@ import {
   IMAGE_POLICY_SUMMARY,
   IMAGE_ROLES,
   IMAGE_USAGE_RULE,
-  IMAGE_WORKFLOW_CONTINUATION_RULE,
   IMPLICIT_CONTAINER_RULE,
   NAMED_UNITS,
   NATIVE_COMPOSITION_RULE,
@@ -584,12 +583,10 @@ describe('raster og vektor', () => {
     expect(IMAGE_BRIEF_RULE).toMatch(/«FELLES BILDEKONTEKST» øverst i seriebriefen, én gang/i)
   })
 
-  it('ber agenten skrive planen om når en planlagt sone alt har en fil', () => {
-    // The brief orders the whole plan, so a finished zone left in it is an
-    // order for a picture the deck already has.
-    expect(IMAGE_PLAN_RULE).toMatch(/Ikke ta med en bildesone som alt har en fil/i)
-    expect(IMAGE_WORKFLOW_CONTINUATION_RULE).toMatch(/`plan-outdated`/)
-    expect(IMAGE_WORKFLOW_CONTINUATION_RULE).toMatch(/bare de sonene som fortsatt venter/i)
+  it('lar planen stå når bilder kommer på plass, og ber om små endringer', () => {
+    expect(IMAGE_PLAN_RULE).toMatch(/en oppføring blir stående når bildet er på plass/i)
+    expect(IMAGE_PLAN_RULE).toMatch(/bestiller bare bildene som mangler eller er merket for utskifting/i)
+    expect(IMAGE_PLAN_RULE).toMatch(/aldri hele planen på nytt/i)
   })
 
   it('gir kontrollene et sluttpunkt, så de ikke blir en åpen forbedringssløyfe', () => {
@@ -796,7 +793,6 @@ describe('én regel, ett sted', () => {
     for (const stage of [
       'no-planned-images',
       'plan-needs-repair',
-      'plan-outdated',
       'awaiting-images',
       'images-in-deck',
     ]) {

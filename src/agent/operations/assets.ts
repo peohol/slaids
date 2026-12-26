@@ -25,6 +25,7 @@ import {
   setImageAsset,
   setZoneContent,
   usedAssetIds,
+  withoutDepositSlot,
 } from '../../domain/commands'
 import { createImage, imagePanelOf } from '../../domain/content'
 import { findLeaf } from '../../domain/layout'
@@ -40,6 +41,7 @@ import {
 import { deleteAssetFile, storeAsset, type StoredAssetResult } from '../assetStore'
 import {
   assetIdSchema,
+  aiGeneratedSchema,
   assetNameSchema,
   defineOperation,
   dispositionSchema,
@@ -62,6 +64,7 @@ const uploadAssetInput = z.strictObject({
   presentationId: presentationIdSchema,
   expectedRevision: expectedRevisionSchema,
   name: assetNameSchema,
+  aiGenerated: aiGeneratedSchema.optional(),
   content: fileContentSchema.describe(
     `${CONTENT_DESCRIPTION} In-process kan en kaller også sende bytes eller en Blob.`,
   ),
@@ -78,6 +81,7 @@ const uploadAssetTransportInput = z.strictObject({
   presentationId: presentationIdSchema,
   expectedRevision: expectedRevisionSchema,
   name: assetNameSchema,
+  aiGenerated: aiGeneratedSchema.optional(),
   content: transportFileContentSchema.describe(CONTENT_DESCRIPTION),
 })
 
@@ -100,6 +104,7 @@ export const uploadAsset = defineOperation({
       presentationId: input.presentationId,
       expectedRevision: input.expectedRevision,
       name: input.name,
+      aiGenerated: input.aiGenerated,
       bytes: bytes.value,
     })
   },
@@ -213,7 +218,7 @@ export const setZoneAsset = defineOperation({
         })
         if (!swapped.ok) return swapped
         return ok({
-          presentation: swapped.value,
+          presentation: withoutDepositSlot(presentation, swapped.value, input),
           value: {
             presentationId: input.presentationId,
             slideId: input.slideId,
@@ -237,7 +242,7 @@ export const setZoneAsset = defineOperation({
       if (!placed.ok) return placed
 
       return ok({
-        presentation: placed.value.presentation,
+        presentation: withoutDepositSlot(presentation, placed.value.presentation, input),
         value: {
           presentationId: input.presentationId,
           slideId: input.slideId,

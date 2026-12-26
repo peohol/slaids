@@ -4,6 +4,7 @@ import { err, ok, type Result } from '../result'
 import type { AssetRef, NodeId, Presentation } from '../types'
 import { hasAsset, registerAsset } from './assets'
 import { setImageAsset } from './content'
+import { withoutDepositSlot } from './imageDeposit'
 import { contentSlide } from './internal'
 import { setZoneContent } from './layout'
 import { outcome, type ContentDisposition, type StructuralOptions, type StructuralOutcome } from './types'
@@ -30,7 +31,7 @@ export function placeZoneImage(
 
   if (leaf.content && imagePanelOf(leaf.content)) {
     const updated = setImageAsset(registered.value, { ...input, assetId: input.asset.id })
-    return updated.ok ? ok(outcome(updated.value)) : updated
+    return updated.ok ? ok(outcome(withoutDepositSlot(presentation, updated.value, input))) : updated
   }
 
   return setZoneContent(registered.value, {

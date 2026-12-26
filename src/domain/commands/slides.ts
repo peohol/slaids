@@ -31,6 +31,7 @@ import {
 } from './fitGuard'
 import { FIT_TOLERANCE, MAX_IMAGE_CONTEXT_CHARS, SLIDE_TITLE_STYLES, TITLED_CARD_STYLES } from '../constants'
 import { FONT_SCALE_RANGE, SPACING_RANGE } from '../metrics'
+import { withCopiedPlanEntries } from '../plannedImages'
 import { syncImagePlaceholders } from './imagePlan'
 import type { StructuralOptions } from './types'
 import {
@@ -165,11 +166,12 @@ export function canDeleteSlide(presentation: Presentation, slideId: string): boo
 export function duplicateSlide(presentation: Presentation, slideId: string): Result<Presentation> {
   const index = slideIndexOf(presentation, slideId)
   if (index < 0) return err('SLIDE_NOT_FOUND', 'Fant ikke sliden.')
-  const duplicated = cloneSlide(presentation.slides[index])
+  const ids = new Map<string, string>()
+  const duplicated = cloneSlide(presentation.slides[index], ids)
   const slides = [...presentation.slides]
   slides.splice(index + 1, 0, duplicated)
   // A copy always lands after its original, so the first slide is untouched.
-  return withSlides(presentation, slides)
+  return withSlides(withCopiedPlanEntries(presentation, ids), slides)
 }
 
 /**

@@ -213,7 +213,7 @@ describe('analysing', () => {
   it('produces the result without writing anything, and reports what it would save', async () => {
     const repository = freshRepository()
     const original = bigFile(1)
-    const deck = deckWith(createLeaf(createImage('a_big')), [ref('a_big', original)])
+    const deck = deckWith(createLeaf(createImage('a_big')), [ref('a_big', original, { aiGenerated: true })])
     await seed(repository, deck, { a_big: original })
     const processor = fakeProcessor()
     const progress = vi.fn()
@@ -227,7 +227,7 @@ describe('analysing', () => {
     expect(outcome.after).toBe(realImages.png().byteLength)
     // The new reference describes the bytes that would be stored — size from
     // the bitstream, not from the plan — and a fresh id.
-    expect(outcome.ref).toMatchObject({ mimeType: 'image/png', width: 3, height: 2, byteSize: outcome.after })
+    expect(outcome.ref).toMatchObject({ mimeType: 'image/png', width: 3, height: 2, byteSize: outcome.after, aiGenerated: true })
     expect(outcome.ref.id).not.toBe('a_big')
     expect(outcome.ref.contentHash).toBe(await hashBytes(realImages.png()))
     expect(analysis.summary).toMatchObject({

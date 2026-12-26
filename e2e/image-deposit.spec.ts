@@ -26,7 +26,7 @@ import {
   zoneRects,
   chooseFromToolbarMenu,
 } from './helpers'
-import { setImagePlan } from '../src/domain/commands'
+import { setImagePlan } from '../src/domain/imagePlanFixture'
 import { createImage } from '../src/domain/content'
 import { createLeaf, createSplit } from '../src/domain/layout'
 import { createPresentation } from '../src/domain/presentation'

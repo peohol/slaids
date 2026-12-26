@@ -504,14 +504,15 @@ describe('.slaids backup', () => {
     const source = freshRepository()
     const base = samplePresentation()
     const slide = contentAt(base, 1)
-    const zone = createLeaf(createImage())
+    const picture = createImage()
+    const zone = createLeaf(picture)
     const presentation: Presentation = {
       ...base,
       imageContext: 'Dempet jordfargepalett, naturlig dagslys, ingen tekst i bildene.',
       imagePlan: [
         {
-          slideId: slide.id,
-          nodeId: zone.id,
+          id: 'pi_halvfigur',
+          contentId: picture.id,
           subject: 'Halvfigur av en voksen Homo erectus i et åpent landskap.',
           composition: 'Motivet i venstre tredjedel, blikket mot høyre.',
           requirements: 'Riktige kroppsproporsjoner for arten.',

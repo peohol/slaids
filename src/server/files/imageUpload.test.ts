@@ -182,7 +182,12 @@ describe('et bilde fra klienten til en sone', () => {
     const before = await contentOf(slide, 1)
     expect(before && docToPlainText(imagePanelOf(before)!.caption!.doc)).toBe('Sett inn bilde 2 her')
 
-    expect((await upload(slide, 1, 'blå')).imagePlan).toEqual({ number: 2, remaining: 1 })
+    expect((await upload(slide, 1, 'blå')).imagePlan).toEqual({
+      imagePlanId: expect.any(String),
+      number: 2,
+      status: 'placed',
+      remaining: 1,
+    })
 
     const after = await contentOf(slide, 1)
     if (after?.kind !== 'titled-image-card') throw new Error('Kortet mistet typen sin.')
@@ -190,7 +195,16 @@ describe('et bilde fra klienten til en sone', () => {
     expect(imagePanelOf(after)?.caption).toBeFalsy()
     const waiting = await contentOf(slide, 0)
     expect(waiting && docToPlainText(imagePanelOf(waiting)!.caption!.doc)).toBe('Sett inn bilde 1 her')
-    expect((await upload(slide, 0, 'rød')).imagePlan).toEqual({ number: 1, remaining: 0 })
+    expect((await upload(slide, 0, 'rød')).imagePlan).toMatchObject({ number: 1, remaining: 0 })
+  })
+
+  it('husker at bildet er laget av en bildegenerator, og bare når det er oppgitt', async () => {
+    const slide = await slideWithZones(2)
+    const generated = await upload(slide, 0, 'rød', { aiGenerated: true })
+    const other = await upload(slide, 1, 'blå')
+    const { assets } = await stored(slide)
+    expect(assets.find((asset) => asset.id === generated.assetId)?.aiGenerated).toBe(true)
+    expect(assets.find((asset) => asset.id === other.assetId)).not.toHaveProperty('aiGenerated')
   })
 
   it('beholder en ekte bildetekst og utsnittet når bildet byttes', async () => {

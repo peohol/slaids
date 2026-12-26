@@ -11,6 +11,7 @@ import { FONT_SCALE_RANGE, SPACING_RANGE } from './metrics'
 import {
   INTERACTIVE_STYLE_CONTRACTS,
   MAX_IMAGE_CONTEXT_CHARS,
+  MAX_IMAGE_SERIES_CHARS,
   MAX_PLANNED_IMAGES,
   MAX_PLANNED_IMAGE_FIELD_CHARS,
   REQUIRED_PLANNED_IMAGE_FIELDS,
@@ -59,7 +60,7 @@ import {
   presetsRefusal,
 } from './keyframes/model'
 
-export const CURRENT_SCHEMA_VERSION = 35
+export const CURRENT_SCHEMA_VERSION = 36
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/, 'Ugyldig fargeverdi')
 
@@ -185,6 +186,7 @@ export const imagePanelSchema = z.object({
      deck whose numbered zone was deleted stays openable and simply stops
      offering the deposit. See `domain/imageDeposit.ts`. */
   depositIndex: z.number().int().min(1).max(MAX_PLANNED_IMAGES).optional(),
+  replacementWanted: z.literal(true).optional(),
 })
 
 /**
@@ -557,11 +559,12 @@ export const assetRefSchema = z.object({
   /* Optional, and no schema version bump: a reference without it is a file
      nobody has hashed yet, not an older kind of document. See `assetHash.ts`. */
   contentHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  aiGenerated: z.literal(true).optional(),
 })
 
 /**
- * One planned picture: the zone it is for, and the four things the brief says
- * about it. See `domain/imagePlan.ts`.
+ * One planned picture: the content it is for, and the four things the brief says
+ * about it. See `domain/plannedImages.ts`.
  *
  * The motif and the composition are required *here* as well as on the command
  * that writes them, and that is not defensive duplication between internal
@@ -583,8 +586,9 @@ function planField(name: PlannedImageField) {
 }
 
 export const plannedImageSchema = z.object({
-  slideId: z.string().min(1),
-  nodeId: z.string().min(1),
+  id: z.string().min(1),
+  contentId: z.string().min(1).nullable(),
+  series: z.string().trim().min(1).max(MAX_IMAGE_SERIES_CHARS).optional(),
   subject: planField('subject'),
   composition: planField('composition'),
   requirements: planField('requirements'),

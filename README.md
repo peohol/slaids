@@ -1046,8 +1046,12 @@ andre, så det som kommer tilbake er det ene bildet.
 
 | Operasjon                                | Hva den gjør                                                        |
 | ---------------------------------------- | ------------------------------------------------------------------- |
-| `plan_deck_images`                       | hele bildeplanen: én oppføring per bildesone som venter på en fil, og den ferdige seriebriefen |
-| `get_image_brief`                        | bildeplanen slik den står, seriebriefen, kontrollene og deponeringsstatusen |
+| `plan_deck_images`                       | legger til, endrer og fjerner enkeltoppføringer i bildeplanen, og merker bilder for utskifting |
+| `get_image_brief`                        | hele bildeplanen eller bare det som gjenstår, bestillingen for ett bilde, seriebriefen, kontrollene og deponeringsstatusen |
+
+Bildeplanen er varig: beskrivelsene står når bildene er på plass, hver oppføring
+har en fast id, og den følger bildet når slides og soner flyttes. Briefen og
+deponeringen gjelder bare bildene som mangler eller er merket for utskifting.
 
 Agenten reserverer en sone ved å gi den innholdstypen `image` eller
 `titled-image-card` uten fil, og beskriver motivet i bildeplanen. Slaids

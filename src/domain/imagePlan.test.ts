@@ -23,7 +23,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { setImagePlan, syncImagePlaceholders } from './commands/imagePlan'
+import { syncImagePlaceholders, updateImagePlan } from './commands/imagePlan'
+import { setImagePlan, type NewPlannedImage } from './imagePlanFixture'
 import { setContentKind, setImageAsset, setImageCaption } from './commands/content'
 import { moveSlide } from './commands/slides'
 import { setImageContext } from './commands/slides'
@@ -47,7 +48,6 @@ import {
   resolveImagePlan,
   IMAGE_PROMPT_SECTION_HEADINGS,
   PLANNED_IMAGE_SECTION_HEADINGS,
-  type PlannedImage,
 } from './imagePlan'
 import type { LayoutNode, Presentation } from './types'
 
@@ -118,7 +118,7 @@ function deckOfPictures(count: number): {
   }
 }
 
-function entry(slideId: string, nodeId: string, subject: string): PlannedImage {
+function entry(slideId: string, nodeId: string, subject: string): NewPlannedImage {
   return {
     slideId,
     nodeId,
@@ -129,7 +129,7 @@ function entry(slideId: string, nodeId: string, subject: string): PlannedImage {
   }
 }
 
-function planned(deck: Presentation, entries: PlannedImage[]): Presentation {
+function planned(deck: Presentation, entries: NewPlannedImage[]): Presentation {
   const written = setImagePlan(deck, entries)
   if (!written.ok) throw new Error(`Forventet suksess: ${written.error.message}`)
   return written.value
@@ -194,7 +194,7 @@ describe('bildeplanen mot dekket', () => {
 
     const resolved = resolveImagePlan(written)
     expect(resolved.map((image) => image.number)).toEqual([1, 2, 3])
-    expect(resolved.map((image) => image.plan.nodeId)).toEqual(nodeIds)
+    expect(resolved.map((image) => image.nodeId)).toEqual(nodeIds)
   })
 
   it('stempler plassholderteksten med det samme nummeret briefen bruker', () => {
@@ -311,7 +311,7 @@ describe('bildeplanen mot dekket', () => {
   it('skriver ingenting når planen som sendes inn er den som allerede står der', () => {
     const { deck, slideId, nodeIds } = threeColumns()
     const written = planned(deck, [entry(slideId, nodeIds[0], 'Homo erectus i helfigur.')])
-    const again = setImagePlan(written, [entry(slideId, nodeIds[0], 'Homo erectus i helfigur.')])
+    const again = updateImagePlan(written, { changes: [entry(slideId, nodeIds[0], 'Homo erectus i helfigur.')] })
     expect(again.ok).toBe(true)
     if (again.ok) expect(again.value).toBe(written)
   })
@@ -361,7 +361,7 @@ describe('nummeret på sliden mot nummeret i briefen', () => {
     expect(moved.ok).toBe(true)
     if (!moved.ok) return
 
-    expect(resolveImagePlan(moved.value).map((image) => image.plan.nodeId)).toEqual([second, first])
+    expect(resolveImagePlan(moved.value).map((image) => image.nodeId)).toEqual([second, first])
     expect(captionOnAnySlide(moved.value, second)).toBe(placeholderCaption(2))
 
     const stale = checkImagePlan(moved.value).filter((issue) => issue.code === 'PLACEHOLDER_STALE')
