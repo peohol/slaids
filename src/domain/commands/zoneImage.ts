@@ -31,7 +31,7 @@ export function placeZoneImage(
 
   if (leaf.content && imagePanelOf(leaf.content)) {
     const updated = setImageAsset(registered.value, { ...input, assetId: input.asset.id })
-    return updated.ok ? ok(outcome(withoutDepositSlot(updated.value, input))) : updated
+    return updated.ok ? ok(outcome(withoutDepositSlot(presentation, updated.value, input))) : updated
   }
 
   return setZoneContent(registered.value, {

@@ -301,4 +301,14 @@ describe('deponeringen når bilder settes inn ett om gangen', () => {
     expect(done.imageDeposit?.status).toBe('completed')
     expect(depositSlots(done)).toEqual([])
   })
+
+  it('beholder plassen når den samme filen settes inn igjen', () => {
+    const { deck, zones, ids } = plannedDeck()
+    const all = zones.reduce((next, zone, index) => withImage(next, zone, `a_${index}`), deck)
+    const marked = change(all, { id: ids[1], replace: true })
+    const again = withImage(marked, zones[1], 'a_1')
+    expect(depositSlots(again).map((slot) => slot.index)).toEqual([2])
+    expect(depositIsOpen(again)).toBe(true)
+    expect(withImage(again, zones[1], 'a_ny').imageDeposit?.status).toBe('completed')
+  })
 })

@@ -27,6 +27,7 @@ import {
   depositSlots,
   restampDepositNumbers,
   withoutDepositNumbers,
+  type DepositSlot,
   type ImageDeposit,
 } from '../imageDeposit'
 import { imageIsAwaited, imageZoneKey, resolveImagePlan } from '../imagePlan'
@@ -113,15 +114,21 @@ export function abandonImageDeposit(presentation: Presentation): Result<Presenta
  *
  * Uten dette ville deponeringen fortsatt bedt om bildet, og skrevet over det
  * som nettopp ble satt inn. Var det det siste, er deponeringen ferdig.
+ *
+ * Plassen leses av `before`, fordi nummeret forsvinner med det gamle bildet når
+ * hele innholdet i sonen byttes. Er bildet fortsatt merket for utskifting, for
+ * eksempel fordi den samme filen ble satt inn igjen, beholdes plassen.
  */
 export function withoutDepositSlot(
+  before: Presentation,
   presentation: Presentation,
   zone: { slideId: string; nodeId: string },
 ): Presentation {
   const deposit = presentation.imageDeposit
+  const inZone = (slot: DepositSlot) => slot.slideId === zone.slideId && slot.nodeId === zone.nodeId
   const slots = depositSlots(presentation)
-  const delivered = slots.find((slot) => slot.slideId === zone.slideId && slot.nodeId === zone.nodeId)
-  if (deposit?.status !== 'pending' || !delivered) return presentation
+  if (deposit?.status !== 'pending' || !depositSlots(before).some(inZone)) return presentation
+  if (slots.some((slot) => inZone(slot) && !slot.filled)) return presentation
   const numbers = new Map(slots.map((slot) => [imageZoneKey(slot.slideId, slot.nodeId), slot.index]))
   numbers.delete(imageZoneKey(zone.slideId, zone.nodeId))
   return withDeposit(

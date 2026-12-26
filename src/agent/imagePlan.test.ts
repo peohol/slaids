@@ -5,6 +5,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { MAX_IMAGE_SERIES_CHARS } from '../domain/constants'
+import { depositIsOpen } from '../domain/imageDeposit'
 import type { ImageBriefView } from './operations/deck'
 import {
   agentOperation,
@@ -154,6 +155,15 @@ describe('get_image_brief', () => {
     const done = await read(deck)
     expect(done.images[0]).toMatchObject({ imagePlanId: deck.ids[0], status: 'placed', assetId: next })
     expect(done.workflow.complete).toBe(true)
+    expect(done.deposit?.status).toBe('completed')
+  })
+
+  it('holder deponeringen i takt når en fil settes inn med set_zone_asset', async () => {
+    const deck = await plannedDeck()
+    expect((await read(deck)).deposit).toEqual({ status: 'pending', expectedCount: 3 })
+    await fill(deck, 0, 'teal')
+    expect((await read(deck)).deposit).toEqual({ status: 'pending', expectedCount: 2 })
+    expect(depositIsOpen(await storedPresentation(deck.context, deck.presentationId))).toBe(true)
   })
 
   it('finner igjen et bilde som er parkert, og melder det når bildesonen er borte for godt', async () => {

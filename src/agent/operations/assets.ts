@@ -25,6 +25,7 @@ import {
   setImageAsset,
   setZoneContent,
   usedAssetIds,
+  withoutDepositSlot,
 } from '../../domain/commands'
 import { createImage, imagePanelOf } from '../../domain/content'
 import { findLeaf } from '../../domain/layout'
@@ -217,7 +218,7 @@ export const setZoneAsset = defineOperation({
         })
         if (!swapped.ok) return swapped
         return ok({
-          presentation: swapped.value,
+          presentation: withoutDepositSlot(presentation, swapped.value, input),
           value: {
             presentationId: input.presentationId,
             slideId: input.slideId,
@@ -241,7 +242,7 @@ export const setZoneAsset = defineOperation({
       if (!placed.ok) return placed
 
       return ok({
-        presentation: placed.value.presentation,
+        presentation: withoutDepositSlot(presentation, placed.value.presentation, input),
         value: {
           presentationId: input.presentationId,
           slideId: input.slideId,
