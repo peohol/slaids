@@ -11,6 +11,8 @@ export default defineConfig({
     ssr: 'src/server/share/index.ts',
     outDir: 'src/server/generated',
     emptyOutDir: false,
+    // Ikonene i `public/` hører til siden, ikke til serverfunksjonen.
+    copyPublicDir: false,
     target: 'node20',
     minify: false,
     rollupOptions: {

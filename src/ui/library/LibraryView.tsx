@@ -51,6 +51,7 @@ import { defaultThemeTemplate, startInThemeTemplate } from '../editor/themeTempl
 import type { Folder, Presentation, PresentationSummary } from '../../domain/types'
 import { copyToClipboard } from '../components/clipboard'
 import { Icon } from '../components/Icon'
+import { SlaidsLogo } from '../components/SlaidsLogo'
 import { formatBytes, formatSlideCount } from '../format'
 import { Tooltip } from '../components/Tooltip'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -464,7 +465,9 @@ export function LibraryView({ onOpen }: { onOpen: (id: string, options?: OpenOpt
     <div className="library">
       <header className="library__header">
         <div>
-          <h1 className="library__title">Slaids</h1>
+          <h1 className="library__title">
+            <SlaidsLogo height={30} />
+          </h1>
           <p className="library__subtitle">Presentasjoner med matematisk stram soneinndeling.</p>
           {pdfProgress && (
             <p className="library__subtitle" role="status" data-testid="pdf-export-status">

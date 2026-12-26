@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchSharedFolder, type SharedDeckAddress, type SharedFolderOutcome } from '../../sharing/shareClient'
 import { formatSlideCount } from '../format'
 import { Icon } from '../components/Icon'
+import { SlaidsLogo } from '../components/SlaidsLogo'
 import { SharedDeck, SharedLinkNotFound, SharedMessage, useLinkPrivacyMeta } from './SharedPresentationView'
 
 /** Where in `history.state` the open deck is remembered. */
@@ -102,7 +103,7 @@ function SharedFolder({ token }: { token: string }) {
   return (
     <div className="shared-folder" data-testid="shared-folder">
       <header className="shared-folder__header">
-        <span className="shared-folder__brand">Slaids</span>
+        <SlaidsLogo height={22} />
         <h1 className="shared-folder__title" data-testid="shared-folder-name">
           <Icon name="folder" size={22} /> {outcome.value.name}
         </h1>

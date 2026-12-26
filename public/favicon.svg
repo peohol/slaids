@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="title">
+  <title id="title">Slaids</title>
+  <style>@media (prefers-color-scheme:dark){stop:first-of-type{stop-color:#37b7c9}stop:last-of-type{stop-color:#b6f06a}}</style>
+  <linearGradient id="overgang-10" gradientUnits="userSpaceOnUse" x1="7" y1="1" x2="25" y2="31"><stop stop-color="#0a6b7c"/><stop offset="1" stop-color="#3a9d4a"/></linearGradient>
+  <path fill="url(#overgang-10)" d="M7 7A6 6 0 0 1 13 1L31 1L31 13L7 13Z"/>
+  <path fill="url(#overgang-10)" d="M1 19L25 19L25 25A6 6 0 0 1 19 31L1 31Z"/>
+</svg>

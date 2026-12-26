@@ -95,6 +95,11 @@
   --chrome-warning-soft: light-dark(rgba(184, 84, 16, 0.1), rgba(224, 160, 58, 0.14));
   --chrome-success: light-dark(#17763e, #4fc27e);
 
+  /* Slaids' egen logo (`SlaidsLogo`): symbolets overgang og navnet. */
+  --logo-from: light-dark(#0a6b7c, #37b7c9);
+  --logo-to: light-dark(#3a9d4a, #b6f06a);
+  --logo-name: light-dark(#0c2a30, #ffffff);
+
   /* Type scale (UI only; the slide has its own). */
   --text-xs: 11.5px;
   --text-sm: 12.5px;
@@ -313,6 +318,29 @@ textarea {
   cursor: pointer;
   white-space: nowrap;
   transition: background 120ms ease, border-color 120ms ease;
+}
+
+/* Slaids' egen logo (`SlaidsLogo`). */
+.slaids-logo {
+  display: block;
+  flex: none;
+}
+
+/* Som sidens overskrift: minst én rute luft (en femdel av høyden) til teksten under. */
+h1 > .slaids-logo {
+  margin-bottom: 6px;
+}
+
+.slaids-logo__from {
+  stop-color: var(--logo-from);
+}
+
+.slaids-logo__to {
+  stop-color: var(--logo-to);
+}
+
+.slaids-logo__name {
+  fill: var(--logo-name);
 }
 
 /* A long label gives way before the icon does: an icon squeezed to nothing is
@@ -2131,16 +2159,9 @@ button.palette__swatch {
 .shared-folder__header {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
   max-width: 1100px;
   margin: 0 auto 22px;
-}
-
-.shared-folder__brand {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--chrome-text-dim);
 }
 
 .shared-folder__title {
