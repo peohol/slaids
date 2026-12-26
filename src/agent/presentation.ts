@@ -203,9 +203,12 @@ export interface Mutation<T> {
  * free — which is what keeps "which zone did not fit?" from being answered
  * differently by each operation.
  */
-export interface MutationRequest {
-  presentationId: string
+export interface MutationRequest extends MutationTarget {
   expectedRevision?: string
+}
+
+export interface MutationTarget {
+  presentationId: string
   slideId?: string
   nodeId?: string
 }
@@ -342,10 +345,10 @@ function zoneRect(
  * the command reported is the more precise one — the fit guard can refuse a
  * command because of a zone on a slide nobody mentioned.
  */
-function describeFailure(
+export function describeFailure(
   presentation: Presentation,
   error: DomainError,
-  request: MutationRequest,
+  request: MutationTarget,
   context: AgentContext,
 ): AgentError {
   const details: Record<string, unknown> = {

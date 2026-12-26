@@ -55,9 +55,10 @@ describe('operasjonskatalogen', () => {
     for (const name of names) expect(name).toMatch(/^[a-z][a-z0-9_]*$/)
   })
 
-  it('inneholder de to dørene bilder kommer inn gjennom, og ingen bildegenerering', () => {
+  it('inneholder dørene bilder kommer inn gjennom, og ingen bildegenerering', () => {
     const names = operations.map((operation) => operation.name)
     expect(names).toContain('upload_asset')
+    expect(names).toContain('upload_image')
     expect(names).toContain('create_svg_asset')
     expect(names).toContain('set_zone_asset')
     expect(names.some((name) => /generate.*image|image.*generate/.test(name))).toBe(false)

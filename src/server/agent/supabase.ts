@@ -26,6 +26,8 @@ import type { AgentContext } from '../../agent/types'
 import { AGENT_AUDIT_TABLE, hashAgentToken } from '../../persistence/agentTokens'
 import type { SupabaseAgentTokens } from '../../persistence/agentTokens'
 import { SupabaseSlaidsRepository } from '../../persistence/supabaseRepository'
+import { fetchClientFile } from '../files/clientFile'
+import { sharpRasterProcess } from '../files/raster'
 import type { AgentAuditRecord, AgentAuditSink } from './audit'
 import type { AgentApiConfig } from './config'
 import { JwksCache, authenticateOAuthToken, type OAuthResourceConfig } from './oauth'
@@ -158,6 +160,8 @@ export function agentContextFor(
     sharing: repository,
     themeTemplates: repository,
     gradientLibrary: { repository, owner: principal.ownerId },
+    fetchFile: fetchClientFile,
+    processRaster: sharpRasterProcess,
     ...(preview ? { preview } : {}),
   }
 }

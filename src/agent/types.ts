@@ -15,6 +15,7 @@
 import type { z } from 'zod'
 import type { ContentFitChecker, TitleFitChecker } from '../domain/fit'
 import type { GeometryOptions } from '../domain/geometry'
+import type { RasterProcess } from '../domain/rasterOptimization'
 import type { DomainError, DomainErrorCode } from '../domain/result'
 import type {
   GradientLibraryRepository,
@@ -81,6 +82,16 @@ export type AgentOwnErrorCode =
   /** The deployment has no renderer to draw a preview with; see `preview.ts`. */
   | 'PREVIEW_UNAVAILABLE'
   | 'PREVIEW_FAILED'
+  /** Installasjonen kan ikke hente filer en klient peker på; se `operations/imageUpload.ts`. */
+  | 'FILE_TRANSFER_UNAVAILABLE'
+  /** Filfeltet inneholder ikke en adresse Slaids kan hente noe fra. */
+  | 'FILE_REFERENCE_INVALID'
+  /** Filen ligger på en vert Slaids ikke henter filer fra. */
+  | 'FILE_HOST_NOT_ALLOWED'
+  /** Den midlertidige adressen er utløpt eller avvist. */
+  | 'FILE_UNAVAILABLE'
+  /** Nedlastingen ble avbrutt eller svarte ikke i tide. */
+  | 'FILE_DOWNLOAD_FAILED'
   | 'INTERNAL_ERROR'
 
 export type AgentErrorCode = DomainErrorCode | AgentOwnErrorCode
@@ -158,7 +169,24 @@ export interface AgentContext {
    * correct a composition that is not the one anybody will see.
    */
   preview?: SlidePreviewRenderer
+  /**
+   * Henter en fil klienten peker på med en midlertidig adresse. Hvilke verter
+   * som er lov, avgjøres der den er laget. Uten svarer opplastingen
+   * `FILE_TRANSFER_UNAVAILABLE`.
+   */
+  fetchFile?: RemoteFileFetcher
+  /**
+   * Tegner og koder rasterfiler, der miljøet kan det. Uten lagres filen som
+   * den er, eventuelt med metadata fjernet.
+   */
+  processRaster?: RasterProcess
 }
+
+/**
+ * Bytene bak en midlertidig adresse, eller en feil som aldri gjengir adressen:
+ * den kan gi tilgang til filen for den som leser den.
+ */
+export type RemoteFileFetcher = (address: string, maxBytes: number) => Promise<AgentResult<Uint8Array>>
 
 /**
  * One semantic operation.
@@ -190,6 +218,16 @@ export interface AgentOperation<Input, Output> {
    * request can contain. Absent means the two are the same.
    */
   transportInput?: z.ZodType
+  /**
+   * Toppfelt i `input` som er filer klienten selv overfører. Et transportlag
+   * med en filmekanisme må si hvilke felt det gjelder.
+   */
+  fileParams?: readonly string[]
+  /**
+   * `false` for en skriving som aldri ødelegger noe som var der. Utelatt betyr
+   * at den kan gjøre det.
+   */
+  destructive?: false
   run(context: AgentContext, input: Input): Promise<AgentResult<Output>>
 }
 

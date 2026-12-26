@@ -255,10 +255,14 @@ describe('dørene inn til assetlageret', () => {
     const known = new Set([...INTERNAL_COPIES, ...REPOSITORY_LAYER].map((name) => join(...name.split('/'))))
     // The import clause, so a mention in a comment cannot stand in for a call.
     const usesTheDoor = /import\s*\{[^}]*\bacceptAsset\b[^}]*\}\s*from/
+    // `optimizeRaster` slipper bare ut filer den selv har sendt gjennom døren.
+    const optimizer = readFileSync(join(ROOT, 'domain', 'rasterOptimization.ts'), 'utf8')
+    expect(optimizer).toMatch(usesTheDoor)
+    const usesTheOptimizer = /import\s*\{[^}]*\boptimizeRaster\b[^}]*\}\s*from/
     const offenders = sourceFiles(ROOT)
       .filter((file) => {
         const source = readFileSync(file, 'utf8')
-        return /\bputAsset\s*\(/.test(source) && !usesTheDoor.test(source)
+        return /\bputAsset\s*\(/.test(source) && !usesTheDoor.test(source) && !usesTheOptimizer.test(source)
       })
       .map((file) => relative(process.cwd(), file))
       .filter((name) => !known.has(name))

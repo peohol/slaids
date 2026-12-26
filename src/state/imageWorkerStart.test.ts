@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MODULE_UNAVAILABLE_MESSAGE } from './appVersion'
 import { createRasterProcessor } from './imageOptimization'
-import type { RasterJob } from './imagePipeline'
+import type { RasterJob } from '../domain/rasterOptimization'
 
 describe('arbeideren som ikke kan startes (sak #261)', () => {
   /** En arbeider hvis fil ikke finnes: nettleseren sender én `error` uten melding. */

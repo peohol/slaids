@@ -57,6 +57,11 @@ AVIF som Node-bundelen ikke kan lese; ingen byte lastes opp for å behandles,
 og ingen ekstern tjeneste er involvert. Uten worker-støtte kjører samme kode i
 hovedtråden.
 
+Bilder en KI-klient laster opp med `upload_image`, er aldri innom nettleseren.
+De behandles på serveren med sharp (`src/server/files/raster.ts`) etter de samme
+reglene, men beskjæres aldri og dimensjoneres som om de kunne fylle en hel slide.
+Se `IMPLEMENTATION_PLAN.md` §44, «Direkte bildeoverføring».
+
 Rekkefølgen ved skriving er den som gjør operasjonen trygg:
 
 1. de nye filene lagres under nye id-er, uten at noe peker på dem;

@@ -889,7 +889,7 @@ museklikk eller databasetilgang:
 | `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `keyframes` nøkkelbilder som trolig ikke virker som ment |
 | `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `keyframe` slik den ser ut i ett nøkkelbilde, ellers med alt innhold |
 
-For bilder finnes det nøyaktig to dører inn, to steder et bilde kan stå, to
+For bilder finnes det tre dører inn, to steder et bilde kan stå, to
 operasjoner for å bestemme hvordan et bilde som fyller sonen er beskåret, og én
 vei ut igjen:
 
@@ -897,6 +897,7 @@ vei ut igjen:
 | ------------------- | ------------------------------------------------------ | ------------------------------ |
 | `upload_asset`      | metadata + filinnhold (base64, bytes, blob)            | `assetId`                      |
 | `create_svg_asset`  | `name` + `svgMarkup`                                   | `assetId`                      |
+| `upload_image`      | slide og sone + en fil klienten overfører              | bildet i sonen, med kvittering |
 | `set_zone_asset`    | `assetId` + slide og sone                              | bildet som hele sonens innhold |
 | `set_zone_text`     | en `image`-blokk med `assetId`, blant tekstblokkene    | bildet stående i teksten       |
 | `set_image_focus`   | `x` og `y` mellom 0 og 1                               | utsnittet                      |
@@ -995,8 +996,13 @@ rasterbilder, skal briefen vente til presentasjonen er ferdig validert og
 bildesonene er stabile; agenten leser da bildeplanen på nytt fra den endelige
 presentasjonstilstanden og gir brukeren `brief` ordrett. Selve bildene lages i
 en egen samtale, og de ferdige filene kommer inn gjennom brukerens
-bildedeponering i nettleseren. Slaids har ingen egen bildegenerering, ingen
-bilde-API og ingen filbro, og planlegger ingen.
+bildedeponering i nettleseren. Slaids har ingen egen bildegenerering og ingen
+bilde-API, og planlegger ingen.
+
+Ber brukeren uttrykkelig om det, kan en klient som både lager bilder og kan
+overføre filer – ChatGPT – laste dem opp selv med `upload_image`, ett bilde per
+kall, rett inn i sonen. Det er foreløpig et tilvalg: standardflyten over gjelder
+til overføringen er bekreftet i praksis.
 
 **Skillet som betyr noe er én oppgave med N filer, ikke N oppgaver.** Begge
 feilene er sett. Først ble en plan på åtte bilder sendt videre som én jobb, og
@@ -1554,7 +1560,14 @@ Over JSON – og dermed over MCP, som ikke har noen annen meldingsform – er
 `{"encoding":"text","data":"<svg …>"}` er den andre halvdelen, for tekstformater.
 En data-URL er også gyldig som `data`.
 
-Grensen er `SLAIDS_AGENT_MAX_REQUEST_BYTES`, 4 MB som standard, og den gjelder
+En MCP-klient med egen filmekanisme trenger ikke base64. `upload_image` har
+filfeltet `file`, meldt til ChatGPT gjennom `openai/fileParams`: klienten fyller
+det med en midlertidig adresse, og serveren henter filen (inntil 25 MB) selv.
+Den henter bare fra ChatGPTs egne verter, og adressen lagres aldri og gjengis
+aldri i svar, feil eller logg. Se `IMPLEMENTATION_PLAN.md` §44, «Direkte
+bildeoverføring».
+
+Grensen for innhold i selve forespørselen er `SLAIDS_AGENT_MAX_REQUEST_BYTES`, 4 MB som standard, og den gjelder
 hele forespørselen. Base64 er en tredjedel større enn filen, så en MCP-klient
 kommer opp i taket ved rundt 3 MB fil – og over MCP finnes det ingen annen
 meldingsform å bytte til, så svaret sier det rett ut og oppgir den største

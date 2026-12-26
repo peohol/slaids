@@ -20,38 +20,8 @@
  */
 
 import { rasterFacts } from '../domain/imageMetadata'
-import { encodingChoices, isPhotographic, type PictureTraits } from '../domain/imageOptimization'
-import type { Size } from '../domain/geometry'
-import type { Rect } from '../domain/types'
-
-/** One file, and what to draw of it. */
-export interface RasterJob {
-  bytes: Uint8Array
-  mimeType: string
-  /** The size the document believes the file is — the plan's coordinate space. */
-  natural: Size
-  /** The part to keep, in `natural` pixels. Fractional where the frame is. */
-  source: Rect
-  /** The size to draw it at. Never larger than `source`. */
-  target: Size
-  /** The pixels came through a lossy codec; see `PictureTraits`. */
-  lossySource: boolean
-}
-
-export interface RasterResult {
-  bytes: Uint8Array
-  mimeType: string
-  width: number
-  height: number
-  /** What was read off the pixels before the container was chosen. */
-  traits: PictureTraits
-}
-
-/**
- * How many pixels a sample reads to decide whether a picture is a photograph.
- * Spread evenly over the picture; enough to be stable, few enough to be free.
- */
-const SAMPLE_BUDGET = 50_000
+import { encodingChoices, type PictureTraits } from '../domain/imageOptimization'
+import { readTraits, type RasterJob, type RasterResult } from '../domain/rasterOptimization'
 
 /**
  * Below this ratio between what is drawn from and what is drawn to, one draw is
@@ -76,11 +46,7 @@ export async function processRaster(job: RasterJob): Promise<RasterResult> {
   try {
     const { canvas, context } = draw(bitmap, job)
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-    const traits: PictureTraits = {
-      hasAlpha: hasTransparentPixel(pixels),
-      photographic: isPhotographic(samplePixels(pixels)),
-      lossySource: job.lossySource,
-    }
+    const traits = readTraits(pixels, job.lossySource)
     const encoded = await encodeSmallest(canvas, traits)
     return { ...encoded, width: canvas.width, height: canvas.height, traits }
   } finally {
@@ -169,50 +135,6 @@ function release(canvas: Canvas | null): void {
   if (!canvas) return
   canvas.width = 0
   canvas.height = 0
-}
-
-/* ------------------------------------------------------------------ *
- * Looking at the pixels
- * ------------------------------------------------------------------ */
-
-function hasTransparentPixel(pixels: ImageData): boolean {
-  const { data } = pixels
-  for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) return true
-  return false
-}
-
-/**
- * The two numbers `isPhotographic` judges: how flat the picture is, and how
- * many colours it uses. Read on a grid so a large picture costs the same as a
- * small one.
- *
- * A pixel is flat when it is identical to the pixel on its right *and* the one
- * below it — the signature of a fill, a background, a run of the same colour.
- * Both neighbours, because a gradient is identical along one axis and not the
- * other, and a gradient is not flat: it is exactly the kind of area a lossy
- * codec handles well and a lossless one does not.
- */
-export function samplePixels(pixels: ImageData): { flatFraction: number; distinctFraction: number } {
-  const { width, height, data } = pixels
-  const stride = Math.max(1, Math.floor(Math.sqrt((width * height) / SAMPLE_BUDGET)))
-  const colours = new Set<number>()
-  let samples = 0
-  let flat = 0
-  const same = (a: number, b: number): boolean =>
-    data[a] === data[b] &&
-    data[a + 1] === data[b + 1] &&
-    data[a + 2] === data[b + 2] &&
-    data[a + 3] === data[b + 3]
-  for (let y = 0; y + 1 < height; y += stride) {
-    for (let x = 0; x + 1 < width; x += stride) {
-      const at = (y * width + x) * 4
-      colours.add((data[at] << 16) | (data[at + 1] << 8) | data[at + 2])
-      samples += 1
-      if (same(at, at + 4) && same(at, at + width * 4)) flat += 1
-    }
-  }
-  const counted = Math.max(1, samples)
-  return { flatFraction: flat / counted, distinctFraction: colours.size / counted }
 }
 
 /* ------------------------------------------------------------------ *

@@ -16,6 +16,7 @@ import { sectionOperations } from './operations/sections'
 import { deckOperations } from './operations/deck'
 import { fontOperations } from './operations/fonts'
 import { gradientOperations } from './operations/gradients'
+import { imageUploadOperations } from './operations/imageUpload'
 import { interactiveOperations } from './operations/interactive'
 import { editKeyframesOperation, keyframeOperations, setKeyframesOperation } from './operations/keyframes'
 import { layoutOperations } from './operations/layout'
@@ -69,6 +70,7 @@ export const operations: readonly AnyAgentOperation[] = [
   ...referenceOperations,
   ...sharingOperations,
   ...assetOperations,
+  ...imageUploadOperations,
   ...validationOperations,
   ...previewOperations,
 ]
@@ -105,6 +107,10 @@ export interface OperationDescription {
    * describes them can never disagree — they read the same field.
    */
   requiredScopes: AgentScope[]
+  /** Toppfeltene som er filer klienten overfører. Tom for alle andre operasjoner. */
+  fileParams: string[]
+  /** Om skrivingen kan ødelegge noe som var der. Alltid `false` for en lesing. */
+  destructive: boolean
 }
 
 export function describeOperations(): OperationDescription[] {
@@ -118,6 +124,8 @@ export function describeOperation(operation: AnyAgentOperation): OperationDescri
     summary: operation.summary,
     mutates: operation.mutates,
     requiredScopes: [...operation.scopes],
+    fileParams: [...(operation.fileParams ?? [])],
+    destructive: operation.mutates && operation.destructive !== false,
     inputSchema: z.toJSONSchema(operation.transportInput ?? operation.input, {
       io: 'input',
       unrepresentable: 'throw',

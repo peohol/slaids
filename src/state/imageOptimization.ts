@@ -36,20 +36,23 @@
  * this file testable in a runtime with no canvas.
  */
 
-import { acceptAsset } from '../domain/assetIngress'
 import { hashBytes } from '../domain/assetHash'
 import { mergeDuplicateAssets, replaceAssetUses, replacedAssetId, usedAssetIds } from '../domain/commands'
 import { newAssetId } from '../domain/ids'
-import { rasterFacts, stripRasterMetadata } from '../domain/imageMetadata'
 import {
   identityPlan,
-  isWorthKeeping,
   planOptimization,
   renameForMimeType,
   type AssetPlan,
   type OptimizationScope,
   type RasterPlan,
 } from '../domain/imageOptimization'
+import {
+  optimizeRaster,
+  type RasterFile,
+  type RasterJob,
+  type RasterResult,
+} from '../domain/rasterOptimization'
 import { presentationRevision } from '../domain/revision'
 import type { AssetRef, Presentation } from '../domain/types'
 import { bytesEqual } from '../persistence/assetDedupe'
@@ -57,7 +60,6 @@ import { blobToBytes, bytesToBlob } from '../persistence/blob'
 import type { SlaidsRepository, StoredAsset } from '../persistence/repository'
 import { loadAppModule, moduleLoadError } from './appVersion'
 import { forgetCachedAsset, primeAssetCache } from './assets'
-import type { RasterJob, RasterResult } from './imagePipeline'
 
 /* ------------------------------------------------------------------ *
  * The processor
@@ -374,40 +376,16 @@ async function analyzeAsset(
     if (!asset) return { kind: 'failed', message: 'Filen finnes ikke i lagringen.' }
     const bytes = await blobToBytes(asset.blob)
     const original = bytes.byteLength
-    const facts = rasterFacts(bytes, ref.mimeType)
-    if (facts.animated) return { kind: 'optimal', reason: 'animated' }
-
-    const pixelsChange = plan.raster.crop || plan.raster.downscale
-    // A file that came through a lossy codec is only redrawn when its pixels
-    // change anyway: re-encoding the same pixels lossily would cost a
-    // generation of artefacts for bytes, and losslessly would gain none.
-    if (pixelsChange || !facts.lossy) {
-      const redrawn = await redraw(ref, bytes, plan.raster, facts.lossy, processor)
-      if (redrawn && isWorthKeeping(original, redrawn.bytes.byteLength, pixelsChange)) {
-        // «Compressed differently» is what the dialog says when the container
-        // changed, when lossy pixels went through a lossy codec again, or when
-        // the same pixels were re-encoded for the bytes alone.
-        const recompressed = redrawn.mimeType !== ref.mimeType || facts.lossy || !pixelsChange
-        return optimized(ref, redrawn, plan.raster, original, recompressed)
-      }
-      // A crop or a downscale that came back no smaller is a result nobody
-      // asked for; the metadata alone may still be worth dropping.
+    const file = { bytes, mimeType: ref.mimeType, width: ref.width, height: ref.height }
+    const result = await optimizeRaster(file, plan.raster, (job) => processor.process(job))
+    switch (result.kind) {
+      case 'redrawn':
+        return optimized(ref, result.file, plan.raster, original, result.recompressed)
+      case 'stripped':
+        return optimized(ref, result.file, identityPlan(ref), original, false)
+      case 'unchanged':
+        return { kind: 'optimal', reason: result.reason }
     }
-
-    const stripped = stripRasterMetadata(bytes, ref.mimeType)
-    if (stripped) {
-      const accepted = acceptAsset(stripped, { raster: 'bitstream' })
-      if (accepted.ok) {
-        return optimized(
-          ref,
-          { bytes: accepted.value.bytes, mimeType: accepted.value.mimeType, ...accepted.value.size },
-          identityPlan(ref),
-          original,
-          false,
-        )
-      }
-    }
-    return { kind: 'optimal', reason: 'no-gain' }
   } catch (error) {
     return {
       kind: 'failed',
@@ -416,48 +394,9 @@ async function analyzeAsset(
   }
 }
 
-interface Redrawn {
-  bytes: Uint8Array
-  mimeType: string
-  width: number
-  height: number
-}
-
-/**
- * The file through the pipeline, and the result validated at the same door
- * every stored file passes: a complete bitstream, with its size read out of
- * it rather than out of the plan. `null` when the browser could not encode
- * anything usable.
- */
-async function redraw(
-  ref: AssetRef,
-  bytes: Uint8Array,
-  raster: RasterPlan,
-  lossySource: boolean,
-  processor: RasterProcessor,
-): Promise<Redrawn | null> {
-  const result = await processor.process({
-    // A copy: the processor may transfer the buffer away, and the original
-    // bytes are still needed for the metadata fallback.
-    bytes: bytes.slice(),
-    mimeType: ref.mimeType,
-    natural: { width: ref.width, height: ref.height },
-    source: raster.source,
-    target: raster.target,
-    lossySource,
-  })
-  const accepted = acceptAsset(result.bytes, { raster: 'bitstream' })
-  if (!accepted.ok) return null
-  return {
-    bytes: accepted.value.bytes,
-    mimeType: accepted.value.mimeType,
-    ...accepted.value.size,
-  }
-}
-
 async function optimized(
   ref: AssetRef,
-  result: Redrawn,
+  result: RasterFile,
   raster: RasterPlan,
   before: number,
   recompressed: boolean,

@@ -125,6 +125,8 @@ export interface HarnessOptions {
    * the registry rather than from a deck.
    */
   refuseContext?: boolean
+  /** Andre avhengigheter testen trenger, som filhenting. */
+  context?: Partial<AgentContext>
   /** Gi eieren et gradientbibliotek i sitt eget lager, som i produksjon. */
   gradientLibrary?: boolean
 }
@@ -162,6 +164,7 @@ export function harness(options: HarnessOptions = {}): Harness {
       repository,
       ...(options.preview ? { preview: options.preview } : {}),
       ...(options.gradientLibrary ? { gradientLibrary: { repository, owner: null } } : {}),
+      ...options.context,
     }
     contexts.set(ownerId, built)
     return built

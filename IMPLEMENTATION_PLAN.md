@@ -435,8 +435,13 @@ fra den endelige presentasjonstilstanden og gir brukeren `brief` **ordrett**, so
 én sammenhengende tekst. At planen finnes i verktøyresponsen er ikke en
 overlevering; leveransen er først gjort når briefen faktisk står i svaret til
 brukeren, sammen med hva hun skal gjøre med den. Endres bildeplanen etterpå,
-hentes briefen på nytt. Slaids har ingen egen bildegenerering, ingen bilde-API og
-ingen filbro, og planlegger ingen — issue #89 er lukket som `not planned`.
+hentes briefen på nytt. Slaids har ingen egen bildegenerering og ingen bilde-API,
+og planlegger ingen — issue #89 er lukket som `not planned`.
+
+**Unntaket** er at brukeren uttrykkelig ber agenten lage bildene selv og laste
+dem opp. Da legges hvert bilde direkte i sonen sin med `upload_image` (§44,
+«Direkte bildeoverføring»), og verken briefen eller deponeringen brukes. Dette
+er et tilvalg til overføringen er bekreftet i en reell test i ChatGPT.
 
 ### Én bildeoppgave, N separate filer
 
@@ -6591,8 +6596,9 @@ sammen, og bare de telles i optimaliseringens «før»: en ubrukt fil
 optimaliseres aldri, og å fjerne den er opprydningens sak (se under). Bare
 innenfor én presentasjon: filer eies av presentasjonen og slettes med den.
 
-**Livssyklus og atomisitet.** Pikselarbeidet skjer i nettleseren, i en Web
-Worker (`src/state/imageWorker.ts`, `imagePipeline.ts`) med `createImageBitmap`
+**Livssyklus og atomisitet.** Når et bilde optimaliseres fra editoren, skjer
+pikselarbeidet i nettleseren, i en Web Worker
+(`src/state/imageWorker.ts`, `imagePipeline.ts`) med `createImageBitmap`
 og `OffscreenCanvas`; nettleseren har dekodere for alle formatene Slaids lagrer,
 og ingen byte forlater maskinen. Analysen (`analyzeImages`) produserer de
 faktiske resultatbytene i minnet og skriver ingenting; dialogen viser derfor
@@ -9497,7 +9503,7 @@ set_image_focus(zoneId, x, y)
 set_image_caption(zoneId, position, spans, color)
 ```
 
-Assetopplasting og plassering er separate operasjoner. Et opplastet asset skal derfor kunne gjenbrukes og inspiseres før det plasseres.
+Assetopplasting og plassering er separate operasjoner. Et opplastet asset skal derfor kunne gjenbrukes og inspiseres før det plasseres. `upload_image` er unntaket: den gjør begge i ett kall for en klient som kan overføre filer (se «Direkte bildeoverføring»).
 
 En fil med nøyaktig samme bytes som en presentasjonen alt har, lagres ikke igjen:
 `upload_asset` og `create_svg_asset` svarer med den eksisterende filens `assetId`
@@ -9543,6 +9549,55 @@ agenten genererer eller skaffer bildet
 ```
 
 Slaids er dermed **mottaker, validerer, lagrer og renderer** bildet, men er ikke bildeleverandør.
+
+#### Direkte bildeoverføring
+
+En språkmodell kan ikke skrive ut et bilde på flere megabyte som base64. En
+klient med egen filmekanisme bruker derfor `upload_image`, som overfører, lagrer
+og plasserer ett bilde i ett kall (`src/agent/operations/imageUpload.ts`).
+
+**Overføringen.** Operasjonen erklærer hvilke felt som er filer (`fileParams`),
+og MCP-laget publiserer det som `openai/fileParams`. ChatGPT fyller feltet med
+`download_url`, `file_id`, `mime_type` og `file_name`, og serveren henter filen
+(`AgentContext.fetchFile`, `src/server/files/clientFile.ts`). Adressen kommer fra
+kallet og er ikke til å stole på: bare https på standardporten, bare
+`chatgpt.com` og `*.oaiusercontent.com`, hver omdirigering kontrolleres på nytt,
+med tidsgrense og `MAX_ASSET_BYTES` som tak. Adressen lagres aldri, og ingen feil
+gjengir mer enn vertsnavnet. Filen går så gjennom `acceptAsset` som alle andre.
+SVG avvises med henvisning til `create_svg_asset`.
+
+**Optimaliseringen** følger de samme reglene som i §26
+(`src/domain/rasterOptimization.ts`), med sharp på serveren i stedet for
+nettleserens lerret (`src/server/files/raster.ts`). Forskjellen er planen
+(`planIncoming`): filen beskjæres aldri og dimensjoneres som om den kunne fylle
+en hel slide, uansett hvor liten sonen er nå, så utsnitt, zoom og layout kan
+endres etterpå uten at bildet må lages på nytt. Et bilde i ChatGPTs vanlige
+størrelse beholder derfor alle pikslene sine, og bare beholderen endres. En fil
+som alt er komprimert med tap, komprimeres ikke på nytt. Kan serveren ikke
+behandle filen, lagres den som den er; er den ødelagt, avvises den.
+
+**Plasseringen** er `placeZoneImage`, den samme kommandoen som når brukeren
+slipper en fil i en sone. Innholdstype, korttittel, utsnitt, ekte bildetekst og
+nøkkelbilder beholdes, og plassholderteksten forsvinner. Registreringen og
+plasseringen lagres i samme skriving, og sonen kontrolleres både før filen hentes
+og på et ferskt dokument rett før lagringen.
+
+**Gjentakelse og kappløp.** Viser sonen alt akkurat denne filen – som mottatt
+eller som lagret – er svaret `alreadyPlaced: true` uten at noe skrives, også når
+`expectedRevision` er blitt gammel. Uten `expectedRevision` prøves en konflikt på
+nytt mot et ferskt dokument, så flere bilder kan lastes opp samtidig; med den er
+konflikten svaret. Et annet bilde i sonen gir `TARGET_OCCUPIED` med
+`currentAssetId`, og byttes bare når `replaceAssetId` er nettopp det bildet. Den
+gamle filen blir liggende i fillisten, og derfor er verktøyet meldt som
+ikke-ødeleggende (`destructiveHint: false`). En fil som ble skrevet uten å bli
+registrert, fjernes av `resolveAmbiguousRegistration`.
+
+**Kvitteringen** skiller mellom `received`, `stored` og `placed`, og bærer
+størrelsene før og etter, mål, `deduplicated` og `revision`. En feil bærer det
+samme skillet i `details.transfer`. Er sonen i bildeplanen, følger nummeret og
+antallet som gjenstår med. Bildepaneler har ikke alternativ tekst, og
+bildeplanens oppføringer har ingen egen id; operasjonen tar derfor imot ingen av
+delene.
 
 Første støttede rasterformater bør være:
 
@@ -9709,6 +9764,7 @@ slaids_set_image_caption
 slaids_add_reference
 slaids_upload_asset
 slaids_create_svg_asset
+slaids_upload_image
 slaids_validate_slide
 slaids_validate_presentation
 ```
@@ -10199,7 +10255,7 @@ Fase 1, 2, 3, 4 og 5 er på plass, og flaten er siden utvidet i to runder (se
 #### Én dør inn til assetlageret
 
 En fil blir et asset gjennom flere innganger – editorens opplastingsdialog,
-`upload_asset`, `create_svg_asset`, en `.slaids`-backup – og alle ender med de
+`upload_asset`, `create_svg_asset`, `upload_image`, en `.slaids`-backup – og alle ender med de
 samme bytene i det samme lageret, tegnet av den samme rendereren. Hvilken vei en
 fil kom, skal derfor ikke avgjøre hva Slaids godtar eller hvilke bytes som
 lagres. `acceptAsset` i `src/domain/assetIngress.ts` avgjør det, én gang, for
@@ -10246,7 +10302,7 @@ Det eneste som varierer mellom dørene, er hvordan *raster* måles, og det er
 nettleserens dekoder og ikke en andre policy:
 
 - `raster: 'bitstream'` – `imageFile.ts` går gjennom hele filen og størrelsen tas
-  ut av den. Hodeløse dører: `upload_asset`, `create_svg_asset`.
+  ut av den. Hodeløse dører: `upload_asset`, `create_svg_asset`, `upload_image`.
 - `raster: 'caller'` – bytene beholdes som de er, og størrelsen kommer fra en
   kilde døren allerede har. To dører kvalifiserer, av samme grunn: noen har
   allerede dekodet dette bildet. Editoren har nettleseren, som er den ene
@@ -10447,8 +10503,8 @@ Fire ting gjør dette til én modell og ikke to:
   remapper den, uten at noen av dem trengte å lære en agentspesifikk
   referanse å kjenne.
 - **Aldri bytes i tekstformatet.** Blokken navngir en fil som allerede ligger i
-  presentasjonen; `upload_asset` og `create_svg_asset` er fortsatt de to eneste
-  dørene bytes kommer inn gjennom. Derfor krever det ingen `assets:write` å vise
+  presentasjonen; `upload_asset`, `create_svg_asset` og `upload_image` er de
+  eneste dørene bytes kommer inn gjennom. Derfor krever det ingen `assets:write` å vise
   en fil som allerede finnes: ingenting skrives til, leses fra eller fjernes fra
   fillageret, og en referanse til en fil er en helt vanlig redigering av
   dokumentet. Å legge filscopet på `set_zone_text` ville gitt hver eneste

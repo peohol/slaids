@@ -37,6 +37,7 @@ import {
   IMAGE_GENERATION_RULE,
   IMAGE_POLICY_SUMMARY,
   IMAGE_USAGE_RULE,
+  DIRECT_IMAGE_UPLOAD_RULE,
   IMAGE_WORKFLOW_CONTINUATION_RULE,
   KEYFRAMES_RULE,
   NATIVE_COMPOSITION_RULE,
@@ -104,6 +105,7 @@ Design før geometri:
 - **Rasterflyten er fast, ikke en fallback.** ${RASTER_WORKFLOW_RULE}
 - **Hele bildeserien bestilles én gang, som N separate filer.** ${IMAGE_GENERATION_RULE}
 - **Bildeplanen er et mellomsteg, ikke leveransen.** ${IMAGE_WORKFLOW_CONTINUATION_RULE}
+- **Unntak: brukeren ber deg lage og laste opp bildene selv.** ${DIRECT_IMAGE_UPLOAD_RULE}
 - **Kilder går gjennom referansesystemet, ikke gjennom en egen slide.** ${REFERENCE_SYSTEM_RULE}
 - **Fit er redaksjonell tilbakemelding.** Hvis innhold ikke får plass, kort ned og prioriter først. Sjekk deretter grouping, vekter og trestruktur. Del sliden hvis den egentlig gjør flere kommunikative jobber. Ikke prøv å bevare all kildetekst ved å gjøre layouten stadig tettere.
 - **Strukturell validering er ikke sluttkontrollen.** ${VISUAL_QA_RULE}
@@ -135,7 +137,7 @@ Reglene som avgjør om et kall lykkes:
 - **Alt må få plass.** En endring som ville skjult innhold blir avvist før den lagres, med feilkoden CONTENT_DOES_NOT_FIT og hvor mange piksler som ble til overs. Svaret er å korte ned teksten, dele sonen annerledes eller gi den mer plass – ikke å prøve på nytt.
 - **Skriv mot det du leste.** Hver lesing svarer med en revisjon. Send den med på neste endring, så får du CONFLICT i stedet for å overskrive noen som skrev i mellomtiden. Da leser du på nytt før du prøver igjen.
 - **Du sender aldri editorens interne JSON.** Tekst er navngitte blokker med spans; en sitering er en referanse-id, ikke et tall du skriver selv.
-- **Rasterfiler er vanlige assets.** Selve rasterfilen produseres utenfor Slaids-agent-API-et og legges deretter i den reserverte sonen. Slaids har ingen egen bildegenerering, ingen bilde-API og ingen filbro, og planlegger ingen. En diagrammatisk figur skriver du selv som SVG-markup til sonen den hører hjemme i, aldri som en hel slide.
+- **Rasterfiler er vanlige assets.** Selve rasterfilen produseres utenfor Slaids-agent-API-et og legges deretter i den reserverte sonen. Slaids har ingen egen bildegenerering og ingen bilde-API, og planlegger ingen. En diagrammatisk figur skriver du selv som SVG-markup til sonen den hører hjemme i, aldri som en hel slide.
 - **Bildebriefen skriver du ikke selv.** Slaids teller bildene, nummererer dem, måler aspect ratio fra hver sones geometri og setter sammen den ferdige seriebriefen for hele dekket – de felles reglene, den felles bildekonteksten og én nummerert seksjon per bildeoppføring. Du skriver den felles bildekonteksten og motivene; alt det andre er avledet, og en aspect ratio du oppgir i fritekst er nettopp det som gjør bestilling og sone uenige.
 
 Kontrollpunkter før du leverer:
