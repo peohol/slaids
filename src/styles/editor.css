@@ -67,6 +67,13 @@
   min-width: 0;
 }
 
+/* Tilbakepilen og Slaids-symbolet er én knapp. */
+.toolbar .toolbar__back {
+  width: auto;
+  padding: 0 6px;
+  gap: 4px;
+}
+
 .toolbar__identity {
   display: flex;
   flex-direction: column;

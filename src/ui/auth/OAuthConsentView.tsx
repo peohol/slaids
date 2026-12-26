@@ -35,6 +35,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { OAUTH_AUTHORIZATION_ID_PARAM } from '../../routing'
 import { getSupabaseClient } from '../../supabase/client'
+import { SlaidsLogo } from '../components/SlaidsLogo'
 
 /** What the screen is showing right now. One value, so no two can disagree. */
 type ConsentState =
@@ -180,7 +181,9 @@ export function OAuthConsentView({
     return (
       <main className="auth" data-testid="oauth-consent-empty">
         <div className="auth__card">
-          <h1 className="auth__title">Slaids</h1>
+          <h1 className="auth__title">
+            <SlaidsLogo height={36} />
+          </h1>
           <p className="hint">
             Denne siden vises når en app ber om tilgang til presentasjonene dine. Det er ingen
             forespørsel å svare på akkurat nå.
@@ -194,7 +197,9 @@ export function OAuthConsentView({
     return (
       <main className="auth" data-testid="oauth-consent-error">
         <div className="auth__card">
-          <h1 className="auth__title">Slaids</h1>
+          <h1 className="auth__title">
+            <SlaidsLogo height={36} />
+          </h1>
           <p className="error-text" role="alert">
             {state.message}
           </p>
@@ -207,7 +212,9 @@ export function OAuthConsentView({
   return (
     <main className="auth" data-testid="oauth-consent">
       <div className="auth__card">
-        <h1 className="auth__title">Slaids</h1>
+        <h1 className="auth__title">
+          <SlaidsLogo height={36} />
+        </h1>
         <p className="auth__subtitle">
           <strong data-testid="oauth-consent-client">{state.clientName}</strong> ber om tilgang til
           presentasjonene dine.

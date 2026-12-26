@@ -21,6 +21,7 @@ import { useEditorStore } from '../../state/store'
 import { appearanceSubmenu } from '../components/appearanceMenu'
 import { SEPARATOR } from '../components/contextMenu'
 import { Icon } from '../components/Icon'
+import { SlaidsLogo } from '../components/SlaidsLogo'
 import { MenuButton } from '../components/MenuButton'
 import { pressedButton } from '../components/pressed'
 import { Tooltip } from '../components/Tooltip'
@@ -114,13 +115,14 @@ export function TopToolbar(props: TopToolbarProps) {
         <Tooltip label={props.backPending ? 'Lagrer før vi går …' : 'Tilbake til biblioteket'}>
           <button
             type="button"
-            className="btn btn--ghost btn--icon"
+            className="btn btn--ghost btn--icon toolbar__back"
             onClick={props.onBack}
             disabled={props.backPending}
             data-testid="back-to-library"
             aria-label="Tilbake til biblioteket"
           >
             <Icon name="chevron-left" />
+            <SlaidsLogo symbolOnly decorative height={18} />
           </button>
         </Tooltip>
 

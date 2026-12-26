@@ -18,10 +18,16 @@
     -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Slaids – presentasjoner med matematisk stram soneinndeling." />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23678'/%3E%3Crect x='5' y='6' width='22' height='4' rx='1.5' fill='%23fff'/%3E%3Crect x='5' y='13' width='8' height='13' rx='1.5' fill='%23fff'/%3E%3Crect x='16' y='13' width='11' height='6' rx='1.5' fill='%23fff'/%3E%3Crect x='16' y='22' width='11' height='4' rx='1.5' fill='%23fff'/%3E%3C/svg%3E"
-    />
+    <!--
+      Logoen som ikon: i fanen og på hjemskjermen (filene ligger i `public/`).
+      Manifestet har bare ikonene, med vilje: uten navn og startadresse får en
+      snarvei på hjemskjermen sidens egen tittel og adresse, så en delt
+      presentasjon åpnes som seg selv og ikke som biblioteket.
+    -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Slaids</title>
   </head>
   <body>
