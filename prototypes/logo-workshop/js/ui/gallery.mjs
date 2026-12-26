@@ -67,4 +67,12 @@ export function renderGallery(container) {
         ? 'Ingen favoritter her ennå. Trykk på hjertet på et forslag for å samle det her.'
         : 'Ingen forslag passer med filtrene.'),
     tray())
+  showChosenFamily(container.querySelector('.toolbar__families'))
+}
+
+/** På smale skjermer ruller familiene sidelengs. Den valgte skal alltid være synlig. */
+function showChosenFamily(rail) {
+  const chosen = rail.querySelector('[aria-pressed="true"]').getBoundingClientRect()
+  const frame = rail.getBoundingClientRect()
+  rail.scrollLeft += chosen.left + chosen.width / 2 - (frame.left + frame.width / 2)
 }

@@ -6,4 +6,5 @@ export const families = [
   { id: 'D', name: 'Flater og perspektiv' },
   { id: 'E', name: 'Typografi' },
   { id: 'F', name: 'Fri utforskning' },
+  { id: 'G', name: 'To lysbilder videre' },
 ]

@@ -1,5 +1,5 @@
 /* Oppstart, adresser og toppmeny. Hver visning tegner seg selv i `main`. */
-import { concepts } from './concepts/index.mjs'
+import { concepts, families } from './concepts/index.mjs'
 import { fromJson, merge, toJson, toMarkdown } from './state/exchange.mjs'
 import { canStore, feedback, setFeedback, setView, subscribe, view } from './state/store.mjs'
 import { renderCompare } from './ui/compare.mjs'
@@ -21,6 +21,14 @@ const TABS = [
 const route = () => {
   const [page = 'galleri', id] = decodeURIComponent(location.hash).replace(/^#\//, '').split('/')
   return page === 'forslag' && id ? { page, id } : { page: TABS.some(([key]) => key === page) ? page : 'galleri' }
+}
+
+/** `#/galleri/G` åpner galleriet med bare den familien, så en lenke kan peke på en ny runde. */
+function applyLinkedFamily() {
+  const [, linked] = location.hash.match(/^#\/galleri\/(.+)$/) ?? []
+  if (!linked) return
+  history.replaceState(null, '', '#/galleri')
+  if (families.some(({ id }) => id === linked)) setView({ family: linked, onlyFavorites: false })
 }
 
 const fileStamp = () => new Date().toISOString().slice(0, 10)
@@ -84,6 +92,7 @@ subscribe((change) => {
 })
 
 window.addEventListener('hashchange', () => {
+  applyLinkedFamily()
   const fromGallery = main.querySelector('.grid')
   if (fromGallery) galleryScroll = scrollY
   render()
@@ -100,4 +109,5 @@ document.addEventListener('keydown', (event) => {
   action()
 })
 
+applyLinkedFamily()
 render()

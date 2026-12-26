@@ -24,6 +24,7 @@ import negativtRom from './c-negativt-rom.mjs'
 import flater from './d-flater.mjs'
 import typografi from './e-typografi.mjs'
 import fri from './f-fri.mjs'
+import toLysbilder from './g-to-lysbilder.mjs'
 
 export { families } from './families.mjs'
 
@@ -32,7 +33,7 @@ export { families } from './families.mjs'
  *
  * @type {Concept[]}
  */
-export const concepts = [soner, geometriskS, negativtRom, flater, typografi, fri]
+export const concepts = [soner, geometriskS, negativtRom, flater, typografi, fri, toLysbilder]
   .flat()
   .map((concept) => ({ ...concept, family: concept.id[0] }))
 
