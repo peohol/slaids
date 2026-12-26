@@ -344,7 +344,6 @@ export type ImagePlanIssueCode =
   | 'ZONE_NOT_PLANNED'
   /** The prompt claims a shape the zone does not have. */
   | 'ASPECT_MISMATCH'
-  /** The number on the slide and the number in the brief have come apart. */
   /** Two entries describe what amounts to the same picture. */
   | 'NEAR_DUPLICATE'
   /** Pictures are planned and the deck has no shared visual context. */

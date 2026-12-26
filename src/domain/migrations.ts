@@ -929,7 +929,8 @@ const migrate35to36: MigrationFn = (data) => {
 /**
  * v36 → v37: bildesoner som venter på et bilde, bærer ikke lenger «Sett inn bilde
  * N her» som bildetekst. Slaids skrev den, og den var synlig i presentasjonen.
- * Bare en bildetekst som er nøyaktig denne instruksen, fjernes.
+ * Bildeteksten fjernes bare når den er denne instruksen og ingenting mer. Store
+ * og små bokstaver og mellomrom rundt teksten teller ikke.
  */
 const migrate36to37: MigrationFn = (data) => ({
   ...data,

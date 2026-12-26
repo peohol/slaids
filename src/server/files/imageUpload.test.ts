@@ -14,6 +14,7 @@ import type { ContentSlide, Presentation } from '../../domain/types'
 import { contentAt } from '../../domain/testDecks'
 import { blobToBytes } from '../../persistence/blob'
 import { RepositoryError } from '../../persistence/repository'
+import type { ImageBriefView, PlannedImageView } from '../../agent/operations/deck'
 import type { UploadedImage } from '../../agent/operations/imageUpload'
 import {
   agentOperation,
@@ -445,4 +446,106 @@ describe('filer som ikke kan brukes', () => {
     slide.context.fetchFile = undefined
     expect(await refused(slide, 0, 'rød')).toMatchObject({ code: 'FILE_TRANSFER_UNAVAILABLE' })
   })
+})
+
+/*
+ * Tjenersiden av en hel illustrert presentasjon. Filene er laget her, så testen sier
+ * ingenting om at ChatGPT lager eller overfører bilder. Det prøves i ChatGPT.
+ */
+describe('en presentasjon med femten bilder i tre serier', () => {
+  const SERIES = ['Fjellet', 'Kysten', 'Skogen']
+  const HUES = ['i daggry', 'i storm', 'om vinteren', 'ved en elv', 'med folk']
+
+  it('kan avbrytes, flyttes på, gjenopptas og rettes uten at ferdige bilder lages på nytt', async () => {
+    const start = await slideWithZones(5)
+    const { context, presentationId } = start
+    const id = { presentationId }
+    const slides = [start]
+    for (const axis of ['y', 'x']) {
+      const added = await agentOperation<{ slideId: string }>(context, 'add_slide', { ...id, title: axis })
+      const [whole] = await zoneIdsOf(context, presentationId, added.slideId)
+      const root = { ...id, slideId: added.slideId, nodeId: whole }
+      await agentOperation(context, 'split_zone', { ...root, axis: 'x', weights: [2, 1, 1] })
+      const [first] = await zoneIdsOf(context, presentationId, added.slideId)
+      await agentOperation(context, 'split_zone', { ...root, nodeId: first, axis, weights: [1, 1, 1] })
+      slides.push({ ...start, slideId: added.slideId, zones: await zoneIdsOf(context, presentationId, added.slideId) })
+    }
+    for (const slide of slides) {
+      for (const [zone, nodeId] of slide.zones.entries()) {
+        if (zone < 3) await agentOperation(context, 'set_zone_card', { ...id, slideId: slide.slideId, nodeId, kind: 'image' })
+        else await titledCard(slide, zone, `Kort ${zone}`)
+      }
+    }
+    await agentOperation(context, 'set_image_context', { ...id, context: 'Akvarell med dempede farger.' })
+    await agentOperation(context, 'plan_deck_images', {
+      ...id,
+      images: slides.flatMap((slide, s) =>
+        slide.zones.map((nodeId, zone) => ({
+          slideId: slide.slideId,
+          nodeId,
+          subject: `${SERIES[s]} ${HUES[zone]}`,
+          composition: 'Rolig forgrunn, motivet midt i bildet.',
+          series: SERIES[s],
+        })),
+      ),
+    })
+    const read = (input: Record<string, unknown> = {}) =>
+      agentOperation<ImageBriefView>(context, 'get_image_brief', { ...id, ...input })
+    const plan = await read()
+    expect(plan.images).toHaveLength(15)
+    expect(plan.issues).toEqual([])
+    expect(new Set(plan.images.map((image) => image.aspectRatio)).size).toBeGreaterThan(2)
+
+    let seed = 100
+    const send = async (image: PlannedImageView, picture = String(image.subject), extra: Record<string, unknown> = {}) => {
+      if (!files.has(picture)) files.set(picture, await noisy((seed += 1)))
+      return agentOperation<UploadedImage>(context, 'upload_image', {
+        ...id,
+        slideId: image.slideId,
+        nodeId: image.nodeId,
+        file: file(picture),
+        aiGenerated: true,
+        ...extra,
+      })
+    }
+    const produce = async (series: string) => {
+      const { images } = await read({ remainingOnly: true })
+      const batch = images.filter((image) => image.series === series)
+      expect(batch).toHaveLength(5)
+      return Promise.all(batch.map((image) => send(image)))
+    }
+
+    // Seriene lages i en annen rekkefølge enn slidene, og arbeidet stopper etter to.
+    await produce('Skogen')
+    await produce('Fjellet')
+    await agentOperation(context, 'move_slide', { ...id, slideId: slides[1].slideId, toIndex: 1 })
+
+    // En ny samtale leser bare det som gjenstår, og det er de samme oppføringene.
+    const rest = await read({ remainingOnly: true })
+    const coast = plan.images.filter((image) => image.series === 'Kysten')
+    expect(rest.images.map((image) => image.imagePlanId)).toEqual(coast.map((image) => image.imagePlanId))
+    expect(rest.images.map((image) => image.number)).toEqual([1, 2, 3, 4, 5])
+    expect(rest.workflow).toMatchObject({ stage: 'awaiting-images', complete: false, awaitingFileCount: 5 })
+    const [first] = await produce('Kysten')
+    expect(await send(coast[0])).toMatchObject({ alreadyPlaced: true, assetId: first.assetId })
+
+    // Ett bilde byttes. De fjorten andre står.
+    const before = (await read()).images
+    await agentOperation(context, 'plan_deck_images', { ...id, images: [{ imagePlanId: coast[1].imagePlanId, replace: true }] })
+    const [wanted] = (await read({ remainingOnly: true })).images
+    expect(wanted.imagePlanId).toBe(coast[1].imagePlanId)
+    await send(wanted, 'Kysten i storm, nytt forsøk', { replaceAssetId: wanted.assetId })
+
+    const after = await read()
+    expect(after.workflow).toMatchObject({ stage: 'images-in-deck', complete: true })
+    expect(after.images.filter((image, i) => image.assetId !== before[i].assetId).map((image) => image.imagePlanId)).toEqual([
+      coast[1].imagePlanId,
+    ])
+    // Hvert bilde ligger der motivet hører hjemme, i dokumentet slik det er lagret.
+    const deck = await stored(start)
+    expect(deck.assets).toHaveLength(16)
+    const names = new Map(deck.assets.map((asset) => [asset.id, asset.name.replace(/\.\w+$/, '')]))
+    for (const image of after.images) expect(names.get(image.assetId as string)).toContain(image.subject)
+    expect(await agentOperation(context, 'validate_presentation', id)).toMatchObject({ valid: true })
+  }, 30_000)
 })
