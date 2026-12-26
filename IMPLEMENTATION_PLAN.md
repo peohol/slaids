@@ -627,7 +627,8 @@ Hva som skjer med oppføringen når noen redigerer:
 kallet ikke nevner, står som det sto, og hele kallet lagres samlet eller ikke i
 det hele tatt. Oppføringen finnes med id, eller med sonen den gjelder.
 `get_image_brief` leser hele planen, bare det som gjenstår (`remainingOnly`), eller
-enkeltbilder med en ferdig bestilling for hvert (`imagePlanIds`).
+enkeltbilder med en ferdig bestilling for hvert (`imagePlanIds`). En ukjent id er en feil,
+ikke et tomt svar.
 
 ### Plassholderen på sliden
 

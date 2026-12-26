@@ -6,6 +6,7 @@
  * regenerated on paste so a copy can never collide with the original.
  */
 
+import { withoutReplacementMark } from '../domain/content'
 import { cloneContentWithNewIds } from '../domain/layout'
 import { validateClipboardPayload } from '../domain/schema'
 import type { AssetRef, ZoneContent } from '../domain/types'
@@ -25,7 +26,8 @@ export function writeStructuralClipboard(content: ZoneContent, assets: AssetRef[
   const payload: ClipboardPayload = {
     format: SLAIDS_CLIPBOARD_FORMAT,
     version: 1,
-    content,
+    // Merket hører til oppføringen i bildeplanen, og den følger ikke med ved innliming.
+    content: withoutReplacementMark(content),
     assets,
   }
   memory = payload

@@ -52,6 +52,12 @@ describe('structural clipboard', () => {
     }
   })
 
+  it('tar ikke med merket for at et bilde skal byttes ut', () => {
+    const image = createImage('a_1')
+    writeStructuralClipboard({ ...image, image: { ...image.image, replacementWanted: true } }, [])
+    expect(readStructuralClipboardSync()?.content).toEqual(image)
+  })
+
   it('preserves asset references across a copy', () => {
     const content = createImage('asset-9')
     writeStructuralClipboard(content, [

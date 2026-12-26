@@ -37,6 +37,7 @@ import { createPresentation } from './presentation'
 import { titleDoc } from './richdoc'
 import { validatePresentation } from './schema'
 import { contentAt, sectionAt } from './testDecks'
+import { placeZoneImage } from './commands/zoneImage'
 import {
   depositImages,
   depositIsOpen,
@@ -510,5 +511,41 @@ describe('den enveis døren', () => {
     expect(depositSlots(replanned.value)).toEqual([])
     // And the second abandonment has nothing to abandon.
     expect(abandonImageDeposit(done.value).ok).toBe(false)
+  })
+})
+
+describe('når bare noen av bildene gjenstår', () => {
+  /** Bilde 1 er alt satt inn for seg, så deponeringen venter på 2 og 3. */
+  function partlyFilled() {
+    const { deck, slideId, nodeIds } = pendingDeck()
+    const placed = placeZoneImage(deck, { slideId, nodeId: nodeIds[0], asset: asset('a_1') })
+    if (!placed.ok) throw new Error(placed.error.message)
+    return { deck: withAssets(placed.value.presentation, ['a_2', 'a_3']), nodeIds }
+  }
+
+  it('leser filnavnene mot numrene som mangler', () => {
+    const indexes = (names: string[]) => reviewDepositFiles(names, [2, 5]).files.map((file) => file.index)
+    expect(reviewDepositFiles(['5.png', '2.png'], [2, 5]).mode).toBe('numbered')
+    expect(indexes(['5.png', '2.png'])).toEqual([5, 2])
+    // «1» og «2» er ikke numrene som mangler, så rekkefølgen avgjør.
+    expect(reviewDepositFiles(['1.png', '2.png'], [2, 5]).mode).toBe('manual')
+    expect(indexes(['fjord.png', 'vidde.png'])).toEqual([2, 5])
+  })
+
+  it('setter inn bare dem, og lar bildet som er på plass stå', () => {
+    const { deck, nodeIds } = partlyFilled()
+    expect(depositSlots(deck).map((slot) => slot.index)).toEqual([2, 3])
+    const files = [
+      { index: 3, assetId: 'a_3' },
+      { index: 2, assetId: 'a_2' },
+    ]
+    expect(completeImageDeposit(deck, [{ index: 1, assetId: 'a_2' }, files[0]]).ok).toBe(false)
+    const done = completeImageDeposit(deck, files)
+    if (!done.ok) throw new Error(done.error.message)
+    expect(resolveImagePlan(done.value).map((image) => [image.nodeId, image.assetId])).toEqual([
+      [nodeIds[0], 'a_1'],
+      [nodeIds[1], 'a_2'],
+      [nodeIds[2], 'a_3'],
+    ])
   })
 })

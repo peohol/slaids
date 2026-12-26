@@ -884,6 +884,11 @@ export const getImageBrief = defineOperation({
     const loaded = await loadPresentation(context, input.presentationId)
     if (!loaded.ok) return loaded
     const { remainingOnly, imagePlanIds } = input
+    const known = new Set((loaded.value.imagePlan ?? []).map((entry) => entry.id))
+    const unknown = (imagePlanIds ?? []).filter((id) => !known.has(id))
+    if (unknown.length > 0) {
+      return agentErr('INVALID_ARGUMENT', 'Bildeplanen har ingen oppføring med den id-en.', { imagePlanIds: unknown })
+    }
     return ok(imageBriefView(loaded.value, { fields: true, remainingOnly, imagePlanIds }))
   },
 })

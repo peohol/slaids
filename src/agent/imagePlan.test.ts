@@ -129,6 +129,15 @@ describe('get_image_brief', () => {
     expect(remaining.imageCount).toBe(3)
   })
 
+  it('sier fra om en id som ikke finnes i planen', async () => {
+    const deck = await plannedDeck()
+    const input = { presentationId: deck.presentationId, imagePlanIds: [deck.ids[0], 'pi_borte'] }
+    expect(await agentRefusal(deck.context, 'get_image_brief', input)).toMatchObject({
+      code: 'INVALID_ARGUMENT',
+      details: { imagePlanIds: ['pi_borte'] },
+    })
+  })
+
   it('gir en selvstendig bestilling for ett bilde, også når det er på plass', async () => {
     const deck = await plannedDeck()
     await fill(deck, 0, 'teal')
