@@ -1,50 +1,25 @@
 /**
- * Where the deck's raster flow stands, and therefore whether it is finished.
+ * Hvor bildearbeidet i dekket står, og dermed om det er ferdig.
  *
- * `imagePlan.ts` says what to make and composes the one text somebody makes it
- * from. `imageDeposit.ts` takes the finished files back. This module answers
- * the question neither of them can answer alone: **is there anything left to
- * do?**
+ * `imagePlan.ts` sier hvilke bilder som skal lages. Denne modulen svarer på det
+ * planen ikke kan svare på alene: **gjenstår det noe?**
  *
- * It exists because of a failure every prose rule in the flow already forbade
- * and that happened anyway: the plan was written, the answer came back full of
- * instructions about generating the pictures, and the agent stopped there and
- * told the user the presentation was ready. Nothing in that answer *said* the
- * work was unfinished — an empty `issues` list reads as a finishing line. A
- * further rule would not have helped; the rules were there. What was missing
- * was a fact.
+ * Den finnes fordi en agent skrev planen, leste et svar med tom `issues`-liste og
+ * meldte presentasjonen ferdig uten bilder. Reglene forbød det allerede. Det som
+ * manglet, var et faktum i svaret.
  *
- * ## What the deck can see, and what it cannot
- *
- * **Slaids never sees a generated file, and it is never in the room when one is
- * made.** The pictures are produced in a conversation of their own — the user
- * pastes the brief there — and they reach the deck through the *user's* deposit
- * in a browser. So there is exactly one observable event in the whole flow: a
- * picture zone that holds a file.
- *
- * Everything this module reports is derived from that one fact and from the
- * plan, and nothing else is stored. That is the correction this carries: the
- * deck used to keep a record of what an agent *said* it had generated, and a
- * record written from the plan is as cheap to produce by copying it as by
- * making the pictures. Slaids no longer pretends to know a picture exists
- * before the file is in the deck.
+ * Slaids er aldri med når et bilde lages. Det eneste dekket kan se, er at en
+ * bildesone holder en fil, og alt her er avledet av det og av planen. Ingen
+ * påstand om at et bilde er laget, lagres.
  */
 
 import { checkImagePlan, imageIsAwaited, resolveImagePlan } from './imagePlan'
 import type { Presentation } from './types'
 
 /**
- * The raster flow's position, in the deck's own terms.
- *
- * Four, and only two of them are finished: `no-planned-images` because there is
- * nothing to make, and `images-in-deck` because every planned picture is in the
- * deck. They are the only two nobody can assert — a file in a zone got there
- * through the deposit.
- *
- * `awaiting-images` is the delivery stage, and it is `complete: false` while
- * the *agent* may well be finished: handing over the brief is the end of its
- * work, and the deposit is the user's. `remainingSteps` is what a stop decides
- * on, never `complete`.
+ * Hvor bildearbeidet står. To av stadiene er ferdige: `no-planned-images`, der
+ * det ikke er noe å lage, og `images-in-deck`, der hvert planlagte bilde er på
+ * plass. Ingen av dem kan påstås; de leses av dekket.
  */
 export type ImageWorkflowStage =
   | 'no-planned-images'
@@ -55,23 +30,16 @@ export type ImageWorkflowStage =
 /** How far the deck's raster flow has got, derived rather than remembered. */
 export interface ImageWorkflowStatus {
   stage: ImageWorkflowStage
-  /**
-   * Whether the pictures the deck plans are actually in it.
-   *
-   * A statement about the *document*, and only that. It is never a receipt for
-   * the agent's work: an agent that has written a correct plan and handed the
-   * brief over is done, on a deck that is not. **`remainingSteps` is what a
-   * stop decides on.**
-   */
+  /** Om bildene dekket planlegger, faktisk ligger i det. */
   complete: boolean
   plannedImageCount: number
   /** Planned entries whose picture is in place. */
   depositedImageCount: number
-  /** Planned entries that wait for a picture, or for a new one: what the brief asks for. */
+  /** Planned entries that wait for a picture, or for a new one. */
   awaitingFileCount: number
   /** What happens next, named as an action rather than as a state. */
   nextAction: string
-  /** What the agent still owes, in order. Empty means nothing is left for it. */
+  /** What is left to do, in order. Empty når alle bildene er på plass. */
   remainingSteps: readonly string[]
   /** Everything that has to be true before the task may be called finished. */
   completionCriteria: readonly string[]
@@ -80,99 +48,36 @@ export interface ImageWorkflowStatus {
 }
 
 /**
- * What finishing means for a deck that plans pictures.
+ * Hva ferdig betyr for et dekk med planlagte bilder.
  *
- * Exported because the same lines are the agent's standing instruction and this
- * deck's own status, and two copies of a definition of done is how a delivery
- * comes to satisfy one of them.
- *
- * The last two are the ones that cost something to get right, and they split a
- * question that used to be answered with one fact. Handing the brief over is
- * the end of the *agent's* work. It is not what makes the deck finished: the
- * pictures are made somewhere else and come in through the user's deposit.
- * Saying that plainly is what keeps the agent from stopping too early *and*
- * from waiting for a browser action it cannot perform.
+ * Eksportert fordi de samme linjene er agentens stående instruks og dette
+ * dekkets egen status. To utgaver av hva ferdig er, ville latt en leveranse
+ * oppfylle bare den ene.
  */
 export const IMAGE_WORKFLOW_COMPLETION_CRITERIA: readonly string[] = [
-  'Presentasjonen er opprettet eller oppdatert.',
-  'Slidestruktur og innhold er på plass.',
-  'Citations, validering/reparasjoner og visuell QA er ferdige, og bildesonene er stabile.',
-  'Bildeplanen er skrevet fra den endelige presentasjonstilstanden, og kontrollene i `issues` er tomme.',
-  'Den ferdige seriebriefen er hentet fra dekket og gitt til brukeren ordrett, som én sammenhengende tekst.',
-  'Brukeren har fått vite at briefen limes inn i én samtale som fra det punktet bare lager bilder, at oppgaven gir nøyaktig like mange separate bildefiler som planen har oppføringer, og at filene legges inn i Slaids med bildedeponeringen.',
-  'Bildene lages utenfor Slaids, og `complete` blir først true når filene faktisk ligger i bildesonene. Det er brukerens steg, og aldri noe du venter på.',
+  'Innhold, citations, validering og reparasjoner er ferdige, og kontrollene i `issues` er tomme.',
+  'Hvert planlagte bilde er laget, lastet opp og på plass i sin sone, så `complete` er true.',
+  'Bildene er kontrollert både som filer og på de gjengitte slidene, og det som var feil, er rettet.',
+  'Hvis et avbrudd hindrer resten: de ferdige bildene ligger i dekket, og brukeren har fått vite kort hva som er ferdig og hva som mangler.',
 ]
 
-/**
- * The endings that were the failure, said as the failure rather than as style
- * advice.
- *
- * One list rather than two, and that is a consequence of what the deck can see.
- * There used to be a second list for «the delivery has been made», which needed
- * a stage that knew the files had been handed over — and Slaids cannot know
- * that: the pictures are made in another conversation entirely. So there is one
- * outstanding stage and one set of wrong endings for it.
- *
- * Each of the first two is a true sentence about a deck whose pictures have not
- * been made, which is exactly why it was reached for: an agent describing what
- * it has done is not obviously stopping early. The last two close the endings
- * that overstate what happened — a brief rewritten into a summary, and pictures
- * Slaids has never seen called finished.
- */
+/** Avslutningene som er gale så lenge planlagte bilder mangler. */
 export const IMAGE_WORKFLOW_FORBIDDEN_CLOSINGS: readonly string[] = [
-  'Ikke avslutt med «Presentasjonen er opprettet» når bildene fortsatt mangler og briefen ikke er gitt til brukeren.',
-  'Ikke avslutt med «Bildeplanen er klar». Planen er et mellomsteg; leveransen er den ferdige seriebriefen.',
-  'Ikke be om en ny brukerbeskjed for å skrive ut briefen. Den hører til den samme arbeidsøkten.',
-  'Ikke meld presentasjonen ferdig uten å si at bildene ikke er på plass i dekket ennå, og hva brukeren skal gjøre for å legge dem inn.',
-  'Ikke vent på at brukeren deponerer bildene. Deponeringen er brukerens steg i nettleseren, og den er aldri ditt arbeid.',
-  'Ikke skriv briefen om til din egen oppsummering, og ikke del den opp i ett bilde om gangen. Den er én tekst som skal limes inn i én samtale.',
-  'Ikke påstå at bildene er laget, generert eller kontrollert. Slaids ser dem aldri, og de finnes ikke før brukeren deponerer filene.',
+  'Ikke meld presentasjonen ferdig mens planlagte bilder mangler. Si i så fall hvilke som mangler, og hvorfor.',
+  'Ikke avslutt med at bildeplanen er klar. Planen er et arbeidsgrunnlag, ikke leveransen.',
+  'Ikke be brukeren kopiere bildeprompter, laste filer ned eller opp, eller bekrefte hver pulje.',
+  'Ikke gi brukeren en bildebestilling i stedet for bildene uten at brukeren har bedt om den, eller klienten ikke kan lage eller overføre bilder.',
+  'Ikke si at et bilde er på plass før kvitteringen sier `placed: true`.',
 ]
 
-/**
- * The delivery, in the order it happens.
- *
- * Three steps, and the middle one is the whole change: the brief goes to the
- * *user*, in one piece, because the conversation that built the deck is not the
- * conversation that makes the pictures. Alternating between deck work and
- * image generation was tried at some length, and a host client's image tool did
- * not survive the alternation — what does survive is one finished brief handed
- * to one conversation whose only job from that point is making N pictures.
- */
-const DELIVERY_STEPS: readonly string[] = [
-  'Hent den ferdige seriebriefen fra dekket. Den er sammensatt av Slaids: antallet, nummereringen, de målte aspect ratio-ene, den felles bildekonteksten og hvert motiv. Ikke skriv en egen.',
-  'Gi brukeren briefen ordrett, som én sammenhengende tekst hun kan kopiere. Ikke del den opp, ikke forkort den, og ikke legg til din egen opptelling eller oppsummering av bildene.',
-  'Si hva hun skal gjøre med den: lim den inn i én samtale – gjerne en ny – som fra det punktet bare er en bildegenereringsoppgave, lagre bildene som separate filer, og legg dem inn i Slaids med bildedeponeringen. Filnavnene `1`, `2`, `3` … gir rekkefølgen av seg selv; ellers ordner hun bildene selv i deponeringsdialogen.',
+/** Det agenten gjør til bildene er på plass, i rekkefølge. */
+const PRODUCTION_STEPS: readonly string[] = [
+  'Les bildene som gjenstår, og grupper dem som naturlig hører sammen, i puljer.',
+  'Lag en pulje med ditt eget bildeverktøy: én selvstendig bildefil per motiv, i sonens aspect ratio og med den felles bildekonteksten.',
+  'Se på hvert bilde, og lag bare de som ikke holder, på nytt.',
+  'Last opp hvert bilde rett i sonen sin, og kontroller kvitteringen.',
+  'Fortsett med neste pulje til ingen gjenstår. Se deretter på de gjengitte slidene, og juster utsnitt der noe viktig er kuttet.',
 ]
-
-/**
- * The one sentence a deck needs when it is waiting for pictures the deposit is
- * not open for.
- *
- * Writing the image plan is what reconciles a deck — `syncImagePlaceholders`
- * stamps the numbers and reopens the deposit — and `updateImagePlan` and
- * `setImageContext` both run it. Everything else that can re-identify an order
- * does not: a moved slide changes an entry's number, a re-split zone changes
- * its measured shape, and either leaves a deck that needs pictures with a
- * deposit that closed after the last round.
- *
- * Rather than have every structural command remember to reconcile — the rule
- * `syncImagePlaceholders` exists to avoid — the status says it where it
- * matters. Empty the rest of the time, so it never appears on a deck that has
- * nothing to receive.
- */
-function depositNote(presentation: Presentation): string {
-  const status = presentation.imageDeposit?.status
-  if (status === 'pending') return ''
-  /* Abandoned is somebody's answer, not a state of the deck, so it never
-     reopens — and telling an agent to rewrite the plan until it does would be
-     an instruction the system refuses to carry out. The way in is the ordinary
-     one, a zone at a time. */
-  if (status === 'abandoned') {
-    return ' Bildedeponeringen er forlatt for dette dekket og åpner ikke igjen, uansett hva som endres i bildeplanen. Bildene settes inn én sone om gangen i stedet – si det til brukeren i stedet for å vise til deponeringen.'
-  }
-  return ' Kall skriveverktøyet for bildeplanen før briefen gis videre, gjerne uten endringer, slik at Slaids åpner bildedeponeringen for filene – uten den har brukeren ingen steg å legge dem inn i.'
-}
 
 /**
  * The deck's raster flow, as a state rather than as a recollection.
@@ -180,11 +85,8 @@ function depositNote(presentation: Presentation): string {
  * Total: every deck has one, including a deck that plans no pictures, because
  * «nothing to do here» is an answer an agent needs as much as a count of four.
  *
- * The order of the branches is the design. The plan's own checks come first, so
- * a deck with picture zones waiting and no plan at all — which plans zero
- * pictures — cannot report the cheapest mistake available as a delivery. Et dekk
- * med noen av bildene på plass venter på resten: briefen og deponeringen gjelder
- * bare dem, så planen kan stå som den er.
+ * Rekkefølgen på grenene er designet. Planens egne kontroller kommer først, så et
+ * dekk med ventende bildesoner og ingen plan ikke kan se ut som en leveranse.
  */
 export function composeImageWorkflowStatus(presentation: Presentation): ImageWorkflowStatus {
   const images = resolveImagePlan(presentation)
@@ -214,10 +116,10 @@ export function composeImageWorkflowStatus(presentation: Presentation): ImageWor
     return status(
       'plan-needs-repair',
       false,
-      'Rett først det `issues` peker på i bildeplanen – tomme kontroller er en del av stoppkriteriet. Hent deretter den ferdige seriebriefen og gi den til brukeren i den samme arbeidsøkten.',
+      'Rett først det `issues` peker på i bildeplanen, og lag deretter bildene som gjenstår i den samme arbeidsøkten.',
       [
         'Rett det `issues` peker på i bildeplanen. Send bare oppføringene som skal endres.',
-        ...(counts.awaitingFileCount > 0 ? DELIVERY_STEPS : []),
+        ...(counts.awaitingFileCount > 0 ? PRODUCTION_STEPS : []),
       ],
     )
   }
@@ -226,7 +128,7 @@ export function composeImageWorkflowStatus(presentation: Presentation): ImageWor
     return status(
       'no-planned-images',
       true,
-      'Dekket planlegger ingen rasterbilder, så rasterflyten har ingenting utestående. Forutsetter bestillingen bilder, er det bildeplanen som mangler – ikke bildegenereringen.',
+      'Dekket planlegger ingen rasterbilder, så ingen bilder gjenstår. Forutsetter bestillingen bilder, er det bildeplanen som mangler.',
       [],
       [],
     )
@@ -236,7 +138,7 @@ export function composeImageWorkflowStatus(presentation: Presentation): ImageWor
     return status(
       'images-in-deck',
       true,
-      `Alle ${images.length} planlagte bilder er på plass. Rasterflyten er ferdig. Slaids ser aldri selve bildet, så dette er så langt dekket kan svare: se gjennom bildene i tillegg.`,
+      `Alle ${images.length} planlagte bilder er på plass. Slaids kan ikke vurdere motivet: har du ikke alt sett på bildene og de gjengitte slidene, gjør det nå.`,
       [],
       [],
     )
@@ -245,9 +147,7 @@ export function composeImageWorkflowStatus(presentation: Presentation): ImageWor
   return status(
     'awaiting-images',
     false,
-    `Bildeplanen er i orden, og ${counts.awaitingFileCount} av ${images.length} planlagte bilder gjenstår. Bildeplanen er et mellomsteg, ikke leveransen: hent den ferdige seriebriefen og gi den til brukeren ordrett i denne samme arbeidsøkten, sammen med hva hun gjør med den. Bildene lages utenfor Slaids, og å legge dem inn er brukerens steg i nettleseren – det venter du aldri på.${depositNote(
-      presentation,
-    )}`,
-    DELIVERY_STEPS,
+    `Bildeplanen er i orden, og ${counts.awaitingFileCount} av ${images.length} planlagte bilder gjenstår. Lag dem med ditt eget bildeverktøy i denne samtalen, last opp hvert bilde rett i sonen sin, og kontroller resultatet. Presentasjonen er ikke ferdig før de er på plass.`,
+    PRODUCTION_STEPS,
   )
 }

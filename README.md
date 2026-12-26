@@ -989,61 +989,37 @@ vei ut igjen:
 
 ### Planlagte bilder og bildedeponering
 
-Slaids-agent-API-et genererer ikke rasterfiler. Standardflyten er at agenten
-reserverer bildesoner, skriver bildeplan og felles bildekontekst, og Slaids
-setter sammen den ferdige **seriebriefen** for hele dekket: én tekst som
-bestiller alle bildene på én gang. Når brukerbestillingen forutsetter
-rasterbilder, skal briefen vente til presentasjonen er ferdig validert og
-bildesonene er stabile; agenten leser da bildeplanen på nytt fra den endelige
-presentasjonstilstanden og gir brukeren `brief` ordrett. Selve bildene lages i
-en egen samtale, og de ferdige filene kommer inn gjennom brukerens
-bildedeponering i nettleseren. Slaids har ingen egen bildegenerering og ingen
-bilde-API, og planlegger ingen.
+Slaids lager ikke rasterbilder og har ingen bilde-API. **Agenten lager bildene
+selv**, med bildeverktøyet i sin egen klient, og laster dem rett opp i sonene.
+Slaids planlegger, måler, mottar, lagrer, plasserer og kontrollerer.
 
-Ber brukeren uttrykkelig om det, kan en klient som både lager bilder og kan
-overføre filer – ChatGPT – laste dem opp selv med `upload_image`, ett bilde per
-kall, rett inn i sonen. Det er foreløpig et tilvalg: standardflyten over gjelder
-til overføringen er bekreftet i praksis.
+Slik lages en illustrert presentasjon i ChatGPT, uten at brukeren må håndtere
+prompter eller filer:
 
-**Skillet som betyr noe er én oppgave med N filer, ikke N oppgaver.** Begge
-feilene er sett. Først ble en plan på åtte bilder sendt videre som én jobb, og
-det som kom tilbake var ett storyboard: åtte motiv på ett lerret, ingenting
-deponeringen kunne plassere. Svaret på den var å dele ut én ferdig prompt om
-gangen, med agenten tilbake i Slaids mellom hvert bilde — og den løkken var den
-neste feilen. Å veksle mellom ordinært agentarbeid og bildegenerering viste seg
-å være den upålitelige delen, og mer maskineri rundt løkken gjorde den ikke mer
-pålitelig. Det som fungerer er det første problemet løst ordentlig:
+1. Agenten bygger dekket ferdig og reserverer bildesonene.
+2. Den skriver felles bildekontekst og bildeplan, og retter det Slaids peker på.
+3. Den lager bildene i puljer, normalt 3–5 om gangen, som én selvstendig fil per
+   motiv, og ser på hvert av dem.
+4. Den laster opp hvert bilde med `upload_image`, rett i sonen det er laget for.
+5. Den ser på de gjengitte slidene og retter utsnitt og svake bilder.
 
-- **én bildegenereringsoppgave som produserer N separate bildefiler** — ønsket;
-- **N bildegenereringsoppgaver med annet arbeid mellom seg** — ikke ønsket.
+**Stopper arbeidet underveis**, for eksempel fordi bildekvoten er brukt opp, ligger
+de ferdige bildene i dekket. Be ChatGPT fortsette, i samme eller en ny samtale:
+planen viser hva som gjenstår, og ferdige bilder lages ikke på nytt. **Skal ett
+bilde byttes**, holder det å si hvilket. Bildet i dekket blir stående til det nye
+er på plass.
 
-Seriebriefen er skrevet for nettopp det: den åpner med å telle filene, gir én
-nummerert seksjon per bilde med motiv og målt aspect ratio, og avslutter med å
-be om dem som separate filer. Agenten gir den videre ordrett — ikke forkortet,
-ikke delt opp, ikke oppsummert — og brukeren limer den inn i én samtale som fra
-det punktet bare er en bildegenereringsoppgave. En egen samtale gir den reelle
-kontekstisolasjonen; ingen instruks kan gi den.
+**Andre MCP-klienter** bruker den samme planen, statusen og kontrollene. Bare
+filoverføringen er forskjellig: `upload_image` krever en klient som kan legge ved
+en fil i et verktøykall, slik ChatGPT gjør. En klient som kan sende bytes selv,
+bruker `upload_asset` og `set_zone_asset`. Kan klienten ingen av delene, eller ber
+brukeren uttrykkelig om beskrivelsene, gir `get_image_brief` med
+`includeBrief: true` hele bestillingen som én tekst (**seriebriefen**), og filene
+legges inn i editoren.
 
-**Briefen bærer ingen Slaids-bokføring.** Ingen bildeplan-id-er, ingen slide-
-eller sone-id-er, ingen filnavn, ingen «skal brukes på slide …», ingen
-manifest- eller hash-instrukser og ingen beskjed om å komme tilbake til Slaids
-mellom bildene. Alt det svarer på spørsmål agenten har, ikke spørsmål en
-bildegenerator har, og det blir liggende strukturert i `images` ved siden av
-briefen. Tekster som viser til de andre bildene — «samme utsnitt som forrige
-bilde» — meldes som funn i bildeplanen, fordi de ellers ville reist inni selve
-bestillingen.
-
-**Ingenting agenten skriver kan fullføre dekket.** Slaids lagrer ingen påstand
-om at et bilde er laget: API-et er aldri i rommet når et bilde lages, og det
-eneste dekket kan observere er at en bildesone holder en fil. `complete` blir
-true når hver planlagte bildesone holder en fil, og det er brukerens deponering
-i nettleseren som setter dem der. Slaids ser aldri selve bildet heller, så
-bildene skal ses gjennom i tillegg.
-
-**Kommer ett bilde feil ut, bestilles ikke serien på nytt.** Brukeren åpner
-bildeplanen i editoren, trykker **«Kopier prompt»** på det ene bildet og limer
-den selvstendige prompten inn i en ny, tom samtale. Den sier ingenting om de
-andre, så det som kommer tilbake er det ene bildet.
+**`complete` er et faktum om dekket.** Den blir sann når hver planlagte bildesone
+holder en fil. Slaids lagrer ingen påstand om at et bilde er laget, og kan ikke
+vurdere hva det viser. Det er agentens jobb å se på bildene.
 
 | Operasjon                                | Hva den gjør                                                        |
 | ---------------------------------------- | ------------------------------------------------------------------- |
@@ -1057,10 +1033,10 @@ deponeringen gjelder bare bildene som mangler eller er merket for utskifting.
 Agenten reserverer en sone ved å gi den innholdstypen `image` eller
 `titled-image-card` uten fil, og beskriver motivet i bildeplanen. Slaids
 nummererer bildene i dekkets rekkefølge, måler aspect ratio fra sonens faktiske
-geometri, skriver plassholderteksten «Sett inn bilde 3 her» i sonen og setter
-sammen seriebriefen. Aspect ratio skrives aldri i fritekst av agenten.
+geometri og skriver plassholderteksten «Sett inn bilde 3 her» i sonen. Aspect ratio skrives aldri i fritekst av agenten.
 
-Det samme kallet åpner **bildedeponeringen**, og da ser brukeren dette:
+Det samme kallet åpner **bildedeponeringen**, for en bruker som vil legge inn
+filene selv. Det ser slik ut:
 
 1. Presentasjonen åpnes, og en dialog forteller at den har *N* bildeplasser som
    kan fylles automatisk. Enten «Generer og legg inn bilder», eller «Gå til

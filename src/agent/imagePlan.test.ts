@@ -114,7 +114,7 @@ describe('get_image_brief', () => {
     const deck = await plannedDeck()
     const assetId = await fill(deck, 0, 'teal')
 
-    const whole = await read(deck)
+    const whole = await read(deck, { includeBrief: true })
     expect(whole.images.map((image) => [image.number, image.status, image.assetId])).toEqual([
       [1, 'placed', assetId],
       [2, 'missing', null],
@@ -141,8 +141,7 @@ describe('get_image_brief', () => {
   it('gir en selvstendig bestilling for ett bilde, også når det er på plass', async () => {
     const deck = await plannedDeck()
     await fill(deck, 0, 'teal')
-    const { images, brief } = await read(deck, { imagePlanIds: [deck.ids[0]] })
-    expect(brief).toBeNull()
+    const { images } = await read(deck, { imagePlanIds: [deck.ids[0]] })
     expect(images).toHaveLength(1)
     expect(images[0].prompt).toContain(SUBJECTS[0])
     expect(images[0].prompt).toContain('Akvarell, dempede farger.')

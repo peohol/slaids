@@ -188,6 +188,12 @@ afterEach(async () => {
   while (databases.length > 0) await databases.pop()?.delete()
 })
 
+/** Den samlede bestillingen, slik den hentes når noen ber om den. */
+async function briefText(context: AgentContext, presentationId: string): Promise<string> {
+  const read = await ok<ImageBriefView>(context, 'get_image_brief', { presentationId, includeBrief: true })
+  return read.brief ?? ''
+}
+
 async function ok<T>(
   context: AgentContext,
   name: string,
@@ -323,7 +329,6 @@ describe('mønsteret dekket falt tilbake til', () => {
       presentationId: slide.presentationId,
     })
     expect(pictures.imageCount).toBe(0)
-    expect(pictures.brief).toBeNull()
     expect(pictures.imageContext).toBeNull()
   })
 })
@@ -522,13 +527,7 @@ describe('formen reglene ber om, på det samme stoffet', () => {
 
     expect(brief.imageCount).toBe(3)
     expect(brief.issues).toEqual([])
-    // The brief is the deliverable, so it comes back with the plan that was
-    // just written as well as with a later read of it.
-    const asked = await ok<ImageBriefView>(context, 'get_image_brief', {
-      presentationId: brief.presentationId,
-    })
-    const text = asked.brief ?? ''
-    expect(text).toBe(brief.brief)
+    const text = await briefText(context, brief.presentationId)
     expect(text).toContain('Lag nøyaktig 3 separate bilder')
     expect(text).toContain(CONTEXT)
     for (const [index, species] of SPECIES.entries()) {
@@ -859,21 +858,15 @@ describe('reservasjonen sier fra når den ikke lenger holder', () => {
     expect(unplanned?.nodeId).toBe(slide.columnIds[1])
   })
 
-  it('svarer med hele bestillingen som én tekst, ferdig til å gis videre', async () => {
-    /*
-     * The delivery, on the surface an agent actually reads. The plan operation
-     * used to answer with a structured list and withhold the brief, because the
-     * flow it served generated the pictures one at a time and had to keep the
-     * set out of the conversation. That flow is gone — a host client's image
-     * tool did not survive alternating between deck work and picture calls — so
-     * the answer carries the one thing the agent is supposed to hand over.
-     */
+  it('gir hele bestillingen som én tekst, bare når den er bedt om', async () => {
     const context = freshContext()
-    const brief = await plannedPictureDeck(context, MOTIFS.length)
+    const written = await plannedPictureDeck(context, MOTIFS.length)
+    expect(written.issues).toEqual([])
+    expect(written).not.toHaveProperty('brief')
+    const read = await ok<ImageBriefView>(context, 'get_image_brief', { presentationId: written.presentationId })
+    expect(read).not.toHaveProperty('brief')
 
-    expect(brief.issues).toEqual([])
-    expect(brief.brief).not.toBeNull()
-    const text = brief.brief ?? ''
+    const text = await briefText(context, written.presentationId)
     expect(text.startsWith(`Lag nøyaktig ${MOTIFS.length} separate bilder`)).toBe(true)
     expect(text).toContain('FELLES BILDEKONTEKST')
     expect(text).toContain(CONTEXT)
@@ -887,7 +880,7 @@ describe('reservasjonen sier fra når den ikke lenger holder', () => {
     // that tells it the task is administration rather than N pictures.
     const context = freshContext()
     const brief = await plannedPictureDeck(context, 3)
-    const text = brief.brief ?? ''
+    const text = await briefText(context, brief.presentationId)
 
     for (const image of brief.images) {
       expect(text).not.toContain(image.slideId)
@@ -902,16 +895,10 @@ describe('reservasjonen sier fra når den ikke lenger holder', () => {
     expect(text).not.toMatch(/ett kall per|enkeltvis|neste jobb/i)
   })
 
-  it('gir den samme teksten igjen når planen leses tilbake', async () => {
-    // One composer, one plan: the brief is derived on every read rather than
-    // stored, so a deck cannot hand out a text its plan no longer says.
+  it('gjentar ikke tekstene i skrivesvaret, bare når planen leses', async () => {
     const context = freshContext()
     const written = await plannedPictureDeck(context, 3)
-    const read = await ok<ImageBriefView>(context, 'get_image_brief', {
-      presentationId: written.presentationId,
-    })
-    expect(read.brief).toBe(written.brief)
-    // The read carries the entries' own texts; the write does not repeat them.
+    const read = await ok<ImageBriefView>(context, 'get_image_brief', { presentationId: written.presentationId })
     expect(read.images[0].subject).toBe(MOTIFS[0])
     expect(written.images[0].subject).toBeUndefined()
   })
@@ -1185,15 +1172,12 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     expect(brief.workflow.depositedImageCount).toBe(0)
   })
 
-  it('navngir seriebriefen som neste handling, i samme arbeidsøkt', async () => {
+  it('sier at bildene skal lages og lastes opp nå, i samme arbeidsøkt', async () => {
     const context = freshContext()
     const brief = await plannedPictureDeck(context, MOTIFS.length)
-
-    expect(brief.workflow.nextAction).toMatch(/mellomsteg, ikke leveransen/i)
-    expect(brief.workflow.nextAction).toMatch(/samme arbeidsøkt/i)
-    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/Hent den ferdige seriebriefen/i)
-    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/ordrett/i)
-    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/bildedeponeringen/i)
+    expect(brief.workflow.nextAction).toMatch(/8 av 8 planlagte bilder gjenstår/i)
+    expect(brief.workflow.nextAction).toMatch(/last opp hvert bilde rett i sonen sin/i)
+    expect(brief.workflow.remainingSteps.length).toBeGreaterThan(0)
   })
 
   it('forbyr avslutningene som beskriver arbeidet i stedet for å gjøre det', async () => {
@@ -1204,19 +1188,9 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     // the standing instruction and this deck's own answer are the same list.
     expect(brief.workflow.completionCriteria).toEqual(IMAGE_WORKFLOW_COMPLETION_CRITERIA)
     expect(brief.workflow.forbiddenClosings).toEqual(IMAGE_WORKFLOW_FORBIDDEN_CLOSINGS)
-    const forbidden = brief.workflow.forbiddenClosings.join(' ')
-    expect(forbidden).toMatch(/Presentasjonen er opprettet/)
-    expect(forbidden).toMatch(/Bildeplanen er klar/)
-    expect(forbidden).toMatch(/Ikke vent på at brukeren deponerer/)
-    expect(forbidden).toMatch(/Ikke påstå at bildene er laget/)
   })
 
   it('blir ikke ferdig av noe agenten kan si, bare av filer i sonene', async () => {
-    /*
-     * The claim the whole flow now rests on. There is nothing an agent can
-     * write that turns the deck finished: the pictures are made elsewhere, and
-     * the deposit is the only event the document can observe.
-     */
     const context = freshContext()
     const brief = await plannedPictureDeck(context, 3)
     expect(brief.workflow.complete).toBe(false)
@@ -1230,7 +1204,7 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     // Planen står, og bestillingen gjelder bare det ene bildet som mangler.
     expect(partial.workflow.stage).toBe('awaiting-images')
     expect(partial.images.map((image) => image.status)).toEqual(['placed', 'placed', 'missing'])
-    expect(partial.brief).toMatch(/^Lag nøyaktig 1 bilde/)
+    expect(await briefText(context, brief.presentationId)).toMatch(/^Lag nøyaktig 1 bilde/)
     expect(partial.workflow.complete).toBe(false)
     expect(partial.workflow.depositedImageCount).toBe(2)
 
@@ -1241,10 +1215,10 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     expect(done.workflow.stage).toBe('images-in-deck')
     expect(done.workflow.complete).toBe(true)
     expect(done.workflow.remainingSteps).toEqual([])
-    expect(done.workflow.nextAction).toMatch(/ser aldri selve bildet/i)
+    expect(done.workflow.nextAction).toMatch(/Slaids kan ikke vurdere motivet/i)
   })
 
-  it('gir samme svar når briefen leses på nytt', async () => {
+  it('gir samme svar når planen leses på nytt', async () => {
     // The status is derived from the deck every time, so it cannot be a fact
     // about one call that the next read contradicts.
     const context = freshContext()
@@ -1257,7 +1231,7 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
 
   it('sender agenten gjennom reparasjonen uten å slippe den ut av flyten', async () => {
     // A plan the checks disagree with is still a plan that ends in pictures:
-    // repair first, then the same delivery, never a hand-back.
+    // repair first, then the pictures, never a hand-back.
     const context = freshContext()
     const slide = await slideWithThreeZones(context)
     for (const nodeId of slide.columnIds.slice(0, 2)) {
@@ -1281,7 +1255,7 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     expect(brief.workflow.stage).toBe('plan-needs-repair')
     expect(brief.workflow.complete).toBe(false)
     expect(brief.workflow.remainingSteps.join(' ')).toMatch(/bare oppføringene som skal endres/i)
-    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/seriebrief/i)
+    expect(brief.workflow.remainingSteps.join(' ')).toMatch(/bildeverktøy/i)
   })
 
   it('kaller ikke reserverte bildesoner uten bildeplan for ferdig', async () => {
@@ -1316,6 +1290,5 @@ describe('et illustrert foredrag er ikke ferdig når bildeplanen er skrevet', ()
     })
     expect(empty.workflow.stage).toBe('no-planned-images')
     expect(empty.workflow.complete).toBe(true)
-    expect(empty.brief).toBeNull()
   })
 })
