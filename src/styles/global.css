@@ -2159,7 +2159,7 @@ button.palette__swatch {
 .shared-folder__header {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
   max-width: 1100px;
   margin: 0 auto 22px;
 }
