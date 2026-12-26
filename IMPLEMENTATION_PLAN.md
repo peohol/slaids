@@ -617,7 +617,8 @@ redigeres, viser den bildeikonet, «Trykk her for å sette inn et bilde.» og
 sonens sideforhold; alle andre steder bare ikonet. **Ingen arbeidsinstruks blir
 en del av presentasjonens innhold.** Slaids skrev tidligere «Sett inn bilde N her»
 som bildetekst i hver sone, og den fulgte med til publikum når et bilde manglet.
-Skjema v37 fjerner bildetekster som er nøyaktig den instruksen. Alle andre
+Skjema v37 fjerner bildetekster som er den instruksen og ingenting mer, uten hensyn
+til store og små bokstaver eller mellomrom rundt teksten. Alle andre
 bildetekster er forfatterens og røres ikke.
 
 **To av de fire feltene er påkrevd**, og hvilke to er én regel

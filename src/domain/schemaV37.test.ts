@@ -33,7 +33,7 @@ describe('skjema v37', () => {
     expect(CURRENT_SCHEMA_VERSION).toBe(37)
   })
 
-  it('fjerner bare bildetekster som er nøyaktig instruksen, også i sandkassen', () => {
+  it('fjerner bare bildetekster som er instruksen og ingenting mer, også i sandkassen', () => {
     const base = createPresentation({ title: 'v37' })
     const old = {
       ...base,
@@ -43,6 +43,7 @@ describe('skjema v37', () => {
         slideWith(
           captioned(createImage(), 'Sett inn bilde 1 her'),
           captioned(createTitledImageCard(), 'Sett inn bilde 12 her'),
+          captioned(createImage(), '  sett inn BILDE 2 her '),
           captioned(createImage(), 'Sett inn bilde 1 her, gjerne i farger'),
           captioned(createImage(), 'Lucy, 3,2 millioner år'),
         ),
@@ -52,6 +53,7 @@ describe('skjema v37', () => {
     const read = migratePresentation(JSON.parse(JSON.stringify(old)))
     if (!read.ok) throw new Error(read.error.message)
     expect(captionsOf(read.value.slides[1] as ContentSlide)).toEqual([
+      null,
       null,
       null,
       'Sett inn bilde 1 her, gjerne i farger',
