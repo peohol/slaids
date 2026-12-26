@@ -94,6 +94,17 @@ if (!tools.some((tool) => tool?.name === 'slaids_render_slide_preview')) {
   fail('Bundelen mangler verktøyet for rendret preview. Fase 5 ville ikke finnes i produksjon.')
 }
 
+/**
+ * Bildebiblioteket lastes først når et bilde kommer, så lastingen over sier
+ * ingenting om det. Det er innebygd maskinkode, og en installasjon uten filene
+ * for akkurat denne plattformen ville lagret hvert bilde uoptimalisert.
+ */
+await import('sharp')
+  .then(({ default: sharp }) =>
+    sharp({ create: { width: 1, height: 1, channels: 3, background: '#fff' } }).webp().toBuffer(),
+  )
+  .catch((error) => fail(`sharp kunne ikke brukes av Node:\n${error?.stack ?? error}`))
+
 const source = readFileSync(bundle, 'utf8')
 
 /**

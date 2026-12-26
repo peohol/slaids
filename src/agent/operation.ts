@@ -23,6 +23,10 @@ export function defineOperation<Schema extends z.ZodType, Output>(operation: {
   input: Schema
   /** Only when the published contract is narrower than what the function takes. */
   transportInput?: z.ZodType
+  /** Feltene som er filer klienten overfører; se `AgentOperation`. */
+  fileParams?: readonly (keyof z.input<Schema> & string)[]
+  /** `false` når skrivingen aldri ødelegger noe; se `AgentOperation`. */
+  destructive?: false
   run: (context: AgentContext, input: z.output<Schema>) => Promise<AgentResult<Output>>
 }): AgentOperation<z.output<Schema>, Output> {
   return operation
@@ -123,9 +127,11 @@ export const folderNameSchema = z
 
 export const assetIdSchema = z.string().min(1).describe('Id-en til en fil i presentasjonen.')
 
+export const ASSET_NAME_MAX_LENGTH = 200
+
 export const assetNameSchema = z
   .string()
   .trim()
   .min(1)
-  .max(200)
+  .max(ASSET_NAME_MAX_LENGTH)
   .describe('Filnavnet som vises i Slaids.')

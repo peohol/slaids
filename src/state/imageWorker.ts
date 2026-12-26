@@ -13,7 +13,8 @@
  * back as the bytes that will be written to it.
  */
 
-import { processRaster, type RasterJob, type RasterResult } from './imagePipeline'
+import type { RasterJob, RasterResult } from '../domain/rasterOptimization'
+import { processRaster } from './imagePipeline'
 
 export interface WorkerRequest {
   id: number

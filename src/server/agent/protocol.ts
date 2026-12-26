@@ -128,6 +128,13 @@ export const HTTP_STATUS: Record<ApiErrorCode, number> = {
   // statuses, as `SHARING_UNAVAILABLE` against `STORAGE_FAILED`.
   PREVIEW_UNAVAILABLE: 501,
   PREVIEW_FAILED: 502,
+  // Filoverføringen: 501 betyr «ikke her», 422 at filen må leveres på nytt eller
+  // på en annen måte, 502 at samme kall kan prøves igjen.
+  FILE_TRANSFER_UNAVAILABLE: 501,
+  FILE_REFERENCE_INVALID: 400,
+  FILE_HOST_NOT_ALLOWED: 422,
+  FILE_UNAVAILABLE: 422,
+  FILE_DOWNLOAD_FAILED: 502,
   INTERNAL_ERROR: 500,
 
   // Domain — addressing

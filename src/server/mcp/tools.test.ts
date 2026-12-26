@@ -132,9 +132,10 @@ describe('verktøykatalogen er operasjonskatalogen', () => {
     }
   })
 
-  it('eksponerer de to dørene bilder kommer inn gjennom, og ingen bildegenerering', () => {
+  it('eksponerer dørene bilder kommer inn gjennom, og ingen bildegenerering', () => {
     const names = mcpTools().map((tool) => tool.name)
     expect(names).toContain(`${AGENT_TOOL_PREFIX}upload_asset`)
+    expect(names).toContain(`${AGENT_TOOL_PREFIX}upload_image`)
     expect(names).toContain(`${AGENT_TOOL_PREFIX}create_svg_asset`)
     expect(names.some((name) => /generate.*image|image.*generate/.test(name))).toBe(false)
   })

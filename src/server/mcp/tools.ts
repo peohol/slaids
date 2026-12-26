@@ -22,11 +22,14 @@
  *    REST catalogue is not wrong about which operation it means.
  *  - the **annotations**, both derived rather than declared. `readOnlyHint` is
  *    `!mutates`, and `openWorldHint` is false because every operation acts on
- *    the owner's own decks and nothing else. `destructiveHint` is deliberately
- *    absent: telling a delete from an insert would take a per-operation field
- *    that does not exist, and inventing one here as a list of names is exactly
- *    the second contract this file is built to avoid. Its own default — "a
- *    write may be destructive" — is the honest answer instead.
+ *    the owner's own decks and nothing else. `destructiveHint` is published
+ *    only when an operation itself has declared that it never destroys
+ *    anything: clients ask before every destructive call, which is one question
+ *    per picture in a series. Everywhere else it is absent, and its own default
+ *    — "a write may be destructive" — is the honest answer.
+ *  - the **file fields**. A client that can hand over a file it holds has to be
+ *    told which arguments are files; ChatGPT reads that from
+ *    `openai/fileParams`. Off the operation's own `fileParams`.
  *  - the **security schemes**, which say that a tool needs a credential and
  *    which authority it needs. Derived from `operation.requiredScopes` for the
  *    same reason everything else here is derived: a hand-written list of which
@@ -61,6 +64,7 @@ export const SUPPORTED_MCP_PROTOCOL_VERSIONS: readonly string[] = [MCP_PROTOCOL_
 export interface McpToolAnnotations {
   readOnlyHint: boolean
   openWorldHint: boolean
+  destructiveHint?: false
 }
 
 /**
@@ -149,12 +153,17 @@ export function mcpTools(): readonly McpToolDefinition[] {
           name: operation.toolName,
           description: describeTool(operation.summary, operation.requiredScopes, operation.mutates),
           inputSchema: operation.inputSchema,
-          annotations: { readOnlyHint: !operation.mutates, openWorldHint: false },
+          annotations: {
+            readOnlyHint: !operation.mutates,
+            openWorldHint: false,
+            ...(operation.mutates && !operation.destructive ? { destructiveHint: false as const } : {}),
+          },
           securitySchemes,
           _meta: {
             'slaids/operation': operation.name,
             'slaids/requiredScopes': operation.requiredScopes,
             securitySchemes,
+            ...(operation.fileParams.length > 0 ? { 'openai/fileParams': operation.fileParams } : {}),
           },
         })
       }),

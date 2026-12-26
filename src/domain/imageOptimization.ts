@@ -402,6 +402,15 @@ export function planShared(natural: Size, occurrences: readonly AssetOccurrence[
 }
 
 /**
+ * Planen for en fil på vei inn, før noen vet hvordan den kommer til å bli brukt:
+ * som en parkert fil, skarp selv om den en gang skulle fylle en hel slide. Den
+ * beskjæres aldri, så utsnitt, zoom og layout kan endres etterpå.
+ */
+export function planIncoming(natural: Size): RasterPlan {
+  return planShared(natural, [{ kind: 'sandbox', itemId: '' }])
+}
+
+/**
  * The plan for a file shown in exactly one frame: cropped to what that frame
  * shows, and downscaled to what it needs.
  *

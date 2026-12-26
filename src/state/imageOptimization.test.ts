@@ -39,7 +39,7 @@ import {
   type ImageAnalysis,
   type RasterProcessor,
 } from './imageOptimization'
-import type { RasterJob, RasterResult } from './imagePipeline'
+import type { RasterJob, RasterResult } from '../domain/rasterOptimization'
 import { createVersionedPresentations, TEST_OWNER_ID } from '../persistence/supabaseTestClient'
 import { ASSETS_TABLE } from '../persistence/supabaseRepository'
 import { deleteUnusedFiles } from './fileCleanup'

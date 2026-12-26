@@ -44,6 +44,7 @@ import {
   CONTENT_KIND_RULE,
   DECK_SELF_CHECK,
   DESIGN_DOCS_PATH,
+  DIRECT_IMAGE_UPLOAD_RULE,
   IMAGE_BRIEF_RULE,
   IMAGE_GENERATION_RULE,
   IMAGE_PLACEHOLDER_POLICY,
@@ -111,6 +112,7 @@ const NORMATIVE = [
   IMAGE_USAGE_RULE,
   IMAGE_POLICY_SUMMARY,
   RASTER_WORKFLOW_RULE,
+  DIRECT_IMAGE_UPLOAD_RULE,
   IMAGE_BRIEF_RULE,
   IMAGE_PLAN_RULE,
   IMAGE_GENERATION_RULE,
@@ -387,18 +389,21 @@ describe('raster og vektor', () => {
     expect(RASTER_WORKFLOW_RULE).toMatch(/standardflyten/i)
     expect(RASTER_WORKFLOW_RULE).toMatch(/ikke en fallback eller nødløsning/i)
     expect(RASTER_WORKFLOW_RULE).toMatch(/gjennom brukerens bildedeponering/i)
-    // No file bridge and no image API is held out as available or planned: the
-    // surface says there is none, and names the manual route that exists
-    // instead. The old wording («uten en filbro», «med mindre klienten har en
-    // filbro») read as one being on the way.
-    expect(agentSurface()).toMatch(
-      /ingen egen bildegenerering, ingen bilde-API og ingen filbro, og planlegger ingen/i,
-    )
-    expect(agentSurface()).not.toMatch(/uten en filbro|med mindre klienten har en filbro/i)
+    // Slaids lager ikke bilder og kaller ingen bildetjeneste, og sier det rett ut.
+    expect(agentSurface()).toMatch(/ingen egen bildegenerering og ingen bilde-API, og planlegger ingen/i)
+    // Filoverføring finnes nå, så ingenting skal si at den ikke gjør det.
+    expect(agentSurface()).not.toMatch(/filbro/i)
     expect(RASTER_WORKFLOW_RULE).toMatch(/en egen samtale som fra det punktet bare er en bildegenereringsoppgave/i)
     expect(RASTER_WORKFLOW_RULE).toMatch(/veksler aldri mellom presentasjonsarbeid og bildegenerering/i)
     expect(surface).not.toMatch(/Mangler du en rastergenerator|har du ingen[^.]*bildegenerator/i)
     expect(RASTER_POLICY.join(' ')).not.toMatch(/si tydelig fra om begrensningen/i)
+  })
+
+  it('lar brukeren be om direkte opplasting, uten at det blir standardflyten', () => {
+    expect(MCP_INSTRUCTIONS).toContain(DIRECT_IMAGE_UPLOAD_RULE)
+    expect(DIRECT_IMAGE_UPLOAD_RULE).toMatch(/uttrykkelig om at du selv lager bildene/i)
+    expect(DIRECT_IMAGE_UPLOAD_RULE).toMatch(/og bare da/i)
+    expect(DIRECT_IMAGE_UPLOAD_RULE).toMatch(/aldri base64/i)
   })
 
   it('sier at Slaids-agent-API-et ikke lager rasterbilder, uten å love at det aldri skjer', () => {

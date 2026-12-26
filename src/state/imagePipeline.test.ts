@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { isPhotographic } from '../domain/imageOptimization'
-import { samplePixels } from './imagePipeline'
+import { samplePixels } from '../domain/rasterOptimization'
 
 /** An `ImageData` in all but constructor: jsdom has no canvas to make one. */
 function picture(width: number, height: number, at: (x: number, y: number) => [number, number, number]): ImageData {

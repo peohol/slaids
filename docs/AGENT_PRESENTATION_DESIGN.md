@@ -227,7 +227,9 @@ Rasterbilder følger én standardflyt uansett hvor filene senere produseres. Age
 
 Slaids gjør resten: nummererer bildene i dekkets rekkefølge, måler aspect ratio fra hver sones faktiske geometri, setter plassholder-bildeteksten i hver ufylt bildesone — «Sett inn bilde 1 her», «Sett inn bilde 2 her» og så videre — og setter sammen den ferdige **seriebriefen** for hele dekket. Plassholderen forsvinner av seg selv når filen legges inn i sonen, så den blir aldri stående over det ferdige dekket.
 
-Bildeplanen skal være endelig før briefen gis videre. Fullfør først citations, øvrige innholdsendringer, validering og reparasjoner og den visuelle QA-en som kan endre bildesonene. Når bildesonene er stabile, les bildeplanen på nytt fra den endelige presentasjonstilstanden, og gi brukeren `brief` ordrett — én sammenhengende tekst hun kan kopiere. Det er leveransen for rasterbildene. Slaids har ingen egen bildegenerering, ingen bilde-API og ingen filbro, og planlegger ingen.
+Bildeplanen skal være endelig før briefen gis videre. Fullfør først citations, øvrige innholdsendringer, validering og reparasjoner og den visuelle QA-en som kan endre bildesonene. Når bildesonene er stabile, les bildeplanen på nytt fra den endelige presentasjonstilstanden, og gi brukeren `brief` ordrett — én sammenhengende tekst hun kan kopiere. Det er leveransen for rasterbildene. Slaids har ingen egen bildegenerering og ingen bilde-API, og planlegger ingen.
+
+**Unntaket:** ber brukeren uttrykkelig om at agenten selv lager bildene og laster dem opp, gjelder det foran briefen og deponeringen. Agenten lager da ett bilde om gangen med klientens eget bildeverktøy og legger det rett i sonen med `upload_image`. Se `DIRECT_IMAGE_UPLOAD_RULE` i `src/agent/design.ts`.
 
 ### Én bildeoppgave, N separate filer
 
