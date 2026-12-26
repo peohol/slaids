@@ -92,12 +92,14 @@ export function renderProfile(container) {
     toast(`${id} er slettet`, { text: 'Angre', run: () => setFeedback(before) })
   }
 
-  const savedCard = ({ id, ...identity }) =>
-    card({
+  const savedCard = ({ id, ...raw }) => {
+    const identity = completeIdentity(raw)
+    return card({
       id, name: '', idea: `${describeIdentity(identity).join('. ')}.`, selected: sameIdentity(identity, now), choose: () => setFeedback({ ...feedback(), identity }),
       plates: [plate(() => identity, 'light', identityLockup, 'swatch--wide'), plate(() => identity, 'dark', identityMark), plate(() => identity, 'brand', identityMark)],
       extra: [commentField(id), h('div', {}, button({ icon: 'trash', text: 'Slett', 'data-key': `slett:${id}`, onclick: () => remove(id) }))],
     })
+  }
 
   function setColor(role, color) {
     const { colors } = currentIdentity()

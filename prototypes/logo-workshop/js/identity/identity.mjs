@@ -137,7 +137,9 @@ export function identityLockup(identity, surface) {
 const decimal = (value) => String(value).replace('.', ',')
 
 /** Kort beskrivelse på norsk, til kort og til teksten som kopieres. */
-export function describeIdentity(identity) {
+export function describeIdentity(raw) {
+  // Eldre lagrede kombinasjoner kan mangle innstillinger som er kommet til siden.
+  const identity = completeIdentity(raw)
   const palette = paletteById(identity.palette)
   const typeface = typefaceById(identity.typeface)
   const label = (options, value) => options.find(([option]) => option === value)[1]

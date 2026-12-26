@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { concepts, families, originalValues } from './js/concepts/index.mjs'
 import { bounds, CANVAS, flatten, place } from './js/geometry/measure.mjs'
-import { completeIdentity, defaultIdentity, FITS, identityIcon, identityLockup, identityMark, measures } from './js/identity/identity.mjs'
+import { completeIdentity, defaultIdentity, describeIdentity, FITS, identityIcon, identityLockup, identityMark, measures } from './js/identity/identity.mjs'
 import { contrast, palettes, SURFACES } from './js/identity/palettes.mjs'
 import { LETTERINGS, typefaces, WEIGHTS } from './js/identity/typefaces.mjs'
 import { file, lockup, symbol, wordmark } from './js/render.mjs'
@@ -137,6 +137,13 @@ test('en fargefil har fargene i seg, og én overgang for hele symbolet', () => {
 
 test('ukjente og ugyldige valg blir standard', () => {
   assert.deepEqual(completeIdentity({ palette: 'P99', typeface: 3, letters: 'x', weight: 7, size: 'stor', blend: 'ja', colors: { light: { upper: 'red' }, annet: {} } }), defaultIdentity)
+})
+
+test('en kombinasjon lagret før en innstilling fantes, kan fortsatt vises og beskrives', () => {
+  const old = { palette: 'P14', typeface: 'T06', letters: 'slaids', weight: 1, size: 4, space: 1, tracking: 0 }
+  assert.deepEqual(describeIdentity(old), describeIdentity(completeIdentity(old)))
+  assert.equal(completeIdentity(old).fit, 'free')
+  assertInside(identityLockup(completeIdentity(old), 'light'), 'eldre kombinasjon')
 })
 
 const [first, second] = concepts
