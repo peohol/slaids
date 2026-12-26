@@ -888,6 +888,7 @@ museklikk eller databasetilgang:
 | `manage_keyframe_presets`                                              | presentasjonens egne hurtiginnstillinger for nøkkelbilder |
 | `validate_slide`, `validate_presentation`                              | leser og rapporterer, reparerer aldri; `contrast` lister flater med for lav tekstkontrast (som kontrastmerket i editoren), `keyframes` nøkkelbilder som trolig ikke virker som ment |
 | `render_slide_preview`                                                 | tegner én side som PNG, slik publikum ser den; med `keyframe` slik den ser ut i ett nøkkelbilde, ellers med alt innhold |
+| `get_image`                                                            | viser ett rasterbilde fra presentasjonen som en nedskalert kopi, uten sliden rundt |
 
 For bilder finnes det tre dører inn, to steder et bilde kan stå, to
 operasjoner for å bestemme hvordan et bilde som fyller sonen er beskåret, og én

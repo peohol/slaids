@@ -348,7 +348,7 @@ export function requiredSize(natural: Size, occurrences: readonly AssetOccurrenc
 }
 
 /** `natural` scaled by `factor`, only ever downwards, and never below a pixel. */
-function scaledDown(natural: Size, factor: number): Size {
+export function scaledDown(natural: Size, factor: number): Size {
   if (!Number.isFinite(factor) || factor >= 1) return natural
   return {
     width: Math.max(1, Math.round(natural.width * factor)),

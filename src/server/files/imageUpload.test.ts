@@ -272,6 +272,22 @@ describe('gjentatte og samtidige kall', () => {
     expect(await upload(slide, 1, 'rød')).toMatchObject({ assetId: plain.assetId, alreadyPlaced: true })
   })
 
+  it('regner ikke bildet som på plass når det bare vises i en annen sone', async () => {
+    const slide = await slideWithZones(2)
+    const red = await upload(slide, 0, 'rød')
+    const blue = await upload(slide, 1, 'blå')
+    expect(await refused(slide, 1, 'rød')).toMatchObject({
+      code: 'TARGET_OCCUPIED',
+      details: { currentAssetId: blue.assetId },
+    })
+    expect(await upload(slide, 1, 'rød', { replaceAssetId: blue.assetId })).toMatchObject({
+      assetId: red.assetId,
+      deduplicated: true,
+      alreadyPlaced: false,
+      replacedAssetId: blue.assetId,
+    })
+  })
+
   it('får alle bildene på plass når de lastes opp samtidig', async () => {
     const slide = await slideWithZones(PICTURES.length)
     const receipts = await Promise.all(PICTURES.map((picture, zone) => upload(slide, zone, picture)))
@@ -301,6 +317,35 @@ describe('gjentatte og samtidige kall', () => {
     const receipt = await upload(slide, 0, 'rød')
     expect(receipt).toMatchObject({ placed: true, alreadyPlaced: false })
     expect(await storedFiles(slide)).toBe(1)
+  })
+})
+
+describe('metadata', () => {
+  it('fjernes også når serveren ikke kan behandle bildet, og retningen beholdes', async () => {
+    const slide = await slideWithZones(1)
+    const process = vi.fn(() => Promise.reject(new Error('Bildet er for stort til å behandles på serveren.')))
+    slide.context.processRaster = process
+    const logg = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    files.set(
+      'ferie',
+      new Uint8Array(
+        await sharp(files.get('rød') as Uint8Array)
+          .withExif({ IFD0: { Model: 'Lommekamera' }, IFD3: { GPSLatitude: '59/1 54/1 0/1' } })
+          .withMetadata({ orientation: 6 })
+          .png()
+          .toBuffer(),
+      ),
+    )
+    const receipt = await agentOperation<UploadedImage>(slide.context, 'upload_image', call(slide, 0, 'ferie'))
+    logg.mockRestore()
+    // Uten forsøket er det ikke reserveveien som er prøvd.
+    expect(process).toHaveBeenCalledOnce()
+    expect(receipt.mimeType).toBe('image/png')
+    const saved = await slide.context.repository.getAsset(receipt.assetId)
+    const bytes = await blobToBytes(saved!.blob)
+    expect(Buffer.from(files.get('ferie')!).includes('Lommekamera')).toBe(true)
+    expect(Buffer.from(bytes).includes('Lommekamera')).toBe(false)
+    expect((await sharp(bytes).metadata()).orientation).toBe(6)
   })
 })
 

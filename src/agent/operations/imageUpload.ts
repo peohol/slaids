@@ -32,7 +32,12 @@ import { imageIsAwaited, resolveImagePlan, type PlannedImageStatus } from '../..
 import { reconcileKeyframes } from '../../domain/keyframes/integrity'
 import { findLeaf } from '../../domain/layout'
 import { findContentSlide } from '../../domain/presentation'
-import { optimizeRaster, UnreadableImageError, type RasterFile } from '../../domain/rasterOptimization'
+import {
+  optimizeRaster,
+  UnreadableImageError,
+  withoutRasterMetadata,
+  type RasterFile,
+} from '../../domain/rasterOptimization'
 import { presentationRevision } from '../../domain/revision'
 import type { AssetRef, Presentation } from '../../domain/types'
 import { findIdenticalAsset } from '../../persistence/assetDedupe'
@@ -258,9 +263,9 @@ async function receiveImage(context: AgentContext, bytes: Uint8Array): Promise<A
   } catch (error) {
     if (error instanceof UnreadableImageError) return agentErr('INVALID_IMAGE', error.message)
     // Et bilde som ikke lot seg gjøre mindre, er fortsatt et bilde. Editorens
-    // egen optimalisering kan ta det siden.
+    // egen optimalisering kan ta det siden, men sted og kamera lagres aldri.
     console.error('slaids-agent: bildet ble lagret uten optimalisering', error)
-    stored = original
+    stored = withoutRasterMetadata(original) ?? original
   }
   const originalHash = await hashBytes(original.bytes)
   return agentOk({
@@ -272,7 +277,7 @@ async function receiveImage(context: AgentContext, bytes: Uint8Array): Promise<A
 }
 
 async function reduced(context: AgentContext, original: RasterFile): Promise<RasterFile> {
-  if (!context.processRaster) return original
+  if (!context.processRaster) return withoutRasterMetadata(original) ?? original
   const outcome = await optimizeRaster(original, planIncoming(original), context.processRaster)
   return outcome.kind === 'unchanged' ? original : outcome.file
 }

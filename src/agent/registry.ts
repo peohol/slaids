@@ -17,6 +17,7 @@ import { deckOperations } from './operations/deck'
 import { fontOperations } from './operations/fonts'
 import { gradientOperations } from './operations/gradients'
 import { imageUploadOperations } from './operations/imageUpload'
+import { imageViewOperations } from './operations/imageView'
 import { interactiveOperations } from './operations/interactive'
 import { editKeyframesOperation, keyframeOperations, setKeyframesOperation } from './operations/keyframes'
 import { layoutOperations } from './operations/layout'
@@ -71,6 +72,7 @@ export const operations: readonly AnyAgentOperation[] = [
   ...sharingOperations,
   ...assetOperations,
   ...imageUploadOperations,
+  ...imageViewOperations,
   ...validationOperations,
   ...previewOperations,
 ]
