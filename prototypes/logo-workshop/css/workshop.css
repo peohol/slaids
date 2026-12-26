@@ -931,6 +931,113 @@ main {
   width: 100%;
 }
 
+/* ---- Farge og skrift ---- */
+
+.profile .detail__side {
+  position: sticky;
+  top: calc(57px + var(--g));
+  max-height: calc(100dvh - 57px - 2 * var(--g));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.profile .detail__main {
+  gap: 28px;
+}
+
+.profile .grid {
+  --card: 280px;
+}
+
+.profile__stage,
+.look {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.profile__stage {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 96px;
+  padding: 14px;
+}
+
+.swatch svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.swatch--wide {
+  grid-column: 1 / -1;
+  height: 120px;
+}
+
+.swatch--tall {
+  height: 150px;
+}
+
+.profile__stage .swatch {
+  height: min(21dvh, 200px);
+  padding: 6%;
+}
+
+.profile__stage .swatch--wide {
+  height: min(38dvh, 380px);
+}
+
+.look {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.look:focus-visible {
+  outline-offset: -4px;
+}
+
+.card:has(> .look[aria-pressed='true']) {
+  box-shadow: 0 0 0 3px var(--selected);
+}
+
+.card .look + .card__label {
+  padding-top: 12px;
+}
+
+.card[data-rejected='true'] .look {
+  opacity: 0.32;
+}
+
+.color {
+  display: grid;
+  grid-template-columns: 44px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.color input {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--control);
+  cursor: pointer;
+}
+
+.color__value {
+  color: var(--dim);
+  text-align: right;
+}
+
 /* ---- Beskjeder ---- */
 
 #toast {
@@ -1039,6 +1146,40 @@ main {
     height: min(52dvh, 92vw);
   }
 
+  /* I én kolonne: først det man velger mellom, så justeringene, og til slutt omgivelsene. */
+  .profile > * {
+    display: contents;
+  }
+
+  .profile .panel {
+    order: 2;
+  }
+
+  .profile .profile__chosen {
+    order: 0;
+  }
+
+  .profile__saved,
+  .profile__choices {
+    order: 1;
+  }
+
+  .profile__use {
+    order: 3;
+  }
+
+  .profile section {
+    min-width: 0;
+  }
+
+  .profile section > h2 {
+    margin: 14px 0 8px;
+  }
+
+  .profile .panel > h2 {
+    margin: 0;
+  }
+
   .columns {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1048,11 +1189,7 @@ main {
   }
 }
 
-@media (max-width: 760px) {
-  :root {
-    --g: 10px;
-  }
-
+@media (max-width: 940px) {
   .header {
     flex-wrap: wrap;
     gap: 6px 10px;
@@ -1063,10 +1200,41 @@ main {
     width: 100%;
     justify-content: space-between;
   }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --g: 10px;
+  }
 
   .tabs a {
-    flex: 1;
+    flex: auto;
     justify-content: center;
+    padding: 0 4px;
+  }
+
+  .profile__choices .grid {
+    --card: 160px;
+  }
+
+  .profile__choices .stars {
+    display: flex;
+  }
+
+  .profile__choices .card__label {
+    padding: 0 8px 8px;
+  }
+
+  .swatch--tall {
+    height: 110px;
+  }
+
+  .profile__stage .swatch {
+    height: 110px;
+  }
+
+  .profile__stage .swatch--wide {
+    height: 170px;
   }
 
   .toolbar__families .choice {

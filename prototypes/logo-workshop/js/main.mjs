@@ -7,6 +7,7 @@ import { renderDetail } from './ui/detail.mjs'
 import { button, copyText, h, icon, redraw, toast } from './ui/dom.mjs'
 import { saveFile } from './ui/download.mjs'
 import { renderGallery } from './ui/gallery.mjs'
+import { renderProfile } from './ui/profile.mjs'
 import { renderSurroundings } from './ui/surroundings.mjs'
 
 const main = document.querySelector('main')
@@ -16,6 +17,7 @@ const TABS = [
   ['galleri', 'Galleri', renderGallery],
   ['sammenlign', 'Sammenlign', renderCompare],
   ['omgivelser', 'Omgivelser', renderSurroundings],
+  ['profil', 'Farge og skrift', renderProfile],
 ]
 
 const route = () => {

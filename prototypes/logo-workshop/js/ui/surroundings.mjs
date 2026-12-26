@@ -26,16 +26,18 @@ const browser = (mark, ground) =>
 const appIcon = (content, name, className = '') =>
   h('div', { class: 'phone__app' }, h('div', { class: `phone__icon ${className}` }, content), h('span', {}, name))
 
-const phone = (mark) => {
+/** `icons` er app-ikonene: innhold og klasse. */
+const phone = (icons) => {
   const others = ['Kart', 'Kamera', 'Vær', 'Notater', 'Musikk', 'Bank', 'Reise', 'Helse', 'Bilder', 'Klokke']
+  const icon = (i) => appIcon(drawing(icons[i].svg), 'Slaids', icons[i].className)
   const filler = (name, i) => appIcon(null, name, `phone__icon--other phone__icon--${i % 5}`)
   return h('div', { class: 'phone' },
     h('div', { class: 'phone__status' }, h('span', {}, '09:41'), h('span', {}, '5G')),
     h('div', { class: 'phone__grid' },
       others.slice(0, 5).map(filler),
-      appIcon(drawing(mark), 'Slaids', 'phone__icon--black'),
+      icon(0),
       others.slice(5, 9).map(filler),
-      appIcon(drawing(mark), 'Slaids', 'phone__icon--white'),
+      icon(1),
       others.slice(9).map(filler)))
 }
 
@@ -73,6 +75,26 @@ const website = (name, mark) =>
       h('div', {}, h('p', { class: 'site__title' }, 'Presentasjoner med orden i sonene'), h('p', {}, 'Du velger innholdet. Avstandene stemmer alltid.'), h('span', { class: 'site__button' }, 'Kom i gang')),
       drawing(mark, 'site__mark')))
 
+/**
+ * Alle stedene, med tegninger for lys og mørk grunn.
+ *
+ * @param {{ mark: { light: string, dark: string }, name: { light: string, dark: string }, icons: { svg: string, className: string }[] }} art  Ferdig SVG
+ */
+export const scenes = ({ mark, name, icons }, ...more) =>
+  h('div', { class: 'scenes' },
+    scene('Nettleserfane', 'scene--wide', browser(mark.light, 'light'), browser(mark.dark, 'dark')),
+    scene('Slaids: verktøylinje', 'scene--wide', editor(mark.dark, 'dark'), editor(mark.light, 'light')),
+    scene('Slaids: innlogging', '', h('div', { class: 'pair' }, login(name.dark, 'dark'), login(name.light, 'light'))),
+    scene('Mobilens hjemskjerm', '', phone(icons)),
+    scene('Nettside', 'scene--wide', website(name.light, mark.light)),
+    more)
+
+/** Faktiske størrelser på lys og mørk grunn. */
+export const sizesScene = (artworkOn) =>
+  scene('Faktiske størrelser', 'scene--wide',
+    h('div', { class: 'pixels__scroll', tabindex: 0, role: 'group', 'aria-label': 'Symbolet fra 16 til 256 piksler' },
+      h('div', { class: 'pixels' }, ['light', 'dark'].map((ground) => h('div', { class: `pixels__row ground--${ground}` }, pixelRow(artworkOn(ground)))))))
+
 export function renderSurroundings(container) {
   const entries = allEntries()
   const entry = entryById(view().surroundings) ?? entries[0]
@@ -94,14 +116,10 @@ export function renderSurroundings(container) {
         button({ icon: 'right', label: 'Neste forslag', 'data-key': 'neste', onclick: () => step(1) }),
         h('a', { class: 'link', href: `#/forslag/${entry.id}` }, 'Åpne og juster'),
         adjusted && h('span', { class: 'hint' }, 'Vises med justeringene du ikke har lagret'))),
-    h('div', { class: 'scenes' },
-      scene('Nettleserfane', 'scene--wide', browser(mark, 'light'), browser(mark, 'dark')),
-      scene('Slaids: verktøylinje', 'scene--wide', editor(mark, 'dark'), editor(mark, 'light')),
-      scene('Slaids: innlogging', '', h('div', { class: 'pair' }, login(name, 'dark'), login(name, 'light'))),
-      scene('Mobilens hjemskjerm', '', phone(mark)),
-      scene('Nettside', 'scene--wide', website(name, mark)),
-      scene('Faktiske størrelser', 'scene--wide',
-        h('div', { class: 'pixels__scroll', tabindex: 0, role: 'group', 'aria-label': 'Symbolet fra 16 til 256 piksler' },
-          h('div', { class: 'pixels' }, ['light', 'dark'].map((ground) => h('div', { class: `pixels__row ground--${ground}` }, pixelRow(artwork))))))))
+    scenes({
+      mark: { light: mark, dark: mark },
+      name: { light: name, dark: name },
+      icons: ['black', 'white'].map((color) => ({ svg: mark, className: `phone__icon--${color}` })),
+    }, sizesScene(() => artwork)))
   return { keys: { ArrowLeft: () => step(-1), ArrowRight: () => step(1) } }
 }

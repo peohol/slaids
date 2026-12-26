@@ -1,5 +1,6 @@
 /* Filer ut av nettleseren: SVG, PNG og JSON. */
 import { file } from '../render.mjs'
+import { toast } from './dom.mjs'
 
 export function saveFile(blob, name) {
   const url = URL.createObjectURL(blob)
@@ -27,15 +28,18 @@ export async function toPng(svg, { width, height }, longest) {
 }
 
 /**
- * Laster ned en tegning.
+ * Laster ned en tegning, og sier fra hvis nettleseren ikke klarer det.
  *
  * @param {import('../render.mjs').Artwork} artwork
- * @param {{ name: string, title: string, format: 'svg' | 'png', white: boolean, filled: boolean, size: number }} options
+ * @param {{ name: string, title: string, format: 'svg' | 'png', color?: string, background: string | null, size: number }} options
  */
-export async function downloadArtwork(artwork, { name, title, format, white, filled, size }) {
-  const background = filled ? (white ? '#000000' : '#ffffff') : null
-  const svg = file(artwork, { title, color: white ? '#ffffff' : '#000000', background })
-  const suffix = `${white ? 'hvit' : 'svart'}${filled ? '-med-bakgrunn' : ''}`
-  if (format === 'svg') saveFile(new Blob([svg], { type: 'image/svg+xml' }), `${name}-${suffix}.svg`)
-  else saveFile(await toPng(svg, artwork, size), `${name}-${suffix}-${size}.png`)
+export async function downloadArtwork(artwork, { name, title, format, color, background, size }) {
+  const svg = file(artwork, { title, color, background })
+  const stem = `${name}${background ? '-med-bakgrunn' : ''}`
+  try {
+    if (format === 'svg') saveFile(new Blob([svg], { type: 'image/svg+xml' }), `${stem}.svg`)
+    else saveFile(await toPng(svg, artwork, size), `${stem}-${size}.png`)
+  } catch ({ message }) {
+    toast(message)
+  }
 }

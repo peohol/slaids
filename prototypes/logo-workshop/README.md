@@ -23,10 +23,13 @@ gjelder bare det prosjektet, og ber søkemotorer om å holde seg unna.
 | `js/concepts/` | Forslagene, én fil per konseptfamilie: tekst, kontroller og en `draw`-funksjon |
 | `js/geometry/shapes.mjs` | Byggeklosser som gir ferdige stier: flater, sirkler, bånd og snitt |
 | `js/geometry/measure.mjs` | Mål, optisk størrelse og optisk sentrering |
+| `js/identity/` | Farge og skrift til det valgte symbolet G14: paletter, skrifter som omriss, og hele logoer med farge |
 | `js/render.mjs` | Fra forslag til SVG: symbol, ordmerke, symbol med navn og eksportfil |
 | `js/state/store.mjs` | Lagring i nettleseren |
+| `js/state/profile.mjs` | Valgt farge og skrift, og lagrede kombinasjoner |
 | `js/state/exchange.mjs` | JSON inn og ut, og Markdown til Claude |
-| `js/ui/` | Galleri, detaljvisning, sammenligning og omgivelser |
+| `js/ui/` | Galleri, detaljvisning, sammenligning, omgivelser og farge og skrift |
+| `tools/lag_bokstaver.py` | Lager `js/identity/glyphs.mjs` fra åpne skrifter |
 | `css/` | Verkstedet (`workshop.css`) og modellene av nettleser, mobil og Slaids (`surroundings.css`) |
 
 ## Regler for forslagene
@@ -59,18 +62,31 @@ Resten av verkstedet leser listen. Et typografisk forslag har i tillegg `wordmar
 ordet. Kontrollene gir både glidere og tallfelt, og testen prøver alle kombinasjoner av
 ytterverdiene.
 
+## Farge og skrift
+
+Formen er valgt og ligger fast som G14. Paletter heter P01, P02 …, skrifter T01, T02 … og lagrede
+kombinasjoner K01, K02 …. ID-ene er like permanente som logo-ID-ene.
+
+- **Ny palett:** legg et objekt sist i `js/identity/palettes.mjs`, med farger for hvit flate, mørk
+  flate og merkeflate. Testen krever kontrast på minst 3 : 1 for formene og 4,5 : 1 for navnet.
+- **Ny skrift:** legg den i `FONTS` i `tools/lag_bokstaver.py`, kjør skriptet slik det står øverst i
+  det, og legg et objekt sist i `js/identity/typefaces.mjs`. T11 er ikke en skrift, men bokstaver
+  tegnet etter regelen i symbolet (`js/identity/drawn-letters.mjs`).
+- Alle avstander måles i ruter av symbolet, som er 5 ruter høyt.
+
 ## Senere runder
 
-- **Farge og gradienter** settes i `paint` i `js/render.mjs`, som er det eneste stedet farge
-  bestemmes. Hver flate er sin egen sti og kan få sin egen fyll.
+- **Mesh-gradienter** kan legges til i `paint` i `js/render.mjs`, som er det eneste stedet farge
+  settes. Hver flate er sin egen sti.
 - **Animasjon** kan drives av de samme parameterne som gliderne, fordi `draw` er en ren funksjon.
-- **Flere skrifter til navnet** erstatter eller utvider `js/concepts/neutral-wordmark.mjs`.
 
-## Skrift
+## Skrift og lisenser
 
-Grensesnittet og det nøytrale navnet bruker Inter (SIL Open Font License 1.1, se
-`fonts/Inter-LICENSE.txt`). I symbol med navn er bokstavene gjort om til former, så eksporterte
-filer ikke trenger skriften. Bokstavene i E-forslagene er tegnet for Slaids.
+Grensesnittet og det nøytrale navnet i galleriet bruker Inter (se `fonts/Inter-LICENSE.txt`).
+Navnet i Farge og skrift er omriss fra Inter, Plus Jakarta Sans, Schibsted Grotesk, Instrument Sans,
+Archivo, Outfit, Sora, Bricolage Grotesque, Unbounded og Fraunces, hentet fra Fontsource. Alle har
+SIL Open Font License 1.1, som tillater bruk i logoer. Bokstavene er gjort om til former, så
+eksporterte filer ikke trenger skriften. Bokstavene i E-forslagene og T11 er tegnet for Slaids.
 
 ## Fjerne
 

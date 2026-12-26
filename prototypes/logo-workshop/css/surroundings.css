@@ -392,6 +392,15 @@
   color: inherit;
 }
 
+.phone__icon--full {
+  overflow: hidden;
+}
+
+.phone__icon--full .drawing {
+  width: 100%;
+  height: 100%;
+}
+
 .phone__icon--black {
   background: #000;
   color: #fff;

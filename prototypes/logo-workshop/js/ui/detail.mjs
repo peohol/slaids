@@ -2,7 +2,8 @@ import { families, originalValues } from '../concepts/index.mjs'
 import { inline, primary, symbol, withName } from '../render.mjs'
 import { allEntries, changes, currentValues, entryById, visibleEntries } from '../state/entries.mjs'
 import { describeChanges } from '../state/exchange.mjs'
-import { addVariant, feedback, removeVariant, setDraft, setFeedback, setVerdict, setView, verdictOf } from '../state/store.mjs'
+import { addVariant, feedback, redrawView, removeVariant, setDraft, setFeedback, setView, verdictOf } from '../state/store.mjs'
+import { commentField, downloadRow, sliderRow, syncSliders } from './controls.mjs'
 import { button, choice, copyText, drawing, h, redraw, toast } from './dom.mjs'
 import { downloadArtwork } from './download.mjs'
 import { compareButton, favoriteButton, rate, rejectButton, starButtons, toggleFavorite, toggleRejected } from './verdict.mjs'
@@ -28,28 +29,6 @@ export const pixelRow = (artwork) =>
     h('figure', { class: 'pixels__item' },
       drawing(inline(artwork), 'pixels__drawing', { style: `width:${size}px;height:${size}px` }),
       h('figcaption', {}, size)))
-
-function controlRow(entry, { key, label, min, max, step, unit }, value) {
-  const change = (raw) => {
-    const next = Number(raw)
-    if (raw === '' || !Number.isFinite(next)) return
-    const values = { ...currentValues(entry), [key]: Math.min(max, Math.max(min, next)) }
-    settings.shown = settings.shown === 'original' ? 'adjusted' : settings.shown
-    setDraft(entry.id, changes(entry.concept, values, entry.base))
-  }
-  const id = `justering-${key}`
-  return h('div', { class: 'control' },
-    h('label', { for: id }, label),
-    h('input', { id, type: 'range', min, max, step, value, 'data-control': key, 'data-key': `glider:${key}`, oninput: ({ target }) => change(target.value) }),
-    h('span', { class: 'control__number' },
-      h('input', {
-        type: 'number', class: 'field', min, max, step, value, 'aria-label': `${label}, tall`, 'data-control': key, 'data-key': `tall:${key}`,
-        oninput: ({ target }) => change(target.value),
-        // Et tall utenfor grensene blir stående mens man skriver, og rettes når feltet forlates.
-        onchange: ({ target }) => { target.value = currentValues(entry)[key] },
-      }),
-      unit && h('span', { class: 'control__unit' }, unit)))
-}
 
 export function renderDetail(container, id) {
   const entry = entryById(id)
@@ -95,14 +74,17 @@ export function renderDetail(container, id) {
         drawing(inline(withName(concept, active)), 'drawing drawing--name'))))
     pixels.replaceChildren(...['light', 'dark'].map((ground) => h('div', { class: `pixels__row ground--${ground}` }, pixelRow(symbol(concept, active)))))
 
-    for (const field of container.querySelectorAll('[data-control]')) {
-      if (field !== document.activeElement || field.type === 'range') field.value = values[field.dataset.control]
-    }
+    syncSliders(container, (key) => values[key])
 
     redraw(adjustActions,
       button({ text: 'Lagre som variant', class: 'button--primary', disabled: !drafting, 'data-key': 'lagre', onclick: saveVariant }),
       button({ icon: 'reset', text: 'Nullstill', disabled: !drafting, 'data-key': 'nullstill', onclick: reset }),
       button({ icon: 'copy', text: 'Kopier verdier', 'data-key': 'kopier', onclick: copyValues }))
+  }
+
+  function adjust(key, value) {
+    if (settings.shown === 'original') settings.shown = 'adjusted'
+    setDraft(id, changes(concept, { ...currentValues(entry), [key]: value }, entry.base))
   }
 
   function saveVariant() {
@@ -137,7 +119,15 @@ export function renderDetail(container, id) {
     const artwork = settings.part === 'symbol' ? symbol(concept, values) : withName(concept, values)
     const adjusted = !entry.isVariant && Object.keys(changes(concept, values)).length > 0
     const name = ['slaids', id, adjusted && 'justert', settings.part === 'symbol' ? 'symbol' : concept.wordmark ? 'ordmerke' : 'med-navn'].filter(Boolean).join('-')
-    downloadArtwork(artwork, { ...settings, name, format, title: `Slaids – ${id} ${concept.name}` }).catch(({ message }) => toast(message))
+    const { white, filled, size } = settings
+    downloadArtwork(artwork, {
+      name: `${name}-${white ? 'hvit' : 'svart'}`,
+      title: `Slaids – ${id} ${concept.name}`,
+      color: white ? '#ffffff' : '#000000',
+      background: filled ? (white ? '#000000' : '#ffffff') : null,
+      format,
+      size,
+    })
   }
 
   const verdict = verdictOf(id)
@@ -169,14 +159,13 @@ export function renderDetail(container, id) {
 
         h('section', { class: 'panel' },
           h('div', { class: 'row row--between' }, starButtons(id), h('div', { class: 'row' }, compareButton(id), favoriteButton(id))),
-          h('label', { class: 'stack' }, h('span', { class: 'label' }, 'Kommentar'),
-            h('textarea', { class: 'field', rows: 3, 'data-key': 'kommentar', placeholder: 'Hva fungerer? Hva bør endres?', value: verdict.comment ?? '', oninput: ({ target }) => setVerdict(id, { comment: target.value }) })),
+          commentField(id),
           h('div', { class: 'row row--wrap' }, rejectButton(id, verdict.rejected ? 'Forkastet' : 'Forkast'),
             entry.isVariant && button({ icon: 'trash', text: 'Slett variant', onclick: deleteVariant }))),
 
         h('section', { class: 'panel' },
           h('h2', {}, 'Juster'),
-          concept.controls.map((control) => controlRow(entry, control, currentValues(entry)[control.key])),
+          concept.controls.map((control) => sliderRow(control, (key) => currentValues(entry)[key], adjust)),
           adjustActions),
 
         h('section', { class: 'panel' },
@@ -186,15 +175,9 @@ export function renderDetail(container, id) {
         h('section', { class: 'panel' },
           h('h2', {}, 'Last ned'),
           h('div', { class: 'row row--wrap' },
-            choice('Tegning', partOptions, settings.part, (value) => { settings.part = value; renderDetail(container, id) }),
-            choice('Farge', [[false, 'Svart'], [true, 'Hvit']], settings.white, (value) => { settings.white = value; renderDetail(container, id) })),
-          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: settings.filled, onchange: ({ target }) => { settings.filled = target.checked } }), 'Med bakgrunn'),
-          h('div', { class: 'row row--wrap' },
-            button({ icon: 'down', text: 'SVG', onclick: () => download('svg') }),
-            button({ icon: 'down', text: 'PNG', onclick: () => download('png') }),
-            h('label', { class: 'inline' }, 'PNG-bredde',
-              h('select', { class: 'field', onchange: ({ target }) => { settings.size = Number(target.value) } },
-                [256, 512, 1024, 2048].map((size) => h('option', { value: size, selected: size === settings.size }, `${size} px`)))))),
+            choice('Tegning', partOptions, settings.part, (value) => { settings.part = value; redrawView() }),
+            choice('Farge', [[false, 'Svart'], [true, 'Hvit']], settings.white, (value) => { settings.white = value; redrawView() })),
+          downloadRow(settings, download)),
         h('p', { class: 'hint hint--keys' }, 'Tastatur: piltastene blar, F er favoritt, 1–5 gir stjerner, X forkaster.'))))
   refresh()
   return { refresh, keys: { ArrowLeft: () => open(previous.id), ArrowRight: () => open(next.id), f: () => toggleFavorite(id), x: () => toggleRejected(id), Escape: () => { location.hash = '#/galleri' }, ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [n, () => rate(id, n)])) } }

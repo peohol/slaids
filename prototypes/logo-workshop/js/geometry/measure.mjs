@@ -6,7 +6,7 @@ import { num } from './shapes.mjs'
 
 const RAD = Math.PI / 180
 
-/** Leser stidata med absolutte kommandoer. Bézier (C, Q) trengs bare for ordmerket. */
+/** Leser stidata med absolutte kommandoer. Punkter etter det første i en M er linjer, som i SVG. Bézier (C, Q) trengs bare for ordmerket. */
 export function parse(d) {
   const counts = { M: 2, L: 2, H: 1, V: 1, A: 7, C: 6, Q: 4, Z: 0 }
   const commands = []
@@ -14,7 +14,7 @@ export function parse(d) {
     const values = (rest.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).map(Number)
     const size = counts[letter]
     if (size === 0) commands.push([letter])
-    for (let i = 0; size && i < values.length; i += size) commands.push([letter, ...values.slice(i, i + size)])
+    for (let i = 0; size && i < values.length; i += size) commands.push([letter === 'M' && i > 0 ? 'L' : letter, ...values.slice(i, i + size)])
   }
   return commands
 }

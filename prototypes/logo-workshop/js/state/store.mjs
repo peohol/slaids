@@ -6,12 +6,13 @@
  *
  * @typedef {{ favorite?: boolean, rating?: number, comment?: string, rejected?: boolean }} Verdict
  * @typedef {{ id: string, concept: string, values: Record<string, number> }} Variant
- * @typedef {{ verdicts: Record<string, Verdict>, variants: Variant[], drafts: Record<string, Record<string, number>>, highest: Record<string, number> }} Feedback
+ * @typedef {import('../identity/identity.mjs').Identity} Identity
+ * @typedef {{ verdicts: Record<string, Verdict>, variants: Variant[], drafts: Record<string, Record<string, number>>, highest: Record<string, number>, identity: Identity | null, identities: (Identity & { id: string })[] }} Feedback
  */
 const KEYS = { feedback: 'slaids-logoverksted/tilbakemeldinger', view: 'slaids-logoverksted/visning' }
 
 /** @returns {Feedback} */
-export const emptyFeedback = () => ({ verdicts: {}, variants: [], drafts: {}, highest: {} })
+export const emptyFeedback = () => ({ verdicts: {}, variants: [], drafts: {}, highest: {}, identity: null, identities: [] })
 
 const defaultView = {
   family: 'alle',
@@ -72,6 +73,9 @@ export function setView(patch) {
   save('view')
   notify('view')
 }
+
+/** Tegner siden på nytt når noe som ikke lagres, er stilt om. */
+export const redrawView = () => notify('view')
 
 export const verdictOf = (id) => state.feedback.verdicts[id] ?? {}
 
