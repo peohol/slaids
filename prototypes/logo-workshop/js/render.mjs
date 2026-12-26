@@ -12,10 +12,11 @@ import { num } from './geometry/shapes.mjs'
 
 /** @typedef {{ paths: string[], width: number, height: number }} Artwork */
 
-const originalOptics = new Map()
-const opticsOf = (concept) => {
-  if (!originalOptics.has(concept.id)) originalOptics.set(concept.id, optics(concept.draw(originalValues(concept))))
-  return originalOptics.get(concept.id)
+const scales = new Map()
+/** Originalens skala: den optiske, med mindre forslaget selv er tegnet i ferdig størrelse. */
+const scaleOf = (concept) => {
+  if (!scales.has(concept.id)) scales.set(concept.id, concept.scale ?? optics(concept.draw(originalValues(concept))).scale)
+  return scales.get(concept.id)
 }
 
 /**
@@ -27,7 +28,7 @@ const opticsOf = (concept) => {
 export function symbol(concept, values) {
   const paths = concept.draw(completeValues(concept, values))
   const { centre, largestScale } = optics(paths)
-  const scale = Math.min(opticsOf(concept).scale, largestScale)
+  const scale = Math.min(scaleOf(concept), largestScale)
   const at = { scale, dx: CANVAS / 2 - centre[0] * scale, dy: CANVAS / 2 - centre[1] * scale }
   return { paths: paths.map((d) => place(d, at)), width: CANVAS, height: CANVAS }
 }

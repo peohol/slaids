@@ -15,6 +15,7 @@
  * @property {string} strengths
  * @property {string} weaknesses
  * @property {import('./controls.mjs').Control[]} controls
+ * @property {number} [scale]        Fast skala, for forslag der målene skal være hele tall
  * @property {(values: Values) => string[]} draw      Symbolet, én sti per flate
  * @property {(values: Values) => string[]} [wordmark] Eget ordmerke (typografiske forslag)
  */

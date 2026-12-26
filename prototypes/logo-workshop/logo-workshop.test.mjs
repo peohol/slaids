@@ -49,6 +49,19 @@ test('alle kombinasjoner av ytterverdier gir hele tegninger på lerretet', () =>
   }
 })
 
+test('G14 er nøyaktig: kvadrat på 5 × 5 ruter, med mellomrom, sideluft og radius lik halve høyden', () => {
+  const { paths } = symbol(concepts.find(({ id }) => id === 'G14'), {})
+  const [upper, lower] = paths.map((d) => bounds([d]))
+  const all = bounds(paths)
+  const height = upper.y1 - upper.y0
+  assert.equal(all.width, all.height)
+  assert.equal(lower.y1 - lower.y0, height)
+  assert.equal(lower.y0 - upper.y1, height / 2)
+  assert.equal(upper.x0 - all.x0, height / 2)
+  assert.equal(all.x1 - lower.x1, height / 2)
+  for (const d of paths) assert.deepEqual([...d.matchAll(/A(\S+) (\S+)/g)].map(([, rx, ry]) => [Number(rx), Number(ry)]), [[height / 2, height / 2]])
+})
+
 test('den eksporterte SVG-filen har bare fylte flater', () => {
   const svg = file(symbol(concepts[0], {}), { title: 'A & B <c>' })
   assert.match(svg, /<title id="title">A &amp; B &lt;c&gt;<\/title>/)

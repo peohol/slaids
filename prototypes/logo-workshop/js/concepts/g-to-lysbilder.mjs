@@ -249,4 +249,27 @@ export default [
     },
     draw: ({ p, o }) => slides({ o: o * 2, g: 200 - 4 * p, p: p * 2, w: 136 }),
   },
+  {
+    id: 'G14',
+    name: 'Fem ganger fem',
+    idea: 'G04-v1 satt på et rutenett med fem ganger fem like ruter. Hver flate er 4 × 2 ruter, og både rundingen, mellomrommet og luften på siden er nøyaktig 1.',
+    strengths: 'Ett eneste mål bestemmer hele merket, og helheten er et kvadrat. Alle kanter treffer hele piksler i 64, 128 og 256 px.',
+    weaknesses: 'Med bare ett rundet hjørne på hver flate leses S-en litt senere enn i D02. Enkle former krever en grundig likhetssjekk.',
+    // Tegnet i ferdig størrelse, så målene er hele tall også i den eksporterte filen.
+    scale: 1,
+    controls: [
+      control('g', 'Mellomrom og sideluft, del av høyden', 0.5, 0.1, 1, 0.01),
+      control('r', 'Hjørneradius, del av høyden', 0.5, 0, 1, 0.01),
+    ],
+    // Kvadratet ligger fast. Høyde, bredde og forskyvning følger av mellomrommet.
+    draw({ g, r }) {
+      const side = 200
+      const p = side / (2 + g)
+      const space = p * g
+      return [
+        rect(space, 0, side, p, [p * r, 0, 0, 0]),
+        rect(0, p + space, side - space, side, [0, 0, p * r, 0]),
+      ]
+    },
+  },
 ]
