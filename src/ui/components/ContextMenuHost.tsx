@@ -253,6 +253,9 @@ export function ContextMenuHost() {
           onContextMenu={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
+            // Radix melder fra litt etter at menyen er borte. Er en ny meny åpnet
+            // imens, er fokuset dens: tas det tilbake nå, lukker den nye menyen seg.
+            if (useContextMenu.getState().menu) return
             // Back where it was — unless the chosen entry has sent the focus
             // somewhere on purpose: a dialog, or the caret in a field.
             if (focusIsLost(contentRef.current) && menu.returnFocus?.isConnected) {
