@@ -459,9 +459,9 @@ pulje aldri er en kollasj, et kontaktark eller et rutenett.
 
 Er kontinuiteten særlig viktig, lages ett representativt bilde først. Det brukes
 som referanse **når bildeverktøyet støtter det**, og ellers som grunnlag for en
-presis beskrivelse. `get_image` lar agenten se på et bilde som alt er i dekket,
-men ingen dokumentasjon sier at bildeverktøyet i ChatGPT kan bruke det som
-referanse, og regelen lover det ikke.
+presis beskrivelse. `get_image` lar agenten se på et bilde som alt er i dekket.
+ChatGPT har brukt et slikt bilde som referanse (§ 44, «Prøvd i ChatGPT»), men det
+avhenger av klienten, og regelen lover det ikke.
 
 ### To kontroller
 
@@ -9614,7 +9614,7 @@ vektorfiler henvises til forhåndsvisningen av sliden.
 
 At modellen ser bildet, betyr ikke at bildeverktøyet i klienten kan bruke det som
 referanse. MCP beskriver ikke det siste, og dokumentasjonen til OpenAI sier det
-ikke. Verktøyet lover det derfor ikke; det må prøves i den ekte klienten.
+ikke. Det virket i ChatGPT, men verktøyet lover det ikke, fordi klienten avgjør.
 
 Første støttede rasterformater bør være:
 
@@ -9625,6 +9625,34 @@ Første støttede rasterformater bør være:
 Andre formater legges bare til ved et konkret behov.
 
 Ingen ekstern bilde-URL skal være den permanente representasjonen av et slide-asset. Hvis et bilde skal inngå i presentasjonen, skal Slaids eie en lagret kopi.
+
+### Prøvd i ChatGPT
+
+Peder prøvde hele flyten i ChatGPT 27.12.2026, med en presentasjon på ni slides og
+15 bilder i to samtaler. Plasseringene og filene er kontrollert mot det lagrede
+dokumentet og fillageret; svarene fra verktøyene er gjengitt slik ChatGPT meldte dem:
+
+- Den første samtalen planla alle bildene, laget fem og stoppet. Den andre flyttet
+  en slide, leste planen og laget bare de ti som manglet. Alle 15 lå i riktig sone.
+- Ett bilde ble byttet uten at de fjorten andre ble rørt. Den samme filen sendt på
+  nytt ga `alreadyPlaced: true`, og et annet bilde med gammel `expectedRevision` ga
+  `CONFLICT` uten å endre noe eller legge igjen en ny fil.
+- Bildene i bruk gikk fra 45,6 til 5,0 MB.
+
+Begrensninger som viste seg:
+
+- **Bildeverktøyet lager ett motiv per kall.** En serie på ti er ti kall, som kan gå
+  parallelt. Kontinuiteten kommer fra felles bildekontekst og referansebilde, ikke
+  fra at bildene lages i samme kall.
+- **Et bilde kan bli faglig feil.** Ett av de tolv i den andre samtalen ble
+  forkastet for anatomien før opplastingen. Kontrollen av bildefilen er derfor et eget steg.
+- **`stored: true` i en avvist opplasting** betyr at presentasjonen har filen, også
+  når den lå der fra før. Det betyr ikke at noe nytt ble lagret.
+- **Bildet som ble byttet ut, blir liggende i fillisten** til ubrukte filer slettes,
+  så byttet kan angres.
+
+Fra før er det kjent at mobilappen kan sende teksten «chat_upload» i stedet for en
+filadresse. Da avvises opplastingen, og nettleseren er det trygge valget.
 
 ### Transport av rasterassets
 

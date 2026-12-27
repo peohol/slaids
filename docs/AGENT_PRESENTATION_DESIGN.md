@@ -237,7 +237,7 @@ Agenten avgjør selv hvilke bilder som hører sammen, og lager dem i samme pulje
 
 En pulje er aldri ett bilde med flere motiver. Det er sett: åtte planlagte bilder ble til ett storyboard, én fil ingenting kunne gjøres med. Hvert motiv skal bli én selvstendig bildefil i sonens eget format.
 
-Uttrykket skal være felles, motiv og komposisjon skal variere. Er kontinuiteten særlig viktig, lages ett representativt bilde først. Det kan brukes som referanse når bildeverktøyet støtter det. Ellers beskrives det som skal gå igjen, presist. `get_image` viser et bilde som alt er i dekket, også i en ny samtale, men det er ikke dokumentert at bildeverktøyet i ChatGPT kan bruke det som referanse.
+Uttrykket skal være felles, motiv og komposisjon skal variere. Er kontinuiteten særlig viktig, lages ett representativt bilde først. Det kan brukes som referanse når bildeverktøyet støtter det. Ellers beskrives det som skal gå igjen, presist. `get_image` viser et bilde som alt er i dekket, også i en ny samtale. ChatGPT har lagret kopien og brukt den som referanse, men om det går, avgjør klienten. Hva som er prøvd, og hvilke begrensninger som viste seg, står i `IMPLEMENTATION_PLAN.md` § 44, «Prøvd i ChatGPT».
 
 ### Opplasting, kontroll og avbrudd
 
