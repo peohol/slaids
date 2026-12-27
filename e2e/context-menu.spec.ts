@@ -440,4 +440,27 @@ test.describe('context menu on a section page', () => {
     await expect(menu(page)).toHaveCount(0)
     expect(guard.errors).toEqual([])
   })
+
+  test('høyreklikk et nytt sted bytter ut menyen som er åpen', { tag: '@omr-redigering' }, async ({ page }) => {
+    await createPresentation(page, 'Menybytte')
+    await page.getByTestId('filmstrip-item').first().getByTestId('filmstrip-thumb').click()
+    const title = stage(page).locator('[data-section-line="title"] .ProseMirror')
+    await title.click()
+    await expect(title).toBeFocused()
+
+    await title.click({ button: 'right' })
+    await expect(menu(page)).toContainText('Overskrift')
+    const box = await stage(page).boundingBox()
+    if (!box) throw new Error('scenen har ingen boks')
+    await page.mouse.click(box.x + 24, box.y + 24, { button: 'right' })
+    await expect(menu(page)).toContainText('Forside')
+    // Den første menyen gir fokuset fra seg litt etter at den er borte; det skal ikke lukke den nye.
+    await page.waitForTimeout(200)
+    await expect(menu(page)).toContainText('Forside')
+
+    // Fokuset går tilbake dit det var før den første menyen.
+    await page.keyboard.press('Escape')
+    await expect(menu(page)).toHaveCount(0)
+    await expect(title).toBeFocused()
+  })
 })

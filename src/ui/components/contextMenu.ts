@@ -179,7 +179,9 @@ export const useContextMenu = create<ContextMenuStore>((set) => ({
         ...request,
         entries,
         serial,
-        returnFocus: active instanceof HTMLElement && active !== document.body ? active : null,
+        // Åpnet rett etter en annen meny, før den fikk gitt fokuset tilbake:
+        // da overtar denne menyen stedet det skal tilbake til.
+        returnFocus: active instanceof HTMLElement && active !== document.body ? active : focusBeforeClosedMenu(),
       },
     })
   },
